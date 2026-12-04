@@ -26,9 +26,11 @@ its refusals, a callable's included, are raised by the RUN at fit in
     member never copies X; _connectivity, _compute_distances, labels_,
     children_, n_clusters_, n_leaves_, n_boruvka_rounds_,
     n_connected_components_ and its warning, distances_ published or
-    removed, n_features_in_, _fit_X or None, a fresh resident holder)
-    through the same publication helper. The resident reference owner is
-    minted by the class's first predict (`agglo_reference_owner`).
+    removed, n_features_in_, _fit_X or None) through the same publication
+    helper (the resident reference rows are the member state's).
+  * `agglo_public_fit` / `agglo_public_predict`: the class's public fit and
+    predict as an adapter over this member with THE VIEW HOLD (lane
+    typed-core-L4 wave 4d; bottom of this file).
   * `hierarchy_member_state` (UNPACK): a member state from a fitted model.
 
 SERIAL BY NATURE: one member's admission or publication (a few attribute
@@ -39,7 +41,7 @@ from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.agglo_native_boundary_door import (
     AggloSolverConnection, AggloClusterConnection, AggloZeroRowsConnection, agglo_array, agglo_publish,
-    agglo_fresh_holder, agglo_integer_admitted, agglo_float_admitted,
+    agglo_integer_admitted, agglo_float_admitted,
 )
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields
@@ -55,7 +57,7 @@ from providers.python.array_metadata_pyapi_door import ArrayPin
 from providers.python.hierarchy_connectivity_pyapi_door import hierarchy_connectivity
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
-from bindings.cfb_agglo_door import _agglo_validate, _fast_mst
+from bindings.cfb_agglo_validate_unpack import _agglo_validate, _fast_mst
 from bindings.classical_arrays_door import classical_address, classical_c_bytes
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.cluster_fit_public_native_unpack import _attr
@@ -79,6 +81,30 @@ from providers.python.compiled_binding_snapshot_pyapi_door import CompiledBindin
 from providers.python.estimator_binding_pyapi_door import estimator_binding_host, estimator_binding_routed
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 from providers.python.hierarchy_settings_pyapi_unpack import AggloSettings
+
+from std.python._cpython import GILReleased
+from bindings.member_family_view_pack import member_family_view
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.classical_validate_unpack import classical_view
+from bindings.py_scalars import builtin_types
+from cluster.cfb_agglo_run import (
+    agglo_check_reference_width, agglo_check_label_rank, agglo_check_label_words,
+)
+from core.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, agglo_linkage_code
+from core.dbscan_native_api import DBSCAN_CAP_RESIDENT
+from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_CONN_BORROWED
+from core.member_families import MEMBER_FAMILY_HIERARCHY
+from providers.python.array_metadata_pyapi_door import ArrayMetadata, array_metadata_once, array_shape_once
+from providers.python.hierarchy_connectivity_pyapi_door import HierarchyConnectivity
+
+from bindings.cluster_native_door import _reference_queries
+from bindings.classical_pandas_door import classical_admit_value
+from bindings.host_inference_scalars_door import host_inference_scalar
+from bindings.agglo_native_boundary_door import agglo_scalar_repr, agglo_hash_admitted
+from core.agglo_native_state import agglo_metric_code
+from bindings.native_loaded_module_door import NativeModules
+from bindings.perf2_shared_fitted_field_pack import native_fitted_get
 
 comptime _KIND_AGGLO = 0
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -149,6 +175,48 @@ def _connectivity_words(source: PythonObject, context: PythonObject, mut words: 
     member_words_append_text(words, refusal)
 
 
+def _agglo_fit_entries(mut route: DeviceRoute, options: AggloOptions, solver_binding: PythonObject,
+    cluster_binding: PythonObject, neighbors_binding: PythonObject) raises -> PythonObject:
+    """The fit entries of the route the class's predicate picks (split
+    unchanged out of `hierarchy_member_admit`, lane typed-core-L4 wave 4d,
+    so the public adapter builds the same route from the bindings its door
+    resolved): the solver route's `hierarchy_solver_native_api_v1` entry in
+    `route.second`, else the x_cluster entry in `route.third` and, for
+    cosine, the x_neighbors entry in `route.fourth` (`neighbors_binding`
+    already admitted). `route.mode` / `route.vendor` are the estimators
+    image's. Returns the four pins (bindings and providers) of those entries."""
+    var mode = route.mode
+    var vendor = route.vendor
+    route.has_second = False
+    route.has_third = False
+    route.has_fourth = False
+    var pin_a = PythonObject(None)
+    var pin_b = PythonObject(None)
+    var pin_c = PythonObject(None)
+    var pin_d = PythonObject(None)
+    if options.solver_route():
+        var solver = AggloSolverConnection(solver_binding)
+        var solver_mode = solver.provider.downcast_value_ptr[CompiledBindingSnapshot]()[].mode
+        route.second = EntryRef(solver.driver.entry, entry_ref_word(solver_mode, vendor, HIERARCHY_SOLVER_OPERATIONS))
+        route.has_second = True
+        pin_a = solver_binding
+        pin_b = solver.provider
+    else:
+        var cluster = AggloClusterConnection(cluster_binding)
+        var cluster_mode = cluster.provider.downcast_value_ptr[CompiledBindingSnapshot]()[].mode
+        route.third = EntryRef(cluster.driver.entry, entry_ref_word(cluster_mode, vendor, HIERARCHY_CLUSTER_OPERATIONS))
+        route.has_third = True
+        pin_a = cluster_binding
+        pin_b = cluster.provider
+        if agglo_checks_zero_rows(options.metric):
+            var neighbors = AggloZeroRowsConnection(neighbors_binding)
+            route.fourth = EntryRef(neighbors.driver.native.entry, entry_ref_word(mode, vendor, XN_OPERATION_COUNT))
+            route.has_fourth = True
+            pin_c = neighbors_binding
+            pin_d = neighbors.provider
+    return Python.tuple(pin_a, pin_b, pin_c, pin_d)
+
+
 def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     b: PythonObject, mut owner: MemberOwner) raises -> Bool:
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
@@ -190,45 +258,27 @@ def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
     route.entry = EntryRef(connection.driver.entry, entry_ref_word(mode, vendor, DBSCAN_NATIVE_COUNT))
     route.flags = connection.capabilities
     var host_only = member_host_only(model)
-    # The images and providers the route's entries live in, pinned with the plan.
-    var pin_a = PythonObject(None)
-    var pin_b = PythonObject(None)
-    var pin_c = PythonObject(None)
-    var pin_d = PythonObject(None)
+    var solver_binding = PythonObject(None)
+    var cluster_binding = PythonObject(None)
+    var neighbors_binding = PythonObject(None)
     if solver_route:
         # The solver keeps the process default mode it always ran in (requested None). An explicit Host*
         # class (lane mf-iterimp3b): the CPU identical solver beside its host estimators image, never the
         # device one (the route's vendor word above is the host image's).
         # lane binding-split-1: the linkage binding (the solver binding's entries until then).
-        var solver_binding = (estimator_binding_host(model, "_mojolearn_linkage", context) if host_only
-                              else estimator_binding_routed(model, PythonObject(None), "_mojolearn_linkage", context))
-        var solver = AggloSolverConnection(solver_binding)
-        var solver_mode = solver.provider.downcast_value_ptr[CompiledBindingSnapshot]()[].mode
-        route.second = EntryRef(solver.driver.entry, entry_ref_word(solver_mode, vendor, HIERARCHY_SOLVER_OPERATIONS))
-        route.has_second = True
-        pin_a = solver_binding
-        pin_b = solver.provider
+        solver_binding = (estimator_binding_host(model, "_mojolearn_linkage", context) if host_only
+                          else estimator_binding_routed(model, PythonObject(None), "_mojolearn_linkage", context))
     else:
         # The x_cluster tree route (`_agglo_x`): the estimator's x_cluster image in its numeric mode, and
         # for cosine its x_neighbors image (the zero-row test), as `cfb_agglo_operation` selects them.
-        var cluster_binding = (estimator_binding_host(model, "_mojolearn_x_cluster", context) if host_only
-                               else estimator_binding_routed(model, settings.numeric_mode, "_mojolearn_x_cluster",
-                                   context))
-        var cluster = AggloClusterConnection(cluster_binding)
-        var cluster_mode = cluster.provider.downcast_value_ptr[CompiledBindingSnapshot]()[].mode
-        route.third = EntryRef(cluster.driver.entry, entry_ref_word(cluster_mode, vendor, HIERARCHY_CLUSTER_OPERATIONS))
-        route.has_third = True
-        pin_a = cluster_binding
-        pin_b = cluster.provider
+        cluster_binding = (estimator_binding_host(model, "_mojolearn_x_cluster", context) if host_only
+                           else estimator_binding_routed(model, settings.numeric_mode, "_mojolearn_x_cluster",
+                               context))
         if agglo_checks_zero_rows(options.metric):
-            var neighbors_binding = xn_admit(estimator_binding_host(model, "_mojolearn_x_neighbors", context)
+            neighbors_binding = xn_admit(estimator_binding_host(model, "_mojolearn_x_neighbors", context)
                 if host_only else estimator_binding_routed(model, settings.numeric_mode, "_mojolearn_x_neighbors",
                     context))
-            var neighbors = AggloZeroRowsConnection(neighbors_binding)
-            route.fourth = EntryRef(neighbors.driver.native.entry, entry_ref_word(mode, vendor, XN_OPERATION_COUNT))
-            route.has_fourth = True
-            pin_c = neighbors_binding
-            pin_d = neighbors.provider
+    var tail = _agglo_fit_entries(route, options, solver_binding, cluster_binding, neighbors_binding)
     owner.plan.route = route
     var words: List[Float64] = [Float64(_KIND_AGGLO), Float64(clusters), 1.0 if fast else 0.0,
         Float64(options.linkage), Float64(options.metric), 1.0 if options.constrained else 0.0,
@@ -241,7 +291,7 @@ def hierarchy_member_admit(model: PythonObject, fields: PythonObject, kind: Int,
         var empty: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0]
         words.extend(empty^)
     owner.plan.params = words^
-    owner.pins = Python.tuple(binding, connection.provider, pin_a, pin_b, pin_c, pin_d)
+    owner.pins = Python.tuple(binding, connection.provider, tail[0], tail[1], tail[2], tail[3])
     return True
 
 
@@ -314,7 +364,6 @@ def hierarchy_member_pack(model: PythonObject, fields: PythonObject, context: Py
         agglo_publish(model_fields, "n_connected_components_", PythonObject(components), context)
         agglo_publish(model_fields, "n_features_in_", PythonObject(d), context)
         agglo_publish(model_fields, "_fit_X", fit_x, context)
-        agglo_fresh_holder(model_fields)
         return
     # `_agglo_x`'s publications, in its order.
     agglo_publish(model_fields, "children_", children, context)
@@ -336,7 +385,6 @@ def hierarchy_member_pack(model: PythonObject, fields: PythonObject, context: Py
     agglo_publish(model_fields, "n_boruvka_rounds_", PythonObject(rounds), context)
     agglo_publish(model_fields, "n_features_in_", PythonObject(d), context)
     agglo_publish(model_fields, "_fit_X", fit_x, context)
-    agglo_fresh_holder(model_fields)
 
 
 def hierarchy_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -394,3 +442,356 @@ def hierarchy_member_state(model: PythonObject, fields: PythonObject, context: P
     _ = child_source
     _ = len(scalars)
     return call.state
+
+
+# ------------------------------------------------------------ THE PUBLIC ADAPTER
+# (lane typed-core-L4 wave 4d) AgglomerativeClustering's public fit and
+# predict over this member with THE VIEW HOLD (bindings/member_held_view_door.mojo):
+# the door (bindings/cfb_agglo_door.mojo) admits as before and hands over;
+# the member state owns labels_, children_, distances_ and the reference
+# rows, and the public fields are views of its blocks (no copy at fit: the
+# old door allocated and filled fresh arrays and copied `_fit_X`). Writable
+# views, as the old fields were writable: an in-place write reaches the
+# state, as the old per-call reads did.
+
+
+def _agglo_field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without one
+    (None included): a miss, never a refusal here."""
+    if value is None:
+        return -1
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _agglo_head_route(estimators: PythonObject, mut pins: PythonObject) raises -> DeviceRoute:
+    """The estimators image's labeled-reference entry as `route.entry`, its
+    mode, vendor and capability word, as `hierarchy_member_admit` builds it.
+    `pins`: (binding, provider)."""
+    var connection = DBSCANConnection(estimators)
+    var mode = connection.driver.metadata(DBSCAN_MODE)
+    var vendor = connection.driver.metadata(DBSCAN_VENDOR) - 1
+    if vendor < 0:
+        raise Error("ImportError: mojolearn: the estimators binding names no vendor")
+    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+    route.mode = mode
+    route.vendor = vendor
+    route.entry = EntryRef(connection.driver.entry, entry_ref_word(mode, vendor, DBSCAN_NATIVE_COUNT))
+    route.flags = connection.capabilities
+    pins = Python.tuple(estimators, connection.provider)
+    return route
+
+
+def _agglo_public_plan(model: PythonObject, estimators: PythonObject, context: PythonObject,
+    mut head: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's estimators binding: the held one's
+    member entry and head route (a refit or an import resolves nothing
+    again), else resolved ONCE here. `head`: the head route's pins."""
+    var prior = member_held_route_plan(model, estimators, context)
+    if prior.published:
+        # The held plan whole (its member entry and head route); the caller sets the fit entries and words.
+        var held = prior.plan.copy()
+        var pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        head = Python.tuple(pins[0], pins[1])
+        return held^
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_HIERARCHY
+    plan.kind = _KIND_AGGLO
+    plan.route = _agglo_head_route(estimators, head)
+    plan.member = member_resolve_family(MEMBER_FAMILY_HIERARCHY, plan.route)
+    return plan^
+
+
+def _agglo_view(owner: PythonObject, address: Int, rows: Int, cols: Int, typestr: String,
+    context: PythonObject) raises -> PythonObject:
+    """A writable view of a state block, or (no words) a fresh empty array
+    of the same shape, as the old door allocated it."""
+    var count = rows * (1 if cols == 0 else cols)
+    if count == 0:
+        var shape = List[Int](length=1, fill=rows) if cols == 0 else List[Int](length=2, fill=0)
+        if cols != 0:
+            shape[0] = rows
+            shape[1] = cols
+        return agglo_array(shape, typestr, context)
+    return member_family_view(owner, address, rows, cols, typestr, False, context)
+
+
+def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    state: Int, estimators: PythonObject, pins: PythonObject, options: AggloOptions, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write) and publish its blocks as views. `fit`: what `_agglo_legacy` or
+    `_agglo_x` published, in that route's order; else (the hold's import)
+    labels_ and _fit_X re-pointed to the new state's views. Returns the owner."""
+    var call = MemberCall(plan.route, state)
+    var clusters = 0
+    var rounds = 0
+    var components = 0
+    var labels_address = 0
+    var n = 0
+    var children_address = 0
+    var merges = 0
+    var refs_address = 0
+    var ref_rows = 0
+    var d = 0
+    var distances_address = 0
+    var distance_count = 0
+    try:
+        _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        clusters = Int(scalars[0])
+        rounds = Int(scalars[1])
+        components = Int(scalars[2])
+        _export(plan, call, MEMBER_BLOCK_FAMILY)
+        labels_address = call.dst.data
+        n = call.dst.cols
+        _export(plan, call, MEMBER_BLOCK_FAMILY + 1)
+        children_address = call.dst.data
+        merges = call.dst.rows
+        # The reference rows: the state copies the borrowed X once here (the old `_fit_copy`).
+        _export(plan, call, MEMBER_BLOCK_FAMILY + 2)
+        refs_address = call.dst.data
+        ref_rows = call.dst.rows
+        d = call.dst.cols
+        _export(plan, call, MEMBER_BLOCK_FAMILY + 3)
+        distances_address = call.dst.data
+        distance_count = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [labels_address, refs_address if ref_rows > 0 else -1]
+    var owner = member_held_view_keep(model, estimators, context, pins, plan, state, views^, List[Float64]())
+    var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context)
+    var fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context) if ref_rows > 0 else PythonObject(None)
+    if not fit:
+        agglo_publish(fields, "labels_", labels, context)
+        agglo_publish(fields, "_fit_X", fit_x, context)
+        return owner
+    var children = _agglo_view(owner, children_address, merges, 2, "<i4", context)
+    if options.solver_route():
+        agglo_publish(fields, "labels_", labels, context)
+        agglo_publish(fields, "children_", children, context)
+        agglo_publish(fields, "n_clusters_", PythonObject(clusters), context)
+        agglo_publish(fields, "n_leaves_", PythonObject(n), context)
+        # -1 on a CPU-only install: the host numerical owner's marker.
+        agglo_publish(fields, "n_boruvka_rounds_", PythonObject(rounds), context)
+        agglo_publish(fields, "n_connected_components_", PythonObject(components), context)
+        agglo_publish(fields, "n_features_in_", PythonObject(d), context)
+        agglo_publish(fields, "_fit_X", fit_x, context)
+        return owner
+    # `_agglo_x`'s publications, in its order.
+    agglo_publish(fields, "children_", children, context)
+    agglo_publish(fields, "n_leaves_", PythonObject(n), context)
+    agglo_publish(fields, "n_connected_components_", PythonObject(components), context)
+    if agglo_warns_components(options.constrained, components):
+        metric_warn("the number of connected components of the connectivity matrix is " + String(components)
+                    + " > 1. Completing it to avoid stopping the tree early.",
+                    native_loaded_module("builtins").UserWarning, context)
+    if agglo_publishes_distances(options):
+        agglo_publish(fields, "distances_", _agglo_view(owner, distances_address, distance_count, 0, "<f4", context),
+            context)
+    else:
+        var nk = cluster_keys()
+        lifecycle_admit_fields(fields)
+        native_release_admit(py_get(fields, nk[].k_distances_), context)
+        _ = py_call(fields.pop, PythonObject("distances_"), PythonObject(None))
+    agglo_publish(fields, "n_clusters_", PythonObject(clusters), context)
+    agglo_publish(fields, "labels_", labels, context)
+    agglo_publish(fields, "n_boruvka_rounds_", PythonObject(rounds), context)
+    agglo_publish(fields, "n_features_in_", PythonObject(d), context)
+    agglo_publish(fields, "_fit_X", fit_x, context)
+    return owner
+
+
+def agglo_public_fit(model: PythonObject, fields: PythonObject, settings: AggloSettings, estimators: PythonObject,
+    solver: PythonObject, cluster: PythonObject, neighbors: PythonObject, x_snapshot: ArrayMetadata,
+    x_pin: ArrayPin, context: PythonObject) raises:
+    """`AgglomerativeClustering.fit(X)` (the door's `_agglo_fit`): its
+    validation and first publications in its order, then a NEW member state
+    fitted on the borrowed X with the GIL released (the route's checks, the
+    solver or the x_cluster tree, in `_agglo_legacy` / `_agglo_x`'s order),
+    PACK as views. The four bindings are the ones the door resolved (or a
+    parallel plan pinned)."""
+    var b = builtin_types()
+    var options = _agglo_validate(settings, context)
+    var connectivity = PythonObject("pairwise") if settings.connectivity is None else settings.connectivity
+    agglo_publish(fields, "_connectivity", connectivity, context)
+    agglo_publish(fields, "_compute_distances", PythonObject(options.compute_distances), context)
+    var prediction_data = settings.prediction_data
+    if py_type(prediction_data) is not b[].t_bool:
+        var nk = cluster_keys()
+        raise Error("TypeError: mojolearn AgglomerativeClustering: prediction_data must be a "
+                    + "bool, got " + String(py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, py_type(prediction_data))))
+    options.prediction_data = Bool(py=prediction_data)
+    var n = x_snapshot.shape[0]
+    var d = x_snapshot.shape[1]
+    var solver_route = options.solver_route()
+    var has_clusters = settings.n_clusters is not None
+    var clusters = agglo_integer_admitted(settings.n_clusters) if has_clusters else 0
+    var threshold = agglo_float_admitted(settings.distance_threshold) if options.has_threshold else Float64(0)
+    # `_agglo_legacy` reads the platform rule only past the dense bound (the member applies the 64-feature one).
+    var fast = solver_route and n > AGGLO_PAIRWISE_MAX_ROWS and _fast_mst(d)
+    var head = PythonObject(None)
+    var plan = _agglo_public_plan(model, estimators, context, head)
+    var tail = _agglo_fit_entries(plan.route, options, solver, cluster, neighbors)
+    var pins = Python.tuple(head[0], head[1], tail[0], tail[1], tail[2], tail[3])
+    var words: List[Float64] = [Float64(_KIND_AGGLO), Float64(clusters), 1.0 if fast else 0.0,
+        Float64(options.linkage), Float64(options.metric), 1.0 if options.constrained else 0.0,
+        1.0 if options.has_threshold else 0.0, 1.0 if options.compute_distances else 0.0,
+        1.0 if options.prediction_data else 0.0, Float64(options.full_tree), threshold,
+        1.0 if has_clusters else 0.0]
+    # The connectivity matrix is read for this X as `_agglo_x` read it (`hierarchy_connectivity`, dense by
+    # pointer) and LENT to the fit (MEMBER_CONN_BORROWED: no copy into the words); its refusal is raised by
+    # the member in `_agglo_x`'s place (after the row, zero-row and cluster checks).
+    var aux = HierarchyConnectivity(PythonObject(None), PythonObject(None), 0, 0, -1, 0)
+    var refusal = String("")
+    if options.constrained:
+        try:
+            aux = hierarchy_connectivity(connectivity, n, context)
+        except error:
+            refusal = String(error)
+        var conn: List[Float64] = [Float64(n), 0.0, Float64(aux.edges if refusal.byte_length() == 0 else 0),
+            Float64(aux.mode if refusal.byte_length() == 0 else 0), Float64(refusal.byte_length())]
+        words.extend(conn^)
+        member_words_append_text(words, refusal)
+    else:
+        var empty: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0]
+        words.extend(empty^)
+    plan.params = words^
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(x_snapshot.source.addr, n, d)
+        if options.constrained:
+            call.flags = MEMBER_CONN_BORROWED
+            if refusal.byte_length() == 0 and aux.count > 0:
+                call.y = MemberMatrix(aux.address, 1, aux.count)
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X and connectivity words stay alive through the fit above.
+    _ = aux^
+    _ = x_snapshot
+    _ = x_pin.keep
+    _ = _agglo_pack_views(model, fields, context, plan, call.state, estimators, pins, options, True)
+
+
+def _agglo_hold(model: PythonObject, fields: PythonObject, refs_source: PythonObject, estimators: PythonObject,
+    metric: Int, query_cols: Int, context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state while labels_ and _fit_X are
+    still its views; else (load, unpickle, clone, an assigned field) the old
+    predict's checks of those fields in its words (reference rows, width,
+    label rank and words), then the fields imported ONCE into a new state
+    (`hierarchy_member_state`), kept, and labels_ / _fit_X re-pointed to its
+    views."""
+    var nk = cluster_keys()
+    var label_source = py_get(fields, nk[].k_labels_)
+    var views: List[Int] = [_agglo_field_address(label_source), _agglo_field_address(refs_source)]
+    var held = member_held_view(model, estimators, context, views, List[Float64]())
+    if held.published:
+        return held^
+    var refs_pin = ArrayPin()
+    var refs = admit_family_meta(refs_source, 2, "fitted reference rows", context, refs_pin)
+    agglo_check_reference_width(refs.shape[1], query_cols)
+    var labels = classical_view(py_item(fields, nk[].k_labels_), context, "labels_")
+    var labels_shape = array_shape_once(labels, context)
+    agglo_check_label_rank(len(labels_shape))
+    var labels_pin = ArrayPin()
+    var labels_snapshot = array_metadata_once(labels, labels_shape^, "labels_", context, labels_pin)
+    agglo_check_label_words(labels_snapshot.source.kind, labels_snapshot.source.itemsize, labels_snapshot.c_order,
+                            labels_snapshot.count, refs.shape[0])
+    _ = refs^
+    _ = labels_snapshot^
+    _ = refs_pin^
+    _ = labels_pin^
+    var head = PythonObject(None)
+    var plan = _agglo_public_plan(model, estimators, context, head)
+    # An import reads only the predict words: single linkage (the caller's refusal ran), the metric,
+    # prediction_data; the fit-only words are 0.
+    var words: List[Float64] = [Float64(_KIND_AGGLO), 0.0, 0.0, Float64(agglo_linkage_code("single")),
+        Float64(metric), 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    plan.params = words^
+    var state = hierarchy_member_state(model, fields, context, PythonObject(None), plan)
+    var options = _options(plan)
+    var pins = Python.tuple(head[0], head[1], PythonObject(None), PythonObject(None), PythonObject(None),
+        PythonObject(None))
+    var owner = _agglo_pack_views(model, fields, context, plan, state, estimators, pins, options, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def agglo_public_predict(model: PythonObject, refs_source: PythonObject, estimators: PythonObject, metric: Int,
+    query_address: Int, queries: Int, query_cols: Int, resident: Bool, context: PythonObject) raises -> PythonObject:
+    """`AgglomerativeClustering.predict` past the caller's own refusals (the
+    predict rule, `_fit_X` None): the nearest reference row's label, RUN by
+    the held member state with the GIL released. `resident` False: the
+    historical internal query (`family_xc_agglo_predict`) asks for no new
+    resident reference set (the route without DBSCAN_CAP_RESIDENT); a state
+    whose set is already resident answers from it (the same kernel words)."""
+    var fields = py_fields(model)
+    var held = _agglo_hold(model, fields, refs_source, estimators, metric, query_cols, context)
+    var dst = agglo_array(List[Int](length=1, fill=queries), "<i4", context)
+    var call = MemberCall(held.plan.route, held.state)
+    if not resident:
+        call.route.flags = call.route.flags & ~DBSCAN_CAP_RESIDENT
+    call.x = MemberMatrix(query_address, queries, query_cols)
+    call.dst = MemberMatrix(Int(py=classical_address(dst)), queries, 1, MEMBER_I32)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    # In-flight queries pin the held owner (its state and resident rows).
+    _ = held.keeper
+    return dst
+
+
+def agglo_xc_predict(model: PythonObject, binding: PythonObject, source: PythonObject,
+                     context: PythonObject) raises -> PythonObject:
+    """The x_cluster leaf `family_xc_agglo_predict` (moved unchanged out of
+    bindings/cluster_native_door.mojo `_agglo_predict`, lane typed-core-L4
+    wave 4d): its refusals, then the held member state's query."""
+    var b = native_loaded_module("builtins")
+    # One attribute read for `labels_`: the fitted check (`hasattr`) and the
+    # value used below. A fresh sentinel keeps "absent" apart from a stored None.
+    var mods = NativeModules()
+    var absent = py_call(b.object)
+    var labels = native_fitted_get(mods, model, "labels_", absent)
+    if labels is absent:
+        raise Error("mojolearn AgglomerativeClustering.predict: this instance is not "
+                    + "fitted yet; call fit first")
+    var linkage = native_fitted_get(mods, model, "linkage")
+    var metric = native_fitted_get(mods, model, "metric")
+    host_inference_scalar(linkage, context, True)
+    host_inference_scalar(metric, context, True)
+    # `_predicts`: single linkage under a euclidean metric name.
+    var predicts = py_type(linkage) is b.str and String(linkage) == "single"
+    if predicts:
+        agglo_hash_admitted(metric)
+        predicts = (agglo_metric_code(String(metric)) == -1) if Bool(py=py_call(b.isinstance, metric, b.str)) else False
+    if not predicts:
+        raise Error("NotImplementedError: mojolearn AgglomerativeClustering.predict: linkage=" + agglo_scalar_repr(linkage, context)
+                    + ", metric=" + agglo_scalar_repr(metric, context) + " has no predict rule; DEVIATION 2740 is single "
+                    + "linkage's own criterion (the nearest training row's cluster) under "
+                    + "the euclidean metric only")
+    var refs = native_fitted_get(mods, model, "_fit_X", PythonObject(None))
+    if refs is None:
+        raise Error("mojolearn AgglomerativeClustering.predict: prediction data was not "
+                    + "stored. Fit with AgglomerativeClustering(prediction_data=True), "
+                    + "which keeps the training rows this rule needs (DEVIATION 2740)")
+    var feature_value = native_fitted_get(mods, model, "n_features_in_")
+    host_inference_scalar(feature_value, context)
+    var n_features = Int(py=feature_value)
+    var q = _reference_queries(source, n_features, "AgglomerativeClustering.predict", context)
+    classical_admit_value(refs, context)
+    classical_admit_value(labels, context)
+    # Historical internal entry: no new resident reference set (the held state's predict without
+    # DBSCAN_CAP_RESIDENT; a set already resident answers, the same kernel words).
+    var result = agglo_public_predict(model, refs, binding, agglo_metric_code(String(metric)),
+        Int(py=classical_address(q)), Int(py=q.shape[0]), n_features, False, context)
+    _ = q^
+    return result

@@ -130,7 +130,9 @@ DEBT = {
     'bindings/causal_lm_public_door.mojo': {'cpython': 2},
     'bindings/causal_model_config_door.mojo': {'cpython': 1},
     'bindings/causal_operation_owner_door.mojo': {'cpython': 3},
-    'bindings/cfb_agglo_door.mojo': {'native_loaded_module': 2},
+    # lane typed-core-L4 wave 4d: `_fast_mst` moved to cfb_agglo_validate_unpack (1); `_agglo_x`'s builtins read
+    # moved with its warning to member_hierarchy_boundary_door.
+    'bindings/cfb_agglo_validate_unpack.mojo': {'native_loaded_module': 1},
     'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 7},
     'bindings/chem_door.mojo': {'native_loaded_module': 1},
     'bindings/class_weight_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
@@ -149,7 +151,8 @@ DEBT = {
     'bindings/cluster_centroid_fit_boundary_door.mojo': {'native_loaded_module': 1},
     'bindings/cluster_fit_public_native_pack.mojo': {'native_loaded_module': 2},
     'bindings/cluster_fit_public_native_unpack.mojo': {'cpython': 1, 'native_loaded_module': 9},
-    'bindings/cluster_native_door.mojo': {'native_loaded_module': 1},
+    # bindings/cluster_native_door.mojo: its one read moved with `_agglo_predict` to member_hierarchy_boundary_door
+    # (lane typed-core-L4 wave 4d).
     'bindings/cluster_pending_error_unpack.mojo': {'cpython': 2},
     'bindings/cluster_side_records_unpack.mojo': {'native_loaded_module': 1},
     'bindings/conformal_estimator_door.mojo': {'native_loaded_module': 2},
@@ -522,7 +525,9 @@ DEBT = {
     'providers/python/member_density_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_ensemble_boundary_door.mojo': {'native_loaded_module': 26},
     'providers/python/member_gbdt_boundary_door.mojo': {'native_loaded_module': 1},
-    'providers/python/member_hierarchy_boundary_door.mojo': {'native_loaded_module': 2},
+    # +2 lane typed-core-L4 wave 4d: the public adapter's component warning (was cfb_agglo_door `_agglo_x`) and
+    # `agglo_xc_predict`'s builtins read (was cluster_native_door `_agglo_predict`).
+    'providers/python/member_hierarchy_boundary_door.mojo': {'native_loaded_module': 4},
     'providers/python/member_kernel_svm_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},

@@ -18,7 +18,6 @@ from std.sys.compile import is_defined
 from bindings.classical_cluster_door import classical_cluster_c
 from bindings.kde_native_boundary_unpack import KDEResidentOwner, kde_resident_owner_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
-from bindings.agglo_native_boundary_door import AggloReferenceOwner, AggloHolder, agglo_reference_owner_pins, agglo_holder_pins
 from bindings.kde_admission_boundary_unpack import KDEAdmissionOwner
 
 comptime RUNTIME_CLUSTER_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
@@ -74,28 +73,9 @@ def register_KDEAdmissionOwner(mut module: PythonModuleBuilder) raises:
 # (the model's `_resident_holder` is gone). Recoverable at 5315fd0a8f.
 
 
-def register_AggloReferenceOwner(mut module: PythonModuleBuilder) raises:
-    var existing = PythonObject(None)
-    try:
-        existing = lookup_py_type_object[AggloReferenceOwner]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[AggloReferenceOwner]("_AggloReferenceOwner")
-        return
-    py_type_attach(module.module, "_AggloReferenceOwner", existing)
-
-
-def register_AggloHolder(mut module: PythonModuleBuilder) raises:
-    var existing = PythonObject(None)
-    try:
-        existing = lookup_py_type_object[AggloHolder]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[AggloHolder]("_AggloHolder")
-        return
-    py_type_attach(module.module, "_AggloHolder", existing)
+# TOMBSTONE: register_AggloReferenceOwner and register_AggloHolder (and their owner-type registrations)
+# deleted by lane typed-core-L4 wave 4d (the hierarchy member state owns the reference rows). Recoverable at
+# 5f585a7657.
 
 
 def build__mojolearn_runtime_cluster_host() -> PythonObject:
@@ -105,8 +85,6 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
         register_hdbscan_query_record(module)
         register_KDEResidentOwner(module)
         register_KDEAdmissionOwner(module)
-        register_AggloReferenceOwner(module)
-        register_AggloHolder(module)
         module.def_py_c_function(classical_cluster_c, "family_cluster_native_call")
         module.def_function[entry_host_numeric_mode]("runtime_cluster_host_numeric_mode")
         module.def_function[entry_host_vendor]("runtime_cluster_host_vendor")
@@ -116,8 +94,6 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
         # them in finalize(); see bindings/native_owner_registry.mojo).
         var published = module.finalize()
         register_native_owner_type[KDEResidentOwner](published, kde_resident_owner_pins)
-        register_native_owner_type[AggloReferenceOwner](published, agglo_reference_owner_pins)
-        register_native_owner_type[AggloHolder](published, agglo_holder_pins)
         return published
     except error:
         abort(String("failed to create _mojolearn_runtime_cluster_host: ", error))

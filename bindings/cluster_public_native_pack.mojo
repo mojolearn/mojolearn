@@ -27,7 +27,7 @@ from bindings.flowsom_native_door import som_predict, flowsom_predict
 from core.kmeans_variants_api import VariantsResultSlot
 from bindings.family_common_unpack import FAMILY_I32P
 from bindings.family_common_pack import family_array
-from bindings.cluster_native_door import _agglo_predict
+from providers.python.member_hierarchy_boundary_door import agglo_xc_predict
 from bindings.cluster_public_native_unpack import (
     CentersQuery, centers_query_stage, affinity_query_stage, centers_resident, centers_resident_call,
     centers_query_call, bisect_query_stage, bisect_query_call,
@@ -82,7 +82,7 @@ def cluster_operation(model: PythonObject, operation: Int, args: PythonObject,
     var mods = NativeModules()
     var binding = args[0]
     if operation == XC_OPN_FAMILY_XC_AGGLO_PREDICT:
-        return _agglo_predict(model, binding, args[1], context)
+        return agglo_xc_predict(model, binding, args[1], context)
     if cluster_query_variants(operation):
         var stage = centers_query_stage(mods, model, args[1], cluster_query_kind(operation), context, x_admitted)
         return _centers_query(model, binding, stage, context)

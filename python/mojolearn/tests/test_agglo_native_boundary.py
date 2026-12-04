@@ -60,7 +60,9 @@ def test_agglo_typed_requests_bypass_legacy_compute_entries(options, monkeypatch
 def test_agglo_python_descriptor_factory_is_refused_without_call(route, module, factory, monkeypatch):
     from mojolearn import _backend
 
-    model = _model(compute_distances=route == "cluster").fit(_x())
+    # THE VIEW HOLD (lane typed-core-L4 wave 4d): every entry, the labeled-reference ("predict") one
+    # included, is connected when a fit builds its member route; a held predict connects nothing.
+    model = _model(compute_distances=route == "cluster")
     calls = []
 
     def forbidden():
@@ -73,7 +75,7 @@ def test_agglo_python_descriptor_factory_is_refused_without_call(route, module, 
     # one refusal per replaced entry: "native provider requires compiled entry <name>"
     # (providers/python/neural_descriptor_pyapi_door.mojo:293)
     with pytest.raises(TypeError, match="compiled (extension )?entry"):
-        model.predict(_x()) if route == "predict" else model.fit(_x())
+        model.fit(_x())
     assert calls == []
 
 
@@ -159,20 +161,25 @@ def test_agglo_predict_keeps_namespace_identity_and_fitted_snapshot():
     assert all(vars(model)[name] is value for name, value in before.items())
 
 
-def test_agglo_mutable_rebound_labels_remain_visible():
+def test_agglo_rebound_reference_arrays_are_imported_once_and_repointed():
+    # THE VIEW HOLD (lane typed-core-L4 wave 4d): rebound `_fit_X` / `labels_` are imported ONCE at the
+    # next predict and the fields re-pointed to the new state's views; later in-place writes to the
+    # caller's own arrays are not seen (the recipe's one difference), writes through the fields are.
     model = _model().fit(_x())
     refs = np.asarray(model._fit_X).copy()
-    labels = np.asarray(model.labels_).copy()
+    labels = np.asarray(model.labels_).copy() + 9
     model._fit_X, model.labels_ = refs, labels
     before = np.asarray(model.predict(refs)).copy()
-    labels += 9
-    np.testing.assert_array_equal(np.asarray(model.predict(refs)), before + 9)
-    assert model._fit_X is refs and model.labels_ is labels
+    assert model._fit_X is not refs and model.labels_ is not labels
+    np.testing.assert_array_equal(np.asarray(model.labels_), labels)
+    labels += 1
+    np.testing.assert_array_equal(np.asarray(model.predict(refs)), before)
 
 
 def test_agglo_pickle_strips_native_residency_and_refits():
     model = _model().fit(_x())
     expected = np.asarray(model.predict(_x())).copy()
+    assert "_resident_holder" not in vars(model)
     assert "_resident_holder" not in model.__getstate__()
     restored = copy.deepcopy(model)
     np.testing.assert_array_equal(np.asarray(restored.predict(_x())), expected)
@@ -185,11 +192,10 @@ def test_agglo_legacy_internal_predict_keeps_direct_uploads():
 
     model = _model().fit(_x())
     expected = np.asarray(model.predict(_x())).copy()
-    model._resident_holder = None
     binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
     result = _hierarchy_impl._NATIVE(model, "family_xc_agglo_predict", (binding, _x()), _hierarchy_impl._NATIVE_CONTEXT)
     np.testing.assert_array_equal(np.asarray(result), expected)
-    assert model._resident_holder is None
+    assert "_resident_holder" not in vars(model)
 
 
 def test_agglo_resident_owner_does_not_keep_estimator_alive():
