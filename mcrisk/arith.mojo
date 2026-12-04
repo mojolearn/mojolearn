@@ -15,7 +15,7 @@ Every buffer is addressed as (pointer, base offset): no pointer arithmetic, no s
 from std.memory import bitcast
 from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_mul, identical_sqrt, identical_ndtr,
-    identical_ndtri, identical_pow,
+    identical_ndtri, identical_pow, _cephes_erfcf_ge1,
 )
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
@@ -77,6 +77,18 @@ def mc_pow(x: Float32, p: Float32) -> Float32:
 def mc_ncdf(x: Float32) -> Float32:
     """The standard normal CDF (checks/numerics.mojo `identical_ndtr`)."""
     return ftz(identical_ndtr(ftz(x)))
+
+
+@always_inline
+def mc_ncdf_lower(x: Float32) -> Float32:
+    """N(x) for x <= 0 with the lower tail's own digits: below x = -sqrt(2) it is 0.5 erfc(-x / sqrt 2) through
+    Cephes' erfc body (checks/numerics.mojo `_cephes_erfcf_ge1`, the one `portable_erff` takes for |z| >= 1), as
+    Cephes `ndtrf` forms it; `mc_ncdf`'s 0.5 (1 + erf) loses the tail to the cancellation against 1. Elsewhere
+    `mc_ncdf`. Used where a small N multiplies a large word (`bs_price_of`'s out-of-the-money twin)."""
+    var z = mc_m(-ftz(x), Float32(0.70710677))
+    if z >= Float32(1.0):
+        return mc_m(Float32(0.5), ftz(_cephes_erfcf_ge1(z)))
+    return mc_ncdf(x)
 
 
 @always_inline

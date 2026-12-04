@@ -31,7 +31,7 @@ Every comparison reads words the identical seams produced, so the iteration coun
 every column.
 """
 from mcrisk.arith import (
-    mc_m, mc_q, mc_a, mc_s, mc_exp, mc_log, mc_sqrt, mc_ncdf, mc_npdf, mc_pos, mc_nan, MC_SQRT_2PI,
+    mc_m, mc_q, mc_a, mc_s, mc_exp, mc_log, mc_sqrt, mc_ncdf, mc_ncdf_lower, mc_npdf, mc_pos, mc_nan, MC_SQRT_2PI,
 )
 
 comptime BS_PRICE = 0
@@ -83,6 +83,17 @@ def bs_core(cp: Float32, s: Float32, k: Float32, t: Float32, r: Float32, sig: Fl
 
 @always_inline
 def bs_price_of(c: BsCore) -> Float32:
+    """The price. In the money (cp (S e^{-qt} - K e^{-rt}) > 0) it is the out-of-the-money twin plus that forward
+    intrinsic (put-call parity): the twin's two terms are small, its normal tails come from `mc_ncdf_lower`, and the
+    forward intrinsic does not depend on sigma, so the price's sigma-dependent words keep their digits. The direct
+    form subtracts two words near S whose rounding (a few ulps of S) moved the implied volatility of a deep
+    in-the-money option by 3e-4 (mcrisk_bs implied row 30: S 100, K 90, t 0.1, vega 0.046)."""
+    var fwd = mc_m(c.cp, mc_s(c.sf, c.kf))
+    if fwd > Float32(0):
+        var o1 = mc_ncdf_lower(-mc_m(c.cp, c.d1))
+        var o2 = mc_ncdf_lower(-mc_m(c.cp, c.d2))
+        var twin = mc_m(-c.cp, mc_s(mc_m(c.sf, o1), mc_m(c.kf, o2)))
+        return mc_a(twin, fwd)
     return mc_m(c.cp, mc_s(mc_m(c.sf, c.nd1), mc_m(c.kf, c.nd2)))
 
 

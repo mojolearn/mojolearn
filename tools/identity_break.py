@@ -1723,6 +1723,10 @@ LANE_REVISIONS = {
     "fn-pkpd-expm": "native-triage-pade-solve-1",
     "fn-pkpd-expm-multiply": "native-triage-pade-solve-1",
     "fn-pkpd-simulate-expm": "native-triage-pade-solve-1",
+    # lane native-triage (2026-12-04): an in-the-money Black-Scholes price is its out-of-the-money twin plus the
+    # forward intrinsic, the twin's tails through Cephes' erfc
+    "fn-mcrisk-bs": "native-triage-itm-twin-1",
+    "fn-mcrisk-iv": "native-triage-itm-twin-1",
     # lane astro-precision (2026-12-03): geodetic -> local from angle differences, ENU -> geodetic corrected
     "fn-astro-frames": "astro-precision-local-differences-1",
     # lane untangle-loads-2 (2026-12-02): the class-weight cells (device and HostLogisticRegression)
@@ -2134,6 +2138,11 @@ NON_SIZE_REVISIONS = {
                               "(pk_expm); expm_multiply words move"),
     "fn-pkpd-simulate-expm": ("2026-12-04 (lane native-triage): the engine's interval propagators take pk_expm's LU "
                               "solve; simulated concentrations move"),
+    "fn-mcrisk-bs": ("2026-12-04 (lane native-triage): bs_price_of prices an in-the-money option as its "
+                     "out-of-the-money twin plus cp (S e^-qt - K e^-rt), the twin's normal tails by erfc "
+                     "(mcrisk/arith.mojo mc_ncdf_lower); in-the-money prices move"),
+    "fn-mcrisk-iv": ("2026-12-04 (lane native-triage): the implied-volatility iteration reads the in-the-money twin "
+                     "price; in-the-money implied volatilities move"),
     "fn-astro-frames": ("2026-12-03 (lane astro-precision): geodetic2enu / geodetic2ned are formed from the angle and "
                         "height differences instead of subtracting two float32 ECEF words, and enu2geodetic / "
                         "ned2geodetic take one residual correction after Bowring (astro/geodesy.mojo to_local, "
