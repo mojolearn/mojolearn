@@ -5,9 +5,10 @@
 # (bindings/mcls_common.mojo), then the SAME cuML-backed entry of the
 # metrics binding the shell resolved (`_get_binding(numeric_mode)`) with the
 # same addresses and parameter lists. The options of the regression errors
-# and r2_score run the x_metrics program of bindings/metrics_reg_door.mojo
-# itself (`_mean_error`, `_r2_options`), as `regression_error_options` and
-# `r2_score_options` did. Same kernels, same operands: the bits do not move.
+# and r2_score run the regression entry through bindings/metrics_reg_door.mojo
+# `_reg_metric` (REG_MSE / REG_MAE / REG_RMSE, REG_R2; the deleted
+# `_mean_error` / `_r2_options` import re-pointed, lane typed-core-L8 wave 4d),
+# as `regression_error_options` and `r2_score_options` did. Same kernels, same operands: the bits do not move.
 # The label-pair metrics (rand, adjusted rand, mutual information,
 # homogeneity, completeness, v-measure, Fowlkes-Mallows and the fused
 # homogeneity_completeness_v_measure; lane mf-cluster5) are UNPACK here and
@@ -52,7 +53,9 @@ from bindings.family_common_pack import (
     family_call,
     family_array,
 )
-from bindings.metrics_reg_door import _mean_error, _r2_options
+from bindings.metrics_reg_door import _reg_metric
+from bindings.metrics_reg_run import REG_MSE, REG_MAE, REG_RMSE, REG_R2
+from core.metrics_reg_entry import METRICS_REG_FLAG_FORCE_FINITE
 from bindings.metrics_native_inputs_door import metric_shape
 from bindings.mcls_common_unpack import (
     mc_b, mc_len, mc_float, mc_int, mc_is_str, mc_entry, mc_shape_of, mc_rank, mc_dim, mc_i32_1d, mc_f32_1d,
@@ -415,11 +418,9 @@ def _regression_error(args: PythonObject, context: PythonObject) raises -> Pytho
             or (mc_rank(shape) == 2 and mc_dim(shape, 1) != 1)):
         # `regression_error_options`: the x_metrics program
         var rest = Python.tuple(args[2], args[3], args[4], args[5], args[6])
-        if name == "mean_squared_error":
-            return _mean_error(rest, "sq", name, False, 0.0, "", context)
-        if name == "mean_absolute_error":
-            return _mean_error(rest, "abs", name, False, 0.0, "", context)
-        return _mean_error(rest, "sq", name, True, 0.0, "", context)
+        # the old `_mean_error(rest, "sq" / "abs", name, root)`: the same builder on the entry
+        var metric = REG_MSE if name == "mean_squared_error" else (REG_MAE if name == "mean_absolute_error" else REG_RMSE)
+        return _reg_metric(metric, rest, rest[3], name, False, 0, 0.0, rest[4], context)
     var yt = mc_regression_f32_1d(args[2], "y_true", context)
     var yp = mc_regression_f32_1d(args[3], "y_pred", context)
     mc_pair_check(yt, yp, "y_true", "y_pred")
@@ -455,7 +456,10 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
             or not Bool(py=family_call(mc_b().bool, args[5]))
             or (mc_rank(shape) == 2 and mc_dim(shape, 1) != 1)):
         # `r2_score_options`: the x_metrics program
-        return _r2_options(Python.tuple(args[1], args[2], args[3], args[4], args[5], args[6]), context)
+        # the old `_r2_options`: REG_R2 on the entry (its n < 2 NaN and warning in `_reg_metric`)
+        var rest = Python.tuple(args[1], args[2], args[3], args[4], args[5], args[6])
+        var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=family_call(mc_b().bool, args[5])) else 0
+        return _reg_metric(REG_R2, rest, rest[3], "r2_score", True, flags, 0.0, rest[5], context)
     var y = mc_f32_1d(args[1], "y_true", True, context)
     var yh = mc_f32_1d(args[2], "y_pred", True, context)
     mc_pair_check(y, yh, "y_true", "y_pred")
