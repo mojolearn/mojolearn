@@ -110,7 +110,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CONN_BORROWED
 from core.member_families import MEMBER_FAMILY_HIERARCHY
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -519,8 +519,16 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var edge_mode = 0
     if options.constrained:
         _connectivity_check(slot, n)
-        conn_count = len(slot[].conn_words)
-        conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
+        if (call[].flags & MEMBER_CONN_BORROWED) != 0:
+            # The caller lent the matrix it read for this X (`hierarchy_connectivity`) by pointer, as the
+            # class's `_agglo_x` passed it: no copy (lane typed-core-L4 wave 4d).
+            conn_count = call[].y.rows * call[].y.cols
+            if conn_count > 0 and not call[].y.dense_host(MEMBER_F32):
+                raise Error("member ABI: a lent connectivity matrix is a dense host float32 view")
+            conn_address = call[].y.data if conn_count > 0 else 0
+        else:
+            conn_count = len(slot[].conn_words)
+            conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
         edges = slot[].conn_edges
         edge_mode = slot[].conn_mode
     var threshold = slot[].threshold if options.has_threshold else Float64(0)
