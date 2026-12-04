@@ -21,7 +21,8 @@ from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_cpython_table import cpython_table
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
+from bindings.py_scalars import builtin_types
 from bindings.native_prepared_owner_unpack import prepared_namespace_admitted, prepared_namespace_admit
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_item, py_setattr, py_setitem, py_type
 from checks.numerics import NUMERIC_IDENTICAL
@@ -3778,7 +3779,7 @@ def _fingerprint_hash(mut mods: NativeModules, model: PythonObject) raises -> Py
 def _digest_scalar_member(mut members: List[NativeArchiveMember], name: String, value: PythonObject) raises:
     """A metadata scalar of the model (a kind word, a size, a shape tuple) as
     the UTF-8 text of `str(value)`: the text the fingerprint always hashed."""
-    var text = String(py_call(native_loaded_module("builtins").str, value))
+    var text = String(py_call(builtin_types()[].t_str, value))
     var raw = archive_text_bytes(text)
     var count = len(raw)
     members.append(archive_owned(name, String("U"), List[Int](length=1, fill=count), 1, raw^))

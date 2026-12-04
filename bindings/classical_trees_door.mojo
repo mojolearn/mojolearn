@@ -8,6 +8,7 @@
 # the ones the classical door ran before: moved unchanged.
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
+from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.native_operation_codes import operation_table, OP_ROUTE_TREES, OP_ROUTE_HOST_TREE, OP_LEAF_NONE
 from bindings.native_operation_names_unpack import operation_lookup, operation_code
@@ -65,9 +66,7 @@ def classical_trees_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
     """`trees_native_call(model, operation, args, context)`: the same four
     arguments `classical_native_call` received."""
     try:
-        var request = PythonObject(from_borrowed=args_ptr)
-        if len(request) != 4:
-            raise Error("TypeError: trees_native_call requires model, operation, arguments and context")
+        var request = c_entry_args(args_ptr, 4, "TypeError: trees_native_call requires model, operation, arguments and context")
         var call = AdmittedCall()
         var b = call.builtins()
         if py_type(request[1]) is b.int and py_type(request[3]) is b.dict:

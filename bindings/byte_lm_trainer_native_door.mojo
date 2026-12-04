@@ -25,8 +25,9 @@ from std.memory import ArcPointer, unsafe_memcpy
 from std.os import getenv
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import (
+    native_error_raise, ERR_PENDING, ERR_TYPE, ERR_RUNTIME, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_ATTRIBUTE,
+)
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains, py_setattr
 from bindings.classical_arrays_door import classical_input, classical_address, classical_cast_kind, classical_is_array, classical_dtype_str
@@ -51,7 +52,6 @@ from core.sha256_file import sha256_file
 from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.fitted_digest import fitted_digest_hex
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
-from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from bindings.byte_checkpoint_native_door import byte_checkpoint_save, byte_checkpoint_load
 from providers.python.byte_lm_json_checkpoint_pyapi_door import BYTE_JSON_LIMIT, byte_json_payload, byte_json_arrays, byte_json_encode, byte_json_read, byte_json_write
 from bindings.tsa_hw_native_door import tsa_array, tsa_array_unfilled
@@ -1962,18 +1962,6 @@ def byte_lm_trainer_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
     except error:
         if io_error.pending:
             return io_error^.restore()
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        var text = String(error)
-        if text.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if text.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if text.startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if text.startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if text.startswith("AttributeError:"):
-            # `digest_` of a fast trainer (lane covn-digest): an attribute that does not exist, so hasattr is False
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # The classes its ladder raised before lane typed-core-L5 (B3): a caller's pending Python error, then these
+        # (AttributeError: `digest_` of a fast trainer, lane covn-digest, so hasattr is False), else ValueError.
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED | ERR_ATTRIBUTE)

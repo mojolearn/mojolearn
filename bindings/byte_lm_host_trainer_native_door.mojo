@@ -7,15 +7,15 @@ CPU forward over the host oracles. CPU training is
 from std.python import Python, PythonObject
 from std.memory import bitcast, unsafe_memcpy
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_NOT_IMPLEMENTED, ERR_IMPORT
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from bindings.native_array_storage_door import native_array_zeros
 from bindings.byte_lm_trainer_native_door import byte_state_unpack, _tier_process, byte_lm_model_digest
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 from providers.python.byte_lm_json_checkpoint_pyapi_door import byte_json_payload, byte_json_arrays, byte_json_read
 from bindings.linalg_ops_native_unpack import linalg_ops_operation
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
+from bindings.py_scalars import builtin_types
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from providers.python.byte_lm_metadata_pyapi_door import _Shape, _shape_of, byte_lm_lengths, byte_lm_config_operation
 from bindings.admitted_sequence_door import admit_nd_owned_f32
@@ -38,8 +38,8 @@ comptime _IGNORE_INDEX = -100
 
 
 def _text(value: PythonObject) raises -> String:
-    var b = native_loaded_module("builtins")
-    return String(py=py_call(b.str, value))
+    var b = builtin_types()
+    return String(py=py_call(b[].t_str, value))
 
 
 def _f32_array(n: Int, context: PythonObject) raises -> PythonObject:
@@ -453,13 +453,5 @@ def byte_lm_host_trainer_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C")
     except error:
         if io_error.pending:
             return io_error^.restore()
-        var text = String(error)
-        if text.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if text.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if text.startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if text.startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # The classes its ladder raised before lane typed-core-L5 (B3): these, else ValueError with the text.
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_NOT_IMPLEMENTED | ERR_IMPORT)

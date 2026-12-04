@@ -34,8 +34,12 @@ from chem.scan import LP
 from chem.chem_host import MolBatch, host_check, host_read_smiles
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host
 from chem.descriptors import DESC_COUNT, desc_name
-from chem.paths import PATH_MAX
-from chem.select import maxmin_first_pick
+from chem.select import maxmin_seed_picks
+from chem.door_run import (
+    chem_check_radius, chem_check_fp_size, chem_check_paths, chem_check_unsupported, chem_check_thresh,
+    chem_check_pick_size, chem_check_first_pick, chem_check_first_count, chem_check_seed,
+    chem_maxmin_check_found, chem_descriptor_column, chem_descriptor_select, chem_picks_widen,
+)
 
 #: Which operations have a device implementation (the `device` rule, core/function_device.mojo).
 comptime _CHEM_FP_HAS_GPU = True
@@ -285,8 +289,7 @@ def _molecules_smiles_only(source: PythonObject, who: String, b: PythonObject) r
 
 def _fp_size(value: PythonObject, who: String, b: PythonObject) raises -> Int:
     var f = _int(value, who, "fp_size", b)
-    if f < 8 or f % 8 != 0 or f > (1 << 24):
-        raise Error("ValueError: " + who + ": fp_size must be a positive multiple of 8 up to 2^24, got " + String(f))
+    chem_check_fp_size(f, who)  # RUN
     return f
 
 
@@ -305,13 +308,11 @@ def chem_morgan(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var who = String("morgan_fingerprint")
     var device = function_device_admit(args[6], who, _CHEM_FP_HAS_GPU, True, context, b)
     var radius = _int(args[1], who, "radius", b)
-    if radius < 0 or radius > 16:
-        raise Error("ValueError: " + who + ": radius must be between 0 and 16, got " + String(radius))
+    chem_check_radius(radius, who)  # RUN
     var fp_size = _fp_size(args[2], who, b)
     var count = _flag(args[3], who, "count", b)
-    if _flag(args[4], who, "include_chirality", b):
-        raise Error("ValueError: " + who + ": include_chirality=True is not supported (SMILES stereo marks are read "
-                    + "and not kept); use include_chirality=False")
+    chem_check_unsupported(_flag(args[4], who, "include_chirality", b), who,
+                           "include_chirality=True is not supported (SMILES stereo marks are read and not kept); use include_chirality=False")
     var redundant = _flag(args[5], who, "include_redundant_environments", b)
     var image = _image(device, context, who, b)
     var batch = _molecules(args[0], who, context, b)
@@ -333,14 +334,11 @@ def chem_paths(args: PythonObject, context: PythonObject) raises -> PythonObject
     var device = function_device_admit(args[6], who, _CHEM_FP_HAS_GPU, True, context, b)
     var min_path = _int(args[1], who, "min_path", b)
     var max_path = _int(args[2], who, "max_path", b)
-    if min_path < 1 or max_path < min_path or max_path > PATH_MAX:
-        raise Error("ValueError: " + who + ": need 1 <= min_path <= max_path <= " + String(PATH_MAX) + ", got "
-                    + "min_path=" + String(min_path) + ", max_path=" + String(max_path))
+    chem_check_paths(min_path, max_path, who)  # RUN
     var fp_size = _fp_size(args[3], who, b)
     var count = _flag(args[4], who, "count", b)
-    if _flag(args[5], who, "branched_paths", b):
-        raise Error("ValueError: " + who + ": branched_paths=True is not supported; use branched_paths=False "
-                    + "(linear paths)")
+    chem_check_unsupported(_flag(args[5], who, "branched_paths", b), who,
+                           "branched_paths=True is not supported; use branched_paths=False (linear paths)")
     var image = _image(device, context, who, b)
     var batch = _molecules(args[0], who, context, b)
     var l = batch.layout()
@@ -378,15 +376,7 @@ def chem_descriptors(args: PythonObject, context: PythonObject) raises -> Python
         if n < 1:
             raise Error("ValueError: " + who + ": names is empty")
         for i in range(n):  # driver-loop: over the caller's column names (UNPACK)
-            var s = read_str(names[i], "names")
-            var found = -1
-            for k in range(DESC_COUNT):
-                if desc_name(k) == s:
-                    found = k
-            if found < 0:
-                raise Error("ValueError: " + who + ": unknown descriptor '" + s + "'; the names are those of "
-                            + "DESCRIPTOR_NAMES")
-            cols.append(found)
+            cols.append(chem_descriptor_column(read_str(names[i], "names"), who))  # RUN: the name's column
     var image = _image(device, context, who, b)
     var batch = _molecules(args[0], who, context, b)
     var l = batch.layout()
@@ -397,14 +387,9 @@ def chem_descriptors(args: PythonObject, context: PythonObject) raises -> Python
     mods.released()
     if args[1] is None:
         return full
-    # PACK: the requested columns, in the caller's order
-    var k = len(cols)
-    var res = family_array(Python.tuple(l.m, k), "<f4", context)
-    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=_addr(full))
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=_addr(res))
-    for i in range(l.m):  # PACK: a column selection copy
-        for j in range(k):
-            dst[i * k + j] = src[i * DESC_COUNT + cols[j]]
+    # RUN: the requested columns, in the caller's order, into the array PACK returns
+    var res = family_array(Python.tuple(l.m, len(cols)), "<f4", context)
+    chem_descriptor_select(_addr(full), _addr(res), l.m, cols)
     _ = full^  # src reads full's words: keep it alive past the copy (its only reference is this local)
     return res
 
@@ -419,10 +404,9 @@ def chem_butina(args: PythonObject, context: PythonObject) raises -> PythonObjec
         raise Error("TypeError: " + who + ": metric must be a string")
     var metric = fp_metric_word(family_str(py_call(py_attr(args[3], "lower"))), who)
     var thresh = Float64(py=py_call(b.float, args[1]))
-    if not (thresh >= 0.0 and thresh <= 1.0):
-        raise Error("ValueError: " + who + ": dist_thresh must be between 0 and 1, got " + String(thresh))
-    if _flag(args[2], who, "reordering", b):
-        raise Error("ValueError: " + who + ": reordering=True is not supported; use reordering=False")
+    chem_check_thresh(thresh, who)  # RUN
+    chem_check_unsupported(_flag(args[2], who, "reordering", b), who,
+                           "reordering=True is not supported; use reordering=False")
     var image = _image(device, context, who, b)
     var x = fp_input(args[0], metric, who, "fingerprints", context)
     var n = x.rows
@@ -458,48 +442,28 @@ def chem_maxmin(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var x = fp_input(args[0], metric, who, "fingerprints", context)
     var n = x.rows
     var pick_size = _int(args[1], who, "pick_size", b)
-    if pick_size < 0 or pick_size > n:
-        raise Error("ValueError: " + who + ": pick_size must be between 0 and the number of fingerprints ("
-                    + String(n) + "), got " + String(pick_size))
+    chem_check_pick_size(pick_size, n, who)  # RUN
     var first = List[Int]()
     if args[2] is not None:
         var k = Int(py=py_call(b.len, args[2]))
         for i in range(k):  # driver-loop: over the caller's first picks (UNPACK)
             var p = _int(args[2][i], who, "first_picks", b)
-            if p < 0 or p >= n:
-                raise Error("ValueError: " + who + ": first_picks holds " + String(p) + ", outside 0 .. "
-                            + String(n - 1))
-            for q in first:
-                if q == p:
-                    raise Error("ValueError: " + who + ": first_picks holds " + String(p) + " twice")
+            chem_check_first_pick(p, n, first, who)  # RUN
             first.append(p)
-        if len(first) > pick_size:
-            raise Error("ValueError: " + who + ": first_picks has more entries than pick_size")
+        chem_check_first_count(len(first), pick_size, who)  # RUN
     var seed = UInt64(0)
     if args[3] is not None:
-        var s = _int(args[3], who, "seed", b)
-        if s < 0:
-            raise Error("ValueError: " + who + ": seed must be a non-negative integer or None, got " + String(s))
-        seed = UInt64(s)
+        seed = chem_check_seed(_int(args[3], who, "seed", b), who)  # RUN
     var image = _image(device, context, who, b)
     var picks = List[Int32](length=max(pick_size, 1), fill=Int32(-1))
-    var n_first = len(first)
-    for q in range(n_first):  # UNPACK: the caller's first picks
-        picks[q] = Int32(first[q])
-    if n_first == 0 and pick_size > 0:
-        picks[0] = maxmin_first_pick(seed, n)
-        n_first = 1
+    var n_first = maxmin_seed_picks(picks, first, pick_size, seed, n)  # RUN: the starting picks
     var r = ChemRequest(RUN_MAXMIN, GL(n, x.width, metric), x.buf.addr, Int(picks.unsafe_ptr()), pick_size, n_first,
                         0, 0)
     _run(image, r)
     _ = x^
     mods.released()
-    for q in range(pick_size):  # every pick found (a point is always left while picks < n)
-        if picks[q] < 0:
-            raise Error("RuntimeError: " + who + ": pick " + String(q) + " found no point")
+    chem_maxmin_check_found(picks, pick_size, who)  # RUN
     var k_picks = pick_size
     var res = family_array(Python.tuple(k_picks), "<i8", context)
-    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_addr(res))
-    for i in range(k_picks):  # PACK: widen the picks to int64
-        dst[i] = Int64(picks[i])
+    chem_picks_widen(picks, _addr(res), k_picks)  # RUN: the int64 words PACK returns
     return res

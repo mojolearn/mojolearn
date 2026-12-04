@@ -8,6 +8,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_get
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import AdmittedBuf
 from bindings.arena_cache_run import ArenaCachePut, arena_scopes_live, arena_scope_floor, arena_scope_store_put
 from bindings.arena_scope_door import arena_scope_active
@@ -71,7 +72,7 @@ def rs_resident(binding: PythonObject, provider: PythonObject, context: PythonOb
     if local is None:
         return rs^
     var scope = arena_scope_active(local, native_loaded_module("_thread")._local,
-                                   native_loaded_module("builtins").str, context["arena_scope_owner"],
+                                   builtin_types()[].t_str, context["arena_scope_owner"],
                                    context["arena_scope_class"])
     if scope < 0:
         return rs^

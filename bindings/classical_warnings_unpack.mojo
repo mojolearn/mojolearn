@@ -2,6 +2,7 @@
 # Native handling for established classical validation warnings. The
 # warnings module's Python display and formatting hooks are never invoked.
 from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.classical_keys_unpack import classical_keys
@@ -100,7 +101,7 @@ def _warning_match(pattern: PythonObject, text: PythonObject, context: PythonObj
 
 
 def _warning_write(text: String, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = classical_keys()
     var stream = py_get(_warning_fields(py_item(context, nk[].k_warning_sys_fields)), nk[].k_stderr)
     if stream is None:
@@ -117,7 +118,7 @@ def _warning_write(text: String, context: PythonObject) raises:
         raise Error("TypeError: warning output requires native file storage")
     var encoding = py_call(py_item(context, nk[].k_warning_textio_encoding).__get__, stream)
     var errors = py_call(py_item(context, nk[].k_warning_textio_errors).__get__, stream)
-    if py_type(encoding) is not b.str or py_type(errors) is not b.str:
+    if py_type(encoding) is not b[].t_str or py_type(errors) is not b[].t_str:
         raise Error("TypeError: warning output encoding must be native metadata")
     var name = String(py_call(encoding.lower().replace, "_", "-"))
     if name != "utf-8" and name != "utf8" and name != "ascii" and name != "latin-1" and name != "iso8859-1":
