@@ -1720,29 +1720,47 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     its class codes, a partition's fold ids or the per-split roles, the
     explicit word, no stratified assignment; the weights part is present
     whenever roles are). Result words: [coef (kp x d) | intercept (kp) |
-    best C | n_iter | scores (folds x C)]."""
+    best C | n_iter | scores (folds x C)].
+    Public door routes (lane typed-core-L1 wave 4h,
+    providers/python/member_xlinear_boundary_door.mojo
+    `xl_logistic_cv_public_fit`): MEMBER_SPLITS_GIVEN, THE DOOR'S SPLIT
+    ROUTE (its own `_xl_cv_splits` and helper table, the same two RUNs as its
+    `_xl_cv_fold_ids_f32`, the explicit word; word 4 is not read);
+    MEMBER_CW_GIVEN (+ _BALANCED), the door's own class-weight table
+    (`xl_class_weights_unpack`) in `y_given`, in place of word 5 and its tail
+    (the fit weights then present, as the door's `class_weight is not None`)."""
     var estimator = _name(slot)
     var folds = Int(p[4])
-    var explicit = p[4] < 0.0
+    var splits_given = (call[].flags & MEMBER_SPLITS_GIVEN) != 0
+    var explicit = splits_given or p[4] < 0.0
     var ids = List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
-    if explicit:
+    if splits_given:
+        var given_words = _given_words(call)
+        folds = len(given_words.train)
+        _cv_fold_words_at(call[].route.fourth, given_words, n, estimator, Int(ids.unsafe_ptr()), roles)
+    elif explicit:
         var sides = _cv_sides(p[4], n, call[].y.data, k, 0, 0, 0, spec)
         folds = sides.splits()
         _cv_fold_words(spec, sides, n, estimator, Int(ids.unsafe_ptr()), roles)
         for w in range(len(sides.least)):  # small-loop(one notice per splitter warning: StratifiedKFold's)
             member_notice_add(slot[].notices, MEMBER_NOTICE_SPLIT_LEAST, Float64(sides.least[w]), Float64(spec.k))
-    # word 5: 1 'balanced', 2 a dict (its table in the tail; lane mf-adm3)
-    var balanced = p[5] == 1.0
-    var keyed = p[5] == 2.0
+    # word 5: 1 'balanced', 2 a dict (its table in the tail; lane mf-adm3);
+    # MEMBER_CW_GIVEN: the door's table instead (word 5 not read)
+    var cw_given = (call[].flags & MEMBER_CW_GIVEN) != 0
+    if cw_given and (not call[].y_given.dense_host(MEMBER_F32) or call[].y_given.rows * call[].y_given.cols != k):
+        raise Error("TypeError: a " + estimator + " member reads the given class weights as " + String(k)
+            + " host float32 words")
+    var balanced = ((call[].flags & MEMBER_CW_GIVEN_BALANCED) != 0) if cw_given else p[5] == 1.0
+    var keyed = (not cw_given) and p[5] == 2.0
     var nc = Int(p[6])
     var given = call[].weights.rows > 0
     if given:
         _dense(call[].weights, "sample_weight", estimator)
         if call[].weights.rows != n or call[].weights.cols != 1:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
-    var weigh = given or balanced or keyed or len(roles) > 0
+    var weigh = given or cw_given or balanced or keyed or len(roles) > 0
     var y_size = (4 if weigh else 2) * n + len(roles)
     var parts = List[Float32](length=y_size, fill=0.0)
     var base = Int(parts.unsafe_ptr())
@@ -1765,8 +1783,9 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     if keyed:
         # the door's `xl_class_weights_unpack` words, read at UNPACK
         class_weight = member_cw_table_f32(p, 7 + nc, k, "class_weight contains labels absent from y")
+    var table = call[].y_given.data if cw_given else Int(class_weight.unsafe_ptr())
     var prep = XlClassPrepRequest(True, call[].y.data, call[].weights.data if given else 0,
-        Int(class_weight.unsafe_ptr()), base + 4 * 2 * n if (balanced or keyed) else 0, n, k, balanced, True)
+        table, base + 4 * 2 * n if (cw_given or balanced or keyed) else 0, n, k, balanced, True)
     var width = kp * (d + 1)
     var ip: List[Int] = [Int(p[2]), 1 if p[1] != 0.0 else 0, kp, nc, folds, 1 if weigh else 0]
     if explicit:
