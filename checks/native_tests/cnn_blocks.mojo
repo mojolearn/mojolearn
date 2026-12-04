@@ -21,6 +21,10 @@ add entries as the door composes it (bindings/xcnn_conv_native_door.mojo).
 The torch comparison of the adaptive reference stays in Python (ORACLE).
 The units are independent and run across the native host worker pool.
 """
+# Oracle rows (lane oracle-G6): Dropout2d by its mask invariants (unit 0: one draw per channel, the 1 / (1 - p) scale, p = 0 / 1, the backward g * mask); BasicBlock by the float64 composition of PyTorch's conv / batch_norm / ReLU / add (units 8-9).
+# oracle-invariant: mojolearn.Dropout2d
+# oracle-invariant: mojolearn.BasicBlock
+
 from std.math import sqrt
 from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from x_cnn.conv_run import (

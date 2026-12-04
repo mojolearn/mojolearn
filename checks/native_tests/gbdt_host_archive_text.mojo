@@ -18,6 +18,9 @@ trees; cases 0-2 insert one record after `losses 0`.
 
 The entry is host code on both columns (it reads text, no device).
 """
+# Oracle row (lane oracle-G6): HostGBDT by its model-text reader on literal texts (the reader GradientBoosting.predict uses on the host column).
+# oracle-invariant: mojolearn.HostGBDT
+
 from core.host_archive_gbdt import host_archive_gbdt_text
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require

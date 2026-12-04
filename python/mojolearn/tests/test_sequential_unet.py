@@ -5,6 +5,10 @@ without normalization (so the loss of the first full batch is the loss of the lo
 step of a learning rate too small to move a float32 parameter), finite small fits, masks given per sample as
 (classes, height, width), the dice refusals, and the save / load round trip. The tape-level numerics (the
 hand-checked Dice terms, host against device words) are checked natively (checks/native_tests/nn_seg_losses.mojo)."""
+# Oracle row (lane oracle-G6): UNet by its layer sequence against Ronneberger et al.'s architecture
+# (test_unet_layers_transposed_batch, test_unet_norm_and_bilinear).
+# oracle-invariant: mojolearn.UNet
+
 import numpy as np
 import pytest
 

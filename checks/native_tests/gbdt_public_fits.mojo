@@ -42,6 +42,10 @@ Inputs are the original NumPy streams, stored by `tools/gbdt_native_fixtures.py`
 under `checks/native_tests/fixtures/gbdt/` (column-major X). Every option,
 assertion and tolerance is the original test's.
 """
+# Oracle row (lane oracle-G6): OrderedRMSE by its invariants here (two fits the same bytes; unit weights give the
+# unweighted text).
+# oracle-invariant: mojolearn.OrderedRMSE
+
 from std.math import isfinite, log, log2, min, max
 from std.math import nan as math_nan
 from std.memory import bitcast

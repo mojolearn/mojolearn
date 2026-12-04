@@ -12,6 +12,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.bayes import bayes_sigma_cell
 from x_linear.bayes_words import bayes_out_words, ard_out_words
+from x_linear.sgd_loop_words import sgd_result_words
 from x_linear.ops import FP
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -218,6 +219,35 @@ def xl_fit_sizes(algo: Int, n: Int, d: Int, fit_intercept: Bool) -> XlFitSizes:
     if algo == ALGO_ISOTONIC:
         return XlFitSizes(3 + 2 * n, 6 * n, 3 * n)
     return XlFitSizes(0, 0, 0)
+
+
+def xl_sgd_sizes(problems: Int, n: Int, d: Int) -> XlFitSizes:
+    """The SGD family's fit words (x_linear/sgd_host.mojo `sgd_fit`: coef | intercept | the tail; per problem n
+    targets and d q words, then the epochs run; per problem n order words). Moved verbatim out of
+    bindings/x_linear_sgd_unpack.mojo (lane oracle-G6)."""
+    return XlFitSizes(sgd_result_words(problems, d), problems * (n + d + 1), problems * n)
+
+
+def xl_ridge_class_sizes(t: Int, n: Int, d: Int) -> XlFitSizes:
+    """RidgeClassifier's ALGO_RIDGE words over T targets (x_linear/ridge_host.mojo `ridge_fit`, one alpha): coef
+    T d | intercept T | alpha | score | one error | status. Moved verbatim out of
+    bindings/x_linear_sgd_unpack.mojo (lane oracle-G6)."""
+    return XlFitSizes(t * d + t + 2 + 1 + 1, 3 * d * d + 3 * d + t + d * t + 2 * n, 1)
+
+
+def xl_logcv_sizes(n: Int, d: Int, kp: Int, folds: Int, n_cs: Int) -> XlFitSizes:
+    """LogisticRegressionCV's ALGO_LOGCV words (x_linear/logcv_host.mojo `logcv_fit`): coef K' d | intercept K' | C_ |
+    n_iter | scores F nC; theta P | C | objective scratch n (K' + 1) | L-BFGS work (P = K' (d + 1)); five int words.
+    Moved verbatim out of bindings/x_linear_cv_unpack.mojo (lane oracle-G6)."""
+    var p = kp * (d + 1)
+    return XlFitSizes(kp * d + kp + 2 + folds * n_cs, p + 1 + n * (kp + 1) + xl_lbfgs_work(p), 5)
+
+
+def xl_enetcv_sizes(d: Int, grid: Int, folds: Int, l1s: Int) -> XlFitSizes:
+    """LassoCV's / ElasticNetCV's ALGO_ENETCV words (x_linear/cd.mojo `enetcv_fit`): coef d | intercept | alpha_ |
+    l1_ratio_ | n_iter | alphas L A | mse L A F, and its float work. Moved verbatim out of
+    bindings/x_linear_cv_unpack.mojo (lane oracle-G6)."""
+    return XlFitSizes(d + 4 + l1s * grid + l1s * grid * folds, d * d + 4 * d + 3 + grid * (d + 2), 1)
 
 
 def xl_sgd_class_floats(mut fp: List[Float64], class_weight: Int, n_classes: Int):
@@ -796,6 +826,12 @@ def xl_ridge_out(d: Int, grid: Int) -> Int:
     return d + 1 + 2 + grid + 1
 
 
+def xl_ridge_cv_sizes(n: Int, d: Int, grid: Int) -> XlFitSizes:
+    """One-target ridge over `grid` alphas (RidgeCV cv=None): `xl_ridge_out` result words and the float work of
+    x_linear/ridge_host.mojo `ridge_fit` (lane oracle-G6: named here for the oracle check, the same integers)."""
+    return XlFitSizes(xl_ridge_out(d, grid), 3 * d * d + 3 * d + 1 + d + 2 * n, 1)
+
+
 def xl_ridge_singular(dst: Int, d: Int, grid: Int) -> Bool:
     """Status 2: X'X + alpha I does not factor even in float-float (the
     alpha is the float32 word d + 1 of the result)."""
@@ -809,8 +845,9 @@ def _xl_ridge_run(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, w
     at `dst`."""
     var grid = len(alphas)
     var ip: List[Int] = [1, 1 if fit_intercept else 0, grid, 1 if weighted else 0]
-    _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, 2 * n if weighted else n, ip, alphas,
-                   xl_ridge_out(d, grid), 3 * d * d + 3 * d + 1 + d + 2 * n, 1, dst)
+    var sz = xl_ridge_cv_sizes(n, d, grid)
+    _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, 2 * n if weighted else n, ip, alphas, sz.out, sz.fw, sz.iw,
+                   dst)
 
 
 def xl_ridge_cv_plain_run(request: XlRidgeCvRequest) raises:

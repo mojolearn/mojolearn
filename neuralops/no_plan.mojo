@@ -268,6 +268,28 @@ def _sort_view(mut p: NoProgram, edges: Int, drop: Int, csr: Int, perm: Int, n: 
     p.push(fl)
 
 
+def no_gcn_loops(add_self_loops: Bool, normalize: Bool) -> Int:
+    """gcn_conv's self-loop rule: PyG's GCNConv adds the remaining self loops inside gcn_norm only (normalize=True);
+    otherwise the edges are kept as given. The door and the oracle check (checks/native_tests/oracle_neuralops.mojo)
+    both ask here (lane oracle-G6, 2026-12-04: moved verbatim out of bindings/neuralops_door.mojo)."""
+    return NO_LOOPS_REMAINING if (add_self_loops and normalize) else NO_LOOPS_KEEP
+
+
+def no_gcn_fill(improved: Bool) -> Float32:
+    """The weight of an added self loop: 2 when `improved`, else 1."""
+    return Float32(2) if improved else Float32(1)
+
+
+def no_gat_loops(add_self_loops: Bool) -> Int:
+    """gat_conv's self-loop rule: PyG's GATConv removes the existing self loops and adds one per node."""
+    return NO_LOOPS_REPLACE if add_self_loops else NO_LOOPS_KEEP
+
+
+def no_gin_one_eps(eps: Float64) -> Float32:
+    """gin_conv's 1 + eps: one rounding of the float64 sum to float32 (the coefficient word both columns read)."""
+    return Float32(1.0 + eps)
+
+
 def no_graph_steps(mut p: NoProgram, n: Int, e_in: Int, ei: Int, loops: Int, w_in: Int, fill: Float32) -> NoGraphIds:
     """The steps that build a graph's views from the int32 edge list `ei` ([src (e_in) | dst (e_in)], the caller's
     edge_index, checked by the door) under the self-loop rule `loops`, with the per-edge weights from `w_in` (one

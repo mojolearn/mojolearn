@@ -16,6 +16,9 @@ multiplicative decomposition, nothing fixed) with season_length 12 through
 
 The statsforecast comparison stays in the Python file (an external oracle).
 """
+# Oracle row (lane oracle-G6): AutoTheta by its identities above (batch equals single, the seasonal decomposition).
+# oracle-invariant: mojolearn.AutoTheta
+
 from std.math import sin
 from std.memory import bitcast
 from core.host_parallel import host_parallelize

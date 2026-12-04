@@ -26,6 +26,9 @@ the check does the same. Host column: `gbdt/mojolearn_gbdt_host_run.mojo`
 `gbdt/mojolearn_gbdt_run.mojo` `gbdt_fit_two_level_feature_freq_run` under the
 family's device plan, as `bindings/_mojolearn_gbdt.mojo` calls it.
 """
+# Oracle row (lane oracle-G6): the two-level FeatureFreq fit by its invariants above (same inputs same text; the learning rate and the weights change it).
+# oracle-invariant: mojolearn.ExperimentalTwoLevelFeatureFreq
+
 from gbdt.mojolearn_gbdt_host_run import gbdt_fit_two_level_feature_freq_run as ff_fit_host
 from gbdt.mojolearn_gbdt_run import _gbdt_device_plan, gbdt_fit_two_level_feature_freq_run as ff_fit_device
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL

@@ -20,6 +20,10 @@ product's typed RUN through the host images (`bm_rest_boost_fits.mojo`). Asserti
 
 The fits are independent case-table rows, run across the host cores; each keeps its own parallel builders.
 """
+# Oracle rows (lane oracle-G6): DART by its quality against LightGBM's own DART fits with the same settings (above).
+# oracle-invariant: mojolearn.DARTRegressor
+# oracle-invariant: mojolearn.DARTClassifier
+
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, fixture_f32, fixture_i32, require
 from checks.native_tests.py2mojo_fixture_words import fixture_f64

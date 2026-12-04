@@ -21,6 +21,9 @@ within 5e-3 of arch's and the log-likelihood (info word 0, the door's
 words in `checks/native_tests/fixtures/sequence_garch_arch/` by
 `tools/py2mojo_native_fixtures_b8.py`.
 """
+# Oracle row (lane oracle-G6): GARCH by recovering a simulated process's parameters (arch is not in the oracle environment).
+# oracle-invariant: mojolearn.GARCH
+
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require, read_f32_file
 from sequence.exec import Exec, HostExec

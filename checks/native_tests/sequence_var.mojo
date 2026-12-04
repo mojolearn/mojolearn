@@ -15,6 +15,9 @@ rtol 1e-3, all in float64 (normal equations by Cholesky; Z is small and
 well conditioned). The rank-deficient refusal stays in the Python file (its
 public LinAlgError).
 """
+# Oracle row (lane oracle-G6): VAR by the float64 least-squares restatement of statsmodels' estimator above.
+# oracle-invariant: mojolearn.VAR
+
 from std.math import sqrt
 from core.host_parallel import host_parallelize
 from sequence.exec import Exec, HostExec

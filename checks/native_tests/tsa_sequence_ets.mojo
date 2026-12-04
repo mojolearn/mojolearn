@@ -25,6 +25,9 @@ stored as binary64 words in `fixtures/tsa_ets_statsforecast/` by
 `tools/py2mojo_native_fixtures_b8.py` (statsforecast 2.1.1), to rtol 5e-3
 (assert_allclose's default atol 0).
 """
+# Oracle row (lane oracle-G6): DampedETS by its invariants above (the damped forecast flattens; batch equals single).
+# oracle-invariant: mojolearn.DampedETS
+
 from std.math import isnan
 from checks.native_tests.tsa_metrics_fixture_words import TSA_FIXTURE_DIR
 from checks.native_tests.py2mojo_fixture_words import fixture_f64

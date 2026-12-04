@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Oracle fixtures of the convolution and pooling layers (`mojolearn.Conv2d`, `Conv1d`, `MaxPool2d`, `AvgPool2d`,
-`MaxPool1d`, `AvgPool1d`; lane oracle-G6, 2026-12-04).
+"""Oracle fixtures of the convolution, pooling and batch-norm layers (`mojolearn.Conv2d`, `Conv1d`, `MaxPool2d`,
+`AvgPool2d`, `MaxPool1d`, `AvgPool1d`, `AdaptiveAvgPool2d`, `AdaptiveMaxPool2d`, `BatchNorm2d`, `BatchNorm1d`; lane
+oracle-G6, 2026-12-04).
 
     ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_cnn.py [--write] [--jobs N]
 
@@ -204,7 +205,114 @@ def gen_avgpool1d():
     return f
 
 
-BUILDERS = [gen_conv2d, gen_conv1d, gen_maxpool2d, gen_avgpool2d, gen_maxpool1d, gen_avgpool1d]
+def adaptive_case(f, r, name, op, shape, osz, ties=False):
+    x = r.integers(0, 3, size=shape).astype(np.float64) if ties else r.normal(size=shape)
+    x = f32(x)
+    xt = t64(x)
+    y = (F.adaptive_max_pool2d if op == "ADAPTIVE_MAX" else F.adaptive_avg_pool2d)(xt, osz)
+    g = f32(r.normal(size=tuple(y.shape)))
+    y.backward(torch.tensor(g))
+    cs = f.case(name)
+    cs.items(shape[0]).op(op)
+    for key, v in (("N", shape[0]), ("C", shape[1]), ("H", shape[2]), ("W", shape[3]), ("OH", osz[0]),
+                   ("OW", osz[1])):
+        cs.word(key, v)
+    cs.input(x, 0).input(g, 0)
+    if op == "ADAPTIVE_MAX":
+        cs.output(y.detach().numpy(), 0, 0.0, 0.0)
+        cs.output(xt.grad.numpy(), 0, 1e-6, 1e-6)
+        cs.why(POOL_WHY["MAX"] + "; the windows are torch's floor(i H / OH) .. ceil((i + 1) H / OH)")
+    else:
+        cs.output(y.detach().numpy(), 0, 1e-5, 1e-6)
+        cs.output(xt.grad.numpy(), 0, 1e-5, 1e-6)
+        cs.why(POOL_WHY["AVG"] + "; the windows are torch's floor(i H / OH) .. ceil((i + 1) H / OH)")
+    return cs
+
+
+def gen_adaptive_avg():
+    f = fx("AdaptiveAvgPool2d", "torch.nn.functional.adaptive_avg_pool2d",
+           "mojolearn.AdaptiveAvgPool2d(output_size).forward(X) and its backward")
+    r = rng("adaptive_avg")
+    adaptive_case(f, r, "global", "ADAPTIVE_AVG", (3, 4, 6, 8), (1, 1))
+    adaptive_case(f, r, "dividing", "ADAPTIVE_AVG", (2, 3, 6, 8), (3, 2))
+    adaptive_case(f, r, "non_dividing", "ADAPTIVE_AVG", (2, 3, 7, 5), (3, 2))
+    adaptive_case(f, r, "overlapping", "ADAPTIVE_AVG", (2, 2, 7, 5), (4, 4))
+    adaptive_case(f, r, "upsizing", "ADAPTIVE_AVG", (1, 2, 3, 4), (5, 6))
+    return f
+
+
+def gen_adaptive_max():
+    f = fx("AdaptiveMaxPool2d", "torch.nn.functional.adaptive_max_pool2d",
+           "mojolearn.AdaptiveMaxPool2d(output_size).forward(X) and its backward")
+    r = rng("adaptive_max")
+    adaptive_case(f, r, "global", "ADAPTIVE_MAX", (3, 4, 6, 8), (1, 1))
+    adaptive_case(f, r, "dividing", "ADAPTIVE_MAX", (2, 3, 6, 8), (2, 4))
+    adaptive_case(f, r, "non_dividing", "ADAPTIVE_MAX", (2, 3, 7, 5), (2, 5))
+    adaptive_case(f, r, "overlapping_ties", "ADAPTIVE_MAX", (2, 2, 7, 5), (4, 4), ties=True)
+    return f
+
+
+BN_WHY = ("float32 channel mean, variance and normalization against float64 torch.nn.functional.batch_norm: 1e-4 "
+          "relative plus 1e-5 absolute; the running statistics use the unbiased variance (torch)")
+
+
+def bn_case(f, r, name, shape, training, momentum=0.1, gamma_beta=True):
+    n, c = shape[0], shape[1]
+    hw = int(np.prod(shape[2:])) if len(shape) > 2 else 1
+    x = f32(r.normal(size=shape) * 2.0 + 0.5)
+    gamma = f32(r.uniform(0.5, 1.5, size=c)) if gamma_beta else np.ones(c)
+    beta = f32(r.normal(size=c)) if gamma_beta else np.zeros(c)
+    rm = f32(r.normal(size=c) * 0.2) if not training else np.zeros(c)
+    rv = f32(r.uniform(0.5, 2.0, size=c)) if not training else np.ones(c)
+    xt, gt, bt = t64(x), t64(gamma), t64(beta)
+    rmt = torch.tensor(rm, dtype=torch.float64)
+    rvt = torch.tensor(rv, dtype=torch.float64)
+    # momentum None: torch's cumulative average, whose first factor is 1 / 1
+    y = F.batch_norm(xt, rmt, rvt, gt, bt, training=training, momentum=1.0 if momentum is None else momentum,
+                     eps=1e-5)
+    g = f32(r.normal(size=shape))
+    y.backward(torch.tensor(g))
+    cs = f.case(name)
+    cs.items(n).op("BN")
+    for key, v in (("N", n), ("C", c), ("HW", hw), ("TRAINING", 1 if training else 0),
+                   ("HAS_MOMENTUM", 0 if momentum is None else 1)):
+        cs.word(key, v)
+    cs.float("MOMENTUM", 0.1 if momentum is None else momentum)
+    cs.input(x, 0).input(gamma, 0).input(beta, 0).input(rm, 0).input(rv, 0).input(g, 0)
+    cs.output(y.detach().numpy(), 0, 1e-4, 1e-5)
+    cs.output(xt.grad.numpy(), 0, 1e-4, 1e-5)
+    cs.output(gt.grad.numpy(), 0, 1e-4, 1e-4)
+    cs.output(bt.grad.numpy(), 0, 1e-4, 1e-4)
+    cs.output(rmt.numpy(), 0, 1e-5, 1e-6)
+    cs.output(rvt.numpy(), 0, 1e-5, 1e-6)
+    cs.why(BN_WHY)
+    return cs
+
+
+def gen_bn2d():
+    f = fx("BatchNorm2d", "torch.nn.functional.batch_norm over (N, C, H, W)",
+           "mojolearn.BatchNorm2d(C).forward(X) (training or eval) and its backward")
+    r = rng("bn2d")
+    bn_case(f, r, "training", (4, 3, 5, 6), True)
+    bn_case(f, r, "training_momentum_0_3", (2, 2, 4, 4), True, momentum=0.3)
+    bn_case(f, r, "cumulative_first_batch", (3, 2, 3, 3), True, momentum=None)
+    bn_case(f, r, "eval_running_stats", (2, 3, 4, 5), False)
+    bn_case(f, r, "two_rows_one_pixel", (2, 4, 1, 1), True)
+    return f
+
+
+def gen_bn1d():
+    f = fx("BatchNorm1d", "torch.nn.functional.batch_norm over (N, C) and (N, C, L)",
+           "mojolearn.BatchNorm1d(C).forward(X) (training or eval) and its backward")
+    r = rng("bn1d")
+    bn_case(f, r, "features", (16, 5), True)
+    bn_case(f, r, "sequence", (3, 4, 7), True)
+    bn_case(f, r, "eval", (6, 3), False)
+    return f
+
+
+BUILDERS = [gen_conv2d, gen_conv1d, gen_maxpool2d, gen_avgpool2d, gen_maxpool1d, gen_avgpool1d, gen_adaptive_avg,
+            gen_adaptive_max, gen_bn2d, gen_bn1d]
 
 
 def build(unit):

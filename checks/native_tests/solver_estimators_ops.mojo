@@ -7,6 +7,10 @@ Lasso) and QNRegressor's owner (bindings/qn_native.mojo) call, with
 expectations known by construction (dyadic data, orthogonal designs), not by
 another call into the implementation. No Python objects.
 """
+# Oracle row (lane oracle-G6): QNRegressor by its least-squares minimum known by construction (case_qn_fit:
+# orthogonal X, w = [2, 4]) and its exact decision words.
+# oracle-invariant: mojolearn.QNRegressor
+
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.entry_table import entry_table_same_call

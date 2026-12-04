@@ -23,6 +23,9 @@ gradients, fitted parameters, predictions).
 Sabotage arms (autograd/rankn_conv_ops.mojo): MOJOLEARN_NN_CONV3D_SABOTAGE_CONV and _POOL each fail a
 case here.
 """
+# Oracle row (lane oracle-G6): Conv3d by the float64 oracle of PyTorch's conv3d and central differences of every gradient.
+# oracle-invariant: mojolearn.Conv3d
+
 from std.math import isfinite
 from std.memory import bitcast
 from std.testing import TestSuite

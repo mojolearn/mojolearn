@@ -8,6 +8,9 @@ conditional-mean/random-walk equations, with zero MA coefficient in the111
 closed forms. Fitted-case resident/per-call equality is ownership parity, not
 an independent numerical oracle. No Python runtime or old hashes are used.
 """
+# Oracle row (lane oracle-G6): ARIMA by the AR(1) conditional-mean / random-walk closed forms of the supplied states above.
+# oracle-invariant: mojolearn.ARIMA
+
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.sys.compile import is_defined

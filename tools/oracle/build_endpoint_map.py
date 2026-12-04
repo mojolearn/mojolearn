@@ -24,8 +24,9 @@ How a row is filled (static: the package is read with `ast`, never imported):
   torch.nn / torch.optim class; else none, with the group's reason and invariant.
 - oracle: `done` (a fixture file and a Mojo oracle check exist), `owed` (a reference exists, no fixture yet),
   `invariant` (no reference: the invariant column says what to check instead), `invariant-done` (a check names the
-  endpoint on a `# oracle-invariant: mojolearn.<name>` line: checks/native_tests/oracle_*.mojo or
-  tools/oracle/check_*.py).
+  endpoint on a `# oracle-invariant: mojolearn.<name>` line: a native check checks/native_tests/*.mojo,
+  tools/oracle/check_*.py or a boundary test python/mojolearn/tests/test_*.py; a submodule row once every name of
+  the submodule is done or invariant-done).
 - lane_group: the follow-up lanes' split, families packed into N groups (default 7) balanced by owed names; once the
   lanes are running (LANE_GROUPS, frozen 2026-12-04) a family keeps its group as its rows get done.
 
@@ -309,8 +310,10 @@ def invariant_checks():
 def invariant_marks():
     """public name -> the check file that names it on a `# oracle-invariant:` line."""
     out = {}
-    files = sorted((ROOT / "checks" / "native_tests").glob("oracle_*.mojo"))
+    files = sorted((ROOT / "checks" / "native_tests").glob("*.mojo"))
     files += sorted((ROOT / "tools" / "oracle").glob("check_*.py"))
+    # a public boundary test (a constructor's structure, the API of a builder function)
+    files += sorted((ROOT / "python" / "mojolearn" / "tests").glob("test_*.py"))
     for path in files:
         for line in path.read_text().splitlines():
             line = line.strip()
@@ -482,6 +485,13 @@ def build(n_groups, jobs):
                      "family": group or "unassigned", "defined_at": defined or "unresolved",
                      "reference": reference, "reference_found_by": how or "-", "native_entry": native,
                      "oracle": oracle, "invariant": invariant or "-", "lane_group": ""})
+    # a submodule's row: its public names are rows of their own; it is done when each of them is
+    for r in rows:
+        if r["kind"] == "module" and r["oracle"] == "invariant":
+            prefix = r["public"] + "."
+            members = [m for m in rows if m["public"].startswith(prefix)]
+            if members and all(m["oracle"] in ("done", "invariant-done") for m in members):
+                r["oracle"] = "invariant-done"
     owed = {}
     for r in rows:
         if r["oracle"] not in ("done", "invariant-done"):
