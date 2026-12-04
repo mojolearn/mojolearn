@@ -10,6 +10,12 @@
 # into the score with the same binary64 operations in the same order. The
 # micro-average precision no longer runs the one-vs-rest curve program
 # whose results it never read. Same kernels: the bits do not move.
+#
+# auc, average_precision_score and top_k_accuracy_score are UNPACK -> entry
+# -> PACK (lane typed-core-L8, wave 4c): the entry core/metrics_curve_entry.mojo
+# builds and runs their programs (bindings/metrics_exp_curve_run.mojo
+# `curve_request_run`). roc_curve, det_curve and ranking_report still run
+# their program here (their outputs' lengths are known only after the run).
 from bindings.metrics_keys_unpack import metrics_keys
 from bindings.py_balanced import py_item
 from bindings.operation_names_mexp import (
@@ -37,13 +43,19 @@ from bindings.family_common_pack import (
 from bindings.classical_arrays_door import classical_address, classical_is_array, classical_dtype_str
 from bindings.classical_validate_unpack import classical_view
 from bindings.metrics_exp_common_run import MX_NONE, mx_nan, mx_isnan
-from bindings.metrics_program_pack import metric_arena_array, metric_f64_array
-from bindings.metrics_program_door import MetricDoorProg, metric_door_run, metric_plan_run
+from bindings.metrics_program_pack import metric_arena_array
+from bindings.metrics_program_door import MetricDoorProg, metric_door_run, metric_entry_open
 from bindings.metrics_exp_curve_run import (
-    curve_fold_stages, curve_f32_bits, CURVE_CF_OUT, CURVE_CF_CHUNK, ap_fold_value, ap_binary_stages,
-    ap_ovr_stages, ap_ovr_edge, ap_ovr_scores, ap_edge_average_plan, top_k_threshold, top_k_stages,
-    top_k_reads_scores, top_k_value, ap_micro_stages,
+    CURVE_CF_OUT, CURVE_CF_CHUNK, top_k_threshold, top_k_reads_scores,
+    CV_AUC, CV_AP_BINARY, CV_AP_MICRO, CV_AP_OVR, CV_TOP_K, CV_RESULT_NOT_MONOTONIC, CV_RESULT_ZERO_DIVISION,
 )
+from core.metrics_curve_entry import (
+    metrics_curve_entry_v1, METRICS_CURVE_OP_ADMITTED, METRICS_CURVE_ADDRESSES, METRICS_CURVE_INTS,
+    METRICS_CURVE_FLOATS, METRICS_CURVE_FLAG_RANGES, METRICS_CURVE_FLAG_OUTPUT_RANGES, METRICS_CURVE_FLAG_STORE,
+    METRICS_CURVE_FLAG_CODES_ADMITTED,
+)
+from core.entry_table import EntryRef
+from bindings.arena_prog_native_door import metric_entry_run
 from bindings.arena_prog_run import MetricArenaOwner
 from bindings.metrics_exp_common_unpack import (
     MxLab, MxMat, mx_b, mx_len, mx_truthy, mx_is_bool, mx_is_str, mx_is_integral, mx_float, mx_zero_division,
@@ -61,9 +73,6 @@ comptime _CO_PR = 1
 comptime _CO_DET = 2
 comptime _CO_EMPTY = 1
 comptime _CO_ZERO_CLASS = 2
-comptime _AX_CHUNK = 1024
-comptime _AX_NEG = 1
-comptime _AX_POS = 2
 comptime _RANK_CURVE_SCORE = 6
 comptime _RANK_AVERAGE = 7
 comptime _ROW_TOPK = 0
@@ -159,6 +168,82 @@ def _det_curve(args: PythonObject, context: PythonObject) raises -> PythonObject
     return r[0]
 
 
+# ---------------------------------------------------------------- the entry call
+
+
+def _curve_run(program: Int, prog: MetricDoorProg, first: Bool, n: Int, k: Int, form: Int, topk: Int,
+               normalize: Bool, threshold: Float32, mode: PythonObject, context: PythonObject,
+               host0: Int, host1: Int, per_class: Int, value: Int) raises -> Int:
+    """UNPACK of the route and the pinned inputs (`metric_entry_open`, the
+    reads `metric_door_run` made), one entry call with the GIL released, the
+    slots released. `first`: the first input is pinned (top-k's unread
+    scores are not); auc's program words come from `host0` / `host1` (no
+    pins). The binary64 score at `value`; the entry's result word."""
+    var pin = metric_entry_open(prog, mode, context)
+    var call = pin.route.route.program
+    var words = METRICS_CURVE_FLAG_CODES_ADMITTED  # the encoders' flags and codes: no second range scan
+    if pin.route.route.ranges:
+        words |= METRICS_CURVE_FLAG_RANGES
+    if pin.route.route.output_ranges:
+        words |= METRICS_CURVE_FLAG_OUTPUT_RANGES
+    if pin.route.route.store:
+        words |= METRICS_CURVE_FLAG_STORE
+    var pins = len(prog.pins)
+    var any_slot = len(pin.inputs.slots) > 0
+    var i1 = 1 if first else 0
+    var has_1 = pins > i1
+    var has_w = pins > i1 + 1
+    var a0 = host0
+    var a1 = host1
+    var s0 = -1
+    var s1 = -1
+    if first and pins > 0:
+        a0 = pin.inputs.addresses[0]
+        s0 = pin.inputs.slots[0] if any_slot else -1
+    if has_1:
+        a1 = pin.inputs.addresses[i1]
+        s1 = pin.inputs.slots[i1] if any_slot else -1
+    var a: Array[Int, METRICS_CURVE_ADDRESSES] = [
+        a0, a1, pin.inputs.addresses[i1 + 1] if has_w else 0, value, per_class, Int(MutPointer(to=call)),
+    ]
+    var q: Array[Int, METRICS_CURVE_INTS] = [
+        n, k, form, topk, 1 if normalize else 0, words, s0, s1,
+        pin.inputs.slots[i1 + 1] if any_slot and has_w else -1,
+    ]
+    var f: Array[Float64, METRICS_CURVE_FLOATS] = [Float64(threshold)]
+    var word = metric_entry_run(pin.inputs, EntryRef(metrics_curve_entry_v1, 0), program + METRICS_CURVE_OP_ADMITTED,
+                                Int(a.unsafe_ptr()), METRICS_CURVE_ADDRESSES, Int(q.unsafe_ptr()), METRICS_CURVE_INTS,
+                                Int(f.unsafe_ptr()), METRICS_CURVE_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = call
+    _ = pin^
+    return word
+
+
+def _curve_score(program: Int, prog: MetricDoorProg, first: Bool, n: Int, k: Int, form: Int, topk: Int,
+                 normalize: Bool, threshold: Float32, mode: PythonObject, mut dev: MetricResidentLabels,
+                 context: PythonObject) raises -> PythonObject:
+    """`_curve_run` over device flags or codes (freed after the run, as
+    before, and on a refusal); the fold's zero division in its Python words."""
+    var score: Array[Float64, 1] = [0.0]
+    var word = 0
+    try:
+        word = _curve_run(program, prog, first, n, k, form, topk, normalize, threshold, mode, context, 0, 0, 0,
+                          Int(score.unsafe_ptr()))
+    except error:
+        dev.close()
+        raise error
+    dev.close()  # the device flags / codes outlive the run above
+    if word == CV_RESULT_ZERO_DIVISION:
+        mx_zero_division("float division by zero")
+    var value = score[0]
+    _ = score
+    return PythonObject(value)
+
+
 # ---------------------------------------------------------------- auc
 
 
@@ -208,58 +293,39 @@ def _auc(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if n < 2:
         raise Error("At least 2 points are needed to compute area under curve, but x.shape = (" + String(n) + ",)")
     var prog = MetricDoorProg()
-    var X: Int
-    var Y: Int
-    if metric_exact_ndarray(xa) and metric_exact_ndarray(ya):
+    var pinned = metric_exact_ndarray(xa) and metric_exact_ndarray(ya)
+    if pinned:
         # The caller's own float64 buffers (`_auc_values` returns a C-order
         # float64 ndarray as is), pinned as their 2n float32-typed words: inside
         # `resident()` the runner keeps them by identity (put once, read in
         # place; lane gd-resident-functions); outside a scope the same words
         # are copied into the arena, as `put_words` copied them (no per-call
         # host word list any more). A cast or list input stays program words.
-        X = prog.put_arg(py_call(xa.view, PythonObject("<f4")), args, 0)
-        Y = prog.put_arg(py_call(ya.view, PythonObject("<f4")), args, 1)
-    else:
-        X = prog.put_words(_f64_word_list(xa, n))
-        Y = prog.put_words(_f64_word_list(ya, n))
-    var OUT = prog.want(prog.alloc(3), 3)
-    prog.stage("auc_xy", 1, [n, X, Y, OUT, _AX_CHUNK])
+        prog.pin_arg(py_call(xa.view, PythonObject("<f4")), args, 0)
+        prog.pin_arg(py_call(ya.view, PythonObject("<f4")), args, 1)
+    # else the entry copies the admitted values into program words (was `_f64_word_list` here)
+    var score: Array[Float64, 1] = [0.0]
+    var word = _curve_run(CV_AUC, prog, True, n, 0, 1 if pinned else 0, 0, False, Float32(0.0), PythonObject(None),
+                          context, Int(py=classical_address(xa)), Int(py=classical_address(ya)), 0,
+                          Int(score.unsafe_ptr()))
     _ = ya  # keep the Python object alive through the native call above
     _ = xa  # keep the Python object alive through the native call above
-    var arena = metric_door_run(prog, PythonObject(None), context)
-    var flags = arena.i32(OUT + 2)
-    if (flags & _AX_NEG) and (flags & _AX_POS):
+    if word == CV_RESULT_NOT_MONOTONIC:
         var nk = metrics_keys()
         var store = py_call(py_item(context, nk[].k_array_type), PythonObject("d"), py_call(py_item(context, nk[].k_native_bytes_type), 8 * n))
         unsafe_memcpy(dest=FAMILY_F64P(unsafe_from_address=Int(py=py_call(store.buffer_info)[0])),
                src=FAMILY_F64P(unsafe_from_address=Int(py=classical_address(xa))), count=n)
         _ = xa  # keep the Python object alive through the native call above
         raise Error("x is neither increasing nor decreasing : " + family_str(py_call(store.tolist)) + ".")
-    return PythonObject(arena.f64(OUT))
+    var value = score[0]
+    _ = score
+    return PythonObject(value)
 
 
-def _f64_word_list(values: PythonObject, n: Int) raises -> List[Int32]:
-    """UNPACK `_f64_array_words`: the n float64 values of an admitted Array
-    as program-owned Int32 words, one buffer read (was a second Python Array
-    pinned as a caller buffer)."""
-    var words = List[Int32](length=2 * n, fill=0)
-    unsafe_memcpy(dest=FAMILY_F64P(unsafe_from_address=Int(words.unsafe_ptr())),
-           src=FAMILY_F64P(unsafe_from_address=Int(py=classical_address(values))), count=n)
-    _ = values  # keep the Python object alive through the native copy above
-    return words^
-
-
-# ---------------------------------------------------------------- the device curve fold
-
-
-def _fold_ap(arena: MetricArenaOwner, off: Int) raises -> Float64:
-    """`_FoldCurve.ap` (bindings/metrics_exp_curve_run.mojo `ap_fold_value`,
-    the one body the search scorers' RUN also reads)."""
-    var zero = False
-    var value = ap_fold_value(arena, off, zero)
-    if zero:
-        mx_zero_division("float division by zero")
-    return value
+# TOMBSTONE: `_f64_word_list`, `_fold_ap` and the `metric_door_run` / `metric_plan_run` sites of auc,
+# average_precision_score and top_k_accuracy_score (6 sites) deleted 2026-12-04 by lane typed-core-L8 (wave 4c):
+# the entry core/metrics_curve_entry.mojo builds and runs the same programs (bindings/metrics_exp_curve_run.mojo
+# `curve_request_run`); code recoverable at 354426d66b.
 
 
 # ---------------------------------------------------------------- average_precision_score
@@ -279,16 +345,12 @@ def _ap_binary(true: MxLab, mut dev: MetricResidentLabels, args: PythonObject,
     var w = mx_weights(args[3], n, caller, context)
     var flags = mx_resident_flags(dev, true, pos_label, context)
     var prog = MetricDoorProg()
-    # the typed builder (bindings/metrics_exp_curve_run.mojo `ap_binary_stages`,
-    # lane mf-score5): its inputs S, POS, W pinned in that order
-    var out = ap_binary_stages(prog.plan, n, w is not None)
+    # the inputs of `ap_binary_stages` (S, POS, W) pinned in that order; the entry builds the program
     prog.pin_arg(s.a, args, 1)
     metric_pin_codes(prog, flags, args[0])
     if w is not None:
         prog.pin_arg(w, args, 3)
-    var arena = metric_door_run(prog, args[4], context)
-    dev.close()  # the device flags outlive the run above
-    return PythonObject(_fold_ap(arena, out))
+    return _curve_score(CV_AP_BINARY, prog, True, n, 1, 0, 0, False, Float32(0.0), args[4], dev, context)
 
 
 def _average_precision(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -326,41 +388,35 @@ def _average_precision(args: PythonObject, context: PythonObject) raises -> Pyth
         # (lane mf-score8: ONE BODY, bindings/metrics_exp_curve_run.mojo
         # `ap_micro_stages`, which the search scorers' RUN calls too; its
         # pins in its input order)
-        var out = ap_micro_stages(prog.plan, n, k, w is not None)
         prog.pin_arg(s.a, args, 1)
         metric_pin_codes(prog, codes, args[0])
         if w is not None:
             prog.pin_arg(w, args, 3)
-        var arena = metric_door_run(prog, args[4], context)
-        dev.close()  # the device codes outlive the run above
-        return PythonObject(_fold_ap(arena, out))
-    # one-vs-rest: the class-major one-hot flags, the folds and the tail, by
-    # the typed builder (bindings/metrics_exp_curve_run.mojo `ap_ovr_stages`,
-    # lane mf-score5): its inputs S, C, W pinned in that order
-    var o = ap_ovr_stages(prog.plan, n, k, w is not None, average is not None, avg == "weighted")
+        return _curve_score(CV_AP_MICRO, prog, True, n, k, 0, 0, False, Float32(0.0), args[4], dev, context)
+    # one-vs-rest (`ap_ovr_stages`, its inputs S, C, W pinned in that order):
+    # the entry runs the program, an edge run's fold rule and its second program
     prog.pin_arg(s.a, args, 1)
     metric_pin_codes(prog, codes, args[0])
     if w is not None:
         prog.pin_arg(w, args, 3)
-    var arena = metric_door_run(prog, args[4], context)
+    var form = 0 if average is None else (2 if avg == "weighted" else 1)
+    if average is not None:
+        return _curve_score(CV_AP_OVR, prog, True, n, k, form, 0, False, Float32(0.0), args[4], dev, context)
+    # average None: the k scores written in place (was copied out of the arena after the run)
+    var per_class = family_array(Python.tuple(PythonObject(k)), "<f8", context)
+    var unused: Array[Float64, 1] = [0.0]  # the score word the layout names (not written for average None)
+    var word = 0
+    try:
+        word = _curve_run(CV_AP_OVR, prog, True, n, k, 0, 0, False, Float32(0.0), args[4], context, 0, 0,
+                          Int(py=classical_address(per_class)), Int(unused.unsafe_ptr()))
+    except error:
+        dev.close()
+        raise error
     dev.close()  # the device codes outlive the run above
-    if not ap_ovr_edge(arena, o, k):
-        if average is None:
-            var per_class = metric_arena_array(arena, o.sc, 2 * k, Python.tuple(PythonObject(k)), "<f8", context)
-            return per_class^
-        return PythonObject(arena.f64(o.res))
-    # a class whose AP needs the curve rule takes the fold's own rule
-    var zero = False
-    var scores = ap_ovr_scores(arena, o, k, zero)
-    if zero:
+    _ = unused
+    if word == CV_RESULT_ZERO_DIVISION:
         mx_zero_division("float division by zero")
-    if average is None:
-        return metric_f64_array(scores, context)
-    # the second program reads the scores and the support as its own words
-    var res2 = MX_NONE
-    var p2 = ap_edge_average_plan(scores, arena.i32_words(o.sup, 2 * k), k, avg == "weighted", res2)
-    var a2 = metric_plan_run(p2, List[PythonObject](), args[4], context)
-    return PythonObject(a2.f64(res2))
+    return per_class^
 
 
 # ---------------------------------------------------------------- top_k_accuracy_score
@@ -407,16 +463,16 @@ def _top_k(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if binary and k == 1:
         threshold = top_k_threshold(Int(py=classical_address(s.a)), n)
         _ = s.a  # keep the Python object alive through the native read above
-    var got = top_k_stages(prog.plan, n, binary, k, s.cols, threshold, w is not None)
-    if top_k_reads_scores(binary, k):
+    var reads = top_k_reads_scores(binary, k)
+    if reads:
         prog.pin_arg(s.a, args, 1)
     # this call's codes: never kept resident (lane vdf-xm-wire2), or the device codes in place (vdf-xm-wire3)
     metric_pin_codes(prog, codes, args[0])
     if w is not None:
         prog.pin_arg(w, args, 4)
-    var arena = metric_door_run(prog, args[6], context)
-    dev.close()  # the device codes outlive the run above
-    return PythonObject(top_k_value(arena, got[0], got[1], n, mx_truthy(args[3])))
+    # the inputs of `top_k_stages` in its order; the entry builds the program
+    return _curve_score(CV_TOP_K, prog, reads, n, s.cols, 1 if binary else 0, k, mx_truthy(args[3]), threshold,
+                        args[6], dev, context)
 
 
 def _ranking_report(args: PythonObject, context: PythonObject) raises -> PythonObject:
