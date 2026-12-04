@@ -8,7 +8,7 @@ without a module cycle (AGENTS.md part 6)."""
 from std.python import PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
-from bindings.py_balanced import py_call, py_get, py_type, py_contains
+from bindings.py_balanced import py_get, py_type, py_contains
 from bindings.scaler_door_unpack import scaler_door_calls
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
@@ -74,10 +74,12 @@ def prep_stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, c
     var entries = stateless_entries(model, mode, context)
     var words = List[Float64](length=PREP_STATELESS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(kind)
-    if kind == PREP_KIND_BINARIZER:
-        # The door's float(threshold), read once (the door per transform).
-        words[1] = Float64(py=py_call(builtin_types()[].t_float, fields["threshold"]))
-    else:
+    # Binarizer: no threshold here (lane pyout-w4e-L6). The door's fit never read it, so a fit with a threshold
+    # float() refuses still fits and a later set_params can fix it; every transform and fit_transform passes the
+    # current word in `call.params` [1], read where the door's transform read it
+    # (providers/python/prep_binarizer_public_door.mojo `_threshold`). The state's word stays 0.0 (never read by a
+    # public call).
+    if kind != PREP_KIND_BINARIZER:
         words[1] = Float64(normalizer_norm(fields["norm"]))
     prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
     owner.plan.params = words^

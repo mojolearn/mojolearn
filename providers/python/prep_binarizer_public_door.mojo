@@ -7,13 +7,15 @@ public lifecycle around these (lifecycle_begin / end / complete / result) and de
 
   UNPACK  the image selection of the door (`stateless_entries` on the process's default mode at fit, on
           `numeric_mode_` at transform), X through the door's admission (`_binarizer_x` = `xprep_values`), the door's
-          fitted refusals at transform, in its words; the family's admission (`prep_stateless_admit`: the route words and
-          the threshold) on the estimator's FIRST fit only: a refit reuses the held plan (`member_held_route_plan`).
+          fitted refusals at transform, in its words; the family's admission (`prep_stateless_admit`: the route words; no
+          threshold, which the door's fit never read) on the estimator's FIRST fit only: a refit reuses the held plan (`member_held_route_plan`).
   RUN     one member operation, the GIL released (kind 2 is MEMBER_GIL_DOOR: the door released it around its
           transport): FIT (with `fit_output` = TRANSFORM for fit_transform) into a NEW state, or TRANSFORM on the held
           state with the CURRENT threshold word (`call.params`: the door read `threshold` per transform).
-  PACK    `n_features_in_` and `numeric_mode_` in the door's `_fit` order; the output array (`xprep_storage` /
-          `xprep_take`, the door's type).
+          The output's arena is the door's (`xprep_storage` of its layout, `prep_dst_arena`), handed as `dst` under
+          MEMBER_DST_ARENA (lane pyout-w4e-L6): the member runs in it and copies nothing.
+  PACK    `n_features_in_` and `numeric_mode_` in the door's `_fit` order; the output (`xprep_take` at the layout's
+          output word: a view of a large mapped arena, else one copy, by the door's own thresholds).
 
 THE BLOCK LIST of Binarizer: no fitted array; `n_features_in_` -> SCALARS[0] (a word, compared: the door's transform
 read it per call). The hold needs one view (bindings/member_held_view_door.mojo: an owner with no view never hits),
@@ -35,10 +37,10 @@ from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_pin_settle,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE,
+    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
-from core.prep_member import PREP_KIND_BINARIZER, PREP_ROUTE_RANGES
+from core.prep_member import PREP_KIND_BINARIZER, PREP_ROUTE_RANGES, PrepDstArena, prep_dst_arena
 from providers.python.member_prep_route_unpack import prep_stateless_admit, prep_stateless_state
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.classical_arrays_door import classical_address
@@ -131,6 +133,24 @@ def _plan(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     return owner.plan.copy()
 
 
+def _dst(mut call: MemberCall, layout: PrepDstArena, x: _BinarizerX, run: PythonObject) raises -> PythonObject:
+    """The door's arena (`xprep_storage(host)` of its binarizer layout: X, the threshold word, the output, all host
+    words), handed to the member as `dst` under MEMBER_DST_ARENA: it runs there and copies nothing."""
+    if layout.words == 0:
+        # Past the Int32 bound: the member refuses in the door's words before it touches dst.
+        var none = xprep_storage(1, run)
+        call.dst = MemberMatrix(Int(py=none[1]), x.rows, x.cols)
+        return none
+    var arena = xprep_storage(layout.words, run)
+    call.dst = MemberMatrix(Int(py=arena[1]), 1, layout.words)
+    call.flags |= MEMBER_DST_ARENA
+    return arena
+
+
+def _layout(plan: MemberPlan, x: _BinarizerX) -> PrepDstArena:
+    return prep_dst_arena(PREP_KIND_BINARIZER, x.rows, x.cols, False, plan.route.flags)
+
+
 def _keep(model: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan, state: Int,
     d: Int) raises -> PythonObject:
     """Hand `state` to the estimator's held owner (one record write); the owner frees it from here."""
@@ -149,15 +169,23 @@ def binarizer_public_fit(model: PythonObject, source: PythonObject, run: PythonO
     var entries = stateless_entries(model, mode, run)
     var x = _binarizer_x(source, entries, run)
     var plan = _plan(model, fields, entries, run, False)
+    var transform = project
+    var refusal = String()
     if project:
         # fit_transform binarizes with the current threshold (the door's transform read it); a plain fit reads none.
-        plan.params[1] = _threshold(fields)
+        # The door's fit_transform was its fit, then its transform: a threshold float() refuses leaves the estimator
+        # fitted (n_features_in_, numeric_mode_) and raises after, as here.
+        try:
+            plan.params[1] = _threshold(fields)
+        except error:
+            refusal = String(error)
+            transform = False
+    var layout = _layout(plan, x)
     var call = member_new(plan)
     var dst = PythonObject(None)
     try:
-        if project:
-            dst = xprep_storage(x.rows * x.cols, run)
-            call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
+        if transform:
+            dst = _dst(call, layout, x, run)
             call.fit_output = MEMBER_OP_TRANSFORM
         # RUN
         _call(plan, call, MEMBER_OP_FIT, x, run)
@@ -166,8 +194,9 @@ def binarizer_public_fit(model: PythonObject, source: PythonObject, run: PythonO
         raise error^
     # PACK, in the door's `_fit` order.
     var output = PythonObject(None)
-    if project:
-        output = xprep_take(dst[0], 0, x.rows, x.cols, py_item(run, "output_context"))
+    if transform:
+        # The door's `xprep_take(arena, out, n, d)`: a view of a large mapped arena, else one copy.
+        output = xprep_take(dst[0], layout.out, x.rows, x.cols, py_item(run, "output_context"))
     _ = dst
     if member_held_type_ready():
         _ = _keep(model, entries, run, plan, call.state, x.cols)
@@ -177,6 +206,8 @@ def binarizer_public_fit(model: PythonObject, source: PythonObject, run: PythonO
     py_setitem(fields, "numeric_mode_", mode)
     _ = x^
     _ = entries
+    if project and not transform:
+        raise Error(refusal)
     if project:
         return output
     return model
@@ -215,13 +246,13 @@ def binarizer_public_transform(model: PythonObject, source: PythonObject, run: P
     plan.params[1] = _threshold(fields)
     var output = PythonObject(None)
     try:
-        var dst = xprep_storage(x.rows * x.cols, run)
+        var layout = _layout(plan, x)
         var call = member_call_of(plan, state)
-        call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
+        var dst = _dst(call, layout, x, run)
         # RUN
         _call(plan, call, MEMBER_OP_TRANSFORM, x, run)
-        # PACK
-        output = xprep_take(dst[0], 0, x.rows, x.cols, py_item(run, "output_context"))
+        # PACK: the door's `xprep_take(arena, out, n, d)` (a view of a large mapped arena, else one copy)
+        output = xprep_take(dst[0], layout.out, x.rows, x.cols, py_item(run, "output_context"))
         _ = dst
     finally:
         if loose:
