@@ -6,6 +6,7 @@ from providers.python.device_route_boundary_door import device_admit
 from x_prep.transport_abi import xp_vendor_word
 from bindings.prep_classify_common_door import cls_builtins
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -359,23 +360,23 @@ def lda_native_labels(value: PythonObject, context: PythonObject, fitting: Bool 
     var flat = _flatten_labels(value, context)
     classical_admit_value(flat, context)
     if fitting:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var shape = labels_shape_of(value, context)
-        if len(shape) == 2 and shape[1] == 1 and py_type(value) is not b.list and py_type(value) is not b.tuple and py_type(value) is not b.memoryview:
+        if len(shape) == 2 and shape[1] == 1 and py_type(value) is not b[].t_list and py_type(value) is not b[].t_tuple and py_type(value) is not b[].t_memoryview:
             metric_warn(COLUMN_WARNING, _warning_category(context), context)
         var numeric_float = True
         if py_type(value) is py_item(context, nk[].k_array_class):
             numeric_float = String(value.dtype).startswith("<f")
         elif py_type(value) is py_get(context, nk[].k_ndarray):
             numeric_float = String(value.dtype.kind) == "f"
-        elif py_type(value) is b.list or py_type(value) is b.tuple:
+        elif py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
             numeric_float = len(flat) > 0 and metric_is_real(flat[0], context) and not metric_is_integral(flat[0], context)
         # Exact int / bool / float labels are classified by type pointer and
         # a float read natively (p3-prep); other classes keep the metric
         # real / integral checks. Same refusals at the same first label.
-        var int_type = b.int
-        var bool_type = b.bool
-        var float_type = b.float
+        var int_type = b[].t_int
+        var bool_type = b[].t_bool
+        var float_type = b[].t_float
         for i in range(len(flat) if numeric_float else 0):  # driver-loop: preserve the public classifier target admission before encoding
             var item = flat[i]
             var cls = py_type(item)

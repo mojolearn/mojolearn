@@ -997,9 +997,9 @@ def _category_freeze(categories: PythonObject, context: PythonObject) raises -> 
     """Marks every fitted category column read-only; False (nothing kept)
     when a column is not an exact mojolearn Array (its writes cannot be
     refused, so no copy of it may be served later)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(categories)
-    if kind is not b.list and kind is not b.tuple:
+    if kind is not b[].t_list and kind is not b[].t_tuple:
         return False
     var d = len(categories)
     for j in range(d):  # driver-loop: type check of the per-column category arrays
@@ -1013,7 +1013,7 @@ def _category_freeze(categories: PythonObject, context: PythonObject) raises -> 
 def _category_build(categories: PythonObject, context: PythonObject) raises -> PythonObject:
     """(categories, column objects, block, kmax, sizes, size words, block
     words): `_category_block`'s block and `_sizes` built once."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var d = len(categories)
     var items = Python.list()
     var sizes = List[Int]()
@@ -1036,7 +1036,7 @@ def _category_build(categories: PythonObject, context: PythonObject) raises -> P
     var size_list = Python.list()
     for j in range(d):  # driver-loop: over the per-column category counts
         _ = py_call(size_list.append, PythonObject(sizes[j]))
-    return Python.tuple(categories, py_call(b.tuple, items), block, kmax, py_call(b.tuple, size_list),
+    return Python.tuple(categories, py_call(b[].t_tuple, items), block, kmax, py_call(b[].t_tuple, size_list),
                         _floats(_to_floats(sizes), context), words)
 
 
@@ -1391,7 +1391,7 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
     `categories_` as frozen float32 Arrays, the category record of
     `_category_record` built from the state's block (no admission of the
     new Arrays), `_missing`, and `_infrequent` / `_grouping` None."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var categories = Python.list()
     for j in range(state.d):  # driver-loop: over the per-column category arrays
         _ = py_call(categories.append, _f32_array(state.column(j), context))
@@ -1404,7 +1404,7 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
     var size_list = Python.list()
     for j in range(state.d):  # driver-loop: over the per-column category counts
         _ = py_call(size_list.append, PythonObject(state.sizes[j]))
-    var record = Python.tuple(categories, py_call(b.tuple, categories), block, state.kmax, py_call(b.tuple, size_list),
+    var record = Python.tuple(categories, py_call(b[].t_tuple, categories), block, state.kmax, py_call(b[].t_tuple, size_list),
                               _floats(_to_floats(state.sizes), context), words)
     var mods = NativeModules()
     prepared_put(mods, _CAT_SLOT, model, record if frozen else PythonObject(None))
@@ -2282,9 +2282,9 @@ def _target_info(model: PythonObject, y: PythonObject, target_type: String, cont
     """`_target_arrays`, else `_target_kind`: a numeric buffer vector's own
     words (continuous: float32; else its class codes), then the label input
     step's codes for anything else."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(y)
-    var listed = cls is b.list or cls is b.tuple or cls is b.str or cls is b.bytes
+    var listed = cls is b[].t_list or cls is b[].t_tuple or cls is b[].t_str or cls is b[].t_bytes
     var found = _view_or_none(y, context)
     var has_view = Bool(found)
     if not listed and has_view:
@@ -2474,9 +2474,9 @@ struct IndexI64(Copyable, Movable):
     var size: Int
 
     def __init__(out self, values: PythonObject, name: String, context: PythonObject) raises:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var cls = py_type(values)
-        if cls is b.list or cls is b.tuple or cls is b.range:
+        if cls is b[].t_list or cls is b[].t_tuple or cls is b[].t_range:
             var store = py_call(native_loaded_module("array").array, "q", values)
             self.keep = store
             self.size = len(store)
@@ -2810,8 +2810,8 @@ def _kind(model: PythonObject, context: PythonObject) raises -> String:
     var own = py_get(kinds, py_type(model))
     if own is not None:
         return String(own)
-    var b = native_loaded_module("builtins")
-    var mro = py_call(b.type.__dict__["__mro__"].__get__, py_type(model))
+    var b = builtin_types()
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, py_type(model))
     for k in range(len(mro)):  # driver-loop: over the model class's MRO
         var kind = py_get(kinds, mro[k])
         if kind is not None:
@@ -2825,10 +2825,10 @@ def _fit_weights(model: PythonObject, args: PythonObject, operation: String) rai
     if operation == "fit":
         return args[2] if len(args) > 2 else PythonObject(None)
     var params = args[2]
-    var b = native_loaded_module("builtins")
-    if py_type(params) is not b.dict:
+    var b = builtin_types()
+    if py_type(params) is not b[].t_dict:
         raise Error("TypeError: native fit keywords require an exact dictionary")
-    var string_type = b.str
+    var string_type = b[].t_str
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var weights = Optional[PythonObject]()
     ref cpy = Python().cpython()
@@ -2856,8 +2856,8 @@ def _fit_weights(model: PythonObject, args: PythonObject, operation: String) rai
 def _no_fit_params(model: PythonObject, args: PythonObject) raises:
     # fit(X, y=None) takes no keywords: fit_transform's refuse them as fit would.
     var params = args[2]
-    var b = native_loaded_module("builtins")
-    if py_type(params) is not b.dict:
+    var b = builtin_types()
+    if py_type(params) is not b[].t_dict:
         raise Error("TypeError: native fit keywords require an exact dictionary")
     ref cpy = Python().cpython()
     var position = 0
@@ -2869,7 +2869,7 @@ def _no_fit_params(model: PythonObject, args: PythonObject) raises:
             params._obj_ptr, MutPointer(to=position), MutPointer(to=raw_key), MutPointer(to=raw_value)) != 0:
         var key = PythonObject(from_owned=cpy.Py_NewRef(raw_key))
         _ = params
-        if py_type(key) is not b.str:
+        if py_type(key) is not b[].t_str:
             raise Error("TypeError: native fit keyword names must be exact strings")
         raise Error("TypeError: " + _name(model) + ".fit() got an unexpected keyword argument " + _repr(key))
 

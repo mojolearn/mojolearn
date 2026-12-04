@@ -62,9 +62,9 @@ from bindings.py_scalars import builtin_types
 
 def _kind(model: PythonObject, context: PythonObject) raises -> String:
     # The admitted class this model is (or subclasses), by its MRO.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native preprocessing refuses Python metaclass hooks")
     var kinds = context["prep_stateless_kinds"]
     # An exact admitted class is the MRO's first row: one lookup, no MRO read
@@ -72,7 +72,7 @@ def _kind(model: PythonObject, context: PythonObject) raises -> String:
     var own = py_get(kinds, cls)
     if own is not None:
         return String(own)
-    var mro = py_call(b.type.__dict__["__mro__"].__get__, cls)
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
     for k in range(len(mro)):  # driver-loop: over the model class's MRO
         var kind = py_get(kinds, mro[k])
         if kind is not None:
@@ -121,18 +121,18 @@ def _norm_code(fields: PythonObject) raises -> Int:
 
 
 def _degrees(fields: PythonObject, context: PythonObject) raises -> Tuple[Int, Int]:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var degree = fields["degree"]
     var lo = 0
     var hi = 0
     if _int_like(degree, context):
-        hi = Int(py=py_call(b.int, degree))
+        hi = Int(py=py_call(b[].t_int, degree))
     else:
-        var pair = py_call(b.tuple, degree)
+        var pair = py_call(b[].t_tuple, degree)
         if len(pair) != 2:
             raise Error("mojolearn: invalid degree " + _repr(degree))
-        lo = Int(py=py_call(b.int, pair[0]))
-        hi = Int(py=py_call(b.int, pair[1]))
+        lo = Int(py=py_call(b[].t_int, pair[0]))
+        hi = Int(py=py_call(b[].t_int, pair[1]))
     if hi < 0 or lo < 0 or lo > hi:
         raise Error("mojolearn: invalid degree " + _repr(degree))
     return (lo, hi)
@@ -182,8 +182,8 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, context: Pytho
 
 def _take_f(storage: PythonObject, offset: Int, rows: Int, cols: Int, context: PythonObject) raises -> PythonObject:
     # The (rows, cols) column-major block p2m_transpose wrote, as an F-order Array.
-    var b = native_loaded_module("builtins")
-    var part = py_call(b.memoryview, storage)[py_call(b.slice, offset, offset + rows * cols)]
+    var b = builtin_types()
+    var part = py_call(b[].t_memoryview, storage)[py_call(b[].t_slice, offset, offset + rows * cols)]
     var store = py_call(context["array_type"], "f")
     _ = py_call(store.frombytes, py_call(part.cast, "B"))
     return classical_wrap_array(store, Python.tuple(rows, cols), "<f4", "F", context["output_context"])
@@ -341,13 +341,13 @@ def _support_columns(mask_value: PythonObject) raises -> List[Int]:
     tuple of exact bools (what fit stores) is read through its C storage by
     pointer (no Python call per feature, no list copy, p3-prep); any other
     item takes its truth test, any other container a list() copy first."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mask = mask_value
     var kind = py_type(mask)
-    if kind is not b.list and kind is not b.tuple:
-        mask = py_call(b.list, mask_value)
-        kind = b.list
-    var is_list = kind is b.list
+    if kind is not b[].t_list and kind is not b[].t_tuple:
+        mask = py_call(b[].t_list, mask_value)
+        kind = b[].t_list
+    var is_list = kind is b[].t_list
     var table = cpython_table()
     var true_ptr = PythonObject(True)._obj_ptr
     var false_ptr = PythonObject(False)._obj_ptr

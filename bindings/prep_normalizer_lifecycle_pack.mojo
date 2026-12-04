@@ -3,6 +3,7 @@
 # The PACK half of the former `bindings/prep_normalizer_lifecycle.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/prep_normalizer_lifecycle_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _truth
@@ -46,28 +47,28 @@ def _class_setting(model: PythonObject, name: String, fallback: PythonObject) ra
 
 
 def _tags(model: PythonObject, fields: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var tags = _class_setting(model, "_sklearn_input_tags", Python.dict())
-    if py_type(tags) is not b.dict:
+    if py_type(tags) is not b[].t_dict:
         raise Error("TypeError: native Normalizer input tags require an ordinary dictionary")
-    var names = py_call(b.list, tags)
+    var names = py_call(b[].t_list, tags)
     for i in range(len(names)):  # driver-loop: static native tag names before lookup
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: native Normalizer input tags require exact string keys")
-    return py_call(b.dict, tags)
+    return py_call(b[].t_dict, tags)
 
 
 def _tags_of(value: PythonObject, unset: PythonObject) raises -> PythonObject:
     # `_tags` on a class value already resolved by `_class_settings`: the
     # same exact-dict and exact-string-key admission (native key iteration)
     # and the same copy, read from the live class dict every call.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var tags = Python.dict() if value is unset else value
-    if py_type(tags) is not b.dict:
+    if py_type(tags) is not b[].t_dict:
         raise Error("TypeError: native Normalizer input tags require an ordinary dictionary")
-    if not native_namespace_string_keys(tags._obj_ptr, b.str):
+    if not native_namespace_string_keys(tags._obj_ptr, b[].t_str):
         raise Error("TypeError: native Normalizer input tags require exact string keys")
-    return py_call(b.dict, tags)
+    return py_call(b[].t_dict, tags)
 
 
 comptime _CLASS_SETTINGS_SLOT = "prep_normalizer_class_settings_v1"

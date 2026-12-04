@@ -46,7 +46,7 @@ from core.device_route import device_cpu_fast
 from providers.python.function_device_boundary_door import function_device_admit
 from bindings.function_scope_door import FunctionScope, ScopeBlock
 from bindings.metric_resident_source_door import metric_exact_buffer
-from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
+from bindings.py_error_raise import native_error_raise, native_error_raise_ctx, ERR_ATTRIBUTE, ERR_IMPORT, ERR_INDEX, ERR_NOT_FITTED_CTX, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -367,17 +367,7 @@ def tsa_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
             return hw_numeric_mode_used(call[0], context).steal_data()
         raise Error("RuntimeError: unknown tsa operation " + String(py=call[1]))
     except error:
-        var text = String(error)
-        if text.startswith("NotFittedError:"):
-            try:
-                ref cpy = Python().cpython()
-                # classical_require_fitted chose the active class (mojolearn's
-                # NotFittedError, or its bridge under scikit-learn's); the ABI
-                # args tuple owns the context throughout PyErr_SetString.
-                var cls = causal_borrowed_item(cpy.PyTuple_GetItem(args_ptr, 3), "active_not_fitted_class")
-                return causal_set_exception(error_without_class(error, "NotFittedError"), cls)
-            except nested:
-                return raise_python_exception(nested)
-        if text.startswith("ZeroDivisionError:"):
-            return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED | ERR_INDEX | ERR_ATTRIBUTE)
+        # classical_require_fitted chose the active class (mojolearn's NotFittedError, or its bridge under
+        # scikit-learn's); the ABI args tuple (item 3, the context) owns it throughout PyErr_SetString.
+        return native_error_raise_ctx(error, ERR_NOT_FITTED_CTX | ERR_ZERO_DIVISION | ERR_TYPE | ERR_RUNTIME | ERR_IMPORT
+                                      | ERR_NOT_IMPLEMENTED | ERR_INDEX | ERR_ATTRIBUTE, args_ptr, 3)

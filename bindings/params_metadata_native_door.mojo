@@ -2,6 +2,8 @@
 # Native get_params metadata. Parameter values are borrowed references, never
 # cloned, converted, or passed through Python getter/descriptor protocols.
 from std.python import Python, PythonObject
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE, ERR_EXCEPTION, ERR_KEY, ERR_RUNTIME
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -67,7 +69,7 @@ def _connected_plan(mut mods: NativeModules, cls: PythonObject, context: PythonO
 
 def _loaded_data_class(module_name: String, name: String) raises -> PythonObject:
     var sys = native_loaded_module("sys")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var module = py_get(sys.modules, PythonObject(module_name))
     if module is None or py_type(module) is not py_type(sys):
         return PythonObject(None)
@@ -76,12 +78,12 @@ def _loaded_data_class(module_name: String, name: String) raises -> PythonObject
     if not raw:
         raise cpy.unsafe_get_error()
     var fields = PythonObject(from_borrowed=raw)
-    var names = py_call(b.list, fields.keys())
+    var names = py_call(b[].t_list, fields.keys())
     for i in range(len(names)):  # driver-loop: native module metadata before a keyed read
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: native data metadata requires exact string module keys")
     var cls = py_get(fields, PythonObject(name))
-    return cls if cls is not None and py_type(cls) is b.type else PythonObject(None)
+    return cls if cls is not None and py_type(cls) is b[].t_type else PythonObject(None)
 
 
 def _plan_reused(mut mods: NativeModules, cls: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -321,12 +323,4 @@ def params_metadata_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
         # only the message: it is still a RecursionError.
         if String(error).startswith("RecursionError:") or String(error).startswith("maximum recursion depth exceeded"):
             return raise_python_exception(error_without_class(error, "RecursionError"), ExceptionType("PyExc_RecursionError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("KeyError:"):
-            return raise_python_exception(error_without_class(error, "KeyError"), ExceptionType("PyExc_KeyError"))
-        if String(error).startswith("Exception:"):
-            return raise_python_exception(error_without_class(error, "Exception"), ExceptionType("PyExc_Exception"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        return native_error_raise(error, ERR_RUNTIME | ERR_ATTRIBUTE | ERR_KEY | ERR_EXCEPTION | ERR_DEFAULT_TYPE)

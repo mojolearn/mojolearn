@@ -13,6 +13,7 @@
 # (python/mojolearn/__init__.py) as `native_estimator_entry` and
 # `native_estimator_context` of the encode owner's context.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.optimizer_public_words_unpack import stash_python_error
@@ -59,9 +60,9 @@ def prep_native_context(context: PythonObject) raises -> PythonObject:
 def prep_estimator_plan(est: PythonObject, context: PythonObject) raises -> PythonObject:
     """The connected native ABI plan of est's exact class, or None."""
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(est)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         return PythonObject(None)
     return py_get(py_item(prep_native_context(context), nk[].k_family_msel_estimators), cls)
 
@@ -71,12 +72,12 @@ def prep_estimator_admit(est: PythonObject, owner: String, context: PythonObject
     subclass of a mojolearn estimator, or a built-in whose native schema is
     still pending. Its methods would be Python code in the runtime."""
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(py_type(est)) is not b.type:
+    var b = builtin_types()
+    if py_type(py_type(est)) is not b[].t_type:
         # A class with its own metaclass (scikit-learn's ABCMeta estimators)
         # has no connected plan either: the same by-name refusal, its name
         # read through type's own descriptor so no metaclass hook runs.
-        var name = py_call(py_item(b.type.__dict__, nk[].k___name__).__get__, py_type(est))
+        var name = py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, py_type(est))
         raise Error("TypeError: mojolearn: " + owner + " requires a mojolearn estimator; got " + String(name))
     if prep_estimator_plan(est, context) is None:
         raise Error("TypeError: mojolearn: " + owner + " requires a mojolearn estimator; got "

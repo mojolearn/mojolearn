@@ -143,11 +143,11 @@ def lifecycle_check_x_width(model: PythonObject, fields: PythonObject, source: P
 
 def lifecycle_admit_fields(fields: PythonObject) raises:
     """Admit namespace keys before dictionary hashing/equality can run."""
-    var b = native_loaded_module("builtins")
-    if py_type(fields) is not b.dict:
+    var b = builtin_types()
+    if py_type(fields) is not b[].t_dict:
         raise Error("TypeError: native lifecycle requires an ordinary instance dictionary")
     if not dict_keys_admitted(fields):
-        if not native_namespace_string_keys(fields._obj_ptr, b.str):
+        if not native_namespace_string_keys(fields._obj_ptr, b[].t_str):
             raise Error("TypeError: native lifecycle requires exact string state keys")
         dict_keys_admit(fields)
 

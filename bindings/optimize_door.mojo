@@ -489,8 +489,8 @@ def _bound_value(v: PythonObject, lower: Bool, where: String, context: PythonObj
 
 
 def _is_pair_seq(v: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    return py_type(v) is b.tuple or py_type(v) is b.list
+    var b = builtin_types()
+    return py_type(v) is b[].t_tuple or py_type(v) is b[].t_list
 
 
 def _lp_bounds(v: PythonObject, n: Int, mut lo: List[Float64], mut hi: List[Float64], where: String,
@@ -572,8 +572,8 @@ def _lp_options(v: PythonObject, simplex: Bool, where: String, context: PythonOb
     var o = LpOptions(simplex)
     if v is None:
         return o^
-    var b = native_loaded_module("builtins")
-    if py_type(v) is not b.dict:
+    var b = builtin_types()
+    if py_type(v) is not b[].t_dict:
         raise Error("TypeError: " + where + ": options must be a dict, got " + family_type_name(v))
     var seen = 0
     var x = _opt_key(v, "maxiter", seen)
@@ -898,8 +898,8 @@ def _min_options(v: PythonObject, lbfgs: Bool, n: Int, tol: PythonObject, where:
             o.fatol = t
     if v is None:
         return o^
-    var b = native_loaded_module("builtins")
-    if py_type(v) is not b.dict:
+    var b = builtin_types()
+    if py_type(v) is not b[].t_dict:
         raise Error("TypeError: " + where + ": options must be a dict, got " + family_type_name(v))
     var seen = 0
     var x = _opt_key(v, "maxiter", seen)
@@ -959,10 +959,10 @@ def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
     scipy's dict convention, linear functions only: a Python function is never called during the solve), and
     `bounds` None or n (lo, hi) pairs (None: no bound). Rows [a | b] of the equalities, then of the inequalities,
     then lb (n), then ub (n); returns (block, meq, mineq)."""
-    var bt = native_loaded_module("builtins")
+    var bt = builtin_types()
     var items = Python.list()
     if cons is not None:
-        if py_type(cons) is bt.dict:
+        if py_type(cons) is bt[].t_dict:
             _ = py_call(items.append, cons)
         else:
             for c in cons:  # admission: over the caller's constraint dicts
@@ -972,7 +972,7 @@ def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
     var meq = 0
     var mineq = 0
     for c in items:  # admission: over the caller's constraint dicts
-        if py_type(c) is not bt.dict:
+        if py_type(c) is not bt[].t_dict:
             raise Error("TypeError: " + where + ": each constraint must be a dict {'type', 'A', 'b'}")
         for key in c:  # admission: the dict's keys
             var k = String(py=key)
@@ -993,7 +993,7 @@ def _sqp_block(cons: PythonObject, bounds: PythonObject, n: Int, where: String,
         # was refused ("constraint b must have 1 to 3 dimensions, got 0": lane fn-optimize-minimize-slsqp)
         var bsrc = py_item(c, PythonObject("b"))
         var b_ndim = family_raw_get_or(bsrc, "ndim", PythonObject(None))
-        var b_scalar = py_type(bsrc) is bt.float or py_type(bsrc) is bt.int
+        var b_scalar = py_type(bsrc) is bt[].t_float or py_type(bsrc) is bt[].t_int
         if b_ndim is not None and not b_scalar:
             b_scalar = Int(py=b_ndim) == 0
         var bvals = List[Float32]()
@@ -1081,8 +1081,8 @@ def _opt_minimize(args: PythonObject, context: PythonObject) raises -> PythonObj
     var n = _tail(x0.shape, 0, bx)
     # the objective's data: () for rosenbrock, (A, b) for quadratic and least_squares, (X, y[, alpha]) for logistic
     var data = args[3]
-    var bt = native_loaded_module("builtins")
-    if py_type(data) is not bt.tuple:
+    var bt = builtin_types()
+    if py_type(data) is not bt[].t_tuple:
         raise Error("TypeError: " + where + ": args must be a tuple, got " + family_type_name(data))
     var k = len(data)
     var want = 0 if (kind == OBJ_ROSENBROCK or kind == OBJ_USER) else 2

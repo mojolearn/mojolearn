@@ -13,9 +13,13 @@ released. PACK: the fitted attributes as float64 Arrays, the summary dict (lifel
 names. Predictions: survx/reads.mojo `aft_read_body`. Both run on the host cores or, for a call whose admitted device
 is the GPU, on the survx GPU image (bindings/survx_run_door.mojo; lane cov-nf-b, GPU-gap round, 2026-12-01): one body
 for both columns. No module state.
+
+Typed core (lane typed-core-L2, waves 1 and 2, 2026-12-04; docs/plans/TYPED_CORE.md): UNPACK reads and type-checks
+only; every refusal on the values read, the fit_options' step count, the GPU fit request, the summary columns, the
+information criteria, the fitted vector's covariate count and log scale, the read's width and request are RUN
+functions of survx/aft_run.mojo, the same expressions at the same points (the native checks build the read request
+with the same `aft_read_words`).
 """
-from std.math import inf, sqrt
-from std.memory import bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
@@ -23,20 +27,18 @@ from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_setite
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _alpha, _events, _weights
 from bindings.survival_cox_door import _Mat, _mat, _text, _option, _percent
-from survival.common import F64P, mul, expd, logd, any_not_positive, any_not_binary, normal_quantile
-from survival.common import normal_two_sided
-from survival.km import km_sorted
+from survival.common import F64P
 from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_image_run
-from survx.reads import (
-    ReadWords, READ_AFT, R_M, R_P, R_NT, R_KIND, R_READ, R_EPS, R_LOGS, R_X, R_PARAMS, R_TIMES, R_DST, R_NPARAMS,
-    R_NDST,
+from survx.aft_run import (
+    aft_kind_check, aft_who, aft_location_name, aft_ancillary_name, AFT_PRECISION, AFT_R_PRECISION, AFT_MAX_STEPS,
+    aft_check_penalizer, aft_check_l1, aft_check_intercept, aft_check_model_ancillary, aft_check_ancillary,
+    aft_check_initial_point, aft_check_durations, aft_check_rows, aft_check_events, aft_check_option_key, aft_max_steps,
+    aft_check_options, aft_fit_words, aft_summary, aft_aic, aft_bic, aft_coef_count, aft_log_scale, aft_curve_read,
+    aft_check_read, aft_check_quantile, aft_read_width, aft_read_words,
 )
-from survx.aft_run import aft_kind_check, aft_who, aft_location_name, aft_ancillary_name
+from survx.cr_run import survx_check_columns, survx_sorted_times, survx_read_result
 from survx.aft import (
-    AftFit, aft_fit, aft_quantile_eps, aft_param_count, aft_read_back, RUN_AFT_FIT, FW_LEN, FW_OP, FW_KIND, FW_N,
-    FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_PARAMS, FW_VAR, FW_GRAD, FW_MEAN, FW_STD,
-    FW_TIMELINE, FW_SCALARS, AFT_SCALARS, aft_has_scale, aft_ancillary_sign,
-    AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD, AFT_PERCENTILE, AFT_EXPECTATION,
+    AftFit, aft_fit, aft_param_count, aft_read_back, FW_LEN, AFT_SCALARS, aft_has_scale, AFT_PERCENTILE,
 )
 
 
@@ -58,56 +60,43 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var image = survx_image(device, context, who, b)
     var alpha = _alpha(family_raw_get(model, "alpha"), who, b)
     var penalizer = Float64(py=py_call(b.float, family_raw_get(model, "penalizer")))
-    if not (penalizer >= 0.0):
-        raise Error("ValueError: " + who + ": penalizer must be non-negative")
+    aft_check_penalizer(penalizer, who)  # RUN
     var l1 = Float64(py=py_call(b.float, family_raw_get(model, "l1_ratio")))
-    if l1 != 0.0:
-        raise Error("ValueError: " + who + ": l1_ratio other than 0 is not available for the parametric models; "
-                    + "use penalizer (an L2 penalty on the standardized coefficients)")
-    if not Bool(py=py_call(b.bool, family_raw_get(model, "fit_intercept"))):
-        raise Error("ValueError: " + who + ": fit_intercept=False is not available; the intercept is always fitted")
-    if Bool(py=py_call(b.bool, family_raw_get(model, "model_ancillary"))):
-        raise Error("ValueError: " + who + ": model_ancillary=True is not available; the scale parameter has an "
-                    + "intercept only")
-    if args[6] is not None and not (py_type(args[6]) is b.bool and not Bool(py=args[6])):
-        raise Error("ValueError: " + who + ": ancillary covariates are not available; leave ancillary False")
-    if args[8] is not None:
-        raise Error("ValueError: " + who + ": initial_point is not available; the fit starts from the pinned point "
-                    + "(the intercept at the weighted mean log duration)")
+    aft_check_l1(l1, who)  # RUN
+    aft_check_intercept(Bool(py=py_call(b.bool, family_raw_get(model, "fit_intercept"))), who)  # RUN
+    aft_check_model_ancillary(Bool(py=py_call(b.bool, family_raw_get(model, "model_ancillary"))), who)  # RUN
+    var ancillary_none = args[6] is None
+    var ancillary_false = False
+    if not ancillary_none and py_type(args[6]) is b.bool:
+        ancillary_false = not Bool(py=args[6])
+    aft_check_ancillary(ancillary_none, ancillary_false, who)  # RUN
+    aft_check_initial_point(args[8] is not None, who)  # RUN
     var dur = _vec(args[3], who, "durations", context)
     var n = dur.n
-    if n < 2:
-        raise Error("ValueError: " + who + ": durations must hold at least two subjects")
-    if any_not_positive(dur.ptr(), n):
-        raise Error("ValueError: " + who + ": durations must be positive (the model is on the log time)")
+    aft_check_durations(dur.ptr(), n, who)  # RUN
     var p = 0
     var xm = _Mat(PythonObject(None), 0, n, 0)
     if args[2] is not None:
         xm = _mat(args[2], who, "X", context)
-        if xm.rows != n:
-            raise Error("ValueError: " + who + ": X has " + String(xm.rows) + " rows for " + String(n) + " durations")
+        aft_check_rows(xm.rows, n, who)  # RUN
         p = xm.cols
     var ev = _events(args[4], n, who, "event_observed", context)
-    if ev.address != 0 and any_not_binary(ev.ptr(), n):
-        raise Error("ValueError: " + who + ": event_observed must hold 0 and 1 (or False and True)")
+    aft_check_events(ev.ptr(), ev.address != 0, n, who)  # RUN
     var wt = _weights(args[5], n, who, "weights", context)
-    var precision = 1.0e-7
-    var r_precision = 1.0e-9
-    var max_steps = 500
+    var precision = AFT_PRECISION
+    var r_precision = AFT_R_PRECISION
+    var max_steps = AFT_MAX_STEPS
     var options = args[7]
     if options is not None:
         if py_type(options) is not b.dict:
             raise Error("TypeError: " + who + ": fit_options must be a dict")
         var keys = py_call(b.list, options)
         for q in range(Int(py=py_call(b.len, keys))):  # small-loop(the caller's fit_options keys)
-            var key = _text(keys[q], b)
-            if key != "precision" and key != "r_precision" and key != "max_steps":
-                raise Error("ValueError: " + who + ": fit_options accepts precision, r_precision and max_steps")
-        precision = _option(options, "precision", 1.0e-7, b)
-        r_precision = _option(options, "r_precision", 1.0e-9, b)
-        max_steps = Int(_option(options, "max_steps", 500.0, b))
-        if not (precision > 0.0 and r_precision > 0.0 and max_steps >= 1):
-            raise Error("ValueError: " + who + ": fit_options values must be positive")
+            aft_check_option_key(_text(keys[q], b), who)  # RUN
+        precision = _option(options, "precision", AFT_PRECISION, b)
+        r_precision = _option(options, "r_precision", AFT_R_PRECISION, b)
+        max_steps = aft_max_steps(_option(options, "max_steps", Float64(AFT_MAX_STEPS), b))  # RUN
+        aft_check_options(precision, r_precision, max_steps, who)  # RUN
     var ones = _ones(n if (ev.address == 0 or wt.address == 0) else 0)
     var dummy = List[Float64](length=1, fill=0.0)
     # if statements, never a pointer ternary (AGENTS.md part 6 trap)
@@ -141,26 +130,10 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
         var o_std = List[Float64](length=max(p, 1), fill=1.0)
         var o_timeline = List[Float64](length=max(n, 1), fill=0.0)
         var o_scalars = List[Float64](length=AFT_SCALARS, fill=0.0)
-        var words = List[Int](length=FW_LEN, fill=0)
-        words[FW_OP] = RUN_AFT_FIT
-        words[FW_KIND] = kind
-        words[FW_N] = n
-        words[FW_P] = p
-        words[FW_X] = Int(x_ptr)
-        words[FW_T] = Int(dur_ptr)
-        words[FW_D] = Int(ev_ptr)
-        words[FW_WT] = Int(wt_ptr)
-        words[FW_PEN] = Int(bitcast[DType.int64](penalizer))
-        words[FW_PREC] = Int(bitcast[DType.int64](precision))
-        words[FW_RPREC] = Int(bitcast[DType.int64](r_precision))
-        words[FW_MAXSTEPS] = max_steps
-        words[FW_PARAMS] = Int(o_params.unsafe_ptr())
-        words[FW_VAR] = Int(o_var.unsafe_ptr())
-        words[FW_GRAD] = Int(o_grad.unsafe_ptr())
-        words[FW_MEAN] = Int(o_mean.unsafe_ptr())
-        words[FW_STD] = Int(o_std.unsafe_ptr())
-        words[FW_TIMELINE] = Int(o_timeline.unsafe_ptr())
-        words[FW_SCALARS] = Int(o_scalars.unsafe_ptr())
+        var words = aft_fit_words(kind, n, p, x_ptr, dur_ptr, ev_ptr, wt_ptr, penalizer, precision, r_precision,
+                                  max_steps, Int(o_params.unsafe_ptr()), Int(o_var.unsafe_ptr()),
+                                  Int(o_grad.unsafe_ptr()), Int(o_mean.unsafe_ptr()), Int(o_std.unsafe_ptr()),
+                                  Int(o_timeline.unsafe_ptr()), Int(o_scalars.unsafe_ptr()))  # RUN
         try:
             survx_image_run(image, Int(words.unsafe_ptr()), FW_LEN)
             fit = aft_read_back(o_params, o_var, o_grad, o_mean, o_std, o_timeline, o_scalars, big_p_run, p)
@@ -190,20 +163,7 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var nlp = List[Float64](length=big_p, fill=0.0)
     var ci = List[Float64](length=2 * big_p, fill=0.0)
     var zero = List[Float64](length=big_p, fill=0.0)
-    var q = normal_quantile(1.0 - alpha / 2.0)
-    for j in range(big_p):  # small-loop(P: parameters)
-        var c = fit.params[j]
-        se[j] = sqrt(fit.variance[j * big_p + j])
-        hr[j] = expd(c)
-        z[j] = c / se[j]
-        pv[j] = normal_two_sided(z[j])
-        lo[j] = c - mul(q, se[j])
-        hi[j] = c + mul(q, se[j])
-        ci[2 * j] = lo[j]
-        ci[2 * j + 1] = hi[j]
-        elo[j] = expd(lo[j])
-        ehi[j] = expd(hi[j])
-        nlp[j] = -logd(pv[j]) / logd(2.0) if pv[j] > 0.0 else inf[DType.float64]()
+    aft_summary(fit, big_p, alpha, se, hr, z, pv, lo, hi, elo, ehi, nlp, ci)  # RUN
     var shape_p = Python.tuple(big_p)
     py_setattr(model, "params_", _f64_out(fit.params, shape_p, am, context))
     py_setattr(model, "standard_errors_", _f64_out(se, shape_p, am, context))
@@ -234,8 +194,8 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     py_setattr(model, "param_names_", py_call(b.tuple, names))
     var ll = fit.loglik
     py_setattr(model, "log_likelihood_", PythonObject(ll))
-    py_setattr(model, "AIC_", PythonObject(-2.0 * ll + 2.0 * Float64(big_p)))
-    py_setattr(model, "BIC_", PythonObject(-2.0 * ll + mul(Float64(big_p), logd(Float64(n)))))
+    py_setattr(model, "AIC_", PythonObject(aft_aic(ll, big_p)))
+    py_setattr(model, "BIC_", PythonObject(aft_bic(ll, big_p, n)))
     py_setattr(model, "score_", _f64_out(fit.grad, shape_p, am, context))
     var shape_x = Python.tuple(p)
     if p > 0:
@@ -269,58 +229,35 @@ def survx_aft_predict(args: PythonObject, context: PythonObject) raises -> Pytho
         raise Error("ValueError: This " + who + " instance is not fitted yet. Call 'fit' first.")
     var params = _vec(fitted, who, "params_", context)
     var big_p = params.n
-    var has_scale = aft_has_scale(kind)
-    var p = big_p - (2 if has_scale else 1)
-    var pp = params.ptr()
-    var log_scale = mul(aft_ancillary_sign(kind), pp[big_p - 1]) if has_scale else 0.0
+    var p = aft_coef_count(kind, big_p)  # RUN
+    var log_scale = aft_log_scale(kind, params.ptr(), big_p)  # RUN
     var read = Int(py=py_call(b.int, args[3]))
     var xm = _mat(args[2], who, "X", context)
     var m = xm.rows
-    if xm.cols != p:
-        raise Error("ValueError: " + who + ": X has " + String(xm.cols) + " columns; the model was fitted on "
-                    + String(p))
+    survx_check_columns(xm.cols, p, who)  # RUN
     var q = 0.5
     var times = List[Float64]()
     var nt = 0
+    aft_check_read(read)  # RUN: an unknown read word ran neither branch below before its refusal
     if read == AFT_PERCENTILE:
         q = Float64(py=py_call(b.float, args[4]))
-        if not (q > 0.0 and q < 1.0):
-            raise Error("ValueError: " + who + ": p must be in (0, 1)")
-    elif read == AFT_SURVIVAL or read == AFT_CUMULATIVE_HAZARD:
+        aft_check_quantile(q, who)  # RUN
+    elif aft_curve_read(read):
         var given = _vec(args[4] if args[4] is not None else family_raw_get(model, "timeline_"), who, "times",
                          context, True)
-        if given.n < 1:
-            raise Error("ValueError: " + who + ": times must hold at least one time")
-        times = km_sorted(given.ptr(), given.n)
+        times = survx_sorted_times(given.ptr(), given.n, who, "times")  # RUN
         nt = given.n
-    elif read != AFT_EXPECTATION:
-        raise Error("RuntimeError: unknown accelerated failure time read " + String(read))
     var device = survx_device(family_raw_get(model, "device"), "mojolearn." + who, context, b)
     var image = survx_image(device, context, who, b)
-    var width = nt if (read == AFT_SURVIVAL or read == AFT_CUMULATIVE_HAZARD) else 1
+    var width = aft_read_width(read, nt)  # RUN
     var out_values = List[Float64](length=max(width * m, 1), fill=0.0)
     var dummy = List[Float64](length=1, fill=0.0)
-    # the percentile's eps: one scalar of the call's parameter q, computed once here and handed to both columns as
-    # the same word
-    var eps = aft_quantile_eps(kind, q) if read == AFT_PERCENTILE else 0.0
-    var words = ReadWords(READ_AFT)
-    words.set(R_M, m)
-    words.set(R_P, p)
-    words.set(R_NT, nt)
-    words.set(R_KIND, kind)
-    words.set(R_READ, read)
-    words.set_word(R_EPS, eps)
-    words.set_word(R_LOGS, log_scale)
-    words.set(R_X, xm.address)
-    words.set(R_PARAMS, params.address)
-    words.set(R_NPARAMS, big_p)
     # one address per times choice, never a pointer ternary (AGENTS.md part 6 trap)
+    var times_address = Int(dummy.unsafe_ptr())
     if nt > 0:
-        words.set(R_TIMES, Int(times.unsafe_ptr()))
-    else:
-        words.set(R_TIMES, Int(dummy.unsafe_ptr()))
-    words.set(R_DST, Int(out_values.unsafe_ptr()))
-    words.set(R_NDST, width * m)
+        times_address = Int(times.unsafe_ptr())
+    var words = aft_read_words(kind, read, q, m, p, nt, log_scale, xm.address, params.address, big_p, times_address,
+                               Int(out_values.unsafe_ptr()))  # RUN
     survx_read_run(image, words)
     _ = words^
     _ = params^
@@ -330,7 +267,8 @@ def survx_aft_predict(args: PythonObject, context: PythonObject) raises -> Pytho
     mods.released()
     var am = mods.module("array")
     if width * m < 1:
-        return _f64_out(List[Float64](), Python.tuple(width, m) if width != 1 else Python.tuple(m), am, context)
-    if read == AFT_SURVIVAL or read == AFT_CUMULATIVE_HAZARD:
+        var shape = Python.tuple(width, m) if width != 1 else Python.tuple(m)
+        return _f64_out(survx_read_result(out_values^, width * m), shape, am, context)
+    if aft_curve_read(read):
         return _f64_out(out_values, Python.tuple(nt, m), am, context)
     return _f64_out(out_values, Python.tuple(m), am, context)

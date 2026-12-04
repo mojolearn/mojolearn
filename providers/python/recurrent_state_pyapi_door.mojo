@@ -2,7 +2,6 @@
 # Whole-operation recurrent state admission, native packing and finished output.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.xseq_native_common_door import xseq_input, xseq_refuse_f64, xseq_zeros, xseq_f32p
@@ -50,13 +49,13 @@ def _size(fields: PythonObject, name: String, context: PythonObject) raises -> I
 
 
 def recurrent_state(model: PythonObject, operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var admitted = _state_fields(model, context)
     var fields = admitted[0]
     var cell = String(py=admitted[1])
     if cell == "rnn":
         var nonlinearity = py_get(fields, "nonlinearity")
-        if py_type(nonlinearity) is not b.str:
+        if py_type(nonlinearity) is not b[].t_str:
             raise Error("TypeError: nonlinearity requires an exact string")
         var kind = String(py=nonlinearity)
         if kind != "tanh" and kind != "relu":
@@ -86,9 +85,9 @@ def recurrent_state(model: PythonObject, operation: String, args: PythonObject, 
         var mappings = context["xseq_rnn_state_mappings"]
         if py_type(state) is not mappings[0] and py_type(state) is not mappings[1]:
             raise Error("TypeError: recurrent state requires an exact dict or OrderedDict of native arrays")
-        var keys = py_call(b.list, state)
+        var keys = py_call(b[].t_list, state)
         for i in range(len(keys)):  # small-loop(parameter-name metadata)
-            if py_type(keys[i]) is not b.str:
+            if py_type(keys[i]) is not b[].t_str:
                 raise Error("TypeError: recurrent parameter names require exact strings")
         packed = xseq_zeros(Python.tuple(total), context)
     else:
@@ -105,7 +104,7 @@ def recurrent_state(model: PythonObject, operation: String, args: PythonObject, 
         var shape = Python.list()
         for j in range(len(dimensions[i])):  # small-loop(parameter shape words)
             _ = py_call(shape.append, dimensions[i][j])
-        var tuple_shape = py_call(b.tuple, shape)
+        var tuple_shape = py_call(b[].t_tuple, shape)
         if loading:
             var source = xseq_input(state[PythonObject(names[i])], context)
             xseq_refuse_f64(source, names[i] + ": float64 is refused; pass float32 (no float64 on the device)")

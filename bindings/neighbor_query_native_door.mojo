@@ -41,7 +41,7 @@ from bindings.py_optional import py_present
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from providers.python.x_neighbors_admission_pyapi_door import xn_module
 from bindings.radius_estimators_door import radius_estimator_query
-from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_RUNTIME, ERR_TYPE
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types
 
 
@@ -174,7 +174,7 @@ def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject)
     IVF and radius stamps in the native prepared registry, weakly keyed by the
     model and outside `__dict__` (IVF's is dropped by fit and extend)."""
     var fields = py_fields(model)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = Python.tuple("_index", "centers_", "center_norms_", "list_offsets_", "list_indices_", "list_data_")
     var scalars = Python.tuple("n_samples_fit_", "n_features_in_", "n_rows_", "n_lists_", "metric_code_", "metric", "p", "algorithm", "query_tile", "_metric_value", "_metric_arg")
     var text = String(kind[0])
@@ -183,11 +183,11 @@ def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject)
     if text == "knn":
         holder = py_present(py_get(fields, "_resident_holder"))
         if Bool(holder):
-            if py_type(holder.value()) is not b.dict:
+            if py_type(holder.value()) is not b[].t_dict:
                 raise Error("TypeError: neighbor resident holder requires a native dictionary")
-            var keys = py_call(b.tuple, holder.value().keys())
+            var keys = py_call(b[].t_tuple, holder.value().keys())
             for i in range(len(keys)):  # driver-loop: resident metadata keys, before dictionary comparisons
-                if py_type(keys[i]) is not b.str:
+                if py_type(keys[i]) is not b[].t_str:
                     raise Error("TypeError: resident metadata requires exact string keys")
     var mods = NativeModules()
     if text == "ivf" or Bool(holder):
@@ -267,7 +267,7 @@ def _ivf_materialize(fields: PythonObject, context: PythonObject) raises:
     if cached is None:
         raise Error("RuntimeError: resident IVF index was released before its list data was read")
     var key = cached[0]
-    var tuple_type = native_loaded_module("builtins").tuple
+    var tuple_type = builtin_types()[].t_tuple
     if py_type(key) is not tuple_type or len(key) != 7 or py_type(key[0]) is not tuple_type or len(key[0]) != 5:
         raise Error("TypeError: resident IVF index requires its native storage key")
     var n = Int(py=fields["n_rows_"])
@@ -483,14 +483,14 @@ def _ivf_key_equal(left: PythonObject, right: PythonObject) raises -> Bool:
     var kind = py_type(left)
     if kind is not py_type(right):
         return False
-    var b = native_loaded_module("builtins")
-    if kind is b.int:
+    var b = builtin_types()
+    if kind is b[].t_int:
         return Int(py=left) == Int(py=right)
-    if kind is b.bool:
+    if kind is b[].t_bool:
         return Bool(py=left) == Bool(py=right)
-    if kind is b.str:
+    if kind is b[].t_str:
         return String(left) == String(right)
-    if kind is not b.tuple:
+    if kind is not b[].t_tuple:
         raise Error("TypeError: resident IVF key requires exact native tuple/int/bool/string metadata")
     if len(left) != len(right):
         return False
@@ -768,7 +768,7 @@ def neighbor_query(model: PythonObject, op: String, args: PythonObject, context:
     if op == "getstate" and String(kind[0]) == "ivf":
         var fields = py_fields(model)
         _ivf_materialize(fields, context)
-        var state = py_call(native_loaded_module("builtins").dict, fields)
+        var state = py_call(builtin_types()[].t_dict, fields)
         _ = py_call(state.pop, "_resident", PythonObject(None))
         return state
     if op == "search" and String(kind[0]) == "ivf":
@@ -893,8 +893,4 @@ def neighbor_query_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi(
                 result = original
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        return native_error_raise(error, ERR_PENDING | ERR_ATTRIBUTE | ERR_DEFAULT_TYPE)

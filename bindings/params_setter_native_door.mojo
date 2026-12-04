@@ -2,6 +2,8 @@
 # Public set_params for connected field-only constructors. Reuse their native
 # plans without cloning parameters or invoking Python estimator methods.
 from std.python import Python, PythonObject
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE, ERR_RUNTIME, ERR_VALUE
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -49,7 +51,7 @@ def _constructor_layout(model: PythonObject, fields: PythonObject, plan: PythonO
 
 def _setter_plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
     var cls = py_type(model)
-    if py_type(cls) is not native_loaded_module("builtins").type:
+    if py_type(cls) is not builtin_types()[].t_type:
         raise Error("TypeError: native parameter setters cannot invoke Python metaclass hooks")
     var nk = params_keys()
     var owner = py_get(py_item(context, nk[].k_plans), cls)
@@ -63,7 +65,7 @@ def _setter_plan(model: PythonObject, fields: PythonObject, context: PythonObjec
 
 
 def _release_admit(value: PythonObject, context: PythonObject, seen: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var todo = Python.list()
     _ = py_call(todo.append, value)
     var cursor = 0
@@ -76,8 +78,8 @@ def _release_admit(value: PythonObject, context: PythonObject, seen: PythonObjec
         # unconditionally. Skip the identity record, weakref probe and MRO
         # finalizer walk for each of them.
         var leaf = py_type(item)
-        if (item is None or leaf is b.str or leaf is b.int or leaf is b.float or leaf is b.bool
-                or leaf is b.bytes or leaf is b.complex):
+        if (item is None or leaf is b[].t_str or leaf is b[].t_int or leaf is b[].t_float or leaf is b[].t_bool
+                or leaf is b[].t_bytes or leaf is b[].t_complex):
             continue
         # builtin id() emits an audit event and can run a Python audit hook.
         # Native pointer identity provides the same cycle key without it.
@@ -88,8 +90,8 @@ def _release_admit(value: PythonObject, context: PythonObject, seen: PythonObjec
         # Retaining each owner also postpones decrefs until admission finishes.
         py_setitem(seen, identity, item)
         var kind = py_type(item)
-        var ordinary_class = py_type(kind) is b.type
-        if kind is b.type and py_contains(py_item(context, nk[].k_splitter_plans), item):
+        var ordinary_class = py_type(kind) is b[].t_type
+        if kind is b[].t_type and py_contains(py_item(context, nk[].k_splitter_plans), item):
             # Repeated splitters store their exact connected splitter class.
             # Its import-time plan retains it independently of the old value.
             continue
@@ -97,12 +99,12 @@ def _release_admit(value: PythonObject, context: PythonObject, seen: PythonObjec
         var finalizer = _resolved(kind, "__del__", py_item(context, nk[].k_missing))
         if finalizer is not py_item(context, nk[].k_missing):
             raise Error("TypeError: native parameter reset cannot execute Python finalizers")
-        if kind is b.list or kind is b.tuple:
+        if kind is b[].t_list or kind is b[].t_tuple:
             for i in range(len(item)):  # driver-loop: ordinary container ownership before references are dropped
                 _ = py_call(todo.append, item[i])
-        elif kind is b.dict:
-            var keys = py_call(b.list, item.keys())
-            var values = py_call(b.list, item.values())
+        elif kind is b[].t_dict:
+            var keys = py_call(b[].t_list, item.keys())
+            var values = py_call(b[].t_list, item.values())
             for i in range(len(keys)):  # driver-loop: no user-key hashing or item protocol
                 _ = py_call(todo.append, keys[i])
                 _ = py_call(todo.append, values[i])
@@ -223,10 +225,4 @@ def params_setter_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyO
         # only the message: it is still a RecursionError.
         if String(error).startswith("RecursionError:") or String(error).startswith("maximum recursion depth exceeded"):
             return raise_python_exception(error_without_class(error, "RecursionError"), ExceptionType("PyExc_RecursionError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        return native_error_raise(error, ERR_RUNTIME | ERR_VALUE | ERR_ATTRIBUTE | ERR_DEFAULT_TYPE)

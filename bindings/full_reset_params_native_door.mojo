@@ -4,6 +4,8 @@
 # calling Python constructors. Every old owner that will actually be dropped is
 # admitted before clearing the existing dictionary, whose identity is preserved.
 from std.python import Python, PythonObject
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_VALUE
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -128,7 +130,7 @@ def _fresh_fields(model: PythonObject, values: PythonObject, plan: PythonObject,
 
 def _replacement(model: PythonObject, values: PythonObject, plan: PythonObject,
                  context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var recipe = plan["native_constructor"]
     var entry = recipe["entry"]
     if not Bool(py=plan["release_allowed"]):
@@ -145,7 +147,7 @@ def _replacement(model: PythonObject, values: PythonObject, plan: PythonObject,
             if post_mode and String(item[1]) == "numeric_mode":
                 value = PythonObject(None)
         _ = py_call(packed.append, value)
-    var args = Python.tuple(owner, recipe["operation"], py_call(b.tuple, packed), recipe["context"])
+    var args = Python.tuple(owner, recipe["operation"], py_call(b[].t_tuple, packed), recipe["context"])
     _ = mode_recipe_call(entry, args)
     if post_mode:
         var fields = _fields(owner)
@@ -270,15 +272,15 @@ def _device_move(model: PythonObject, params: PythonObject, context: PythonObjec
 
 
 def _dispatch(model: PythonObject, params: PythonObject, context: PythonObject, depth: Int) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(params) is not b.dict:
+    var b = builtin_types()
+    if py_type(params) is not b[].t_dict:
         raise Error("TypeError: native parameter keywords require an ordinary dict")
     if len(params) == 0:
         return model
     if not Bool(py=context["ready"]):
         raise Error("RuntimeError: native full-reset constructor schemas are not connected")
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native parameter reset cannot invoke Python metaclass hooks")
     var generic = py_get(context, "generic_setter")
     var is_generic = generic is not None and _resolved(cls, "set_params", context["missing"]) is generic
@@ -304,7 +306,7 @@ def _dispatch(model: PythonObject, params: PythonObject, context: PythonObject, 
         _constructor_layout(model, fields, native["layout"])
         # The snapshot keeps every old field owner alive across the call, so
         # nothing the setter drops is released before it is admitted.
-        var snapshot = py_call(b.dict, fields)
+        var snapshot = py_call(b[].t_dict, fields)
         # Forward the exact existing native ABI, never a Python public method
         # or constructor. Export identity alone does not qualify its transitive
         # owner release, so the owners it dropped are admitted below.
@@ -321,7 +323,7 @@ def _dispatch(model: PythonObject, params: PythonObject, context: PythonObject, 
             # Owners still referenced by the child's fields are retained;
             # every dropped one (a caller's object with a Python __del__,
             # for one) must pass the same admission as a full reset.
-            _release_owned(py_call(b.list, snapshot.values()), py_call(b.list, after.values()), context)
+            _release_owned(py_call(b[].t_list, snapshot.values()), py_call(b[].t_list, after.values()), context)
         except error:
             # Refused: restore the child's exact fields and order; the
             # snapshot still owns every old value, so no finalizer ran.
@@ -344,10 +346,10 @@ def _generic_reset(model: PythonObject, params: PythonObject, context: PythonObj
     # its own audited endpoint: a pending Python constructor body (the
     # explainers, DART, OrderedRMSE, ExperimentalTwoLevelFeatureFreq on
     # 2026-10-28) remains that constructor's inventory row and owner's debt.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
     var module = py_get(_class_fields(cls), PythonObject("__module__"))
-    if module is None or py_type(module) is not b.str:
+    if module is None or py_type(module) is not b[].t_str:
         raise Error("TypeError: native parameter reset requires a package class")
     var owner = String(module)
     if not owner.startswith("mojolearn.") or owner.startswith("mojolearn.tests"):
@@ -377,7 +379,7 @@ def _generic_reset(model: PythonObject, params: PythonObject, context: PythonObj
             else:
                 var value = values[name]
                 _ = py_call(argv.append, value)
-        var b_args = py_call(b.tuple, argv)
+        var b_args = py_call(b[].t_tuple, argv)
         replacement = py_call(native_init[4], cls)
         var call_args = Python.tuple(replacement, native_init[1], b_args, native_init[3])
         var entry = native_init[0]
@@ -397,7 +399,7 @@ def _generic_reset(model: PythonObject, params: PythonObject, context: PythonObj
     var fresh = _fields(replacement)
     # Old owners stay referenced until the public dictionary (whose identity
     # is preserved) holds the replacement state.
-    var previous = py_call(b.list, fields.values())
+    var previous = py_call(b[].t_list, fields.values())
     _ = py_call(fields.clear)
     _ = py_call(fields.update, fresh)
     _ = previous
@@ -455,12 +457,4 @@ def full_reset_params_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") ->
         # only the message: it is still a RecursionError.
         if String(error).startswith("RecursionError:") or String(error).startswith("maximum recursion depth exceeded"):
             return raise_python_exception(error_without_class(error, "RecursionError"), ExceptionType("PyExc_RecursionError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        return native_error_raise(error, ERR_RUNTIME | ERR_NOT_IMPLEMENTED | ERR_VALUE | ERR_ATTRIBUTE | ERR_DEFAULT_TYPE)

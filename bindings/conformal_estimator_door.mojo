@@ -104,8 +104,8 @@ def keywords_of(value: PythonObject, who: String, name: String) raises -> Python
     """`fit_params` / `predict_params`: None or a dict, handed on as keywords."""
     if value is None:
         return value
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.dict:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_dict:
         raise Error("TypeError: " + who + ": " + name + " must be None or a dict")
     return value
 
@@ -679,12 +679,12 @@ def quantile_parameter(est: PythonObject, who: String) raises -> String:
 
 def three_estimators(value: PythonObject, who: String) raises -> PythonObject:
     """A list or tuple of exactly three estimators [lower, upper, median], else None."""
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.list and py_type(value) is not b.tuple:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_list and py_type(value) is not b[].t_tuple:
         return PythonObject(None)
     if len(value) != 3:
         raise Error("ValueError: " + who + ": a list of estimators must hold three: [lower, upper, median]")
-    return py_call(b.list, value)
+    return py_call(b[].t_list, value)
 
 
 def cqr_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:

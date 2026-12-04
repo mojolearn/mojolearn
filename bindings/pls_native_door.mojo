@@ -24,7 +24,7 @@
 # Python shell held as device matrices.
 from core.array_metadata import ArrayMetadata
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_balanced import py_type, py_get, py_item
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -182,8 +182,8 @@ def pls_public_operation(model: PythonObject, operation: Int, operation_name: Py
 def pls_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var call = c_entry_args(args_ptr, 4, "TypeError: pls_native_call requires model, operation, arguments and connected context")
-        var b = native_loaded_module("builtins")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple or py_type(call[3]) is not b.dict:
+        var b = builtin_types()
+        if py_type(call[1]) is not b[].t_str or py_type(call[2]) is not b[].t_tuple or py_type(call[3]) is not b[].t_dict:
             raise Error("TypeError: native PLS requires an operation, an argument tuple and its context")
         var context = call[3]
         classical_connect_numpy(context)
