@@ -5,7 +5,7 @@
 THE FOLD. `dev_sums` folds k vectors of n words (vector j at word j * stride): one thread per (vector, chunk) runs
 causal/bodies.mojo `chunk_fold`, then one thread per vector folds its chunk totals (`totals_fold`): the order of
 causal/common.mojo `fixed_sum`, so the same word. `dev_prefix` is `fixed_prefix`: the chunk totals, one thread per
-vector over the offsets (`offsets_fold`), one thread per (vector, chunk) scanning from its offset (`chunk_scan`).
+vector over the offsets (`offsets_fold`), one thread per (vector, chunk) scanning its chunk and adding its offset (`chunk_scan`).
 
 LENGTHS ON THE DEVICE. A length can be the output of an earlier step (a compaction's count): every launch here
 reads n from the call's int64 length vector `lens[li]` on the device, and is sized by a host upper bound `cap`. So

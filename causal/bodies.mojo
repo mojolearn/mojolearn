@@ -98,11 +98,14 @@ def offsets_fold(parts: WP64, chunks: Int, offs: WP64):
 
 @always_inline
 def chunk_scan(p: WP64, n: Int, c: Int, offset: D64, dst: WP64):
-    """Chunk c scanned from its offset: dst[i] = offset + p[first] + ... + p[i]."""
-    var acc = offset
-    for i in range(c * FOLD_CHUNK, min(n, (c + 1) * FOLD_CHUNK)):  # the chunk scanned from its offset
+    """Chunk c scanned, then placed at its offset: dst[i] = offset + (p[first] + ... + p[i]), the chunk's own sum
+    folded ascending from +0.0 as `chunk_fold` folds it. So the chunk's last word is offset + its chunk total, the
+    step `totals_fold` takes: the prefix ends at THE FIXED FOLD's total word for word (causal/checks/ipw_check.mojo
+    test_fixed_fold_order). The earlier body started the running sum at the offset, which rounds differently."""
+    var acc = D64_ZERO
+    for i in range(c * FOLD_CHUNK, min(n, (c + 1) * FOLD_CHUNK)):  # the chunk scanned, then offset
         acc = dadd(acc, p[i])
-        dst[i] = acc
+        dst[i] = dadd(offset, acc)
 
 
 # ---------------------------------------------------------------- arithmetic shared by several steps
