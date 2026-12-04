@@ -35,7 +35,7 @@ from bindings.x_prep_native_inputs_door import _target
 from bindings.scaler_native_door import _ptr
 from x_prep.robust_native_run import (
     robust_select_route, robust_range_valid, robust_unit_refuse, robust_fill_fractions, robust_fit_plan,
-    robust_fit_program, robust_check_features, robust_apply_large, robust_apply_plan, robust_apply_program,
+    robust_fit_device_scratch, robust_fit_program, robust_check_features, robust_apply_large, robust_apply_plan, robust_apply_program,
 )
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.scaler_lifecycle_native_door import scaler_entries, _public_result, scaler_requested_mode
@@ -193,10 +193,11 @@ def robust_fit(model: PythonObject, source: PythonObject, target: PythonObject, 
     var scaling = _truth(py_item(fields, nk[].k_with_scaling), context)
     var select = robust_select_unpack(mode, entries, context, nk)
     # RUN: the layout and the program (x_prep/robust_native_run.mojo), then the transport run. The capability bits
-    # are read only when the layout has scratch words (`work`), as before.
+    # are read only after the layout's Int32 bound refusal and only when the layout has scratch words, as before.
     var work = xprep_r3("work")
-    var route_scratch = work and (scaler_held_flags(held, entries) & (SCALER_CAP_RUN_OUT | SCALER_CAP_RUN_SCRATCH)) != 0
-    var plan = robust_fit_plan(n, d, work, select, project, route_scratch)
+    var plan = robust_fit_plan(n, d, work, select, project, False)
+    if plan.scratch > 0 and (scaler_held_flags(held, entries) & (SCALER_CAP_RUN_OUT | SCALER_CAP_RUN_SCRATCH)) != 0:
+        robust_fit_device_scratch(plan)
     var arena = xprep_storage(plan.arena, context)
     var output_context = py_item(context, nk[].k_output_context)
     var fraction_values = classical_typed(Python.tuple(3), "<f4", output_context)

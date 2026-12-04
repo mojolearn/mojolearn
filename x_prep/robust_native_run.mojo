@@ -123,6 +123,16 @@ def robust_fit_plan(n: Int, d: Int, work: Bool, select: Bool, project: Bool,
                          device_scratch, fused, sorted, part, stats, fractions, q, center, scale, dest)
 
 
+def robust_fit_device_scratch(mut plan: RobustFitPlan):
+    """A plan built with `route_scratch` False whose image does run with its own output or scratch region: the
+    scratch words stay on the device. The door reads the capability bits only after the plan's Int32 bound refusal
+    and only when the plan has scratch words (its order before the conversion); this is the same layout
+    `robust_fit_plan(..., route_scratch=True)` builds."""
+    if plan.scratch > 0:
+        plan.device_scratch = True
+        plan.arena = plan.host
+
+
 def robust_fit_program(mut program: List[Int32], plan: RobustFitPlan, unit: Bool, centering: Bool, scaling: Bool):
     """sort_cols (unless the radix quantile `select`), the column statistics (ROBUST_BLOCK_ROWS-row blocks), the three
     quantiles, center and scale, the unit-variance rescale and, with `plan.fused` (fit_transform), the affine stage
