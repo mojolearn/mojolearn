@@ -264,9 +264,14 @@ def _member_host(fields: PythonObject) raises -> Bool:
     # UNPACK reads the words (the key only for a member that says 'cpu', as
     # before); the route is RUN's `shard_member_host`.
     var says_cpu = member_says_cpu(fields, shard_b())
-    var key = py_get(_t("table_keys"), PythonObject("base")) if says_cpu else PythonObject(None)
+    var key = PythonObject(None)
+    if says_cpu:  # raising reads stay out of conditional expressions (if statements, same lazy order)
+        key = py_get(_t("table_keys"), PythonObject("base"))
     var has_key = key is not None
-    return shard_member_host(says_cpu, has_key, Int(py=key[1]) if has_key else -1)
+    var vendor_word = -1
+    if has_key:
+        vendor_word = Int(py=key[1])
+    return shard_member_host(says_cpu, has_key, vendor_word)
 
 
 def _pool_host(pool: PythonObject) raises -> Bool:
