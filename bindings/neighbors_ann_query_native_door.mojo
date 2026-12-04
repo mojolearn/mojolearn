@@ -398,8 +398,9 @@ def neighbors_ann_search(model: PythonObject, kind: Int, args: PythonObject,
     var owner = ann_search_owner(kind)
     # UNPACK reads the two field tests only for IVF-PQ, as before; RUN decides.
     var pq_kind = kind == 0
-    var device_codes = ann_device_codes(kind, pq_kind and py_contains(fields, "_device_codes"),
-                                        pq_kind and py_contains(fields, "codes_"))
+    var has_device_codes = pq_kind and py_contains(fields, "_device_codes")
+    # `codes_` is read only when `_device_codes` is there (the old short-circuit)
+    var device_codes = ann_device_codes(kind, has_device_codes, has_device_codes and py_contains(fields, "codes_"))
     if device_codes and fields["_device_codes"] is not PythonObject(True):
         raise Error("TypeError: resident ANN codes marker must be the native true value")
     if not py_contains(fields, "graph_" if kind == ANN_SEARCH_CAGRA else "codes_") and not device_codes:

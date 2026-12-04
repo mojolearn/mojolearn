@@ -183,19 +183,15 @@ def pf_info_word(info: Int, t: Int, column: Int) -> Float32:
     return _f32_at(info, t * PI_LEN + column)
 
 
-def pf_info_columns(info: Int, B: Int, codes: Int, iters: Int, rets: Int, vrs: Int, vols: Int, shs: Int):
-    """The batch's info rows as columns: status codes and iterations (int32), return, variance, volatility and
-    Sharpe ratio (float32)."""
-    var ci = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
-    var ii = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=iters)
-    var rr = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rets)
-    var vv = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=vrs)
-    var oo = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=vols)
-    var ss = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=shs)
-    for t in range(B):  # over the portfolios of the batch
-        ci[t] = Int32(pf_info_code(info, t))
-        ii[t] = Int32(pf_info_iters(info, t))
-        rr[t] = pf_info_word(info, t, PI_RETURN)
-        vv[t] = pf_info_word(info, t, PI_VARIANCE)
-        oo[t] = pf_info_word(info, t, PI_VOLATILITY)
-        ss[t] = pf_info_word(info, t, PI_SHARPE)
+@always_inline
+def pf_info_row(info: Int, t: Int, codes: Int, iters: Int, rets: Int, vrs: Int, vols: Int, shs: Int) -> Int:
+    """Portfolio t's info row into the batch's columns: status code and iterations (int32), return, variance,
+    volatility and Sharpe ratio (float32). Returns the status code, read once, for PACK's status word."""
+    var code = pf_info_code(info, t)
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)[t] = Int32(code)
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=iters)[t] = Int32(pf_info_iters(info, t))
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rets)[t] = pf_info_word(info, t, PI_RETURN)
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=vrs)[t] = pf_info_word(info, t, PI_VARIANCE)
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=vols)[t] = pf_info_word(info, t, PI_VOLATILITY)
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=shs)[t] = pf_info_word(info, t, PI_SHARPE)
+    return code

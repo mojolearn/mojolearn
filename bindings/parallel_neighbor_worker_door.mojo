@@ -390,7 +390,9 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
     # The class tests are UNPACK (two identity compares, the classifier one
     # read only when not a regressor's predict, as before); the route is RUN's.
     var regressor = cls is py_item(tables, nk[].k_knr_class)
-    var classifier = False if (regressor and method == "predict") else cls is py_item(tables, nk[].k_knc_class)
+    var classifier = False
+    if not (regressor and method == "predict"):  # not a raising read inside a conditional expression
+        classifier = cls is py_item(tables, nk[].k_knc_class)
     if neighbor_vote_route(regressor, classifier, method) == NEIGHBOR_VOTE_REGRESS:
         var out = family_array(Python.tuple(nq, outputs), "<f4", context)
         var out_address = Int(py=classical_address(out))
