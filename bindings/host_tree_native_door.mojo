@@ -28,7 +28,7 @@ from core.host_tree_impl import host_label_first_unconverted, host_label_gather_
 from core.sha256 import Sha256
 from core.host_entry_table import HostEntryKey, FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
 from core.entry_table import EntryRef
-from core.host_entry_table_calls import fh_ref, fh_vote, fh_groves_prepare, fh_groves_predict, fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
+from core.host_entry_table_calls import fh_ref, fh_vote, fh_groves_prepare, fh_groves_predict, fh_gbdt_expand_ctr, fh_gbdt_predict
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.py_balanced import py_item
 from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, gbdt_importances_read
@@ -522,7 +522,10 @@ def host_tree_initialize_gbdt(model: PythonObject, args: PythonObject, context: 
     py_setitem(fields, nk[].k__binding, module)
 
 
-def host_tree_operation(model: PythonObject, operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_tree_prepare(args: PythonObject, context: PythonObject) raises:
+    """Every host tree operation's admission before its own work (the label scalar types, `args`), shared by
+    `host_tree_operation` and HostGBDT's public predicts (providers/python/member_gbdt_host_public_door.mojo,
+    wave 4g): moved unchanged."""
     var nk = host_tree_archive_keys()
     classical_connect_numpy(context)
     # NumPy string/byte labels also expose native scalar slots. Connect their
@@ -545,6 +548,13 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
         py_setitem(context, nk[].k_scalar_types, connected_types)
         py_setitem(context, nk[].k__host_tree_scalar_types, connected_types)
     classical_admit_value(args, context)
+
+
+def host_tree_operation(model: PythonObject, operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """A host tree operation but a predict (bindings/classical_trees_door.mojo sends `host_tree_predict`,
+    `host_tree_proba` and `host_tree_vote` to providers/python/member_gbdt_host_public_door.mojo)."""
+    var nk = host_tree_archive_keys()
+    host_tree_prepare(args, context)
     if operation == "host_tree_init_forest":
         host_tree_initialize_forest(model, args, context)
         return PythonObject(None)
@@ -578,7 +588,15 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
         _ = host_tree_fields(model, context)
         return PythonObject(None)
     var fields = host_tree_fields(model, context)
-    var gbdt = py_contains(fields, nk[].k__arrays)
+    return host_tree_fitted_operation(model, fields, py_contains(fields, nk[].k__arrays), operation, args, context)
+
+
+def host_tree_fitted_operation(model: PythonObject, fields: PythonObject, gbdt: Bool, operation: String,
+    args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The operations of a constructed host tree model on its admitted `fields` (`host_tree_fields`); `gbdt`:
+    a HostGBDT (its `_arrays` held). A HostGBDT's predicts are the Gbdt member's (wave 4g,
+    providers/python/member_gbdt_host_public_door.mojo): this door serves only a HostForest's."""
+    var nk = host_tree_archive_keys()
     if operation == "host_tree_getstate":
         var state = py_call(builtin_types()[].t_dict, fields)
         py_setitem(state, nk[].k__groves, PythonObject(None))
@@ -617,26 +635,12 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
                 hash.update(Int(py=classical_address(value)), Int(py=value.nbytes))
         return PythonObject(hash.hexdigest())
     var probability = operation == "host_tree_proba"
+    # TOMBSTONE (wave 4g, lane typed-core-L3): HostGBDT's predict / predict_proba branch here (`host_gbdt_predict`,
+    # the multiclass and has_proba refusals, `host_tree_wide` + FH_GBDT_SIGMOID_PAIR) moved onto the Gbdt member
+    # (providers/python/member_gbdt_host_public_door.mojo; gbdt/gbdt_member.mojo kind 5, THE CPU CTR APPLY).
+    # Code recoverable at the parent of the commit that removed it.
     if gbdt:
-        if probability:
-            if String(py_item(fields, nk[].k_loss)) == "MultiClass" or String(py_item(fields, nk[].k_loss)) == "MultiClassOneVsAll":
-                raise Error("NotImplementedError: HostGBDT.predict_proba has no qualified multiclass transform")
-            if not Bool(py=py_item(fields, nk[].k_has_proba)):
-                raise Error("predict_proba is defined for Logloss and CrossEntropy")
-        var raw = host_gbdt_predict(fields, args[0], context)
-        if not probability:
-            # predict: the estimator's type (lane predict-dtype, 2026-11-22):
-            # its float32 scores as a NumPy view when NumPy is loaded.
-            return classical_input(raw, context, "prediction")
-        var wide = host_tree_wide(raw, context)
-        var rows = Int(py=raw.shape[0])
-        var out = host_archive_typed(Python.tuple(rows, 2), "<f8", py_item(context, nk[].k_output_context))
-        var wrote = fh_gbdt_sigmoid_pair(host_tree_key(context), Int(py=classical_address(wide)),
-            Int(py=classical_address(out)), rows)
-        _ = wide^
-        if wrote != rows:
-            raise Error("RuntimeError: GBDT probability conversion did not write every row")
-        return out
+        raise Error("TypeError: a HostGBDT predict is served by the Gbdt member")
     if probability and not Bool(py=py_item(fields, nk[].k_is_classifier)):
         raise Error("AttributeError: this forest regressor has no predict_proba")
     var vote = host_tree_vote(fields, args[0], context)

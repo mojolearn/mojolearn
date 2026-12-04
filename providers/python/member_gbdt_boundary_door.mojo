@@ -110,7 +110,7 @@ from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FEATURE_IMPORTANCES,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FEATURE_IMPORTANCES, member_resolve_family,
 )
 from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, gbdt_importances_store
 
@@ -231,6 +231,23 @@ def _host_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwn
     owner.plan.params = words^
     owner.pins = Python.tuple(table, run)
     return True
+
+
+def gbdt_host_public_plan(model: PythonObject, context: PythonObject, fourth: EntryRef) raises -> MemberOwner:
+    """HostGBDT's own public predicts (wave 4g, providers/python/member_gbdt_host_public_door.mojo), once per
+    hold miss: `_host_admit`'s route and words, family and kind 5, the member resolved, and THE CPU CTR APPLY's
+    forest host entry `fourth` (`route.fourth`) for every saved model, as its door ran `_host_gbdt_run` for
+    each (CTR records or not). `owner.pins` keeps the gbdt table and its run context loaded."""
+    var owner = MemberOwner()
+    if not _host_admit(model, context, owner):
+        raise Error("NotFittedError: this member is not fitted yet")
+    owner.plan.family = MEMBER_FAMILY_GBDT
+    owner.plan.kind = 5
+    owner.plan.route.fourth = fourth
+    owner.plan.route.has_fourth = True
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_GBDT, owner.plan.route)
+    owner.published = True
+    return owner^
 
 
 def _learner_admit(model: PythonObject, kind: Float64, run: PythonObject, mut owner: MemberOwner,
