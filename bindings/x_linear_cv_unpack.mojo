@@ -24,19 +24,11 @@ from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.device_route import device_mode_code, device_vendor_code
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
-from x_linear.door_run import (
-    ALGO_LOGCV, xl_logcv_sizes, xl_run_parts, xl_parts_total, XlSplitWords,
-    xl_cv_fold_ids_run,
-    xl_cv_roles_limit, xl_cv_roles_run, XlClassPrepRequest,
-)
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
-    _b, _truth, _float, _int, _eq, _isinstance, _is_int, _name, _xl_scope, _xl_matrix, _xl_owned, XlFit, xl_fit_build, xl_class_weights_unpack,
+    _b, _truth, _int, _isinstance, _is_int, _xl_scope,
 )
-from bindings.x_linear_sgd_unpack import _xl_class_codes
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_item
-from bindings.base_helpers_key_unpack import base_helpers_key
-from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_wrap_array
 from bindings.classical_warnings_unpack import classical_warning
@@ -45,11 +37,10 @@ from bindings.msel_split_unpack import msel_split_route, msel_split_finish
 from bindings.msel_split_plan_run import MselSplitPlan, MselSeed, msel_plan_kfold
 from x_linear.cv_fold_ids_run import xl_kfold_ids_f32_run
 from bindings.msel_inputs_unpack import msel_admit
-from bindings.admitted_input_unpack import admit_weight_words, admitted_vector, admitted_storage_native, admit_ids
-from bindings.py_optional import py_or_none, py_present
+from bindings.admitted_input_unpack import admit_ids
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.classical_labels_door import (
-    labels_full_f32, labels_address, labels_cast, labels_integral_type, labels_table,
+    labels_integral_type, labels_table,
 )
 
 # ------------------------------------------------------------ cv helpers
@@ -146,76 +137,20 @@ def _xl_default_folds(n: Int, k: Int, context: PythonObject) raises -> PythonObj
     return msel_split_finish(pin, plan, native)
 
 
-def _xl_split_words(splits: PythonObject) raises -> XlSplitWords:
-    """UNPACK of the cv splits: each side's int64 index address (0 when
-    empty) and count. The caller keeps `splits` alive through RUN."""
-    var words = XlSplitWords(List[Int](), List[Int](), List[Int](), List[Int]())
-    for k in range(len(splits)):  # driver-loop: over the cv splits
-        var tr = splits[k][0]
-        var te = splits[k][1]
-        var tr_size = Int(py=tr.size)
-        var te_size = Int(py=te.size)
-        words.train.append(labels_address(tr) if tr_size > 0 else 0)
-        words.train_sizes.append(tr_size)
-        words.test.append(labels_address(te) if te_size > 0 else 0)
-        words.test_sizes.append(te_size)
-    return words^
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_split_words` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_full_i32(n: Int, value: Int, context: PythonObject) raises -> PythonObject:
-    """`full((n,), value, '<i4')`: the store repeated in C."""
-    var nk = x_linear_keys()
-    var one = py_call(py_item(context, nk[].k_array_type), PythonObject("i"), Python.list(PythonObject(value)))
-    var store = py_call(py_attr(one, "__mul__"), PythonObject(n))
-    return classical_wrap_array(store, Python.tuple(n), "<i4", "C", context)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_full_i32` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_cv_fold_ids_f32(splits: PythonObject, n: Int, name: String,
-                        context: PythonObject) raises -> Tuple[PythonObject, PythonObject]:
-    """`_cv_fold_ids_f32(splits, n, name)`: (fold ids, None) for a
-    partition, else (the -(n + 1) words, the per-split roles).
-
-    `_cv_fold_ids(splits, n)`: the int32 fold of every row when the test
-    sides partition the rows and every train side is the complement of its
-    test side (RUN: x_linear/door_run.mojo, on the base helper table).
-    The split words and the helper key are read once for both RUNs, and
-    both RUNs run with the GIL released: the former `assign_fold_i64`,
-    `check_indices_i64`, `count_fold_hits_i64` and `mark_split_roles_f32`
-    exports released it around their work (lane perf-audit-2-a)."""
-    var nk = x_linear_keys()
-    var key = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-    var words = _xl_split_words(splits)
-    var ids = _xl_full_i32(n, -1, context)
-    var ids_addr = labels_address(ids)
-    var partition = False
-    var py = Python()
-    with GILReleased(py):
-        partition = xl_cv_fold_ids_run(key, words, n, ids_addr)
-    _ = ids  # keep the Python object alive through the native calls above
-    _ = splits  # keep the index Arrays alive through the native calls above
-    if partition:
-        var out = admitted_vector(n, "<f4", context)
-        labels_cast(labels_address(ids), "<i4", labels_address(out), "<f4", n, context)
-        _ = out  # keep the Python object alive through the native call above
-        _ = ids  # keep the Python object alive through the native call above
-        return (out, PythonObject(None))
-    # `_cv_roles_f32`: per-split roles (x_linear/cv_roles.mojo)
-    xl_cv_roles_limit(n, name)
-    var roles = admitted_vector(len(splits) * n, "<f4", context)
-    var roles_addr = labels_address(roles)
-    with GILReleased(py):
-        xl_cv_roles_run(key, words, n, roles_addr, name)
-    _ = words^
-    _ = splits  # keep the index Arrays alive through the native calls above
-    return (labels_full_f32(n, -Float64(n + 1), context), roles)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_cv_fold_ids_f32` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_parts(addrs: List[Int], counts: List[Int], context: PythonObject) raises -> PythonObject:
-    """`_concat_f32_parts(parts)`: the parts' 32-bit words in order, one
-    float32 vector (one byte copy per part)."""
-    var out = admitted_vector(xl_parts_total(counts), "<f4", context)
-    xl_run_parts(labels_address(out), addrs, counts)
-    return out
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_parts` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 def _xl_undefined_warning(message: String, context: PythonObject) raises:

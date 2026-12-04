@@ -156,9 +156,8 @@ def _xl_float(out_buf: PythonObject, index: Int) raises -> PythonObject:
     return PythonObject(Float64(_xl_word(out_buf, index)))
 
 
-def _xl_count(out_buf: PythonObject, index: Int) raises -> Int:
-    """`int(vals[index])`: the float32 word truncated toward zero."""
-    return Int(_xl_word(out_buf, index))
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_count` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 def _xl_slice(out_buf: PythonObject, offset: Int, count: Int, shape: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -418,34 +417,12 @@ def xl_fit_build(ops: XLinearOps, algo: Int, x_addr: Int, x_size: Int, n: Int, d
     return XlFit(request^, x_keep, y_keep, zero, result)
 
 
-def xl_fit_build_x(ops: XLinearOps, algo: Int, x: AdmittedXView, x_keep: PythonObject, y_addr: Int, y_size: Int,
-                   y_keep: PythonObject, var ip: List[Int], var fp: List[Float64], n_out: Int, n_fw: Int,
-                   n_iw: Int, context: PythonObject) raises -> XlFit:
-    """`xl_fit_build` over an admitted X: a device-resident fold
-    (`x.store`) is fitted by XL_OP_FIT_FOLD on rows gathered on the device
-    (no host gather, no upload of X); any other X by XL_OP_FIT from its
-    host words."""
-    if not x.store.active():
-        return xl_fit_build(ops, algo, x.address, x.rows * x.cols, x.rows, x.cols, x_keep, y_addr, y_size, y_keep,
-                            ip^, fp^, n_out, n_fw, n_iw, context)
-    var result = admitted_vector(n_out, "<f4", context)
-    var zero = admitted_vector(1, "<f4", context)
-    var ya = y_addr if y_size > 0 else labels_address(zero)
-    var request = XlFitRequest(ops.entry, algo, 0, x.rows * x.cols, x.rows, x.cols, ya, y_size, ip^, fp^, n_out,
-                               n_fw, n_iw, labels_address(result), True, x.store.base_id, x.store.base_rows,
-                               x.store.index_id)
-    return XlFit(request^, x_keep, y_keep, zero, result)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_fit_build_x` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def xl_fit_released(call: XlFit, model: PythonObject) raises:
-    """RUN of one fit request with the GIL released; then the refusal of a
-    device fold on its status words (a host fit has none)."""
-    var words: Tuple[Int, Int] = (0, 0)
-    var py = Python()
-    with GILReleased(py):
-        words = xl_fit_run(call.request)
-    if call.request.fold:
-        door_rows_refuse(words[0], words[1], _name(model), call.request.base_rows)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_fit_released` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 
@@ -467,17 +444,12 @@ def _xl_with_weights(y: AdmittedX, sample_weight: PythonObject, n: Int, mut has_
     return _keep_ret_joined^
 
 
-def _xl_owned(m: AdmittedX, context: PythonObject) raises -> PythonObject:
-    """A float32 vector Array of m's words: m's own Array when it is one,
-    else one byte copy of the caller's buffer."""
-    var nk = x_linear_keys()
-    if py_type(m.array) is py_item(context, nk[].k_array_class) and labels_address(m.array) == m.address:
-        return m.array
-    return _xl_join(m.address, m.rows * m.cols, 0, 0, context)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_owned` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def _xl_reals(values: List[Float64]) raises -> PythonObject:
-    return py_list_f64(values)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_reals` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 # ------------------------------------------------------------ class weights

@@ -12,11 +12,8 @@ from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
 
 
-def _xl_set_linear(fields: PythonObject, out_buf: PythonObject, d: Int, context: PythonObject) raises:
-    """coef_ = vals[:d] (float32 Array), intercept_ = float(vals[d])."""
-    var nk = x_linear_keys()
-    py_setitem(fields, nk[].k_coef_, _xl_slice(out_buf, 0, d, Python.tuple(d), context))
-    py_setitem(fields, nk[].k_intercept_, _xl_float(out_buf, d))
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_set_linear` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_glm_pack` is
