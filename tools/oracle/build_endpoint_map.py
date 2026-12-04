@@ -494,8 +494,16 @@ def main():
     print(f"ENDPOINT-MAP names={len(rows)} oracle={dict(status)} reference_by={dict(found)} "
           f"unresolved_def={sum(r['defined_at'] == 'unresolved' for r in rows)} "
           f"unresolved_native={sum(r['native_entry'].startswith('unresolved') for r in rows)}")
-    for k, (count, fams) in enumerate(order):
-        print(f"  G{k + 1} owed+invariant={count}: {', '.join(fams)}")
+    del order
+    groups = {}
+    for r in rows:
+        if r["lane_group"] != "done":
+            g = groups.setdefault(r["lane_group"], [0, []])
+            g[0] += 1
+            if r["family"] not in g[1]:
+                g[1].append(r["family"])
+    for key in sorted(groups):
+        print(f"  {key} owed+invariant={groups[key][0]}: {', '.join(groups[key][1])}")
     if "--check" in argv:
         old = OUT.read_text() if OUT.exists() else ""
         if old != text:
