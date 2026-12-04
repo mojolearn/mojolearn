@@ -58,7 +58,7 @@ from core.xneighbors_member import XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2,
 from bindings.classical_arrays_door import classical_address
 from bindings.family_common_pack import family_call
 from bindings.family_common_unpack import family_is_int
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_array, member_view_native_array
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.neighbors_semi_native_door import _semi_seed, _semi_float, _semi_out, _schi2_weights
 from bindings.py_balanced import py_get
@@ -530,14 +530,14 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
     if fit:
         py_setitem(fields, "_fit_X", fit_x)
     else:
-        py_setitem(fields, "_fit_X", member_view_array(owner, rows_address, rows, features, "<f4", context))
-    py_setitem(fields, "_fit_dist", member_view_array(owner, dist_address, rows, k, "<f4", context))
-    py_setitem(fields, "_lrd", member_view_array(owner, lrd_address, rows, 0, "<f4", context))
+        py_setitem(fields, "_fit_X", member_view_native_array(owner, rows_address, rows, features, "<f4", context))
+    py_setitem(fields, "_fit_dist", member_view_native_array(owner, dist_address, rows, k, "<f4", context))
+    py_setitem(fields, "_lrd", member_view_native_array(owner, lrd_address, rows, 0, "<f4", context))
     if fit:
         py_setitem(fields, "n_neighbors_", PythonObject(k))
         py_setitem(fields, "n_features_in_", PythonObject(features))
         py_setitem(fields, "n_samples_fit_", PythonObject(rows))
-    py_setitem(fields, "negative_outlier_factor_", member_view_array(owner, score_address, rows, 0, "<f4",
+    py_setitem(fields, "negative_outlier_factor_", member_view_native_array(owner, score_address, rows, 0, "<f4",
         context))
     if fit:
         py_setitem(fields, "offset_", PythonObject(offset))
