@@ -10,7 +10,7 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_public_inputs_door import (
-    trees_table, trees_address, trees_freeze, trees_encode_labels, trees_decode_labels,
+    trees_table, trees_address, trees_encode_labels, trees_decode_labels,
     trees_class_rows_only, trees_weighted_rows,
 )
 from bindings.trees_public_inputs_run import TREES_NONFINITE, trees_finite_f32
@@ -30,7 +30,11 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_view_array_pack import member_view_array
+from bindings.admitted_input_unpack import admitted_raw_view
+from bindings.classical_keys_unpack import classical_keys
+from bindings.native_array_storage_admission_door import array_storage_admit
+from bindings.native_buffer_owner_pack import native_storage_allocate
+from bindings.py_balanced import py_setattr
 from bindings.trees_public_forest_door import (
     forest_fit, forest_kind, forest_refresh, forest_capture_mode, forest_config, forest_prediction_engine,
     forest_effective_mode, forest_public_predict, _target_check, _report_engine, _engine, _is_bool, _truthy,
@@ -116,6 +120,41 @@ def _tree_dtype(index: Int) -> String:
     return "<f4" if index == 2 or index == 4 else "<i4"
 
 
+def _tree_frozen_view(pin: PythonObject, address: Int, count: Int, typestr: String,
+    context: PythonObject) raises -> PythonObject:
+    """A READ-ONLY 1-D mojolearn Array over `count` words at `address` (a state's EXPORT block), kept alive by
+    `pin` (the held owner): the fitted form the door stored (an Array, frozen). `member_view_array`
+    (bindings/member_view_array_pack.mojo) is not used here: with NumPy connected it returns an ndarray, which
+    `trees_freeze` (`_readonly`, an Array slot) cannot mark and whose missing `_addr` the forest readers
+    (`trees_address`: get_depth, explainers, save) need. Read-only twice: the raw view refuses writes
+    (PyBUF_READ) and `_readonly` is the flag the Array's writers and its NumPy interface read.
+    SERIAL BY NATURE: one Array per fitted block, once per fit or miss."""
+    var itemsize = 4  # "<i4" or "<f4": every tree block
+    var nbytes = count * itemsize
+    if address == 0 and nbytes != 0:
+        raise Error("RuntimeError: mojolearn: a fitted block has no words")
+    var view = admitted_raw_view(address, nbytes, True, typestr)
+    var nk = classical_keys()
+    var cls = py_item(context, nk[].k_array_class)
+    _ = array_storage_admit(cls, cls, py_item(context, nk[].k_array_storage_slots), "Array native output")
+    var array = native_storage_allocate(cls)
+    py_setattr(array, "_store", PythonObject(None))
+    py_setattr(array, "_base", PythonObject(None))
+    py_setattr(array, "_pin", pin)
+    py_setattr(array, "_mv", view)
+    py_setattr(array, "_addr", PythonObject(address))
+    py_setattr(array, "_readonly", PythonObject(True))
+    py_setattr(array, "shape", Python.tuple(count))
+    py_setattr(array, "dtype", PythonObject(typestr))
+    py_setattr(array, "ndim", PythonObject(1))
+    py_setattr(array, "size", PythonObject(count))
+    py_setattr(array, "nbytes", PythonObject(nbytes))
+    py_setattr(array, "itemsize", PythonObject(itemsize))
+    py_setattr(array, "strides", Python.tuple(itemsize))
+    py_setattr(array, "order", PythonObject("C"))
+    return array
+
+
 def _tree_address(value: PythonObject) -> Int:
     """The data address of a fitted model field, -1 for anything without one (a miss, never a refusal here)."""
     try:
@@ -177,17 +216,14 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var nk = trees_keys()
     var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
     for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
-        var array = member_view_array(owner, addresses[i], counts[i], 0, _tree_dtype(i), context)
-        trees_freeze(array)
-        py_setitem(fields, names[i], array)
+        py_setitem(fields, names[i], _tree_frozen_view(owner, addresses[i], counts[i], _tree_dtype(i), context))
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
     py_setitem(fields, nk[].k__n_trees, PythonObject(trees))
     py_setitem(fields, nk[].k__num_outputs, PythonObject(outputs))
     py_setitem(fields, nk[].k__resident_holder, Python.dict())
     if importances:
-        var importance = member_view_array(owner, importance_address, importance_count, 0, "<f4", context)
-        trees_freeze(importance)
-        py_setitem(fields, nk[].k_feature_importances_, importance)
+        py_setitem(fields, nk[].k_feature_importances_,
+                   _tree_frozen_view(owner, importance_address, importance_count, "<f4", context))
     return owner
 
 

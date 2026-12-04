@@ -52,7 +52,7 @@ from core.host_parallel_copy import host_parallel_copy_bytes
 from core.iforest_entry import IF_CAP_DEVICE_SCAN, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, if_entry_caps
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
-from core.device_plan import DevicePlan, device_plan_current, plan_for_single
+from core.device_plan import DevicePlan, device_plan_current
 from core.iforest_entry import if_entry_ref
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -179,18 +179,27 @@ def isolation_forest_member_state(model: PythonObject, fields: PythonObject, con
     ]
     var trees = Int(py=words[5])
     var total = Int(py=words[6])
+    # The five addresses are read here, with the GIL held; the imports (the copy the door's forest run made
+    # with the GIL released) touch no Python and run with it released.
+    var offsets = Int(py=words[0])
+    var feature = Int(py=words[1])
+    var threshold = Int(py=words[2])
+    var left = Int(py=words[3])
+    var right = Int(py=words[4])
     var call = member_new(plan)
+    var py = Python()
     try:
-        _import(plan, call, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 3, MEMBER_F64))
-        _import(plan, call, MEMBER_BLOCK_FAMILY, MemberMatrix(Int(py=words[0]), 1, trees + 1, MEMBER_I32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 1, MemberMatrix(Int(py=words[1]), 1, total, MEMBER_I32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 2, MemberMatrix(Int(py=words[2]), 1, total, MEMBER_F32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 3, MemberMatrix(Int(py=words[3]), 1, total, MEMBER_I32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 4, MemberMatrix(Int(py=words[4]), 1, total, MEMBER_I32))
-        call.block = 0
-        call.x = MemberMatrix()
-        call.flags = MEMBER_IMPORT_DONE
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        with GILReleased(py):
+            _import(plan, call, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 3, MEMBER_F64))
+            _import(plan, call, MEMBER_BLOCK_FAMILY, MemberMatrix(offsets, 1, trees + 1, MEMBER_I32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 1, MemberMatrix(feature, 1, total, MEMBER_I32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 2, MemberMatrix(threshold, 1, total, MEMBER_F32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 3, MemberMatrix(left, 1, total, MEMBER_I32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 4, MemberMatrix(right, 1, total, MEMBER_I32))
+            call.block = 0
+            call.x = MemberMatrix()
+            call.flags = MEMBER_IMPORT_DONE
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
         member_free(plan, call)
         raise error
@@ -211,9 +220,11 @@ def isolation_forest_member_state(model: PythonObject, fields: PythonObject, con
 # (a mode switch is a miss: the door's hazard C). The state's forest stays on the device under the member's
 # token (the door's side record `_TOKEN_SLOT` is gone); the owner PINS the training matrix `_x`, which the
 # state borrows (no `member_own`, no copy of X). Keys:
-#   fitted (`_x`): views = [the `_x` object]; words = the thread's device-plan identity (`_plan_words`: a plan
-#     change after fit is a miss, as the door's image read the plan on every run); no fitted scalars (the door
-#     rewrote `offset_` / `max_samples_` on every call from the run, so a user write of them never reached a score).
+#   fitted (`_x`): views = [the `_x` object]; no words (no fitted scalars: the door rewrote `offset_` /
+#     `max_samples_` on every call from the run, so a user write of them never reached a score). THE PLAN: a
+#     GPU-route hit also compares the thread's device plan with the held plan's ranks (`_plan_same`; a change
+#     after fit is a miss, as the GPU image read the plan on every run); a CPU-route hit reads no plan (the host
+#     image never read one, and a CPU state ignores the ids).
 #   loaded / unpickled (`_if_forest`): views = [the saved tuple]; words = [offset_, max_samples_] (the door
 #     passed both fields to IF_OP_FOREST_RUN on every call).
 # A miss: `_x` -> a NEW state fitted on `_x` (the door's refit at a token miss: the same request, a fresh
@@ -242,29 +253,29 @@ def _thread_plan() raises -> DevicePlan:
     return device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")
 
 
-def _plan_words(devices: DevicePlan) -> List[Float64]:
-    """THE PLAN IDENTITY in a fitted hold's words: [0] for one device, else [n, id_0 .. id_{n-1}] (the ids
-    `_public_plan` gives a GPU state, rank order). Kept at fit, compared per call, so a device-plan change
-    between fit and a score is a hold miss (a fresh fit on the new plan), as the door's image, which read
-    the plan on every run. The same words on every image (a CPU state ignores the ids: a plan change there
-    costs one refit, nothing else)."""
-    var words = List[Float64]()
+def _plan_same(plan: MemberPlan) raises -> Bool:
+    """A GPU-route hold's plan check: the thread's device plan (read once, as the GPU image read it on every
+    run) gives the ranks `_public_plan` kept in `plan.devices` (none for one device). False: a plan change since
+    the fit, so the caller treats the hold as a miss (a fresh fit on the new plan). Never called on the CPU
+    route: the host image read no plan and a CPU state ignores the ids, so its hit costs no plan read."""
+    var devices = _thread_plan()
     if devices.single():
-        words.append(0.0)
-        return words^
+        return len(plan.devices) == 0
     var n = min(devices.count, len(devices.devices))
-    words.append(Float64(n))
+    if len(plan.devices) != n:
+        return False
     for k in range(n):  # driver-loop: over the plan's ranks (at most 64)
-        words.append(Float64(devices.devices[k]))
-    return words^
+        if plan.devices[k] != devices.devices[k]:
+            return False
+    return True
 
 
 def _public_plan(model: PythonObject, fields: PythonObject, svm: PythonObject, fitting: Bool,
-    context: PythonObject, devices: DevicePlan) raises -> MemberPlan:
+    context: PythonObject) raises -> MemberPlan:
     """The member plan of this estimator's iforest table: the held one (a refit resolves nothing), else
     resolved ONCE here. `fitting`: the NEW words from the estimator's request (`_request`: its checks when the
-    instance was never validated, as the door's run) and the public thread's device plan (what the image read
-    at the door's run); else (an import) placeholder words, which an imported state never reads."""
+    instance was never validated, as the door's run) and, on the GPU route only, the public thread's device
+    plan (what the GPU image read at the door's run; the host image read none); else (an import) placeholder words, which an imported state never reads."""
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, svm, context)
     if prior.published:
@@ -288,6 +299,8 @@ def _public_plan(model: PythonObject, fields: PythonObject, svm: PythonObject, f
         r.contamination,
     ]
     if plan.route.vendor != 0:
+        # The GPU route only: the thread's plan, read here once per fit (the host image read none).
+        var devices = _thread_plan()
         if not devices.single():
             var ids = List[Int](capacity=devices.count)
             for k in range(min(devices.count, len(devices.devices))):  # driver-loop: over the plan's ranks
@@ -325,18 +338,27 @@ def _forest_state(plan: MemberPlan, forest: PythonObject, offset: Float64, max_s
     var scalars: List[Float64] = [offset, Float64(max_samples), Float64(n_features)]
     var trees = Int(py=words[5])
     var total = Int(py=words[6])
+    # The five addresses are read here, with the GIL held; the imports (the copy the door's forest run made
+    # with the GIL released) touch no Python and run with it released.
+    var offsets = Int(py=words[0])
+    var feature = Int(py=words[1])
+    var threshold = Int(py=words[2])
+    var left = Int(py=words[3])
+    var right = Int(py=words[4])
     var call = member_new(plan)
+    var py = Python()
     try:
-        _import(plan, call, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 3, MEMBER_F64))
-        _import(plan, call, MEMBER_BLOCK_FAMILY, MemberMatrix(Int(py=words[0]), 1, trees + 1, MEMBER_I32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 1, MemberMatrix(Int(py=words[1]), 1, total, MEMBER_I32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 2, MemberMatrix(Int(py=words[2]), 1, total, MEMBER_F32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 3, MemberMatrix(Int(py=words[3]), 1, total, MEMBER_I32))
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 4, MemberMatrix(Int(py=words[4]), 1, total, MEMBER_I32))
-        call.block = 0
-        call.x = MemberMatrix()
-        call.flags = MEMBER_IMPORT_DONE
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        with GILReleased(py):
+            _import(plan, call, MEMBER_BLOCK_SCALARS, MemberMatrix(Int(scalars.unsafe_ptr()), 1, 3, MEMBER_F64))
+            _import(plan, call, MEMBER_BLOCK_FAMILY, MemberMatrix(offsets, 1, trees + 1, MEMBER_I32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 1, MemberMatrix(feature, 1, total, MEMBER_I32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 2, MemberMatrix(threshold, 1, total, MEMBER_F32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 3, MemberMatrix(left, 1, total, MEMBER_I32))
+            _import(plan, call, MEMBER_BLOCK_FAMILY + 4, MemberMatrix(right, 1, total, MEMBER_I32))
+            call.block = 0
+            call.x = MemberMatrix()
+            call.flags = MEMBER_IMPORT_DONE
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
         member_free(plan, call)
         raise error^
@@ -353,12 +375,12 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
     if trained:
         var train = py_item(fields, nk[].k__x)
         var views: List[Int] = [Int(train._obj_ptr)]
-        var devices = _thread_plan()
-        var words = _plan_words(devices)
-        var held = member_held_view(model, svm, context, views, words)
+        var held = member_held_view(model, svm, context, views, List[Float64]())
         if held.published:
-            return held^
-        var plan = _public_plan(model, fields, svm, True, context, devices)
+            if held.plan.route.vendor == 0 or _plan_same(held.plan):
+                return held^
+            held = MemberHeldView()  # the device plan changed since the fit: a miss
+        var plan = _public_plan(model, fields, svm, True, context)
         var train_x = _train_words(train, context)
         var call = member_new(plan)
         call.x = MemberMatrix(train_x.address, train_x.rows, train_x.cols, MEMBER_F32)
@@ -373,7 +395,7 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
         var state = call.state
         # The state borrows `_x` (or the copy `_train_words` made of a non-C-order one): the owner pins both.
         held.keeper = _public_keep(model, svm, context, Python.list(svm, context, train, train_x.array), plan, state,
-                                   views^, words^)
+                                   views^, List[Float64]())
         held.plan = plan^
         held.state = state
         held.published = True
@@ -387,7 +409,7 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
     var held = member_held_view(model, svm, context, views, words)
     if held.published:
         return held^
-    var plan = _public_plan(model, fields, svm, False, context, plan_for_single())
+    var plan = _public_plan(model, fields, svm, False, context)
     var n_features = Int(py=py_call(bi.int, py_item(fields, nk[].k_n_features_in_)))
     var state = _forest_state(plan, forest, offset, max_samples, n_features, context)
     held.keeper = _public_keep(model, svm, context, Python.list(svm, context), plan, state, views^, words^)
@@ -523,8 +545,7 @@ def _public_fit(model: PythonObject, X: PythonObject, want: Int, context: Python
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(x.cols))
     # RUN: a NEW member state fitted on the training matrix (`fit`: one fresh forest scored on one row, kept
     # resident; `fit_predict`: one fresh forest that scores X), the GIL released as the door's run.
-    var devices = _thread_plan()
-    var plan = _public_plan(model, fields, svm, True, context, devices)
+    var plan = _public_plan(model, fields, svm, True, context)
     # The previous fit's state (and its resident forest) goes before this fit runs, as the door released its
     # token record first (`_release` above dropped only a legacy record): one forest on the device at a time.
     member_held_drop(model)
@@ -567,7 +588,7 @@ def _public_fit(model: PythonObject, X: PythonObject, want: Int, context: Python
         raise error^
     # HOLD: the owner pins the training matrix the state borrows (never `member_own`).
     var views: List[Int] = [Int(train._obj_ptr)]
-    _ = _public_keep(model, svm, context, Python.list(svm, context, train), plan, state, views^, _plan_words(devices))
+    _ = _public_keep(model, svm, context, Python.list(svm, context, train), plan, state, views^, List[Float64]())
     return model if want < 0 else out
 
 
@@ -627,15 +648,25 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
     var held = _public_hold(model, fields, svm, True, context)
     var call = MemberCall(held.plan.route, held.state)
     var py = Python()
-    var first = MemberMatrix()
-    # The first block reads the forest out of the image (IF_OP_EXPORT), GIL released as the door's export.
+    # As the door's two IF_OP_EXPORT calls: the sizes and the read-out with the GIL released, the five
+    # Arrays allocated with it held, the copy into them with it released again.
+    var blocks = List[MemberMatrix](capacity=5)
     with GILReleased(py):
-        first = _export(held.plan, call, MEMBER_BLOCK_FAMILY)
+        for i in range(5):  # driver-loop: over the five fixed forest blocks
+            blocks.append(_export(held.plan, call, MEMBER_BLOCK_FAMILY + i))
     var parts = Python.list()
-    _ = py_call(parts.append, _array(first, _typestr(0), context))
-    for i in range(1, 5):  # driver-loop: over the four other fixed forest blocks
-        var view = _export(held.plan, call, MEMBER_BLOCK_FAMILY + i)
-        _ = py_call(parts.append, _array(view, _typestr(i), context))
+    var dests = List[Int](capacity=5)
+    for i in range(5):  # driver-loop: over the five fixed forest blocks
+        var out = family_uninit_array(Python.tuple(blocks[i].rows * blocks[i].cols), _typestr(i), context)
+        dests.append(trees_address(out))
+        _ = py_call(parts.append, out)
+    with GILReleased(py):
+        for i in range(5):  # driver-loop: over the five fixed forest blocks
+            var count = blocks[i].rows * blocks[i].cols
+            if count > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dests[i]),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=blocks[i].data),
+                              count=count * 4)
     return Python.tuple(parts[0], parts[1], parts[2], parts[3], parts[4])
 
 
