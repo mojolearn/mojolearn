@@ -11,7 +11,7 @@ from bindings.classical_validate_unpack import classical_refuse_sparse
 from bindings.classical_warnings_unpack import classical_warn_column
 from bindings.sequential_admission_door import _one_of, _ordinary_torch
 from bindings.native_torch_admission_door import native_torch_numpy
-from bindings.scaler_native_door import _input
+from bindings.scaler_door_unpack import _input
 from core.array_helpers_impl import strided_copy_bytes
 from bindings.py_optional import py_present
 from bindings.py_cpython_table import cpython_table  # buffer calls without a dlsym per call (perf2-prep)

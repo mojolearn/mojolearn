@@ -514,6 +514,32 @@ comptime MEMBER_STATE_UNTESTED = 8388608
 #: Bits 2^51 .. 2^55 likewise, family-local (lane typed-core-L5, wave 4i): core/manifold_member.mojo
 #: `MANIFOLD_FIT_IVF`, `MANIFOLD_FIT_CURVE`, `MANIFOLD_Y_CODES`, `MANIFOLD_FIT_GRAPH`, `MANIFOLD_DST_ZEROED` (UMAP's
 #: public door). Next free: 2^56.
+#: `call.flags` of MEMBER_OP_PARTIAL_FIT (lane pyout-w4c-L6): `call.y` holds
+#: the caller's fitted sample count(s), read in place of the state's (the
+#: estimator's door read its `n_samples_seen_` on every partial_fit): a
+#: MEMBER_I64 or MEMBER_F32 row of 1 x features (per-feature counts or weight
+#: sums), or MEMBER_F64 1 x 2 [value, 1 if a native int else 0]. 0 (the
+#: default): the state's own counts.
+comptime MEMBER_SEEN_GIVEN = 1024
+#: `call.flags` of MEMBER_OP_TRANSFORM (and MEMBER_OP_FIT with fit_output
+#: TRANSFORM) to a member whose public door ran its program in a zeroed host
+#: arena of its own and returned the output from it (lane pyout-w4e-L6):
+#: `call.dst` is that arena, MEMBER_F32 1 x H words, allocated by the caller
+#: exactly as the door allocated it (H and the output's first word come from
+#: the family's own layout function, e.g. core/prep_member.mojo
+#: `prep_dst_arena`), and the member runs the program in it and copies
+#: nothing; the caller takes the output from it as the door did (a view or one
+#: copy, by the door's own thresholds). A layout whose output goes to the
+#: image's output region (H = 0) keeps the n x d `dst`. 0 (the default): `dst`
+#: is the n x d output and the member runs in an arena of its own.
+comptime MEMBER_DST_ARENA = 2048
+#: `call.flags` of MEMBER_OP_TRANSFORM (and MEMBER_OP_FIT with fit_output
+#: TRANSFORM) to a member whose public door returned the output in
+#: column-major (F) order by a transpose stage of its own program (lane
+#: pyout-w4f-L6; PolynomialFeatures order='F'): the member runs the same
+#: transpose and writes `dst` (or the output's words of a MEMBER_DST_ARENA
+#: arena) column-major, n x out_cols. 0 (the default): row-major.
+comptime MEMBER_DST_F_ORDER = 2147483648
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
