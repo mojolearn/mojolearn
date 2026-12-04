@@ -24,20 +24,18 @@ from std.python import Python, PythonObject
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_address
 from bindings.member_owner_unpack import MemberOwner, member_host_only
-from bindings.mode_answer_door import answer_mode_object
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_item, py_type
 from bindings.scaler_keys_unpack import scaler_keys
 from bindings.scaler_native_door import (
-    _bool as scaler_bool, scaler_fit_entries, scaler_door_calls, scaler_standard_publish,
+    _bool as scaler_bool, scaler_fit_entries, scaler_door_calls, scaler_standard_publish, scaler_answered_mode,
 )
+from bindings.py_scalars import builtin_types
 from bindings.minmax_native_door import (
     _configuration as minmax_configuration, _minmax_entries as minmax_entries, minmax_fit_publish,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
-from core.mode_answer import MODE_FAMILY_SCALER
 from core.scaler_core import ScalerStandardFit, SCALER_SEEN_INT, SCALER_SEEN_FLOAT
 from core.scaler_member import SCALER_KIND_STANDARD, SCALER_BLOCK_STATS, SCALER_BLOCK_SEEN, SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
 from core.prep_entry_table import PrepEntryKey, prep_store_ref
@@ -50,18 +48,10 @@ from core.member_abi import (
 def _standard_mode(fields: PythonObject, context: PythonObject) raises -> PythonObject:
     """StandardScaler.fit's mode word (the door's admission, in its words)."""
     var nk = scaler_keys()
-    var b = native_loaded_module("builtins")
     var mode = py_item(fields, nk[].k_numeric_mode)
     if mode is None:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(mode) is not b.str:
-        raise Error("numeric_mode must be fast, identical or None")
-    mode = py_call(py_call(mode.strip).lower)
-    var mode_word = String(mode)
-    if mode_word != "fast" and mode_word != "identical":
-        raise Error("numeric_mode must be fast, identical or None")
-    answer_mode_object(mode, mode_word, MODE_FAMILY_SCALER)
-    return mode
+    return scaler_answered_mode(mode, builtin_types())
 
 
 def scaler_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,

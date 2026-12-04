@@ -1,14 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # MinMaxScaler owns preparation, launches, running extrema, outputs and state
 # here. The preprocessing and x_prep kernels and their order are unchanged.
-from bindings.mode_answer_door import answer_mode_object
-from core.mode_answer import MODE_FAMILY_SCALER
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from std.python.bindings import raise_python_exception
+from bindings.py_scalars import builtin_types, read_int
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_TYPE, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME
+from bindings.scaler_native_run import (
+    scaler_host_refuse, scaler_check_features, scaler_direct_overflow, minmax_range_plan, SCALER_MODE_FAST,
+    SCALER_MODE_IDENTICAL,
+)
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_setattr
 from bindings.native_loaded_module_door import NativeModules
@@ -20,7 +23,10 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input
-from bindings.scaler_native_door import _ptr, _copy_row, scaler_door_calls, scaler_transform_calls, ScalerDoorCalls
+from bindings.scaler_native_door import (
+    _ptr, _copy_row, scaler_door_calls, scaler_transform_calls, ScalerDoorCalls, scaler_answered_mode,
+    scaler_forget_fitted,
+)
 from core.scaler_core import (
     ScalerTransformSpec, scaler_minmax_fit_core, scaler_minmax_keep_extrema, scaler_transform_rows,
     scaler_minmax_partial_fit_run,
@@ -46,21 +52,16 @@ from bindings.py_balanced import py_item
 # Restore: experiments/removed/P1_NATIVE_SKLEARN_TAGS.patch.
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
+#: The classes MinMaxScaler's lifecycle raises after its NotFittedError (its ladder before the conversion: these,
+#: else ValueError).
+comptime _MINMAX_ERRORS = ERR_PENDING | ERR_TYPE | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
 
 
 def _configuration_mode(var mode: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
     if mode is None:
         var nk = minmax_keys()
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(mode) is not b.str:
-        raise Error("numeric_mode must be fast, identical or None")
-    mode = py_call(py_call(mode.strip).lower)
-    var mode_word = String(mode)
-    if mode_word != "identical" and mode_word != "fast":
-        raise Error("numeric_mode must be fast, identical or None")
-    answer_mode_object(mode, mode_word, MODE_FAMILY_SCALER)
-    return mode
+    return scaler_answered_mode(mode, builtin_types())
 
 
 def _configuration(fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -69,25 +70,17 @@ def _configuration(fields: PythonObject, context: PythonObject) raises -> Python
     var clip = _flag(py_item(fields, nk[].k_clip),"clip",context)
     var mode = _configuration_mode(py_item(fields, nk[].k_numeric_mode),context)
     var pair = minmax_range_pair(py_item(fields, nk[].k_feature_range),context)
-    var low = Float64(py=pair[0])
-    var high = Float64(py=pair[1])
-    if (bitcast[DType.uint64](low) & UInt64(0x7ff0000000000000)) == UInt64(0x7ff0000000000000) or (bitcast[DType.uint64](high) & UInt64(0x7ff0000000000000)) == UInt64(0x7ff0000000000000) or abs(low) > Float64(3.4028234663852886e38) or abs(high) > Float64(3.4028234663852886e38):
-        raise Error("feature_range endpoints must be finite Float32 values")
-    var lower = Float32(low)
-    var upper = Float32(high)
-    if not lower < upper:
-        raise Error("feature_range must have lower < upper after Float32 conversion")
+    # RUN: the Float32 bounds and their refusals (bindings/scaler_native_run.mojo).
+    var bounds = minmax_range_plan(Float64(py=pair[0]), Float64(py=pair[1]))
     # Own completed native scalars for the whole operation. Neither publication
     # nor a combined-fit fallback may reread mutable constructor settings.
-    return Python.tuple(mode,Float64(lower),Float64(upper),copy,clip)
+    return Python.tuple(mode,Float64(bounds.lower),Float64(bounds.upper),copy,clip)
 
 
 def _features(fields: PythonObject) raises -> Int:
     var nk = minmax_keys()
-    var value = py_item(fields, nk[].k_n_features_in_)
-    if py_type(value) is not native_loaded_module("builtins").int:
-        raise Error("TypeError: MinMaxScaler n_features_in_ must remain a native integer")
-    return Int(py=value)
+    return read_int(py_item(fields, nk[].k_n_features_in_), builtin_types(),
+                    "TypeError: MinMaxScaler n_features_in_ must remain a native integer")
 
 
 def _statistic(value: PythonObject, d: Int, name: String, context: PythonObject) raises -> PythonObject:
@@ -128,11 +121,13 @@ def minmax_fit_publish(fields: PythonObject, rows: List[Float32], n: Int, d: Int
 
 
 def _minmax_entries(mode: PythonObject, context: PythonObject) raises -> PythonObject:
-    if py_type(mode) is not native_loaded_module("builtins").str:
+    if py_type(mode) is not builtin_types()[].t_str:
         raise Error("TypeError: MinMaxScaler numeric_mode_ must remain a native string")
     var nk = minmax_keys()
-    if Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)) and String(mode) != "identical":
-        raise Error("HostMinMaxScaler runs identical only on the host")
+    # RUN: the explicit host's refusal (the word is not yet validated here: `_entries` refuses any other).
+    scaler_host_refuse(Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)),
+                       SCALER_MODE_IDENTICAL if String(mode) == "identical" else SCALER_MODE_FAST,
+                       "HostMinMaxScaler runs identical only on the host")
     return _entries(mode,context)
 
 
@@ -197,10 +192,7 @@ def minmax_fit(model: PythonObject, source: PythonObject, context: PythonObject,
     if configuration is None:
         configuration = _configuration(fields,context)
     var mode = configuration[0]
-    var names = py_call(native_loaded_module("builtins").list,fields)
-    for k in range(len(names)):  # driver-loop: stale fitted attribute names on refit
-        if String(names[k]).endswith("_"):
-            _ = py_call(fields.pop,names[k])
+    scaler_forget_fitted(fields, builtin_types())
     var entries = _minmax_entries(model,mode,context)
     var nk = minmax_keys()
     if py_get(entries,nk[].k_minmax_fit) is None:
@@ -249,10 +241,7 @@ def minmax_fit_transform(model: PythonObject, source: PythonObject, context: Pyt
     if entry is None or py_get(entries,nk[].k_minmax_fit) is None:
         return PythonObject(None)
     # minmax_fit's refit invalidation comes before X is read.
-    var names = py_call(native_loaded_module("builtins").list,fields)
-    for k in range(len(names)):  # driver-loop: stale fitted attribute names on refit
-        if String(names[k]).endswith("_"):
-            _ = py_call(fields.pop,names[k])
+    scaler_forget_fitted(fields, builtin_types())
     var clip = Bool(py=configuration[4])
     var snapshot = scaler_operation_input(source, context, input_cache)
     var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
@@ -279,8 +268,7 @@ def minmax_fit_transform(model: PythonObject, source: PythonObject, context: Pyt
     py_setitem(fields,nk[].k_feature_range_,Python.tuple(configuration[1],configuration[2]))
     py_setitem(fields,nk[].k_clip_,clip)
     _ = stats^
-    if got < 0:
-        raise Error("MinMaxScaler transform overflowed in Float32")
+    scaler_direct_overflow(got, "MinMaxScaler transform overflowed in Float32")  # RUN
     _ = output  # keep the Python object alive through the native calls above
     return _write_back(source,values,output,Bool(py=configuration[3]),context,snapshot)
 
@@ -294,9 +282,8 @@ def minmax_partial_fit(model: PythonObject, source: PythonObject, context: Pytho
     var old_range = minmax_range_pair(py_item(fields, nk[].k_feature_range_),context)
     if old_range != Python.tuple(configuration[1],configuration[2]):
         raise Error("MinMaxScaler partial_fit: feature_range changed since the first batch")
-    var b = native_loaded_module("builtins")
     var fitted_mode = py_item(fields, nk[].k_numeric_mode_)
-    if py_type(py_item(fields, nk[].k_n_samples_seen_)) is not b.int:
+    if py_type(py_item(fields, nk[].k_n_samples_seen_)) is not builtin_types()[].t_int:
         raise Error("TypeError: MinMaxScaler n_samples_seen_ must remain a native integer")
     # UNPACK (lane bm-trees, 2026-11-22): the fitted extrema rows, the batch
     # and the calls of the fitted mode; no batch estimator object is built.
@@ -353,8 +340,7 @@ def minmax_transform(model: PythonObject, source: PythonObject, inverse: Bool, c
     var values = captured[].values
     var n = captured[].metadata.source.rows
     var d = captured[].metadata.source.cols
-    if d != _features(fields):
-        raise Error("MinMaxScaler input feature count differs from fit")
+    scaler_check_features(_features(fields), d, "MinMaxScaler input feature count differs from fit")  # RUN
     var bounds = minmax_range_pair(py_item(fields, nk[].k_feature_range_),context) if configuration is None else Python.tuple(configuration[1],configuration[2])
     var clip = _flag(py_item(fields, nk[].k_clip_),"clip_",context) if configuration is None else Bool(py=configuration[4])
     var arena = List[Float32](length=7*d+5, fill=0)
@@ -507,9 +493,9 @@ def minmax_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
             raise Error("unknown native MinMaxScaler operation")
         return py_or_none(result).steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
         if String(error).startswith("NotFittedError:"):
+            # The not-fitted class of the explicit Host* class's own context where it has one (the shared ladder
+            # reads the call's context only).
             try:
                 ref cpy = Python().cpython()
                 var root = cpy.PyTuple_GetItem(args_ptr,3)
@@ -523,12 +509,4 @@ def minmax_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
                 return causal_set_exception(error_without_class(error,"NotFittedError"),cls)
             except nested:
                 return raise_python_exception(nested)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error,"TypeError"),ExceptionType.TypeError)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error,"AttributeError"),ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error,"ImportError"),ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error,"RuntimeError"),ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error,"ValueError"),ExceptionType.ValueError)
+        return native_error_raise(error, _MINMAX_ERRORS)

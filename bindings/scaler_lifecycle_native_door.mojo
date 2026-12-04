@@ -1,19 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # StandardScaler's public lifecycle. The original preprocessing and x_prep
 # kernels, operation order, modes, and copy semantics remain unchanged.
-from bindings.mode_answer_door import answer_mode_object
-from core.mode_answer import MODE_FAMILY_SCALER
 from std.memory import unsafe_memcpy
 from bindings.py_typed_call import py_call_typed
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_scalars import builtin_types, read_int, BuiltinTypes
+from bindings.py_error_raise import (
+    native_error_raise_ctx, ERR_PENDING, ERR_NOT_FITTED_CTX, ERR_TYPE, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
+)
+from bindings.scaler_native_run import (
+    scaler_mode_code, scaler_host_refuse, scaler_check_features, scaler_direct_overflow, scaler_seen_source,
+)
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains, py_setattr
 from bindings.native_loaded_module_door import NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
-from bindings.native_error_class import error_without_class
 from bindings.native_caller_frame_pack import native_caller_globals
 from bindings.classical_attributes_door import classical_connect_numpy, classical_getattribute, classical_check_layout
 from bindings.classical_arrays_door import classical_wrap_layout
@@ -24,7 +26,6 @@ from bindings.classical_archive_door import _archive_class_name_unpack
 from bindings.standard_archive_native_unpack import standard_archive_write, standard_archive_load as scaler_archive_load
 from core.native_archive_standard import NativeStandardArchiveSaved, native_standard_statistic_names
 from bindings.classical_exceptions_door import classical_not_fitted_class
-from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.classical_pandas_door import native_pandas_exact, classical_admit_value
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
 # Restore: experiments/removed/P1_NATIVE_SKLEARN_TAGS.patch.
@@ -35,7 +36,7 @@ from bindings.native_torch_admission_door import native_torch_numpy
 from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input, scaler_snapshot_write_back
 from bindings.scaler_native_door import (
     scaler_fit, _input, _ptr, _copy_row, _bool, scaler_transform_calls, ScalerDoorCalls, scaler_door_calls,
-    scaler_fit_entries, scaler_fit_input,
+    scaler_fit_entries, scaler_fit_input, scaler_answered_mode, scaler_forget_fitted,
 )
 from core.scaler_core import scaler_standard_fit_core, SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_FLOAT_ROW
 from bindings.scaler_lifecycle_run import (
@@ -58,21 +59,24 @@ from bindings.public_result_door import _outside, _public_result, _predict_resul
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
+#: The classes StandardScaler's lifecycle raises (its ladder before the conversion: these, else ValueError).
+comptime _STANDARD_ERRORS = ERR_PENDING | ERR_NOT_FITTED_CTX | ERR_TYPE | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
 
 
 def _entries(mode: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(mode) is not b.str or (String(mode) != "fast" and String(mode) != "identical"):
+    var bt = builtin_types()
+    if py_type(mode) is not bt[].t_str:
         raise Error("numeric_mode must be fast, identical or None")
+    # RUN: the mode word (fast 0, identical 1: the probe's expected answer) and the explicit host's refusal.
+    var code = scaler_mode_code(String(mode))
     var nk = scaler_keys()
-    if Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)) and String(mode) != "identical":
-        raise Error("HostStandardScaler runs identical only on the host")
+    scaler_host_refuse(Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)), code,
+                       "HostStandardScaler runs identical only on the host")
     var entries = py_item(context, nk[].k_scaler_bindings)[mode]
-    if py_type(entries) is b.str:
+    if py_type(entries) is bt[].t_str:
         raise Error("ImportError: " + String(entries))
-    var expected = 1 if String(mode) == "identical" else 0
     # The two mode probes run once per binding (prep_entry_cache).
-    if not prep_mode_checked(entries, expected):
+    if not prep_mode_checked(entries, code):
         raise Error("RuntimeError: Scaler native numeric mode disagrees with requested mode")
     return entries
 
@@ -104,18 +108,9 @@ def _mode(fields: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 def _answered_mode(requested: PythonObject) raises -> PythonObject:
-    """Validate a requested mode word (a str, stripped and lower-cased, fast
-    or identical) and answer it under MODE_FAMILY_SCALER. Shared by
-    StandardScaler (`_mode`) and MaxAbsScaler/RobustScaler
-    (`scaler_requested_mode`); once per fit, in no loop."""
-    if py_type(requested) is not native_loaded_module("builtins").str:
-        raise Error("numeric_mode must be fast, identical or None")
-    var mode = py_call(py_call(requested.strip).lower)
-    var mode_word = String(mode)
-    if mode_word != "fast" and mode_word != "identical":
-        raise Error("numeric_mode must be fast, identical or None")
-    answer_mode_object(mode, mode_word, MODE_FAMILY_SCALER)
-    return mode
+    """`scaler_answered_mode` (bindings/scaler_native_door.mojo): the one copy. Shared by StandardScaler (`_mode`)
+    and MaxAbsScaler/RobustScaler (`scaler_requested_mode`); once per fit, in no loop."""
+    return scaler_answered_mode(requested, builtin_types())
 
 
 def scaler_requested_mode(fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -147,10 +142,8 @@ def _run(mut arena: List[Float32], mut program: List[Int32], entries: PythonObje
 
 def _features(fields: PythonObject) raises -> Int:
     var nk = scaler_keys()
-    var value = py_item(fields, nk[].k_n_features_in_)
-    if py_type(value) is not native_loaded_module("builtins").int:
-        raise Error("TypeError: StandardScaler n_features_in_ must remain a native integer")
-    return Int(py=value)
+    return read_int(py_item(fields, nk[].k_n_features_in_), builtin_types(),
+                    "TypeError: StandardScaler n_features_in_ must remain a native integer")
 
 
 def _fitted(fields: PythonObject) raises -> Bool:
@@ -263,8 +256,7 @@ def scaler_transform(model: PythonObject, source: PythonObject, inverse: Bool, c
     var values = captured[].values
     var n = captured[].metadata.source.rows
     var d = captured[].metadata.source.cols
-    if d != _features(fields):
-        raise Error("StandardScaler input feature count differs from fit")
+    scaler_check_features(_features(fields), d, "StandardScaler input feature count differs from fit")  # RUN
     var with_mean = _bool(py_item(fields, nk[].k_with_mean_), context)
     var with_std = _bool(py_item(fields, nk[].k_with_std_), context)
     var mean = py_item(fields, nk[].k_mean_)
@@ -324,17 +316,14 @@ def _seen_view(value: PythonObject, d: Int, context: PythonObject) raises -> Sca
     """UNPACK the fitted n_samples_seen_ (a native int or float, or a
     per-feature int64 / float32 row, borrowed) with its refusals."""
     classical_admit_value(value,context)
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.int:
+    var bt = builtin_types()
+    if py_type(value) is bt[].t_int:
         return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, Float64(py=value), Int64(py=value), True, 0)
-    if py_type(value) is b.float:
+    if py_type(value) is bt[].t_float:
         return ScalerSeenView(SCALER_SEEN_SOURCE_SCALAR, Float64(py=value), Int64(0), False, 0)
     if not classical_is_array(value, context) or Int(py=value.ndim) != 1 or Int(py=value.size) != d:
         raise Error("StandardScaler n_samples_seen_ must remain a scalar or per-feature count vector")
-    var dtype = String(value.dtype)
-    if dtype != "<i8" and dtype != "<f4":
-        raise Error("StandardScaler n_samples_seen_ must remain int64 counts or float32 weights")
-    var source = SCALER_SEEN_SOURCE_I64 if dtype == "<i8" else SCALER_SEEN_SOURCE_F32
+    var source = scaler_seen_source(String(value.dtype))  # RUN: the row's kind and its refusal
     return ScalerSeenView(source, 0, Int64(0), False, Int(py=classical_address(value)))
 
 
@@ -367,21 +356,13 @@ def scaler_partial_fit(model: PythonObject, source: PythonObject, weights: Pytho
     var nk = scaler_keys()
     if _bool(py_item(fields, nk[].k_with_mean), context) != _bool(py_item(fields, nk[].k_with_mean_), context) or _bool(py_item(fields, nk[].k_with_std), context) != _bool(py_item(fields, nk[].k_with_std_), context):
         raise Error("StandardScaler partial_fit: with_mean / with_std changed since the first batch")
-    var b = native_loaded_module("builtins")
     # The batch fit's own admission, in the order StandardScaler.fit makes it
     # (copy True, the fitted flags, the fitted mode).
     var with_mean = _bool(py_item(fields, nk[].k_with_mean_), context)
     var with_std = _bool(py_item(fields, nk[].k_with_std_), context)
-    var mode = py_item(fields, nk[].k_numeric_mode_)
-    if py_type(mode) is not b.str:
-        raise Error("numeric_mode must be fast, identical or None")
-    mode = py_call(py_call(mode.strip).lower)
-    var mode_word = String(mode)
-    if mode_word != "fast" and mode_word != "identical":
-        raise Error("numeric_mode must be fast, identical or None")
-    answer_mode_object(mode, mode_word, MODE_FAMILY_SCALER)
-    if Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)) and String(mode) != "identical":
-        raise Error("HostStandardScaler runs identical only on the host")
+    var mode = scaler_answered_mode(py_item(fields, nk[].k_numeric_mode_), builtin_types())
+    scaler_host_refuse(Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)), scaler_mode_code(String(mode)),
+                       "HostStandardScaler runs identical only on the host")  # RUN
     var entries = scaler_fit_entries(model, mode, context)
     var batch = scaler_fit_input(source, weights, context, PythonObject(None))
     var calls = scaler_door_calls(model, entries, context)
@@ -395,8 +376,7 @@ def scaler_partial_fit(model: PythonObject, source: PythonObject, weights: Pytho
     _ = weight^
     _ = x^
     var d = _features(fields)
-    if batch_d != d:
-        raise Error("StandardScaler input feature count differs from fit")
+    scaler_check_features(d, batch_d, "StandardScaler input feature count differs from fit")  # RUN
     # UNPACK the fitted state (borrowed rows, alive to the end of the merge).
     var old_seen = py_item(fields, nk[].k_n_samples_seen_)
     var old = _seen_view(old_seen, d, context)
@@ -445,10 +425,10 @@ def scaler_fit_transform(model: PythonObject, source: PythonObject, options: Pyt
                          var input_cache: PythonObject) raises -> PythonObject:
     if input_cache is None:
         input_cache = Python.list()
-    var b = native_loaded_module("builtins")
-    var names = py_call(b.list, options)
+    var bt = builtin_types()
+    var names = py_call(bt[].t_list, options)
     for k in range(len(names)):  # driver-loop: fit's keyword names, not data
-        if py_type(names[k]) is not b.str or String(names[k]) != "sample_weight":
+        if py_type(names[k]) is not bt[].t_str or String(names[k]) != "sample_weight":
             raise Error("TypeError: StandardScaler.fit got an unexpected keyword argument")
     var nk = scaler_keys()
     if len(options) == 0:
@@ -465,10 +445,7 @@ def scaler_fit_transform(model: PythonObject, source: PythonObject, options: Pyt
         var entry = _direct(entries, "standard_fit_transform")
         if entry is not None:
             # scaler_fit's refit invalidation comes before X is read.
-            var stale = py_call(b.list, fields)
-            for k in range(len(stale)):  # driver-loop: invalidate fitted attribute names on refit
-                if String(stale[k]).endswith("_"):
-                    _ = py_call(fields.pop, stale[k])
+            scaler_forget_fitted(fields, bt)
             var snapshot = scaler_operation_input(source, context, input_cache)
             var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
             var values = captured[].values
@@ -497,8 +474,7 @@ def scaler_fit_transform(model: PythonObject, source: PythonObject, options: Pyt
                 py_setitem(fields, nk[].k_with_mean_, wm)
                 py_setitem(fields, nk[].k_with_std_, ws)
                 _ = stats^
-                if got < 0:
-                    raise Error("StandardScaler transform overflowed in Float32")
+                scaler_direct_overflow(got, "StandardScaler transform overflowed in Float32")  # RUN
                 _ = output  # keep the Python object alive through the native calls above
                 _ = values  # keep the Python object alive through the native calls above
                 return _write_back(source, values, output, _bool(py_item(fields, nk[].k_copy),context), context, snapshot)
@@ -591,11 +567,11 @@ def scaler_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         elif op == SCALER_OPN_SET_PARAMS:
             var fields = py_fields(model)
             var options = args[0]
-            var b = native_loaded_module("builtins")
-            var names = py_call(b.list,options)
+            var bt = builtin_types()
+            var names = py_call(bt[].t_list,options)
             var known = Python.tuple(nk[].k_copy,nk[].k_with_mean,nk[].k_with_std,nk[].k_numeric_mode,nk[].k_device)
             for k in range(len(names)):  # driver-loop: proposed estimator parameter names
-                if py_type(names[k]) is not b.str or not py_contains(known,names[k]):
+                if py_type(names[k]) is not bt[].t_str or not py_contains(known,names[k]):
                     raise Error("Invalid StandardScaler parameters")
             if len(names):
                 var device = py_get(options,nk[].k_device,py_get(fields, nk[].k_device))
@@ -640,22 +616,4 @@ def scaler_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
             raise Error("unknown native StandardScaler operation")
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("NotFittedError:"):
-            try:
-                ref cpy = Python().cpython()
-                var root = cpy.PyTuple_GetItem(args_ptr,3)
-                var cls = causal_borrowed_item(root,"active_not_fitted_class")
-                return causal_set_exception(error_without_class(error,"NotFittedError"),cls)
-            except nested:
-                return raise_python_exception(nested)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error,"TypeError"),ExceptionType.TypeError)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error,"AttributeError"),ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error,"ImportError"),ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error,"RuntimeError"),ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error,"ValueError"),ExceptionType.ValueError)
+        return native_error_raise_ctx(error, _STANDARD_ERRORS, args_ptr, 3)
