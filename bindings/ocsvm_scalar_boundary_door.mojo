@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exact scalar admission before OneClassSVM's native C option comparisons."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_type, py_get, py_call
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
@@ -139,8 +140,8 @@ def oc_precomputed(value: PythonObject, context: PythonObject) raises -> Bool:
     # zero-dimensional native arrays; never invoke NumPy's formatting hooks.
     oc_scalar_admit(value, context)
     var current = value
-    var b = native_loaded_module("builtins")
-    if py_type(current) is b.str:
+    var bt = builtin_types()
+    if py_type(current) is bt[].t_str:
         return String(current) == "precomputed"
     var ndarray = _oc_ndarray(context)
     # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).

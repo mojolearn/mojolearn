@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """GP score label UNPACK: exact public pins, native code and metric plans."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from core.admitted_ids import admitted_ids_i64
 from core.gp_native_label_table import GP_LABEL_OBJECT, GP_LABEL_I64
@@ -141,10 +142,10 @@ def _gp_score_prediction(prediction: GPDecodedScoreLabels, nested: Bool,
         raise Error("y_pred must contain at least one label")
     var strings = prediction.kind == GP_LABEL_OBJECT
     var integers = strings
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     for i in range(len(prediction.pins)):  # UNPACK exact scalar type identities, no Python set/map
         var cls = py_type(prediction.pins[i])
-        strings = strings and cls is b.str
+        strings = strings and cls is bt[].t_str
         integers = integers and metric_is_integral_type(cls, context)
     if not strings and not integers:
         raise Error("TypeError: y_pred must contain only strings or only integers; "

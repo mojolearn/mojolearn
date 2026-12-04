@@ -2,7 +2,7 @@
 # Explicit CPU model operations. Each connected family enters one native
 # owner; other families remain unchanged until their full contract is ported.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact
 from bindings.sequential_admission_door import _ordinary_torch
@@ -85,7 +85,7 @@ def host_inference_operation(model: PythonObject, operation: String, args: Pytho
     var kind = state[1].copy()
     if kind == "logistic":
         return host_logistic_operation(model, fields, operation, args[0], context, error_context, public)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var svc = String(kind) == "svc"
     var kde = String(kind) == "kde"
     var iforest = String(kind) == "iforest"
@@ -93,7 +93,7 @@ def host_inference_operation(model: PythonObject, operation: String, args: Pytho
     var labels = PythonObject(None)
     if svc and py_contains(fields, nk[].k_classes_):
         labels = host_logistic_classes(py_item(fields, nk[].k_classes_), context)
-    var keys = py_call(b.list, fields.keys())
+    var keys = py_call(bt[].t_list, fields.keys())
     for i in range(len(keys)):  # driver-loop: admitted stored model values
         var name = String(keys[i])
         # KDE's option owner admits native Unicode/byte scalar subclasses
@@ -135,7 +135,7 @@ def host_inference_operation(model: PythonObject, operation: String, args: Pytho
         method = "score"
     classical_require_fitted(model, False, method, error_context)
     var mode = py_get(fields, nk[].k_numeric_mode)
-    if mode is not None and (py_type(mode) is not b.str or String(mode) != "identical"):
+    if mode is not None and (py_type(mode) is not bt[].t_str or String(mode) != "identical"):
         raise Error("explicit host models run identical mode only")
     if kernel:
         return host_kernel_inference(model, fields, String(kind), args[0], context, public)
@@ -188,7 +188,7 @@ def host_inference_operation(model: PythonObject, operation: String, args: Pytho
         host_tree_column_copy(Int(py=classical_address(x)), rows, features, Int(py=classical_address(column)))
         var out = host_archive_typed(Python.tuple(rows), "<f4", py_item(context, nk[].k_output_context))
         _ = py_call(host_inference_entry("cd_predict", context), classical_address(column), classical_address(coef), classical_address(out),
-            Python.list(rows, features, py_call(b.float, py_item(fields, nk[].k_intercept_))))
+            Python.list(rows, features, py_call(bt[].t_float, py_item(fields, nk[].k_intercept_))))
         _ = column^
         _ = coef^
         _ = x^
@@ -202,13 +202,13 @@ def host_inference_operation(model: PythonObject, operation: String, args: Pytho
     var metric = py_item(fields, nk[].k_metric)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var code = Optional[PythonObject]()
-    if py_type(metric) is b.str:
+    if py_type(metric) is bt[].t_str:
         code = py_present(py_get(py_item(context, nk[].k_host_archive_kmeans_metrics), metric))
         if not code:
             raise Error("unknown KMeans metric")
     else:
         host_tree_scalar(metric, context)
-        code = py_present(py_call(b.int, metric))
+        code = py_present(py_call(bt[].t_int, metric))
     var clusters = Int(py=centers.shape[0])
     var transform = operation == "host_infer_transform"
     var out = host_archive_typed(Python.tuple(rows, clusters) if transform else Python.tuple(rows), "<f4" if transform else "<i4", py_item(context, nk[].k_output_context))

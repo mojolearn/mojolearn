@@ -28,6 +28,7 @@
 # `svc_ovo_layout`, `svc_dual_gemv`, `scale_gamma_limbs`), so the bits do
 # not move.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get, py_fields, py_item
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -175,12 +176,12 @@ def _linear_coef(fields: PythonObject, classifier: Bool, context: PythonObject, 
 def _svm_lifecycle_admit(model: PythonObject, fields: PythonObject, context: PythonObject) raises:
     """Fit bookkeeping read by the public lifecycle: exact native values,
     and no Python completion callback a native fit could be asked to run."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var nk = svm_keys()
-    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b.int:
+    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not bt[].t_int:
         raise Error("TypeError: SVM fitting depth requires an exact integer")
     var fitted = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not bt[].t_bool and py_type(fitted) is not bt[].t_int:
         raise Error("TypeError: SVM fitted state requires a native boolean or integer")
     # The ancestry scan runs once per class state (bindings/gp_svm_records.mojo).
     gpsvm_no_fit_callbacks(model, fields, "TypeError: SVM fitting cannot invoke Python completion callbacks")

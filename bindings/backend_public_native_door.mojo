@@ -3,6 +3,7 @@
 # connected once at package import; product calls never enter Python loaders.
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
+from bindings.py_c_entry import c_entry_args
 from std.os import getenv
 from std.os.path import isfile
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_item, py_contains, py_fields
@@ -531,9 +532,7 @@ def backend_public_operation(operation: String, args: PythonObject, context: Pyt
 
 def backend_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 3:
-            raise Error("TypeError: native backend operation requires operation, arguments and context")
+        var args = c_entry_args(args_ptr, 3, "TypeError: native backend operation requires operation, arguments and context")
         var operation = _text(args[0], "operation")
         if py_type(args[1]) is not py_type(Python.tuple()):
             raise Error("TypeError: native backend arguments require a tuple")

@@ -2,6 +2,7 @@
 # Explicit CPU SVR owns preparation, precomputed-column selection and output.
 # Its existing SVM numerical entries and reduction order stay unchanged.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -39,7 +40,7 @@ def host_svr_admit_state(fields: PythonObject, context: PythonObject) raises:
     for i in range(len(names)):  # driver-loop: fixed scalar fields consumed by the SVM ABI
         if py_contains(fields, names[i]):
             host_inference_scalar(fields[names[i]], context)
-    if py_contains(fields, nk[].k__hp_kernel) and py_type(py_item(fields, nk[].k__hp_kernel)) is not native_loaded_module("builtins").str:
+    if py_contains(fields, nk[].k__hp_kernel) and py_type(py_item(fields, nk[].k__hp_kernel)) is not builtin_types()[].t_str:
         raise Error("TypeError: saved SVR kernel must be an exact native string")
 
 
@@ -154,7 +155,7 @@ def host_svr_predict(model: PythonObject, fields: PythonObject, source: PythonOb
     var params = Python.list(rows, features, count, _svr_bias(py_item(fields, nk[].k_intercept_), context), code,
         py_item(fields, nk[].k__gamma), py_item(fields, nk[].k__hp_cache_size))
     if code == 1 or code == 3:
-        _ = py_call(params.append, py_call(native_loaded_module("builtins").int, py_item(fields, nk[].k__hp_degree)))
+        _ = py_call(params.append, py_call(builtin_types()[].t_int, py_item(fields, nk[].k__hp_degree)))
         _ = py_call(params.append, Float64(py=py_item(fields, nk[].k__hp_coef0)))
     var out = host_archive_typed(Python.tuple(rows), "<f4", py_item(context, nk[].k_output_context))
     _ = py_call(_kernel_entry("svr_predict", context), classical_address(x),
@@ -172,7 +173,7 @@ def _svr_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var fields = host_tree_constructor_fields(model, context)
     if not py_contains(fields, nk[].k_dual_coef_):
         raise Error("AttributeError: SVR coef_ requires a fitted model")
-    var keys = py_call(native_loaded_module("builtins").list, fields.keys())
+    var keys = py_call(builtin_types()[].t_list, fields.keys())
     for i in range(len(keys)):  # driver-loop: native stored state admission before computed attribute work
         classical_admit_value(fields[keys[i]], context)
     host_svr_admit_state(fields, context)
@@ -185,7 +186,7 @@ def _svr_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var out = host_archive_typed(Python.tuple(1, features), "<f4", py_item(context, nk[].k_output_context))
     if count > 0:
         var mode = py_get(fields, nk[].k_numeric_mode)
-        if mode is not None and (py_type(mode) is not native_loaded_module("builtins").str or String(mode) != "identical"):
+        if mode is not None and (py_type(mode) is not builtin_types()[].t_str or String(mode) != "identical"):
             raise Error("explicit host models run identical mode only")
         var dual = _kernel_buffer(py_item(fields, nk[].k_dual_coef_), count, "<f4", context)
         var support = _svr_matrix(py_item(fields, nk[].k_support_vectors_), count, features, context)

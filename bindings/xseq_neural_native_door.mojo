@@ -18,6 +18,7 @@ predicted codes become labels in this same call.
 from sequence.mlp_progress import MLPProgress, MLP_PROGRESS_WORDS
 from bindings.neural_labels_native_unpack import neural_encode_labels, neural_decode_labels
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.sys.compile import is_defined
 from std.memory import unsafe_memcpy
 from std.python._cpython import GILReleased
@@ -433,9 +434,9 @@ def _rnn_x(source: PythonObject, fields: PythonObject, fitting: Bool, context: P
     if fitting:
         py_setitem(fields, nk[].k_n_features_in_, Int(py=x.shape[2]))
     elif not Bool(py=x.shape[2] == py_item(fields, nk[].k_n_features_in_)):
-        raise Error("X has " + String(py=py_call(native_loaded_module("builtins").str, x.shape[2]))
+        raise Error("X has " + String(py=py_call(builtin_types()[].t_str, x.shape[2]))
                     + " features, the model was fitted on "
-                    + String(py=py_call(native_loaded_module("builtins").str, py_item(fields, nk[].k_n_features_in_))))
+                    + String(py=py_call(builtin_types()[].t_str, py_item(fields, nk[].k_n_features_in_))))
     return x
 
 
@@ -1197,7 +1198,7 @@ def _rnn_fit_source(model: PythonObject, fields: PythonObject, args: PythonObjec
     var fitted = partial and py_contains(fields, nk[].k_params_) and py_contains(fields, nk[].k_n_outputs_)
     if fitted and width != Int(py=py_item(fields, nk[].k_n_features_in_)):
         raise Error("ValueError: the source's records have " + String(width) + " features; the model was fitted on "
-                    + String(py=py_call(native_loaded_module("builtins").str, py_item(fields, nk[].k_n_features_in_))))
+                    + String(py=py_call(builtin_types()[].t_str, py_item(fields, nk[].k_n_features_in_))))
     # partial_fit continues at the position its state saved, on the same sealed data, plan and fields
     if fitted:
         var kept = _field(fields, "_source_state_", PythonObject(None))
@@ -1576,10 +1577,10 @@ def _mlp_check(fields: PythonObject, context: PythonObject) raises:
 
 def _mlp_hidden(fields: PythonObject, context: PythonObject) raises -> List[Int]:
     """`_BaseMLP._hidden()`."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var nk = xseq_keys()
     var h = py_item(fields, nk[].k_hidden_layer_sizes)
-    var values = Python.list(h) if xseq_is_int(h, context) else py_call(b.list, h)
+    var values = Python.list(h) if xseq_is_int(h, context) else py_call(bt[].t_list, h)
     var out = List[Int]()
     for i in range(len(values)):  # driver-loop: over hidden layer size arguments
         out.append(xseq_int(values[i]))
@@ -1824,7 +1825,7 @@ def _mlp_pack(coefs: PythonObject, intercepts: PythonObject, columns: Int,
 def _mlp_forward(model: PythonObject, fields: PythonObject, source: PythonObject, proba2: Bool,
                  context: PythonObject) raises -> PythonObject:
     """`_BaseMLP._forward(X, proba2)`."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var x = xseq_as_f32_c(source, 2, "X", context)
     var x_shape = x.shape
     var rows = Int(py=x_shape[0])
@@ -1832,7 +1833,7 @@ def _mlp_forward(model: PythonObject, fields: PythonObject, source: PythonObject
     var nk = xseq_keys()
     if not Bool(py=PythonObject(columns) == py_item(fields, nk[].k_n_features_in_)):
         raise Error("X has " + String(columns) + " features, the model was fitted on "
-                    + String(py=py_call(b.str, py_item(fields, nk[].k_n_features_in_))))
+                    + String(py=py_call(bt[].t_str, py_item(fields, nk[].k_n_features_in_))))
     var coefs = py_item(fields, nk[].k_coefs_)
     var intercepts = py_item(fields, nk[].k_intercepts_)
     # The packed fitted block, kept per model while `coefs_` and

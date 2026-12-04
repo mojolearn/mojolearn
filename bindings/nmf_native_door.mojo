@@ -3,6 +3,7 @@
 # and publish public fitted state. Initialization and training stay in the
 # existing x_decomp/nmf_owner kernels; no Python call envelopes reach RUN.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem
 from bindings.native_buffer_address_unpack import native_buffer_address
@@ -45,12 +46,12 @@ struct NMFPackedFit(Movable):
 
 def _int(value: PythonObject, context: PythonObject) raises -> Int:
     decomp_scalar_admit(value, context)
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def _float(value: PythonObject, context: PythonObject) raises -> Float64:
     decomp_scalar_admit(value, context)
-    return Float64(py=py_call(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call(builtin_types()[].t_float, value))
 
 
 def _truth(value: PythonObject, context: PythonObject) raises -> Bool:
@@ -65,10 +66,10 @@ def _seed(value: PythonObject) raises -> Int:
     var nk = nmf_keys()
     if value is None:
         return 0
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.int:
+    var bt = builtin_types()
+    if py_type(value) is not bt[].t_int:
         raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
-    return Int(py=py_call(py_item(b.int.__dict__, nk[].k___and__), value, PythonObject(0xFFFFFFFF)))
+    return Int(py=py_call(py_item(bt[].t_int.__dict__, nk[].k___and__), value, PythonObject(0xFFFFFFFF)))
 
 
 def _address(value: PythonObject, context: PythonObject) raises -> Int:

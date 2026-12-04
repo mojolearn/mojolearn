@@ -2,6 +2,7 @@
 # Explicit CPU SVC owns its binary/pair-machine sequence, calibration,
 # class decoding and computed attributes. Existing numerical entries are reused.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
@@ -153,7 +154,7 @@ def _svc_machine(query: PythonObject, dual_value: PythonObject, support_value: P
         else:
             support = _svr_matrix(support_value, count, features, context)
     var params = Python.list(rows, features, count, bias, label0, label1, code, py_item(fields, nk[].k__gamma), Int(classify),
-        py_item(fields, nk[].k__hp_cache_size), py_call(native_loaded_module("builtins").int, py_item(fields, nk[].k__hp_degree)), Float64(py=py_item(fields, nk[].k__hp_coef0)))
+        py_item(fields, nk[].k__hp_cache_size), py_call(builtin_types()[].t_int, py_item(fields, nk[].k__hp_degree)), Float64(py=py_item(fields, nk[].k__hp_coef0)))
     _ = py_call(_kernel_entry("svc_predict", context), classical_address(x),
         classical_address(dual) if count > 0 else PythonObject(0),
         classical_address(support) if count > 0 else PythonObject(0), destination, params)
@@ -315,7 +316,7 @@ def host_svc_inference(model: PythonObject, fields: PythonObject, labels: Python
     _ = decisions^
     _ = codes^
     _ = ab^
-    return classical_input(out, context, "SVC result") if py_type(out) is not native_loaded_module("builtins").list and public and py_get(context, nk[].k_ndarray) is not None else out
+    return classical_input(out, context, "SVC result") if py_type(out) is not builtin_types()[].t_list and public and py_get(context, nk[].k_ndarray) is not None else out
 
 
 def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -323,9 +324,9 @@ def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var fields = host_tree_constructor_fields(model, context)
     if not py_contains(fields, nk[].k_dual_coef_):
         raise Error("AttributeError: SVC coef_ requires a fitted model")
-    var builtins = native_loaded_module("builtins")
-    var string_type = builtins.str
-    var keys = py_call(builtins.list, fields.keys())
+    var bt = builtin_types()
+    var string_type = bt[].t_str
+    var keys = py_call(bt[].t_list, fields.keys())
     for i in range(len(keys)):  # driver-loop: state admission before the computed property
         if String(keys[i]) == "classes_":
             _ = host_logistic_classes(fields[keys[i]], context)

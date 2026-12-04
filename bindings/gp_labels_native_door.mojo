@@ -12,6 +12,7 @@
 # base binding (`_backend.binding("_mojolearn", "identical")`, `_buffer._native`'s).
 from std.ffi import c_int
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from core.native_label_codes import NativeLabelCodes
 from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
@@ -323,7 +324,7 @@ def _gp_list_labels[S: _TextCodeStorage](flat: List[PythonObject], base: PythonO
 
 def _gp_sorted_classes[S: _TextCodeStorage](labels: List[PythonObject], context: PythonObject) raises -> _TextLabels[S]:
     """First equal label retained; native keys where their order is equivalent."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if len(labels) == 0:
         raise Error("mojolearn: y is empty")
     var seen_number = False
@@ -333,7 +334,7 @@ def _gp_sorted_classes[S: _TextCodeStorage](labels: List[PythonObject], context:
         var value = labels[i]
         var kind = _gp_number_kind(value, context)
         var cls = py_type(value)
-        builtin_integers = builtin_integers and (cls is b.int or cls is b.bool)
+        builtin_integers = builtin_integers and (cls is bt[].t_int or cls is bt[].t_bool)
         # Input admission permits exact NumPy str_ as well as builtin str.
         # Their native Unicode slots preserve the original label identities.
         if family_is_str(value):
@@ -491,7 +492,7 @@ def _gp_label_kind(classes: PythonObject, context: PythonObject) raises -> Strin
 
 
 def _gp_class_table(classes: PythonObject, context: PythonObject) raises -> GPLabelTable:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var kind = _gp_label_kind(classes, context)
     var native_kind = GP_LABEL_I64 if kind == "int" else GP_LABEL_F64 if kind == "float" else 0
     var table = GPLabelTable(native_kind, len(classes))
@@ -499,7 +500,7 @@ def _gp_class_table(classes: PythonObject, context: PythonObject) raises -> GPLa
         for i in range(len(classes)):  # driver-loop: UNPACK the distinct admitted class values
             # Keep the old builtin conversion before storage. An out-of-range
             # integer changes only the table route, never the public class.
-            var value = family_call(b.int if native_kind == GP_LABEL_I64 else b.float, classes[i])
+            var value = family_call(bt[].t_int if native_kind == GP_LABEL_I64 else bt[].t_float, classes[i])
             try:
                 if native_kind == GP_LABEL_I64:
                     table.integers[i] = Int64(Int(py=value))

@@ -7,6 +7,7 @@ only when the method is 'saem': the SAEM constructor values become a typed
 the family's. Python objects here only; this module imports nothing of the
 door (the door imports it)."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -37,7 +38,7 @@ def saem_parameter_names(mut names: List[String]):
 
 def _int(value: PythonObject, what: String) raises -> Int:
     """An exact Python int (a bool is refused)."""
-    if py_type(value) is not native_loaded_module("builtins").int:
+    if py_type(value) is not builtin_types()[].t_int:
         raise Error("TypeError: " + what + " must be an int")
     return Int(py=value)
 

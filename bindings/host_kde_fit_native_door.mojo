@@ -3,6 +3,7 @@
 # Its CPU numerical binding has no immutable-fit or resident-fit registry;
 # preparing the stored float32 rows is the entire fit operation.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setattr
@@ -43,7 +44,6 @@ def _kde_array_view(value: PythonObject, context: PythonObject) raises -> Python
         return value
     # Exact native ndarray admission precedes this function. Hold a native
     # buffer export for the complete fitted lifetime, including readonly data.
-    var b = native_loaded_module("builtins")
     var pin = native_buffer_view(value)
     var flat = py_call(py_call(pin.cast, "B").cast, "f")
     var out = native_storage_allocate(py_item(context, nk[].k_array_class))
@@ -104,7 +104,7 @@ def _kde_object_storage(value: PythonObject, context: PythonObject) raises -> Py
     # Ordinary object buffers containing native real scalars were supported
     # by _buffer._materialize. Read native object slots, admit every element,
     # then preserve its int64/float64 intermediate before the float32 cast.
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if py_type(value) is not py_item(context, nk[].k_ndarray):
         raise Error("TypeError: object storage requires an exact native ndarray")
     var flat = value.flat
@@ -112,10 +112,10 @@ def _kde_object_storage(value: PythonObject, context: PythonObject) raises -> Py
     for i in range(Int(py=value.size)):  # driver-loop: native object-buffer scalar admission
         var item = flat[i]
         var cls = py_type(item)
-        if cls is b.int or cls is b.bool:
+        if cls is bt[].t_int or cls is bt[].t_bool:
             continue
         integral = False
-        if cls is not b.float and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
+        if cls is not bt[].t_float and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
             raise Error("TypeError: KDE object buffers require native real scalar values without Python hooks")
         host_inference_scalar(item, context)
     var out = host_archive_typed(value.shape, "<i8" if integral else "<f8", py_item(context, nk[].k_output_context))
@@ -231,7 +231,7 @@ def _kde_weights(source: PythonObject, rows: Int, context: PythonObject) raises 
     var nk = host_rest_keys()
     if source is None:
         return PythonObject(None)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     # Empty native sequences have a valid one-dimensional weight shape.
     # Check that shape before the general nonempty sequence materializer.
     var source_type = py_type(source)
@@ -243,7 +243,7 @@ def _kde_weights(source: PythonObject, rows: Int, context: PythonObject) raises 
     if classical_kind(raw, context) == "c":
         var format = native_buffer_view(source).format
         raise Error("Complex data not supported: buffer format '" + String(format) + "' is complex")
-    if rank > 1 or py_type(source) is b.bool:
+    if rank > 1 or py_type(source) is bt[].t_bool:
         raise Error("Sample weights must be 1D array or scalar")
     if rank == 1 and Int(py=raw.shape[0]) != rows:
         raise Error("sample_weight.shape == (" + String(Int(py=raw.shape[0])) + ",), expected (" + String(rows) + ",)!")
@@ -363,7 +363,7 @@ def _kde_fit_store(model: PythonObject, fields: PythonObject, raw: PythonObject,
     var nk = host_rest_keys()
     # The CPU owner has no resident registry or immutable-fit experiment.
     # Refit clears an existing cache before preparation, like the old method.
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if py_get(fields, nk[].k__resident) is not None:
         py_setitem(fields, nk[].k__resident, PythonObject(None))
     var x = _kde_cast(raw, context, "X")
@@ -373,7 +373,7 @@ def _kde_fit_store(model: PythonObject, fields: PythonObject, raw: PythonObject,
     except:
         raise Error("mojolearn KernelDensity: X contains a NaN or an infinity; refused by name at fit (DEVIATION 604)")
     var mode = _kde_fit_mode(model, fields, context)
-    if mode is not None and py_type(mode) is not b.str:
+    if mode is not None and py_type(mode) is not bt[].t_str:
         raise Error("TypeError: KDE numeric mode requires an exact native string")
     if mode is not None and String(mode) != "identical":
         raise Error("mojolearn: " + est + " runs IDENTICAL only on the host; this model was saved '" + String(mode) + "'")

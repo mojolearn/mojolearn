@@ -2,8 +2,8 @@
 # Native equivalents of the classifier mixin's completed-fit metadata. Keep
 # class labels in ordinary native storage while the solver/score consumes them;
 # expose the established ClassLabels object only after the operation completes.
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.py_cpython_table import cpython_table
@@ -24,12 +24,12 @@ def classifier_label_list(value: PythonObject, context: PythonObject) raises -> 
 
 
 def _public_labels(values: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(values) is not b.list:
+    var bt = builtin_types()
+    if py_type(values) is not bt[].t_list:
         return values
     var cls = _labels_class(context)
-    var result = py_call(b.list.__new__, cls)
-    _ = py_call(b.list.extend, result, values)
+    var result = py_call(bt[].t_list.__new__, cls)
+    _ = py_call(bt[].t_list.extend, result, values)
     return result
 
 
@@ -130,12 +130,12 @@ def _feature_names(source: PythonObject, context: PythonObject) raises -> Python
     # manager/index storage avoids DataFrame.columns and Index iteration.
     if py_type(source) is not _pd_class("pandas.core.frame", "DataFrame"):
         return PythonObject(None)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var manager = py_get(_pd_fields(source), "_mgr")
     if py_type(manager) is not _pd_class("pandas.core.internals.managers", "BlockManager"):
         raise Error("TypeError: native classifier requires ordinary pandas manager storage")
     var axes = _pd_get("pandas._libs.internals", "BlockManager", "axes", manager)
-    if py_type(axes) is not b.list or len(axes) != 2:
+    if py_type(axes) is not bt[].t_list or len(axes) != 2:
         raise Error("TypeError: native pandas column axes are unavailable")
     var columns = axes[0]
     # Range/numeric/multi-index names never set feature_names_in_. Ordinary
@@ -159,7 +159,7 @@ def _feature_names(source: PythonObject, context: PythonObject) raises -> Python
     if len(names) == 0:
         return PythonObject(None)
     for i in range(len(names)):  # driver-loop: feature-name type metadata, no conversion hooks
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not bt[].t_str:
             return PythonObject(None)
     var result = py_call(context["ndarray"], Python.tuple(len(names)), dtype="O")
     for i in range(len(names)):  # driver-loop: copy admitted string references into native object storage

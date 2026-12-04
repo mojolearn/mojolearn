@@ -2,6 +2,7 @@
 # Explicit CPU logistic decisions, labels and probability links retain their
 # established numerical entries; every surrounding operation is native.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get
 from core.logistic_native_api import QnQueryRequest, QN_NATIVE_BINARY, QN_NATIVE_DECISION, QN_NATIVE_PROBA
@@ -73,8 +74,8 @@ def _logistic_label_kind(value: PythonObject, context: PythonObject, mut alias_t
 
 def _logistic_label_dtype(dtype: PythonObject, context: PythonObject) raises:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
-    var types = py_call(b.list, py_item(context, nk[].k_numeric_dtypes).values())
+    var bt = builtin_types()
+    var types = py_call(bt[].t_list, py_item(context, nk[].k_numeric_dtypes).values())
     for i in range(len(types)):  # driver-loop: primitive native dtype identities before scalar reads
         if py_type(dtype) is py_type(types[i]):
             return
@@ -129,7 +130,7 @@ def _host_logistic_selected(labels: PythonObject, indices: List[Int]) raises -> 
 
 def _host_logistic_decode(labels: PythonObject, indices: List[Int], array_labels: Bool, context: PythonObject) raises -> PythonObject:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var integers = True
     var numbers = True
     var alias_types = _LabelAliases()
@@ -157,7 +158,7 @@ def _host_logistic_decode(labels: PythonObject, indices: List[Int], array_labels
     for i in range(k):  # driver-loop: over the fitted classes (model structure)
         try:
             if integers:
-                var value = py_call(b.int, labels[i])
+                var value = py_call(bt[].t_int, labels[i])
                 if Bool(py=value < PythonObject(-9223372036854775807 - 1)) or Bool(py=value > PythonObject(9223372036854775807)):
                     fits[i] = False
                 else:
@@ -268,5 +269,5 @@ def host_logistic_inference(model: PythonObject, fields: PythonObject, labels: P
     _ = scores^
     if operation == "host_infer_predict":
         out = _host_logistic_decode(labels, indices, py_type(py_item(fields, nk[].k_classes_)) is py_get(context, nk[].k_ndarray), context)
-    var b = native_loaded_module("builtins")
-    return classical_input(out, context, "logistic result") if py_type(out) is not b.list and public and py_get(context, nk[].k_ndarray) is not None else out
+    var bt = builtin_types()
+    return classical_input(out, context, "logistic result") if py_type(out) is not bt[].t_list and public and py_get(context, nk[].k_ndarray) is not None else out

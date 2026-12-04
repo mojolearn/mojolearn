@@ -13,6 +13,7 @@ from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_XSEQ
 from std.ffi import c_int
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.sequential_admission_door import _one_of
@@ -78,7 +79,7 @@ def _xseq_key_of(mode: PythonObject, context: PythonObject) raises -> XseqEntryK
     asked for; the connection error of that mode otherwise."""
     var nk = xseq_keys()
     var key = py_item(context, nk[].k_xseq_native_keys)[mode]
-    if py_type(key) is native_loaded_module("builtins").str:
+    if py_type(key) is builtin_types()[].t_str:
         raise Error(String(py=key))
     var code = Int(py=key[0])
     if code != (1 if String(py=mode) == "identical" else 0):
@@ -389,20 +390,20 @@ def xseq_mean_dict(forecast: PythonObject) raises -> PythonObject:
 
 def xseq_int(value: PythonObject) raises -> Int:
     """`int(value)` (the builtin conversion, its own TypeError/ValueError)."""
-    var b = native_loaded_module("builtins")
-    return Int(py=py_call_typed(b.int, value))
+    var bt = builtin_types()
+    return Int(py=py_call_typed(bt[].t_int, value))
 
 
 def xseq_float(value: PythonObject) raises -> Float64:
     """`float(value)`."""
-    var b = native_loaded_module("builtins")
-    return Float64(py=py_call_typed(b.float, value))
+    var bt = builtin_types()
+    return Float64(py=py_call_typed(bt[].t_float, value))
 
 
 def xseq_truth(value: PythonObject) raises -> Bool:
     """`bool(value)`."""
-    var b = native_loaded_module("builtins")
-    return Bool(py=py_call_typed(b.bool, value))
+    var bt = builtin_types()
+    return Bool(py=py_call_typed(bt[].t_bool, value))
 
 
 def xseq_is_int(value: PythonObject, context: PythonObject) raises -> Bool:
