@@ -1973,7 +1973,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var n = rows.n
     var d = rows.d
     var sparse = slot[].kind() == XDECOMP_KIND_SRP
-    var nc_auto = slot[].words[1] < 0.0
+    var auto = slot[].words[1] < 0.0
     var kc = 0
     if auto:
         var eps = slot[].words[2]
