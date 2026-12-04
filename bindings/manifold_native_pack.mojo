@@ -6,7 +6,8 @@
 # bindings/mani_kit.mojo).
 from std.python import Python, PythonObject
 from bindings.mani_tsne_native_unpack import tsne_operation
-from bindings.mani_umap_native_door import umap_operation, umap_graph_attribute, umap_transform_refused_without_x
+from bindings.mani_umap_native_door import umap_graph_attribute, umap_transform_refused_without_x
+from providers.python.member_manifold_boundary_door import umap_public_operation
 from bindings.mani_decomp_native_door import mani_decomp_operation, mani_decomp_vendor_used, mani_decomp_numeric_mode_used
 from providers.python.member_xdecomp_boundary_door import lle_public_fit, lle_public_transform, mds_public_fit
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_transforms
@@ -89,7 +90,7 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
                 raise error^
             var umap_result: PythonObject
             try:
-                umap_result = umap_operation(model, settings, operation, args, context)
+                umap_result = umap_public_operation(model, settings, operation, args, context)
             finally:
                 lifecycle_end(model, umap_method, depth)
             return manifold_finish(settings, umap_result, umap_method, umap_names, context)

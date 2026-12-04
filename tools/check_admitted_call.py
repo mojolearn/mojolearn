@@ -254,7 +254,7 @@ DEBT = {
     'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 5},  # -1: `_lle_fit` deleted (wave 4h)
     'bindings/mani_kit_door.mojo': {'native_loaded_module': 2},
     'bindings/mani_tsne_native_unpack.mojo': {'native_loaded_module': 2},
-    'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 7},
+    'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 4},  # -3: the fit / transform moved to the member door (wave 4i)
     'bindings/manifold_errors_native_unpack.mojo': {'cpython': 2, 'native_loaded_module': 2},
     'bindings/manifold_lifecycle_native_door.mojo': {'native_loaded_module': 3},
     'bindings/manifold_native_pack.mojo': {'native_loaded_module': 2},
@@ -522,7 +522,7 @@ DEBT = {
     'providers/python/member_gbdt_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_hierarchy_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_kernel_svm_boundary_door.mojo': {'native_loaded_module': 1},
-    'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 1},
+    'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 4},  # +3: UMAP's public door (wave 4i)
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},

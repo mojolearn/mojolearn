@@ -39,26 +39,54 @@ from bindings.admitted_input_unpack import admit_x, admitted_storage_native
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.member_owner_unpack import MemberOwner, member_host_only
-from bindings.mani_umap_native_door import _umap_check_mode
+from bindings.mani_umap_native_door import (
+    _umap_check_mode, _umap_mode, _umap_target, _umap_graph_record, _umap_concat_tuple, _umap_config_words,
+    _umap_state, _UMAP_SUPPLIED_NO_X,
+)
+from bindings.manifold_settings_native_door import ManifoldSettings, mani_field
+from bindings.mani_keys_unpack import mani_keys
+from bindings.admitted_family_door import admit_family_meta
+from bindings.pca_exact_unpack import pca_copied
+from bindings.family_common_pack import family_array
+from bindings.metrics_native_support_door import metric_warn
+from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_view_array_pack import member_view_array
+from bindings.umap_graph_input_unpack import umap_graph_input
+from bindings.umap_graph_pack import umap_graph_stores, umap_store_address, umap_graph_pack
+from bindings.operation_names_mani import (
+    MANI_OPN_FAMILY_MANI_UMAP_FIT, MANI_OPN_FAMILY_MANI_UMAP_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM,
+)
+from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from std.python._cpython import GILReleased
+from core.member_families import MEMBER_FAMILY_MANIFOLD
+from core.neighbors_entry_table import NeighborsEntryKey
+from umap.graph_out import umap_graph_capacity
+from umap.spectral_init_notice import umap_init_fallback_words
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_type
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_type, py_contains
 from bindings.umap_parameters_native_door import (
     umap_parameters_fields, umap_neighbors_code, umap_scalar, umap_integer, umap_is_string, UMAP_I64_MAX,
+    umap_neighbors_value_code,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.manifold_member import (
     MANIFOLD_KIND_UMAP, MF_BLOCK_ROWS, MF_BLOCK_EMBEDDING, MANIFOLD_INIT_SPECTRAL, MANIFOLD_INIT_RANDOM,
     MANIFOLD_INIT_PCA, MANIFOLD_INIT_ARRAY, MANIFOLD_INIT_COMPONENTS, MF_EXACT_WORD,
+    MANIFOLD_FIT_IVF, MANIFOLD_FIT_CURVE, MANIFOLD_Y_CODES, MANIFOLD_FIT_GRAPH, MANIFOLD_GRAPH_WORDS,
+    MANIFOLD_DST_ZEROED, MF_BLOCK_CURVE,
 )
 from std.memory import bitcast
 from bindings.mani_kit_run import MRun
 from bindings.mani_kit_door import mk_image
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_CAN_NOTICES,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_CAN_NOTICES, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_BLOCK_NOTICES,
 )
-from core.neighbors_entry_table_umap import umap_ops_entry, UMAP_OPERATION_COUNT
+from core.neighbors_entry_table_umap import (
+    umap_ops_entry, UMAP_OPERATION_COUNT, UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN,
+)
 from providers.python.estimator_binding_pyapi_door import estimator_binding_host, estimator_binding_routed
 from x_ann.mani_umap_run import umap_mode_code, umap_check_target_weight, umap_target_neighbors
 
@@ -109,6 +137,73 @@ def _target_words(fields: PythonObject, context: PythonObject, b: PythonObject) 
     return words^
 
 
+def _umap_init_code(init: PythonObject, mut route: DeviceRoute) raises -> Int:
+    """The init word (word 20) of the validated `init` (the name chain stood above the route; it has no effect of
+    its own and moved below it so that its last arm can mark the route). 'multi_component' (lane umap-optin-1,
+    2026-11-28: the spectral start by connected component) is the LAST arm: 'spectral' and 'random' make the
+    compares they made, 'pca' one more. Only that arm sets `route.flags`: the capability answer of this plan then
+    carries MEMBER_CAN_NOTICES (core/manifold_member.mojo), so only its callers ask for fit notices."""
+    if umap_is_string(init):
+        var name = String(py=init)
+        if name == "spectral":
+            return MANIFOLD_INIT_SPECTRAL
+        if name == "random":
+            return MANIFOLD_INIT_RANDOM
+        if name == "pca":
+            return MANIFOLD_INIT_PCA
+        route.flags = MEMBER_CAN_NOTICES
+        return MANIFOLD_INIT_COMPONENTS
+    return MANIFOLD_INIT_ARRAY
+
+
+def _umap_init_images(model: PythonObject, default_mode: PythonObject, context: PythonObject, b: PythonObject,
+    mut route: DeviceRoute, mut init_words: List[Float64]) raises -> PythonObject:
+    """'random' / 'pca' (codes 1 and 2): `_umap_initial`'s two images, the 'identical' x_decomp binding and the
+    default mode's, into `route.second` / `route.third` and init words 4 .. 9. Returns the two bindings (the
+    pins that keep the entries loaded)."""
+    var identical = estimator_binding_routed(model, PythonObject("identical"), "_mojolearn_x_decomp", context)
+    var helper = estimator_binding_routed(model, default_mode, "_mojolearn_x_decomp", context)
+    var run = MRun()
+    try:
+        var k = mk_image(run, "identical", identical, context)
+        var hk = mk_image(run, String(py=py_call(b.str, default_mode)), helper, context)
+        init_words[4] = Float64(run.images[k].capabilities())
+        init_words[5] = 1.0 if run.images[k].lle_ordered else 0.0
+        init_words[6] = Float64(run.images[k].key)
+        init_words[7] = Float64(run.images[hk].capabilities())
+        init_words[8] = 1.0 if run.images[hk].lle_ordered else 0.0
+        init_words[9] = Float64(run.images[hk].key)
+        route.second = run.images[k].entry
+        route.third = run.images[hk].entry
+        route.has_second = True
+        route.has_third = True
+    finally:
+        run.close()
+    return Python.tuple(identical, helper)
+
+
+def _umap_words(config: PythonObject, extras: PythonObject, target: List[Float64], mode: String,
+    init_words: List[Float64], b: PythonObject) raises -> List[Float64]:
+    """The thirty-three NEW words (core/manifold_member.mojo): kind, the door's validated config and extras, the
+    target's three, the mode word, the ten init words, and n_neighbors, n_epochs and the seed as exact int64
+    bits (they may exceed 2**53)."""
+    var words: List[Float64] = [Float64(MANIFOLD_KIND_UMAP)]
+    for i in range(11):  # small-loop(config: the door's eleven validated words)
+        words.append(Float64(py=py_call(b.float, config[i])))
+    for i in range(4):  # small-loop(extras: the door's four validated words)
+        words.append(Float64(py=py_call(b.float, extras[i])))
+    words.append(target[0])
+    words.append(target[1])
+    words.append(target[2])
+    words.append(Float64(umap_mode_code(mode)))
+    for i in range(10):  # small-loop(init: the ten start words)
+        words.append(init_words[i])
+    words.append(bitcast[DType.float64](Int64(Int(py=config[0]))))
+    words.append(bitcast[DType.float64](Int64(Int(py=config[2]))))
+    words.append(bitcast[DType.float64](Int64(Int(py=config[7]))))
+    return words^
+
+
 def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     b: PythonObject, mut owner: MemberOwner) raises -> Bool:
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
@@ -126,10 +221,6 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     # the neighbor search refusal, as umap_parameters_fields made it before lane perf-fix-12a moved it out
     _ = umap_neighbors_code(fields, Int(py=extras[0]))
     var init = py_get(fields, "init")
-    # n_neighbors, n_epochs and the seed may exceed 2**53: their exact bits travel in words 30 .. 32.
-    var neighbors = Int(py=config[0])
-    var epochs = Int(py=config[2])
-    var seed = Int(py=config[7])
     var settings = _mode_word(fields, context, b)
     var mode_object = settings[0]
     var mode = settings[1]
@@ -143,75 +234,23 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     route.mode = key.mode
     route.vendor = key.vendor
     route.entry = EntryRef(umap_ops_entry(key), entry_ref_word(key.mode, key.vendor, UMAP_OPERATION_COUNT))
-    # The init word (the name chain stood above the route; it has no effect of its own and moved below it so that
-    # its last arm can mark the route). 'multi_component' (lane umap-optin-1, 2026-11-28: the spectral start by
-    # connected component) is the LAST arm: 'spectral' and 'random' make the compares they made, 'pca' one more
-    # (once per admitted estimator, never per fit). Only that arm sets `route.flags`: the capability answer of this
-    # plan then carries MEMBER_CAN_NOTICES (core/manifold_member.mojo), so only its callers ask for fit notices.
-    var init_code = MANIFOLD_INIT_ARRAY
-    if umap_is_string(init):
-        var name = String(py=init)
-        if name == "spectral":
-            init_code = MANIFOLD_INIT_SPECTRAL
-        elif name == "random":
-            init_code = MANIFOLD_INIT_RANDOM
-        elif name == "pca":
-            init_code = MANIFOLD_INIT_PCA
-        else:
-            init_code = MANIFOLD_INIT_COMPONENTS
-            route.flags = MEMBER_CAN_NOTICES
     var init_words = List[Float64](length=10, fill=0.0)
-    init_words[0] = Float64(init_code)
+    init_words[0] = Float64(_umap_init_code(init, route))
     var start = PythonObject(None)
     var images = PythonObject(None)
-    if init_code == MANIFOLD_INIT_ARRAY:
+    if init_words[0] == Float64(MANIFOLD_INIT_ARRAY):
         # The door admits the array at its fit (`_umap_initial`); here once, pinned with the plan.
         start = admit_x(init, 2, "init", local, finite=False)   # finite: the fit's own test, in the door's words
         init_words[1] = Float64(Int(py=classical_address(start)))
         init_words[2] = Float64(Int(py=start.shape[0]))
         init_words[3] = Float64(Int(py=start.shape[1]))
-    elif init_code > MANIFOLD_INIT_SPECTRAL:
-        # 'random' / 'pca' (codes 1 and 2; the array, 3, took the arm above; 'multi_component' is -1 and, like
-        # 'spectral', needs no image: one compare, as the `!=` it replaces).
-        # `_umap_initial`'s two images: the 'identical' x_decomp binding and the default mode's.
-        var default_mode = py_item(py_item(context, "backend_fields"), "_DEFAULT_MODE")
-        var identical = estimator_binding_routed(model, PythonObject("identical"), "_mojolearn_x_decomp", local)
-        var helper = estimator_binding_routed(model, default_mode, "_mojolearn_x_decomp", local)
-        var run = MRun()
-        try:
-            var k = mk_image(run, "identical", identical, local)
-            var hk = mk_image(run, String(py=py_call(b.str, default_mode)), helper, local)
-            init_words[4] = Float64(run.images[k].capabilities())
-            init_words[5] = 1.0 if run.images[k].lle_ordered else 0.0
-            init_words[6] = Float64(run.images[k].key)
-            init_words[7] = Float64(run.images[hk].capabilities())
-            init_words[8] = 1.0 if run.images[hk].lle_ordered else 0.0
-            init_words[9] = Float64(run.images[hk].key)
-            route.second = run.images[k].entry
-            route.third = run.images[hk].entry
-            route.has_second = True
-            route.has_third = True
-        finally:
-            run.close()
-        images = Python.tuple(identical, helper)
+    elif init_words[0] > Float64(MANIFOLD_INIT_SPECTRAL):
+        images = _umap_init_images(model, py_item(py_item(context, "backend_fields"), "_DEFAULT_MODE"), local, b,
+            route, init_words)
     owner.plan.route = route
     owner.pins = Python.tuple(binding, start, images)
     var target = _target_words(fields, local, b)
-    var words: List[Float64] = [Float64(MANIFOLD_KIND_UMAP)]
-    for i in range(11):  # small-loop(config: the door's eleven validated words)
-        words.append(Float64(py=py_call(b.float, config[i])))
-    for i in range(4):  # small-loop(extras: the door's four validated words)
-        words.append(Float64(py=py_call(b.float, extras[i])))
-    words.append(target[0])
-    words.append(target[1])
-    words.append(target[2])
-    words.append(Float64(umap_mode_code(mode)))
-    for i in range(10):  # small-loop(init: the ten start words)
-        words.append(init_words[i])
-    words.append(bitcast[DType.float64](Int64(neighbors)))
-    words.append(bitcast[DType.float64](Int64(epochs)))
-    words.append(bitcast[DType.float64](Int64(seed)))
-    owner.plan.params = words^
+    owner.plan.params = _umap_words(config, extras, target, mode, init_words, b)
     _ = local
     return True
 
@@ -305,3 +344,439 @@ def manifold_member_state(model: PythonObject, fields: PythonObject, context: Py
     _ = training
     _ = embedding
     return call.state
+
+
+# ================================================================ THE PUBLIC DOOR: UMAP
+# (lane typed-core-L5, wave 4i, 2026-12-04: Python out of the core.) `UMAP.fit` / `fit_transform` / `transform` are
+# UNPACK -> member_call -> PACK over core/manifold_member.mojo (kind 0). The old door
+# (bindings/mani_umap_native_door.mojo `_umap_fit`, `_umap_fit_supplied`, `_umap_transform`, recoverable at the
+# parent of the switch commit) ran the same entries itself. Here: UNPACK in the old door's order (the binding,
+# the validated settings, the neighbor search, the supplied-graph branch, X and its copy provenance, the target
+# coded as before, the mode and its key, the init array admitted as before or the start's two images), ONE member
+# FIT (the member's checks, start, entry and words are the door's: `_fit_rows` / `_fit_graph`; the 'ivf' bit, the
+# curve, the codes and the graph by flag), PACK in the old order with `_transform_training` and
+# `_transform_embedding` VIEWS of the held state's blocks (the old door's two copies: the rows are copied once by
+# the rows export, the embedding once into `embedding_` by the fit's output, as before). THE VIEW HOLD keyed on
+# those two fields' addresses, under the entry's SHARED context (the entry hands each operation a fresh dict):
+# transform finds the held state (nothing re-admitted, no key re-read), else imports the two fields ONCE.
+# `graph_` stays the attribute's own door (`umap_graph_attribute`), which reads `_transform_training` as before.
+
+
+def _umap_hold(context: PythonObject) raises -> PythonObject:
+    """The shared context the held owner is kept and found under (one dictionary read per operation)."""
+    return py_item(context, mani_keys()[].k_family_mani_shared)
+
+
+def _umap_copied(source: PythonObject, x: ArrayMetadata, context: PythonObject, b: PythonObject) raises -> Bool:
+    """`input_copied_`, as the old door read it: the admission's own flag for a NumPy array or Array, the buffer's
+    provenance for a memoryview, array.array or bytearray, True otherwise."""
+    var nk = mani_keys()
+    var source_type = py_type(source)
+    if source_type is py_get(context, nk[].k_ndarray) or source_type is py_item(context, nk[].k_array_class):
+        return x.copied
+    if source_type is b.memoryview or source_type is py_item(context, nk[].k_array_type) or source_type is b.bytearray:
+        return pca_copied(source, context)
+    return True
+
+
+def _umap_public_plan(model: PythonObject, settings: ManifoldSettings, config: PythonObject, extras: PythonObject,
+    key: NeighborsEntryKey, mode: String, binding: PythonObject, target: List[Float64], fit: Bool,
+    context: PythonObject, b: PythonObject, mut init_pin: ArrayPin, mut init_meta: Optional[ArrayMetadata],
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan of this operation: the route of the key `_umap_check_mode` answered (the entry the old door
+    called), the member entry resolved once per binding (a refit reads the held plan's), the NEW words from the
+    validated settings. `fit`: the init word and, for an array, its admission as the old door's `_umap_initial`
+    (kept in `init_meta`, pinned by `init_pin`, both held by the caller through FIT), for 'random' / 'pca' the two
+    x_decomp images it ran the start on (in `pins`)."""
+    var route = DeviceRoute(DEVICE_CPU if key.vendor == 0 else DEVICE_GPU)
+    route.mode = key.mode
+    route.vendor = key.vendor
+    route.entry = EntryRef(umap_ops_entry(key), entry_ref_word(key.mode, key.vendor, UMAP_OPERATION_COUNT))
+    var init_words = List[Float64](length=10, fill=0.0)
+    var images = PythonObject(None)
+    if fit:
+        var nk = mani_keys()
+        var init = mani_field(settings.values, nk[].k_init, "init")
+        init_words[0] = Float64(_umap_init_code(init, route))
+        if init_words[0] == Float64(MANIFOLD_INIT_ARRAY):
+            var a = admit_family_meta(init, 2, "init", context, init_pin)
+            init_words[1] = Float64(a.source.addr)
+            init_words[2] = Float64(a.source.rows)
+            init_words[3] = Float64(a.source.cols)
+            init_meta = Optional(a^)
+        elif init_words[0] > Float64(MANIFOLD_INIT_SPECTRAL):
+            images = _umap_init_images(model, settings.default_mode, context, b, route, init_words)
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, binding, _umap_hold(context))
+    if (prior.published and prior.plan.family == MEMBER_FAMILY_MANIFOLD and prior.plan.route.mode == route.mode
+            and prior.plan.route.vendor == route.vendor):
+        plan.member = prior.plan.member
+    else:
+        plan.member = member_resolve_family(MEMBER_FAMILY_MANIFOLD, route)
+    plan.route = route
+    plan.family = MEMBER_FAMILY_MANIFOLD
+    plan.kind = MANIFOLD_KIND_UMAP
+    plan.params = _umap_words(config, extras, target, mode, init_words, b)
+    pins = Python.tuple(binding, images)
+    return plan^
+
+
+def _umap_target_words(target: PythonObject) raises -> List[Float64]:
+    """NEW words 16 .. 18 of a coded target (the old door's `_umap_target` tuple: kind 1 categorical, 2 l2): the
+    member's codes 0 / 1, target_n_neighbors as kept, the weight; none: the words of no target."""
+    if target is None:
+        var none: List[Float64] = [-1.0, 0.0, 0.5]
+        return none^
+    var words: List[Float64] = [0.0 if Int(py=target[0]) == 1 else 1.0, Float64(Int(py=target[3])),
+                                Float64(py=target[4])]
+    return words^
+
+
+def _umap_target_view(target: PythonObject, n: Int) raises -> MemberMatrix:
+    """`call.y` of a coded target: the codes (n x 1) or the admitted l2 rows (rows x dims)."""
+    if Int(py=target[0]) == 1:
+        return MemberMatrix(Int(py=target[6]), n, 1)
+    return MemberMatrix(Int(py=target[6]), Int(py=target[7]), Int(py=target[8]))
+
+
+def _umap_notice(plan: MemberPlan, mut call: MemberCall, context: PythonObject, b: PythonObject) raises:
+    """init='multi_component' only (the route says so): the fit's notice, raised as the old door raised it, a
+    UserWarning before the fit is published (a warnings-as-errors filter leaves the model unfitted)."""
+    if (plan.route.flags & MEMBER_CAN_NOTICES) == 0:
+        return
+    call.block = MEMBER_BLOCK_NOTICES
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    if call.dst.rows > 0:
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        metric_warn(umap_init_fallback_words(Int(w[1]), Int(w[2])), b.UserWarning, context)
+
+
+def _umap_curve(plan: MemberPlan, mut call: MemberCall) raises -> Tuple[Float64, Float64]:
+    call.block = MF_BLOCK_CURVE
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var ab = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    return (ab[0], ab[1])
+
+
+def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, context: PythonObject,
+    plan: MemberPlan, mut call: MemberCall, pins: PythonObject, n: Int, nc: Int) raises -> Tuple[PythonObject, PythonObject]:
+    """PACK AS VIEWS: the rows export copies the training rows ONCE into the state (the old door's copy of X), then
+    `_transform_training` and `_transform_embedding` are views of the state's two blocks, pinned by the held owner
+    (keyed on their addresses). Returns (training, embedding); the caller writes them in the old PACK order."""
+    var nk = mani_keys()
+    call.flags = 0
+    call.block = MF_BLOCK_ROWS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var rows = call.dst
+    call.block = MF_BLOCK_EMBEDDING
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var em = call.dst
+    var views: List[Int] = [rows.data, em.data]
+    var owner = member_held_view_keep(model, binding, _umap_hold(context), pins, plan, call.state, views^,
+        List[Float64]())
+    var output = py_item(context, nk[].k_output_context)
+    return (member_view_array(owner, rows.data, rows.rows, rows.cols, "<f4", output),
+            member_view_array(owner, em.data, n, nc, "<f4", output))
+
+
+def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`UMAP.fit(X, y, graph=None)` / fit_transform; returns the embedding (the caller returns the model for fit)."""
+    classical_connect_numpy(context)
+    var b = native_loaded_module("builtins")
+    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_umap", context, False)
+    var source = args[0]
+    var y = args[1]
+    var validated = umap_parameters_fields(settings.values, context)
+    var config = validated[0]
+    var extras = validated[1]
+    var nk = mani_keys()
+    # the neighbor search, read and validated once per fit under the interned key (as the old door)
+    var neighbors = umap_neighbors_value_code(py_get(settings.values, nk[].k_neighbors, nk[].k_exact),
+                                              Int(py=extras[0]), settings.values)
+    var supplied = args[2]
+    if supplied is not None:
+        return _umap_public_fit_graph(model, settings, source, y, supplied, config, extras, binding, context, b)
+    var x_pin = ArrayPin()
+    var x = admit_family_meta(source, 2, "X", context, x_pin)
+    var copied = _umap_copied(source, x, context, b)
+    var n = x.source.rows
+    var d = x.source.cols
+    var nc = Int(py=config[1])
+    var target = PythonObject(None)
+    if not (y is None):
+        target = _umap_target(settings, y, n, context)
+    var embedding = family_array(Python.tuple(n, nc), "<f4", context)
+    var mode = _umap_mode(settings, context)
+    var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with requested mode")
+    var graph_record = _umap_graph_record(config, extras, neighbors, target, n, mode, context)
+    var init_pin = ArrayPin()
+    var init_meta = Optional[ArrayMetadata]()
+    var pins = PythonObject(None)
+    var plan = _umap_public_plan(model, settings, config, extras, key, mode, binding, _umap_target_words(target),
+        True, context, b, init_pin, init_meta, pins)
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.source.addr, n, d)
+    var flags = MANIFOLD_FIT_CURVE
+    if neighbors != 0:
+        flags |= MANIFOLD_FIT_IVF
+    if not (target is None):
+        call.y = _umap_target_view(target, n)
+        if Int(py=target[0]) == 1:
+            flags |= MANIFOLD_Y_CODES
+    call.flags = flags
+    call.fit_output = MEMBER_OP_TRANSFORM
+    call.dst = MemberMatrix(Int(py=classical_address(embedding)), n, nc)
+    var py = Python()
+    var curve = (Float64(0.0), Float64(0.0))
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        call.fit_output = 0
+        _umap_notice(plan, call, context, b)
+        curve = _umap_curve(plan, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = target
+    _ = init_meta^
+    _ = init_pin^  # the pin held the start array through RUN
+    var kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc)
+    _ = x^
+    _ = x_pin^  # the pin held X through the FIT and the rows export (the state's own copy)
+    py_setitem(settings.fields, nk[].k_embedding_, embedding)
+    py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(d))
+    py_setitem(settings.fields, nk[].k_input_copied_, PythonObject(copied))
+    py_setitem(settings.fields, nk[].k__transform_training, kept[0])
+    py_setitem(settings.fields, nk[].k__transform_embedding, kept[1])
+    py_setitem(settings.fields, nk[].k__transform_config, _umap_concat_tuple(config, extras))
+    py_setitem(settings.fields, nk[].k__transform_mode, PythonObject(mode))
+    py_setitem(settings.fields, nk[].k__umap_graph_record, graph_record)
+    py_setitem(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
+    py_setitem(settings.fields, nk[].k_a_, PythonObject(curve[0]))
+    py_setitem(settings.fields, nk[].k_b_, PythonObject(curve[1]))
+    return embedding
+
+
+def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, source: PythonObject, y: PythonObject,
+    supplied: PythonObject, config: PythonObject, extras: PythonObject, binding: PythonObject,
+    context: PythonObject, b: PythonObject) raises -> PythonObject:
+    """`UMAP.fit(X, y, graph=G)` (lane sc-umap-graph-1): the old door's refusals and admissions in its order, ONE
+    member FIT (MANIFOLD_FIT_GRAPH: the same entry, words and checks), the fitted graph packed from the stores the
+    fit wrote; with X the held state as `_umap_public_fit`, without X no transform state and the marker."""
+    var nk = mani_keys()
+    var cfg = _umap_config_words(config, extras)
+    var precomputed = cfg.metric == UMAP_METRIC_PRECOMPUTED
+    var has_x = source is not None
+    if precomputed and has_x:
+        raise Error("ValueError: UMAP metric='precomputed' takes its distances from graph= and no X: "
+                    + "call fit(None, graph=D)")
+    if not precomputed and not (y is None):
+        raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y "
+                    + "(a supervised fit needs the k-NN distances: metric='precomputed')")
+    var g = umap_graph_input(supplied, context)
+    var n = g.n
+    var nc = Int(py=config[1])
+    var x_pin = ArrayPin()
+    var x_meta = Optional[ArrayMetadata]()
+    var x_view = MemberMatrix()
+    var d = n
+    var copied = False
+    if has_x:
+        var x = admit_family_meta(source, 2, "X", context, x_pin)
+        copied = _umap_copied(source, x, context, b)
+        x_view = MemberMatrix(x.source.addr, x.source.rows, x.source.cols)
+        d = x.source.cols
+        x_meta = Optional(x^)
+    var target = PythonObject(None)
+    if not (y is None):
+        target = _umap_target(settings, y, n, context)
+    var embedding = family_array(Python.tuple(n, nc), "<f4", context)
+    var mode = _umap_mode(settings, context)
+    var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with requested mode")
+    var target_kind = 0
+    var target_k = 0
+    if not (target is None):
+        target_kind = Int(py=target[0])
+        target_k = Int(py=target[3])
+    # The fitted graph comes out of this fit (the record `graph_` rebuilds from does not exist without X):
+    # a distance graph's fuzzy set bounded as a fit's, a supplied fuzzy graph its own size.
+    var cap = g.nnz if g.nnz > 0 else 1
+    if precomputed:
+        var tkp = target_k if target_k > 0 else cfg.n_neighbors
+        cap = umap_graph_capacity(n, cfg.n_neighbors, target_kind, tkp)
+    var g_stores = umap_graph_stores(n, cap)
+    var init_pin = ArrayPin()
+    var init_meta = Optional[ArrayMetadata]()
+    var pins = PythonObject(None)
+    var plan = _umap_public_plan(model, settings, config, extras, key, mode, binding, _umap_target_words(target),
+        True, context, b, init_pin, init_meta, pins)
+    var words: List[Int] = [UMAP_OP_FIT_KNN if precomputed else UMAP_OP_FIT_CONN, g.indptr.addr, g.indices.addr,
+        g.data.addr, g.nnz, n, umap_store_address(g_stores[0]), umap_store_address(g_stores[1]),
+        umap_store_address(g_stores[2]), 1 if has_x else 0]
+    var call = member_new(plan)
+    call.x = x_view
+    var flags = MANIFOLD_FIT_GRAPH
+    if not (target is None):
+        call.y = _umap_target_view(target, n)
+        if target_kind == 1:
+            flags |= MANIFOLD_Y_CODES
+    call.flags = flags
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = MANIFOLD_GRAPH_WORDS
+    call.fit_output = MEMBER_OP_TRANSFORM
+    call.dst = MemberMatrix(Int(py=classical_address(embedding)), n, nc)
+    var py = Python()
+    var curve = (Float64(0.0), Float64(0.0))
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        call.fit_output = 0
+        call.params = 0
+        call.param_count = 0
+        _umap_notice(plan, call, context, b)
+        curve = _umap_curve(plan, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = len(words)
+    _ = g^  # the admitted graph vectors stay pinned through RUN
+    _ = target
+    _ = init_meta^
+    _ = init_pin^
+    var graph = umap_graph_pack(g_stores, n, cap, b, context)
+    var kept = (PythonObject(None), PythonObject(None))
+    if has_x:
+        kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc)
+    py_setitem(settings.fields, nk[].k_embedding_, embedding)
+    py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(d))
+    py_setitem(settings.fields, nk[].k_input_copied_, PythonObject(copied))
+    if has_x:
+        py_setitem(settings.fields, nk[].k__transform_training, kept[0])
+        py_setitem(settings.fields, nk[].k__transform_embedding, kept[1])
+        py_setitem(settings.fields, nk[].k__transform_config, _umap_concat_tuple(config, extras))
+        py_setitem(settings.fields, nk[].k__transform_mode, PythonObject(mode))
+    else:
+        # no training rows: no state is kept, an earlier fit's transform state goes, and transform names the reason
+        member_free(plan, call)
+        _ = py_call(settings.fields.pop, nk[].k__transform_training, PythonObject(None))
+        _ = py_call(settings.fields.pop, nk[].k__transform_embedding, PythonObject(None))
+        _ = py_call(settings.fields.pop, nk[].k__transform_config, PythonObject(None))
+        _ = py_call(settings.fields.pop, nk[].k__transform_mode, PythonObject(None))
+        py_setitem(settings.fields, PythonObject(_UMAP_SUPPLIED_NO_X), PythonObject(True))
+    _ = x_meta^
+    _ = x_pin^  # the pin held X through the FIT and the rows export
+    py_setitem(settings.fields, nk[].k__umap_graph_record, PythonObject(None))
+    py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
+    py_setitem(settings.fields, nk[].k_a_, PythonObject(curve[0]))
+    py_setitem(settings.fields, nk[].k_b_, PythonObject(curve[1]))
+    return embedding
+
+
+def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`UMAP.transform(X)` by the held state, after the old door's refit refusal (made per call, as before)."""
+    classical_connect_numpy(context)
+    var bt = builtin_types()
+    var op = native_loaded_module("operator")
+    var nk = mani_keys()
+    if not py_contains(settings.values, nk[].k__transform_training):
+        # the refusal's own path (lane sc-umap-graph-1): a model fitted from a supplied graph alone has no rows
+        if py_contains(settings.values, PythonObject(_UMAP_SUPPLIED_NO_X)):
+            raise Error("ValueError: UMAP transform needs the training rows: this model was fitted from a graph "
+                        + "without X; fit(X, graph=...) keeps X for transform")
+        raise Error("UMAP transform requires a successful fit")
+    var validated = umap_parameters_fields(settings.values, context)
+    var config = validated[0]
+    var extras = validated[1]
+    var mode = _umap_mode(settings, context)
+    var fitted_config = mani_field(settings.values, nk[].k__transform_config, "_transform_config")
+    var fitted_mode = mani_field(settings.values, nk[].k__transform_mode, "_transform_mode")
+    if (Bool(py=py_call(bt[].t_bool, py_call(op.ne, _umap_concat_tuple(config, extras), fitted_config)))
+            or Bool(py=py_call(bt[].t_bool, py_call(op.ne, PythonObject(mode), fitted_mode)))):
+        raise Error("UMAP parameters or numeric mode changed after fit; refit before transform")
+    # The fitted route is selected only after the live-mode/refit refusal,
+    # so changing a fitted identical model to unavailable fast still says refit.
+    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", context, False)
+    var x_pin = ArrayPin()
+    var x = admit_family_meta(args[0], 2, "X", context, x_pin)
+    var training_field = mani_field(settings.values, nk[].k__transform_training, "_transform_training")
+    var fitted_field = mani_field(settings.values, nk[].k__transform_embedding, "_transform_embedding")
+    var views: List[Int] = [_umap_field_address(training_field), _umap_field_address(fitted_field)]
+    var hold = _umap_hold(context)
+    var held = member_held_view(model, binding, hold, views, List[Float64]())
+    if not held.published:
+        # THE VIEW HOLD's import fallback (unpickle, clone, a reassigned field): the two fields imported ONCE
+        # (the old door's admission words), the state kept under their addresses.
+        var training_pin = ArrayPin()
+        var fitted_pin = ArrayPin()
+        var training = _umap_state(training_field, "training", context, training_pin)
+        var fitted = _umap_state(fitted_field, "embedding", context, fitted_pin)
+        var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with fitted mode")
+        var init_pin = ArrayPin()
+        var init_meta = Optional[ArrayMetadata]()
+        var pins = PythonObject(None)
+        var b = native_loaded_module("builtins")
+        var plan = _umap_public_plan(model, settings, config, extras, key, mode, binding,
+            _umap_target_words(PythonObject(None)), False, context, b, init_pin, init_meta, pins)
+        var call = member_new(plan)
+        try:
+            call.block = MF_BLOCK_ROWS
+            call.x = MemberMatrix(training.source.addr, training.source.rows, training.source.cols)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+            call.block = MF_BLOCK_EMBEDDING
+            call.x = MemberMatrix(fitted.source.addr, fitted.source.rows, fitted.source.cols)
+            call.flags = MEMBER_IMPORT_DONE
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        except error:
+            member_free(plan, call)
+            raise error^
+        _ = training^
+        _ = fitted^
+        _ = training_pin^
+        _ = fitted_pin^
+        held.keeper = member_held_view_keep(model, binding, hold, pins, plan, call.state, views^,
+            List[Float64]())
+        held.state = call.state
+        held.plan = plan^
+        held.published = True
+    var nq = x.source.rows
+    var nc = Int(held.plan.params[2])
+    var output = family_array(Python.tuple(nq, nc), "<f4", context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.source.addr, nq, x.source.cols)
+    call.dst = MemberMatrix(Int(py=classical_address(output)), nq, nc)
+    call.flags = MANIFOLD_DST_ZEROED
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = x^
+    _ = x_pin^  # the pin held X through RUN
+    _ = held.keeper
+    return output
+
+
+def _umap_field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without one: a miss, never a refusal here."""
+    if value is None:
+        return -1
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def umap_public_operation(model: PythonObject, settings: ManifoldSettings, operation: Int, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """UMAP: fit / fit_transform args = (X, y, graph); transform args = (X,)."""
+    if operation == MANI_OPN_FAMILY_MANI_UMAP_FIT:
+        _ = _umap_public_fit(model, settings, args, context)
+        return model
+    if operation == MANI_OPN_FAMILY_MANI_UMAP_FIT_TRANSFORM:
+        return _umap_public_fit(model, settings, args, context)
+    if operation == MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM:
+        return _umap_public_transform(model, settings, args, context)
+    # Unreachable from the entry (an unknown name is refused there by name).
+    raise Error("RuntimeError: unknown UMAP operation code " + String(operation))
