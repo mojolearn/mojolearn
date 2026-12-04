@@ -48,6 +48,14 @@ struct MemberHeldOwner(Movable, Writable):
     # What keeps the member's images loaded (the admission's pins). Never the
     # estimator itself: a record must not retain its owner.
     var pins: PythonObject
+    # THE VIEW HOLD (bindings/member_held_door.mojo `member_held_view`; every
+    # Python version): the data address of every fitted block the estimator's
+    # public attributes must still be (at fit: the state's own EXPORT views,
+    # which ARE the public arrays; after an import: the fields' buffers the
+    # state was imported from), and the fitted scalar attributes as Float64
+    # words. A hit is one compare per entry. Empty for a generation hold.
+    var views: List[Int]
+    var words: List[Float64]
 
     def __init__(out self, var plan: MemberPlan, state: Int, generation: Int, plan_key: PythonObject,
         context: PythonObject, pins: PythonObject):
@@ -57,6 +65,23 @@ struct MemberHeldOwner(Movable, Writable):
         self.plan_key = plan_key
         self.context = context
         self.pins = pins
+        self.views = List[Int]()
+        self.words = List[Float64]()
+
+    def __init__(out self, var plan: MemberPlan, state: Int, plan_key: PythonObject, context: PythonObject,
+        pins: PythonObject, var views: List[Int], var words: List[Float64]):
+        """THE VIEW HOLD's owner: no generation word (0), the blocks and
+        scalars instead. The public fitted arrays of a fit are views of this
+        state's blocks and pin this object (their `_pin`), so the state lives
+        as long as the estimator's record or any of those arrays does."""
+        self.plan = plan^
+        self.state = state
+        self.generation = 0
+        self.plan_key = plan_key
+        self.context = context
+        self.pins = pins
+        self.views = views^
+        self.words = words^
 
     def __del__(deinit self):
         # The images are pinned until the fields below are released, so the

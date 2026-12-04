@@ -216,3 +216,85 @@ def member_held_release(mut held: MemberHeld):
     held.loose = False
     held.published = False
 
+
+
+# ------------------------------------------------------------ THE VIEW HOLD
+# (lane typed-core-L1, wave 3, 2026-12-04; the one fit-to-predict hold of a
+# public estimator whose door is adapter only; docs: the RESULT recipe
+# ~/mojolearn-evidence/briefs-20261204/pyout-L1-RESULT.md "Lifetime scheme").
+#
+# AT FIT: the adapter fits a NEW member state (MEMBER_OP_NEW + MEMBER_OP_FIT,
+# never a refit in place), reads the address of every fitted block it
+# publishes (MEMBER_OP_EXPORT: a view, no copy), makes the owner with
+# `member_held_view_keep` and builds each public fitted array as a view of
+# its block pinned by that owner (bindings/member_view_array_pack.mojo). No
+# copy at fit: the public arrays ARE the state's blocks, so an in-place write
+# to one reaches the next predict, as the old doors' per-call address reads
+# did.
+#
+# AT PREDICT: the adapter reads the data address of each fitted field (the
+# old doors read the same fields by address on every call) and the scalar
+# fitted attributes, and asks `member_held_view`: a HIT is one record read and
+# one compare per block and per word (no generation word, so no dictionary
+# watcher and no Python-version branch: the same on 3.10 through the newest).
+# A write of any other attribute (a predict that records something, a user's
+# own attribute) is no block and never misses. A MISS (no owner: unpickle,
+# load, clone; or a field that is no longer the held block: the user assigned
+# `model.coef_ = other`) imports the fields ONCE (the family's
+# `*_member_state`) and keeps that state with `member_held_view_keep`, keyed
+# by the fields' own addresses; nothing the user holds is re-pointed.
+#
+# The hold owns FITTED state only: nothing here calls `member_own`. A kind
+# whose state reads its fit buffers after FIT (`MEMBER_BORROWS_FIT`) puts
+# those Python owners into `pins`, which the owner keeps; no copy is made.
+
+
+def member_held_view_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    member: MemberPlan, state: Int, var views: List[Int], var words: List[Float64]) raises -> PythonObject:
+    """Give the fitted `state` to a new owner object kept in `model`'s
+    record (replacing, and so releasing, the previous one) and return that
+    owner: the `_pin` of every public view of the state's blocks. From the
+    call on, the owner frees the state (its `__del__`), kept or not; the
+    caller never frees it after this returns or raises past the allocation."""
+    if not member_held_type_ready():
+        raise Error("ImportError: mojolearn: the held member state type is not loaded "
+            + "(the runtime classical host image registers it)")
+    var record = PythonObject(alloc=MemberHeldOwner(member.copy(), state, plan_key, context, pins, views^, words^))
+    _ = records_put(RECORDS_PREPARED, model, MEMBER_HELD_SLOT, record)
+    return record
+
+
+def _held_word_same(held: Float64, current: Float64) -> Bool:
+    # The same word, a NaN equal to a NaN (a NaN fitted scalar never misses
+    # on every call).
+    return held == current or (held != held and current != current)
+
+
+def member_held_view(model: PythonObject, plan_key: PythonObject, context: PythonObject, views: List[Int],
+    words: List[Float64]) raises -> MemberHeld:
+    """The held state of `model` when every fitted block address in `views`
+    and every fitted scalar in `words` is still the one its owner holds, and
+    the owner was made for this `plan_key` (the estimator's route owner) and
+    `context`. `published` False: the caller imports once and keeps the
+    state (`member_held_view_keep`). Never frees anything; `held.loose` is
+    always False (the record or a view keeps the state)."""
+    var held = MemberHeld()
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+    if record is None:
+        return held^
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    if native[].plan_key is not plan_key or native[].context is not context:
+        return held^
+    if len(native[].views) != len(views) or len(native[].words) != len(words) or len(views) == 0:
+        return held^
+    for i in range(len(views)):  # small-loop(the family's fixed fitted blocks)
+        if native[].views[i] != views[i]:
+            return held^
+    for i in range(len(words)):  # small-loop(the family's fixed fitted scalars)
+        if not _held_word_same(native[].words[i], words[i]):
+            return held^
+    held.plan = native[].plan.copy()
+    held.state = native[].state
+    held.keeper = record
+    held.published = True
+    return held^
