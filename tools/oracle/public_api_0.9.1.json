@@ -1,0 +1,6270 @@
+{
+ "_comment": "Public names of the mojolearn package (__all__) and of its public submodules' __all__ (entries with a submodule field; names already top-level are listed once, at the top level), read from source with git show. Written by tools/snapshot_public_api.py; not evidence of numerical coverage.",
+ "source_repository": "https://github.com/mojolearn/mojolearn",
+ "release": "0.9.1",
+ "date": "2026-12-03",
+ "head_commit": "6c76eba0a1f1af58d689c6324870f976eef21e92",
+ "snapshot_commit": "6c76eba0a1f1af58d689c6324870f976eef21e92",
+ "init_sha256": "1fbe6086083a0887ae950ae3440c9ce0e1a160bfa1de3487c61f872b9941772e",
+ "api_exclude_sha256": "0b6d98c0a42b625d5fa71047774a2bbadcb2ee843d8ef71088dde28dabcd0b0b",
+ "names": [
+  {
+   "name": "parallel_classical",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_ensemble",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_forecasting",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_gaussian_process",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_graph",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_ivf",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_model_selection",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_neighbors",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_neighbors_reference",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "parallel_preprocessing",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending (par-* lanes recorded on one device per vendor)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DistributedIVFIndex",
+   "module": ".parallel_ivf",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: physical qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ParallelByteLanguageModelTrainer",
+   "module": ".parallel_training",
+   "submodule": null,
+   "documentation_excluded": "multi-GPU: no cross-vendor qualification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "model_selection",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cross_val_score",
+   "module": ".model_selection",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "preprocessing",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MinMaxScaler",
+   "module": ".preprocessing",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StandardScaler",
+   "module": ".preprocessing",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Array",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SGD",
+   "module": ".training",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Adam",
+   "module": ".training",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AdamW",
+   "module": ".training",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ARIMA",
+   "module": "._arima_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AgglomerativeClustering",
+   "module": "._hierarchy_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Cholesky",
+   "module": "._cholesky_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KernelRidge",
+   "module": ".kernel_methods",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Nystroem",
+   "module": ".kernel_methods",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RBFSampler",
+   "module": ".kernel_methods",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GaussianMixture",
+   "module": ".mixture",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HDBSCAN",
+   "module": ".hdbscan",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IVFIndex",
+   "module": "._ivf_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Embedding",
+   "module": ".embedding",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "embedding",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "kernel_methods",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mixture",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "hdbscan",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "resample",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ConstantKernel",
+   "module": "._gp_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DBSCAN",
+   "module": ".density",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GaussianProcessClassifier",
+   "module": "._gpc_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GaussianProcessRegressor",
+   "module": "._gp_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KernelDensity",
+   "module": ".density",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Matern",
+   "module": "._gp_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RBF",
+   "module": "._gp_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "WhiteKernel",
+   "module": "._gp_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TanimotoKernel",
+   "module": "._gp_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MinMaxKernel",
+   "module": "._gp_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ExtraTreesClassifier",
+   "module": ".extratrees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ExtraTreesRegressor",
+   "module": ".extratrees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ElasticNet",
+   "module": "._solver_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ExperimentalTwoLevelFeatureFreq",
+   "module": ".ensemble",
+   "submodule": null,
+   "documentation_excluded": "name marks it experimental (unfinished)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GradientBoosting",
+   "module": ".ensemble",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GradientBoostingClassifier",
+   "module": ".ensemble",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GradientBoostingRegressor",
+   "module": ".ensemble",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OrderedRMSE",
+   "module": ".ensemble",
+   "submodule": null,
+   "documentation_excluded": "needs installed-artifact qualification (unverified)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ExponentialSmoothing",
+   "module": "._tsa_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BpeTokenizer",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "lm_corpus",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GPT2Tokenizer",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": "deprecated alias of BpeTokenizer; its page renders blank",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IsolationForest",
+   "module": "._iforest_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KMeans",
+   "module": ".cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KNeighborsClassifier",
+   "module": ".neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KNeighborsRegressor",
+   "module": ".neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Lasso",
+   "module": "._solver_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LinearRegression",
+   "module": ".linear_model",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LinearSVC",
+   "module": ".svm",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LinearSVR",
+   "module": ".svm",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LogisticRegression",
+   "module": ".linear_model",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "QNRegressor",
+   "module": ".linear_model",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba1Block",
+   "module": "._mamba_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba1State",
+   "module": "._mamba_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba2Block",
+   "module": "._mamba_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba2State",
+   "module": "._mamba_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba3Block",
+   "module": "._mamba_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba3State",
+   "module": "._mamba_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SVC",
+   "module": "._svm_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SVR",
+   "module": "._svm_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "svm",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SpectralClustering",
+   "module": "._spectral_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SpectralEmbedding",
+   "module": "._spectral_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DiffusionMap",
+   "module": "._spectral_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TransformerBlock",
+   "module": "._transformer_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TransformerState",
+   "module": "._transformer_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NearestNeighbors",
+   "module": ".neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PCA",
+   "module": ".decomposition",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RadiusNeighbors",
+   "module": ".neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RadiusNeighborsClassifier",
+   "module": ".neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RadiusNeighborsRegressor",
+   "module": ".neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RandomForestClassifier",
+   "module": ".randomforest",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RandomForestRegressor",
+   "module": ".randomforest",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Ridge",
+   "module": ".linear_model",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TruncatedSVD",
+   "module": ".decomposition",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UMAP",
+   "module": ".umap",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SmallByteLanguageModelTrainer",
+   "module": "._byte_lm_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ByteLanguageModelConfig",
+   "module": "._byte_lm_config",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LanguageModelConfig",
+   "module": ".language_model",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LanguageModelTrainer",
+   "module": ".language_model",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LanguageModelInference",
+   "module": "._byte_lm_host",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HostForest",
+   "module": "._forest_host",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HostGBDT",
+   "module": "._gbdt_host",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "host_model",
+   "module": "._host_common",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "host_predict",
+   "module": "._host_common",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "host_predict_proba",
+   "module": "._host_common",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "kpss_test",
+   "module": "._tsa_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "linalg",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "lowbit",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "models",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "matmul",
+   "module": ".linalg",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mamba",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "manifold",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "metrics",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "neural_network",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "language_model",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ops",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "importers",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "import_model",
+   "module": ".importers",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ImportedTreeModel",
+   "module": "._trees_import",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "tokenizer",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "transformer",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "training",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "umap",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "clip_grad_norm_",
+   "module": ".training",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cross_entropy",
+   "module": ".training",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "select_d",
+   "module": "._tsa_impl",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "numeric_mode",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "set_numeric_mode",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "numeric_profile",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "set_numeric_profile",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "numeric_profiles",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "numeric_profile_measured",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "vendor",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gpu_arch",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gpu_arch_how",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "runtime_report",
+   "module": "core",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "check",
+   "module": "._verify_check",
+   "submodule": null,
+   "documentation_excluded": "added 2026-11-20, not yet run from an installed wheel on a GPU (also skips the estimator method `.check`, conf.py _skip_member by name)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "recipe",
+   "module": "._verify_recipe",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "digest",
+   "module": "._mode",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fft",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NonlinearMixedEffects",
+   "module": ".pharmacometrics",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "image",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "pharmacometrics",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "statespace",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "seqmc",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "signal",
+   "module": "._signal_api",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "astro",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mcrisk",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "optimize",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "portfolio",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "new family portfolio, not yet verified",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "survx",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mixedmodels",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "causal",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "conformal",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "bayes",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "pharmadev",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "chem",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "pde",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "medimg",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "neuralops",
+   "module": "submodule",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AalenJohansenFitter",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "FineGrayFitter",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CauseSpecificCoxFitter",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "WeibullAFTFitter",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ExponentialAFTFitter",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LogNormalAFTFitter",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LogLogisticAFTFitter",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RandomSurvivalForest",
+   "module": ".survx",
+   "submodule": null,
+   "documentation_excluded": "new estimator, not yet verified",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "vario_estimate",
+   "module": ".geostat",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "standard_bins",
+   "module": ".geostat",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "VariogramModel",
+   "module": ".geostat",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SimpleKriging",
+   "module": ".geostat",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OrdinaryKriging",
+   "module": ".geostat",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UniversalKriging",
+   "module": ".geostat",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OrdinaryKriging3D",
+   "module": ".geostat",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SGDClassifier",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SGDRegressor",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PoissonRegressor",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GammaRegressor",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TweedieRegressor",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HuberRegressor",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BayesianRidge",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ARDRegression",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Lars",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LassoLars",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "QuantileRegressor",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Perceptron",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PassiveAggressiveClassifier",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PassiveAggressiveRegressor",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SGDOneClassSVM",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RidgeClassifier",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RidgeCV",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LassoCV",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ElasticNetCV",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LogisticRegressionCV",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IsotonicRegression",
+   "module": "._expansion_linear",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MiniBatchKMeans",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BisectingKMeans",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MeanShift",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OPTICS",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AffinityPropagation",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BayesianGaussianMixture",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Harmony",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SelfOrganizingMap",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "FlowSOM",
+   "module": "._expansion_cluster",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LocalOutlierFactor",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NearestCentroid",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OneClassSVM",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KernelPCA",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PolynomialCountSketch",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AdditiveChi2Sampler",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SkewedChi2Sampler",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LabelPropagation",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LabelSpreading",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KNNImputer",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PageRank",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "connected_components",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Louvain",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Leiden",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SVGP",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "shared_neighbors_graph",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PAGA",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "tanimoto_similarity",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "minmax_similarity",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fingerprint_distances",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fingerprint_kneighbors",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": "its verifier lane was refused on the GPU and the CPU; not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fingerprint_radius_neighbors_graph",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spatial_neighbors",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PhenoGraph",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spatial_autocorr",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ripley",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "nhood_enrichment",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "co_occurrence",
+   "module": "._expansion_neighbors",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IncrementalPCA",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GaussianRandomProjection",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SparseRandomProjection",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "johnson_lindenstrauss_min_dim",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NMF",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "FastICA",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "FactorAnalysis",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "lu_factor",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "lu_solve",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "solve",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "lstsq",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "randomized_svd",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PLSRegression",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PLSCanonical",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CCA",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DictionaryLearning",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MiniBatchDictionaryLearning",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SparsePCA",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MiniBatchSparsePCA",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "sparse_encode",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SparseCoder",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LatentDirichletAllocation",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Isomap",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MDS",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ClassicalMDS",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LocallyLinearEmbedding",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MinCovDet",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "EllipticEnvelope",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AlternatingLeastSquares",
+   "module": "._expansion_decomp",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "f_classif",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "f_regression",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "r_regression",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "chi2",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rank_genes_groups",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mutual_info_classif",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rankdata",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mutual_info_regression",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RobustScaler",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MaxAbsScaler",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OrdinalEncoder",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OneHotEncoder",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TargetEncoder",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SimpleImputer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KBinsDiscretizer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GaussianNB",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MultinomialNB",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BernoulliNB",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LinearDiscriminantAnalysis",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "QuadraticDiscriminantAnalysis",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "QuantileTransformer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PowerTransformer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Normalizer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TotalCountNormalizer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Log1pTransformer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ClippedStandardScaler",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HighlyVariableGenes",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RegressOut",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Scrublet",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ArcsinhTransformer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "woe_binning",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "woe_transform",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "select_features_by_iv",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "scorecard_points",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "scorecard_score",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "population_stability_index",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "characteristic_stability_index",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ks_2samp",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "scorecard_ks",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "logistic_inference",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PolynomialFeatures",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SplineTransformer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Binarizer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LabelEncoder",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LabelBinarizer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MultiLabelBinarizer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IterativeImputer",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "VarianceThreshold",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SelectKBest",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RFE",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ComplementNB",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CategoricalNB",
+   "module": "._expansion_prep",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LSTMRegressor",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LSTMClassifier",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GRURegressor",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GRUClassifier",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RMSprop",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Adagrad",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AutoARIMA",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "STL",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "VAR",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MLPClassifier",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MLPRegressor",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RNNRegressor",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RNNClassifier",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Lion",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Adafactor",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LAMB",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Adamax",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NAdam",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StepLR",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ExponentialLR",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OneCycleLR",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LayerNorm",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "layer_norm_forward",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "layer_norm_backward",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Theta",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OptimizedTheta",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DynamicTheta",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DynamicOptimizedTheta",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AutoTheta",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CrostonClassic",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CrostonOptimized",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CrostonSBA",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ETS",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DampedETS",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GARCH",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ProphetForecaster",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MoEBlock",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Sequential",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UNet",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LanguageModel",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": "built, not yet compiled; its verify lane sequence-language-model has no recorded column",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Conv3d",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ConvTranspose2d",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ConvTranspose3d",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Upsample",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCVI",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AFNO2D",
+   "module": "._expansion_sequence",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DecisionTreeClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DecisionTreeRegressor",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BaggingClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BaggingRegressor",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AdaBoostClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AdaBoostRegressor",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DARTRegressor",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DARTClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RandomTreesEmbedding",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "VotingClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "VotingRegressor",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StackingClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StackingRegressor",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MultiOutputClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MultiOutputRegressor",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OneVsRestClassifier",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CalibratedClassifierCV",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TreeExplainer",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KernelExplainer",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PermutationExplainer",
+   "module": "._expansion_trees",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Conv2d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Conv1d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MaxPool2d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AvgPool2d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MaxPool1d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AvgPool1d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CNNClassifier",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BatchNorm2d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BatchNorm1d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Dropout2d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AdaptiveAvgPool2d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "AdaptiveMaxPool2d",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BasicBlock",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GCNConv",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SAGEConv",
+   "module": "._expansion_cnn",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IVFPQIndex",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TSNE",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CagraIndex",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IVFSQIndex",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IVFRaBitQIndex",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "refine",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "knn_graph",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "neighbors_graph",
+   "module": "._expansion_ann",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KaplanMeierFitter",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "logrank_test",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "multivariate_logrank_test",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CoxPHFitter",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "concordance_index",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "concordance_index_censored",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "concordance_index_ipcw",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cumulative_dynamic_auc",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "brier_score",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "integrated_brier_score",
+   "module": "._expansion_survival",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mannwhitneyu",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ranksums",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "wilcoxon",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ttest_ind",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ttest_rel",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ttest_1samp",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "false_discovery_control",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "multipletests",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PermutationMethod",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MonteCarloMethod",
+   "module": "._expansion_stats",
+   "submodule": null,
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RandomStream",
+   "module": "._expansion_randstreams",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Sobol",
+   "module": "._expansion_randstreams",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Halton",
+   "module": "._expansion_randstreams",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CategoricalHMM",
+   "module": "._expansion_seqmc",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GaussianHMM",
+   "module": "._expansion_seqmc",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ParticleFilter",
+   "module": "._expansion_seqmc",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LinearGauss",
+   "module": "._expansion_seqmc",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MVLinearGauss",
+   "module": "._expansion_seqmc",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StochVol",
+   "module": "._expansion_seqmc",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BearingsOnly",
+   "module": "._expansion_seqmc",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LogisticRegressionPropensityModel",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compute_propensity_score",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "trim_propensity",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "overlap_diagnostics",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OverlapResult",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "IPWEstimator",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DRLearner",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NearestNeighborMatch",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SLearner",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TLearner",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "XLearner",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "uplift_curve",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "qini_curve",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "perfect_uplift_curve",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "perfect_qini_curve",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "uplift_auc_score",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "qini_auc_score",
+   "module": "._expansion_causal",
+   "submodule": null,
+   "documentation_excluded": "not yet in a release verification",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "quaternion_multiply",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "quaternion_rotate",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "quaternion_slerp",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "quaternion_to_matrix",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "matrix_to_quaternion",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "quaternion_to_euler",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "euler_to_quaternion",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "geodetic2ecef",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ecef2geodetic",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ecef2enu",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ecef2ned",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "geodetic2enu",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "geodetic2ned",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "enu2ecef",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ned2ecef",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "enu2geodetic",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ned2geodetic",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "eci_to_ecef",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ecef_to_eci",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "earth_rotation_angle",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "haversine_distance",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "vincenty_inverse",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "vincenty_direct",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "kepler_to_state",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "state_to_kepler",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "kepler_propagate",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "propagate_orbits",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ballistic_trajectory",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GM_EARTH",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "J2_EARTH",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "R_EARTH",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OMEGA_EARTH",
+   "module": ".astro",
+   "submodule": "astro",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MultivariateNormalModel",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LinearRegressionModel",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LogisticRegressionModel",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HierarchicalNormalModel",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UserModel",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RandomWalkMetropolis",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HMC",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NUTS",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MCMC",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rhat",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ess",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mcse",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "summary",
+   "module": ".bayes",
+   "submodule": "bayes",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "DESCRIPTOR_NAMES",
+   "module": ".chem",
+   "submodule": "chem",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "read_smiles",
+   "module": ".chem",
+   "submodule": "chem",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "morgan_fingerprint",
+   "module": ".chem",
+   "submodule": "chem",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "path_fingerprint",
+   "module": ".chem",
+   "submodule": "chem",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "molecular_descriptors",
+   "module": ".chem",
+   "submodule": "chem",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "butina_clustering",
+   "module": ".chem",
+   "submodule": "chem",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "maxmin_pick",
+   "module": ".chem",
+   "submodule": "chem",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "split_conformal_interval",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "split_conformal_set",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "regression_coverage_score",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "regression_mean_width_score",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "classification_coverage_score",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "classification_mean_width_score",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "conformal_folds",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cross_conformal_interval",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "conformalized_quantile_interval",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "adaptive_conformal_interval",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SplitConformalRegressor",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SplitConformalClassifier",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CrossConformalRegressor",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ConformalizedQuantileRegressor",
+   "module": ".conformal",
+   "submodule": "conformal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ordered_fold",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fold_pair",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "state_hash",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Coordinator",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": "native callback-free coordinator; current qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Worker",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": "native callback-free worker and checkpoint policy; current qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CrossVendorMismatch",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PROTOCOL",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BatchFeed",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": "native data admission; current qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LearningRateTable",
+   "module": ".cross_vendor",
+   "submodule": "cross_vendor",
+   "documentation_excluded": "native schedule admission; current qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "catboost_auto_learning_rate",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": "host scalar helper behind GradientBoosting's automatic learning rate; no verifier lane calls it directly",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LOSSES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MULTI_OUTPUT_LOSSES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MULTI_REGRESSION_LOSSES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BORDER_TYPES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BOOTSTRAP_TYPES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BOOSTING_TYPES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LEAF_ESTIMATION_GRADIENT",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LEAF_ESTIMATION_NEWTON",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LEAF_ESTIMATION_EXACT",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LEAF_ESTIMATION_SIMPLE",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTION_SOLAR_L2",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTION_COSINE",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTION_NEWTON_L2",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTION_NEWTON_COSINE",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTION_LOO_L2",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTION_SAT_L2",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTION_L2",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SCORE_FUNCTIONS",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GROW_POLICIES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NAN_MODES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OD_TYPES",
+   "module": ".ensemble",
+   "submodule": "ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "NotFittedError",
+   "module": ".exceptions",
+   "submodule": "exceptions",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ifft",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rfft",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "irfft",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "hfft",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ihfft",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fft2",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ifft2",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rfft2",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "irfft2",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fftn",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ifftn",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rfftn",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "irfftn",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fftfreq",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rfftfreq",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fftshift",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ifftshift",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RealSHT",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "InverseRealSHT",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RealVectorSHT",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "InverseRealVectorSHT",
+   "module": ".fft",
+   "submodule": "fft",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "approximate_predict",
+   "module": ".hdbscan",
+   "submodule": "hdbscan",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "membership_vector",
+   "module": ".hdbscan",
+   "submodule": "hdbscan",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "all_points_membership_vectors",
+   "module": ".hdbscan",
+   "submodule": "hdbscan",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "resize",
+   "module": ".image",
+   "submodule": "image",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rescale",
+   "module": ".image",
+   "submodule": "image",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "zoom",
+   "module": ".image",
+   "submodule": "image",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "map_coordinates",
+   "module": ".image",
+   "submodule": "image",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spline_filter",
+   "module": ".image",
+   "submodule": "image",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spline_filter1d",
+   "module": ".image",
+   "submodule": "image",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "resample_to_spacing",
+   "module": ".image",
+   "submodule": "image",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UnsupportedModel",
+   "module": ".importers",
+   "submodule": "importers",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "supported_ops",
+   "module": ".importers",
+   "submodule": "importers",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "profile",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "require_identical",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "qr",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "eigh",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "svdvals",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "svd",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PROFILE",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PROFILE_FAMILY",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PROFILE_VERSION",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "matmul_bf16",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "matmul_int8",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "to_bf16",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "from_bf16",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "quantize_int8",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "dequantize_int8",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PROFILE_BF16",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PROFILE_INT8",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "matmul_int15",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "quantize_int15",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "dequantize_int15",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PROFILE_INT15",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "INT15_MAX_K",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "expm",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "expm_multiply",
+   "module": ".linalg",
+   "submodule": "linalg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "matmul_fused",
+   "module": ".linalg_fast",
+   "submodule": "linalg_fast",
+   "documentation_excluded": "Apple fast opt-in arm (MOJOLEARN_AFN_GEMM_EPILOGUE), never run",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "has_fused",
+   "module": ".linalg_fast",
+   "submodule": "linalg_fast",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "EPILOGUES",
+   "module": ".linalg_fast",
+   "submodule": "linalg_fast",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "has_bf16",
+   "module": ".linalg_fast",
+   "submodule": "linalg_fast",
+   "documentation_excluded": "experimental Apple BF16 candidate; installed-release qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "to_bf16",
+   "module": ".linalg_fast",
+   "submodule": "linalg_fast",
+   "documentation_excluded": "experimental Apple BF16 candidate; installed-release qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "from_bf16",
+   "module": ".linalg_fast",
+   "submodule": "linalg_fast",
+   "documentation_excluded": "experimental Apple BF16 candidate; installed-release qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "matmul_bf16",
+   "module": ".linalg_fast",
+   "submodule": "linalg_fast",
+   "documentation_excluded": "experimental Apple BF16 candidate; installed-release qualification pending",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "prepare",
+   "module": ".lm_corpus",
+   "submodule": "lm_corpus",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TokenizedCorpus",
+   "module": ".lm_corpus",
+   "submodule": "lm_corpus",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TokenBatches",
+   "module": ".lm_corpus",
+   "submodule": "lm_corpus",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "require_vocabulary",
+   "module": ".lm_corpus",
+   "submodule": "lm_corpus",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "tokenizer_for",
+   "module": ".lm_corpus",
+   "submodule": "lm_corpus",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "FORMATS",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BF16Weight",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Int8Weight",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "pack",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "unpack",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "materialize",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "format_of",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "is_packed",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "pack_one",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "materialize_one",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "widen_bf16",
+   "module": ".lowbit",
+   "submodule": "lowbit",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba1DecodeSession",
+   "module": ".mamba",
+   "submodule": "mamba",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba2DecodeSession",
+   "module": ".mamba",
+   "submodule": "mamba",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Mamba3DecodeSession",
+   "module": ".mamba",
+   "submodule": "mamba",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "diffusion_pseudotime",
+   "module": ".manifold",
+   "submodule": "manifold",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_embedding",
+   "module": ".manifold",
+   "submodule": "manifold",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "black_scholes",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "black_scholes_merton",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "delta",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gamma",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "vega",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "theta",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rho",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "implied_volatility",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "simulate_gbm",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "simulate_ou",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "simulate_heston",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mc_european",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mc_asian",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mc_barrier",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mc_american",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "var_es",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "value_at_risk",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "expected_shortfall",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "monte_carlo_var",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "stress_test",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GaussianCopula",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StudentTCopula",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ClaytonCopula",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GumbelCopula",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "FrankCopula",
+   "module": ".mcrisk",
+   "submodule": "mcrisk",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compute_dice",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compute_iou",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "get_confusion_matrix",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compute_confusion_matrix_metric",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compute_volume_similarity",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compute_hausdorff_distance",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compute_average_surface_distance",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "label",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "region_sizes",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "get_largest_connected_component_mask",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "binary_fill_holes",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "binary_erosion",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "binary_dilation",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "binary_opening",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "binary_closing",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "register_rigid",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "register_affine",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "demons_registration",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "affine_transform",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "warp",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "compose_displacement_fields",
+   "module": ".medimg",
+   "submodule": "medimg",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GEE",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GEEResults",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MixedLM",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MixedLMResults",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MixedGLM",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MixedGLMResults",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "families",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cov_struct",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Gaussian",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Binomial",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Poisson",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Independence",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Exchangeable",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Autoregressive",
+   "module": ".mixedmodels",
+   "submodule": "mixedmodels",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "split_descriptor",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "default_folds",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KFold",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StratifiedKFold",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GroupKFold",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StratifiedGroupKFold",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TimeSeriesSplit",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ShuffleSplit",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "StratifiedShuffleSplit",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GroupShuffleSplit",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LeaveOneOut",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LeavePOut",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LeaveOneGroupOut",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "LeavePGroupsOut",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RepeatedKFold",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RepeatedStratifiedKFold",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PredefinedSplit",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "train_test_split",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "check_cv",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cross_validate",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cross_val_predict",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ParameterGrid",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ParameterSampler",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GridSearchCV",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "RandomizedSearchCV",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "validation_curve",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "learning_curve",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "permutation_test_score",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "get_scorer",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "make_scorer",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "get_scorer_names",
+   "module": ".model_selection",
+   "submodule": "model_selection",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ParallelCausalLM",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CausalLM",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "CausalLMState",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GenerationStream",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Checkpoint",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "FAMILIES",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "HFConfig",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ModelPlan",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PATTERNS",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "SafetensorsFile",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Tokenizer",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UnsupportedModel",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "catalog",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "plan_for",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "verify_catalog_entry",
+   "module": ".models",
+   "submodule": "models",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gcn_conv",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gcn_conv_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "sage_conv",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "sage_conv_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gat_conv",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gat_conv_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gin_conv",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gin_conv_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mpnn",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mpnn_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_conv1d",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_conv1d_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_conv2d",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_conv2d_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "deeponet",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "deeponet_backward",
+   "module": ".neuralops",
+   "submodule": "neuralops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Session",
+   "module": ".ops",
+   "submodule": "ops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Program",
+   "module": ".ops",
+   "submodule": "ops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BatchSource",
+   "module": ".ops",
+   "submodule": "ops",
+   "documentation_excluded": "its native check is not run by the test suite (no native-check header)",
+   "public_at_snapshot": true
+  },
+  {
+   "name": "gradcheck",
+   "module": ".ops",
+   "submodule": "ops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "GradcheckError",
+   "module": ".ops",
+   "submodule": "ops",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "solve_qp",
+   "module": ".optimize",
+   "submodule": "optimize",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "linprog",
+   "module": ".optimize",
+   "submodule": "optimize",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "minimize",
+   "module": ".optimize",
+   "submodule": "optimize",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "OptimizeResult",
+   "module": ".optimize",
+   "submodule": "optimize",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "QPResult",
+   "module": ".optimize",
+   "submodule": "optimize",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "QPInfo",
+   "module": ".optimize",
+   "submodule": "optimize",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UserObjective",
+   "module": ".optimize",
+   "submodule": "optimize",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_logistic",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_exponential_smoothing",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_gram_estimator",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_arima",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_kmeans",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_coordinate_descent",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_svm",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "predict_svm",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_gaussian_process",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "predict_gaussian_process",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_dbscan",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_gaussian_mixture",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "predict_gaussian_mixture",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "bootstrap",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "permutation_test",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "monte_carlo_integrate",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_hdbscan",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_cholesky",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "solve_cholesky",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_kernel_method",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "apply_kernel_method",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "transform_rbf_sampler",
+   "module": ".parallel_classical",
+   "submodule": "parallel_classical",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_boosting",
+   "module": ".parallel_ensemble",
+   "submodule": "parallel_ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_forest",
+   "module": ".parallel_ensemble",
+   "submodule": "parallel_ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_isolation_forest",
+   "module": ".parallel_ensemble",
+   "submodule": "parallel_ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "score_isolation_forest",
+   "module": ".parallel_ensemble",
+   "submodule": "parallel_ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_ordered_rmse",
+   "module": ".parallel_ensemble",
+   "submodule": "parallel_ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_feature_freq",
+   "module": ".parallel_ensemble",
+   "submodule": "parallel_ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ParallelForestPredictor",
+   "module": ".parallel_ensemble",
+   "submodule": "parallel_ensemble",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "predict_arima",
+   "module": ".parallel_forecasting",
+   "submodule": "parallel_forecasting",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "forecast_arima",
+   "module": ".parallel_forecasting",
+   "submodule": "parallel_forecasting",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "predict_exponential_smoothing",
+   "module": ".parallel_forecasting",
+   "submodule": "parallel_forecasting",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "forecast_exponential_smoothing",
+   "module": ".parallel_forecasting",
+   "submodule": "parallel_forecasting",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_gaussian_process_classifier",
+   "module": ".parallel_gaussian_process",
+   "submodule": "parallel_gaussian_process",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "predict_gaussian_process_classifier",
+   "module": ".parallel_gaussian_process",
+   "submodule": "parallel_gaussian_process",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_graph",
+   "module": ".parallel_graph",
+   "submodule": "parallel_graph",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "transform_umap",
+   "module": ".parallel_graph",
+   "submodule": "parallel_graph",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ParallelQueries",
+   "module": ".parallel_neighbors",
+   "submodule": "parallel_neighbors",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ReferenceShardedNeighbors",
+   "module": ".parallel_neighbors_reference",
+   "submodule": "parallel_neighbors_reference",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "fit_scaler",
+   "module": ".parallel_preprocessing",
+   "submodule": "parallel_preprocessing",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "transform_scaler",
+   "module": ".parallel_preprocessing",
+   "submodule": "parallel_preprocessing",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "heat",
+   "module": ".pde",
+   "submodule": "pde",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "advection",
+   "module": ".pde",
+   "submodule": "pde",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "wave",
+   "module": ".pde",
+   "submodule": "pde",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "shallow_water",
+   "module": ".pde",
+   "submodule": "pde",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_poisson",
+   "module": ".pde",
+   "submodule": "pde",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_heat",
+   "module": ".pde",
+   "submodule": "pde",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectral_burgers",
+   "module": ".pde",
+   "submodule": "pde",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "simulate",
+   "module": ".pharmacometrics",
+   "submodule": "pharmacometrics",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "vpc",
+   "module": ".pharmacometrics",
+   "submodule": "pharmacometrics",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "npde",
+   "module": ".pharmacometrics",
+   "submodule": "pharmacometrics",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "expm",
+   "module": ".pharmacometrics",
+   "submodule": "pharmacometrics",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "expm_multiply",
+   "module": ".pharmacometrics",
+   "submodule": "pharmacometrics",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "read_nmtran",
+   "module": ".pharmacometrics",
+   "submodule": "pharmacometrics",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "nca",
+   "module": ".pharmadev",
+   "submodule": "pharmadev",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "bioequivalence",
+   "module": ".pharmadev",
+   "submodule": "pharmadev",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "drm",
+   "module": ".pharmadev",
+   "submodule": "pharmadev",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "pbpk_simulate",
+   "module": ".pharmadev",
+   "submodule": "pharmadev",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "min_variance",
+   "module": ".portfolio",
+   "submodule": "portfolio",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mean_variance",
+   "module": ".portfolio",
+   "submodule": "portfolio",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "max_sharpe",
+   "module": ".portfolio",
+   "submodule": "portfolio",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "risk_parity",
+   "module": ".portfolio",
+   "submodule": "portfolio",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PortfolioResult",
+   "module": ".portfolio",
+   "submodule": "portfolio",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "bootstrap",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "permutation_test",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "monte_carlo_integrate",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "resample_indices",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BootstrapResult",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "PermutationTestResult",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "MonteCarloResult",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "STATISTICS",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "METHODS",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ALTERNATIVES",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "INTEGRANDS",
+   "module": ".resample",
+   "submodule": "resample",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ConvergenceMonitor",
+   "module": ".seqmc",
+   "submodule": "seqmc",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UserStateSpace",
+   "module": ".seqmc",
+   "submodule": "seqmc",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "lfilter",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "sosfilt",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "filtfilt",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "sosfiltfilt",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "upfirdn",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "resample_poly",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "get_window",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "firwin",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "butter",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cheby1",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cheby2",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "lfilter_zi",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "sosfilt_zi",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "welch",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "periodogram",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "stft",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "istft",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "spectrogram",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "csd",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "dwt",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "idwt",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "wavedec",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "waverec",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "WaveletPacket",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cwt",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "cusum",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Pelt",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "online_changepoint_detection",
+   "module": ".signal",
+   "submodule": "signal",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "KalmanFilter",
+   "module": ".statespace",
+   "submodule": "statespace",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ExtendedKalmanFilter",
+   "module": ".statespace",
+   "submodule": "statespace",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UnscentedKalmanFilter",
+   "module": ".statespace",
+   "submodule": "statespace",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UnobservedComponents",
+   "module": ".statespace",
+   "submodule": "statespace",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "UnobservedComponentsResults",
+   "module": ".statespace",
+   "submodule": "statespace",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "BpeVocabularyTrainer",
+   "module": ".tokenizer",
+   "submodule": "tokenizer",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TrainedBpeVocabulary",
+   "module": ".tokenizer",
+   "submodule": "tokenizer",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "numeric_mode_used",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "vendor_used",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "ConstantLR",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "WarmupLinearLR",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "WarmupCosineLR",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "Generator",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "accumulate_grads",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "accumulation_is_aligned",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "embedding_forward",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "embedding_backward",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rms_norm_forward",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "rms_norm_backward",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "linear_forward",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "linear_backward",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "chunked_lm_head_loss",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "mlp_inference_sessions",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "residual_dropout",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "residual_dropout_backward",
+   "module": ".training",
+   "submodule": "training",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  },
+  {
+   "name": "TransformerDecodeSession",
+   "module": ".transformer",
+   "submodule": "transformer",
+   "documentation_excluded": null,
+   "public_at_snapshot": true
+  }
+ ]
+}

@@ -275,6 +275,11 @@ def earth_rotation_angle(jd_day: Float32, jd_frac: Float32) -> Float32:
     """ERA in [0, 2 pi) from the UT1 Julian day (an integer or half-integer word) and the fraction of a day."""
     var d = as_s(jd_day, JD2000)  # exact: two nearby whole or half-whole float32 words
     var u = as_fma(ERA_RATE, d, ERA0)
+    # 1.00273781191135448 d = d + ERA_RATE d: the d whole turns drop out, but a half-whole d (jd_day at midnight,
+    # 2460000.5, the documented form) leaves half a turn, which the angle omitted before lane oracle-framework
+    # (2026-12-04; checks/oracle_fixtures/astro/earth_rotation_angle.oracle found it: pi off at every midnight day).
+    # d - floor(d) is 0 or 0.5 exactly (Sterbenz), and the sum is exact below 2^23.
+    u = as_a(u, as_s(d, as_floor(d)))
     u = as_s(u, as_floor(u))
     var v = as_fma(ERA_RATE, jd_frac, jd_frac)
     var w = as_a(u, v)
