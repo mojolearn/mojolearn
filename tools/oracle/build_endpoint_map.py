@@ -328,6 +328,43 @@ def census_entries():
     return out
 
 
+#: The follow-up lanes' split as the framework lane made it (2026-12-04), pinned so that a family's group stays put
+#: while the oracle-G1 .. G7 lanes turn its rows to done (lane oracle-G2). A family not listed here (none today) is
+#: packed by `balance`.
+PINNED_GROUPS = {
+    "astrodynamics and geodesy": "G6",
+    "boosting": "G6",
+    "chemistry": "G4",
+    "clustering": "G4",
+    "conformal prediction and Bayesian inference": "G1",
+    "convolutional and graph networks": "G6",
+    "custom models and runtime configuration": "G2",
+    "decomposition and manifold": "G3",
+    "geostatistics and random streams": "G2",
+    "kernel methods and Gaussian processes": "G5",
+    "language models and tokenization": "G4",
+    "linear algebra and transforms": "G3",
+    "linear models": "G6",
+    "medical imaging": "G1",
+    "metrics, model selection and data utilities": "G7",
+    "mixed models and causal inference": "G4",
+    "multi-GPU and mixed-vendor execution": "G1",
+    "neighbors, density and search": "G7",
+    "neural blocks and optimizers": "G2",
+    "optimization and PDE solvers": "G7",
+    "pharmacometrics": "G1",
+    "preprocessing and probabilistic models": "G5",
+    "quantitative finance": "G7",
+    "saved models, import and verification": "G3",
+    "signal processing": "G4",
+    "single-cell and spatial omics": "G3",
+    "state space and sequential Monte Carlo": "G5",
+    "statistics and survival": "G5",
+    "time series": "G6",
+    "trees and ensembles": "G2",
+}
+
+
 def balance(counts, n):
     """Families packed into n groups by owed names, largest first onto the lightest group (LPT)."""
     groups = [[0, []] for _ in range(n)]
@@ -414,7 +451,10 @@ def build(n_groups, jobs):
     for r in rows:
         if r["oracle"] != "done":
             owed[r["family"]] = owed.get(r["family"], 0) + 1
-    assign, order = balance(owed, n_groups)
+    assign, order = balance({f: c for f, c in owed.items() if f not in PINNED_GROUPS}, n_groups)
+    assign.update({f: g for f, g in PINNED_GROUPS.items() if f in owed})
+    order = [[sum(c for f, c in owed.items() if assign[f] == g), sorted(f for f in owed if assign[f] == g), g]
+             for g in sorted(set(assign.values()))]
     for r in rows:
         r["lane_group"] = "done" if r["oracle"] == "done" else assign[r["family"]]
     return rows, order, snap
@@ -449,8 +489,8 @@ def main():
     print(f"ENDPOINT-MAP names={len(rows)} oracle={dict(status)} reference_by={dict(found)} "
           f"unresolved_def={sum(r['defined_at'] == 'unresolved' for r in rows)} "
           f"unresolved_native={sum(r['native_entry'].startswith('unresolved') for r in rows)}")
-    for k, (count, fams) in enumerate(order):
-        print(f"  G{k + 1} owed+invariant={count}: {', '.join(fams)}")
+    for k, (count, fams, *label) in enumerate(order):
+        print(f"  {label[0] if label else f'G{k + 1}'} owed+invariant={count}: {', '.join(fams)}")
     if "--check" in argv:
         old = OUT.read_text() if OUT.exists() else ""
         if old != text:
