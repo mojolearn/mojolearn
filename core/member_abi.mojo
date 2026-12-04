@@ -303,7 +303,7 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
-#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912, 274877906944: other
+#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912, 274877906944, 549755813888: other
 #: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
 #: MEMBER_OP_TRANSFORM to a `MEMBER_CAN_TEST_ROWS` kind: the caller already
@@ -352,6 +352,15 @@ comptime MEMBER_REFS_LENT = 536870912
 #: rescans them. 0 (the default): the seeds are the NEW data words.
 #: (Bits 2^30 .. 2^37 are left to other lanes; this lane's next is 2^38.)
 comptime MEMBER_SEEDS_LENT = 274877906944
+#: `call.flags` of MEMBER_OP_FIT to an AffinityPropagation member (x_cluster
+#: kind 4) whose NEW words carry the per-sample preference mode (word [5] 2)
+#: with no preference data words (count [8] 0): the caller's UNPACK read the
+#: preference once as the estimator's public door does
+#: (`affinity_preference_prepare`, its one-per-sample refusal in that door's
+#: order) and lends its float32 words in `call.y` (1 x count, dense host
+#: F32), borrowed for the fit only: no copy into the words. 0 (the default):
+#: the preference is the NEW data words.
+comptime MEMBER_PREF_LENT = 549755813888
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
