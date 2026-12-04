@@ -1,4 +1,7 @@
 DecisionTreeClassifier.oracle
 DecisionTreeRegressor.oracle
+ExtraTreesClassifier.oracle
+ExtraTreesRegressor.oracle
+IsolationForest.oracle
 RandomForestClassifier.oracle
 RandomForestRegressor.oracle

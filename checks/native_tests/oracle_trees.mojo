@@ -2,12 +2,15 @@
 # native-check: cpu
 """The trees family against its pinned scikit-learn fixtures (lane oracle-G2b, 2026-12-04).
 
-`DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`: one file each
+`DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`,
+`ExtraTreesClassifier`, `ExtraTreesRegressor`, `IsolationForest`: one file each
 under checks/oracle_fixtures/trees/ (written once, offline, by tools/oracle/gen_trees.py, which says why the trees
 are the same: fewer than 128 rows, every node's best partition clear, the query rows off every node's gap). A case
 fits on the host image the way the door does (`py2mojo_forest_fits.rf_fit`: `_rf_config`, `forest_request`,
 `_rf_fit_forest`) and predicts on the STRICT route (`sequential`) or, with GROVES, the RESIDENT route
-(`parallel_groves`). The cases are independent fits across the host cores (`check_cases`), each with its own
+(`parallel_groves`). ExtraTrees fits and predicts through the host image's typed fit and walk
+(`bm_trees_et_fits.et_fit` / `et_predict`); IsolationForest through the host column's fit-and-query
+(isolation_forest/iforest_host_impl.mojo `iforest_run_host`, the binding's `iforest_run` contract). The cases are independent fits across the host cores (`check_cases`), each with its own
 parallel builder.
 
     pixi run mojo run -I . checks/native_tests/oracle_trees.mojo
@@ -18,13 +21,56 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, INT32_MAX
+from checks.native_tests.bm_trees_et_fits import EtSpec, et_fit, et_predict
 from bindings.forest_config_run import FOREST_FEATURES_ALL
+from isolation_forest.iforest_host_impl import iforest_run_host
 
 #: One file per public name of the family covered here.
-comptime TREES_ORACLE_FILES = 4
+comptime TREES_ORACLE_FILES = 7
+
+
+def _et(c: OracleCase) raises -> List[List[Float64]]:
+    var classifier = c.word("CLASSIFIER", 1) != 0
+    var x = c.ins[0].words.copy()
+    var y = c.ins[1].words.copy()
+    var q = c.ins[2].words.copy()
+    var spec = EtSpec(classifier, c.word("TREES", 1), 0)
+    var forest = et_fit(spec, x, c.word("N", 1), c.word("D", 1), y, c.word("K", 0))
+    var got = et_predict(forest, q, c.word("NT", 1))
+    var res = List[List[Float64]]()
+    res.append(widen(got))
+    _ = x^
+    _ = y^
+    _ = q^
+    return res^
+
+
+def _iforest(c: OracleCase) raises -> List[List[Float64]]:
+    """IsolationForest(n_estimators=TREES, max_samples=N): max_samples an int, max_depth None, max_features 1.0, no
+    bootstrap, random_state 0, contamination 'auto'."""
+    var n = c.word("N", 1)
+    var d = c.word("D", 1)
+    var nt = c.word("NT", 1)
+    var want = c.word("WANT", 0)
+    var x = c.ins[0].words.copy()
+    var q = c.ins[1].words.copy()
+    var run = iforest_run_host(Int(x.unsafe_ptr()), Int(q.unsafe_ptr()), n, d, nt, c.word("TREES", 1), 1, n, 1.0, -1,
+                               0, d, 1.0, False, 0, True, 0.0, want)
+    _ = x^
+    _ = q^
+    var out = List[Float64](length=nt, fill=0.0)
+    for i in range(nt):  # driver-loop: over the query rows (a widening copy)
+        out[i] = Float64(run.labels[i]) if want == 2 else Float64(run.values[i])
+    var res = List[List[Float64]]()
+    res.append(out^)
+    return res^
 
 
 def _run(c: OracleCase) raises -> List[List[Float64]]:
+    if c.op == "ET_FIT":
+        return _et(c)
+    if c.op == "IF_RUN":
+        return _iforest(c)
     if c.op != "TREE_FIT":
         raise Error("unknown trees operation " + c.op)
     var classifier = c.word("CLASSIFIER", 1) != 0

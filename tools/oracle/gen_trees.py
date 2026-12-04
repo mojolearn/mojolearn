@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Oracle fixtures of the trees family (lane oracle-G2b, 2026-12-04): `DecisionTreeClassifier`,
-`DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor` against scikit-learn.
+`DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`,
+`ExtraTreesRegressor` and `IsolationForest` against scikit-learn.
 
     python3 -I tools/oracle/gen_trees.py [--write] [--jobs N]
 
@@ -26,6 +27,17 @@ The fixture's words (checks/native_tests/oracle_trees.mojo):
   1 entropy, 2 squared_error), TREES (n_estimators; 1 with FOREST 0 is a DecisionTree*), FOREST, WEIGHTED, GROVES
   (predict on the RESIDENT route), NT; inputs X (N x D), y (class codes or targets), sample weights (one zero word
   when unweighted), the query rows (NT x D); output predict_proba (NT x K) or predict (NT).
+
+ExtraTrees and IsolationForest draw their thresholds at random, so only data whose every random choice leads to the
+same partition is compared: one feature takes exactly two values (two clusters) and the other features are
+constant (sklearn's splitter, and Mojolearn's rescue loop, redraw a constant feature). Any threshold strictly
+between the two values separates the clusters and the clusters cannot be split further, so every tree is the same
+whatever the seed: ExtraTrees* predict each cluster's class fractions or mean (queries at the two values and outside
+them), and IsolationForest (max_samples = n, every row) gives a cluster of size m the path 1 + c(m), the score
+-2^(-(1 + c(m)) / c(n)) (one point at the far value: c(1) = 0; constant data: one leaf, -0.5).
+- op ET_FIT: CLASSIFIER, N, D, K, TREES, NT; inputs X, y (float32 class codes or targets), query rows; output
+  predict_proba or predict.
+- op IF_RUN: N, D, TREES, WANT (0 score_samples, 1 decision_function, 2 predict), NT; inputs X, query rows; output.
 """
 import os
 import pathlib
@@ -177,7 +189,76 @@ def gen(cls):
     return fix
 
 
+def _clusters(r, n, d, lo_count):
+    x0 = np.where(np.arange(n) < lo_count, 0.0, 10.0)
+    X = np.column_stack([x0] + [np.full(n, 1.0 + 2.0 * j) for j in range(1, d)])
+    return f32(X[r.permutation(n)])
+
+
+def gen_extratrees(cls):
+    import sklearn
+    from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
+    classifier = cls.endswith("Classifier")
+    fix = Fixture(FAMILY, "mojolearn." + cls,
+                  "scikit-learn %s sklearn.ensemble.%s(n_estimators=5, random_state=0) on two-cluster data whose every"
+                  " random threshold gives the same partition (see the generator's docstring)" % (sklearn.__version__,
+                                                                                                   cls),
+                  "mojolearn.%s(n_estimators=5).fit(X, y).%s(Xq)" % (cls, "predict_proba" if classifier else
+                                                                     "predict"), REGEN)
+    r = np.random.default_rng([SEED, sum(map(ord, cls))])
+    for name, n, d, lo_count in [("two_clusters_one_feature", 20, 1, 12), ("two_clusters_constant_features", 30, 3, 9)]:
+        X = _clusters(r, n, d, lo_count)
+        if classifier:
+            y = f32(r.integers(0, 3, n))
+            est = ExtraTreesClassifier(n_estimators=5, random_state=0).fit(X, y.astype(int))
+            k = len(np.unique(y))
+        else:
+            y = f32(np.where(X[:, 0] > 5, 4.0, -1.0) + r.normal(0, 0.5, n))
+            est = ExtraTreesRegressor(n_estimators=5, random_state=0).fit(X, y)
+            k = 0
+        Q = f32(np.array([X[0], X[1], X[-1]] + [np.concatenate([[v], X[0, 1:]]) for v in (-3.0, 20.0, 0.0, 10.0)]))
+        want = est.predict_proba(Q) if classifier else est.predict(Q)
+        c = fix.case(name).op("ET_FIT").word("CLASSIFIER", int(classifier)).word("N", n).word("D", d).word("K", k)
+        c.word("TREES", 5).word("NT", len(Q)).items(len(Q)).input(X, 0).input(y, 0).input(Q, 0)
+        c.output(want, max(k, 1), 2e-6, 2e-6 * float(np.max(np.abs(y))) if not classifier else 2e-7)
+        c.why("every tree is the same two-leaf tree whatever its draws: float32 class fractions or means, and the"
+              " mean of five equal trees: within 2e-6 relative")
+    return fix
+
+
+def gen_iforest():
+    import sklearn
+    from sklearn.ensemble import IsolationForest
+    fix = Fixture(FAMILY, "mojolearn.IsolationForest",
+                  "scikit-learn %s sklearn.ensemble.IsolationForest(n_estimators=8, max_samples=n, random_state=0) on"
+                  " data whose every random split gives the same tree (see the generator's docstring)" %
+                  sklearn.__version__,
+                  "mojolearn.IsolationForest(n_estimators=8, max_samples=n).fit(X).score_samples / decision_function"
+                  " / predict(Xq)", REGEN)
+    r = np.random.default_rng([SEED, 7])
+    for name, n, d, lo_count in [("two_clusters", 16, 1, 10), ("two_clusters_constant_feature", 16, 2, 5),
+                                 ("one_far_point", 12, 1, 11), ("constant_data", 8, 2, 8)]:
+        X = _clusters(r, n, d, lo_count)
+        Q = f32(np.array([X[0]] + [np.concatenate([[v], X[0, 1:]]) for v in (0.0, 10.0, -3.0, 20.0)]))
+        est = IsolationForest(n_estimators=8, max_samples=n, random_state=0).fit(X)
+        for want_code, label, fn in [(0, "score_samples", est.score_samples), (1, "decision_function",
+                                                                               est.decision_function),
+                                     (2, "predict", est.predict)]:
+            want = fn(Q).astype(np.float64)
+            c = fix.case(name + "_" + label).op("IF_RUN").word("N", n).word("D", d).word("TREES", 8)
+            c.word("WANT", want_code).word("NT", len(Q)).items(len(Q)).input(X, 0).input(Q, 0)
+            c.output(want, 1, 1e-6, 1e-6)
+            c.why("every tree is the same: path 1 + c(m) at a cluster of m points (c(n) = 2 (ln(n - 1) + gamma) -"
+                  " 2 (n - 1) / n, c(2) = 1, c(1) = 0), score 2^(-E h / c(n)) in float32 against float64, offset_ -0.5"
+                  " ('auto'): within 1e-6; predict exact")
+    return fix
+
+
 def build(cls):
+    if cls == "IsolationForest":
+        return gen_iforest()
+    if cls.startswith("ExtraTrees"):
+        return gen_extratrees(cls)
     return gen(cls)
 
 
@@ -191,7 +272,8 @@ def main():
     write = main_args(argv)
     # each endpoint's fixture is an independent unit: one process per unit across `jobs` workers
     with ProcessPoolExecutor(max_workers=max(1, jobs)) as pool:
-        fixtures = list(pool.map(build, list(CASES)))
+        fixtures = list(pool.map(build, list(CASES) + ["ExtraTreesClassifier", "ExtraTreesRegressor",
+                                                                "IsolationForest"]))
     differ = write_family(FAMILY, fixtures, write)
     sys.exit(1 if differ and not write else 0)
 
