@@ -5,9 +5,11 @@ docs/plans/TYPED_CORE.md "The shared blocks", B1).
 Every family wrote its own `_int`, `_float`, `_truth`, `_word` (741 definitions, 590 distinct bodies,
 ~/mojolearn-evidence/briefs-20261203/boundary-measure-RESULT.md section 2). These readers are the one form:
 
-    builtin_types()                         the exact builtin type objects (int, float, bool, str, list), held for the
-                                            process: one slot fetch and one flag test per call, the form of the keys
-                                            tables (bindings/py_keys.mojo). Fetch once per door call, outside loops.
+    builtin_types()                         the exact builtin type objects (int, float, bool, str, list, tuple, dict,
+                                            type, bytes, bytearray, range, complex, memoryview, slice),
+                                            held for the process: one slot fetch and one flag test per call, the
+                                            form of the keys tables (bindings/py_keys.mojo). Fetch once per door
+                                            call, outside loops.
     read_bool(v, bt, words)                 an exact `bool`, else Error(words)
     read_int(v, bt, words)                  an exact `int` (a bool is refused), else Error(words)
     read_int_or(v, bt, missing)             an exact `int`'s value, or `missing` for any other object (no raise)
@@ -37,6 +39,15 @@ struct BuiltinTypes(Defaultable, Movable):
     var t_bool: PythonObject
     var t_str: PythonObject
     var t_list: PythonObject
+    var t_tuple: PythonObject
+    var t_dict: PythonObject
+    var t_type: PythonObject
+    var t_bytes: PythonObject
+    var t_bytearray: PythonObject
+    var t_range: PythonObject
+    var t_complex: PythonObject
+    var t_memoryview: PythonObject
+    var t_slice: PythonObject
 
     def __init__(out self):
         self.ready = False
@@ -45,9 +56,20 @@ struct BuiltinTypes(Defaultable, Movable):
         self.t_bool = PythonObject(None)
         self.t_str = PythonObject(None)
         self.t_list = PythonObject(None)
+        self.t_tuple = PythonObject(None)
+        self.t_dict = PythonObject(None)
+        self.t_type = PythonObject(None)
+        self.t_bytes = PythonObject(None)
+        self.t_bytearray = PythonObject(None)
+        self.t_range = PythonObject(None)
+        self.t_complex = PythonObject(None)
+        self.t_memoryview = PythonObject(None)
+        self.t_slice = PythonObject(None)
 
 
-comptime _BUILTIN_TYPES = SharedSlot[BuiltinTypes, "MojolearnBuiltinTypesV1"]
+# V2 (typed-core-L8b, 2026-12-04): t_tuple, t_dict and the other types lanes 1-7 asked for added
+# (core/shared_slot.mojo: bump the name and the version together).
+comptime _BUILTIN_TYPES = SharedSlot[BuiltinTypes, "MojolearnBuiltinTypesV2", 2]
 
 
 def _builtin_types_fill(bt: UnsafePointer[BuiltinTypes, MutUntrackedOrigin]) raises:
@@ -58,6 +80,15 @@ def _builtin_types_fill(bt: UnsafePointer[BuiltinTypes, MutUntrackedOrigin]) rai
     bt[].t_bool = b.bool
     bt[].t_str = b.str
     bt[].t_list = b.list
+    bt[].t_tuple = b.tuple
+    bt[].t_dict = b.dict
+    bt[].t_type = b.type
+    bt[].t_bytes = b.bytes
+    bt[].t_bytearray = b.bytearray
+    bt[].t_range = b.range
+    bt[].t_complex = b.complex
+    bt[].t_memoryview = b.memoryview
+    bt[].t_slice = b.slice
     bt[].ready = True
 
 
