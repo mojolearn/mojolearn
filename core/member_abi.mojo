@@ -303,7 +303,7 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
-#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288: other
+#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912: other
 #: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
 #: MEMBER_OP_TRANSFORM to a `MEMBER_CAN_TEST_ROWS` kind: the caller already
@@ -334,6 +334,15 @@ comptime MEMBER_DST_NONZEROS = 262144
 #: passed by pointer as that door passed it (no copy into the words). 0 (the
 #: default): the fit reads the words NEW carried.
 comptime MEMBER_CONN_BORROWED = 524288
+#: `call.flags` of MEMBER_OP_EXPORT of an AgglomerativeClustering member's
+#: reference-rows block (hierarchy kind 0, `MEMBER_BLOCK_FAMILY + 2`): the
+#: X the fit borrowed is the CALLER's own buffer (its admission cast X, as
+#: the estimator's public door's `_fit_copy` reused the cast buffer as
+#: `_fit_X`) and the caller keeps it alive for the state's whole life (its
+#: held owner pins it). The export answers the borrowed rows as the view;
+#: the state copies nothing. 0 (the default): the state copies the borrowed
+#: rows once into words it owns (`_fit_copy` of a caller-owned X).
+comptime MEMBER_REFS_LENT = 536870912
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
