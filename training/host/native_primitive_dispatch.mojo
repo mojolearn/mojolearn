@@ -53,6 +53,11 @@ def host_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     raise Error("CPU primitive provider: unavailable operation")
 
 
+comptime _HOST_PRIM_ADDRESSES: InlineArray[Int, 12] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
+comptime _HOST_PRIM_INTEGERS: InlineArray[Int, 12] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
+comptime _HOST_PRIM_FLOATS: InlineArray[Int, 12] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
+
+
 def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -65,10 +70,9 @@ def host_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             if na != 7 or np != 5 or nf != 8:
                 raise Error("CPU optimizer provider: invalid descriptor arity")
         else:
-            var address_counts: List[Int] = [3, 3, 3, 5, 3, 5, 2, 7, 5, 2, 6, 8]
-            var integer_counts: List[Int] = [3, 3, 2, 2, 3, 3, 6, 6, 6, 3, 3, 3]
-            var float_counts: List[Int] = [0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 0, 0]
-            if na != address_counts[op] or np != integer_counts[op] or nf != float_counts[op]:
+            # lane typed-core-L8 wave 4e: fixed tables (were three Int lists built on every call, now that the host
+            # training doors call this table on each layer call).
+            if na != _HOST_PRIM_ADDRESSES[op] or np != _HOST_PRIM_INTEGERS[op] or nf != _HOST_PRIM_FLOATS[op]:
                 raise Error("CPU primitive provider: invalid descriptor arity")
         var a = native_descriptor_words(aa, na)
         # CE originally admits optional output pointers and validates them in

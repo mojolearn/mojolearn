@@ -212,6 +212,7 @@ struct OptimizerKeys(Defaultable, Movable):
     var k_ndim: PythonObject
     var k_nesterov: PythonObject
     var k_numeric_mode: PythonObject
+    var k_neural_primitives_api_v1: PythonObject
     var k_numpy: PythonObject
     var k_offsets: PythonObject
     var k_optimizer_native_api_v1: PythonObject
@@ -325,6 +326,7 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_ndim = PythonObject(None)
         self.k_nesterov = PythonObject(None)
         self.k_numeric_mode = PythonObject(None)
+        self.k_neural_primitives_api_v1 = PythonObject(None)
         self.k_numpy = PythonObject(None)
         self.k_offsets = PythonObject(None)
         self.k_optimizer_native_api_v1 = PythonObject(None)
@@ -357,7 +359,7 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_weight_decay = PythonObject(None)
 
 
-comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV3"]
+comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV4"]
 
 
 def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) raises:
@@ -442,6 +444,7 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     nk[].k_ndim = py_key("ndim")
     nk[].k_nesterov = py_key("nesterov")
     nk[].k_numeric_mode = py_key("numeric_mode")
+    nk[].k_neural_primitives_api_v1 = py_key("neural_primitives_api_v1")
     nk[].k_numpy = py_key("numpy")
     nk[].k_offsets = py_key("offsets")
     nk[].k_optimizer_native_api_v1 = py_key("optimizer_native_api_v1")

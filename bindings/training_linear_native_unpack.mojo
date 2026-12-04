@@ -14,6 +14,7 @@ from training.training_linear_run import linear_dimensions
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_LINEAR_BACKWARD
 from bindings.py_balanced import py_item
+from bindings.optimizer_descriptor_boundary_door import training_primitive_call, PRIM_LINEAR_FORWARD, PRIM_LINEAR_BACKWARD
 
 
 def linear_host_view(value: PythonObject, name: String, where: PythonObject, mut view: TensorView, mut buffer_pins: OptimizerInputOwners) raises:
@@ -92,10 +93,9 @@ def training_linear_operation(operation: Int, where: PythonObject, values: Pytho
         if len(values) != (4 if backward else 3):
             raise Error("TypeError: invalid linear-layer argument envelope")
         opt_value(values, context)
-        var entry = py_item(entries, where)
+        # lane typed-core-L8 wave 4e: the host route calls the image's typed primitive table (PRIM_LINEAR_*), so the
+        # by-name entry and its compiled-type check are no longer read here.
         var nk = optimizer_keys()
-        if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-            raise Error("TypeError: linear layer requires its connected compiled entry")
         var a = values[1] if backward else values[0]
         var weight = values[2] if backward else values[1]
         var gradient = values[0] if backward else PythonObject(None)
@@ -135,7 +135,8 @@ def training_linear_operation(operation: Int, where: PythonObject, values: Pytho
             var shape = av.shape.copy()
             shape[len(shape) - 1] = dims[1]
             var result = new_array(shape, "<f4")
-            _ = py_call(entry, Python.list(result._addr, aa, wa), native_shape_pack(dims))
+            _ = training_primitive_call(entries, PRIM_LINEAR_FORWARD, [Int(py=result._addr), aa, wa], dims,
+                                        List[Float64]())
             _ = keep^
             _ = a^
             _ = weight^
@@ -145,7 +146,8 @@ def training_linear_operation(operation: Int, where: PythonObject, values: Pytho
             ga = optimizer_contiguous_address(gv, keep)
         var da = new_array(av.shape, "<f4")
         var dw = new_array(kernel_weight_shape, "<f4")
-        _ = py_call(entry, Python.list(da._addr, dw._addr, ga, aa, wa), native_shape_pack(dims))
+        _ = training_primitive_call(entries, PRIM_LINEAR_BACKWARD, [Int(py=da._addr), Int(py=dw._addr), ga, aa, wa],
+                                    dims, List[Float64]())
         _ = keep^
         _ = a^
         _ = weight^
