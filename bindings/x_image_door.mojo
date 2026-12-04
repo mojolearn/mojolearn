@@ -61,7 +61,8 @@ from image.resample_body import (
 from image.image_plan import (
     IMG_OPERATIONS, IMG_OP_ZOOM, IMG_OP_MAP_COORDINATES, IMG_OP_SPLINE_FILTER, IMG_OP_PIL, IMG_OP_AREA,
     IMG_OP_LABELS, IMAGE_NATIVE_ABI_NAME, img_pil_ksize, IMG_GAUSS_MAX_RADIUS, img_gauss_radius,
-    IMG_OP_PIL_REDUCED,
+    IMG_OP_PIL_REDUCED, img_scipy_mode_word, img_round_half_even, img_identity_ok, img_zoom_out_dims, img_zoom_ints,
+    img_zoom_floats, img_map_ints, img_spline_ints,
 )
 
 # The operation codes python/mojolearn/image.py passes (literals there, in this order).
@@ -162,37 +163,19 @@ def _img_reals(v: PythonObject, n: Int, what: String, where: String, context: Py
 
 
 def _img_round_half_even(x: Float64) -> Int:
-    """Python's round() of a non-negative float64 (half to even)."""
-    var r = Int(x)
-    var d = x - Float64(r)
-    if d > Float64(0.5):
-        return r + 1
-    if d < Float64(0.5):
-        return r
-    return r if r % 2 == 0 else r + 1
+    """Python's round() of a non-negative float64 (half to even): image/image_plan.mojo `img_round_half_even`."""
+    return img_round_half_even(x)
 
 
 # ---------------------------------------------------------------------------------------------------- modes
 
 
 def _scipy_mode(v: PythonObject, where: String) raises -> Int:
-    var m = _img_str(v, "mode", where)
-    if m == "nearest":
-        return IMG_MODE_NEAREST
-    if m == "wrap":
-        return IMG_MODE_WRAP
-    if m == "reflect" or m == "grid-mirror":
-        return IMG_MODE_REFLECT
-    if m == "mirror":
-        return IMG_MODE_MIRROR
-    if m == "constant":
-        return IMG_MODE_CONSTANT
-    if m == "grid-wrap":
-        return IMG_MODE_GRID_WRAP
-    if m == "grid-constant":
-        return IMG_MODE_GRID_CONSTANT
-    raise Error("RuntimeError: " + where + ": boundary mode not supported: " + family_repr(v) + " (reflect, grid-mirror,"
-                + " mirror, nearest, constant, grid-constant, wrap, grid-wrap)")
+    var w = img_scipy_mode_word(_img_str(v, "mode", where))
+    if w < 0:
+        raise Error("RuntimeError: " + where + ": boundary mode not supported: " + family_repr(v) + " (reflect, grid-mirror,"
+                    + " mirror, nearest, constant, grid-constant, wrap, grid-wrap)")
+    return w
 
 
 def _skimage_mode(m: String, where: String, mut fmode: Int) raises -> Int:
@@ -326,10 +309,8 @@ def _img_run(provider: PythonObject, op: Int, addresses: List[Int], ints: List[I
 
 
 def _identity_ok(order: Int, prefilter: Bool, mode: Int) -> Bool:
-    """Whether an axis whose length does not change may be read as the identity (exactly the interpolating
-    spline at the grid points): order <= 1, or a prefiltered spline, in every mode but scipy's legacy 'wrap'
-    (its prefilter assumes a mirror boundary its taps do not follow, so even a unit zoom changes the edges)."""
-    return (order <= 1 or prefilter) and mode != IMG_MODE_WRAP
+    """image/image_plan.mojo `img_identity_ok`."""
+    return img_identity_ok(order, prefilter, mode)
 
 
 # ---------------------------------------------------------------------------------------------------- skimage
@@ -688,41 +669,9 @@ def _img_zoom(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var cval = _img_real(args[6], "cval", where, context)
     var prefilter = _img_flag(args[7], "prefilter", where, context)
     var grid = _img_flag(args[8], "grid_mode", where, context)
-    var out_d = List[Int]()
-    for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        if not (zooms[a] > Float64(0)):
-            raise Error("ValueError: " + where + ": zoom must be positive, got " + String(zooms[a]))
-        var n = _img_round_half_even(Float64(in_d[a]) * zooms[a])
-        if n < 1:
-            raise Error("ValueError: " + where + ": zoom " + String(zooms[a]) + " gives an empty axis " + String(a))
-        out_d.append(n)
-    var ints = List[Int]()
-    ints.append(rank)
-    ints.append(mode)
-    ints.append(IMG_RULE_GRID if grid else IMG_RULE_ALIGNED)
-    ints.append(1 if prefilter else 0)
-    ints.append(0)  # no clip
-    ints.append(0)
-    ints.append(0)
-    ints.append(1)
-    ints.append(mode)
-    ints.append(0)
-    _img_dims_words(ints, in_d)
-    _img_dims_words(ints, out_d)
-    _img_dims_words(ints, out_d)
-    for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
-        if a >= rank or (in_d[a] == out_d[a] and _identity_ok(order, prefilter, mode)):
-            ints.append(-1)
-        else:
-            ints.append(order)
-    for _ in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
-        ints.append(-1)
-    var floats = List[Float64]()
-    floats.append(cval)
-    floats.append(Float64(1))
-    floats.append(Float64(0))
-    for _ in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
-        floats.append(Float64(0))
+    var out_d = img_zoom_out_dims(in_d, zooms, where)
+    var ints = img_zoom_ints(in_d, out_d, order, mode, grid, prefilter)
+    var floats = img_zoom_floats(cval)
     var y = _img_out(out_d, where, context)
     var provider = _img_provider(args, where, context)
     _img_run(provider, IMG_OP_ZOOM, [x.addr, y.addr], ints, floats)
@@ -756,13 +705,7 @@ def _img_map_coordinates(args: PythonObject, context: PythonObject) raises -> Py
     var mode = _scipy_mode(args[5], where)
     var cval = _img_real(args[6], "cval", where, context)
     var prefilter = _img_flag(args[7], "prefilter", where, context)
-    var ints = List[Int]()
-    ints.append(rank)
-    ints.append(mode)
-    ints.append(order)
-    ints.append(1 if prefilter else 0)
-    ints.append(npts)
-    _img_dims_words(ints, x.shape)
+    var ints = img_map_ints(x.shape, npts, order, mode, prefilter)
     var y = _img_out(out_shape, where, context)
     var provider = _img_provider(args, where, context)
     _img_run(provider, IMG_OP_MAP_COORDINATES, [x.addr, c.addr, y.addr], ints, [cval])
@@ -797,12 +740,7 @@ def _img_spline_filter(args: PythonObject, one_axis: Bool, context: PythonObject
     else:
         _scipy_output(args[3], where)
     var mode = _scipy_mode(args[mode_at], where)
-    var ints = List[Int]()
-    ints.append(rank)
-    ints.append(mode)
-    ints.append(order)
-    ints.append(mask)
-    _img_dims_words(ints, x.shape)
+    var ints = img_spline_ints(x.shape, order, mode, mask)
     var y = _img_out(x.shape, where, context)
     var provider = _img_provider(args, where, context)
     _img_run(provider, IMG_OP_SPLINE_FILTER, [x.addr, y.addr], ints, List[Float64]())
