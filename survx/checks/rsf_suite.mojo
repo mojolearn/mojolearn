@@ -19,8 +19,9 @@ from survx.rsf_body import RsfLogRank, rsf_lr_step, rsf_lr_value, rsf_host_logra
 from survx.rsf_body import RSF_NO_SPLIT
 from survx.rsf_grid import rsf_grid
 from survx.rsf_words import (
-    RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, GI_LEN, FI_LEN, FI_NODES, rsf_node_bound, RSF_OUT_ALL,
+    RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, GI_LEN, FI_LEN, FI_NODES, RSF_OUT_ALL,
 )
+from survx.rsf_run import rsf_fit_plan, rsf_fit_ints, rsf_fit_floats
 from survx.rsf_host_native import rsf_native_operation as host_operation
 from survx.rsf_native import rsf_native_operation as device_operation
 
@@ -175,11 +176,14 @@ def check_fit_properties() raises:
     _ = e^
     _ = g^
     _ = t^
-    var slots = T + 1
     var n_trees = 3
-    var bound = rsf_node_bound(n, 4, 0, 3, True, 1.0)
-    var p: List[Int] = [n, d, slots, n_trees, 4, 0, 16, 3, 6, 1, 7, 4, 4096, bound]
-    var f: List[Float64] = [1.0, 1.0, 0.0]
+    # the door's fit request (survx/rsf_run.mojo): max_depth 4, no leaf cap, 16 bins, min_samples_leaf 3,
+    # min_samples_split 6, bootstrap, seed 7; every feature, every sample, no impurity floor
+    var plan = rsf_fit_plan(n, d, T, n_trees, 4, 0, 16, 3, 6, True, 7, 1.0)
+    var slots = plan.slots
+    var bound = plan.bound
+    var p = rsf_fit_ints(plan)
+    var f = rsf_fit_floats(1.0, 1.0, 0.0)
     var r = RsfFit(n_trees, bound, slots)
     comptime if CPU_COLUMN_BUILD:
         _fit_on[True](x, codes, p, f, r)

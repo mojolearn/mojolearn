@@ -27,11 +27,15 @@ from bindings.admitted_input_unpack import AdmittedBuf, admitted_unfilled
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.family_common_unpack import family_type_name, family_is_str
 from bindings.family_raw_attr_pack import family_raw_get_or
-from bindings.optimize_door import _opt_int, _opt_real, _opt_flag, _opt_admit, _python_error, _inf32
+from bindings.optimize_door import _opt_int, _opt_real, _opt_flag, _opt_admit, _python_error
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
 from bindings.native_resident_capsule_pack import resident_capsule
 from survx.rsf_run import (
     RSF_WHO, RSF_FEATURES_ALL, rsf_features_word, rsf_features_fraction, rsf_features_count, rsf_features_real,
+    RSF_MAX_WORD, RSF_PREDICT_RISK, RSF_PREDICT_CHF, RSF_PREDICT_SURVIVAL, rsf_check_settings, rsf_check_labels,
+    rsf_samples_count, rsf_samples_real, rsf_fit_plan, rsf_fit_refuse, rsf_fit_ints, rsf_fit_floats,
+    rsf_unique_times, rsf_fit_nodes, rsf_curve_words, rsf_check_which, rsf_check_return_array, rsf_check_features,
+    rsf_outputs, rsf_check_fitted, rsf_check_rows, rsf_check_column,
 )
 from core.function_device import function_device_default
 from providers.python.function_device_boundary_door import function_device_admit
@@ -39,7 +43,7 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_devi
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from survx.rsf_words import (
     RSF_OPERATIONS, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT,
-    RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_NODES, FI_LEN, rsf_node_bound, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
+    RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_LEN,
 )
 from bindings.py_c_entry import c_entry_args
 
@@ -47,17 +51,9 @@ comptime RSF_DOOR_FIT = 1
 comptime RSF_DOOR_PREDICT = 2
 comptime RSF_DOOR_GET_PARAMS = 3
 comptime RSF_DOOR_SET_PARAMS = 4
-#: The prediction a RSF_DOOR_PREDICT call returns (its `which` word).
-comptime RSF_PREDICT_RISK = 0
-comptime RSF_PREDICT_CHF = 1
-comptime RSF_PREDICT_SURVIVAL = 2
+#: The prediction words (RSF_PREDICT_*), RSF_MAX_WORD and the builder's defaults live in RUN survx/rsf_run.mojo.
 
 comptime RSF_BINDING = "_mojolearn_x_survx_rsf"
-comptime RSF_MAX_WORD = 2147483647
-#: The forest builder's defaults the estimator does not expose (python/mojolearn/randomforest.py: cuML's
-#: n_streams=4, max_batch_size=4096).
-comptime RSF_STREAMS = 4
-comptime RSF_BATCH = 4096
 
 
 def _binding(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -109,8 +105,7 @@ def _rsf_resident_record(model: PythonObject, provider: PythonObject, release: P
     var slots = _opt_int(family_raw_get_or(model, "_slots", PythonObject(None)), "_slots", RSF_WHO, context)
     var n_trees = offsets.shape[0] - 1
     var nodes = colid.shape[0]
-    if quesval.shape[0] != nodes or left.shape[0] != nodes or curves.shape[0] != nodes * 2 * slots:
-        raise Error("ValueError: " + RSF_WHO + ": the fitted arrays do not agree")
+    rsf_check_fitted(nodes, quesval.shape[0], left.shape[0], curves.shape[0], slots)  # RUN
     var rw: List[Int] = [n_trees, slots, nodes]
     var handle = neural_descriptor_execute(provider, RSF_OP_RESIDENT,
                                            [offsets.addr, colid.addr, quesval.addr, left.addr, curves.addr], rw,
@@ -139,16 +134,13 @@ def _f32(addr: Int) -> MutPointer[Float32, MutUntrackedOrigin]:
 def _rows(source: PythonObject, what: String, context: PythonObject) raises -> AdmittedBuf:
     """X as C-order float32 rows (n, d)."""
     var x = _opt_admit(source, "<f4", what, RSF_WHO, context)
-    if len(x.shape) != 2:
-        raise Error("ValueError: " + RSF_WHO + ": " + what + " must be two-dimensional (n_samples, n_features), got "
-                    + String(len(x.shape)) + " dimensions")
+    rsf_check_rows(len(x.shape), what)  # RUN
     return x^
 
 
 def _column(source: PythonObject, n: Int, what: String, context: PythonObject) raises -> AdmittedBuf:
     var v = _opt_admit(source, "<f4", what, RSF_WHO, context)
-    if len(v.shape) != 1 or v.shape[0] != n:
-        raise Error("ValueError: " + RSF_WHO + ": " + what + " must hold one value per sample (" + String(n) + ")")
+    rsf_check_column(len(v.shape), v.shape[0] if len(v.shape) == 1 else -1, n, what)  # RUN
     return v^
 
 
@@ -192,22 +184,8 @@ def _rsf_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if args[12] is not None:
         max_leaves = _opt_int(args[12], "max_leaf_nodes", RSF_WHO, context)
     var min_impurity = _opt_real(args[13], "min_impurity_decrease", RSF_WHO, context)
-    if n_trees < 1 or n_trees > 100000:
-        raise Error("ValueError: " + RSF_WHO + ": n_estimators must be in [1, 100000], got " + String(n_trees))
-    if max_depth < 0 or max_depth > RSF_MAX_WORD:
-        raise Error("ValueError: " + RSF_WHO + ": max_depth must be None or a nonnegative int")
-    if min_split < 2:
-        raise Error("ValueError: " + RSF_WHO + ": min_samples_split must be at least 2, got " + String(min_split))
-    if min_leaf < 1:
-        raise Error("ValueError: " + RSF_WHO + ": min_samples_leaf must be at least 1, got " + String(min_leaf))
-    if seed < 0 or seed > RSF_MAX_WORD:
-        raise Error("ValueError: " + RSF_WHO + ": random_state must be None or an int in [0, 2^31 - 1]")
-    if n_bins < 2 or n_bins > 1024:
-        raise Error("ValueError: " + RSF_WHO + ": n_bins must be in [2, 1024], got " + String(n_bins))
-    if args[12] is not None and max_leaves < 2:
-        raise Error("ValueError: " + RSF_WHO + ": max_leaf_nodes must be None or at least 2")
-    if not (min_impurity >= Float64(0)):
-        raise Error("ValueError: " + RSF_WHO + ": min_impurity_decrease must be nonnegative")
+    rsf_check_settings(n_trees, max_depth, min_split, min_leaf, seed, n_bins, args[12] is not None, max_leaves,
+                       min_impurity)  # RUN
     # the data
     var x = _rows(args[1], "X", context)
     var n = x.shape[0]
@@ -224,34 +202,14 @@ def _rsf_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var tm_src = y[names[1]]
     var ev = _column(ev_src, n, "y's event field", context)
     var tm = _column(tm_src, n, "y's time field", context)
-    var any_event = False
-    var ep = _f32(ev.addr)
-    var tp = _f32(tm.addr)
-    for i in range(n):  # driver-loop: over the samples (admission of the event and time words)
-        var e = ep[i]
-        if not (e == Float32(0) or e == Float32(1)):
-            raise Error("ValueError: " + RSF_WHO + ": the event field must hold 0/1 or False/True (sample "
-                        + String(i) + ")")
-        var t = tp[i]
-        if not (t == t) or t == _inf32() or t == -_inf32():
-            raise Error("ValueError: " + RSF_WHO + ": the time field must be finite (sample " + String(i) + ")")
-        if e == Float32(1):
-            any_event = True
-    if not any_event:
-        raise Error("ValueError: " + RSF_WHO + ": all samples are censored")
+    rsf_check_labels(ev.addr, tm.addr, n)  # RUN
     var max_samples = Float64(1)
     if args[9] is not None:
         var b = native_loaded_module("builtins")
         if Bool(py=py_call(b.isinstance, args[9], b.int)) and not Bool(py=py_call(b.isinstance, args[9], b.bool)):
-            var k = _opt_int(args[9], "max_samples", RSF_WHO, context)
-            if k < 1 or k > n:
-                raise Error("ValueError: " + RSF_WHO + ": max_samples=" + String(k) + " is outside [1, " + String(n)
-                            + "]")
-            max_samples = Float64(k) / Float64(n)
+            max_samples = rsf_samples_count(_opt_int(args[9], "max_samples", RSF_WHO, context), n)  # RUN
         else:
-            max_samples = _opt_real(args[9], "max_samples", RSF_WHO, context)
-            if not (max_samples > Float64(0) and max_samples <= Float64(1)):
-                raise Error("ValueError: " + RSF_WHO + ": max_samples must be in (0, 1] as a float")
+            max_samples = rsf_samples_real(_opt_real(args[9], "max_samples", RSF_WHO, context))  # RUN
     var max_features = _features_fraction(args[7], d, context)
     var provider = _provider(args, context)
     # RUN 1: the event-time grid and the class codes
@@ -259,28 +217,25 @@ def _rsf_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var codes = admitted_unfilled([n], "<i4", context)
     var ginfo = admitted_unfilled([GI_LEN], "<f4", context)
     _run(provider, RSF_OP_GRID, [tm.addr, ev.addr, times.addr, codes.addr, ginfo.addr], [n], List[Float64]())
-    var T = Int(_f32(ginfo.addr)[GI_T])
-    var slots = T + 1
-    var bound = rsf_node_bound(n, max_depth, max_leaves, min_leaf, bootstrap, max_samples)
-    var cap = n_trees * bound
-    if cap * 2 * slots > RSF_MAX_WORD:
-        raise Error("ValueError: " + RSF_WHO + ": the forest's leaf curves could hold " + String(cap * 2 * slots)
-                    + " words, above " + String(RSF_MAX_WORD) + "; raise min_samples_leaf, lower max_depth or "
-                    + "n_estimators")
+    var T = rsf_unique_times(_f32(ginfo.addr)[GI_T])  # RUN
+    var plan = rsf_fit_plan(n, d, T, n_trees, max_depth, max_leaves, n_bins, min_leaf, min_split, bootstrap, seed,
+                            max_samples)  # RUN
+    rsf_fit_refuse(plan)  # RUN
+    var slots = plan.slots
+    var cap = plan.cap
     var offsets = admitted_unfilled([n_trees + 1], "<i4", context)
     var colid = admitted_unfilled([cap], "<i4", context)
     var quesval = admitted_unfilled([cap], "<f4", context)
     var left = admitted_unfilled([cap], "<i4", context)
     var curves = admitted_unfilled([cap * 2 * slots], "<f4", context)
     var finfo = admitted_unfilled([FI_LEN], "<f4", context)
-    var ints: List[Int] = [n, d, slots, n_trees, max_depth, max_leaves, n_bins, min_leaf, min_split,
-                           1 if bootstrap else 0, seed, RSF_STREAMS, RSF_BATCH, bound]
-    var floats: List[Float64] = [max_features, max_samples, min_impurity]
+    var ints = rsf_fit_ints(plan)  # RUN
+    var floats = rsf_fit_floats(max_features, max_samples, min_impurity)  # RUN
     # RUN 2: the forest
     _run(provider, RSF_OP_FIT, [x.addr, codes.addr, offsets.addr, colid.addr, quesval.addr, left.addr, curves.addr,
                                 finfo.addr], ints, floats)
     # PACK: the fitted arrays at their exact sizes
-    var nodes = Int(_f32(finfo.addr)[FI_NODES])
+    var nodes = rsf_fit_nodes(finfo.addr)  # RUN
     var model = args[0]
     # the previous fit's device copy goes now, not at the next predict (lane care-2-trees)
     var drop_mods = NativeModules()
@@ -291,7 +246,7 @@ def _rsf_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
     py_setattr(model, "_colid", _copy_out(colid.addr, nodes, "<i4", context))
     py_setattr(model, "_quesval", _copy_out(quesval.addr, nodes, "<f4", context))
     py_setattr(model, "_left", _copy_out(left.addr, nodes, "<i4", context))
-    py_setattr(model, "_curves", _copy_out(curves.addr, nodes * 2 * slots, "<f4", context))
+    py_setattr(model, "_curves", _copy_out(curves.addr, rsf_curve_words(nodes, slots), "<f4", context))
     py_setattr(model, "_slots", PythonObject(slots))
     _ = x^
     _ = ev^
@@ -310,19 +265,14 @@ def _rsf_predict(args: PythonObject, context: PythonObject) raises -> PythonObje
         raise Error("ValueError: This RandomSurvivalForest instance is not fitted yet. Call 'fit' with appropriate "
                     + "arguments before using this estimator.")
     var which = _opt_int(args[2], "which", RSF_WHO, context)
-    if which < RSF_PREDICT_RISK or which > RSF_PREDICT_SURVIVAL:
-        raise Error("RuntimeError: " + RSF_WHO + ": unknown prediction " + String(which))
-    if not _opt_flag(args[3], "return_array", RSF_WHO, context):
-        raise Error("NotImplementedError: " + RSF_WHO + ": return_array=False (step-function objects) is not "
-                    + "available; the values at unique_times_ are returned as an array")
+    rsf_check_which(which)  # RUN
+    rsf_check_return_array(_opt_flag(args[3], "return_array", RSF_WHO, context))  # RUN
     var x = _rows(args[1], "X", context)
     var n = x.shape[0]
     var d = x.shape[1]
     var d_fit = _opt_int(family_raw_get_or(model, "n_features_in_", PythonObject(None)), "n_features_in_", RSF_WHO,
                          context)
-    if d != d_fit:
-        raise Error("ValueError: " + RSF_WHO + ": X has " + String(d) + " features, but the forest was fitted with "
-                    + String(d_fit))
+    rsf_check_features(d, d_fit)  # RUN
     var slots = _opt_int(family_raw_get_or(model, "_slots", PythonObject(None)), "_slots", RSF_WHO, context)
     var T = slots - 1
     var chf = admitted_unfilled([n, max(T, 0)], "<f4", context)
@@ -331,11 +281,7 @@ def _rsf_predict(args: PythonObject, context: PythonObject) raises -> PythonObje
     var binding = _binding(args, context)
     var provider = _table(binding)
     # the one output this call returns (survx/rsf_words.mojo PW_OUTPUTS): the device column downloads only it
-    var outputs = RSF_OUT_RISK
-    if which == RSF_PREDICT_CHF:
-        outputs = RSF_OUT_CHF
-    elif which == RSF_PREDICT_SURVIVAL:
-        outputs = RSF_OUT_SURV
+    var outputs = rsf_outputs(which)  # RUN
     var sources: List[PythonObject] = [
         off_src,
         family_raw_get_or(model, "_colid", PythonObject(None)),
