@@ -48,7 +48,7 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     if not raw:
         raise cpy.unsafe_get_error()
     var bytes_view = PythonObject(from_owned=raw)
-    var view = py_call(bytes_view.cast, PythonObject("d" if typestr == "<f8" else "f"))
+    var view = py_call(bytes_view.cast, PythonObject(String("d") if typestr == "<f8" else String("f")))
     var nk = classical_keys()
     var cls = py_item(context, nk[].k_array_class)
     _ = array_storage_admit(cls, cls, py_item(context, nk[].k_array_storage_slots), "Array native output")
