@@ -307,6 +307,13 @@ comptime MEMBER_X_UNTESTED = 4
 #: life, as its public `_y`); PREDICT: `dst` is series x horizon. 0 (the
 #: default): observations x series, copied at FIT, as before.
 comptime MEMBER_SERIES_MAJOR = 32
+#: `call.flags` of MEMBER_OP_FIT (lane typed-core-L7, wave 4b): the caller's
+#: own public fit already ran the kind's fit-time data checks on `y` (a
+#: forecaster: length, positivity scan, tiny data, parameter count) and
+#: kept their result, so the member runs none of them again; a forecaster
+#: takes the season letter that fit kept in `call.classes` (0 N, 1 A, 2 M).
+#: 0 (the default): the member runs its checks, as before.
+comptime MEMBER_FIT_CHECKED = 4096
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
