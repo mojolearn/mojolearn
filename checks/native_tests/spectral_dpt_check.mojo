@@ -163,7 +163,9 @@ def test_non_finite_words() raises:
     require(dpt_max_step(Float32(2), nan) == Float32(2), "the maximum skips NaN")
     require(dpt_max_step(DPT_NO_SCALE, Float32(0)) == Float32(0), "a zero distance is a scale")
     require(dpt_scale(inf, Float32(2)) == inf, "inf / m")
-    require(bitcast[DType.uint32](dpt_scale(nan, Float32(2))) == UInt32(0x7FC00001), "NaN keeps its word")
+    # audit-8 (spectral/diffmap_words.mojo dpt_scale): a NaN distance comes back as the one quiet NaN word, not the
+    # vendor's payload
+    require(bitcast[DType.uint32](dpt_scale(nan, Float32(2))) == UInt32(0x7FC00000), "NaN becomes the one quiet NaN")
 
 
 def test_many_cells_match_a_serial_loop() raises:
