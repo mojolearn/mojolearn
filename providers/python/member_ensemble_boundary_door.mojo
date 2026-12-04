@@ -1055,6 +1055,11 @@ struct _PackJobs(Movable):
     var contexts: PythonObject
     var plans: List[MemberPlan]
     var states: List[Int]
+    # THE NESTED ADOPTION (lane typed-core-L7, wave 4h): while `collect`
+    # (the outermost vote / stack state only), each leaf member packed is
+    # listed in `leaves` for the caller to adopt into its clone's hold.
+    var collect: Bool
+    var leaves: MetaPackLeaves
 
     def __init__(out self) raises:
         self.objs = Python.list()
@@ -1062,6 +1067,41 @@ struct _PackJobs(Movable):
         self.contexts = Python.list()
         self.plans = List[MemberPlan]()
         self.states = List[Int]()
+        self.collect = False
+        self.leaves = MetaPackLeaves()
+
+
+struct MetaPackLeaves(Movable):
+    """THE NESTED ADOPTION (lane typed-core-L7, wave 4h): the leaf members a
+    vote / stack PACK packed into their clones, in member order: the clone,
+    its entry plan object and context (as the public door's member set held
+    them, `set.class_plans` / `set.contexts`), the nested member plan, its
+    state (still owned by the META state) and its index in
+    `META_BLOCK_NESTED`. The caller adopts each (`member_held_adopt`) and
+    releases an adopted one from the META state (`META_EXPORT_RELEASE`)."""
+    var clones: PythonObject
+    var entry_plans: PythonObject
+    var contexts: PythonObject
+    var plans: List[MemberPlan]
+    var states: List[Int]
+    var indices: List[Int]
+
+    def __init__(out self) raises:
+        self.clones = Python.list()
+        self.entry_plans = Python.list()
+        self.contexts = Python.list()
+        self.plans = List[MemberPlan]()
+        self.states = List[Int]()
+        self.indices = List[Int]()
+
+    def add(mut self, clone: PythonObject, entry_plan: PythonObject, context: PythonObject, plan: MemberPlan,
+            state: Int, index: Int) raises:
+        _ = py_call(self.clones.append, clone)
+        _ = py_call(self.entry_plans.append, entry_plan)
+        _ = py_call(self.contexts.append, context)
+        self.plans.append(plan.copy())
+        self.states.append(state)
+        self.indices.append(index)
 
 
 def _pack_into(clone: PythonObject, clone_fields: PythonObject, clone_context: PythonObject, b: PythonObject,
@@ -1092,6 +1132,28 @@ def ensemble_member_pack(model: PythonObject, fields: PythonObject, context: Pyt
     work-list `_PackJobs`, after its parent, never by recursion."""
     var jobs = _PackJobs()
     _pack_one(model, fields, context, b, plan, state, jobs)
+    _pack_queued(b, jobs)
+
+
+def ensemble_member_pack_leaves(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
+    plan: MemberPlan, state: Int) raises -> MetaPackLeaves:
+    """PACK as `ensemble_member_pack`, answering the outermost vote / stack
+    state's leaf members (THE NESTED ADOPTION, wave 4h): the caller adopts
+    each into its clone's hold and releases it from the META state, as the
+    public door's member set adopted each fitted member (`set.adopt`), so the
+    first predict after the fit imports nothing."""
+    var jobs = _PackJobs()
+    jobs.collect = True
+    _pack_one(model, fields, context, b, plan, state, jobs)
+    jobs.collect = False
+    _pack_queued(b, jobs)
+    var leaves = MetaPackLeaves()
+    swap(leaves, jobs.leaves)
+    return leaves^
+
+
+def _pack_queued(b: PythonObject, mut jobs: _PackJobs) raises:
+    """The work-list of `ensemble_member_pack`: the nested META states queued, packed after their parent."""
     var next = 0
     while next < len(jobs.states):  # driver-loop: over the nested META states queued (the work-list)
         # Locals first: `jobs` is passed mutably below (it may grow).
@@ -1164,6 +1226,8 @@ def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, 
         var clone_context = clone_plan["context"]
         _pack_into(clone, clone_fields, clone_context, b, nested[u], handles[u],
                    codes if classifier else PythonObject(None), jobs)
+        if jobs.collect and nested[u].family != MEMBER_FAMILY_ENSEMBLE:
+            jobs.leaves.add(clone, clone_plan, clone_context, nested[u], handles[u], u)
         _ = py_call(fitted.append, clone)
         _ = py_call(contexts.append, clone_context)
     var named = Python.dict()
@@ -1191,6 +1255,8 @@ def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, 
         var final_context = final_plan["context"]
         _pack_into(final_, final_fields, final_context, b, nested[bases], handles[bases],
                    codes if classifier else PythonObject(None), jobs)
+        if jobs.collect and nested[bases].family != MEMBER_FAMILY_ENSEMBLE:
+            jobs.leaves.add(final_, final_plan, final_context, nested[bases], handles[bases], bases)
         _ = py_call(contexts.append, final_context)
         py_setattr(model, "final_estimator_", final_)
         if classifier:

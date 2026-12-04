@@ -330,6 +330,13 @@ comptime META_PARAM_COUNT = 6
 #: NEW does not read it.
 comptime META_PARAM_SERVING = 5
 comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
+#: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
+#: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
+#: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word
+#: becomes 0 in this state (FREE skips it), and the caller owns the state now
+#: (a PACK that adopted it into its clone's hold, as the public door's member
+#: set adopted each fitted member). No block is answered.
+comptime META_EXPORT_RELEASE = 1048576
 comptime META_BLOCK_WIDTHS = MEMBER_BLOCK_FAMILY + 1
 #: Calibrated: the pairs' words (`meta_cal_words`), float64 1 x count.
 comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
@@ -5384,6 +5391,15 @@ def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
+    if call[].flags == META_EXPORT_RELEASE:
+        # THE NESTED ADOPTION (wave 4h): one handle changes owner; nothing is freed or copied.
+        var u = call[].classes
+        if call[].block != META_BLOCK_NESTED or u < 0 or u >= len(slot[].states):
+            raise Error("member ABI: a meta member releases one nested state of META_BLOCK_NESTED by its index")
+        slot[].states[u] = 0
+        if u < len(slot[].state_words):
+            slot[].state_words[u] = Int64(0)
+        return
     if call[].flags == MEMBER_EXPORT_OWN:
         for u in range(len(slot[].states)):  # driver-loop: over the nested members (each owns its rows)
             if slot[].states[u] != 0:
