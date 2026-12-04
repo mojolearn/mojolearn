@@ -248,7 +248,10 @@ def run_grads[E: Exec](mut ex: E) raises -> List[Float32]:
         var want = List[Float64]()
         for r in range(2):  # small-loop(oracle)
             var p = _pairs(v, r * n, n)
-            var line = _cdft(p[0], p[1], max(n, nin), 1.0, scale)
+            # the transform's own length n: the forward cropped (n < nin) or padded (n > nin) the input to n points,
+            # so x_bar is the length-n conjugate DFT of v, then zero past n (a length-max(n, nin) DFT put the wrong
+            # roots of unity in the cropped case 2: relative RMS 1.32)
+            var line = _cdft(p[0], p[1], n, 1.0, scale)
             for j in range(nin):  # small-loop(oracle)
                 want.append(line[2 * j] if j < n else 0.0)
                 want.append(line[2 * j + 1] if j < n else 0.0)

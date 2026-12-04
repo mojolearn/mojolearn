@@ -73,7 +73,8 @@ def test_bounds_map_transforms() raises:
     # phi is log(v) with v = 1 + 4 logistic(40), which rounds to 5: compare in the log domain with the product's own
     # log (exp(log 5) in the host libm can come back one ulp above 5, which is the check's rounding, not the bound's)
     require(pb[0] <= identical_log64(5.0) and pb[0] > identical_log64(4.99), "upper side of (1, 5): " + String(pb[0]))
-    require(pb[1] > -0.5 and pb[1] < -0.49, "the lower bound holds")
+    # -0.5 + exp(-40) rounds to -0.5 in float64: the bound is reached, never crossed
+    require(pb[1] >= -0.5 and pb[1] < -0.49, "the lower bound holds: " + String(pb[1]))
     require(pb[2] < 2.0 and pb[2] > -1e30, "the upper bound holds")
     # the chain rule against central differences of phi(x)
     var gphi: List[Float64] = [1.0, 1.0, 1.0, 1.0]
