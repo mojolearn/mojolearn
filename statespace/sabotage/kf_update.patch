@@ -1,13 +1,13 @@
 diff --git a/statespace/kalman.mojo b/statespace/kalman.mojo
-index 81c41e9e0b..cdacb53128 100644
+index dd625ac017..5002c1b06b 100644
 --- a/statespace/kalman.mojo
 +++ b/statespace/kalman.mojo
-@@ -134,7 +134,7 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
-         xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
+@@ -153,7 +153,7 @@ def kf_update_v[W: Int](n: Int, m: Int, nb: Int, hb: SP, rb: SP, xp: SP, pp: SP,
+             hp[k * n + j] = tdot[W](rb + k * m, 1, kt + j, n, m)
      for i in range(n):
          for j in range(i + 1):
--            pf[i * n + j] = ssub(pp[i * n + j], tdot[W](kt + i, n, hp + j, n, m))
-+            pf[i * n + j] = sadd(pp[i * n + j], tdot[W](kt + i, n, hp + j, n, m))  # SABOTAGE statespace-kf-update (lane nf-kalman): the posterior covariance adds K H P on both columns
+-            pf[i * n + j] = sadd(tdot[W](jt + i * n, 1, ja + j * n, 1, n), tdot[W](kt + i, n, hp + j, n, m))
++            pf[i * n + j] = ssub(tdot[W](jt + i * n, 1, ja + j * n, 1, n), tdot[W](kt + i, n, hp + j, n, m))  # SABOTAGE statespace-kf-update (lane nf-kalman): the posterior covariance subtracts K R K' on both columns
      mirror_lower(pf, n)
      var slot = wvec(ws, nb, V_T1)
      slot[0] = term
