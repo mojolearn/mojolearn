@@ -602,7 +602,7 @@ def msel_learning_curve(args: PythonObject, context: PythonObject) raises -> Pyt
     # fit and test-score seconds. Lane mf-r9b: the only route (one scorer,
     # `_one_scorer_check`; the kind refuses what it does not fit in its words).
     var by = msel_cv_by_search(estimator, x, y, unit_folds, scoring, args[7], error_score, True, False,
-                               PythonObject(None), False, 0, context)
+                               PythonObject(None), False, 0, 0, context)
     var te_by = by["test"][0]
     var tr_by = by["train"][0]
     var ft_by = by["fit_time"]
@@ -710,7 +710,7 @@ def _mean_test(estimator: PythonObject, x: PythonObject, y: PythonObject, folds:
     permuted target and writes their means into the descriptor's buffer."""
     var one = List[List[Float64]]()
     var by = msel_cv_by_search(estimator, x, y, folds, scoring, PythonObject(jobs), PythonObject(_nan()), False,
-                               False, PythonObject(None), False, targets, context)
+                               False, PythonObject(None), False, targets, 0, context)
     var te = by["test"][0]
     var values = List[Float64](capacity=len(te))
     for i in range(len(te)):  # driver-loop: over the folds (their test scores, once per call)

@@ -82,7 +82,10 @@ from bindings.member_boundary_door import (
 )
 from bindings.admitted_input_unpack import admit_f32, admit_weight_words, admit_typed
 from core.admitted_refusals import admitted_finite_wording
-from core.ensemble_member import meta_plan_search_x_refusal, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
+from core.ensemble_member import (
+    meta_plan_search_x_refusal, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, meta_state_search_failures,
+    meta_state_notices,
+)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from bindings.msel_candidates_door import msel_grid_len, msel_sampler_check, msel_sampler_len
 from bindings.native_loaded_module_door import native_loaded_module
@@ -186,6 +189,19 @@ struct _FitOne(Movable):
         self.error = String("")
         self.notices = List[Float64]()
         self.targets = 0
+
+
+struct MselFoldFailures(Movable):
+    """THE FOLD FAILURES TAP (lane typed-core-L8 wave 5): a cv tool caller that reports its fold failures itself
+    (the parallel cross_val_score worker, bindings/parallel_cv_native_door.mojo) takes the search kind's failed
+    fits' and failed scores' words here, between its RUN and its PACK, so the PACK raises none of them (nor its
+    units' notices) in that process; the caller hands them on in fold order."""
+    var fit_failed: List[String]
+    var score_failed: List[String]
+
+    def __init__(out self):
+        self.fit_failed = List[String]()
+        self.score_failed = List[String]()
 
 
 def _fit_one(address: Int):
@@ -512,7 +528,7 @@ def msel_member_refit(base: PythonObject, parameters: PythonObject, y: PythonObj
     member, data or fit the route does not take is refused natively, before
     any fit, in the words of whoever refuses it (THE REFUSAL RULE, module
     note). y None: a fit without a target (an unsupervised search)."""
-    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), 0, context, b)
+    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), 0, 0, context, b)
 
 
 def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -523,16 +539,17 @@ def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObje
     with the GIL released and packed into it in place. Every refusal
     raises (lane mf-r9a, THE REFUSAL RULE; lane mf-r9b: no Bool, the
     callers' fallback branches are deleted)."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, context, b)
 
 
-def msel_member_fit_targets(model: PythonObject, y: PythonObject, x: PythonObject, targets: Int,
+def msel_member_fit_tool(model: PythonObject, y: PythonObject, x: PythonObject, targets: Int, failures: Int,
     context: PythonObject, b: PythonObject) raises:
-    """`msel_member_fit_in_place` of the cv tools' carrier search with the address of a permuted-targets
-    descriptor (lane typed-core-L8 wave 5: permutation_test_score, core/msel_search_run.mojo THE TARGETS): the
-    search kind's fit searches each permuted target after its own, in the same RUN. Every refusal raises, as
-    `msel_member_fit_in_place`."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), targets, context, b)
+    """`msel_member_fit_in_place` of the cv tools' carrier search (lane typed-core-L8 wave 5) with the address of
+    a permuted-targets descriptor (`targets`: permutation_test_score, core/msel_search_run.mojo THE TARGETS: the
+    search kind's fit searches each permuted target after its own, in the same RUN) and / or of a
+    `MselFoldFailures` tap (`failures`: the parallel cross_val_score worker), each 0 when not asked. Every refusal
+    raises, as `msel_member_fit_in_place`."""
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), targets, failures, context, b)
 
 
 def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObject, sample_weight: PythonObject,
@@ -541,7 +558,7 @@ def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObje
     w3f3-b: an owner's fit call of a member-only class). A kind that reads
     no weights (no MEMBER_CAN_SAMPLE_WEIGHT) refuses in words before any
     fit; the weights are admitted as the estimator's own fit admits them."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, 0, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, 0, 0, context, b)
 
 
 def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -550,7 +567,7 @@ def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject
     `msel_native_clone` (lane mf-msel5c: the search door's carrier), whose
     parameters that clone already admitted: no second admission clone.
     Every refusal raises, as `msel_member_fit_in_place`."""
-    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), 0, context, b)
+    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), 0, 0, context, b)
 
 
 def _admission_refusal(est: PythonObject, fields: PythonObject, plan: PythonObject, member_context: PythonObject,
@@ -669,7 +686,7 @@ def _encode_target(y: PythonObject, rows: Int, text_y: Bool, label_list: Bool, e
 
 
 def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vetted: Bool, y: PythonObject,
-    x: PythonObject, sample_weight: PythonObject, targets: Int, context: PythonObject,
+    x: PythonObject, sample_weight: PythonObject, targets: Int, failures: Int, context: PythonObject,
     b: PythonObject) raises -> PythonObject:
     """UNPACK, RUN and PACK of the one fit (module note): the fitted
     estimator (`base` itself, or its clone with `parameters` set). Every
@@ -1000,6 +1017,20 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
         _ = yv
     if run.failed:
         raise Error(run.error.copy())  # the member fit's own words (its state was released)
+    if failures != 0:
+        # THE FOLD FAILURES TAP (`MselFoldFailures`): the search state's failure words go to the caller, its
+        # notices are dropped, before the PACK reads them (it then raises none of them here).
+        var taps = MutPointer[MselFoldFailures, MutUntrackedOrigin](unsafe_from_address=failures)
+        try:
+            meta_state_search_failures(run.state, taps[].fit_failed, taps[].score_failed)
+            var owners = List[Int]()
+            var dropped = List[List[Float64]]()
+            meta_state_notices(run.state, owners, dropped)
+        except error:
+            var call = MemberCall(run.plan.route, run.state)
+            member_free(run.plan, call)
+            run.state = 0
+            raise error^
     # PACK: the fitted state into the estimator, held by it. A pack the
     # family refuses releases the state and raises its words.
     try:
