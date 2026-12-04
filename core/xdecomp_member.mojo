@@ -247,6 +247,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
+from core.member_abi import MEMBER_STATE_UNTESTED
+from core.host_finite_scan import host_all_finite_f32_strided
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -337,7 +339,9 @@ comptime XDECOMP_LDA_PARAM_COUNT = 15
 #: [0] kind, [1] unused, [2] doc_topic_prior_, [3] topic_word_prior_, [4] [5] unused, [6] max_iter,
 #: [7] max_doc_update_iter, [8] the seed (`_seed`), [9] evaluate_every, [10] learning_offset, [11] learning_decay,
 #: [12] mean_change_tol, [13] total_samples, [14] perp_tol, [15] `_draw`, [16] `n_batch_iter_`, [17] the flag
-#: (transform: normalize; perplexity: sub_sampling). Only X, the components and the flag differ per call.
+#: (transform: normalize; perplexity: sub_sampling). With MEMBER_STATE_UNTESTED (on TRANSFORM, SCORE and
+#: PARTIAL_FIT of this kind) the state's two blocks are re-tested finite first (`_lda_retest`: the old door's
+#: per-call admission of components_ and exp_dirichlet_component_, which the public door publishes as views).
 comptime XDECOMP_LDA_CALL_WORDS = 18
 #: A LatentDirichletAllocation MEMBER_OP_PARTIAL_FIT (wave 5; the kind refused the operation before) takes these
 #: words: the call's words above with [1] n_components (read by the first batch), [5] batch_size, [17] 1 for the
@@ -2177,6 +2181,8 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
         dst = call[].dst.data
     elif call[].weights.rows > 0 or call[].y.rows > 0:
         raise Error("TypeError: LatentDirichletAllocation.score takes X only (no y, no sample_weight)")
+    if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
+        _lda_retest(slot)
     var spare = _address(slot, 0)
     var request: LDARequest
     if call[].param_count == XDECOMP_LDA_CALL_WORDS and call[].params:
@@ -2193,6 +2199,18 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
     var answer = lda_call(call[].route.entry, request)
     if op == _LDA_SCORE or op == _LDA_PERPLEXITY:
         call[].value = answer.value
+
+
+def _lda_retest(slot: _Slot) raises:
+    """MEMBER_STATE_UNTESTED (the public door: the two blocks are the public components_ and
+    exp_dirichlet_component_, writable views): the old door's per-call admission scan of both
+    (`admit_x(..., 2, name)`: the same parallel `host_all_finite_f32_strided`, in its order and words), so a value
+    written in place is still refused."""
+    var v = slot[].features
+    if not host_all_finite_f32_strided(_address(slot, 0), v * 4, 4, slot[].count, v):
+        raise Error("Input components_ contains NaN or infinity")
+    if not host_all_finite_f32_strided(_address(slot, 1), v * 4, 4, slot[].count, v):
+        raise Error("Input exp_dirichlet_component_ contains NaN or infinity")
 
 
 def _partial_lda(slot: _Slot, call: _Call) raises:
@@ -2226,6 +2244,8 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
             var prior = _Slot(unsafe_from_address=_lookup(previous_state, False))
             if not prior[].fitted or prior[].kind() != XDECOMP_KIND_LDA:
                 raise Error("NotFittedError: the previous LatentDirichletAllocation state is not fitted")
+            if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
+                _lda_retest(prior)
             # the door's nc: the fitted components_' rows
             nc = prior[].count
             prior_c = _address(prior, 0)

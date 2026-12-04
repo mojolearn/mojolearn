@@ -106,6 +106,7 @@ from bindings.family_common_unpack import family_repr
 from bindings.mani_decomp_native_door import _mani_metric, _mani_truth, _mani_eq, _mani_int, _mani_float, _mani_seed
 from bindings.mani_decomp_native_door import _mani_f32
 from core.xdecomp_member import XDECOMP_ISO_RECON
+from core.xdecomp_member import XDECOMP_LDA_CALL_WORDS, XDECOMP_LDA_PARTIAL_WORDS, XDECOMP_LDA_PERPLEXITY
 from bindings.mani_decomp_run import MDS_INIT_CLASSICAL, MDS_INIT_RANDOM, MDS_INIT_ARRAY, MdsPlan
 from bindings.admitted_family_door import admit_family_meta
 from providers.python.array_metadata_pyapi_door import ArrayPin
@@ -116,7 +117,7 @@ from bindings.mani_kit_run import MRun, MImage
 from bindings.family_common_pack import family_array
 from bindings.metrics_native_support_door import metric_warn
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
-from bindings.lda_native_door import _batch_size as lda_batch_size
+from bindings.lda_native_door import _batch_size as lda_batch_size, _init_fields as lda_init_fields, lda_keys
 from bindings.mcd_native_door import _typed as mcd_typed
 from core.decomp_native_impl import decomp_f32_to_u8
 from bindings.dict_learning_native_unpack import (
@@ -151,6 +152,7 @@ from core.member_abi import (
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_UNTESTED,
     MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_X_FINITE,
 )
+from core.member_abi import MEMBER_STATE_UNTESTED
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from bindings.admitted_input_run import admitted_finite_entry_refuse
 from bindings.decomp_inputs_unpack import decomp_admit
@@ -2600,6 +2602,260 @@ def nmf_public_inverse(model: PythonObject, source: PythonObject, context: Pytho
     _ = w^
     _ = held.keeper
     return dst
+
+
+# ================================================================ THE PUBLIC DOOR: LatentDirichletAllocation (wave 5)
+# (lane typed-core-L5, wave 5.) `fit` / `fit_transform` / `partial_fit` / `transform` / `score` / `perplexity` of
+# bindings/decomp_native_door.mojo are UNPACK -> member_call -> PACK over this family's member (kind 15: the same
+# LDARequest through the same x_decomp table entry, `lda_call`). The old door (bindings/lda_native_door.mojo
+# `lda_fit`, `lda_partial_fit`, `lda_query`, `lda_project`, `_run`; recoverable at the parent of the switch commit)
+# read every word from the estimator on every call and wrote two new arrays per fit and per partial_fit. Here the
+# same reads in the same order fill the member's words: the NEW words at fit, THE CALL'S WORDS of a query or a
+# partial_fit (core/xdecomp_member.mojo XDECOMP_LDA_CALL_WORDS: a set_params between calls needs no import);
+# components_ and exp_dirichlet_component_ are VIEWS of the state's two blocks (were two new arrays: the same
+# count), held by the estimator's owner (THE VIEW HOLD keyed on their two addresses, re-pointed after an import),
+# and re-tested finite per call in the member as the old door's admission scanned them (MEMBER_STATE_UNTESTED).
+# partial_fit fits a NEW state from the previous one (MEMBER_OP_PARTIAL_FIT), as the old door made two new arrays,
+# so an array the user still holds keeps its words.
+
+comptime _LDA_READS_FIT = 0
+comptime _LDA_READS_PARTIAL = 1
+comptime _LDA_READS_QUERY = 2
+
+
+def _lda_words(model: PythonObject, fields: PythonObject, w: _NMF_WORDS, total: Float64, reads: Int) raises:
+    """The old `_run`'s reads after the route and n_components, in its order, into the member's word positions
+    (core/xdecomp_member.mojo LatentDirichletAllocation): learning_method ([4] online, a fit's only), batch_size
+    ([5]: a partial_fit, or an online fit), max_iter, max_doc_update_iter, `_seed`, evaluate_every, `_draw` and
+    `n_batch_iter_` ([15], [16]: not a fit's, whose counters `_init_fields` has just set to 0 and 1, as the member's
+    fit uses), the two fitted priors, learning_offset, learning_decay, mean_change_tol, [13] `total`, perp_tol."""
+    var nk = lda_keys()
+    var online = decomp_eq(py_item(fields, nk[].k_learning_method), PythonObject("online"))
+    w[4] = 1.0 if (reads == _LDA_READS_FIT and online) else 0.0
+    w[5] = 1.0
+    if reads == _LDA_READS_PARTIAL or (reads == _LDA_READS_FIT and online):
+        w[5] = Float64(lda_batch_size(fields))
+    w[6] = Float64(decomp_int(py_item(fields, nk[].k_max_iter)))
+    w[7] = Float64(decomp_int(py_item(fields, nk[].k_max_doc_update_iter)))
+    w[8] = Float64(decomp_seed(decomp_attr(model, fields, "_seed")))
+    w[9] = Float64(decomp_int(py_item(fields, nk[].k_evaluate_every)))
+    if reads != _LDA_READS_FIT:
+        w[15] = Float64(Int(py=py_get(fields, nk[].k__draw, PythonObject(0))))
+        w[16] = Float64(Int(py=py_get(fields, nk[].k_n_batch_iter_, PythonObject(1))))
+    w[2] = decomp_float(decomp_attr(model, fields, "doc_topic_prior_"))
+    w[3] = decomp_float(decomp_attr(model, fields, "topic_word_prior_"))
+    w[10] = decomp_float(py_item(fields, nk[].k_learning_offset))
+    w[11] = decomp_float(py_item(fields, nk[].k_learning_decay))
+    w[12] = decomp_float(py_item(fields, nk[].k_mean_change_tol))
+    w[13] = total
+    w[14] = decomp_float(py_item(fields, nk[].k_perp_tol))
+
+
+def _lda_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    entries: PythonObject, reads: Int, publish: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: `state` to the estimator's held owner (one record write), components_ and
+    exp_dirichlet_component_ views of its two blocks. `publish` with `reads` a fit: the old `lda_fit` writes in its
+    order (_draw, n_batch_iter_, n_iter_, bound_, components_, exp_dirichlet_component_, n_features_in_); a
+    partial_fit: the old `lda_partial_fit`'s (_draw, n_batch_iter_, components_, exp_dirichlet_component_,
+    n_features_in_). Not `publish` (the import fallback): the two arrays re-pointed only. Returns the owner."""
+    var nk = lda_keys()
+    var call = MemberCall(plan.route, state)
+    var scalars_view = MemberMatrix()
+    var comps = MemberMatrix()
+    var exp_dir = MemberMatrix()
+    try:
+        scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        comps = _export(plan, call, XDECOMP_BLOCK_COMPONENTS)
+        exp_dir = _export(plan, call, XDECOMP_BLOCK_COMPONENTS + 1)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+    var views: List[Int] = [comps.data, exp_dir.data]
+    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, List[Float64]())
+    var output = context["output_context"]
+    var components = member_view_array(owner, comps.data, comps.rows, comps.cols, "<f4", output)
+    var exp_view = member_view_array(owner, exp_dir.data, exp_dir.rows, exp_dir.cols, "<f4", output)
+    if publish:
+        py_setitem(fields, nk[].k__draw, PythonObject(Int(scalars[3])))
+        py_setitem(fields, nk[].k_n_batch_iter_, PythonObject(Int(scalars[4])))
+        if reads == _LDA_READS_FIT:
+            py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[2])))
+            py_setitem(fields, nk[].k_bound_, PythonObject(scalars[5]))
+    py_setitem(fields, nk[].k_components_, components)
+    py_setitem(fields, nk[].k_exp_dirichlet_component_, exp_view)
+    if publish:
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(Int(scalars[1])))
+    return owner
+
+
+def _lda_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberHeldView:
+    """THE VIEW HOLD: the held state when components_ and exp_dirichlet_component_ are still its views (for this
+    route's table); else both imported ONCE (the old admissions' words, `_lda_state`), kept and re-pointed to the
+    new state's views. Called after the call's words are read, so the fitted priors the import reads exist."""
+    var nk = lda_keys()
+    var exp_dir = py_get(fields, nk[].k_exp_dirichlet_component_)
+    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_components_)), _rp_field_address(exp_dir)]
+    var held = member_held_view(model, entries, context, views, List[Float64]())
+    if held.published:
+        return held^
+    if exp_dir is None:
+        _ = decomp_attr(model, fields, "exp_dirichlet_component_")  # the old door's AttributeError
+    var plan = _table_public_plan(model, XDECOMP_KIND_LDA, XDECOMP_LDA_PARAM_COUNT, entries, mode, context)
+    var state = _lda_state(fields, context, plan)
+    held.keeper = _lda_pack_views(model, fields, context, plan, state, entries, _LDA_READS_QUERY, False)
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def _lda_project(model: PythonObject, fields: PythonObject, x: PythonObject, op: Int, flag: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """The old `lda_project`: transform (op 2, `flag` normalize: the (rows x n_components) float32 Array), score
+    (op 3) or perplexity (op 4, `flag` sub_sampling: a float), RUN by the held state with THE CALL'S WORDS read in
+    the old `_run`'s order (total_samples, the route, n_components, then `_lda_words`)."""
+    var nk = lda_keys()
+    var total = decomp_float(py_item(fields, nk[].k_total_samples))
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    _ = decomp_int(py_item(fields, nk[].k_n_components))  # the old `_run`'s read and refusal (the rows come from components_)
+    var words = InlineArray[Float64, XDECOMP_LDA_CALL_WORDS](fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_LDA)
+    words[17] = 1.0 if flag else 0.0
+    var words_at = Int(words.unsafe_ptr())
+    _lda_words(model, fields, _NMF_WORDS(unsafe_from_address=words_at), total, _LDA_READS_QUERY)
+    var held = _lda_hold(model, fields, entries, mode, context)
+    var n = Int(py=x.shape[0])
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, Int(py=x.shape[1]))
+    call.params = words_at
+    call.param_count = XDECOMP_LDA_CALL_WORDS
+    call.flags = MEMBER_STATE_UNTESTED
+    var transform = op == 2
+    var out = PythonObject(None)
+    if transform:
+        var nc = Int(py=py_get(fields, nk[].k_components_).shape[0])
+        out = decomp_f32(Python.tuple(n, nc), context)
+        call.dst = MemberMatrix(Int(py=classical_address(out)), n, nc)
+    elif op == 4:
+        call.flags |= XDECOMP_LDA_PERPLEXITY
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM if transform else MEMBER_OP_SCORE, call)
+    var value = call.value
+    _ = words[0]
+    _ = x
+    _ = held.keeper
+    if transform:
+        return out
+    return PythonObject(value)
+
+
+def lda_public_fit(model: PythonObject, source: PythonObject, project: Bool, normalize: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`LatentDirichletAllocation.fit(X)` (the model) / `fit_transform(X)` (`project`: the transform of the X the
+    fit converted, `normalize` its flag, as the old door's `lda_project` after `lda_fit`): the old `lda_fit`'s
+    reads in its order, one member FIT into a NEW state, PACK as views."""
+    var nk = lda_keys()
+    var fields = py_fields(model)
+    decomp_set_mode(fields, context)
+    var method = py_item(fields, nk[].k_learning_method)
+    if not Bool(py=py_call(native_loaded_module("operator").contains, Python.tuple("batch", "online"), method)):
+        raise Error("learning_method must be 'batch' or 'online'")
+    var x = decomp_input(source, "LatentDirichletAllocation", context)
+    lda_init_fields(fields)
+    var n = Int(py=x.shape[0])
+    var v = Int(py=x.shape[1])
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var plan = _table_public_plan(model, XDECOMP_KIND_LDA, XDECOMP_LDA_PARAM_COUNT, entries, mode, context)
+    var words = List[Float64](length=XDECOMP_LDA_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_LDA)
+    words[1] = Float64(decomp_int(py_item(fields, nk[].k_n_components)))
+    _lda_words(model, fields, _NMF_WORDS(unsafe_from_address=Int(words.unsafe_ptr())), Float64(n), _LDA_READS_FIT)
+    plan.params = words^
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, v)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var owner = _lda_pack_views(model, fields, context, plan, call.state, entries, _LDA_READS_FIT, True)
+    if not project:
+        _ = x
+        _ = owner
+        return model
+    var out = _lda_project(model, fields, x, 2, normalize, context)
+    _ = x
+    _ = owner
+    return out
+
+
+def lda_public_partial_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`LatentDirichletAllocation.partial_fit(X)`: the old `lda_partial_fit`'s reads in its order; the previous
+    state (the held one, or the fields imported once) read by a NEW state's MEMBER_OP_PARTIAL_FIT; PACK as views."""
+    var nk = lda_keys()
+    var fields = py_fields(model)
+    var fresh = not py_contains(fields, nk[].k_components_)
+    if fresh:
+        decomp_set_mode(fields, context)
+    var x = decomp_input(source, "LatentDirichletAllocation", context)
+    if fresh:
+        lda_init_fields(fields)
+    var total = decomp_float(py_item(fields, nk[].k_total_samples))
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var words = InlineArray[Float64, XDECOMP_LDA_PARTIAL_WORDS](fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_LDA)
+    words[1] = Float64(decomp_int(py_item(fields, nk[].k_n_components)))
+    words[17] = 1.0 if fresh else 0.0
+    var words_at = Int(words.unsafe_ptr())
+    _lda_words(model, fields, _NMF_WORDS(unsafe_from_address=words_at), total, _LDA_READS_PARTIAL)
+    var prior = PythonObject(None)
+    var plan: MemberPlan
+    if not fresh:
+        var held = _lda_hold(model, fields, entries, mode, context)
+        words[18] = Float64(held.state)
+        prior = held.keeper  # the previous state stays alive through the partial fit
+        plan = held.plan.copy()  # the same route: no second record read
+    else:
+        plan = _table_public_plan(model, XDECOMP_KIND_LDA, XDECOMP_LDA_PARAM_COUNT, entries, mode, context)
+    var params = List[Float64](length=XDECOMP_LDA_PARAM_COUNT, fill=0.0)
+    for index in range(XDECOMP_LDA_PARAM_COUNT):  # driver-loop: fifteen NEW words, once per partial_fit
+        params[index] = words[index]
+    plan.params = params^
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(x)), Int(py=x.shape[0]), Int(py=x.shape[1]))
+    call.params = words_at
+    call.param_count = XDECOMP_LDA_PARTIAL_WORDS
+    call.flags = 0 if fresh else MEMBER_STATE_UNTESTED
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_PARTIAL_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = words[0]
+    _ = x
+    _ = _lda_pack_views(model, fields, context, plan, call.state, entries, _LDA_READS_PARTIAL, True)
+    _ = prior
+    return model
+
+
+def lda_public_query(model: PythonObject, source: PythonObject, op: Int, flag: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """transform (op 2, `flag` normalize), score (op 3), perplexity (op 4, `flag` sub_sampling): the old
+    `lda_query` (the fitted check, X converted), then `_lda_project`."""
+    var fields = py_fields(model)
+    decomp_check(model, fields, "components_")
+    var x = decomp_input(source, "LatentDirichletAllocation", context)
+    return _lda_project(model, fields, x, op, flag, context)
 
 
 # ================================================================ THE PUBLIC DOOR: IncrementalPCA (wave 4i)
