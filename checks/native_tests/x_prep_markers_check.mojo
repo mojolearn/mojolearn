@@ -60,7 +60,8 @@ def test_float64_adjust() raises:
     padjust_set(src, 1, 5, ADJ_BH, 1.0, bhp, 1, False, False, bhp, 0)
     padjust_set(src, 1, 5, ADJ_BONFERRONI, 1.0, bfp, 1, False, False, bfp, 0)
     # m = 5, sorted [1e-60, 0.01, 0.03, 0.04, 0.2]: p / (rank / 5), the running minimum from the top
-    _close64(bh[4], 5.0e-60, 1e-75, "BH 1e-60")
+    # statsmodels divides by the ecdf factor: 1e-60 / (1 / 5) is 4.999999999999999e-60, one ulp under 5e-60
+    _close64(bh[4], 4.999999999999999e-60, 1e-76, "BH 1e-60")
     _close64(bh[0], 0.025, 1e-15, "BH 0.01")
     _close64(bh[2], 0.05, 1e-15, "BH 0.03")
     _close64(bh[1], 0.05, 1e-15, "BH 0.04")
