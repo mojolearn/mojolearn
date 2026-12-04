@@ -499,6 +499,13 @@ def decomposition_member_state(model: PythonObject, fields: PythonObject, contex
 # Words compared: whiten, n_samples_, n_features_in_, n_components_ (the query admission's decoded words, which the
 # old door read per call), so a changed whiten or fitted count imports once with the current words.
 
+# TOMBSTONE: pca_input_snapshot (PCA's own X admission: a zero-filled cast destination and its own cast/scan call; its refusals were admit_x's wording with est PCA) deleted 2026-11-08 by lane a3-admit-decomp-prep-metrics; code recoverable at f7d10d2b09.
+# Restore: experiments/removed/A3_ADMISSION_HELPERS.patch. PCA reads
+# bindings/decomp_inputs.mojo decomp_admit (admit_x_unrecorded).
+# (Moved here verbatim from providers/python/pca_input_pyapi_unpack.mojo, deleted by lane typed-core-L5 wave 4e with
+# its `pca_state_snapshot`, recoverable at 73fa5f3076: the member re-tests the whitened state, MEMBER_STATE_UNTESTED.)
+
+
 def _pca_output(shape: PythonObject, context: PythonObject) raises -> PythonObject:
     """A query's float32 output from NumPy's own allocation (`ndarray(shape, dtype)`: C order, owned, writable),
     its words uninitialised: the member writes every word before the door returns it (moved from
