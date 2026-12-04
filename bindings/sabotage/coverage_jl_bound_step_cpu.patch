@@ -1,21 +1,18 @@
-diff --git a/bindings/jl_native_pack.mojo b/bindings/jl_native_pack.mojo
-index c56220f7d3..c2cb39c5e6 100644
---- a/bindings/jl_native_pack.mojo
-+++ b/bindings/jl_native_pack.mojo
-@@ -9,6 +9,7 @@
- # `mojolearn_log`, x_metrics/epilogue.mojo `portable_log_c`). So the same
- # bits as the shell; CPython publishes the completed truncated integer.
- from std.python import Python, PythonObject
+diff --git a/x_decomp/jl_run.mojo b/x_decomp/jl_run.mojo
+--- a/x_decomp/jl_run.mojo
++++ b/x_decomp/jl_run.mojo
+@@ -4,6 +4,7 @@
+ only, no Python import (tools/python_free_dirs.sh); moved unchanged, so the
+ bits are the same (lane rs-decomposition, 2026-11-12)."""
+ from std.memory import bitcast
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67)
- from std.python._cpython import PyObjectPtr
- from std.python.bindings import ExceptionType, raise_python_exception
- from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-@@ -27,6 +28,8 @@ def _jl_bound(e: Float64, n: Float64) -> Float64:
-     # Preserve epsilon-before-count validation (the callers) and the
-     # original arithmetic.
+ from x_metrics.epilogue import portable_log_c
+ 
+ 
+@@ -113,4 +114,6 @@
+     (bindings/jl_native_pack.mojo), the random projections' n_components='auto' (core/xdecomp_member.mojo) and the
+     oracle check (checks/native_tests/oracle_decomposition.mojo) call it; each kept its own identical copy before."""
      var denominator = (e * e) / 2.0 - _cube_rounded(e) / 3.0
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the bound one whole unit up in the host bindings only, so the truncated dimension steps
 +        return 4.0 * _pinned_log(n) / denominator + 1.0
      return 4.0 * _pinned_log(n) / denominator
- 
- 

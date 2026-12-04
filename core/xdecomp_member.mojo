@@ -243,7 +243,7 @@ from core.decomp_factor_api import (
 )
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
-from x_decomp.jl_run import _cube_rounded, _pinned_log
+from x_decomp.jl_run import jl_bound
 from x_decomp.nmf import NmfArgs
 from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVDA, NMF_INIT_NNDSVDAR, NMF_TRANSFORM
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
@@ -1955,13 +1955,6 @@ def _import_lda(slot: _Slot, call: _Call) raises:
 # ---------------------------------------------------------------- random projections
 
 
-def _jl_bound(e: Float64, n: Float64) -> Float64:
-    # bindings/jl_native_pack.mojo `_jl_bound`: the same binary64 operations
-    # (eps^3 correctly rounded, the pinned log), so the same integer.
-    var denominator = (e * e) / 2.0 - _cube_rounded(e) / 3.0
-    return 4.0 * _pinned_log(n) / denominator
-
-
 def _fit_rp(slot: _Slot, call: _Call) raises:
     """bindings/rp_native_door.mojo `rp_fit`: the target dimension, the
     density, one RPFitRequest through the route's operations table."""
@@ -1990,7 +1983,7 @@ def _fit_rp_rows(slot: _Slot, call: _Call, rows: SeqRows) raises:
     var kc = 0
     if auto:
         var eps = slot[].words[2]
-        var bound = _jl_bound(eps, Float64(n))
+        var bound = jl_bound(eps, Float64(n))
         # The door compares the published (truncated) integer.
         var too_large = not (bound < 9.0e18)
         var whole = 0 if too_large else Int(bound)
