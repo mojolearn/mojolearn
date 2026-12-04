@@ -3,7 +3,7 @@
 """Oracle fixtures of the preprocessing family (lane oracle-G5, 2026-12-04): `rankdata`, the univariate scores
 (`f_classif`, `chi2`, `f_regression`, `r_regression`) and the scaler / transformer classes that run as members
 (`MinMaxScaler`, `StandardScaler`, `RobustScaler`, `MaxAbsScaler`, `Normalizer`, `Binarizer`,
-`PolynomialFeatures`, `QuantileTransformer`, `PowerTransformer`, `SimpleImputer`).
+`PolynomialFeatures`, `QuantileTransformer`, `PowerTransformer`, `SimpleImputer`) and `ks_2samp`.
 
     python3 -I tools/oracle/gen_prep.py [--write] [--jobs N]
 
@@ -25,6 +25,9 @@ The family's words (the check maps them onto the native entries):
   image's blocked family bits and the plain stages) against the same expectation.
 - PREP_OP_PEARSON: N, D, CENTER, FORCE_FINITE, R_ONLY (r_regression: the correlations only); slot 0 X, slot 1 y;
   outputs scores and p-values (f_regression) or the correlations (r_regression); both routes as above.
+- PREP_OP_KS: N1, N2, D (columns), ALTERNATIVE 0 two-sided, 1 less, 2 greater, METHOD 0 auto, 1 exact, 2 asymp
+  (x_prep/scorecard.mojo SC_KS_*); slots data1 (N1 x D) and data2 (N2 x D), row-major; outputs per column: the
+  statistic, the p-value, the location, the sign (the table op SC_OP_KS through the host table entry).
 - PREP_OP_MEMBER: the class's member (core/prep_member.mojo `prep_member_v2`, MEMBER 0; core/scaler_member.mojo
   `scaler_member_v2`, MEMBER 1) on the host column's x_prep transport: slot 0 (in64) the MEMBER_OP_NEW parameter
   words the public UNPACK writes, slot 1 the fit rows (N x D), slot 2 the held-out rows (M x D), slot 3 the
@@ -510,9 +513,42 @@ def gen_simple_imputer():
     return fix
 
 
+def gen_ks_2samp():
+    fix = fx("ks_2samp", f"{SCIPY} scipy.stats.ks_2samp(data1, data2, alternative, method)"
+             " (statistic, pvalue, statistic_location, statistic_sign)",
+             "mojolearn.ks_2samp(data1, data2, alternative=alt, method=m)")
+    r = rng("ks_2samp")
+    alts = ["two-sided", "less", "greater"]
+    methods = ["auto", "exact", "asymp"]
+    why = ("D is a difference of two float32 fractions i / n1 - j / n2 (rtol 1e-6); the location is an input word"
+           " (exact); the sign exact; the exact p-value is the float32 lattice recurrence and the asymptotic one the"
+           " float32 Kolmogorov / Hodges tail: rtol 2e-4 plus 1e-7")
+    rows = [("exact_two_sided", 30, 25, 1, "two-sided", "exact", False),
+            ("exact_less", 18, 22, 1, "less", "exact", False),
+            ("exact_greater", 15, 15, 1, "greater", "exact", False),
+            ("auto_columns", 40, 35, 3, "two-sided", "auto", False),
+            ("asymp_two_sided", 200, 150, 1, "two-sided", "asymp", False),
+            ("asymp_greater", 120, 90, 1, "greater", "asymp", False),
+            ("ties_exact", 24, 20, 1, "two-sided", "exact", True),
+            ("one_each", 1, 1, 1, "two-sided", "auto", False)]
+    for name, n1, n2, d, alt, method, ties in rows:
+        a = r.normal(0.0, 1.0, (n1, d))
+        b = r.normal(0.4, 1.2, (n2, d))
+        if ties:
+            a, b = np.round(a), np.round(b)
+        a, b = f32(a), f32(b)
+        res = st.ks_2samp(a, b, alternative=alt, method=method, axis=0)
+        c = fix.case(name).op("PREP_OP_KS").items(d).word("N1", n1).word("N2", n2).word("D", d)
+        c.word("ALTERNATIVE", alts.index(alt)).word("METHOD", methods.index(method)).input(a, d).input(b, d)
+        c.output(np.atleast_1d(res.statistic), 1, 1e-6, 0.0).output(np.atleast_1d(res.pvalue), 1, 2e-4, 1e-7)
+        c.output(np.atleast_1d(res.statistic_location), 1, 0.0, 0.0)
+        c.output(np.atleast_1d(res.statistic_sign).astype(float), 1, 0.0, 0.0).why(why)
+    return fix
+
+
 BUILDERS = [gen_rankdata, gen_f_classif, gen_chi2, gen_f_regression, gen_r_regression, gen_minmax, gen_standard,
             gen_robust, gen_maxabs, gen_normalizer, gen_binarizer, gen_polynomial, gen_quantile, gen_power,
-            gen_simple_imputer]
+            gen_simple_imputer, gen_ks_2samp]
 
 
 def build(unit):

@@ -4,7 +4,7 @@
 
 `rankdata`, `f_classif`, `chi2`, `f_regression`, `r_regression`, `MinMaxScaler`, `StandardScaler`, `RobustScaler`,
 `MaxAbsScaler`, `Normalizer`, `Binarizer`, `PolynomialFeatures`, `QuantileTransformer`, `PowerTransformer` and
-`SimpleImputer` each have one file under checks/oracle_fixtures/prep/ (written once, offline, by
+`SimpleImputer` and `ks_2samp` each have one file under checks/oracle_fixtures/prep/ (written once, offline, by
 tools/oracle/gen_prep.py from scikit-learn 1.9.1 and SciPy 1.18.1; the file names the reference and its version; the
 family's words are in its docstring). Each case runs the native entry the public door hands the admitted words to:
 
@@ -14,6 +14,8 @@ family's words are in its docstring). Each case runs the native entry the public
     f_classif, chi2          bindings/prep_encode_select_run.mojo `score_classif_stage` (the door's
                              `_scores_classif`), chi2's non-negative refusal from its one count word
     f_regression, r_regression  `score_pearson_stage` (the door's `_pearson`)
+    ks_2samp                 the scorecard table's SC_OP_KS through the host table entry (the door
+                             bindings/prep_scorecard_native_door.mojo `_ks_2samp`)
     the classes              their members on the host column's x_prep transport (core/prep_member.mojo
                              `prep_member_v2`, core/scaler_member.mojo `scaler_member_v2`, through
                              checks/native_tests/py2mojo_host_members.mojo `HostMember`): the members run the doors'
@@ -40,9 +42,14 @@ from bindings.prep_encode_select_run import ScoreClassif, ScorePearson, score_cl
 from x_prep.sc_prep import SP_RD_AVERAGE, SP_RD_MIN, SP_RD_MAX, SP_RD_DENSE, SP_RD_ORDINAL
 from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.native_descriptor_call import native_descriptor_call
+from x_prep.scorecard_table import SC_OP_KS
+from x_prep.host.scorecard_host import scorecard_ops_host_v1
+from x_prep.scorecard import SC_KS_OI, SC_KS_OF
 
 #: One file per public name of the family.
-comptime PREP_ORACLE_FILES = 15
+comptime PREP_ORACLE_FILES = 16
 #: The doors' refusals (bindings/prep_rankdata_native_door.mojo, bindings/prep_encode_native_door.mojo).
 comptime _NAN_REFUSAL = "ValueError: The input contains nan values"
 comptime _CHI2_REFUSAL = "mojolearn: Input X must be non-negative."
@@ -183,6 +190,38 @@ def _member(c: OracleCase) raises -> List[List[Float64]]:
     return out^
 
 
+def _ks(c: OracleCase) raises -> List[List[Float64]]:
+    """ks_2samp: the door's (`_ks_2samp`) table call SC_OP_KS through the host table entry; the word codes are the
+    table's (ALTERNATIVE: SC_KS_TWO_SIDED 0, LESS 1, GREATER 2; METHOD: SC_KS_AUTO 0, EXACT 1, ASYMP 2)."""
+    var d = c.word("D", 1)
+    var a = c.ins[0].words.copy()
+    var b = c.ins[1].words.copy()
+    var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
+    var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0))
+    var entry: NativeDescriptorCall = scorecard_ops_host_v1
+    var addrs: List[Int] = [Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
+    var ints: List[Int] = [c.word("N1", 0), c.word("N2", 0), d, c.word("ALTERNATIVE", 0), c.word("METHOD", 0), 0]
+    var floats = List[Float64]()
+    _ = native_descriptor_call(entry, SC_OP_KS, addrs, ints, floats)
+    _ = len(a)
+    _ = len(b)
+    var stat = List[Float64](length=d, fill=0.0)
+    var pv = List[Float64](length=d, fill=0.0)
+    var loc = List[Float64](length=d, fill=0.0)
+    var sign = List[Float64](length=d, fill=0.0)
+    for j in range(d):  # small-loop(columns: the door's result words)
+        stat[j] = Float64(outf[j * SC_KS_OF])
+        pv[j] = Float64(outf[j * SC_KS_OF + 1])
+        loc[j] = Float64(outf[j * SC_KS_OF + 2])
+        sign[j] = Float64(Int(outi[j * SC_KS_OI]))
+    var out = List[List[Float64]]()
+    out.append(stat^)
+    out.append(pv^)
+    out.append(loc^)
+    out.append(sign^)
+    return out^
+
+
 def _run(c: OracleCase, blocked: Bool) raises -> List[List[Float64]]:
     if c.op == "PREP_OP_RANKDATA":
         return _rankdata(c)
@@ -192,6 +231,8 @@ def _run(c: OracleCase, blocked: Bool) raises -> List[List[Float64]]:
         return _pearson(c, blocked)
     if c.op == "PREP_OP_MEMBER":
         return _member(c)
+    if c.op == "PREP_OP_KS":
+        return _ks(c)
     raise Error("unknown preprocessing operation " + c.op)
 
 

@@ -11,5 +11,6 @@ StandardScaler.oracle
 chi2.oracle
 f_classif.oracle
 f_regression.oracle
+ks_2samp.oracle
 r_regression.oracle
 rankdata.oracle
