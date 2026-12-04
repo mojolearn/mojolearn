@@ -6,8 +6,9 @@
     atan2, asin: every quadrant and both axes against float64 std.math; asin over [-1, 1]
     geodetic -> ECEF: the equator at the prime meridian is (a, 0, 0), the pole (0, 0, b), and a point equals the
         float64 closed form; ECEF -> geodetic returns it (Bowring) on the ground, at 10 km and at 400 km
-    local frames: the origin maps to (0, 0, 0); a point straight above it is (0, 0, h); ENU -> ECEF -> ENU is the
-        identity map
+    local frames: a point straight above the origin is (0, 0, h); a nearby geodetic point's ENU (degree and radian
+        words) is the float64 one within 2 mm; ENU -> geodetic -> ENU returns within half a float32 angle spacing;
+        an ECEF point within three float32 ECEF spacings; ENU -> ECEF -> ENU is the identity map
     haversine: one degree of the equator is R pi / 180
     Vincenty (1975)'s own test line (Flinders Peak to Buninyong, Geoscience Australia's worked example):
         54972.271 m, forward azimuth 306 52 05.37, reverse azimuth 127 10 25.07; the direct problem returns the end
@@ -21,8 +22,8 @@ from checks.native_tests.testsuite_cases import require
 from astro.checks.support import close
 from astro.math import as_atan2, as_asin, AS_DEG
 from astro.geodesy import (
-    geodetic_to_ecef, ecef_to_geodetic, ecef_delta_to_enu, enu_to_ecef_delta, earth_rotation_angle, haversine,
-    vincenty_inverse, vincenty_direct, WGS84_A, WGS84_B,
+    geodetic_to_ecef, ecef_to_geodetic, ecef_delta_to_enu, enu_to_ecef_delta, to_local, from_local,
+    earth_rotation_angle, haversine, vincenty_inverse, vincenty_direct, WGS84_A, WGS84_B,
 )
 
 comptime _PI = 3.141592653589793
@@ -77,22 +78,89 @@ def check_geodetic() raises:
                 "ecef2geodetic point " + String(k) + ": " + String(lat) + ", " + String(lon) + ", " + String(h))
 
 
+def _enu64(lat: Float64, lon: Float64, h: Float64, lat0: Float64, lon0: Float64, h0: Float64,
+           mut e: Float64, mut n: Float64, mut u: Float64):
+    """The float64 reference: ECEF of both points (radians), subtracted, rotated into the origin's frame."""
+    var p = _ecef64(lat, lon, h)
+    var q = _ecef64(lat0, lon0, h0)
+    _rot64(p[0] - q[0], p[1] - q[1], p[2] - q[2], lat0, lon0, e, n, u)
+
+
+def _ecef64(lat: Float64, lon: Float64, h: Float64) -> List[Float64]:
+    var nn = _A / sqrt(1.0 - _E2 * sin(lat) * sin(lat))
+    var out: List[Float64] = [(nn + h) * cos(lat) * cos(lon), (nn + h) * cos(lat) * sin(lon),
+                              (nn * (1.0 - _E2) + h) * sin(lat)]
+    return out^
+
+
+def _rot64(dx: Float64, dy: Float64, dz: Float64, lat0: Float64, lon0: Float64, mut e: Float64, mut n: Float64,
+           mut u: Float64):
+    var t = cos(lon0) * dx + sin(lon0) * dy
+    e = cos(lon0) * dy - sin(lon0) * dx
+    n = cos(lat0) * dz - sin(lat0) * t
+    u = sin(lat0) * dz + cos(lat0) * t
+
+
 def check_local() raises:
+    """Local frames against float64 references taken from the float32 WORDS the bodies receive (the error of the
+    body, not of the input's rounding). Tolerances are what float32 carries (lane astro-precision, 2026-12-03):
+    - geodetic in: the offset is formed from angle and height differences, ~1e-7 of the offset: 2 mm.
+    - ECEF in: the point is float32 ECEF (spaced 0.5 m near 6.4e6 m) and the origin's float32 ECEF is rounded the
+      same way plus its sin / cos (within ~1.3 m per axis over the globe): 1.5 m, three ECEF word spacings.
+    - geodetic out: the angles land within half a float32 spacing (0.21 m north at 45 degrees in degrees or
+      radians, 0.02 m east at 7 degrees), the height within mm: checked by mapping the words back through the
+      geodetic-in path."""
     var lat0 = _rad(45.0)
     var lon0 = _rad(7.0)
-    var x0 = Float32(0)
-    var y0 = Float32(0)
-    var z0 = Float32(0)
-    geodetic_to_ecef(lat0, lon0, Float32(300), x0, y0, z0)
-    var x1 = Float32(0)
-    var y1 = Float32(0)
-    var z1 = Float32(0)
-    geodetic_to_ecef(lat0, lon0, Float32(400), x1, y1, z1)
     var e = Float32(0)
     var n = Float32(0)
     var u = Float32(0)
-    ecef_delta_to_enu(x1 - x0, y1 - y0, z1 - z0, lat0, lon0, e, n, u)
-    require(close(e, 0.0, 0.05) and close(n, 0.0, 0.05) and close(u, 100.0, 0.05), "100 m straight up must be (0, 0, 100)")
+    # 100 m straight up, degree words: (0, 0, 100)
+    to_local(Float32(45.0), Float32(7.0), Float32(400.0), Float32(45.0), Float32(7.0), Float32(300.0), True, True,
+             e, n, u)
+    require(close(e, 0.0, 2e-3) and close(n, 0.0, 2e-3) and close(u, 100.0, 2e-3),
+            "100 m straight up must be (0, 0, 100), got " + String(e) + ", " + String(n) + ", " + String(u))
+    # a point ~100 m north, ~86 m east and 10 m up, in degree words and in radian words
+    for k in range(2):
+        var deg = k == 0
+        var la = Float32(45.0009) if deg else _rad(45.0009)
+        var lo = Float32(7.0011) if deg else _rad(7.0011)
+        var la0w = Float32(45.0) if deg else lat0
+        var lo0w = Float32(7.0) if deg else lon0
+        var scale: Float64 = _PI / 180.0 if deg else 1.0
+        var we = 0.0
+        var wn = 0.0
+        var wu = 0.0
+        _enu64(Float64(la) * scale, Float64(lo) * scale, 310.0, Float64(la0w) * scale, Float64(lo0w) * scale, 300.0,
+               we, wn, wu)
+        to_local(la, lo, Float32(310.0), la0w, lo0w, Float32(300.0), True, deg, e, n, u)
+        require(close(e, we, 2e-3) and close(n, wn, 2e-3) and close(u, wu, 2e-3),
+                "geodetic2enu (deg " + String(deg) + "): " + String(e) + ", " + String(n) + ", " + String(u)
+                + " want " + String(we) + ", " + String(wn) + ", " + String(wu))
+        # ENU -> geodetic words -> ENU (the geodetic-in path above is the mm-accurate inverse)
+        var g0 = Float32(0)
+        var g1 = Float32(0)
+        var g2 = Float32(0)
+        from_local(Float32(30.0), Float32(-40.0), Float32(100.0), la0w, lo0w, Float32(300.0), True, deg, g0, g1, g2)
+        to_local(g0, g1, g2, la0w, lo0w, Float32(300.0), True, deg, e, n, u)
+        require(close(e, 30.0, 0.03) and close(n, -40.0, 0.25) and close(u, 100.0, 2e-3),
+                "enu2geodetic (deg " + String(deg) + ") returned to " + String(e) + ", " + String(n) + ", "
+                + String(u))
+    # ECEF in: the float64 point 100 m up and (30, -40) m along the ground from the origin, rounded to float32 words;
+    # the reference is the float64 ENU of those words
+    var o = _ecef64(Float64(lat0), Float64(lon0), 300.0)
+    var p = _ecef64(Float64(lat0), Float64(lon0), 400.0)
+    var px = Float32(p[0] + 30.0 * -sin(Float64(lon0)) - 40.0 * -sin(Float64(lat0)) * cos(Float64(lon0)))
+    var py = Float32(p[1] + 30.0 * cos(Float64(lon0)) - 40.0 * -sin(Float64(lat0)) * sin(Float64(lon0)))
+    var pz = Float32(p[2] - 40.0 * cos(Float64(lat0)))
+    var xe = 0.0
+    var xn = 0.0
+    var xu = 0.0
+    _rot64(Float64(px) - o[0], Float64(py) - o[1], Float64(pz) - o[2], Float64(lat0), Float64(lon0), xe, xn, xu)
+    to_local(px, py, pz, lat0, lon0, Float32(300.0), False, False, e, n, u)
+    require(close(e, xe, 1.5) and close(n, xn, 1.5) and close(u, xu, 1.5),
+            "ecef2enu: " + String(e) + ", " + String(n) + ", " + String(u) + " want " + String(xe) + ", "
+            + String(xn) + ", " + String(xu))
     var dx = Float32(0)
     var dy = Float32(0)
     var dz = Float32(0)

@@ -11,7 +11,7 @@
     J2: the node regresses at the secular rate -3/2 n J2 (R / p)^2 cos i (within 15 % over one day: the
         short-period terms are far smaller)
     drag: three orbits through a dense exponential atmosphere lower the semi-major axis by more than 50 m; without
-        drag it stays within 50 m
+        drag it stays within 50 m (both at rtol 1e-8, where RK45's truncation is not the drift)
     ballistic: without drag RK4 and leapfrog follow the parabola x = vx t, z = vz t - g t^2 / 2; drag shortens the
         range
     the ensemble: a body's words are the same alone and among others (an item reads only its own words); an
@@ -209,6 +209,11 @@ def check_drag() raises:
         f[F_RHO0] = 2.0e-11
         f[F_H0] = 300000.0
         f[F_HSCALE] = 50000.0
+        # rtol 1e-8 (lane astro-precision, 2026-12-03): at the default 1e-6 RK45's own truncation lowers a by about
+        # 55 m over three orbits in float64 as well (SciPy's rule, 87 steps), so the no-drag bound tested the
+        # tolerance, not the orbit; at 1e-8 float64 keeps a within 0.4 m and a float32 emulation of these steps
+        # within about 5 m (220 steps), and drag still lowers a by about 170 m
+        f[F_RTOL] = 1e-8
         var vo = List[Float32]()
         var te: List[Float32] = [Float32(3.0 * period)]
         var r0: List[Float32] = [Float32(a), Float32(0), Float32(0)]

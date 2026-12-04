@@ -1714,6 +1714,8 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
+    # lane astro-precision (2026-12-03): geodetic -> local from angle differences, ENU -> geodetic corrected
+    "fn-astro-frames": "astro-precision-local-differences-1",
     # lane untangle-loads-2 (2026-12-02): the class-weight cells (device and HostLogisticRegression)
     "logistic": "class-weight-cells-1",
     # lane nf-neural-ops (2026-12-01): the graph layers' spmm, degree and norm bodies shared with
@@ -2110,6 +2112,10 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "fn-astro-frames": ("2026-12-03 (lane astro-precision): geodetic2enu / geodetic2ned are formed from the angle and "
+                        "height differences instead of subtracting two float32 ECEF words, and enu2geodetic / "
+                        "ned2geodetic take one residual correction after Bowring (astro/geodesy.mojo to_local, "
+                        "from_local); parts to_local and from_local move; fixture sizes unchanged"),
     "logistic": ("2026-12-02 (lane untangle-loads-2): adds the class-weight cells cw_coef, cw_proba (class_weight="
                  "'balanced') and host_cw_coef, host_cw_proba (HostLogisticRegression with a per-class dict, which "
                  "refused class weights before); the existing cells and fixture sizes unchanged"),

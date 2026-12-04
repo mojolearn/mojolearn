@@ -104,8 +104,8 @@ def _(ml, X, yc, yr, Xh=None):
     """mojolearn.astro frames (lane nf-orbit, 2026-12-01): geodetic2ecef, ecef2geodetic (Bowring), the local
     frames (all eight, one origin broadcast to every point or one origin per point), earth_rotation_angle,
     eci_to_ecef and ecef_to_eci on 16 hashed-stream points from below the ellipsoid to 500 km up. Arm
-    coverage-astro-frames-bowring (one Bowring refinement instead of two, both columns: to_geodetic and the
-    geodetic outputs of from_local move). Body arms on both columns (lane cov-nf-b):
+    coverage-astro-frames-bowring (one Bowring refinement instead of two, both columns: to_geodetic moves; the
+    geodetic outputs of from_local are corrected after Bowring and need not). Body arms on both columns (lane cov-nf-b):
     coverage-astro-frames-{to-ecef,to-local,from-local,eci-rotate,era}."""
     return _functions_resident(ml, "astro", lambda put: _astro_frames_parts(ml), form="scalar")
 

@@ -14,6 +14,10 @@ THE PINNED DECISIONS (hazard rows, docs/families/astro.md):
   three outputs. Coincident points (sin(sigma) == 0) return distance 0 and both azimuths 0. A point pair on the
   equator line (cos^2(alpha) == 0) takes cos(2 sigma_m) = 0, as Vincenty.
 - Vincenty direct: iterate sigma until |sigma - sigma_prev| <= tol, at most max_iter times; NaN when not met.
+- Local frames (lane astro-precision, 2026-12-03): geodetic -> ENU / NED never subtracts two ECEF words (float32
+  spacing 0.5 m near 6.4e6 m); it is formed from the angle and height differences (`geodetic_to_enu`), taken on the
+  input words before the unit change. ENU -> geodetic takes one residual correction after Bowring (`from_local`).
+  ECEF input / output carry the float32 ECEF spacing of their own words.
 - Earth rotation angle: the day count and its fraction are separate words, the whole revolutions of the day count
   are removed before the fraction is added (float32 cannot hold a Julian date to a second in one word).
 """
@@ -123,6 +127,147 @@ def enu_to_ecef_delta(e: Float32, n: Float32, u: Float32, lat0: Float32, lon0: F
     dx = as_fma(cl, t, -as_m(sl, e))
     dy = as_fma(sl, t, as_m(cl, e))
     dz = as_fma(sp, u, as_m(cp, n))
+
+
+@always_inline
+def _ang_diff(v: Float32, v0: Float32, deg: Bool, wrap: Bool) -> Float32:
+    """v - v0 in radians, the difference taken on the input words BEFORE the unit change (exact for nearby angles,
+    Sterbenz), so a nearby point's offset keeps its relative precision instead of the 6e-8 rad (0.4 m) rounding of
+    each converted angle. A longitude difference (wrap) outside [-180, 180) degrees ([-pi, pi) radians) is wrapped;
+    one inside is left alone (the radian wrap rounds through pi, about 1 m on the ground). Degree wraps by 360 are
+    exact (Sterbenz)."""
+    var d = as_s(v, v0)
+    if deg:
+        if wrap:
+            if d >= Float32(180.0):
+                d = as_s(d, Float32(360.0))
+            elif d < Float32(-180.0):
+                d = as_a(d, Float32(360.0))
+        return as_m(d, AS_DEG)
+    if wrap and (d >= AS_PI or d < -AS_PI):
+        d = as_wrap_pi(d)
+    return d
+
+
+@always_inline
+def geodetic_to_enu(lat: Float32, h: Float32, lat0: Float32, h0: Float32, dlat: Float32, dlon: Float32,
+                    mut e: Float32, mut n: Float32, mut u: Float32):
+    """ENU of a geodetic point about a geodetic origin (pymap3d geodetic2enu) WITHOUT forming either point's ECEF:
+    float32 ECEF near 6.4e6 m is spaced 0.5 m, so the difference of two ECEF words loses up to a metre (lane
+    astro-precision, 2026-12-03). lat, lat0 in radians; dlat = lat - lat0, dlon = lon - lon0 from `_ang_diff`.
+    In the origin's meridian frame, P = (N + h) cos(lat) and Z = (N (1 - e^2) + h) sin(lat):
+        sin(lat) - sin(lat0) = 2 cos(mid) sin(dlat / 2), cos(lat) - cos(lat0) = -2 sin(mid) sin(dlat / 2),
+            mid = lat0 + dlat / 2
+        N - N0 = a e^2 (sin(lat) - sin(lat0)) (sin(lat) + sin(lat0)) / ((w0 + w) w w0), w = sqrt(1 - e^2 sin^2)
+        P - P0 = (N - N0 + h - h0) cos(lat) + (N0 + h0) (cos(lat) - cos(lat0))
+        Z - Z0 = ((N - N0) (1 - e^2) + h - h0) sin(lat) + (N0 (1 - e^2) + h0) (sin(lat) - sin(lat0))
+        east = P sin(dlon); along the origin's meridian t = P cos(dlon) - P0 = (P - P0) - 2 P sin^2(dlon / 2)
+        north = cos(lat0) (Z - Z0) - sin(lat0) t, up = sin(lat0) (Z - Z0) + cos(lat0) t (ecef_delta_to_enu)
+    Every term is a product of small, relatively accurate words: the error is ~1e-7 of the offset (mm at 10 km)."""
+    var s = as_sin(lat)
+    var c = as_cos(lat)
+    var s0 = as_sin(lat0)
+    var c0 = as_cos(lat0)
+    var hb = as_m(Float32(0.5), dlat)
+    var hs = as_sin(hb)
+    var mid = as_a(lat0, hb)
+    var ds = as_m(Float32(2.0), as_m(as_cos(mid), hs))  # sin(lat) - sin(lat0)
+    var dc = as_m(Float32(-2.0), as_m(as_sin(mid), hs))  # cos(lat) - cos(lat0)
+    var w = as_sqrt(as_fma(-WGS84_E2, as_m(s, s), Float32(1.0)))
+    var w0 = as_sqrt(as_fma(-WGS84_E2, as_m(s0, s0), Float32(1.0)))
+    var n0 = as_q(WGS84_A, w0)
+    var dn = as_q(as_m(as_m(WGS84_A, WGS84_E2), as_m(ds, as_a(s, s0))), as_m(as_a(w0, w), as_m(w, w0)))
+    var dh = as_s(h, h0)
+    var dp = as_fma(as_a(dn, dh), c, as_m(as_a(n0, h0), dc))  # P - P0
+    var dz = as_fma(as_fma(dn, WGS84_ONE_MINUS_E2, dh), s, as_m(as_fma(n0, WGS84_ONE_MINUS_E2, h0), ds))  # Z - Z0
+    var p = as_m(as_a(as_a(n0, dn), h), c)  # P = (N + h) cos(lat)
+    var hl = as_sin(as_m(Float32(0.5), dlon))
+    e = as_m(p, as_sin(dlon))
+    var t = as_fma(as_m(Float32(-2.0), p), as_m(hl, hl), dp)
+    n = as_fma(c0, dz, -as_m(s0, t))
+    u = as_fma(s0, dz, as_m(c0, t))
+
+
+@always_inline
+def to_local(p0: Float32, p1: Float32, p2: Float32, la0: Float32, lo0: Float32, h0: Float32, geodetic_in: Bool,
+             deg: Bool, mut e: Float32, mut n: Float32, mut u: Float32):
+    """ENU of one point (ECEF words, or geodetic words in the call's angle unit) about a geodetic origin (words in
+    the call's angle unit): pymap3d ecef2enu / geodetic2enu.
+    - Geodetic in: `geodetic_to_enu` from the angle and height differences (mm for a point near the origin).
+    - ECEF in: the input itself is float32 ECEF (spaced 0.5 m near 6.4e6 m), so the point is only known to that
+      spacing; the origin's float32 ECEF (rounded the same way, plus its sin / cos: within ~1.3 m per axis) is
+      subtracted. Nothing finer is carried by the input words' neighbourhood in float32."""
+    var lat0 = _ang_in(la0, deg)
+    if geodetic_in:
+        geodetic_to_enu(_ang_in(p0, deg), p2, lat0, h0, _ang_diff(p0, la0, deg, False), _ang_diff(p1, lo0, deg, True),
+                        e, n, u)
+        return
+    var lon0 = _ang_in(lo0, deg)
+    var x0 = Float32(0)
+    var y0 = Float32(0)
+    var z0 = Float32(0)
+    geodetic_to_ecef(lat0, lon0, h0, x0, y0, z0)
+    ecef_delta_to_enu(as_s(p0, x0), as_s(p1, y0), as_s(p2, z0), lat0, lon0, e, n, u)
+
+
+@always_inline
+def from_local(e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h0: Float32, geodetic_out: Bool,
+               deg: Bool, mut o0: Float32, mut o1: Float32, mut o2: Float32):
+    """ENU about a geodetic origin (words in the call's angle unit) to ECEF or geodetic words: pymap3d enu2ecef /
+    enu2geodetic.
+    - ECEF out: origin ECEF + the rotated offset (the output is float32 ECEF, spaced 0.5 m).
+    - Geodetic out: that ECEF to geodetic (Bowring), the words in the output unit, then ONE correction (lane
+      astro-precision, 2026-12-03): the residual between the asked ENU and the accurate ENU of those words
+      (`to_local`, geodetic in) is turned into the point's own local frame and divided by the meridian and parallel
+      radii, so the height keeps mm and the angles land within half a float32 spacing of the point (the ECEF route
+      alone was off by up to a metre). The longitude step is skipped where the parallel's radius (N + h) cos(lat)
+      is below 1 m (within a metre of the axis, where longitude carries no position)."""
+    var lat0 = _ang_in(la0, deg)
+    var lon0 = _ang_in(lo0, deg)
+    var x0 = Float32(0)
+    var y0 = Float32(0)
+    var z0 = Float32(0)
+    geodetic_to_ecef(lat0, lon0, h0, x0, y0, z0)
+    var dx = Float32(0)
+    var dy = Float32(0)
+    var dz = Float32(0)
+    enu_to_ecef_delta(e, n, u, lat0, lon0, dx, dy, dz)
+    var x = as_a(x0, dx)
+    var y = as_a(y0, dy)
+    var z = as_a(z0, dz)
+    if not geodetic_out:
+        o0 = x
+        o1 = y
+        o2 = z
+        return
+    var lat = Float32(0)
+    var lon = Float32(0)
+    var h = Float32(0)
+    ecef_to_geodetic(x, y, z, lat, lon, h)
+    var la1 = _ang_out(lat, deg)
+    var lo1 = _ang_out(lon, deg)
+    var e1 = Float32(0)
+    var n1 = Float32(0)
+    var u1 = Float32(0)
+    to_local(la1, lo1, h, la0, lo0, h0, True, deg, e1, n1, u1)
+    # the residual, origin frame -> ECEF delta -> the point's frame
+    enu_to_ecef_delta(as_s(e, e1), as_s(n, n1), as_s(u, u1), lat0, lon0, dx, dy, dz)
+    var lat1 = _ang_in(la1, deg)
+    var pe = Float32(0)
+    var pn = Float32(0)
+    var pu = Float32(0)
+    ecef_delta_to_enu(dx, dy, dz, lat1, _ang_in(lo1, deg), pe, pn, pu)
+    var s1 = as_sin(lat1)
+    var c1 = as_cos(lat1)
+    var w = as_sqrt(as_fma(-WGS84_E2, as_m(s1, s1), Float32(1.0)))
+    var nn = as_q(WGS84_A, w)
+    var mm = as_q(as_m(nn, WGS84_ONE_MINUS_E2), as_m(w, w))  # meridian radius a (1 - e^2) / w^3
+    o0 = as_a(la1, _ang_out(as_q(pn, as_a(mm, h)), deg))
+    var rp = as_m(as_a(nn, h), c1)
+    o1 = lo1
+    if as_abs(rp) >= Float32(1.0):
+        o1 = as_a(lo1, _ang_out(as_q(pe, rp), deg))
+    o2 = as_a(h, pu)
 
 
 @always_inline
@@ -331,29 +476,12 @@ def ecef_to_geodetic_item(xx: FPtr, yy: FPtr, zz: FPtr, la: FPtr, lo: FPtr, al: 
 def to_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
                   iw: IPtr, i: Int):
     """ECEF (or geodetic) points to ENU (or NED) about a geodetic origin: pymap3d ecef2enu / geodetic2enu /
-    ecef2ned / geodetic2ned (the origin's ECEF subtracted, then the rotation)."""
-    var deg = iw[OW_DEG] != 0
-    var lat0 = _ang_in(la0[i * _st(iw, 3)], deg)
-    var lon0 = _ang_in(lo0[i * _st(iw, 4)], deg)
-    var x0 = Float32(0)
-    var y0 = Float32(0)
-    var z0 = Float32(0)
-    geodetic_to_ecef(lat0, lon0, h0[i * _st(iw, 5)], x0, y0, z0)
-    var x = p0[i * _st(iw, 0)]
-    var y = p1[i * _st(iw, 1)]
-    var z = p2[i * _st(iw, 2)]
-    if iw[OW_IN_KIND] != 0:
-        var gx = Float32(0)
-        var gy = Float32(0)
-        var gz = Float32(0)
-        geodetic_to_ecef(_ang_in(x, deg), _ang_in(y, deg), z, gx, gy, gz)
-        x = gx
-        y = gy
-        z = gz
+    ecef2ned / geodetic2ned (`to_local`)."""
     var e = Float32(0)
     var n = Float32(0)
     var u = Float32(0)
-    ecef_delta_to_enu(as_s(x, x0), as_s(y, y0), as_s(z, z0), lat0, lon0, e, n, u)
+    to_local(p0[i * _st(iw, 0)], p1[i * _st(iw, 1)], p2[i * _st(iw, 2)], la0[i * _st(iw, 3)], lo0[i * _st(iw, 4)],
+             h0[i * _st(iw, 5)], iw[OW_IN_KIND] != 0, iw[OW_DEG] != 0, e, n, u)
     if iw[OW_OUT_KIND] != 0:  # NED: (n, e, -u)
         o0[i] = n
         o1[i] = e
@@ -368,10 +496,7 @@ def to_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, 
 def from_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
                     iw: IPtr, i: Int):
     """ENU (or NED) about a geodetic origin to ECEF (or geodetic): pymap3d enu2ecef / enu2geodetic / ned2ecef /
-    ned2geodetic."""
-    var deg = iw[OW_DEG] != 0
-    var lat0 = _ang_in(la0[i * _st(iw, 3)], deg)
-    var lon0 = _ang_in(lo0[i * _st(iw, 4)], deg)
+    ned2geodetic (`from_local`)."""
     var a = p0[i * _st(iw, 0)]
     var b = p1[i * _st(iw, 1)]
     var c = p2[i * _st(iw, 2)]
@@ -382,29 +507,14 @@ def from_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr
         e = b
         n = a
         u = -c
-    var x0 = Float32(0)
-    var y0 = Float32(0)
-    var z0 = Float32(0)
-    geodetic_to_ecef(lat0, lon0, h0[i * _st(iw, 5)], x0, y0, z0)
-    var dx = Float32(0)
-    var dy = Float32(0)
-    var dz = Float32(0)
-    enu_to_ecef_delta(e, n, u, lat0, lon0, dx, dy, dz)
-    var x = as_a(x0, dx)
-    var y = as_a(y0, dy)
-    var z = as_a(z0, dz)
-    if iw[OW_OUT_KIND] != 0:
-        var lat = Float32(0)
-        var lon = Float32(0)
-        var h = Float32(0)
-        ecef_to_geodetic(x, y, z, lat, lon, h)
-        o0[i] = _ang_out(lat, deg)
-        o1[i] = _ang_out(lon, deg)
-        o2[i] = h
-    else:
-        o0[i] = x
-        o1[i] = y
-        o2[i] = z
+    var r0 = Float32(0)
+    var r1 = Float32(0)
+    var r2 = Float32(0)
+    from_local(e, n, u, la0[i * _st(iw, 3)], lo0[i * _st(iw, 4)], h0[i * _st(iw, 5)], iw[OW_OUT_KIND] != 0,
+               iw[OW_DEG] != 0, r0, r1, r2)
+    o0[i] = r0
+    o1[i] = r1
+    o2[i] = r2
 
 
 @always_inline
