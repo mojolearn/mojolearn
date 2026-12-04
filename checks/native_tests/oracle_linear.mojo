@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""The x_linear regressors' and isotonic fits against their pinned reference fixtures (lane oracle-G6, 2026-12-04).
+
+`PoissonRegressor`, `GammaRegressor`, `TweedieRegressor`, `HuberRegressor`, `BayesianRidge`, `ARDRegression`,
+`Lars`, `LassoLars`, `QuantileRegressor` and `IsotonicRegression` each have one file under
+checks/oracle_fixtures/linear/ (written once, offline, by tools/oracle/gen_linear.py from scikit-learn; the file
+names the reference and its version). A case holds the door's request: the fit route (`op`), the rows (`items`), the
+features (word D), the int words IP_* and float words FP_* in the order the door lists them
+(bindings/x_linear_regressors_unpack.mojo, x_linear_isotonic_unpack.mojo), X and y (+ weights) as float32 words.
+This check sizes the buffers as the door does (x_linear/door_run.mojo `xl_fit_sizes`), runs the host fit entry the
+door's XL_OP_FIT reaches on the host column (x_linear/x_linear_host_impl.mojo `x_linear_fit_host`), and compares
+output slot k with the result words from word OUT<k>_AT on.
+
+The files run in order on the calling thread: each fit already spreads its row passes across every host core
+(x_linear/ops_host.mojo `par_rows`), so a second pool over the files would nest the host pool.
+
+    pixi run mojo run -I . checks/native_tests/oracle_linear.mojo
+"""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases_serial, require
+from checks.native_tests.oracle_fixture import (
+    OracleCase, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
+)
+from x_linear.door_run import (
+    ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, ALGO_ISOTONIC, xl_fit_sizes,
+)
+from x_linear.x_linear_host_impl import x_linear_fit_host
+
+#: One file per public estimator of the family.
+comptime LINEAR_ORACLE_FILES = 10
+
+
+def _algo(op: String) raises -> Int:
+    if op == "GLM":
+        return ALGO_GLM
+    if op == "HUBER":
+        return ALGO_HUBER
+    if op == "BAYES":
+        return ALGO_BAYES
+    if op == "ARD":
+        return ALGO_ARD
+    if op == "LARS":
+        return ALGO_LARS
+    if op == "QUANTILE":
+        return ALGO_QUANTILE
+    if op == "ISOTONIC":
+        return ALGO_ISOTONIC
+    raise Error("unknown linear fit route " + op)
+
+
+def _fit(c: OracleCase) raises -> List[Float32]:
+    """The case's request on the host fit entry; the result words."""
+    var algo = _algo(c.op)
+    var n = c.items
+    var d = c.word("D", 1)
+    var ipl = List[Int32]()
+    for k in range(len(c.word_names)):  # small-loop(the request's int words, in the door's order)
+        if c.word_names[k].startswith("IP_"):
+            ipl.append(Int32(c.word_values[k]))
+    var fpl = List[Float32]()
+    for k in range(len(c.float_names)):  # small-loop(the request's float words, in the door's order)
+        if c.float_names[k].startswith("FP_"):
+            fpl.append(Float32(c.float_values[k]))
+    var sz = xl_fit_sizes(algo, n, d, c.word("FIT_INTERCEPT", 1) != 0)
+    var x = c.ins[0].words.copy()
+    var y = c.ins[1].words.copy()
+    var res = List[Float32](length=max(sz.out, 1), fill=Float32(0))
+    var dims: List[Int] = [n, d, len(x), len(y), sz.out, sz.fw, sz.iw, len(ipl), len(fpl)]
+    _ = x_linear_fit_host(algo, Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), dims, ipl, fpl, Int(res.unsafe_ptr()))
+    _ = len(x)
+    _ = len(y)
+    return res^
+
+
+def _slot(c: OracleCase, res: List[Float32], k: Int) raises -> List[Float64]:
+    var at = c.word("OUT" + String(k) + "_AT", -1)
+    var count = c.outs[k].count
+    if at < 0 or at + count > len(res):
+        raise Error(c.label() + " out " + String(k) + ": result words [" + String(at) + ", " + String(at + count)
+                    + ") outside the " + String(len(res)) + " the fit writes")
+    var part = List[Float32](length=count, fill=Float32(0))
+    for i in range(count):  # small-loop(one output slot's words)
+        part[i] = res[at + i]
+    return widen(part)
+
+
+def _run_case(c: OracleCase) raises:
+    var res = List[Float32]()
+    try:
+        res = _fit(c)
+    except e:
+        oracle_refused(c, String(e))
+        return
+    oracle_answered(c)
+    for k in range(len(c.outs)):  # small-loop(the case's output slots)
+        oracle_check_out(c, k, _slot(c, res, k))
+
+
+def _linear_file(unit: Int) raises:
+    """Every case of the unit-th fixture; one error naming each failing case."""
+    var paths = oracle_index("linear")
+    var fx = oracle_read(paths[unit], "linear")
+    var failures = String("")
+    for k in range(len(fx.cases)):  # driver-loop: over one endpoint's cases (each a whole fit)
+        try:
+            _run_case(fx.cases[k])
+        except e:
+            failures += "\n      " + String(e)
+    if failures.byte_length() > 0:
+        raise Error(fx.endpoint + " (" + fx.reference + "):" + failures)
+
+
+def test_linear_oracle() raises:
+    var n = len(oracle_index("linear"))
+    require(n == LINEAR_ORACLE_FILES, "checks/oracle_fixtures/linear/INDEX lists " + String(n) + " files, expected "
+            + String(LINEAR_ORACLE_FILES) + " (one per public estimator)")
+    check_cases_serial("linear oracle", n, _linear_file)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

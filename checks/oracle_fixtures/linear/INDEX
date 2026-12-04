@@ -1,0 +1,10 @@
+ARDRegression.oracle
+BayesianRidge.oracle
+GammaRegressor.oracle
+HuberRegressor.oracle
+IsotonicRegression.oracle
+Lars.oracle
+LassoLars.oracle
+PoissonRegressor.oracle
+QuantileRegressor.oracle
+TweedieRegressor.oracle

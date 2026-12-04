@@ -6,7 +6,7 @@
 # of x_linear/door_run.mojo (`XlFitRequest`), one function per public
 # operation. RUN (`xl_isotonic_fit_run`, `xl_fit_run`) holds no Python
 # object; PACK is bindings/x_linear_isotonic_pack.mojo.
-from x_linear.door_run import ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT
+from x_linear.door_run import ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, xl_fit_sizes
 from bindings.x_linear_common_unpack import XlFit, xl_fit_build, _xl_or
 from std.python import Python, PythonObject
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
@@ -158,8 +158,9 @@ def xl_isotonic_fit_unpack(model: PythonObject, fields: PythonObject, args: Pyth
     var y_max = py_item(fields, nk[].k_y_max)
     var ip: List[Int] = [1 if rising else 0, 0 if y_min is None else 1, 0 if y_max is None else 1, has_w]
     var fp: List[Float64] = [_xl_or(y_min, 0.0), _xl_or(y_max, 0.0)]
+    var sz = xl_fit_sizes(ALGO_ISOTONIC, n, 1, False)
     var fit = xl_fit_build(entries, ALGO_ISOTONIC, x.address, n, n, 1, x.array, yy.address, yy.rows, yy.array, ip^,
-                           fp^, 3 + 2 * n, 6 * n, 3 * n, context)
+                           fp^, sz.out, sz.fw, sz.iw, context)
     return XlIsotonicFit(fit^, auto, y.address, y.array)
 
 

@@ -11,7 +11,7 @@
 from bindings.x_linear_common_unpack import XlFit, xl_fit_build, _xl_bayes_refuse, _xl_or
 from std.python import Python, PythonObject
 from x_linear.door_run import (
-    ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, xl_lbfgs_work,
+    ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, xl_fit_sizes,
 )
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
@@ -23,7 +23,6 @@ from bindings.admitted_input_unpack import admitted_vector
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.py_balanced import py_item
 from bindings.classical_labels_door import labels_address
-from x_linear.bayes_words import bayes_out_words, ard_out_words
 
 
 struct XlHuberFit(Movable):
@@ -88,13 +87,13 @@ def xl_fit_glm_unpack(model: PythonObject, fields: PythonObject, args: PythonObj
     var tweedie = py_contains(fields, nk[].k_power) and py_contains(fields, nk[].k_link)
     var link = _xl_tweedie_link(fields) if tweedie else 1
     var power = _float(py_item(fields, nk[].k_power)) if tweedie else _float(_class_attr(model, "_power"))
-    var m = d + 1
     var has_sw = 0
     var yy = _xl_with_weights(y, args[2], n, has_sw, context)
     var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, link, has_sw]
     var fp: List[Float64] = [power, _float(py_item(fields, nk[].k_alpha)), _float(py_item(fields, nk[].k_tol))]
+    var sz = xl_fit_sizes(ALGO_GLM, n, d, False)
     return xl_fit_build(entries, ALGO_GLM, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^, fp^,
-                        d + 3, 3 * n + m * m + 3 * m, 1, context)
+                        sz.out, sz.fw, sz.iw, context)
 
 
 def xl_fit_huber_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
@@ -113,14 +112,14 @@ def xl_fit_huber_unpack(model: PythonObject, fields: PythonObject, args: PythonO
     var d = x.cols
     var y = _xl_vector(args[1], n, context)
     var intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-    var p = d + 2 if intercept else d + 1
     var has_sw = 0
     var yy = _xl_with_weights(y, args[2], n, has_sw, context)
     var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if intercept else 0, has_sw]
     var threshold = _float(epsilon)
     var fp: List[Float64] = [threshold, _float(py_item(fields, nk[].k_alpha)), _float(py_item(fields, nk[].k_tol))]
+    var sz = xl_fit_sizes(ALGO_HUBER, n, d, intercept)
     var fit = xl_fit_build(entries, ALGO_HUBER, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^,
-                           fp^, d + 4 + p, xl_lbfgs_work(p) + n, 1, context)
+                           fp^, sz.out, sz.fw, sz.iw, context)
     # `self.predict(a)`: the fitted model on the float32 X this call holds
     var link = _int(_attr(model, "_link", PythonObject(LINK_IDENTITY)))
     var flags = admitted_vector(n, "<u1", context)
@@ -144,8 +143,9 @@ def xl_fit_bayes_unpack(model: PythonObject, fields: PythonObject, args: PythonO
     var fp: List[Float64] = [_float(py_item(fields, nk[].k_tol)), _float(py_item(fields, nk[].k_alpha_1)), _float(py_item(fields, nk[].k_alpha_2)),
                              _float(py_item(fields, nk[].k_lambda_1)), _float(py_item(fields, nk[].k_lambda_2)),
                              _xl_or(py_item(fields, nk[].k_alpha_init), -1.0), _xl_or(py_item(fields, nk[].k_lambda_init), -1.0)]
+    var sz = xl_fit_sizes(ALGO_BAYES, n, d, False)
     return xl_fit_build(entries, ALGO_BAYES, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^,
-                        fp^, bayes_out_words(d), 3 * d * d + 5 * d + n, 1, context)
+                        fp^, sz.out, sz.fw, sz.iw, context)
 
 
 def xl_fit_ard_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
@@ -163,8 +163,9 @@ def xl_fit_ard_unpack(model: PythonObject, fields: PythonObject, args: PythonObj
     var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0]
     var fp: List[Float64] = [_float(py_item(fields, nk[].k_tol)), _float(py_item(fields, nk[].k_alpha_1)), _float(py_item(fields, nk[].k_alpha_2)),
                              _float(py_item(fields, nk[].k_lambda_1)), _float(py_item(fields, nk[].k_lambda_2)), _float(py_item(fields, nk[].k_threshold_lambda))]
+    var sz = xl_fit_sizes(ALGO_ARD, n, d, False)
     return xl_fit_build(entries, ALGO_ARD, x.address, n * d, n, d, x.array, y.address, y.rows, y.array, ip^, fp^,
-                        ard_out_words(d), 3 * d * d + 4 * d + n, 2 * d, context)
+                        sz.out, sz.fw, sz.iw, context)
 
 
 def xl_fit_lars_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, lasso: Bool,
@@ -192,8 +193,9 @@ def xl_fit_lars_unpack(model: PythonObject, fields: PythonObject, args: PythonOb
     var ip: List[Int] = [_int(max_iter), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, 1 if lasso else 0,
                          1 if _truth(_attr(model, "positive", PythonObject(False))) else 0]
     var fp: List[Float64] = [alpha_min]
+    var sz = xl_fit_sizes(ALGO_LARS, n, d, False)
     return xl_fit_build(entries, ALGO_LARS, x.address, n * d, n, d, x.array, y.address, y.rows, y.array, ip^, fp^,
-                        2 * d + 4, 2 * d * d + 8 * d, 2 * d, context)
+                        sz.out, sz.fw, sz.iw, context)
 
 
 def xl_fit_quantile_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
@@ -210,12 +212,12 @@ def xl_fit_quantile_unpack(model: PythonObject, fields: PythonObject, args: Pyth
     var n = x.rows
     var d = x.cols
     var y = _xl_vector(args[1], n, context)
-    var m = d + 1
     var has_sw = 0
     var yy = _xl_with_weights(y, args[2], n, has_sw, context)
     var tol = py_item(fields, nk[].k_tol)
     var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, has_sw]
     var fp: List[Float64] = [_float(q), _float(py_item(fields, nk[].k_alpha)), _float(py_call(_op().truediv, tol, PythonObject(100.0))),
                              _float(tol), 1.0]  # fp[4]: unread since MOJOLEARN_XQ_ABS_BALANCE went (TOMBSTONE in x_linear/quantile.mojo)
+    var sz = xl_fit_sizes(ALGO_QUANTILE, n, d, False)
     return xl_fit_build(entries, ALGO_QUANTILE, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^,
-                        fp^, d + 3, m * m + 3 * m + 4 * n + 3 * d, 1, context)
+                        fp^, sz.out, sz.fw, sz.iw, context)
