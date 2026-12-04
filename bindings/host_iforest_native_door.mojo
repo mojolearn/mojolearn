@@ -333,7 +333,12 @@ def host_iforest_inference(model: PythonObject, fields: PythonObject, source: Py
         return _host_forest_inference(model, fields, query, rows, features, want, name, context, public)
     var train = classical_input(py_item(fields, nk[].k__x), context, "IsolationForest fitted samples")
     var train_ndim = Int(py=train.ndim)
-    host_iforest_check_train_shape(train_ndim, Int(py=train.shape[1]) if train_ndim == 2 else -1, features)  # RUN
+    # shape[1] is read only for a 2-D block (the old `or` never read it for another rank); a statement, not a raising
+    # call inside a conditional expression (AGENTS.md part 6 / tc-audit compile rule).
+    var train_columns = -1
+    if train_ndim == 2:
+        train_columns = Int(py=train.shape[1])
+    host_iforest_check_train_shape(train_ndim, train_columns, features)  # RUN
     if not classical_is_f32(train, context) or (not classical_is_array(train, context) and not Bool(py=train.dtype.isnative)):
         raise Error("IsolationForest fitted samples require native float32 storage")
     # edge-hunt-trees (2026-12-02): the run reads `request.train` as row-major words (IFRunRequest carries no layout

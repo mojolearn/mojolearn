@@ -206,7 +206,11 @@ def nmf_fit_transform(model: PythonObject, source: PythonObject, w_given: Python
         var requested = py_item(fields, nk[].k_n_components)
         decomp_scalar_admit(requested, context)
         var given_auto = requested is None or _name(requested, "auto")
-        var nc = nmf_components(given_auto, 0 if given_auto else _int(requested, context), d)  # RUN
+        # The requested int is read (and admitted) only when it is not None/'auto', as the old conditional did.
+        var requested_count = 0
+        if not given_auto:
+            requested_count = _int(requested, context)
+        var nc = nmf_components(given_auto, requested_count, d)  # RUN
         # UNPACK reads the initialization word; an unknown name is refused in its repr, the rest is RUN.
         var word = NMF_INIT_WORD_UNKNOWN
         if not _truth(init_value, context):

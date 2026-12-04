@@ -21,6 +21,7 @@ from bindings.native_scalar_decode_unpack import native_scalar_buffer
 from bindings.host_iforest_depth_native_unpack import host_iforest_depth_admit, host_iforest_depth_truth, host_iforest_depth_step, host_iforest_depth_positive
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.host_iforest_native_door import host_iforest_alias_types, _host_resident_entries, _HOST_TOKEN_SLOT, host_iforest_owned_x, host_iforest_entry, host_iforest_request, host_iforest_run
+from bindings.host_iforest_run import host_iforest_offset, host_iforest_max_samples
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_any
 from bindings.trees_lifetime_door import trees_resident_new
 from bindings.trees_side_records_unpack import trees_side_put
@@ -272,8 +273,9 @@ def _if_fit_body(model: PythonObject, fields: PythonObject, raw: PythonObject, c
         raise Error("HostIForestKernelError: " + String(error))
     _ = x^
     _ = output^
-    py_setitem(fields, nk[].k_offset_, Float64(Float32(classical_f64(info, 0))))
-    py_setitem(fields, nk[].k_max_samples_, Int(classical_f64(info, 1)))
+    # RUN (bindings/host_iforest_run.mojo): the reported offset_ / max_samples_, the scoring door's same functions.
+    py_setitem(fields, nk[].k_offset_, host_iforest_offset(classical_f64(info, 0)))
+    py_setitem(fields, nk[].k_max_samples_, host_iforest_max_samples(classical_f64(info, 1)))
     if resident is not None:
         var token = Int(classical_f64(info, 3))
         if token > 0:
