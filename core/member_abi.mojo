@@ -25,6 +25,8 @@ the call returns):
   * `MEMBER_X_UNTESTED` in `call.flags` of a FIT / PREDICT / SCORE /
     TRANSFORM: the caller's admission deferred X's finite test (0, every
     caller that scans X itself: no test in the member).
+  * `MEMBER_X_F_ORDER` in `call.flags` of a FIT / PREDICT / SCORE: X's
+    words are column-major (a kind that documents it; 0: row-major).
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -301,6 +303,13 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE
+#: (appended, lane typed-core-L1 wave 4): X's float32 words are COLUMN-major
+#: (F order: element (r, c) at `data + 4 * (c * rows + r)`), as the
+#: estimator's public door admitted them for an entry that reads F order
+#: (the coordinate-descent pair). Only a kind that documents it reads it; 0
+#: (the default, every existing caller): row-major as `dense_host` says.
+comptime MEMBER_X_F_ORDER = 8
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
