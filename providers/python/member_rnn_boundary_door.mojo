@@ -11,8 +11,9 @@ recurrent member -> PACK on the view hold (bindings/member_held_view_door.mojo).
     block) + FIT / PARTIAL_FIT under MEMBER_FIT_OPTIONS, GIL released, as the
     door released it around RNN_FIT. PACK: `params_` is a read-only view of
     the state's parameter block (the state is the model's hold);
-    `loss_curve_`, `validation_loss_`, `_optimizer_state_` are read-only
-    views of the state's blocks; `fit_loop_` from the loop block.
+    `loss_curve_`, `validation_loss_`, `_optimizer_state_` are writable
+    views of the state's blocks (writable as the door's fresh arrays were);
+    `fit_loop_` from the loop block.
     fit(source=) keeps its streamed door (`_rnn_fit_source`) and drops the
     hold (its params_ is its own array; the next predict imports it once).
   * predict / predict_proba / hidden_sequence / step: the held state's
@@ -160,16 +161,22 @@ def _rnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
 
 def _rnn_block_view(plan: MemberPlan, state: Int, block: Int, count: Int, keeper: PythonObject,
     context: PythonObject) raises -> PythonObject:
-    """A read-only float32 view of the first `count` words of a kept block
-    (an empty array for none, as the door's empty slice)."""
+    """A writable float32 view of the first `count` words of a kept block
+    (an empty array for none, as the door's empty slice). The old door
+    published these (loss_curve_, validation_loss_, _optimizer_state_) as
+    fresh writable arrays the kernel wrote in place (133d3a3ae2
+    bindings/xseq_neural_native_door.mojo:782,807,849,857-858), no copy
+    after the run; this view is the state's own block, also no copy. The
+    hold compares params_ only, so an edit here never drops it, and
+    partial_fit imports the published _optimizer_state_ on every call (the
+    old door's memcpy at :784), so an edited or replaced one is read."""
     if count == 0:
         return xseq_zeros(Python.tuple(0), context)
     var call = MemberCall(plan.route, state)
     call.block = block
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var nk = xseq_keys()
-    return xseq_readonly_view(member_view_array(keeper, call.dst.data, count, 0, "<f4",
-        py_item(context, nk[].k_xseq_lifecycle_context)))
+    return member_view_array(keeper, call.dst.data, count, 0, "<f4", py_item(context, nk[].k_xseq_lifecycle_context))
 
 
 def _rnn_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonObject, target_in: PythonObject,
