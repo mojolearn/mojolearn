@@ -25,6 +25,8 @@ the call returns):
   * `MEMBER_X_UNTESTED` in `call.flags` of a FIT / PREDICT / SCORE /
     TRANSFORM: the caller's admission deferred X's finite test (0, every
     caller that scans X itself: no test in the member).
+  * `MEMBER_X_TESTED` in the same calls to a TEST_ROWS kind: the caller's
+    admission already tested X (a cast); the kind skips its own test.
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -301,6 +303,13 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
+#: MEMBER_OP_TRANSFORM to a `MEMBER_CAN_TEST_ROWS` kind: the caller already
+#: tested X's words finite (its admission cast X and tested the cast, as the
+#: estimator's public door does), so the kind skips its own test of X, as
+#: that door's entry did. 0 (the default, every other caller): the kind
+#: tests X as before.
+comptime MEMBER_X_TESTED = 8
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
