@@ -2,12 +2,11 @@
 # UNPACK of the PLS family (PLSRegression, PLSCanonical, CCA; the door is
 # bindings/pls_native_door.mojo): the settings snapshot and its scalar
 # admission, the fitted test, the one admission of the public X and of the
-# target, the kit operands (the caller's matrices and the fitted operands,
-# resident on a query), the fit's option words and the metrics module of
-# `score`. Everything RUN reads leaves here as kit operand numbers and
-# plain words (PlsFitUnpacked, PlsOperands); RUN (bindings/pls_run.mojo)
-# sees no Python object. Same checks, same order, same words as the door
-# held before the split.
+# target (and `_pls_input`, the admission of a query's second operand), and
+# the metrics module of `score`. The member's public door (providers/python/
+# member_pls_boundary_door.mojo) hands RUN plain views and words; RUN
+# (x_decomp/pls_member.mojo) sees no Python object. Same checks, same order,
+# same words as the door held before the split.
 from core.mode_answer import MODE_FAMILY_PLS, answer_mode_word
 from core.array_metadata import ArrayMetadata
 from std.python import Python, PythonObject
@@ -25,12 +24,7 @@ from bindings.classifier_public_lifecycle_door import _feature_names
 from bindings.classical_arrays_door import classical_kind
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
-from bindings.decomp_kit_native_door import (
-    DecompDoor, decomp_int, decomp_float, decomp_entries_routed, decomp_is_a, decomp_class_attr,
-    decomp_door_snapshot, decomp_door_tested, decomp_door_resident_hit, decomp_door_resident_input,
-)
-from bindings.decomp_kit_run import DKit
-from bindings.pls_run import PlsFitWords
+from bindings.decomp_kit_native_door import decomp_entries_routed, decomp_is_a, decomp_class_attr
 from bindings.pls_keys_unpack import (
     pls_keys,
     PLS_OPN_FIT,
@@ -189,34 +183,6 @@ def _pls_input_deferred(source: PythonObject, name: String, context: PythonObjec
     return snapshot^
 
 
-def _matrix(mut door: DecompDoor, mut kit: DKit, source: PythonObject, name: String,
-            context: PythonObject) raises -> Int:
-    var pin = ArrayPin()
-    var input = _pls_input(source, name, context, pin)
-    return decomp_door_snapshot(door, kit, input, pin, input.shape[0], input.shape[1])
-
-
-def _captured(mut door: DecompDoor, mut kit: DKit, captured: ArrayMetadata, pin: ArrayPin, deferred: Bool,
-              est: String) raises -> Int:
-    """The public X the door admitted (`pls_public_operation`) as a kit
-    matrix: tested on its upload (decomp_door_tested) when the door deferred
-    its finite test, else borrowed."""
-    if deferred:
-        if not kit.defers_finite():
-            raise Error("RuntimeError: mojolearn " + est + ": X was admitted untested but this binding has no tested upload")
-        return decomp_door_tested(door, kit, captured, pin, captured.shape[0], captured.shape[1], est)
-    return decomp_door_snapshot(door, kit, captured, pin, captured.shape[0], captured.shape[1])
-
-
-def _x(mut door: DecompDoor, mut kit: DKit, args: PythonObject, captured_x: Optional[ArrayMetadata],
-       x_pin: Optional[ArrayPin], x_deferred: Bool, fields: PythonObject, context: PythonObject) raises -> Int:
-    var nk = pls_keys()
-    # `x_pin`: the door's pin of `captured_x`.
-    if captured_x:
-        return _captured(door, kit, captured_x.value(), x_pin.value(), x_deferred, String(py_item(fields, nk[].k__pls_name)))
-    return _matrix(door, kit, args[0], "X", context)
-
-
 def _pls_defers(model: PythonObject, fields: PythonObject, fitting: Bool, context: PythonObject) -> Bool:
     """Whether the operation's kit tests X on its upload (the x_decomp GPU
     binding's kernel-call op XD_DEV_UPLOAD_FINITE, lane a8c): then the door admits a
@@ -233,61 +199,6 @@ def _pls_defers(model: PythonObject, fields: PythonObject, fitting: Bool, contex
         return False
 
 
-def _fitted_matrix(mut door: DecompDoor, mut kit: DKit, fields: PythonObject, name: String,
-                   context: PythonObject) raises -> Int:
-    # UNPACK a fitted operand: on a query its device copy is kept across
-    # calls (the model's record), else borrowed as _matrix.
-    var source = fields[name]
-    var hit = decomp_door_resident_hit(door, kit, source, name)  # frozen and resident: no re-admission
-    if hit >= 0:
-        return hit
-    var pin = ArrayPin()
-    var input = _pls_input(source, name, context, pin)
-    var held = decomp_door_resident_input(door, kit, source, name, pin.keep, input.source.addr, pin.owner,
-                                          input.shape[0], input.shape[1])
-    if held >= 0:
-        return held
-    return decomp_door_snapshot(door, kit, input, pin, input.shape[0], input.shape[1])
-
-
-def _fitted_row(mut door: DecompDoor, mut kit: DKit, fields: PythonObject, name: String,
-                context: PythonObject) raises -> Int:
-    # A fitted 1-D float32 vector as a 1 x n matrix, resident as _fitted_matrix.
-    var source = fields[name]
-    var hit = decomp_door_resident_hit(door, kit, source, name)  # frozen and resident: no re-admission
-    if hit >= 0:
-        return hit
-    var pin = ArrayPin()
-    var input = _pls_input(source, name, context, pin, 1)
-    var held = decomp_door_resident_input(door, kit, source, name, pin.keep, input.source.addr, pin.owner, 1,
-                                          input.shape[0])
-    if held >= 0:
-        return held
-    return decomp_door_snapshot(door, kit, input, pin, 1, input.shape[0])
-
-
-def _target(mut door: DecompDoor, mut kit: DKit, source: PythonObject, context: PythonObject,
-            captured: Optional[ArrayMetadata] = None,
-            captured_pin: Optional[ArrayPin] = None) raises -> Tuple[Int, Bool]:
-    # Admit the exact supported input before reading any metadata. A vector
-    # keeps the old row-then-transpose execution order, using captured shape
-    # and address instead of source.shape, source.reshape or __array__ hooks
-    # (the transpose of a row is a view: no operation runs).
-    if source is None:
-        return (Int(-1), False)
-    var pin = ArrayPin()
-    var input: ArrayMetadata
-    if captured:
-        input = captured.value().copy()
-        pin = captured_pin.value().copy()
-    else:
-        input = _pls_input(source, "Y", context, pin, -1)
-    if len(input.shape) == 2:
-        return (decomp_door_snapshot(door, kit, input, pin, input.shape[0], input.shape[1]), False)
-    var row = decomp_door_snapshot(door, kit, input, pin, 1, input.shape[0])
-    return (kit.transpose(row), True)
-
-
 def pls_store(fields: PythonObject, state: PythonObject, key: String, value: PythonObject) raises:
     # Keep this operation's generated values stable even if another caller
     # mutates the exposed model while a later native numerical call runs.
@@ -296,49 +207,6 @@ def pls_store(fields: PythonObject, state: PythonObject, key: String, value: Pyt
 
 
 # ---------------------------------------------------------------- typed operands
-
-
-struct PlsFitUnpacked(Copyable, Movable):
-    """A fit for RUN: the kit operands of X and of the target (a vector
-    target as a column), their widths, and the option words."""
-    var x: Int
-    var ym: Int
-    var p: Int
-    var q: Int
-    var words: PlsFitWords
-
-    def __init__(out self, x: Int, ym: Int, p: Int, q: Int, words: PlsFitWords):
-        self.x = x
-        self.ym = ym
-        self.p = p
-        self.q = q
-        self.words = words.copy()
-
-
-struct PlsOperands(Copyable, Movable):
-    """A query for RUN, as kit operand numbers (-1: absent). `a` is the
-    public X (transform, predict) or the scores (inverse_transform) with the
-    fitted mean, scale and basis it uses (rotations, loadings or
-    coefficients); `b` the optional second operand (Y, or the Y scores) with
-    its own. predict keeps the target mean in `b_mean`."""
-    var a: Int
-    var a_mean: Int
-    var a_std: Int
-    var a_basis: Int
-    var b: Int
-    var b_mean: Int
-    var b_std: Int
-    var b_basis: Int
-
-    def __init__(out self):
-        self.a = -1
-        self.a_mean = -1
-        self.a_std = -1
-        self.a_basis = -1
-        self.b = -1
-        self.b_mean = -1
-        self.b_std = -1
-        self.b_basis = -1
 
 
 struct PlsPublicUnpacked(Movable):
@@ -422,96 +290,6 @@ def pls_algorithm_check(fields: PythonObject) raises:
         var algorithm = String(py=py_item(fields, nk[].k_algorithm))
         if algorithm != "nipals" and algorithm != "svd":
             raise Error("PLSCanonical: algorithm must be 'nipals' or 'svd'")
-
-
-def pls_fit_unpack(mut door: DecompDoor, mut kit: DKit, x_source: PythonObject, y_source: PythonObject,
-                   context: PythonObject, fields: PythonObject, state: PythonObject,
-                   captured_x: Optional[ArrayMetadata], captured_y: Optional[ArrayMetadata], x_deferred: Bool,
-                   x_pin: Optional[ArrayPin], y_pin: Optional[ArrayPin]) raises -> PlsFitUnpacked:
-    """`_PLS.fit`'s operands, shape rules and option words, from the
-    captured settings. `x_pin` / `y_pin` are the door's pins of
-    `captured_x` / `captured_y`. Publishes `_predict_1d` where the fit
-    always did (after the component bound, before the option words)."""
-    var nk = pls_keys()
-    var x = _x(door, kit, Python.tuple(x_source), captured_x, x_pin, x_deferred, fields, context)
-    var target = _target(door, kit, y_source, context, captured_y, y_pin)
-    var ym = target[0]
-    if ym < 0:
-        raise Error(String(py_item(fields, nk[].k__pls_name)) + " requires y to be passed, but the target y is None.")
-    var n = kit.nrows(x)
-    var p = kit.ncols(x)
-    var q = kit.ncols(ym)
-    if kit.nrows(ym) != n:
-        raise Error("Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
-                    + String(kit.nrows(ym)) + "]")
-    if n < 2:
-        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
-                    + ")) while a minimum of 2 is required.")
-    var nc = decomp_int(py_item(fields, nk[].k_n_components))
-    var deflation = py_item(fields, nk[].k__deflation)
-    if py_type(deflation) is not py_type(PythonObject("")):
-        raise Error("TypeError: PLS deflation must remain a native string")
-    var canonical = String(py=deflation) == "canonical"
-    var bound = min(n, min(p, q)) if canonical else p
-    if not (1 <= nc and nc <= bound):
-        raise Error("n_components == " + String(nc) + ", while 1 <= n_components <= " + String(bound) + " is required")
-    pls_store(fields, state, "_predict_1d", PythonObject(target[1]))
-    var scale = Bool(py=py_item(fields, nk[].k_scale))
-    # An exact string by the settings snapshot (`_pls_settings`); no second type test.
-    var svd_algo = String(py=py_get(fields, nk[].k_algorithm, PythonObject("nipals"))) == "svd"
-    var pmode = py_item(fields, nk[].k__pmode)
-    if py_type(pmode) is not py_type(PythonObject("")):
-        raise Error("TypeError: PLS component mode must remain a native string")
-    var words = PlsFitWords(nc, decomp_int(py_item(fields, nk[].k_max_iter)), String(py=pmode) == "B", canonical, svd_algo,
-                            scale, decomp_float(py_item(fields, nk[].k_tol)))
-    return PlsFitUnpacked(x, ym, p, q, words)
-
-
-def pls_transform_unpack(mut door: DecompDoor, mut kit: DKit, args: PythonObject, y: PythonObject,
-                         captured_x: Optional[ArrayMetadata], x_pin: Optional[ArrayPin], x_deferred: Bool,
-                         fields: PythonObject, context: PythonObject) raises -> PlsOperands:
-    """transform(X, Y): X, Y, then the fitted state they use."""
-    var o = PlsOperands()
-    o.a = _x(door, kit, args, captured_x, x_pin, x_deferred, fields, context)
-    o.b = _target(door, kit, y, context)[0]
-    o.a_mean = _fitted_row(door, kit, fields, "_x_mean", context)
-    o.a_std = _fitted_row(door, kit, fields, "_x_std", context)
-    o.a_basis = _fitted_matrix(door, kit, fields, "x_rotations_", context)
-    if o.b >= 0:
-        o.b_mean = _fitted_row(door, kit, fields, "_y_mean", context)
-        o.b_std = _fitted_row(door, kit, fields, "_y_std", context)
-        o.b_basis = _fitted_matrix(door, kit, fields, "y_rotations_", context)
-    return o^
-
-
-def pls_inverse_unpack(mut door: DecompDoor, mut kit: DKit, args: PythonObject, y: PythonObject,
-                       captured_x: Optional[ArrayMetadata], x_pin: Optional[ArrayPin], x_deferred: Bool,
-                       fields: PythonObject, context: PythonObject) raises -> PlsOperands:
-    """inverse_transform(X scores, Y scores): the scores, then the fitted
-    loadings, scale and mean, in the order the door always admitted them."""
-    var o = PlsOperands()
-    o.a = _x(door, kit, args, captured_x, x_pin, x_deferred, fields, context)
-    o.a_basis = _fitted_matrix(door, kit, fields, "x_loadings_", context)
-    o.a_std = _fitted_row(door, kit, fields, "_x_std", context)
-    o.a_mean = _fitted_row(door, kit, fields, "_x_mean", context)
-    if y is not None:
-        o.b = _matrix(door, kit, y, "Y", context)
-        o.b_basis = _fitted_matrix(door, kit, fields, "y_loadings_", context)
-        o.b_std = _fitted_row(door, kit, fields, "_y_std", context)
-        o.b_mean = _fitted_row(door, kit, fields, "_y_mean", context)
-    return o^
-
-
-def pls_predict_unpack(mut door: DecompDoor, mut kit: DKit, args: PythonObject,
-                       captured_x: Optional[ArrayMetadata], x_pin: Optional[ArrayPin], x_deferred: Bool,
-                       fields: PythonObject, context: PythonObject) raises -> PlsOperands:
-    """predict(X): X, the fitted X mean, the coefficients, the target mean."""
-    var o = PlsOperands()
-    o.a = _x(door, kit, args, captured_x, x_pin, x_deferred, fields, context)
-    o.a_mean = _fitted_row(door, kit, fields, "_x_mean", context)
-    o.a_basis = _fitted_matrix(door, kit, fields, "coef_", context)
-    o.b_mean = _fitted_row(door, kit, fields, "_y_mean", context)
-    return o^
 
 
 def pls_check_fitted(model: PythonObject, fields: PythonObject) raises:

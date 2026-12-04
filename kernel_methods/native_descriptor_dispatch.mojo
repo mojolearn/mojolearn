@@ -27,6 +27,7 @@ from kernel_methods.krr_resident import (
 from core.py2mojo_linear import py2mojo_linear_flags
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from kernel_methods.estimator import _family_ctx
+from kernel_methods.rbf_resident import KM_FAST_RBF_RESIDENT, rbf_sampler_fit_transform_into
 
 from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS
 from core.shared_slot import SharedSlot
@@ -107,11 +108,21 @@ def km_native_kernel_ridge_predict(a: List[Int], p: List[Int], f: List[Float64])
     return 0
 
 
+@always_inline
+def km_status_answer(finite_word: Int, range_word: Int) -> Int:
+    """A KernelRidge pointer predict's status words as its answer word (bit 0:
+    a non-finite query, bit 1: a fold index out of range; 0: clear), lane
+    typed-core-L2, wave 4c. Callers that ignored the answer (it was 0) are
+    unchanged."""
+    return (1 if finite_word != 0 else 0) | (2 if range_word != 0 else 0)
+
+
 def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 4 and len(a) != 5 and len(a) != 6:
+    if len(a) != 4 and len(a) != 5 and len(a) != 6 and len(a) != 9:
         raise Error(
             "kernel_ridge_fit: addrs must contain 4 addresses (x, y,"
-            " dual_out, scalars_out) and optionally sw (0: none) and x_fit_out (0: none), got "
+            " dual_out, scalars_out) and optionally sw (0: none) and x_fit_out (0: none), or 9 (and a"
+            " DeviceRows fold's base id, base rows, index id), got "
             + String(len(a))
         )
     if len(p) != 8:
@@ -127,7 +138,16 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
     # x_fit_out (lane vdf-scope-linear2): the n x d words of X as the fit
     # read them, copied back to the caller (a member fold's X_fit_: THE FOLD
     # X WORD, core/fold_x_device.mojo, read on the device by DeviceQueryX).
-    var xfit_out = a[5] if len(a) == 6 else 0
+    var xfit_out = a[5] if len(a) >= 6 else 0
+    # THE LIST FORM (9 addresses; lane typed-core-L2, wave 4c: the KernelRidge
+    # member's MEMBER_ENTRY_TESTS, moved from the `fast` door's list entry
+    # bindings/_mojolearn_kernel_methods.mojo `kernel_ridge_fit_ptr_binding`):
+    # a DeviceRows fold's store ids (x is then not read: the fold's rows are
+    # gathered on the device), and the status words answered in scalars_out
+    # [1] finite, [2] range (scalars_out then holds three words).
+    var fold = QueryFold.none()
+    if len(a) == 9:
+        fold = QueryFold(a[6], a[7], a[8])
     var n = p[0]
     var d = p[1]
     var t = p[2]
@@ -145,14 +165,13 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
         # formed and refused on the device from the caller's float64
         # weights (`_krr_sqrt_weights_dev`), not in a host loop
         waddr = Int(_f64_ptr(a[4]))
-    var xaddr = Int(xp)
+    var xaddr = 0 if fold.active() else Int(xp)
     var yaddr = Int(yp)
     var trace = IdentityTrace()
-    # The descriptor door tests X on the host before this call
-    # (bindings/kernel_methods_native.mojo `_krr_fit`, lane a8a): the status
-    # words are all zero here, and no fold reaches this route.
+    # The identical door tests X on the host before this call (lane a8a): the
+    # status words are then all zero; the list form answers them.
     var result = kernel_ridge_fit_ptr_into(
-        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, QueryFold.none(), xfit_out
+        xaddr, yaddr, n, d, t, kp, alpha, sw, dp, trace, waddr, fold, xfit_out
     )
     if xaddr < 0 and Int(result[1]) != 0:
         # A fold X word is tested on the device as it is copied (the host
@@ -160,14 +179,17 @@ def km_native_kernel_ridge_fit_ptr(a: List[Int], p: List[Int], f: List[Float64])
         raise Error("ValueError: Input X contains NaN or infinity.")
     var info = result[0]
     sp.unsafe_store(0, Float64(info))
+    if len(a) == 9:
+        sp.unsafe_store(1, Float64(Int(result[1])))
+        sp.unsafe_store(2, Float64(Int(result[2])))
     return info
 
 
 def km_native_kernel_ridge_predict_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
-    if len(a) != 4:
+    if len(a) != 4 and len(a) != 7:
         raise Error(
             "kernel_ridge_predict: addrs must contain 4 addresses (x_fit,"
-            " dual, x_new, out), got "
+            " dual, x_new, out) or 7 (and a fold's base id, base rows, index id), got "
             + String(len(a))
         )
     if len(p) != 10:
@@ -178,7 +200,13 @@ def km_native_kernel_ridge_predict_ptr(a: List[Int], p: List[Int], f: List[Float
         )
     var xfaddr = Int(_f32_ptr(a[0]))
     var daddr = Int(_f32_ptr(a[1]))
-    var xnaddr = Int(_f32_ptr(a[2]))
+    # A DeviceRows fold (7 addresses; lane typed-core-L2, wave 4c, from the
+    # `fast` door's list entry `kernel_ridge_predict_ptr_binding`): the query
+    # rows are gathered on the device, x_new is not read.
+    var fold = QueryFold.none()
+    if len(a) == 7:
+        fold = QueryFold(a[4], a[5], a[6])
+    var xnaddr = 0 if fold.active() else Int(_f32_ptr(a[2]))
     var op = _f32_ptr(a[3])
     var n = p[0]
     var d = p[1]
@@ -194,11 +222,13 @@ def km_native_kernel_ridge_predict_ptr(a: List[Int], p: List[Int], f: List[Float
     # The descriptor door tests the query on the host before this call
     # (bindings/kernel_methods_native.mojo, lane a7a): the status words are
     # all zero here.
-    var words = kernel_ridge_predict_ptr_into(xfaddr, daddr, xnaddr, n, d, t, kp, q, op, trace)
+    var words = kernel_ridge_predict_ptr_into(xfaddr, daddr, xnaddr, n, d, t, kp, q, op, trace, fold)
     if xnaddr < 0 and Int(words[0]) != 0:
         # a fold X word (core/fold_x_device.mojo) is tested on the device only
         raise Error("ValueError: Input X contains NaN or infinity.")
-    return 0
+    # The status words as the answer (bit 0 finite, bit 1 range; 0 clear):
+    # the list entry's [finite, range] for a caller whose door read them.
+    return km_status_answer(Int(words[0]), Int(words[1]))
 
 
 def km_native_kernel_ridge_resident_prepare(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -252,7 +282,7 @@ def km_native_kernel_ridge_predict_resident(original: List[Int], p: List[Int], f
     if xnaddr < 0 and Int(words[0]) != 0:
         # a fold X word (core/fold_x_device.mojo) is tested on the device only
         raise Error("ValueError: Input X contains NaN or infinity.")
-    return 0
+    return km_status_answer(Int(words[0]), Int(words[1]))
 
 
 def km_native_nystroem_fit_transform_ptr(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -514,7 +544,8 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
     if operation == 13:
         return GLOBAL_NUMERIC_MODE
     if operation == 14:
-        return Int(KRR_IDN_PTR_IN) | (Int(NYS_IDN_FIT_PTR_IN) << 1) | (Int(KM_FAST_PTR_IN) << 2)
+        return (Int(KRR_IDN_PTR_IN) | (Int(NYS_IDN_FIT_PTR_IN) << 1) | (Int(KM_FAST_PTR_IN) << 2)
+                | (Int(KM_FAST_RBF_RESIDENT) << 3))
     if operation == 15:
         return py2mojo_linear_flags()
     if operation == 16:
@@ -524,6 +555,18 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
         var ctx = _family_ctx()
         scale_gamma_limbs_device(ctx, a[0], n, a[1])
         return n
+    if operation == 17:
+        # rbf_sampler_fit_transform_resident (lane typed-core-L2, wave 4b): the
+        # body the `fast` door's list entry ran
+        # (providers/python/kernel_methods_rbf_resident_pyapi_pack.mojo), in
+        # its address and word order; a KM_FAST_RBF_RESIDENT build only (flag
+        # word bit 8 says so).
+        comptime if KM_FAST_RBF_RESIDENT:
+            if len(a) != 5 or len(p) != 5:
+                raise Error("rbf_sampler_fit_transform: 5 addresses and 5 values")
+            rbf_sampler_fit_transform_into(p[0], p[1], f[2], p[3], p[4], a[0], a[1], a[2], a[3], a[4])
+            return 0
+        raise Error("kernel methods provider: rbf_sampler_fit_transform_resident is not in this build")
     raise Error("kernel methods provider: unknown operation")
 
 

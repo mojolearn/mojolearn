@@ -374,6 +374,44 @@ comptime MEMBER_X_FOLD_GIVEN = 4398046511104
 #: its own two repeats of those checks. Only a kind that documents it reads
 #: it; 0 (the default, every existing caller): the member checks them.
 comptime MEMBER_CODES_ADMITTED = 35184372088832
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_TRANSFORM
+#: (lane typed-core-L2, wave 4b; PREDICT and y / weights wave 4c): the caller
+#: already ran the estimator's own admission tests of X, and of y and the
+#: sample weights where the same UNPACK admitted them (its public door's
+#: finite tests where that door scans, a kernel's value rule such as chi2's
+#: non-negative input, gamma='scale''s cell count). A member that tests its
+#: inputs itself (MEMBER_CAN_TEST_ROWS) runs the view checks only and scans
+#: nothing again. 0 (the default): the member tests as before.
+comptime MEMBER_X_TESTED = 16384
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT (lane typed-core-L2,
+#: wave 4c): the caller's public door hands X to its route's entries in the
+#: form that tests X ON THE DEVICE and answers status words (KernelRidge: a
+#: `fast` image's pointer entries in their list form); the member calls that
+#: form, refuses from the words in the door's wording, and makes no host
+#: scan. Only with it may X be a DeviceRows fold of model selection
+#: (`x` device-home: the base store id, its rows and the features;
+#: `row_index` device-home: the int64 index store id and the fold's rows),
+#: gathered on the device. 0 (the default): the member's own form, as before.
+comptime MEMBER_ENTRY_TESTS = 32768
+#: `call.flags` of MEMBER_OP_PREDICT (lane typed-core-L2, wave 4c): keep no
+#: device copy of the fitted state for later calls (the caller binds a device
+#: plan for this call only, whose root must not outlive it): the fitted words
+#: are uploaded for this call alone. 0 (the default): as before.
+comptime MEMBER_NO_RESIDENT = 268435456
+#: `call.flags` of MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM, and of
+#: MEMBER_OP_FIT with `fit_output` (lane typed-core-L2, wave 4d; PLS): the
+#: call has a second operand in `y` (TRANSFORM: Y; INVERSE_TRANSFORM: the Y
+#: scores; FIT: the target it fits) and the member writes that operand's
+#: result to `weights`, a host output view of the result's rows x cols (no
+#: weights are read). 0 (the default): X only, as before.
+comptime MEMBER_PAIRED = 17179869184
+#: `call.flags` of MEMBER_OP_PREDICT (lane typed-core-L2, wave 4f; the Gp
+#: regressor's predict(return_cov=True), sample_y and
+#: log_marginal_likelihood(theta)): the call is the family's own named query
+#: `call.block`, with the operands and results the family documents beside
+#: its entry (gaussian_process/gp_member.mojo). 0 (the default): a plain
+#: predict, as before.
+comptime MEMBER_FAMILY_QUERY = 34359738368
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0

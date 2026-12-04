@@ -33,7 +33,9 @@ bindings/svc_linear_boundary_unpack.mojo `_qn_row_weights`).
 Views: X dense row-major host float32, BORROWED (never copied). LinearSVC:
 y the caller's int32 class codes 0..classes-1 (rows x 1), `call.classes`
 the class count (>= 2) at FIT and at IMPORT-done; PREDICT int32 codes
-rows x 1; DECISION float32 rows x T (T = 1 for two classes, else classes);
+rows x 1 (or int64 codes rows x 1: the public door's code store, which its
+label decode reads, so no cast; lane typed-core-L2, wave 4); DECISION float32
+rows x T (T = 1 for two classes, else classes);
 SCORE the mean accuracy (an exact count split over the host's workers).
 LinearSVR: y host float32 rows x 1; PREDICT float32 rows x 1 (the decision
 query); SCORE R^2 of that prediction on the route's fifth entry
@@ -66,7 +68,7 @@ from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import (
     MEMBER_GIL_FREE,
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_DTYPE_UNSAID,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_DECISION,
     MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
@@ -377,18 +379,23 @@ def _decision_into(slot: _SlotP, call: _CallP, dst: Int) raises:
         slot[].features, slot[].fits, _intercept(slot), False))
 
 
+def _codes_query(slot: _SlotP, call: _CallP, dst: Int) raises:
+    """The own binary / multiclass class-code query: int64 codes into `dst`."""
+    var k = slot[].classes
+    var driver = LinearSvcDriver(call[].route.entry.call)
+    driver.qn().query(QN_NATIVE_BINARY if k == 2 else QN_NATIVE_MULTICLASS, QnQueryRequest(call[].x.data,
+        Int(slot[].w.unsafe_ptr()), dst, 0, call[].x.rows, slot[].features, 1 if k == 2 else k,
+        _intercept(slot), False))
+
+
 def _codes_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     """LinearSVC class codes (int32) of each row: the own binary / multiclass
     query (int64 codes), one parallel cast."""
     var rows = call[].x.rows
     if rows == 0:
         return
-    var k = slot[].classes
     var codes = List[Int64](length=rows, fill=0)
-    var driver = LinearSvcDriver(call[].route.entry.call)
-    driver.qn().query(QN_NATIVE_BINARY if k == 2 else QN_NATIVE_MULTICLASS, QnQueryRequest(call[].x.data,
-        Int(slot[].w.unsafe_ptr()), Int(codes.unsafe_ptr()), 0, rows, slot[].features, 1 if k == 2 else k,
-        _intercept(slot), False))
+    _codes_query(slot, call, Int(codes.unsafe_ptr()))
     var source = _I64P(unsafe_from_address=Int(codes.unsafe_ptr()))
     var target = _I32P(unsafe_from_address=dst)
 
@@ -407,6 +414,13 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         if call[].dst.rows != rows or call[].dst.cols != 1:
             raise Error("ValueError: the prediction buffer holds one value per row of X")
         _decision_into(slot, call, call[].dst.data)
+        return
+    if (call[].dst.dtype == MEMBER_I64 and call[].dst.dense_host(MEMBER_I64) and call[].dst.cols == 1
+            and call[].dst.rows == rows):
+        # The public door's int64 code store (lane typed-core-L2, wave 4): the
+        # query writes it directly, as the door's own query did (no cast).
+        if rows > 0:
+            _codes_query(slot, call, call[].dst.data)
         return
     _codes_view(call[].dst, rows, "the prediction buffer", _name(slot))
     _codes_into(slot, call, call[].dst.data)
