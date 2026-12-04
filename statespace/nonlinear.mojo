@@ -25,7 +25,8 @@ positive definite) with Merwe's weights: lambda = alpha^2 (n + kappa) - n, Wm_0 
 Wc_0 = Wm_0 + 1 - alpha^2 + beta, W_i = 1 / (2 (n + lambda)), points x +- sqrt(n + lambda) L_i. Every weighted sum
 over the points is one `tdot[4 nb]` (a fixed tree, statespace/arith.mojo).
 SQUARE ROOT. The factor S (P = S S') is carried instead of P. Extended: S_p = tria([F S_f, chol Q]); the update
-triangularizes the array [[chol R, H S_p], [0, S_p]] into [[S_e, 0], [Kb, S_f]] and x_f = x_p + Kb S_e^{-1} v.
+triangularizes the array [[chol R, H S_p], [0, S_p]] into [[S_e, 0], [Kb, S_f]] and x_f = x_p + Kb S_e^{-1} v: the
+linear filter's own bodies (statespace/kalman.mojo `sqrt_predict`, `sqrt_update`) with F and H the Jacobians.
 Unscented: S_p = tria([sqrt(W_1) (X_i - x_p), chol Q]) then a rank-one update (Wc_0 >= 0) or downdate (Wc_0 < 0,
 PINNED on the word) with sqrt(|Wc_0|) (X_0 - x_p); the observation factor S_z likewise; S_f is S_p downdated by
 each column of K S_z (`chol_rank1`, refused by name when a downdate loses definiteness). `tria` is Householder QR
@@ -34,19 +35,18 @@ The covariance returned is S S' (lower triangle, mirrored).
 Every step adds -1/2 (m log 2 pi + log det S + v' S^{-1} v) to the log-likelihood terms, as the linear filter.
 """
 from statespace.arith import (
-    SP, sadd, ssub, smul, sdiv, ssqrt, slog, ssin, scos, sload, sneg, s_atan2, wrap_angle, tdot, tree_sum,
-    SS_LOG_2PI,
+    SP, sadd, ssub, smul, sdiv, ssqrt, ssin, scos, sload, sneg, s_atan2, wrap_angle, tdot,
 )
 from statespace.mat import (
-    mirror_lower, copy_words, chol_lower, chol_solve_cols, chol_forward_vec, mat_mul, sym_mul_bt_add, tria,
-    chol_rank1, lower_times_upper,
+    mirror_lower, copy_words, chol_lower, chol_solve_cols, mat_mul, sym_mul_bt_add, tria, chol_rank1,
+    lower_times_upper,
 )
 from statespace.request import (
     SS_NMAT, SS_NVEC, SS_NSIG, SS_KIND_EKF, SS_KIND_UKF, SS_TM_CV, SS_TM_CT, SS_OM_POS, SS_OM_RB, ss_status,
     bits_f32, SS_ST_S_NOT_PD, SS_ST_P_NOT_PD, SS_ST_DOWNDATE, SS_ST_Q_NOT_PD, SS_ST_R_NOT_PD, SS_ST_RANGE_ZERO,
 )
 from statespace.kalman import (
-    wmat, wvec, per, obs_missing, kf_update_v, kept_or_slot, W_PP, W_PF, W_HP, W_S, W_KT, W_FP, W_A, W_LP, W_D,
+    wmat, wvec, per, obs_missing, kf_update_v, kept_or_slot, ll_term, sqrt_predict, sqrt_update, W_PP, W_PF, W_HP, W_S, W_KT, W_FP, W_A, W_LP, W_D,
     W_E, W_G, W_T, V_XP, V_XF, V_V, V_W, V_U, V_LG, V_C, V_T1, V_T2,
 )
 
@@ -202,18 +202,6 @@ def _innovation(omodel: Int, z: SP, zh: SP, m: Int, v: SP):
         v[k] = ssub(sload(z, k), zh[k])
     if omodel == SS_OM_RB:
         v[1] = wrap_angle(v[1])
-
-
-@always_inline
-def _ll_term[W: Int](m: Int, lz: SP, v: SP, w: SP, lg: SP) -> Float32:
-    """-1/2 (m log 2 pi + 2 sum log L_kk + |L^{-1} v|^2) for the lower factor L (m x m) of the innovation
-    covariance."""
-    chol_forward_vec[W](lz, m, v, w)
-    var quad = tdot[W](w, 1, w, 1, m)
-    for k in range(m):
-        lg[k] = slog(lz[k * m + k])
-    var logdet = smul(Float32(2.0), tree_sum(lg, m))
-    return smul(Float32(-0.5), sadd(sadd(smul(Float32(m), SS_LOG_2PI), logdet), quad))
 
 
 # ---------------------------------------------------------------- unscented pieces
@@ -395,15 +383,8 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
                 nl_fjac(tmodel, dt, xprev, n, fj, cf)
                 nl_f(tmodel, dt, xprev, xp, cf)
                 if sqrt_on:
-                    # A' (2n x n): rows r < n are (F S_f)' row r, rows n + j are chol(Q) column j
-                    for rr in range(n):
-                        for i in range(n):
-                            at[rr * n + i] = tdot[W](fj + i * n, 1, sf + rr, n, n)
-                    for j in range(n):
-                        for i in range(n):
-                            at[(n + j) * n + i] = sq[i * n + j]
-                    tria[WT](at, 2 * n, n, refl_u)
-                    copy_words(sp, at, n * n)
+                    # the linear filter's square-root time update with F the Jacobian (kalman.mojo `sqrt_predict`)
+                    sqrt_predict[W](n, fj, sf, sq, at, refl_u, sp)
                 else:
                     mat_mul[W](fj, pprev, tmp, n, n, n)
                     sym_mul_bt_add[W](tmp, fj, qb, pp, n, n)
@@ -454,32 +435,9 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
             _ = nl_h(omodel, sx, sy, xp, zh)
             _innovation(omodel, z, zh, m, v)
             if sqrt_on:
-                # A' ((m + n) x (m + n)) = [[chol(R)', 0], [(H S_p)', S_p']]
-                var c = m + n
-                for i in range(c * c):
-                    at[i] = Float32(0.0)
-                for i in range(m):
-                    for j in range(m):
-                        at[i * c + j] = sr[j * m + i]
-                for rr in range(n):
-                    for j in range(m):
-                        at[(m + rr) * c + j] = tdot[W](hj + j * n, 1, sp + rr, n, n)
-                    for j in range(n):
-                        at[(m + rr) * c + m + j] = sp[j * n + rr]
-                tria[WT](at, c, c, refl_e)
-                for i in range(m):
-                    for j in range(m):
-                        lz[i * m + j] = at[i * c + j]
-                    if not (lz[i * m + i] > Float32(0.0)):
-                        return ss_status(SS_ST_S_NOT_PD, t)
-                for i in range(n):
-                    for j in range(m):
-                        kt[i * m + j] = at[(m + i) * c + j]
-                    for j in range(n):
-                        sf[i * n + j] = at[(m + i) * c + m + j]
-                lt[t] = _ll_term[W](m, lz, v, w, lg)
-                for i in range(n):
-                    xf[i] = sadd(xp[i], tdot[W](kt + i * m, 1, w, 1, m))
+                # the linear filter's square-root update with H the Jacobian (kalman.mojo `sqrt_update`)
+                if sqrt_update[W](n, m, hj, sr, sp, v, xp, xf, sf, lz, w, lg, at, refl_e, lt + t) != 0:
+                    return ss_status(SS_ST_S_NOT_PD, t)
                 if keep_cov != 0:
                     lower_times_upper[W](sf, n, pf)
             else:
@@ -538,7 +496,7 @@ def _nl_filter_body[W: Int, KM: Bool, KC: Bool](
                 kt[k * n + i] = pxz[i * m + k]
         chol_solve_cols[W](lz, m, kt, n)
         _innovation(omodel, z, zh, m, v)
-        lt[t] = _ll_term[W](m, lz, v, w, lg)
+        lt[t] = ll_term[W](m, lz, v, w, lg)
         for i in range(n):
             xf[i] = sadd(xp[i], tdot[W](kt + i, n, v, 1, m))
         if sqrt_on:

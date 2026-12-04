@@ -48,6 +48,7 @@ comptime SS_ST_Q_NOT_PD = 9
 comptime SS_ST_R_NOT_PD = 10
 comptime SS_ST_RANGE_ZERO = 11
 comptime SS_ST_UC_FAILED = 12
+comptime SS_ST_COV_NEGATIVE = 13
 
 # the structural model's components (statespace/structural.mojo)
 comptime SS_UC_LEVEL = 1
@@ -98,6 +99,9 @@ def ss_status_text(word: Int32, filt: Int) -> String:
     if code == SS_ST_UC_FAILED:
         return (String("ValueError: the structural model has no likelihood at any variances (too few observed")
                 + " steps for its states, or a singular step)" + at)
+    if code == SS_ST_COV_NEGATIVE:
+        return (String("ValueError: transition_covariance, observation_covariance or initial_state_covariance has a")
+                + " negative variance on its diagonal" + at)
     if code == SS_ST_RANGE_ZERO:
         return "ValueError: a state sits on the sensor (range 0), where the bearing is undefined" + at
     return "RuntimeError: unknown state-space status " + String(Int(word)) + at

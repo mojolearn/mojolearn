@@ -13,9 +13,9 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
    y_f = sum z / r.
 4. A refusal by name: R = 0 and P0 = 0 make S = 0 at step 0.
 5. Batch invariance: each filter of a batch writes the same words as the same filter run alone.
-6. The extended filter on the linear constant-velocity / position model writes the linear filter's words; the
-   unscented filter agrees with it to float32 tolerance (it is exact on a linear model); the square-root forms agree
-   with the covariance forms; the constant-turn Jacobian agrees with central differences of the transition.
+6. The extended filter's square-root form on the linear constant-velocity / position model writes the linear
+   filter's words (both run statespace/kalman.mojo `sqrt_predict` / `sqrt_update`); the extended covariance form
+   and the unscented filter agree with it to float32 tolerance (exact on a linear model); the constant-turn Jacobian agrees with central differences of the transition.
 7. The pinned reduction order (`tdot` is a tree, not a chain) and the arctangent at known angles.
 8. The structural model: the exact diffuse log-likelihood of a local level model equals the covariance filter's
    started from the first observation (x = y_0, P = s2_irregular + s2_level for the next step) over the rest; a
@@ -191,9 +191,9 @@ def check_nonlinear_on_linear_model() raises:
     var lin = tracking(2, 10, Float32(0.5))
     ss_run_host(lin.request(SS_OP_FILTER))
     var ekf = tracking(2, 10, Float32(0.5))
-    ss_run_host(_nl_request(ekf, SS_OP_FILTER, SS_KIND_EKF, 0, Float32(0.5)))
-    assert_same_words[DType.float32](ekf.mean, lin.mean, "extended filter on the linear model, means")
-    assert_same_words[DType.float32](ekf.cov, lin.cov, "extended filter on the linear model, covariances")
+    ss_run_host(_nl_request(ekf, SS_OP_FILTER, SS_KIND_EKF, 1, Float32(0.5)))
+    assert_same_words[DType.float32](ekf.mean, lin.mean, "square-root extended filter on the linear model, means")
+    assert_same_words[DType.float32](ekf.cov, lin.cov, "square-root extended filter on the linear model, covariances")
     for which in range(3):
         var other = tracking(2, 10, Float32(0.5))
         var kind = SS_KIND_EKF if which == 0 else SS_KIND_UKF

@@ -415,7 +415,7 @@ def uc_fit_one[W: Int](
     )
     if st != Int32(0):
         return st
-    st = kf_smooth_one[W](b, nt, n, nb, f, 0, smean, scov, pm, pc, ws)
+    st = kf_smooth_one[W](b, nt, n, nb, f, 0, q, 0, smean, scov, pm, pc, ws)
     if st != Int32(0):
         return st
     var sm = smean + b * nt * n
