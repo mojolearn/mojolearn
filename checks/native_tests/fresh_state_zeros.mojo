@@ -69,6 +69,7 @@ def _dirty_close(driver: OptimizerNativeDriver, n: Int) raises -> Int:
     var handle = driver.open(n)
     var dirt = _Cells(n, _DIRT)
     require(driver.upload(handle, dirt.address(), dirt.address(), n) == n, "dirty upload count differs")
+    _ = dirt^  # the upload reads dirt's cells: freed only after it
     _ = driver.close(handle)
     return handle
 

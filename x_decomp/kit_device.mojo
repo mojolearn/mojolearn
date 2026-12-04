@@ -838,6 +838,7 @@ struct DKit(Movable):
             var idx = self.const(0.0, 1, 1)
             launch_move(self.ctx, MOVE_TAKE_COLS, A.p(), idx.p(), out.p(), n, 1, n + 1, 0, 0, 0)
             self.sync()
+            _ = idx^  # the launch reads idx's pooled buffer: returned to the pool only after the sync
         return out^
 
     def fill0(self, A: DMat, start: Int, stride: Int, count: Int) raises:

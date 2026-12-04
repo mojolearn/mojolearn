@@ -38,6 +38,8 @@ def als_half[E: Exec](k: Kit[E], C: Mat, Y: Mat, reg: Float64) raises -> Mat:
     var flags = Mat(C.r, 1)
     if C.r > 0:
         E.als_rows(C.p(), Y.p(), YtY.p(), X.p(), flags.p(), C.r, C.c, Y.c, Float32(reg))
+        _ = YtY^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
+        _ = flags^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
     return X^
 
 
@@ -48,6 +50,8 @@ def als_cg_half[E: Exec](k: Kit[E], C: Mat, Y: Mat, X0: Mat, reg: Float64, cg: I
     var steps = Mat(C.r, 1)
     if C.r > 0:
         E.als_cg_rows(C.p(), Y.p(), YtY.p(), X.p(), steps.p(), C.r, C.c, Y.c, Float32(reg), cg)
+        _ = YtY^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
+        _ = steps^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
     return X^
 
 

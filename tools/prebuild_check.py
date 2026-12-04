@@ -21,6 +21,10 @@ skips it). Builds were lost on 2026-11-15 to defects these catch:
               last named use while an untracked address still reads it; tools/mojo_lastuse_allow.txt). Seconds.
               Then the commit's tools/metal_float64_lint.py (Float64 in code a device kernel reaches: Metal has none;
               tools/metal_float64_lint_allow.txt). Seconds.
+              Then the commit's tools/host_launch_audit.py (HOSTGUARD: a device launch the host column compiles,
+              outside a comptime branch that excludes it; tools/host_launch_allow.txt) and tools/f32_cancel_lint.py
+              (CANCEL32: a float32 difference of two large quantities of one transform, closed form or pair of
+              running sums; tools/f32_cancel_allow.txt). Seconds.
               Then the commit's tools/python_free_dirs.sh over the commit (no Mojo kernel, RUN module or non-boundary
               binding imports Python), as the pre-push hook runs it, so a commit pushed past the hook cannot build.
               Then the commit's tools/native_caller_audit.py over the commit's blobs (a registered native export or
@@ -213,10 +217,26 @@ def run_audits(tree, commit, workdir, git_root=ROOT):
     nativecall = native_caller_audit(tree, commit, git_root)
     mathlint = math_lint_audit(tree, commit, git_root)
     f64lint = metal_float64_audit(tree, commit, git_root)
+    hostguard = _child_tool(tree, commit, git_root, "tools/host_launch_audit.py", "HOSTGUARD")
+    cancel32 = _child_tool(tree, commit, git_root, "tools/f32_cancel_lint.py", "CANCEL32")
     tables = block_tables_audit(tree, commit, git_root)
     gil = gil_region_audit(tree, commit, git_root)
     sabpatch = sabotage_patches_audit(tree, commit, git_root)
-    return 1 if errors or lastuse or pyfree or nativecall or mathlint or f64lint or tables or gil or sabpatch else 0
+    return 1 if (errors or lastuse or pyfree or nativecall or mathlint or f64lint or hostguard or cancel32 or tables
+                 or gil or sabpatch) else 0
+
+
+def _child_tool(tree, commit, git_root, rel, tag):
+    """The COMMIT's REL (an audit taking --commit/--root and printing its TAG lines) in a child process: it splits its
+    files across a process pool. Returns its exit code (0 when the commit predates the tool).
+    HOSTGUARD (lane scanners, 2026-12-04): the mamba host rounds 2-3 and the bayes/survival checks put a GPU launch
+    in the host column behind a runtime `if` or an early `return`. CANCEL32 (same lane): the astro ECEF difference
+    and the mcrisk in-the-money price lost their digits in float32."""
+    tool = Path(tree) / rel
+    if not tool.is_file():
+        print(f"{tag} SKIP {commit[:12]} has no {rel}")
+        return 0
+    return subprocess.call([sys.executable, str(tool), "--commit", commit, "--root", str(git_root)])
 
 
 def sabotage_patches_audit(tree, commit, git_root=ROOT):

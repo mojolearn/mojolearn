@@ -694,6 +694,111 @@ def run_checks() raises:
         self.assertEqual(stale, [])
 
 
+class FreedUseTest(unittest.TestCase):
+    """FREED USE (lane scanners, 2026-12-04): the native-triage round 1 cases (geostat, seqmc, survx, causal, chem)."""
+
+    WORDS = '''
+struct Words(Movable):
+    var w: List[Int64]
+    def address(self) -> Int:
+        return Int(self.w.unsafe_ptr())
+    def count(self) -> Int:
+        return len(self.w)
+
+struct Other(Movable):
+    var external: Int
+    def address(self) -> Int:
+        return self.external
+
+@fieldwise_init
+struct VarioRequest(Copyable, Movable):
+    var n: Int
+    var counts: Int
+    var cressie: Int
+    def write(self) -> Words:
+        return Words()
+
+struct Program(Movable):
+    var arena: List[Float32]
+    def __init__(out self, rows: Int, truth: Int) raises:
+        self.arena = List[Float32](length=rows, fill=0.0)
+        unsafe_memcpy(dest=f32_ptr(Int(self.arena.unsafe_ptr())), src=f32_ptr(truth), count=rows)
+
+struct MolBatch(Movable):
+    var words: List[Int32]
+    def address(self) -> Int:
+        return Int(self.words.unsafe_ptr())
+
+def read_one(s: String) -> MolBatch:
+    return MolBatch()
+'''
+
+    def scan(self, body):
+        text = self.WORDS + body
+        return [(f["local"], f["sink"]) for f in lu.scan_text("t.mojo", text, lu.helpers_of(text)) if f["fails"]]
+
+    def test_words_address_by_receiver_type(self):
+        # geostat/checks/geostat_suite.mojo before c4fda01749: `address` is plain on Other, so the by-name rule
+        # passed it; the receiver's struct decides
+        body = '''
+def check(q: VarioRequest) raises:
+    var w = q.write()
+    run_host(w.address(), w.count())
+'''
+        self.assertEqual(self.scan(body), [("w", "call")])
+        self.assertEqual(self.scan(body + "    _ = w^\n"), [])
+
+    def test_plain_receiver_passes(self):
+        self.assertEqual(self.scan("\ndef f(o: Other) raises:\n    run_host(o.address(), 1)\n"), [])
+
+    def test_free_function_return_type(self):
+        # chem/checks/chem_suite.mojo before 4706b2acc1
+        body = '''
+def check_rings() raises:
+    var b = read_one("C1CC1C")
+    host_prepare(b.address(), 3)
+'''
+        self.assertEqual(self.scan(body), [("b", "call")])
+
+    def test_release_before_the_holder_is_read(self):
+        # geostat check_variogram_directions before c4fda01749: `_ = mean_h^` before run_host reads it through q
+        body = '''
+def check() raises:
+    var counts = List[Int64](length=3, fill=0)
+    var q = VarioRequest(3, Int(counts.unsafe_ptr()), 0)
+    _ = counts^
+    var w = q.write()
+    run_host(w.address(), w.count())
+    _ = w^
+'''
+        self.assertEqual(self.scan(body), [("counts", "call")])
+        fixed = body.replace("    _ = counts^\n", "") + "    _ = counts^\n"
+        self.assertEqual(self.scan(fixed), [])
+
+    def test_field_reads_of_the_holder_pass(self):
+        body = '''
+def check() raises:
+    var counts = List[Int64](length=3, fill=0)
+    var q = VarioRequest(3, Int(counts.unsafe_ptr()), 0)
+    run_host(q)
+    _ = counts^
+    var c = q.cressie
+    use(c)
+'''
+        self.assertEqual(self.scan(body), [])
+
+    def test_constructor_that_copies_holds_nothing(self):
+        # bindings/gp_score_labels_boundary_door.mojo: GPCAccuracyProgram copies both code arrays at construction
+        body = '''
+def score() raises -> Float64:
+    var pair = List[Int32](length=4, fill=0)
+    var program = Program(4, Int(pair.unsafe_ptr()))
+    _ = pair
+    return program.run()
+'''
+        self.assertEqual(self.scan(body), [])
+
+
 class CommitTest(unittest.TestCase):
 
     def test_commit_blobs_and_allow_list_are_read_from_the_commit(self):

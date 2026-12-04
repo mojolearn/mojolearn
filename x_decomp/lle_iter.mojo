@@ -71,6 +71,8 @@ def lle_orth[E: Exec](k: Kit[E], Z: Mat) raises -> Mat:
     E.geqrf(h.p(), tau.p(), h.r, h.c)
     var Q = Mat(h.r, Z.c)
     E.orgqr(h.p(), tau.p(), Q.p(), h.r, h.c, kk, Z.c)
+    _ = h^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
+    _ = tau^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
     return Q^
 
 
@@ -90,11 +92,13 @@ def lle_iterate[E: Exec](
         T = lle_orth(k, k.ew2(OP_SUB, T, k.mm(z, k.mm(z, T, True, False), False, False)))
         var U = Mat(n, p)
         E.trisolve(lu.p(), pm.p(), T.p(), U.p(), n, p, 0)
+        _ = T^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
         X = lle_orth(k, mat_rows(U, 0, a.n1))
         var B = k.mm(F0, pad_zero_row(X), False, False)
         var s = Mat(1, B.c)
         var v = Mat(B.c, B.c)
         E.svd(B.p(), B.r, B.c, s.p(), v.p())
+        _ = B^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
         var Vt = Mat(0, 0)
         S = Mat(0, 0)
         svd_order(s, v, S, Vt)

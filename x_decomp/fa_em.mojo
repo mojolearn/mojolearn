@@ -105,6 +105,7 @@ def fa_em[E: Exec](A: Mat, mut psi: Mat, mut W: Mat, mut ll_out: List[Float64], 
             var s = Mat(1, B.c)
             var v = Mat(B.c, B.c)
             E.svd(B.p(), B.r, B.c, s.p(), v.p())
+            _ = B^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
             var sv = Mat(0, 0)
             Vfull = Mat(0, 0)
             svd_order(s, v, sv, Vfull)

@@ -143,4 +143,5 @@ def ii_transform(fit_runner: HostIterRunner, fitted: IterImpFitted, r: IterImpFi
                       count=count)
     _ = len(xh)  # X and the fitted vectors the programs read stay alive past them
     _ = len(fitted.fill)
+    _ = runner^  # the copy above reads runner's arena through runner.words(...)
     return values^

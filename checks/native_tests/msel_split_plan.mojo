@@ -199,12 +199,12 @@ def test_group_kfold() raises:
             seen[r] += 1
     for r in range(6):  # driver-loop: over the six rows
         require(seen[r] == 1, "group k-fold: every row is tested once")
-    _ = codes  # the plan reads the codes through their address
     var refused = False
     try:
         _ = msel_plan_group_kfold(route, view, 4, False, MselSeed(0, False))
     except problem:
         refused = "greater than the number of groups: 3" in String(problem)
+    _ = codes  # both plans read the codes through the view's address (the refusal counts the groups)
     require(refused, "group k-fold: more folds than groups is refused")
 
 

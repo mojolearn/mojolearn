@@ -20,9 +20,10 @@ canonical=bench/results/bench_board/m3ultra-0834
 if git show-ref --verify --quiet "refs/heads/${branch}"; then
   git worktree add --no-checkout "${path}" "${branch}"
 elif git show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
-  git worktree add --no-checkout -b "${branch}" "${path}" "origin/${branch}"
+  git worktree add --no-checkout -b "${branch}" "${path}" "refs/remotes/origin/${branch}"
 else
-  git worktree add --no-checkout -b "${branch}" "${path}" origin/main
+  # refs/remotes/ spelled out: a local branch named `origin/main` makes the short name ambiguous and the add fails
+  git worktree add --no-checkout -b "${branch}" "${path}" refs/remotes/origin/main
 fi
 
 # Non-cone patterns: everything, minus bench/results/ and verification/records/, plus the board dir.
