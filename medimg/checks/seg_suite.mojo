@@ -20,7 +20,7 @@ from std.math import sqrt
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
 from medimg.body import MiF32Ptr, MiI32Ptr, mi_edt_line, mi_inf
 from medimg.plan import MI_OP_OVERLAP, MI_OP_SURFACE, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE
-from medimg.finish import mi_dice, mi_percentile_rank, mi_lerp
+from medimg.finish import mi_dice, mi_percentile_rank, mi_lerp, MI_FIN_NONE
 from medimg.host.native import medimg_native_operation as host_operation
 from medimg.native import medimg_native_operation as device_operation
 
@@ -46,6 +46,10 @@ def _run_f32(op: Int, x: List[Float32], y: List[Float32], n_out: Int, ints: List
 def _run_i64(op: Int, x: List[Float32], y: List[Float32], n_out: Int, ints: List[Int]) raises -> List[Int64]:
     var y_out = List[Int64](length=n_out, fill=Int64(-7))
     var a: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(y_out.unsafe_ptr())]
+    if op == MI_OP_OVERLAP:
+        # the overlap operation's fourth address is the finish metric's output (lane cov-nf-d); with MI_FIN_NONE
+        # the door passes the counts' address there too (bindings/medimg_door.mojo _mi_overlap)
+        a.append(Int(y_out.unsafe_ptr()))
     comptime if CPU_COLUMN_BUILD:
         _ = host_operation(op, a, ints, List[Float64]())
         return y_out^
@@ -53,6 +57,8 @@ def _run_i64(op: Int, x: List[Float32], y: List[Float32], n_out: Int, ints: List
         _ = device_operation(op, a, ints, List[Float64]())
         var host = List[Int64](length=n_out, fill=Int64(-9))
         var b: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(host.unsafe_ptr())]
+        if op == MI_OP_OVERLAP:
+            b.append(Int(host.unsafe_ptr()))
         _ = host_operation(op, b, ints, List[Float64]())
         assert_same_words[DType.int64](y_out, host, "medimg op " + String(op) + ": device vs host column")
         return y_out^
@@ -160,7 +166,7 @@ def test_edt_2d_brute_force() raises:
 def test_overlap_counts_and_dice() raises:
     var y = _square(6, 6, 1, 4, 1, 4)
     var p = _square(6, 6, 2, 5, 1, 4)
-    var ints: List[Int] = [1, 2, 0, 36]
+    var ints: List[Int] = [1, 2, 0, 36, MI_FIN_NONE]  # OW_B, OW_C, OW_C0, OW_N, OW_FINISH
     var c = _run_i64(MI_OP_OVERLAP, p, y, 8, ints)
     # channel 1: tp = 2 x 3, fp = 3, fn = 3, tn = 36 - 12
     require(c[4] == 6 and c[5] == 3 and c[6] == 24 and c[7] == 3, "channel 1 counts")
