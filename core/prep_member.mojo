@@ -249,7 +249,7 @@ from x_prep.prep_stateless_native_run import (
     _quantile_program, _power_program,
 )
 from core.preprocessing_program import prep_program_stage as _stage
-from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks
+from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -326,6 +326,10 @@ comptime PREP_WEIGHTS_OF_ROWS = 140737488355328
 # public door read n_bins_ per call for the one-hot widths and the inverse's code bounds, so a user edit behaves as
 # before). Default off: the widths are the fitted edge counts less one (the state's).
 comptime PREP_KBINS_WIDTHS_GIVEN = 281474976710656
+# The same Prep-family bit read by SplineTransformer (kind 9) TRANSFORM only (lane pyout-w4i-L6): `call.params` holds
+# the kind's words (words[12] = words[13] = 0, no knot words) and then the caller's CURRENT 2 d knot limits, `_lo`
+# then `_hi` (the public door read them per transform for extrapolation='error'). Default off: the fitted knots'.
+comptime PREP_SPLINE_LIMITS_GIVEN = PREP_KBINS_WIDTHS_GIVEN
 comptime PREP_KIND_SPLINE = 9
 #: SplineTransformer's fixed words; `words[12] * words[13]` given knot words follow.
 comptime PREP_SPLINE_HEADER = 14
@@ -577,6 +581,39 @@ def prep_kbins_inverse_dst_arena(n: Int, cols: Int, d: Int, edges_words: Int, or
     var chunks = enc_sel_chunks(n)
     host += n + n + chunks[1] + 1
     if host + (words if region else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if region:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out)
+
+
+def prep_spline_dst_arena(n: Int, d: Int, knots_words: Int, features: Int, check: Bool, blocked: Bool,
+    work_on: Bool, fortran: Bool, route_flags: Int) -> PrepDstArena:
+    """The door's arena of one SplineTransformer transform (its `_spline_transform`, before lane pyout-w4i-L6): the
+    words `spline_transform_stage` lays out on an EncProgram, in its order: X, the fitted knots, the n x `features`
+    block (order 'F': host words; else the image's output region when large), col_stats' six rows of d, with
+    `check` on the blocked route (`blocked`: the fused or the blocked statistics word) its partial sums (device
+    scratch under `work_on` below the scratch span, else host words), and, order 'F', the transposed block (the
+    output region when large). `out` is the output's offset (order 'F': the transposed block). An output in the
+    region: `words` 0, `out` 0 (the member runs in its own arena as the door did and the caller hands the door's
+    output store). Past the Int32 bound `out` is -1. Pure arithmetic."""
+    var total = n * features
+    var region = total >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = n * d + max(knots_words, 0)
+    var out = host
+    if fortran or not region:
+        host += total
+    host += 6 * d
+    if check and blocked:
+        var nb = (n + ENC_ROW_BLOCK - 1) // ENC_ROW_BLOCK
+        var part = 5 * nb * d
+        if not work_on or part >= SCRATCH_SPAN:
+            host += part
+    if fortran and total > 0:
+        out = host
+        if not region:
+            host += total
+    if host + (total if region else 0) > _INT32_BOUND:
         return PrepDstArena(0, -1)
     if region:
         return PrepDstArena(0, 0)
@@ -2175,39 +2212,82 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     """The encode door's `_spline_transform`: spline_apply over the fitted
     knots (the column statistics staged when a refusal reads them), the
     refusals in its words, the C-order block into the caller's dst (its
-    output region when the image has one and the block is large; order 'F'
-    is the caller's layout: no transpose stage)."""
+    output region when the image has one and the block is large). Lane
+    pyout-w4i-L6: the extrapolation, handle_missing, include_bias and route
+    words are the caller's current ones (`call.params` when it passes the
+    kind's words: the public door read them per transform), else the
+    state's; under PREP_SPLINE_LIMITS_GIVEN the knot limits are the caller's
+    `_lo` / `_hi`; under MEMBER_DST_F_ORDER the door's transpose stage writes
+    the output column-major; under MEMBER_DST_ARENA the run is in the
+    caller's arena (the door's layout, `prep_spline_dst_arena`; no copy)."""
+    var estimator = _name(slot)
     var features = Int(slot[].scalars[3]) if slot[].fitted else 0
-    _apply_begin(slot, call, features)
-    var n = _rows(call)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
-    if n * features == 0:
-        return
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var n = _rows(call)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var limits = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=0)
+    var limits_given = False
+    if call[].param_count >= PREP_SPLINE_HEADER and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_SPLINE):
+            w = given_words
+            if (call[].flags & PREP_SPLINE_LIMITS_GIVEN) != 0:
+                if call[].param_count != PREP_SPLINE_HEADER + 2 * d:
+                    raise Error("member ABI: PREP_SPLINE_LIMITS_GIVEN takes the kind's words and 2 d knot limits")
+                limits = given_words + PREP_SPLINE_HEADER
+                limits_given = True
     var nk = Int(slot[].scalars[1])
     var k = Int(slot[].scalars[2])
     var extrap_error = w[5] != 0.0
     var missing_error = w[6] != 0.0
     var check = extrap_error or missing_error
-    var prog = EncProgram(w[10] != 0.0)
-    var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[4]), features, w[7] != 0.0, False, check,
-                              check and w[8] != 0.0, check and w[9] != 0.0)
+    var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
+    var work_on = w[10] != 0.0
+    var layout = prep_spline_dst_arena(n, d, len(slot[].center), features, check, w[8] != 0.0 or w[9] != 0.0,
+        work_on, fortran, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != features:
+        raise Error("ValueError: the output buffer holds " + String(features) + " values per row of X")
+    if n * features == 0:
+        return
+    var prog = EncProgram(work_on)
+    var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[4]), features, w[7] != 0.0, fortran,
+                              check, check and w[8] != 0.0, check and w[9] != 0.0)
     var plan = spline_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
-    var arena = _enc_run(call, prog, Int(slot[].center.unsafe_ptr()), call[].dst.data)
+    var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
     _ = len(prog.consts_f)  # the program's own input words live past the run
+    # The words the run wrote: the caller's arena (MEMBER_DST_ARENA) or the member's own.
+    var ap = _F32P(unsafe_from_address=call[].dst.data if given else Int(arena.unsafe_ptr()))
     if missing_error:
-        _spline_no_nan(arena, plan.stats, d, n)
+        for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
+            if Int(ap[plan.stats + j]) != n:
+                raise Error("mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
+                            + "error in this case (handle_missing='error'). To avoid this error, set "
+                            + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
+                            + "no missing values in X.")
     if extrap_error:
-        var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
         var wd = nk + 2 * k
         for j in range(d):  # driver-loop: over the per-column knot limits (feature metadata)
-            var low = Float64(slot[].center[j * wd + k])
-            var high = Float64(slot[].center[j * wd + k + nk - 1])
+            var low = limits[j] if limits_given else Float64(slot[].center[j * wd + k])
+            var high = limits[d + j] if limits_given else Float64(slot[].center[j * wd + k + nk - 1])
             if Float64(ap[plan.stats + 3 * d + j]) < low or Float64(ap[plan.stats + 4 * d + j]) > high:
                 raise Error("mojolearn: X contains values beyond the limits of the knots")
-    if prog.out_words == 0:
+    if prog.out_words == 0 and not given:
+        var at = plan.transposed if fortran else plan.applied
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.applied, count=n * features)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + at, count=n * features)
     _ = arena^
 
 
