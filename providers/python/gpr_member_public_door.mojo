@@ -61,7 +61,7 @@ from bindings.operation_names_gp import (
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.py_attr import py_attr
-from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_item, py_setitem
+from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_item, py_setitem, py_setattr
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef
 from core.gp_native_api import GP_CAP_RESIDENT
@@ -322,6 +322,16 @@ def _f64_words(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> Lis
     return words^
 
 
+
+def _freeze_view(value: PythonObject) raises:
+    """Read-only for a fitted view the member keeps a device copy of: an
+    Array of the storage class or an exact ndarray (NumPy connected:
+    `member_view_array` returns `numpy.asarray`, which has no `_readonly`
+    slot) by `fitted_freeze_foreign`, any other Array by its flag."""
+    if not fitted_freeze_foreign(value):
+        py_setattr(value, "_readonly", PythonObject(True))
+
+
 def _gpr_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, binding: PythonObject,
     plan: MemberPlan, state: Int, route_pins: PythonObject, x_keep: PythonObject, y_keep: PythonObject,
     fit: Bool) raises -> PythonObject:
@@ -388,9 +398,9 @@ def _gpr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         # The member keeps device copies of X_train_, L_ and alpha_ from its
         # first resident query: an in-place write then raises instead of
         # leaving them stale (the door's resident lease froze the same three).
-        _ = fitted_freeze_foreign(xt)
-        _ = fitted_freeze_foreign(lf)
-        _ = fitted_freeze_foreign(dual)
+        _freeze_view(xt)
+        _freeze_view(lf)
+        _freeze_view(dual)
     if not fit:
         py_setitem(fields, nk[].k_X_train_, xt)
         if yt is not None:

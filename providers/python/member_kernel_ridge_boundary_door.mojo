@@ -43,6 +43,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_view_array_pack import member_view_array
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setattr, py_setitem
 from bindings.svm_keys_unpack import svm_keys
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
@@ -279,6 +280,16 @@ def _krr_route_plan(model: PythonObject, fields: PythonObject, binding: PythonOb
     return plan^
 
 
+
+def _freeze_view(value: PythonObject) raises:
+    """Read-only for a fitted view the member keeps a device copy of: an
+    Array of the storage class or an exact ndarray (NumPy connected:
+    `member_view_array` returns `numpy.asarray`, which has no `_readonly`
+    slot) by `fitted_freeze_foreign`, any other Array by its flag."""
+    if not fitted_freeze_foreign(value):
+        py_setattr(value, "_readonly", PythonObject(True))
+
+
 def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, binding: PythonObject,
     mut plan: MemberPlan, state: Int, route_pins: PythonObject, x_keep: PythonObject, own_x: Bool, fit: Bool,
     targets: Int, squeeze: Bool) raises -> PythonObject:
@@ -323,8 +334,8 @@ def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     if (plan.route.flags & _KRR_POINTER) != 0:
         # The member keeps a device copy at its first predict: an in-place
         # write then raises instead of leaving that copy stale (hazard class A).
-        py_setattr(x_fit, "_readonly", PythonObject(True))
-        py_setattr(dual, "_readonly", PythonObject(True))
+        _freeze_view(x_fit)
+        _freeze_view(dual)
     py_setitem(fields, nk[].k_X_fit_, x_fit)
     if not fit:
         py_setitem(fields, nk[].k_dual_coef_, dual)

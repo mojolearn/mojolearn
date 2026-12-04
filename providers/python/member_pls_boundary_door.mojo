@@ -30,6 +30,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_view, member_held_view_keep,
 )
 from bindings.member_view_array_pack import member_view_array
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
 from bindings.native_array_storage_door import native_array_unfilled
 from core.array_metadata import ArrayMetadata
 from core.member_families import MEMBER_FAMILY_PLS
@@ -355,6 +356,16 @@ def _pls_out(context: PythonObject, rows: Int, cols: Int, one_d: Bool) raises ->
     return (result, address)
 
 
+
+def _freeze_view(value: PythonObject) raises:
+    """Read-only for a fitted view the member keeps a device copy of: an
+    Array of the storage class or an exact ndarray (NumPy connected:
+    `member_view_array` returns `numpy.asarray`, which has no `_readonly`
+    slot) by `fitted_freeze_foreign`, any other Array by its flag."""
+    if not fitted_freeze_foreign(value):
+        py_setattr(value, "_readonly", PythonObject(True))
+
+
 def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObject, context: PythonObject,
     entries: PythonObject, mut plan: MemberPlan, member_state: Int, fit: Bool, one_d: Bool) raises -> PythonObject:
     """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one
@@ -403,7 +414,7 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
         var view = member_view_array(owner, addresses[j], rows[j] * cols[j] if vector else rows[j],
             0 if vector else cols[j], "<f4", output)
         if frozen:
-            py_setattr(view, "_readonly", PythonObject(True))
+            _freeze_view(view)
         py_setitem(published, _block_field(j), view)
     if not fit:
         for k in range(_VIEW_COUNT):  # small-loop(the nine compared fields)
@@ -421,7 +432,7 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
         pls_store(fields, state, name, py_item(published, name))
     var intercept = member_view_array(owner, addresses[1], rows[1] * cols[1], 0, "<f4", output)
     if frozen:
-        py_setattr(intercept, "_readonly", PythonObject(True))
+        _freeze_view(intercept)
     pls_store(fields, state, "intercept_", intercept)
     for name in ["_x_scores", "_y_scores", "_x_mean", "_x_std", "_y_mean", "_y_std"]:  # small-loop(fixed names)
         pls_store(fields, state, name, py_item(published, name))
