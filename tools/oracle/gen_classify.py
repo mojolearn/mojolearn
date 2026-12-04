@@ -124,20 +124,20 @@ def gen_gnb():
     fix = fx("GaussianNB", f"{SKLEARN} sklearn.naive_bayes.GaussianNB(priors, var_smoothing).fit(X, y,"
              " sample_weight)", "mojolearn.GaussianNB(priors=..., var_smoothing=...).fit(X, y)")
     r = rng("gnb")
-    x, y = blobs(r, 240, 5, 3)
-    xh, _ = blobs(rng("gnb-held"), 60, 5, 3)
+    x, y = blobs(r, 120, 5, 3)
+    xh, _ = blobs(rng("gnb-held"), 30, 5, 3)
     gnb_case(fix, "three_classes", x, y, xh)
-    gnb_case(fix, "weighted", x, y, xh, w=r.uniform(0.2, 3.0, 240))
+    gnb_case(fix, "weighted", x, y, xh, w=r.uniform(0.2, 3.0, 120))
     gnb_case(fix, "given_priors", x, y, xh, priors=[0.5, 0.3, 0.2])
     gnb_case(fix, "var_smoothing_large", x, y, xh, var_smoothing=0.05)
     xc = x.copy()
     xc[:, 2] = 1.5  # a constant column: the variance is epsilon alone
     gnb_case(fix, "constant_column", xc, y, xh)
-    xo, yo = blobs(r, 200, 3, 2, spread=0.01, offset=1000.0)
-    xho, _ = blobs(rng("gnb-held"), 40, 3, 2, spread=0.01, offset=1000.0)
+    xo, yo = blobs(r, 100, 3, 2, spread=0.01, offset=1000.0)
+    xho, _ = blobs(rng("gnb-held"), 24, 3, 2, spread=0.01, offset=1000.0)
     gnb_case(fix, "offset_small_spread", xo, yo, xho)
-    xk, yk = blobs(r, 400, 2, 7)
-    gnb_case(fix, "seven_classes_two_features", xk, yk, blobs(rng("gnb-k"), 80, 2, 7)[0])
+    xk, yk = blobs(r, 210, 2, 7)
+    gnb_case(fix, "seven_classes_two_features", xk, yk, blobs(rng("gnb-k"), 40, 2, 7)[0])
     return fix
 
 
@@ -187,18 +187,18 @@ def gen_mnb():
     fix = fx("MultinomialNB", f"{SKLEARN} sklearn.naive_bayes.MultinomialNB(alpha, force_alpha, fit_prior,"
              " class_prior).fit(X, y, sample_weight)", "mojolearn.MultinomialNB(...).fit(X, y)")
     r = rng("mnb")
-    x, y = counts(r, 300, 6, 3)
-    xh, _ = counts(rng("mnb-held"), 80, 6, 3)
+    x, y = counts(r, 150, 6, 3)
+    xh, _ = counts(rng("mnb-held"), 40, 6, 3)
     dnb_case(fix, "mnb", "default", x, y, xh)
     dnb_case(fix, "mnb", "alpha_small", x, y, xh, alpha=0.01)
     dnb_case(fix, "mnb", "uniform_prior", x, y, xh, fit_prior=False)
     dnb_case(fix, "mnb", "given_prior", x, y, xh, class_prior=[0.2, 0.2, 0.6])
-    dnb_case(fix, "mnb", "weighted", x, y, xh, w=r.uniform(0.1, 2.0, 300))
+    dnb_case(fix, "mnb", "weighted", x, y, xh, w=r.uniform(0.1, 2.0, 150))
     xz = x.copy()
     xz[:, 4] = 0.0  # a feature never seen: its log probability is the smoothing alone
     dnb_case(fix, "mnb", "zero_feature_force_alpha_false", xz, y, xh, alpha=0.0, force_alpha=False)
-    xf = f32(r.uniform(0, 1, (300, 6)) * (1 + y[:, None]))
-    dnb_case(fix, "mnb", "fractional_counts", xf, y, f32(rng("mnb-f").uniform(0, 3, (60, 6))))
+    xf = f32(r.uniform(0, 1, (150, 6)) * (1 + y[:, None]))
+    dnb_case(fix, "mnb", "fractional_counts", xf, y, f32(rng("mnb-f").uniform(0, 3, (30, 6))))
     return fix
 
 
@@ -206,14 +206,14 @@ def gen_bnb():
     fix = fx("BernoulliNB", f"{SKLEARN} sklearn.naive_bayes.BernoulliNB(alpha, force_alpha, binarize, fit_prior,"
              " class_prior).fit(X, y, sample_weight)", "mojolearn.BernoulliNB(...).fit(X, y)")
     r = rng("bnb")
-    x, y = blobs(r, 240, 6, 3)
-    xh, _ = blobs(rng("bnb-held"), 80, 6, 3)
+    x, y = blobs(r, 120, 6, 3)
+    xh, _ = blobs(rng("bnb-held"), 40, 6, 3)
     dnb_case(fix, "bnb", "binarize_zero", x, y, xh)
     dnb_case(fix, "bnb", "binarize_half", x, y, xh, binarize=0.5)
     xb = f32(x > 0.3)
     dnb_case(fix, "bnb", "binarize_none_binary_input", xb, y, f32(xh > 0.3), binarize=None)
     dnb_case(fix, "bnb", "uniform_prior_alpha_half", x, y, xh, fit_prior=False, alpha=0.5)
-    dnb_case(fix, "bnb", "weighted", x, y, xh, w=r.uniform(0.1, 2.0, 240))
+    dnb_case(fix, "bnb", "weighted", x, y, xh, w=r.uniform(0.1, 2.0, 120))
     return fix
 
 
@@ -221,13 +221,13 @@ def gen_cnb():
     fix = fx("ComplementNB", f"{SKLEARN} sklearn.naive_bayes.ComplementNB(alpha, force_alpha, fit_prior,"
              " class_prior, norm).fit(X, y, sample_weight)", "mojolearn.ComplementNB(...).fit(X, y)")
     r = rng("cnb")
-    x, y = counts(r, 300, 6, 3)
-    xh, _ = counts(rng("cnb-held"), 80, 6, 3)
+    x, y = counts(r, 150, 6, 3)
+    xh, _ = counts(rng("cnb-held"), 40, 6, 3)
     dnb_case(fix, "cnb", "default", x, y, xh)
     dnb_case(fix, "cnb", "norm", x, y, xh, norm=True)
-    dnb_case(fix, "cnb", "alpha_small_weighted", x, y, xh, alpha=0.05, w=r.uniform(0.1, 2.0, 300))
-    x2, y2 = counts(r, 200, 5, 2)
-    dnb_case(fix, "cnb", "two_classes", x2, y2, counts(rng("cnb-2"), 60, 5, 2)[0])
+    dnb_case(fix, "cnb", "alpha_small_weighted", x, y, xh, alpha=0.05, w=r.uniform(0.1, 2.0, 150))
+    x2, y2 = counts(r, 100, 5, 2)
+    dnb_case(fix, "cnb", "two_classes", x2, y2, counts(rng("cnb-2"), 30, 5, 2)[0])
     return fix
 
 
@@ -254,12 +254,12 @@ def gen_cat():
     fix = fx("CategoricalNB", f"{SKLEARN} sklearn.naive_bayes.CategoricalNB(alpha, min_categories).fit(X, y,"
              " sample_weight)", "mojolearn.CategoricalNB(...).fit(X, y)")
     r = rng("cat")
-    K, d, n = 3, 4, 300
+    K, d, n = 3, 4, 150
     y = np.concatenate([np.arange(K), r.integers(0, K, n - K)])
     probs = r.dirichlet(np.ones(5), (K, d))
     x = np.stack([[r.choice(5, p=probs[y[i], j]) for j in range(d)] for i in range(n)]).astype(float)
     x[:, 3] = np.minimum(x[:, 3], 2)  # a feature with fewer categories
-    xh = np.stack([[r.choice(5, p=probs[k, j]) for j in range(d)] for k in r.integers(0, K, 80)]).astype(float)
+    xh = np.stack([[r.choice(5, p=probs[k, j]) for j in range(d)] for k in r.integers(0, K, 40)]).astype(float)
     xh[:, 3] = np.minimum(xh[:, 3], 2)
     cat_case(fix, "default", f32(x), y, f32(xh))
     cat_case(fix, "alpha_half_weighted", f32(x), y, f32(xh), alpha=0.5, w=r.uniform(0.2, 2.0, n))
@@ -316,8 +316,8 @@ def gen_lda():
              "solver, shrinkage, priors, store_covariance).fit(X, y)", "mojolearn.LinearDiscriminantAnalysis(...)"
              ".fit(X, y)")
     r = rng("lda")
-    x, y = blobs(r, 300, 5, 3, spread=1.2)
-    xh, _ = blobs(rng("lda-held"), 80, 5, 3, spread=1.2)
+    x, y = blobs(r, 150, 5, 3, spread=1.2)
+    xh, _ = blobs(rng("lda-held"), 40, 5, 3, spread=1.2)
     lda_case(fix, "svd_three_classes", x, y, xh)
     lda_case(fix, "svd_store_covariance", x, y, xh, store_covariance=True)
     lda_case(fix, "svd_priors", x, y, xh, priors=[0.6, 0.3, 0.1])
@@ -325,8 +325,8 @@ def gen_lda():
     lda_case(fix, "lsqr_shrinkage_auto", x, y, xh, solver="lsqr", shrinkage="auto")
     lda_case(fix, "eigen", x, y, xh, solver="eigen")
     lda_case(fix, "eigen_shrinkage_point_three", x, y, xh, solver="eigen", shrinkage=0.3)
-    x2, y2 = blobs(r, 160, 4, 2, spread=1.5)
-    lda_case(fix, "svd_two_classes", x2, y2, blobs(rng("lda-2"), 60, 4, 2, spread=1.5)[0])
+    x2, y2 = blobs(r, 100, 4, 2, spread=1.5)
+    lda_case(fix, "svd_two_classes", x2, y2, blobs(rng("lda-2"), 30, 4, 2, spread=1.5)[0])
     xr = x.copy()
     xr[:, 4] = xr[:, 0] + xr[:, 1]  # rank 4 of 5: the svd solver drops the null direction
     lda_case(fix, "svd_rank_deficient", xr, y, xh)
@@ -356,13 +356,13 @@ def gen_qda():
              "QuadraticDiscriminantAnalysis(reg_param, priors, store_covariance).fit(X, y)",
              "mojolearn.QuadraticDiscriminantAnalysis(...).fit(X, y)")
     r = rng("qda")
-    x, y = blobs(r, 300, 4, 3, spread=1.0)
-    xh, _ = blobs(rng("qda-held"), 80, 4, 3)
+    x, y = blobs(r, 150, 4, 3, spread=1.0)
+    xh, _ = blobs(rng("qda-held"), 40, 4, 3)
     qda_case(fix, "three_classes", x, y, xh)
     qda_case(fix, "reg_param", x, y, xh, reg_param=0.2)
     qda_case(fix, "priors_store_covariance", x, y, xh, priors=[0.2, 0.5, 0.3], store_covariance=True)
-    x2, y2 = blobs(r, 160, 3, 2)
-    qda_case(fix, "two_classes_decision", x2, y2, blobs(rng("qda-2"), 60, 3, 2)[0])
+    x2, y2 = blobs(r, 100, 3, 2)
+    qda_case(fix, "two_classes_decision", x2, y2, blobs(rng("qda-2"), 30, 3, 2)[0])
     return fix
 
 

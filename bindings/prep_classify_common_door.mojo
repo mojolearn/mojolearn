@@ -25,6 +25,8 @@ from bindings.prep_classify_prog_run import ClsDaMode, ClsLabels
 from bindings.sequential_admission_door import _one_of
 from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 from bindings.prep_keys_unpack import prep_keys
+from bindings.py_keys import py_key
+from core.shared_slot import SharedSlot
 from bindings.py_balanced import py_item
 
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -462,6 +464,29 @@ def cls_float(value: PythonObject) raises -> Float64:
 comptime NB_ALPHA_MIN = 1e-10
 
 
+struct NbKeys(Defaultable, Movable):
+    """The naive Bayes doors' own interface names (kept out of the shared PrepKeys, which 24 bindings import)."""
+    var ready: Bool
+    var k_force_alpha: PythonObject
+
+    def __init__(out self):
+        self.ready = False
+        self.k_force_alpha = PythonObject(None)
+
+
+comptime _NB_KEYS = SharedSlot[NbKeys, "MojolearnNbKeysV1"]
+
+
+@always_inline
+def _nb_keys() raises -> UnsafePointer[NbKeys, MutUntrackedOrigin]:
+    """One slot fetch and one flag test; the names are made once per process."""
+    var nk = _NB_KEYS.get_or_create_ptr()
+    if not nk[].ready:
+        nk[].k_force_alpha = py_key("force_alpha")
+        nk[].ready = True
+    return nk
+
+
 def nb_alpha(fields: PythonObject, name: String, context: PythonObject) raises -> Float64:
     """The alpha a discrete naive Bayes fit uses (scikit-learn's `_check_alpha`): the given alpha when force_alpha
     is True, max(alpha, 1e-10) when it is False (so alpha = 0 is allowed there). A negative alpha, or alpha = 0
@@ -473,7 +498,7 @@ def nb_alpha(fields: PythonObject, name: String, context: PythonObject) raises -
     if not is_real(alpha, context):
         raise Error("NotImplementedError: mojolearn: " + name + " needs alpha > 0 (alpha = 0 makes log(0) terms)")
     var a = cls_float(alpha)
-    if a >= 0 and not Bool(py=py_item(fields, nk[].k_force_alpha)):
+    if a >= 0 and not Bool(py=py_item(fields, _nb_keys()[].k_force_alpha)):
         return max(a, NB_ALPHA_MIN)
     if not (a > 0):
         raise Error("NotImplementedError: mojolearn: " + name + " needs alpha > 0 (alpha = 0 makes log(0) terms)")
