@@ -736,8 +736,10 @@ def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: Py
     var split = _Split()
     var nested = _Nested()
     var base_needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
+    var fit_needs = MEMBER_CAN_FIT
     if classifier:
         base_needs |= MEMBER_CAN_CLASSIFIER
+        fit_needs |= MEMBER_CAN_CLASSIFIER
     if not _stack(kind):
         if kind == META_VOTE_CLASSIFIER:
             # 'hard' or 'soft' by the door's equality (`meta_voting_validate` refused anything else).
@@ -754,6 +756,12 @@ def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: Py
             late = String(e)
             weights = List[Float64](length=m, fill=1.0)
         var needs = base_needs | (MEMBER_CAN_PREDICT_PROBA if flag != 0.0 else 0)
+        if not owner.serving:
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission asks of each voting member only
+            # what the door's clone set asked (a native fit), so a member lacking predict / predict_proba
+            # is fitted here too; the META's kind-exact mask then drops the predict bits it lacks
+            # (core/ensemble_member.mojo `_kind_mask`), and its predict stays the door's.
+            needs = fit_needs
         for i in range(m):  # driver-loop: over the voting members (admission, once each)
             if not _admit_nested(done, nested, active.ests[i], classifier, needs, context, b, child):
                 return False
@@ -803,7 +811,10 @@ def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: Py
             final = py_get(defaults, "LogisticRegression" if classifier else "Ridge")
             if final is None:
                 return False
-        if not _admit_nested(done, nested, final, classifier, base_needs, context, b, child):
+        # The final estimator is only fitted by a fit (wave 4i): a fit admission asks its native fit, as
+        # the door's clone set did; a serving one its predict.
+        if not _admit_nested(done, nested, final, classifier, fit_needs if not owner.serving else base_needs,
+                             context, b, child):
             return False
     if not _finish(fields, context, b, owner, nested, kind, flag, folds, weights^, stack_kinds^, List[Float64](),
                    fold_train^, fold_test^):
@@ -1808,6 +1819,10 @@ def _admit_unit(model: PythonObject, fields: PythonObject, kind: Int, context: P
         var base = py_get(fields, "estimator")
         var decision = prep_estimator_has(base, "decision_function", context)
         var needs = base_needs | (MEMBER_CAN_DECISION if decision else MEMBER_CAN_PREDICT_PROBA)
+        if not owner.serving:
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission asks of the base only its native
+            # fit, as the door's clone set did; the kind-exact mask drops what it lacks.
+            needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
         if not _admit_nested(done, nested, base, True, needs, context, b, labels):
             return False
         words.append(1.0 if decision else 0.0)

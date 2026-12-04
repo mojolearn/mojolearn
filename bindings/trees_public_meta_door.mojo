@@ -82,7 +82,7 @@ from bindings.trees_public_score_door import trees_r2, trees_class_codes
 from bindings.classical_labels_door import labels_accuracy, _classification_encoded as score_classification_encoded
 from bindings.member_set_door import (
     MemberSet, member_set_admit_or_raise, member_set_own_block, member_set_run, member_set_pack, member_set_release,
-    member_set_notices, member_set_reads_given, member_set_given,
+    member_set_notices, member_set_reads_given, member_set_given, member_set_refusal,
     member_set_resident, member_set_resident_inputs, member_set_pins_take, member_set_pins_return,
 )
 from bindings.member_given_y_unpack import member_given_y
@@ -1349,7 +1349,7 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var owner = _owner(model)
     var nk = trees_keys()
     # The voting value, then n_jobs / verbose: one body with the META kind's admission (lane mf-refuse5).
-    var jobs = meta_voting_validate(model, classifier)
+    _ = meta_voting_validate(model, classifier)
     var target = y
     if classifier:
         var labels = trees_encode_labels(y, labels_scope(model, context))
@@ -1369,44 +1369,15 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var mx = _meta_x_fit(X, context)
     var n = mx.n
     var weights = _member_weights(active.names, active.ests, sample_weight, n, context)
-    # THE META ROUTE (lane typed-core-L7, wave 4h): one META member NEW, FIT
-    # and PACK (every nested member fitted by its own member in the META's
-    # nested set, each adopted into its clone's hold); the clone-set route
-    # below only where the META admission answered False (G3).
-    if adm.owner.published:
-        _meta_member_fit(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
-                         weights, classes_of, active, context)
-        if classifier:
-            _ = _voting_weights(model)
-        _ = fields
-        return model
-    var fitted = Python.list()
-    _set(model, "estimators_", fitted)
-    var m = len(active.ests)
-    var clones = Python.list()
-    for i in range(m):  # driver-loop: over members
-        _ = py_call(clones.append, _clone(active.ests[i], device, origin, context))
-    # Native members read typed targets: the class codes, or (regressors) y
-    # as float32 words (lane mf-del8: no member fit door is left; a y the
-    # float32 admission refuses raises its words, a y whose length is not
-    # X's scikit-learn's check_consistent_length words, before any fit).
-    if classifier:
-        var k = len(_attr(model, PythonObject("classes_"), Python.list()))
-        _fit_members_x(clones, mx, _repeat(target, m), False, weights, _repeat(PythonObject(k), m), jobs, context,
-                       PythonObject(None))
-    else:
-        var y32 = _f32_array(y, 1, "y", context)
-        if _rows(y32) != n:
-            raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
-                        + String(n) + ", " + String(_rows(y32)) + "]")
-        # THE GIVEN y (lane mf-tail5): y as given, every row, to a member that reads it
-        _fit_members_x(clones, mx, _repeat(y32, m), True, weights, PythonObject(None), jobs, context,
-                       _repeat(Python.tuple(y, PythonObject(None), PythonObject(-1)), m))
-    for i in range(m):  # driver-loop: over members
-        _ = py_call(fitted.append, clones[i])
-    _set(model, "named_estimators_", _named(active.names, fitted))
-    _set(model, "n_features_in_", PythonObject(mx.d))
-    _set(model, "_fitted", PythonObject(True))
+    # THE META ROUTE (lane typed-core-L7, wave 4h; the only fit route since wave 4i): one META member NEW,
+    # FIT and PACK (every nested member fitted by its own member in the META's nested set, each adopted
+    # into its clone's hold). The admission serves every configuration the door's clone set fitted (a
+    # member with a native fit, predict or not); what it refuses raises the clone set's words
+    # (`_meta_refuse`). The door's clone-set route is deleted.
+    if not adm.owner.published:
+        _meta_refuse(active.ests, len(classes_of) if classifier else 0, owner, context)
+    _meta_member_fit(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
+                     weights, classes_of, active, context)
     if classifier:
         _ = _voting_weights(model)
     _ = fields
@@ -1450,6 +1421,22 @@ def _meta_fit_admit(model: PythonObject, fields: PythonObject, classes: PythonOb
     if not owner.published:
         meta_member_refused_keep(model, context)
     return _MetaAdmitted(owner^, meta_context)
+
+
+def _meta_refuse(ests: PythonObject, classes: Int, owner: String, context: PythonObject) raises:
+    """THE META REFUSAL (wave 4i; failure path only): the META admission answered False, so the nested
+    estimators hold one the door's clone set refused; raise ITS words, the first in member order
+    (bindings/member_set_door.mojo `member_set_refusal`: a foreign class, a family's own refusal, no
+    native fit, not a classifier), as the deleted clone-set route raised them before any fit. `classes`:
+    the class count each clone was fitted on (0: a regressor)."""
+    var b = trees_builtins()
+    var set = MemberSet(0, 0, 0, MEMBER_I32 if classes > 0 else MEMBER_F32, MEMBER_I32)
+    for i in range(len(ests)):  # driver-loop: over the nested estimators (failure path only)
+        var words = member_set_refusal(set, ests[i], 0, classes, context, b)
+        if not words.startswith("RuntimeError: member_set_admit refused"):
+            raise Error(words)
+    raise Error("NotImplementedError: " + owner + " with these estimators has no native member fit, so it cannot"
+                + " be fitted. Use members that Mojolearn fits natively.")
 
 
 def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool, mx: _MetaX,
@@ -3657,21 +3644,8 @@ def _multioutput_score_codes(model: PythonObject, codes: PythonObject, n: Int, y
 # --------------------------------------------------------------- OneVsRest
 
 
-def _indicator(xt: PythonObject, codes: PythonObject, j: Int, context: PythonObject) raises -> PythonObject:
-    """`OneVsRestClassifier._indicator`: the 0/1 targets of class j (codes:
-    the encoder's int32 Array)."""
-    var n = Int(py=codes.shape[0])
-    var yj = admitted_vector(n, "<i4", context)
-    var glue = _xr(xt)
-    _ = xt_indicator_codes(glue, trees_address(codes), trees_address(yj), 0, n, j)
-    _ = codes
-    _ = yj  # keep the owners alive through the native call above
-    return yj
-
-
 def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: PythonObject) raises -> PythonObject:
-    var jobs = _jobs(model, True)
-    var xt = _xt(py_fields(model), context)
+    _ = _jobs(model, True)  # its words only (the META FIT runs its own workers)
     var labels = trees_encode_labels(y, labels_scope(model, context))
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
@@ -3691,33 +3665,13 @@ def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: Pyt
     var mx = _meta_x_fit(X, context)
     # THE META ROUTE (lane typed-core-L7, wave 4h): one META_OVR member (core/ensemble_member.mojo `_fit_ovr`:
     # the same units on the codes or the class indicators), each unit adopted into its clone's hold; the
-    # clone-set route below where the META admission answers False (G3). Per site: loop = one public fit;
+    # only fit route since wave 4i (the door's clone-set route deleted). Per site: loop = one public fit;
     # old = k indicator Arrays and k clone admissions in one set; new = one META admission (its base once),
     # the indicators inside the META FIT; no added call, copy or scan.
-    if adm.owner.published:
-        _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
-                         labels.classes, Active(Python.list(PythonObject(None)), Python.list(est)), context)
-        return model
-    var targets = Python.list()
-    if k == 2:
-        _ = py_call(targets.append, labels.codes)
-    else:
-        var codes_view = labels.codes
-        for j in range(k):  # driver-loop: over the classes (one native indicator each)
-            _ = py_call(targets.append, _indicator(xt, codes_view, j, context))
-    var fitted = Python.list()
-    _set(model, "estimators_", fitted)
-    var clones = Python.list()
-    for i in range(len(targets)):  # driver-loop: over members
-        _ = py_call(clones.append, _clone(est, device, origin, context))
-    # One binary member per target (0/1 codes, two classes): independent,
-    # fitted together.
-    _fit_members_x(clones, mx, targets, False, PythonObject(None), _repeat(PythonObject(2), len(targets)), jobs,
-                   context, PythonObject(None))
-    for i in range(len(clones)):  # driver-loop: over members
-        _ = py_call(fitted.append, clones[i])
-    _set(model, "n_features_in_", PythonObject(mx.d))
-    _set(model, "_fitted", PythonObject(True))
+    if not adm.owner.published:
+        _meta_refuse(Python.list(est), 2, _owner(model), context)
+    _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
+                     labels.classes, Active(Python.list(PythonObject(None)), Python.list(est)), context)
     return model
 
 

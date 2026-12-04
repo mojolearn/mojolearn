@@ -1524,6 +1524,11 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
         elif kind == META_OVR and (base & MEMBER_CAN_PREDICT_PROBA) != 0:
             mask |= MEMBER_CAN_PREDICT_PROBA
+        if kind == META_OVR and ((base & MEMBER_CAN_PREDICT) == 0
+                                 or (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0):
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission takes a base with a native fit
+            # alone; the OneVsRest predict needs its scores, so without them only FIT is served.
+            mask &= ~MEMBER_CAN_PREDICT
         if _multi_kind(kind) and (base & MEMBER_CAN_SAMPLE_WEIGHT) != 0:
             mask |= MEMBER_CAN_SAMPLE_WEIGHT
         if _indexed_kind(kind) and (base & MEMBER_CAN_ROW_INDEX) != 0:
@@ -1555,6 +1560,19 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
         var final = masks[len(masks) - 1]
         if kind == META_VOTE_CLASSIFIER and flag and _all(masks, MEMBER_CAN_PREDICT_PROBA):
             mask |= MEMBER_CAN_PREDICT_PROBA
+        # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission takes nested members with a native fit
+        # alone (as the door's clone set did); predict is served only when every member the predict
+        # reads answers it: a soft vote's probabilities, a hard vote's or a regressor vote's predictions,
+        # a stack's final estimator (its bases' stack methods are asked at every admission).
+        var predicts = True
+        if kind == META_VOTE_CLASSIFIER and flag:
+            predicts = _all(masks, MEMBER_CAN_PREDICT_PROBA)
+        elif _stack_kind_code(kind):
+            predicts = (final & MEMBER_CAN_PREDICT) != 0
+        else:
+            predicts = _all(masks, MEMBER_CAN_PREDICT)
+        if not predicts:
+            mask &= ~MEMBER_CAN_PREDICT
         if kind == META_STACK_CLASSIFIER:
             if (final & MEMBER_CAN_PREDICT_PROBA) != 0:
                 mask |= MEMBER_CAN_PREDICT_PROBA
