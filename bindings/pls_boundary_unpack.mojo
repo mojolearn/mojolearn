@@ -11,7 +11,6 @@
 from core.mode_answer import MODE_FAMILY_PLS, answer_mode_word
 from core.array_metadata import ArrayMetadata
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_item
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.classical_validate_run import classical_check_width
@@ -47,9 +46,9 @@ def _name(model: PythonObject) raises -> String:
 
 
 def _pls_scalar(value: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if value is None or cls is b.bool or cls is b.int or cls is b.float or cls is b.str or cls is b.bytes:
+    if value is None or cls is b[].t_bool or cls is b[].t_int or cls is b[].t_float or cls is b[].t_str or cls is b[].t_bytes:
         return value
     var nk = pls_keys()  # after the plain-scalar return: that path reads no key
     var array = cls is py_get(context, nk[].k_ndarray)

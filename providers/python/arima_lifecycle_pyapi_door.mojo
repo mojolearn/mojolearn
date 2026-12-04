@@ -23,24 +23,24 @@ from bindings.py_scalars import builtin_types
 
 def arima_order(value: PythonObject, width: Int, name: String, context: PythonObject) raises -> PythonObject:
     var nk = tsa_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     var values = Python.list()
     var normalized = True
-    if cls is b.tuple or cls is b.list or cls is b.range or cls is py_item(context, nk[].k_array_type):
+    if cls is b[].t_tuple or cls is b[].t_list or cls is b[].t_range or cls is py_item(context, nk[].k_array_type):
         if len(value) != width:
             raise Error("ValueError: mojolearn ARIMA: " + name + " must have " + String(width) + " entries")
         for i in range(width):  # driver-loop: the three or four order metadata words
             var item = value[i]
             var kind = py_type(item)
-            if kind is not b.int and kind is not b.bool and kind is not b.float and not _one_of(kind, py_item(context, nk[].k_scalar_types)):
+            if kind is not b[].t_int and kind is not b[].t_bool and kind is not b[].t_float and not _one_of(kind, py_item(context, nk[].k_scalar_types)):
                 raise Error("TypeError: ARIMA orders require native numeric scalars")
             var word = _integer_object(item, context)
             if Bool(py=word != item) or Bool(py=word < 0):
                 raise Error("ValueError: mojolearn ARIMA: " + name + " entries must be non-negative integers")
-            normalized = normalized and kind is b.int
+            normalized = normalized and kind is b[].t_int
             _ = py_call(values.append, word)
-        if cls is b.tuple and normalized:
+        if cls is b[].t_tuple and normalized:
             return value
     else:
         var source_pin = ArrayPin()
@@ -56,10 +56,10 @@ def arima_order(value: PythonObject, width: Int, name: String, context: PythonOb
                     integral = False
             if not integral:
                 raise Error("ValueError: mojolearn ARIMA: " + name + " entries must be non-negative integers")
-            _ = py_call(values.append, py_call(b.int, decoded.integer_text(), 2))
+            _ = py_call(values.append, py_call(b[].t_int, decoded.integer_text(), 2))
         _ = source
         _ = source_pin^  # the door's pin held the order words through the decode
-    return py_call(b.tuple, values)
+    return py_call(b[].t_tuple, values)
 
 
 def arima_initialize(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:

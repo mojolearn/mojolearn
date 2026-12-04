@@ -13,8 +13,8 @@
 # matmul stage over the same words).
 from std.memory import unsafe_memcpy
 from bindings.native_array_storage_door import native_array_empty
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
@@ -69,7 +69,7 @@ from bindings.prep_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
-from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -1309,7 +1309,7 @@ def _dispatch(model: PythonObject, op: Int, operation: String, var args: PythonO
         if op != PREP_OPN_FIT and op != PREP_OPN_FIT_TRANSFORM:
             lda_require_fitted(model, operation, context)
             var plain = admitted[1]
-            fields = py_call(native_loaded_module("builtins").dict, fields)
+            fields = py_call(builtin_types()[].t_dict, fields)
             if plain is None:
                 plain = prep_plain_classes(py_item(fields, nk[].k_classes_), context)
             py_setitem(fields, nk[].k_classes_, plain)
@@ -1376,8 +1376,8 @@ def _public_kind(model: PythonObject, context: PythonObject) raises -> String:
     native lifecycle here ("" for LDA, which keeps its own, and a metaclass
     the door refuses). The caller answers "" itself for the CV fixed owner's
     private calls (its one read of that context key)."""
-    var b = native_loaded_module("builtins")
-    if py_type(py_type(model)) is not b.type:
+    var b = builtin_types()
+    if py_type(py_type(model)) is not b[].t_type:
         return ""
     var kind = _kind_of(model, context)
     if kind == "gnb" or kind == "mnb" or kind == "bnb" or kind == "cnb" or kind == "cat" or kind == "qda":
@@ -1418,7 +1418,7 @@ def _classifier_public(model: PythonObject, kind: String, op: Int, operation: St
                        or op == PREP_OPN_PREDICT_JOINT_LOG_PROBA or op == PREP_OPN_SCORE
                        or op == PREP_OPN_DECISION_FUNCTION)
         if reading and plain is not public_labels:
-            var view = py_call(native_loaded_module("builtins").dict, fields)
+            var view = py_call(builtin_types()[].t_dict, fields)
             py_setitem(view, nk[].k_classes_, plain)
             result = _dispatch(model, op, operation, args, context, kind, view)
         else:
@@ -1481,7 +1481,5 @@ def prep_classify_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyO
             result = _predict_result(result, context) if op == PREP_OPN_PREDICT else _public_result(result, context)
         return result.steal_data()
     except error:
-        var message = String(error)
-        if message.startswith("ZeroDivisionError:"):
-            return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_INDEX | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME)
+        return native_error_raise(error, ERR_PENDING | ERR_ZERO_DIVISION | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_INDEX | ERR_ATTRIBUTE
+                                  | ERR_IMPORT | ERR_RUNTIME)

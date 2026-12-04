@@ -18,6 +18,7 @@
 # selection of the process's own set below, unchanged.
 from core.mode_answer import MODE_FAMILY_RESOLVER, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_cpython_table import cpython_table
 from bindings.admitted_call_door import AdmittedCall
@@ -396,11 +397,11 @@ def estimator_arguments(model: PythonObject, name: String, args: PythonObject,
     if len(args) == 0 or args[0] is not None:
         return args
     var selected = estimator_binding(model, name, context)
-    if py_type(args) is not native_loaded_module("builtins").tuple:
+    if py_type(args) is not builtin_types()[].t_tuple:
         var values = Python.list(selected)
         for i in range(1, len(args)):  # driver-loop: over fixed public method arguments
             _ = py_call(values.append, args[i])
-        return py_call(native_loaded_module("builtins").tuple, values)
+        return py_call(builtin_types()[].t_tuple, values)
     # Exact tuple (every thin public call): one presized tuple filled with
     # borrowed items, no Python list, append calls or tuple() call (lane
     # ne1-e-table, row N234).

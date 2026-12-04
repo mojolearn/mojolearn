@@ -5,7 +5,7 @@
 # The PACK half of the former `bindings/prep_support_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/prep_support_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.mode_metadata_native_door import _fields, _truth
 from bindings.params_metadata_native_door import _resolved, _value
@@ -18,8 +18,8 @@ from bindings.prep_support_native_unpack import (
 
 
 def prep_support(model: PythonObject, indices: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(py_type(model)) is not b.type:
+    var b = builtin_types()
+    if py_type(py_type(model)) is not b[].t_type:
         raise Error("TypeError: native preprocessing refuses Python metaclass hooks")
     # The shared native dictionary admission refuses __dict__ descriptors,
     # dict subclasses and non-string keys before any model field is read.
@@ -36,17 +36,17 @@ def prep_support(model: PythonObject, indices: PythonObject, context: PythonObje
     if not py_contains(fields, mask_name) and _resolved(py_type(model), mask_name, missing) is missing:
         raise Error("AttributeError: '" + String(py_type(model).__name__) + "' object has no attribute '_mask'")
     var mask = _value(model, fields, mask_name, lookup, "AttributeError")
-    if py_type(mask) is not b.list and py_type(mask) is not b.tuple:
+    if py_type(mask) is not b[].t_list and py_type(mask) is not b[].t_tuple:
         raise Error("TypeError: native selector support requires an exact list or tuple mask")
     var return_indices = _support_truth(indices, context)
     if not return_indices:
         # Mask mode copies references, as list(mask) did (one call). It must
         # not truth-test passive objects merely to return their ownership.
-        return py_call(b.list, mask)
+        return py_call(b[].t_list, mask)
     # Index mode: exact bools (what fit stores) are read through the list or
     # tuple C storage by pointer; other items keep the scalar truth check.
     var result = Python.list()
-    var is_list = py_type(mask) is b.list
+    var is_list = py_type(mask) is b[].t_list
     var table = cpython_table()
     var true_ptr = PythonObject(True)._obj_ptr
     var false_ptr = PythonObject(False)._obj_ptr

@@ -3,7 +3,7 @@
 # Categorical.__array__ or converting ignored labels. Both original buffers
 # remain pinned by the returned code snapshot's owner pack.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_get
 from bindings.classical_arrays_door import classical_input
 from bindings.classical_pandas_door import _pd_class, _pd_fields, _pd_get
@@ -39,7 +39,7 @@ def _category_capture(value: PythonObject, context: PythonObject, mut codes_pin:
     var raw = PythonObject(None)
     if cls is _pd_class("pandas.core.indexes.range", "RangeIndex"):
         raw = py_get(_pd_fields(categories), nk[].k__range)
-        if py_type(raw) is not native_loaded_module("builtins").range:
+        if py_type(raw) is not builtin_types()[].t_range:
             raise Error("TypeError: pandas category range requires native range storage")
         raw = classical_input(raw, context)
     elif cls is _pd_class("pandas.core.indexes.base", "Index") or cls is _pd_class("pandas.core.indexes.datetimes", "DatetimeIndex") or cls is _pd_class("pandas.core.indexes.timedeltas", "TimedeltaIndex") or cls is _pd_class("pandas.core.indexes.period", "PeriodIndex"):

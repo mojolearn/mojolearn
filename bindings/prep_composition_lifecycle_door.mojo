@@ -3,6 +3,7 @@
 # Inherited Python fit decorators must not materialize callback-bearing inputs
 # before native admission or drive fitted-state/output handling after the call.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.classical_pandas_door import classical_admit_value
@@ -26,9 +27,9 @@ def composition_value(value: PythonObject, context: PythonObject, depth: Int = 0
     if depth > 64:
         raise Error("TypeError: native composition configuration exceeds the supported nesting depth")
     classical_admit_value(value, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: admitted configuration containers
             composition_value(value[i], context, depth + 1)
     elif cls is py_get(context, nk[].k_ndarray) and String(value.dtype.kind) == "O":

@@ -5,7 +5,7 @@
 # The PACK half of the former `bindings/prep_normalizer_fit.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/prep_normalizer_fit_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.mode_metadata_native_door import _fields, _truth
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm
@@ -28,23 +28,23 @@ from bindings.py_balanced import py_item
 
 
 def _target_tags(model: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var tags = _class_setting(model, "_sklearn_target_tags", Python.dict())
-    if py_type(tags) is not b.dict:
+    if py_type(tags) is not b[].t_dict:
         raise Error("TypeError: native Normalizer target tags require an ordinary dictionary")
-    var keys = py_call(b.list, tags)
+    var keys = py_call(b[].t_list, tags)
     for i in range(len(keys)):  # driver-loop: admit static target names before lookup
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: native Normalizer target tags require exact string keys")
-    return py_call(b.dict, tags)
+    return py_call(b[].t_dict, tags)
 
 
 def normalizer_fit(model: PythonObject, source: PythonObject, target: PythonObject,
                    project: Bool, context: PythonObject) raises -> PythonObject:
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var state = _fields(model)
-    var fields = py_call(b.dict, state)
+    var fields = py_call(b[].t_dict, state)
     var mode = _process_mode(context)
     var missing = Python.list()
     var norm = py_get(fields, nk[].k_norm, missing)
@@ -60,7 +60,7 @@ def normalizer_fit(model: PythonObject, source: PythonObject, target: PythonObje
     # Only exact strings are compared natively; other values would run
     # Python equality hooks.
     var estimator_type = _setting(model, fields, "_estimator_type", PythonObject(None))
-    if estimator_type is not None and py_type(estimator_type) is not b.str:
+    if estimator_type is not None and py_type(estimator_type) is not b[].t_str:
         raise Error("TypeError: native Normalizer fit requires an exact string estimator type")
     var classifier = estimator_type is not None and String(estimator_type) == "classifier"
     var regressor = estimator_type is not None and String(estimator_type) == "regressor"
@@ -90,7 +90,7 @@ def normalizer_fit(model: PythonObject, source: PythonObject, target: PythonObje
         raise Error("TypeError: native Normalizer fit does not run classifier label validation")
     if not nested:
         target_keep = prep_ignored_target(target, rows, required, multi, name, context)
-    if py_type(previous) is not b.int and py_type(previous) is not b.bool and py_type(previous) is not b.float:
+    if py_type(previous) is not b[].t_int and py_type(previous) is not b[].t_bool and py_type(previous) is not b[].t_float:
         raise Error("TypeError: native Normalizer fitting depth requires a native number")
     var started = previous + PythonObject(1)
     var remaining = started - PythonObject(1)

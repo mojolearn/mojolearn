@@ -4,6 +4,7 @@
 # caller-frame inspection is part of the operation.
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE, ERR_PENDING, ERR_VALUE
 from bindings.py_cpython_table import cpython_table
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules, native_namespace_string_keys
@@ -515,13 +516,7 @@ def public_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
                     result = _array_view(result, context)
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        return native_error_raise(error, ERR_PENDING | ERR_ATTRIBUTE | ERR_VALUE | ERR_DEFAULT_TYPE)
 
 
 # Generic native attribute slot installed on PublicOutputsMixin once, for every

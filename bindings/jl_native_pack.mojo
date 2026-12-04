@@ -20,7 +20,7 @@ from providers.python.jl_scalar_pyapi_unpack import (
     JlTypeWords, jl_type_words, jl_type_word, jl_builtin_scalar, jl_scalar_word,
 )
 from x_decomp.jl_run import jl_bound
-from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_TYPE
+from bindings.py_error_raise import native_error_raise, ERR_OVERFLOW, ERR_PENDING, ERR_TYPE
 
 
 def _jl_publish(bound: Float64, table: UnsafePointer[CPythonTable, MutAnyOrigin]) raises -> PyObjectPtr:
@@ -108,6 +108,4 @@ def jl_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var n = jl_scalar_word(n_samples, n_cls, False, context, table, words)
         return _jl_publish(jl_bound(e, n), table)
     except error:
-        if String(error).startswith("OverflowError:"):
-            return raise_python_exception(error_without_class(error, "OverflowError"), ExceptionType("PyExc_OverflowError"))
-        return native_error_raise(error, ERR_PENDING | ERR_TYPE)
+        return native_error_raise(error, ERR_PENDING | ERR_OVERFLOW | ERR_TYPE)

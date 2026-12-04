@@ -13,14 +13,14 @@ def _fitted(fields: PythonObject) raises -> Bool:
     var nk = prep_keys()
     if _truth(py_get(fields, nk[].k__mojolearn_fitted)) or _truth(py_get(fields, nk[].k__mojolearn_fitting)):
         return True
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = py_get(fields, nk[].k__mojolearn_params_reset)
     if names is None:
-        names = py_call(b.list, fields)
-    elif py_type(names) is not b.tuple:
+        names = py_call(b[].t_list, fields)
+    elif py_type(names) is not b[].t_tuple:
         raise Error("TypeError: native parameter reset metadata requires an ordinary tuple")
     for i in range(len(names)):  # driver-loop: native fitted field names
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: native parameter reset metadata requires exact string names")
         var key = String(names[i])
         if key.endswith("_") and not key.startswith("_") and py_contains(fields, names[i]) and fields[names[i]] is not None:
@@ -29,16 +29,16 @@ def _fitted(fields: PythonObject) raises -> Bool:
 
 
 def _repr_admit(value: PythonObject, depth: Int = 0) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if value is None or cls is b.str or cls is b.bytes or cls is b.bool or cls is b.int or cls is b.float or cls is b.complex:
+    if value is None or cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_bool or cls is b[].t_int or cls is b[].t_float or cls is b[].t_complex:
         return
-    if depth < 64 and (cls is b.list or cls is b.tuple):
+    if depth < 64 and (cls is b[].t_list or cls is b[].t_tuple):
         for i in range(len(value)):  # driver-loop: admit native invalid-setting repr before formatting
             _repr_admit(value[i], depth + 1)
         return
-    if depth < 64 and cls is b.dict:
-        var pairs = py_call(b.list, value.items())
+    if depth < 64 and cls is b[].t_dict:
+        var pairs = py_call(b[].t_list, value.items())
         for i in range(len(pairs)):  # driver-loop: native invalid-setting keys/values before repr
             _repr_admit(pairs[i][0], depth + 1)
             _repr_admit(pairs[i][1], depth + 1)

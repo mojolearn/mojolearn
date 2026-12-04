@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Operation-local Prophet input snapshots and native storage conversion.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.classical_warnings_unpack import classical_warning
 from bindings.sequential_admission_door import _one_of
@@ -23,12 +23,12 @@ def _admit(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
     var nk = prophet_keys()
     if depth > 64:
         raise Error("TypeError: ProphetForecaster input nesting exceeds the supported depth")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: exact sequence leaves before inference or conversion
             _admit(value[i], context, depth + 1)
-    elif cls is py_item(context, nk[].k_xseq_prophet_datetime_type) or cls is py_item(context, nk[].k_xseq_prophet_timedelta_type) or cls is b.bytes or cls is b.complex or _one_of(cls, py_item(context, nk[].k_xseq_prophet_extra_scalars)):
+    elif cls is py_item(context, nk[].k_xseq_prophet_datetime_type) or cls is py_item(context, nk[].k_xseq_prophet_timedelta_type) or cls is b[].t_bytes or cls is b[].t_complex or _one_of(cls, py_item(context, nk[].k_xseq_prophet_extra_scalars)):
         pass  # exact native scalar storage, never a subclass protocol
     else:
         classical_admit_value(value, py_item(context, nk[].k_xseq_lifecycle_context))
@@ -36,8 +36,8 @@ def _admit(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
 
 def _leaves(value: PythonObject, depth: Int, mut dims: List[Int], mut leaf_depth: Int,
             leaves: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.list or py_type(value) is b.tuple:
+    var b = builtin_types()
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
         var count = len(value)
         if depth >= 32:
             raise Error("ValueError: ProphetForecaster input has too many dimensions")
@@ -76,16 +76,16 @@ def _object_source(value: PythonObject, context: PythonObject) raises -> PythonO
     var all_deltas = len(leaves) > 0
     var any_complex = False
     var all_numeric = True
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     for i in range(len(leaves)):  # driver-loop: infer a datetime64 sequence without NumPy asarray
         var cls = py_type(leaves[i])
         all_dates = all_dates and cls is py_item(context, nk[].k_xseq_prophet_datetime_type)
         all_deltas = all_deltas and cls is py_item(context, nk[].k_xseq_prophet_timedelta_type)
-        any_complex = any_complex or cls is b.complex or _one_of(cls, py_item(context, nk[].k_xseq_prophet_complex_scalars))
-        all_numeric = all_numeric and (cls is b.complex or cls is b.float or cls is b.int or cls is b.bool
+        any_complex = any_complex or cls is b[].t_complex or _one_of(cls, py_item(context, nk[].k_xseq_prophet_complex_scalars))
+        all_numeric = all_numeric and (cls is b[].t_complex or cls is b[].t_float or cls is b[].t_int or cls is b[].t_bool
             or _one_of(cls, py_item(py_item(context, nk[].k_xseq_lifecycle_context), nk[].k_scalar_types))
             or _one_of(cls, py_item(context, nk[].k_xseq_prophet_extended_scalars)))
-    var shape_tuple = py_call(b.tuple, shape)
+    var shape_tuple = py_call(b[].t_tuple, shape)
     if all_dates or all_deltas:
         var dtype = leaves[0].dtype
         for i in range(1, len(leaves)):  # driver-loop: common native temporal dtype metadata, no array conversion
@@ -102,7 +102,7 @@ def _object_source(value: PythonObject, context: PythonObject) raises -> PythonO
         for i in range(len(leaves)):  # driver-loop: native complex scalar storage, copied without NumPy conversion hooks
             var value = leaves[i]
             var cls = py_type(value)
-            if cls is b.complex:
+            if cls is b[].t_complex:
                 words[2 * i] = Float64(py=value.real)
                 words[2 * i + 1] = Float64(py=value.imag)
             elif _one_of(cls, py_item(context, nk[].k_xseq_prophet_extended_scalars)):
@@ -113,7 +113,7 @@ def _object_source(value: PythonObject, context: PythonObject) raises -> PythonO
                     imag.real = scalar.imag
                     words[2 * i + 1] = Float64(py=imag.to_python_number(False))
             else:
-                words[2 * i] = Float64(py=py_call(b.float, value))
+                words[2 * i] = Float64(py=py_call(b[].t_float, value))
         return out
     var out = py_call(py_item(context, nk[].k_ndarray), shape_tuple, dtype=py_item(context, nk[].k_xseq_prophet_object_dtype))
     var flat = out.flat
@@ -133,9 +133,9 @@ def prophet_source(value: PythonObject, context: PythonObject) raises -> PythonO
     try:
         array = xseq_input(source, context)
     except error:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var cls = py_type(source)
-        if cls is not b.list and cls is not b.tuple and cls is not b.str and cls is not b.bytes and cls is not b.complex and cls is not py_item(context, nk[].k_xseq_prophet_datetime_type) and cls is not py_item(context, nk[].k_xseq_prophet_timedelta_type) and not _one_of(cls, py_item(context, nk[].k_xseq_prophet_extra_scalars)):
+        if cls is not b[].t_list and cls is not b[].t_tuple and cls is not b[].t_str and cls is not b[].t_bytes and cls is not b[].t_complex and cls is not py_item(context, nk[].k_xseq_prophet_datetime_type) and cls is not py_item(context, nk[].k_xseq_prophet_timedelta_type) and not _one_of(cls, py_item(context, nk[].k_xseq_prophet_extra_scalars)):
             raise error
         array = _object_source(source, context)
     # Exact ndarray's C view captures shape/dtype/strides and retains its
@@ -147,8 +147,8 @@ def _numbers(value: PythonObject, result: PythonObject, context: PythonObject, d
     var nk = prophet_keys()
     if depth > 64:
         raise Error("TypeError: ProphetForecaster object payload nesting exceeds the supported depth")
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.list or py_type(value) is b.tuple:
+    var b = builtin_types()
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: passive object/string-array leaves before native scalar conversion
             _numbers(value[i], result, context, depth + 1)
     else:
@@ -160,9 +160,9 @@ def _numbers(value: PythonObject, result: PythonObject, context: PythonObject, d
                     py_item(context, nk[].k_xseq_prophet_complex_warning), py_item(context, nk[].k_xseq_lifecycle_context), PythonObject(None))
             _ = py_call(result.append, scalar.to_python_number(False))
         else:
-            if cls is not b.bytes and cls is not py_item(context, nk[].k_xseq_prophet_datetime_type) and cls is not py_item(context, nk[].k_xseq_prophet_timedelta_type) and not _one_of(cls, py_item(context, nk[].k_xseq_prophet_extra_scalars)):
+            if cls is not b[].t_bytes and cls is not py_item(context, nk[].k_xseq_prophet_datetime_type) and cls is not py_item(context, nk[].k_xseq_prophet_timedelta_type) and not _one_of(cls, py_item(context, nk[].k_xseq_prophet_extra_scalars)):
                 prophet_scalar(value, context)
-            _ = py_call(result.append, py_call(b.float, value))
+            _ = py_call(result.append, py_call(b[].t_float, value))
 
 
 def prophet_contiguous(source: PythonObject, wide: Bool, context: PythonObject) raises -> PythonObject:

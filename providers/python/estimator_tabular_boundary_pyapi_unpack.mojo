@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Shared native tabular target admission and public fit error translation.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
@@ -15,7 +16,7 @@ from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING
 def _target(source: PythonObject, rows: Int, name: String, context: PythonObject) raises:
     if source is None:
         return
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var value = classical_view(source, context, "y")
     var kind = classical_kind(value, context)
     if kind == "c":
@@ -23,7 +24,7 @@ def _target(source: PythonObject, rows: Int, name: String, context: PythonObject
     var shape = labels_shape_of(source, context)
     if len(shape) > 0 and shape[0] != rows:
         raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(shape[0]) + "]")
-    if len(shape) == 2 and shape[1] == 1 and py_type(source) is not b.list and py_type(source) is not b.tuple and py_type(source) is not b.memoryview:
+    if len(shape) == 2 and shape[1] == 1 and py_type(source) is not b[].t_list and py_type(source) is not b[].t_tuple and py_type(source) is not b[].t_memoryview:
         classical_warn_column(context)
     if kind == "f":
         # The native cast owns the finite-value scan; y is accepted/ignored by

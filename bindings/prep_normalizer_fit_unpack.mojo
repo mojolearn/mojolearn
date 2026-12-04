@@ -3,7 +3,6 @@
 # validation and fitting-depth wrapper. The optional target is validated but
 # never used in normalization, and fit_params remain intentionally ignored.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.prep_keys_unpack import prep_keys
 from bindings.py_balanced import py_item
@@ -12,13 +11,13 @@ from bindings.py_scalars import builtin_types
 
 def _process_mode(context: PythonObject) raises -> PythonObject:
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_item(context, nk[].k_backend_fields)
-    if py_type(fields) is not b.dict:
+    if py_type(fields) is not b[].t_dict:
         raise Error("TypeError: native Normalizer mode settings require an ordinary dictionary")
-    var keys = py_call(b.list, fields)
+    var keys = py_call(b[].t_list, fields)
     for i in range(len(keys)):  # driver-loop: native namespace keys before default-mode lookup
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: native Normalizer mode keys require exact strings")
     return py_item(fields, nk[].k__DEFAULT_MODE)
 

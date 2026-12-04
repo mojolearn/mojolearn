@@ -11,7 +11,6 @@
 # resident and device-gathered inputs and the run are the ones the Python
 # `_Prog.run` made: no bit moves.
 from bindings.native_array_storage_door import native_array_empty, native_array_zeros
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array, classical_is_array
@@ -397,8 +396,8 @@ struct ClsProg(Movable):
         return xprep_take(self.store, offset, rows, cols, context["output_context"])
 
     def _bytes(self, offset: Int, words: Int) raises -> PythonObject:
-        var b = native_loaded_module("builtins")
-        var part = py_call(b.memoryview, self.store)[py_call(b.slice, offset, offset + words)]
+        var b = builtin_types()
+        var part = py_call(b[].t_memoryview, self.store)[py_call(b[].t_slice, offset, offset + words)]
         return py_call(part.cast, "B")
 
     def get_i32(self, offset: Int, n: Int, context: PythonObject) raises -> PythonObject:

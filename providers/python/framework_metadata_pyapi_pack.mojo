@@ -12,15 +12,15 @@
 # for the MAX adapter; code recoverable at 7cdd03cf00.
 # Restore: git apply experiments/removed/max_ops_mojolearn_train.patch (docs/TOMBSTONES.md).
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.byte_checkpoint_io_unpack import ByteCheckpointIOError
 
 
 def framework_metadata_operation(operation: PythonObject, args: PythonObject,
         context: PythonObject, mut io_error: ByteCheckpointIOError) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    if py_type(operation) is not bi.str or py_type(args) is not bi.tuple or py_type(context) is not bi.dict:
+    var bi = builtin_types()
+    if py_type(operation) is not bi[].t_str or py_type(args) is not bi[].t_tuple or py_type(context) is not bi[].t_dict:
         raise Error("TypeError: framework metadata requires native descriptors")
     var op = String(py=operation)
     if op == "torch_capture":

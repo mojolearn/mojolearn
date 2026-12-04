@@ -22,6 +22,7 @@
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_VALUE
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_error_class import error_without_class
 from bindings.native_instance_item_pack import native_instance_item
@@ -129,15 +130,15 @@ def _bind(positional: PythonObject, keywords: PythonObject, plan: PythonObject) 
 
 
 def _admit(model: PythonObject, owner: PythonObject, plan: PythonObject, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var missing = context["missing"]
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native constructors cannot invoke Python metaclass hooks")
-    var ancestry = py_call(b.type.__dict__["__mro__"].__get__, cls)
+    var ancestry = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
     var owned = False
     for i in range(len(ancestry)):  # driver-loop: ordinary class metadata and the connected owner
-        if py_type(ancestry[i]) is not b.type:
+        if py_type(ancestry[i]) is not b[].t_type:
             raise Error("TypeError: native constructors cannot invoke Python metaclass hooks")
         if ancestry[i] is owner:
             owned = True
@@ -273,14 +274,4 @@ def full_reset_constructor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C
         var result = _construct(args[0], args[1], args[2], args[3], args[4])
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        return native_error_raise(error, ERR_PENDING | ERR_VALUE | ERR_NOT_IMPLEMENTED | ERR_RUNTIME | ERR_ATTRIBUTE | ERR_DEFAULT_TYPE)

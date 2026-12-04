@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Dedicated preprocessing snapshots and native pandas storage descriptions.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_pandas_door import classical_admit_value, _pd_class, _pd_fields, _pd_get
@@ -22,7 +22,7 @@ def _array_snapshot(value: PythonObject, context: PythonObject, mut pin: ArrayPi
     var result = array_metadata_once(value, shape^, "input", context, pin, allow_non_native=True, allow_unsupported=True)
     if result.is_array:
         var view = pin.owner[3]
-        if py_type(view) is not native_loaded_module("builtins").memoryview:
+        if py_type(view) is not builtin_types()[].t_memoryview:
             raise Error("TypeError: preprocessing Array storage requires an exact native memoryview")
         sequential_admit_value(view, context)
     return result^
@@ -30,16 +30,16 @@ def _array_snapshot(value: PythonObject, context: PythonObject, mut pin: ArrayPi
 
 def _pandas_empty_shape(manager: PythonObject, context: PythonObject) raises -> List[Int]:
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var axes = _pd_get("pandas._libs.internals", "BlockManager", "axes", manager)
-    if py_type(axes) is not b.list or len(axes) != 2:
+    if py_type(axes) is not b[].t_list or len(axes) != 2:
         raise Error("TypeError: pandas native axes are unavailable")
     var shape = List[Int]()
     for axis in [1, 0]:  # small-loop(metadata: dataframe rows and columns)
         var index = axes[axis]
         if py_type(index) is _pd_class("pandas.core.indexes.range", "RangeIndex"):
             var span = py_get(_pd_fields(index), nk[].k__range)
-            if py_type(span) is not b.range:
+            if py_type(span) is not b[].t_range:
                 raise Error("TypeError: pandas range index requires native range storage")
             shape.append(len(span))
         elif py_type(index) is _pd_class("pandas.core.indexes.base", "Index"):

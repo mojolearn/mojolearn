@@ -23,7 +23,6 @@
 from bindings.metrics_keys_unpack import metrics_keys
 from std.memory import unsafe_memcpy, bitcast
 from bindings.admitted_family_door import admit_family, admit_family_f64
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from providers.python.metrics_vector_input_pyapi_unpack import metric_vector_exact
 from providers.python.metrics_matrix_input_pyapi_unpack import metric_sample_weights
@@ -115,12 +114,12 @@ def _reg_target(source: PythonObject, name: String, caller: String, context: Pyt
     (array, n, n_outputs)."""
     if metric_vector_exact(source, context):
         return metric_reg_target(source, name, caller, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var view = classical_view(source, context, name)
     var typestr = classical_dtype_str(view, context)
     var cast = False
     if (typestr == "<f8" or typestr == "<i8") and not classical_is_array(source, context):
-        var listed = py_type(source) is b.list or py_type(source) is b.tuple
+        var listed = py_type(source) is b[].t_list or py_type(source) is b[].t_tuple
         var buffered = True
         if not listed:
             try:
