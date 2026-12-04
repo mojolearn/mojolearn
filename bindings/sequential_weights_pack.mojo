@@ -8,6 +8,7 @@
 # the UNPACK half is `bindings/sequential_weights_unpack.mojo`.
 from autograd.model_blocks import block_param_names, is_block
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from providers.python.autograd_weight_frontend_pyapi_pack import _checkpoint, _record
@@ -57,7 +58,7 @@ def sequential_parameter_layers(model: PythonObject) raises -> PythonObject:
             var names = Python.list()
             for j in range(len(suffixes)):  # small-loop(at most four tensors of a block layer)
                 _ = py_call(names.append, PythonObject(suffixes[j]))
-            _ = py_call(result.append, Python.tuple(k, False, py_call(native_loaded_module("builtins").tuple, names)))
+            _ = py_call(result.append, Python.tuple(k, False, py_call(builtin_types()[].t_tuple, names)))
     return result
 
 

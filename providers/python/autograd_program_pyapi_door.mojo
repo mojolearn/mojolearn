@@ -3,6 +3,7 @@
 # to allocate returned ABI buffers; conversion and every computed value use
 # the executor. No user callbacks drive execution, epochs or batches.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_setitem, py_type, py_contains
 from bindings.cpython_borrowed_unpack import borrowed_type_word as p3_type_word
@@ -111,9 +112,9 @@ def array_input(a: PythonObject, what: String) raises -> Tuple[CastIn, ShapeN]:
 
 
 def _sequence_words() raises -> _SequenceWords:
-    var b = native_loaded_module("builtins")
-    return _SequenceWords(Int(b.list._obj_ptr), Int(b.tuple._obj_ptr), Int(b.int._obj_ptr),
-                          Int(b.float._obj_ptr), Int(b.bool._obj_ptr))
+    var b = builtin_types()
+    return _SequenceWords(Int(b[].t_list._obj_ptr), Int(b[].t_tuple._obj_ptr), Int(b[].t_int._obj_ptr),
+                          Int(b[].t_float._obj_ptr), Int(b[].t_bool._obj_ptr))
 
 
 def _leaf_f64(raw: PyObjectPtr, words: _SequenceWords) raises -> Float64:
@@ -272,13 +273,13 @@ def program_inputs(p: OpsProgram, arrays: PythonObject, dynamic: Bool, variable_
 
 
 def _dict() raises -> PythonObject:
-    return native_loaded_module("builtins").dict()
+    return builtin_types()[].t_dict()
 
 
 def _result(arrays: PythonObject) raises -> PythonObject:
     if len(arrays) == 1:
         return arrays[0]
-    return py_call(native_loaded_module("builtins").tuple, arrays)
+    return py_call(builtin_types()[].t_tuple, arrays)
 
 
 def _optimization_object(plan: ProgramOptimization) raises -> PythonObject:
@@ -506,7 +507,7 @@ def ops_program_fit_native_py[E: Exec & Movable & Deinitable, KIND: Int](
     var s = ops_session[E, KIND](Int(py=sid))
     var p = s[].program(Int(py=pid))
     var kind = program_fit_loss_kind(String(py=loss))
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var no_target = targets is None
     if (kind == 0) != no_target:
         raise Error("ValueError: omit targets only when loss='output'")
@@ -542,13 +543,13 @@ def ops_program_fit_native_py[E: Exec & Movable & Deinitable, KIND: Int](
     var out = Python.list()
     if ran < count:
         # an early stop: the curve of the epochs that ran (a view, no copy)
-        _ = py_call(out.append, curve[py_call(b.slice, PythonObject(0), PythonObject(ran))])
+        _ = py_call(out.append, curve[py_call(b[].t_slice, PythonObject(0), PythonObject(ran))])
     else:
         _ = py_call(out.append, curve)
     _ = curve
     _ = py_call(out.append, PythonObject(ran))
     if condition_id > 0:
-        var counts = b.dict()
+        var counts = b[].t_dict()
         py_setitem(counts, "true", branches[0])
         py_setitem(counts, "false", branches[1])
         _ = py_call(out.append, counts)
@@ -569,7 +570,7 @@ def ops_program_fit_extras_py[E: Exec & Movable & Deinitable, KIND: Int](
     var s = ops_session[E, KIND](Int(py=sid))
     var p = s[].program(Int(py=pid))
     var kind = program_fit_loss_kind(String(py=loss))
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if (kind == 0) != (targets is None):
         raise Error("ValueError: omit targets only when loss='output'")
     var count = _integer(epochs, "epochs", 1)
@@ -591,7 +592,7 @@ def ops_program_fit_extras_py[E: Exec & Movable & Deinitable, KIND: Int](
     if schedule is not None:
         # lane audit-python: admitted by exact type before any read, so a callable or a custom sequence is refused
         # by name and never invoked (no Python runs inside the native call)
-        if py_type(schedule) is not b.tuple and py_type(schedule) is not b.list:
+        if py_type(schedule) is not b[].t_tuple and py_type(schedule) is not b[].t_list:
             raise Error("TypeError: Program.fit schedule takes the tuple (parameter, start, end, warmup, 'epoch' or "
                         "'step'); a Python callable or object schedule is not run")
         if len(schedule) != 5:
@@ -640,7 +641,7 @@ def ops_program_fit_extras_py[E: Exec & Movable & Deinitable, KIND: Int](
     _ = targets
     _ = extra
     var done = ran[2]
-    var sl = py_call(b.slice, PythonObject(0), PythonObject(done))
+    var sl = py_call(b[].t_slice, PythonObject(0), PythonObject(done))
     var out = Python.list()
     _ = py_call(out.append, curve[sl] if done < count else curve)
     _ = py_call(out.append, PythonObject(done))
@@ -703,11 +704,11 @@ def ops_program_fit_source_py[E: Exec & Movable & Deinitable, KIND: Int](
         Int(py=sid), Int(py=pid), src[], kind, Float32(py=delta), opt, params, count, max_steps,
         FP(unsafe_from_address=Int(py=curve.__array_interface__["data"][0])), condition_id, otherwise_id)
     batch_source_position_out(source, result.epoch, result.consumed)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var ran = result.branches[2]
     var out = Python.list()
     if ran < count:
-        _ = py_call(out.append, curve[py_call(b.slice, PythonObject(0), PythonObject(ran))])
+        _ = py_call(out.append, curve[py_call(b[].t_slice, PythonObject(0), PythonObject(ran))])
     else:
         _ = py_call(out.append, curve)
     _ = curve
@@ -731,7 +732,7 @@ def _imported_tuple(dims: List[Int]) raises -> PythonObject:
     var out = Python.list()
     for k in range(len(dims)):  # driver-loop: over rank metadata (at most eight axes); small-loop(dims: a value's rank, at most eight): shape metadata, never array elements
         _ = py_call(out.append, PythonObject(dims[k]))
-    return py_call(native_loaded_module("builtins").tuple, out)
+    return py_call(builtin_types()[].t_tuple, out)
 
 
 def _imported_capture_input(value: PythonObject, integer: Bool, mut dims: List[Int]) raises -> ProgramInput:
@@ -778,15 +779,15 @@ def _imported_capture_input(value: PythonObject, integer: Bool, mut dims: List[I
 def ops_imported_run_py(
     program: PythonObject, arrays: PythonObject, named: PythonObject,
 ) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var metadata = imported_program_snapshot(program)
     var declared = metadata[2]
     var outputs = metadata[3]
-    if (py_type(arrays) is not b.tuple and py_type(arrays) is not b.list) or py_type(named) is not b.dict:
+    if (py_type(arrays) is not b[].t_tuple and py_type(arrays) is not b[].t_list) or py_type(named) is not b[].t_dict:
         raise Error("TypeError: imported inputs require native positional and keyword containers")
-    var keys = py_call(b.list, named)
+    var keys = py_call(b[].t_list, named)
     for k in range(len(keys)):  # driver-loop: over exact keyword names before hash/comparison
-        if py_type(keys[k]) is not b.str:
+        if py_type(keys[k]) is not b[].t_str:
             raise Error("TypeError: imported input names require exact strings")
     var given = arrays
     if len(named) > 0:
@@ -833,7 +834,7 @@ def ops_imported_run_py(
     var out = Python.list()
     for k in range(len(r.outputs)):  # driver-loop: over the program's outputs (result packing, no data)
         var want = List[Int]()
-        var shape = py_call(b.tuple, outputs[k][1])
+        var shape = py_call(b[].t_tuple, outputs[k][1])
         var count = 1
         for j in range(len(shape)):  # driver-loop: over rank metadata (at most eight axes); small-loop(shape: a declared output's rank): shape metadata, never array elements
             want.append(Int(py=shape[j]))

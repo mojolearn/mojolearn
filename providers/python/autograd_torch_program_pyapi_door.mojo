@@ -8,6 +8,7 @@
 from std.memory import unsafe_memcpy
 from std.time import perf_counter_ns
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
 from bindings.py_balanced import py_call, py_get, py_fields, py_type, py_setitem
@@ -43,7 +44,7 @@ def _torch_entry(context: PythonObject, name: String) raises -> PythonObject:
 
 def _torch_describe(value: PythonObject) raises -> PythonObject:
     var info = native_torch_storage_metadata(value)
-    var dims = py_call(native_loaded_module("builtins").tuple, info[1])
+    var dims = py_call(builtin_types()[].t_tuple, info[1])
     return Python.tuple(info[3], dims, String(info[0]).removeprefix("torch."))
 
 
@@ -60,8 +61,8 @@ struct TorchDeviceSnapshot(Movable):
 
 
 def _torch_devices(inputs: PythonObject) raises -> List[TorchDeviceSnapshot]:
-    var b = native_loaded_module("builtins")
-    if py_type(inputs) is not b.list and py_type(inputs) is not b.tuple:
+    var b = builtin_types()
+    if py_type(inputs) is not b[].t_list and py_type(inputs) is not b[].t_tuple:
         raise Error("TypeError: Torch program inputs require a native list or tuple")
     var devices = List[TorchDeviceSnapshot]()
     for i in range(len(inputs)):  # driver-loop: over input device metadata, once per public operation

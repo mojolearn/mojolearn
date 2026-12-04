@@ -15,7 +15,7 @@
 # The PACK half of the former `bindings/dict_learning_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/dict_learning_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_c_entry import c_entry_args
 from bindings.py_error_raise import (
@@ -364,8 +364,8 @@ def dict_learning_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyO
     try:
         var call = c_entry_args(
             args_ptr, 4, "TypeError: dict_learning_native_call requires model, operation, arguments and connected context")
-        var b = native_loaded_module("builtins")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple or py_type(call[3]) is not b.dict:
+        var b = builtin_types()
+        if py_type(call[1]) is not b[].t_str or py_type(call[2]) is not b[].t_tuple or py_type(call[3]) is not b[].t_dict:
             raise Error("TypeError: native dictionary learning requires an operation, an argument tuple and its context")
         var model = call[0]
         var nk = dict_keys()

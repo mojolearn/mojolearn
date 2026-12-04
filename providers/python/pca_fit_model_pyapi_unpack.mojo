@@ -4,6 +4,7 @@
 # the solver, at its original refusal point. Native scalar conversion preserves NumPy's public
 # parsing/version/warning contract through the shared scalar provider.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from providers.python.pca_fit_scalar_pyapi_unpack import PCAFitScalar, pca_fit_scalar_admit
@@ -48,10 +49,10 @@ def pca_fit_route(model: PythonObject, fields: PythonObject, context: PythonObje
 
 def pca_fit_host_only(model: PythonObject) raises -> Bool:
     var nk = pca_keys()
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(model))
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(model))
     for index in range(len(mro)):  # driver-loop: admitted native class metadata only
-        var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[index])
+        var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[index])
         if py_get(fields, nk[].k__HOST_INFERENCE_ONLY) is not None:
             return True
     return False

@@ -3,12 +3,12 @@
 # calls SciPy tocoo or a user connectivity callback. Duplicate entries remain
 # separate: summing them while densifying could erase opposite-sign edges.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased, PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.admitted_family_door import admit_family_meta
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.py_balanced import py_call, py_type, py_get
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_pandas_door import _pd_type_fields
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields, _sparse_aliases, _SparseKinds, _sparse_scalar_word_k, _sparse_coordinate_k
@@ -44,10 +44,10 @@ struct HierarchyConnectivity(Movable):
 
 
 def _kind(dtype: PythonObject, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = cluster_keys()
     var types = py_item(context, nk[].k_numeric_dtypes)
-    if py_type(types) is not b.dict:
+    if py_type(types) is not b[].t_dict:
         raise Error("TypeError: sparse connectivity dtype metadata requires a native dictionary")
     var known = False
     # Native List storage, not Array (smoke-triage C01 pattern, reproduced on the Mac
@@ -106,7 +106,7 @@ def _object_row(address: Int, stride: Int, row: Int) -> PythonObject:
 
 
 def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) raises -> HierarchyConnectivity:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var format = host_sparse_format(source)
     if format.byte_length() == 0:
         var pin = ArrayPin()
@@ -117,13 +117,13 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
         dense.snapshot_owner = pin.owner
         return dense^
     var nk = cluster_keys()
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(source))
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(source))
     for i in range(len(ancestry)):  # boundary admission: refuse finalizers before storage acquisition
         if py_get(_pd_type_fields(ancestry[i]), nk[].k___del__) is not None:
             raise Error("TypeError: sparse connectivity cannot use Python finalizers")
     var fields = _sparse_fields(source)
     var shape = py_item(fields, nk[].k__shape)
-    if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int or py_type(shape[1]) is not b.int:
+    if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int or py_type(shape[1]) is not b[].t_int:
         raise Error("TypeError: sparse connectivity requires two native shape dimensions")
     if Int(py=shape[0]) != n or Int(py=shape[1]) != n:
         raise Error("Wrong shape for connectivity matrix when X has " + String(n) + " samples")
@@ -139,7 +139,7 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
         _ = pointers^
     elif format == "coo":
         var coords = py_item(fields, nk[].k_coords)
-        if py_type(coords) is not b.tuple or len(coords) != 2:
+        if py_type(coords) is not b[].t_tuple or len(coords) != 2:
             raise Error("TypeError: sparse connectivity coordinates require two native arrays")
         var row = _Storage(coords[0], 1, True, context)
         var col = _Storage(coords[1], 1, True, context)
@@ -158,7 +158,7 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
         _ = data^
     elif format == "dok":
         var dictionary = py_item(fields, nk[].k__dict)
-        if py_type(dictionary) is not b.dict:
+        if py_type(dictionary) is not b[].t_dict:
             raise Error("TypeError: sparse DOK connectivity requires native dictionary storage")
         var dtype = py_item(fields, nk[].k_dtype)
         var kind = _kind(dtype, context)
@@ -173,7 +173,7 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
         # No Python items/list envelope or coordinate/value protocol executes.
         while api[].PyDict_Next(dictionary._obj_ptr, Int(cursor.unsafe_ptr()), Int(pair.unsafe_ptr()), Int(pair.unsafe_ptr() + 1)):
             var key = PythonObject(from_borrowed=pair[0])
-            if py_type(key) is not b.tuple or len(key) != 2:
+            if py_type(key) is not b[].t_tuple or len(key) != 2:
                 raise Error("TypeError: sparse DOK coordinates require native pairs")
             var row = _sparse_coordinate_k(PythonObject(from_borrowed=api[].PyTuple_GetItem(key._obj_ptr, 0)), n, kinds)
             var col = _sparse_coordinate_k(PythonObject(from_borrowed=api[].PyTuple_GetItem(key._obj_ptr, 1)), n, kinds)
@@ -206,7 +206,7 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
         for row in range(n):
             var row_indices = _object_row(indices_address, indices_stride, row)
             var row_data = _object_row(data_address, data_stride, row)
-            if py_type(row_indices) is not b.list or py_type(row_data) is not b.list or len(row_indices) != len(row_data):
+            if py_type(row_indices) is not b[].t_list or py_type(row_data) is not b[].t_list or len(row_indices) != len(row_data):
                 raise Error("TypeError: sparse LIL rows require matching native lists")
             for at in range(len(row_data)):
                 var col = _sparse_coordinate_k(PythonObject(from_borrowed=api[].PyList_GetItem(row_indices._obj_ptr, at)), n, kinds)

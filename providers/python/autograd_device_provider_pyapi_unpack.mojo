@@ -3,6 +3,7 @@
 # Framework capture/registration is separate; this boundary retains the program,
 # selected Session owner, descriptors and caller storage through synchronous run.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_fields, py_type, py_get
 from bindings.native_loaded_module_door import native_loaded_module
 from providers.python.autograd_program_arrays_pyapi_door import program_admit_value
@@ -14,8 +15,8 @@ from bindings.py_balanced import py_item
 
 
 def _metadata_sequence(value: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.list and py_type(value) is not b.tuple:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_list and py_type(value) is not b[].t_tuple:
         raise Error("TypeError: program descriptors require native list or tuple metadata")
 
 

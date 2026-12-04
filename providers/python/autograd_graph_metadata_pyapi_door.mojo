@@ -3,6 +3,7 @@
 # protocol descriptors are native, including recursive repr/equality/hash;
 # builtin container protocols therefore never reenter generated Python methods.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.native_loaded_module_door import native_loaded_module
@@ -33,11 +34,11 @@ from bindings.py_balanced import py_item
 
 
 def _admit(value: PythonObject, context: PythonObject, mut seen: List[Int]) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if value is None or cls is b.str or cls is b.bytes or cls is b.bytearray or cls is b.int or cls is b.float or cls is b.bool or cls is b.memoryview:
+    if value is None or cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_bytearray or cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool or cls is b[].t_memoryview:
         return
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: graph metadata refuses Python metaclass protocols")
     var address = Int(value._obj_ptr)
     for known in seen:  # driver-loop: over metadata owners already checked in this operation
@@ -50,12 +51,12 @@ def _admit(value: PythonObject, context: PythonObject, mut seen: List[Int]) rais
         # its fields once when the enclosing builtin reaches that record.
         _ = _fields(value, py_item(context, nk[].k_layouts)[cls])
         return
-    if cls is b.tuple or cls is b.list:
+    if cls is b[].t_tuple or cls is b[].t_list:
         for i in range(len(value)):  # driver-loop: over native sequence metadata
             _admit(value[i], context, seen)
         return
-    if cls is b.dict:
-        var keys = py_call(b.list, value)
+    if cls is b[].t_dict:
+        var keys = py_call(b[].t_list, value)
         for i in range(len(keys)):  # driver-loop: over admitted native metadata mappings
             # Admit the key before the dictionary performs hash/equality.
             _admit(keys[i], context, seen)
@@ -72,7 +73,7 @@ def _record_values(value: PythonObject, context: PythonObject) raises -> PythonO
     var values = Python.list()
     for i in range(len(names)):  # driver-loop: over one captured record's fields
         _ = py_call(values.append, fields[names[i]])
-    return py_call(native_loaded_module("builtins").tuple, values)
+    return py_call(builtin_types()[].t_tuple, values)
 
 
 def graph_record_bound(args: PythonObject) raises -> PythonObject:
@@ -145,22 +146,22 @@ def graph_record_c(py_self: PyObjectPtr, packed: PyObjectPtr) abi("C") -> PyObje
 
 
 def _message(source: PythonObject, problems: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var source_text = source
-    if py_type(source) is not b.str:
+    if py_type(source) is not b[].t_str:
         var cls = py_type(source)
-        if source is None or cls is b.int or cls is b.float or cls is b.bool or cls is b.bytes:
-            source_text = py_call(b.str, source)
+        if source is None or cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool or cls is b[].t_bytes:
+            source_text = py_call(b[].t_str, source)
         else:
             source_text = native_path(source)
     var seen = List[Int]()
     _admit(problems, context, seen)
-    if py_type(problems) is not b.tuple and py_type(problems) is not b.list:
+    if py_type(problems) is not b[].t_tuple and py_type(problems) is not b[].t_list:
         raise Error("TypeError: problems require a native sequence")
     var nodes = True
     for i in range(len(problems)):  # driver-loop: over native refusal entry validation
         var row = problems[i]
-        if (py_type(row) is not b.tuple and py_type(row) is not b.list) or len(row) != 3:
+        if (py_type(row) is not b[].t_tuple and py_type(row) is not b[].t_list) or len(row) != 3:
             raise Error("ValueError: refusal entries require name, operation and reason")
         nodes = nodes and row[1] is not None
     var noun = String("node" if nodes else "item")
@@ -172,10 +173,10 @@ def _message(source: PythonObject, problems: PythonObject, context: PythonObject
     var text = String(len(problems)) + " " + noun + " of " + String(basename) + " cannot be imported:"
     for i in range(len(problems)):  # driver-loop: over complete ordered native refusal messages
         var row = problems[i]
-        text += "\n  " + String(py_call(b.str, row[0]))
+        text += "\n  " + String(py_call(b[].t_str, row[0]))
         if row[1] is not None:
-            text += " (" + String(py_call(b.str, row[1])) + ")"
-        text += ": " + String(py_call(b.str, row[2]))
+            text += " (" + String(py_call(b[].t_str, row[1])) + ")"
+        text += ": " + String(py_call(b[].t_str, row[2]))
     return PythonObject(text)
 
 

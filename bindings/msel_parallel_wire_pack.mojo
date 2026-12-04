@@ -70,20 +70,20 @@ def _dtype_pack(dtype: PythonObject, context: PythonObject, depth: Int = 0) rais
 
 def _dtype_unpack(record: PythonObject, context: PythonObject, depth: Int = 0) raises -> PythonObject:
     _depth(depth)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     _sequence(record)
     _record_size(record, 3)
-    if py_type(record[1]) is not b.bool:
+    if py_type(record[1]) is not b[].t_bool:
         raise Error("TypeError: native dtype alignment must be a bool")
     var payload = record[0]
     _sequence(payload)
-    if len(payload) < 2 or py_type(payload[0]) is not b.str:
+    if len(payload) < 2 or py_type(payload[0]) is not b[].t_str:
         raise Error("TypeError: malformed native dtype record")
     var tag = String(payload[0])
     var descriptor: PythonObject
     if tag == "scalar":
         _record_size(payload, 2)
-        if py_type(payload[1]) is not b.str or len(payload[1]) == 0:
+        if py_type(payload[1]) is not b[].t_str or len(payload[1]) == 0:
             raise Error("TypeError: native dtype typestr requires an exact string")
         var text = String(payload[1])
         if "," in text or "(" in text or ")" in text:
@@ -93,7 +93,7 @@ def _dtype_unpack(record: PythonObject, context: PythonObject, depth: Int = 0) r
         _record_size(payload, 3)
         _sequence(payload[2])
         for i in range(len(payload[2])):  # driver-loop: native subarray dimensions
-            if py_type(payload[2][i]) is not b.int:
+            if py_type(payload[2][i]) is not b[].t_int:
                 raise Error("TypeError: native dtype shape requires integers")
         descriptor = Python.tuple(_dtype_unpack(payload[1], context, depth + 1), payload[2])
     elif tag == "fields":
@@ -102,12 +102,12 @@ def _dtype_unpack(record: PythonObject, context: PythonObject, depth: Int = 0) r
             _sequence(payload[i])
             if len(payload[i]) != len(payload[1]):
                 raise Error("ValueError: native dtype field metadata lengths differ")
-        if py_type(payload[5]) is not b.int:
+        if py_type(payload[5]) is not b[].t_int:
             raise Error("TypeError: native dtype itemsize must be an integer")
         var formats = Python.list()
         var titles = Python.list()
         for i in range(len(payload[1])):  # driver-loop: restore field dtypes without Python descriptor conversion
-            if py_type(payload[1][i]) is not b.str or py_type(payload[3][i]) is not b.int:
+            if py_type(payload[1][i]) is not b[].t_str or py_type(payload[3][i]) is not b[].t_int:
                 raise Error("TypeError: dtype field names/offsets require strings/integers")
             _ = py_call(titles.append, msel_wire_unpack(payload[4][i], context, depth + 1))
             _ = py_call(formats.append, _dtype_unpack(payload[2][i], context, depth + 1))
@@ -122,7 +122,7 @@ def _dtype_unpack(record: PythonObject, context: PythonObject, depth: Int = 0) r
     var dtype = py_call(native_numpy_dtype(context), descriptor, align=record[1])
     var metadata = msel_wire_unpack(record[2], context, depth + 1)
     if metadata is not None:
-        if py_type(metadata) is not b.dict:
+        if py_type(metadata) is not b[].t_dict:
             raise Error("TypeError: NumPy wire dtype metadata must be a dictionary")
         dtype = py_call(native_numpy_dtype(context), dtype, metadata=metadata)
     return dtype
@@ -353,7 +353,7 @@ def msel_parallel_scorer_pack(scorer: PythonObject, context: PythonObject) raise
     var fields = msel_scorer_fields(scorer, context)
     var function = fields["_score_func"]
     _ = msel_metric_plan(function, context)
-    var copied = py_call(native_loaded_module("builtins").dict, fields)
+    var copied = py_call(builtin_types()[].t_dict, fields)
     _ = py_call(copied.pop, "_score_func")
     return Python.tuple(context["family_msel_parallel"]["metric_ids"][function], msel_wire_pack(copied, context))
 
@@ -361,14 +361,14 @@ def msel_parallel_scorer_pack(scorer: PythonObject, context: PythonObject) raise
 def msel_parallel_scorer_unpack(record: PythonObject, context: PythonObject) raises -> PythonObject:
     if record is None:
         return record
-    var b = native_loaded_module("builtins")
-    if py_type(record) is not b.tuple or len(record) != 2 or py_type(record[0]) is not b.str:
+    var b = builtin_types()
+    if py_type(record) is not b[].t_tuple or len(record) != 2 or py_type(record[0]) is not b[].t_str:
         raise Error("TypeError: malformed native CV scorer record")
     var function = py_get(context["family_msel_parallel"]["metrics"], record[0])
     if function is None:
         raise Error("TypeError: worker has no connected native scorer metric")
     var fields = msel_wire_unpack(record[1], context)
-    if py_type(fields) is not b.dict:
+    if py_type(fields) is not b[].t_dict:
         raise Error("TypeError: native CV scorer configuration must be a dictionary")
     py_setitem(fields, "_score_func", function)
     var cls = context["family_msel_scorer_class"]

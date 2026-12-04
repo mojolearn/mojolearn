@@ -3,7 +3,7 @@
 # bindings/pca_query_native.mojo) and the decomposition doors: the
 # input_copied_ rule, the compiled-entry refusal and too-small refusal text.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type
 from bindings.sequential_inputs_door import sequential_input
 from bindings.classical_arrays_door import classical_dtype_is
@@ -16,7 +16,7 @@ from bindings.py_balanced import py_item
 
 def pca_copied(source: PythonObject, context: PythonObject) raises -> Bool:
     var nk = pca_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # NumPy's keys are in the context only once NumPy is loaded
     var ndarray = py_get(context, nk[].k_ndarray)
     if (ndarray is not None and py_type(source) is ndarray) or py_type(source) is py_item(context, nk[].k_array_class):
@@ -24,14 +24,14 @@ def pca_copied(source: PythonObject, context: PythonObject) raises -> Bool:
         # the ndarray adapter and requires NumPy's connected types.
         var view = source if ndarray is None else sequential_input(source, context)
         var f32 = py_get(context, nk[].k_float32)
-        var is_f32 = classical_dtype_is(view.dtype, f32, "<f4") if f32 is not None else (String(py=py_call(b.str, view.dtype)) == "<f4")
+        var is_f32 = classical_dtype_is(view.dtype, f32, "<f4") if f32 is not None else (String(py=py_call(b[].t_str, view.dtype)) == "<f4")
         # an ndarray's flags object, or an Array's flags dict
         var flags = view.flags
-        var contiguous = (Bool(py=py_item(flags, nk[].k_C_CONTIGUOUS)) if py_type(flags) is b.dict
+        var contiguous = (Bool(py=py_item(flags, nk[].k_C_CONTIGUOUS)) if py_type(flags) is b[].t_dict
                           else Bool(py=flags.c_contiguous))
         return not (is_f32 and contiguous)
-    if py_type(source) is b.memoryview or py_type(source) is py_item(context, nk[].k_array_type) or py_type(source) is b.bytearray:
-        var view = py_call(b.memoryview, source)
+    if py_type(source) is b[].t_memoryview or py_type(source) is py_item(context, nk[].k_array_type) or py_type(source) is b[].t_bytearray:
+        var view = py_call(b[].t_memoryview, source)
         return not (Int(py=view.itemsize) == 4 and String(view.format) == "f" and Bool(py=view.c_contiguous))
     # Nested native sequences are materialized. Pandas/Torch publication and
     # feature-name semantics remain outside this private dense-buffer slice.

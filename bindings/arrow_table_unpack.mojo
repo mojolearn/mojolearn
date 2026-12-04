@@ -42,12 +42,12 @@ runs it.
 """
 
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased, PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_item
 from bindings.py_attr import py_attr
 from bindings.py_cpython_table import cpython_table
 from bindings.cpython_borrowed_unpack import borrowed_type_word
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_array_storage_door import native_scratch_bytes
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.sequential_keys_unpack import sequential_keys
@@ -276,7 +276,7 @@ def arrow_table_read(mut capture: ArrowTableCapture, value: PythonObject, kind: 
     error."""
     if kind == ARROW_LAZY:
         arrow_table_refuse_lazy(name)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var table = kind == ARROW_STREAM_TABLE or kind == ARROW_ARRAY_TABLE
     var schema = 0
     var arrays = List[Int]()
@@ -317,7 +317,7 @@ def arrow_table_read(mut capture: ArrowTableCapture, value: PythonObject, kind: 
         # the protocol call: the input exports one ArrowSchema and ArrowArray
         var pair = py_call(_protocol(value, "__arrow_c_array__", name))
         capture.keep.append(pair)
-        if py_type(pair) is not b.tuple or len(pair) != 2:
+        if py_type(pair) is not b[].t_tuple or len(pair) != 2:
             raise Error("TypeError: mojolearn: " + name + "'s __arrow_c_array__ did not return two capsules")
         schema = _capsule_address(pair[0], "arrow_schema", name, "__arrow_c_array__")
         var array = _capsule_address(pair[1], "arrow_array", name, "__arrow_c_array__")

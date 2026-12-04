@@ -197,9 +197,9 @@ def _numeric_source(value: PythonObject, context: PythonObject) raises -> Pandas
 def _plain_index_source(value: PythonObject, context: PythonObject) raises -> PandasPreferenceSource:
     var cls = py_type(value)
     if cls is _pd_class("pandas.core.indexes.range", "RangeIndex"):
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var source = py_get(_pd_fields(value), "_range")
-        if py_type(source) is not b.range:
+        if py_type(source) is not b[].t_range:
             raise Error("TypeError: pandas RangeIndex preference requires native range storage")
         var result = PandasPreferenceSource(source, PythonObject(None), PythonObject(None), 2, len(source))
         result.extra = value
@@ -292,8 +292,8 @@ def _categorical_items(value: PythonObject, context: PythonObject) raises -> Lis
 def _static_descriptor(cls: PythonObject, name: String) raises -> PythonObject:
     # These callers first admit exact known pandas/Arrow C extension types.
     # Their immutable type namespaces cannot be rebound to Python callbacks.
-    var b = native_loaded_module("builtins")
-    var ancestry = py_call(b.type.__dict__["__mro__"].__get__, cls)
+    var b = builtin_types()
+    var ancestry = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
     var function_type = native_loaded_module("types").FunctionType
     for i in range(len(ancestry)):  # metadata: a native C extension's fixed ancestry
         var owner = ancestry[i]
@@ -516,19 +516,19 @@ def _index_items(value: PythonObject, context: PythonObject) raises -> List[Pyth
 
 
 def pandas_preference_items(value: PythonObject, context: PythonObject) raises -> List[PythonObject]:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     var manager = py_get(_pd_fields(value), "_mgr")
     if cls is _pd_class("pandas.core.series", "Series"):
         if py_type(manager) is _pd_class("pandas.core.internals.array_manager", "SingleArrayManager"):
             var arrays = _rp_sparse_field(manager, "arrays")
-            if py_type(arrays) is not b.list or len(arrays) != 1:
+            if py_type(arrays) is not b[].t_list or len(arrays) != 1:
                 raise Error("TypeError: pandas Series preference requires one native storage array")
             return _native_numeric_storage_items(arrays[0], context)
         if py_type(manager) is not _pd_class("pandas.core.internals.managers", "SingleBlockManager"):
             raise Error("TypeError: pandas Series preference requires native single-block storage")
         var blocks = py_get(_pd_fields(manager), "blocks")
-        if py_type(blocks) is not b.tuple or len(blocks) != 1:
+        if py_type(blocks) is not b[].t_tuple or len(blocks) != 1:
             raise Error("TypeError: pandas Series preference requires one native storage block")
         var block = blocks[0]
         var block_cls = py_type(block)
@@ -546,13 +546,13 @@ def pandas_preference_items(value: PythonObject, context: PythonObject) raises -
         raise Error("TypeError: pandas preference requires an exact DataFrame or Series")
     if py_type(manager) is _pd_class("pandas.core.internals.array_manager", "ArrayManager"):
         var axes = _rp_sparse_field(manager, "_axes")
-        if py_type(axes) is not b.list or len(axes) != 2:
+        if py_type(axes) is not b[].t_list or len(axes) != 2:
             raise Error("TypeError: pandas DataFrame preference requires native axis metadata")
         return _index_items(axes[1], context)
     if py_type(manager) is not _pd_class("pandas.core.internals.managers", "BlockManager"):
         raise Error("TypeError: pandas DataFrame preference requires native block storage")
     # DataFrame iteration yields column labels, never its cell values.
     var axes = _pd_get("pandas._libs.internals", "BlockManager", "axes", manager)
-    if py_type(axes) is not b.list or len(axes) != 2:
+    if py_type(axes) is not b[].t_list or len(axes) != 2:
         raise Error("TypeError: pandas DataFrame preference requires native axis metadata")
     return _index_items(axes[0], context)

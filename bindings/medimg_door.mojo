@@ -128,9 +128,9 @@ def _mi_str(v: PythonObject, what: String, where: String) raises -> String:
 
 
 def _mi_is_seq(v: PythonObject, context: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(v)
-    if cls is b.tuple or cls is b.list:
+    if cls is b[].t_tuple or cls is b[].t_list:
         return True
     var nk = linalg_keys()
     if cls is py_get(context, nk[].k_ndarray):

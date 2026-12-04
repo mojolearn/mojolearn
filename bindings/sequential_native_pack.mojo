@@ -5,8 +5,9 @@ from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_loaded_module_door import NativeModules
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import (
+    native_error_raise, ERR_FILE_NOT_FOUND, ERR_RUNTIME, ERR_IMPORT, ERR_ATTRIBUTE, ERR_TYPE,
+)
 from bindings.py_balanced import py_call, py_setitem, py_item, py_type
 
 
@@ -84,7 +85,7 @@ def _sequential_construct(mut mods: NativeModules, model: PythonObject, numeric_
                           nk: UnsafePointer[SequentialKeys, MutUntrackedOrigin], context: PythonObject) raises:
     """`Sequential(numeric_mode, input_shape=, device=)` on `model`: the CONSTRUCT operation's body, moved here
     unchanged (lane nn-unet-2) so UNet's constructor runs the same one."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = sequential_fields(model)
     # `device` is checked where it is given, before any field changes
     # (bindings/sequential_route_door.mojo); the default None reads nothing.
@@ -92,7 +93,7 @@ def _sequential_construct(mut mods: NativeModules, model: PythonObject, numeric_
     sequential_route_clear(model)
     py_setitem(fields, nk[].k_numeric_mode, numeric_mode)
     py_setitem(fields, nk[].k_device, device)
-    py_setitem(fields, nk[].k_input_shape, PythonObject(None) if input_shape is None else py_call(b.tuple, _shape(mods, input_shape, "input_shape", False, context)))
+    py_setitem(fields, nk[].k_input_shape, PythonObject(None) if input_shape is None else py_call(b[].t_tuple, _shape(mods, input_shape, "input_shape", False, context)))
     py_setitem(fields, nk[].k__layers, Python.list())
     py_setitem(fields, nk[].k__options, PythonObject(None))
 
@@ -324,15 +325,5 @@ def sequential_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
                 raise Error("Sequential: unknown native operation")
         return result.steal_data()
     except error:
-        if String(error).startswith("FileNotFoundError:"):
-            return raise_python_exception(error_without_class(error, "FileNotFoundError"), ExceptionType("PyExc_FileNotFoundError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("AttributeError:"):
-            # lane p090n-resident: a read of a field the model does not have yet (hasattr(model, "params_"))
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # lane p090n-resident: AttributeError is a read of a field the model does not have yet (hasattr(model, "params_"))
+        return native_error_raise(error, ERR_FILE_NOT_FOUND | ERR_RUNTIME | ERR_IMPORT | ERR_ATTRIBUTE | ERR_TYPE)

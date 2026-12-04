@@ -52,10 +52,10 @@ name with its format string.
 """
 
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_item
 from bindings.py_cpython_table import cpython_table
 from bindings.classical_pandas_door import _pd_class, _pd_fields
-from bindings.native_loaded_module_door import native_loaded_module
 
 comptime _Words = MutPointer[Int, MutUntrackedOrigin]
 comptime _Bytes = MutPointer[UInt8, MutUntrackedOrigin]
@@ -108,9 +108,9 @@ def arrow_backed_pandas(values: PythonObject) raises -> Bool:
 def pandas_class_name(cls: PythonObject) raises -> String:
     """`module.qualname` of a class for a refusal, read by `type`'s own
     descriptors (no metaclass hook). Built only when a refusal is raised."""
-    var b = native_loaded_module("builtins")
-    var module = py_call(py_item(b.type.__dict__, PythonObject("__module__")).__get__, cls)
-    var qual = py_call(py_item(b.type.__dict__, PythonObject("__qualname__")).__get__, cls)
+    var b = builtin_types()
+    var module = py_call(py_item(b[].t_type.__dict__, PythonObject("__module__")).__get__, cls)
+    var qual = py_call(py_item(b[].t_type.__dict__, PythonObject("__qualname__")).__get__, cls)
     return String(py=module) + "." + String(py=qual)
 
 
@@ -207,7 +207,7 @@ def arrow_text_pieces(values: PythonObject, what: String, mut keep: List[PythonO
     appended to `keep`: the caller holds them until its native reads end,
     then drops them (their destructors call the structs' release
     callbacks)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = _pd_fields(values)
     var chunked = py_get(fields, "_pa_array")
     if chunked is None:
@@ -220,7 +220,7 @@ def arrow_text_pieces(values: PythonObject, what: String, mut keep: List[PythonO
     var large_class = _pd_class("pyarrow.lib", "LargeStringArray")
     var dictionary_class = _pd_class("pyarrow.lib", "DictionaryArray")
     var chunks = chunked.chunks
-    if py_type(chunks) is not b.list:
+    if py_type(chunks) is not b[].t_list:
         raise Error("TypeError: mojolearn: " + what + " is a pyarrow ChunkedArray whose chunks are not a list")
     keep.append(chunked)
     keep.append(chunks)
@@ -235,7 +235,7 @@ def arrow_text_pieces(values: PythonObject, what: String, mut keep: List[PythonO
         # the protocol call: the chunk exports its schema and array
         var pair = py_call(chunk.__arrow_c_array__)
         keep.append(pair)
-        if py_type(pair) is not b.tuple or len(pair) != 2:
+        if py_type(pair) is not b[].t_tuple or len(pair) != 2:
             raise Error("TypeError: mojolearn: " + what + "'s __arrow_c_array__ did not return two capsules")
         var schema = _capsule(pair[0], "arrow_schema", what)
         var array = _capsule(pair[1], "arrow_array", what)

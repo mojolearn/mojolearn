@@ -89,8 +89,8 @@ def ops_session_fields(session: PythonObject) raises -> PythonObject:
     # 3.10/3.11 keep both full checks on every operation.
     var record = class_record(mods, _SESSION_LAYOUT_SLOT, cls)
     if record is None or Int(py=record) != Int(layout._obj_ptr):
-        var b = native_loaded_module("builtins")
-        var namespace = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, cls)
+        var b = builtin_types()
+        var namespace = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, cls)
         for i in range(len(layout)):  # driver-loop: over connected Session descriptor identities
             if py_get(namespace, layout[i][0]) is not layout[i][1]:
                 raise Error("TypeError: Session owner has a replaced Python attribute hook or storage descriptor")

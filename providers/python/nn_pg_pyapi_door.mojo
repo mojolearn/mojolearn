@@ -8,7 +8,6 @@
 # (autograd/nn_pg.mojo). Python objects only here; RUN is OpsSession's typed methods.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_item, py_setitem, py_type, py_contains
 from bindings.autograd_keys_unpack import autograd_keys
 from sequence.exec_trait import Exec
@@ -260,7 +259,7 @@ def _pg_group_dict[E: Exec & Movable & Deinitable](
         var betas = Python.list()
         _ = py_call(betas.append, Float64(cfg.beta1))
         _ = py_call(betas.append, Float64(cfg.beta2))
-        py_setitem(d, "betas", py_call(native_loaded_module("builtins").tuple, betas))
+        py_setitem(d, "betas", py_call(builtin_types()[].t_tuple, betas))
         if kind != OPT_LION:
             py_setitem(d, "eps", Float64(cfg.eps))
     return d

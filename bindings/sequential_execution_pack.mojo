@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native Sequential orchestration of the existing model numerical ABI."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem
@@ -825,7 +826,7 @@ def sequential_forward[FLAG: Int = 0](mut mods: NativeModules, model: PythonObje
         var actual = Python.list()
         for k in range(1, rank):  # driver-loop: over the prediction input sample rank
             _ = py_call(actual.append, PythonObject(x_snapshot.shape[k]))
-        if not Bool(py=py_call(native_loaded_module("builtins").tuple, actual) == sample):
+        if not Bool(py=py_call(builtin_types()[].t_tuple, actual) == sample):
             mods.released()
             raise Error("X samples have a different shape from the fitted model")
         mods.released()
@@ -970,7 +971,7 @@ def sequential_predict_seg_labels[FLAG: Int = 0](mut mods: NativeModules, model:
         var actual = Python.list()
         for k in range(1, rank):  # driver-loop: over the prediction input sample rank
             _ = py_call(actual.append, PythonObject(x_snapshot.shape[k]))
-        if not Bool(py=py_call(native_loaded_module("builtins").tuple, actual) == sample):
+        if not Bool(py=py_call(builtin_types()[].t_tuple, actual) == sample):
             mods.released()
             raise Error("X samples have a different shape from the fitted model")
         mods.released()
