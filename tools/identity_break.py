@@ -1714,6 +1714,15 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
+    # lane native-triage (2026-12-03): as_euler in SciPy's sequence order (was wrong for every sequence)
+    "fn-astro-attitude": "native-triage-euler-order-1",
+    # lane native-triage (2026-12-03): fixed_prefix scans each chunk from +0.0, then adds its offset
+    "fn-causal-ipw": "native-triage-prefix-offset-1",
+    "fn-causal-uplift": "native-triage-prefix-offset-1",
+    # lane native-triage (2026-12-04): the Pade quotient is an LU solve of Q X = P (was inverse then product)
+    "fn-pkpd-expm": "native-triage-pade-solve-1",
+    "fn-pkpd-expm-multiply": "native-triage-pade-solve-1",
+    "fn-pkpd-simulate-expm": "native-triage-pade-solve-1",
     # lane astro-precision (2026-12-03): geodetic -> local from angle differences, ENU -> geodetic corrected
     "fn-astro-frames": "astro-precision-local-differences-1",
     # lane untangle-loads-2 (2026-12-02): the class-weight cells (device and HostLogisticRegression)
@@ -2112,6 +2121,19 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "fn-astro-attitude": ("2026-12-03 (lane native-triage): quaternion_to_euler reverses an intrinsic sequence and "
+                          "swaps its outer angle slots as SciPy does (the body reversed the extrinsic one and returned "
+                          "other angles for all 24 sequences); part to-euler moves; fixture unchanged"),
+    "fn-causal-ipw": ("2026-12-03 (lane native-triage): causal fixed_prefix scans each chunk from +0.0 and adds its "
+                      "offset, so the prefix ends at the fixed fold's total; the Crump band's prefix sums move"),
+    "fn-causal-uplift": ("2026-12-03 (lane native-triage): causal fixed_prefix scans each chunk from +0.0 and adds its "
+                         "offset; the uplift and Qini curves' cumulative words move"),
+    "fn-pkpd-expm": ("2026-12-04 (lane native-triage): pk_expm solves (V - U) X = V + U by LU (core/lu_inverse.mojo "
+                     "lu_solve, SciPy's solve) instead of forming the inverse and multiplying; expm words move"),
+    "fn-pkpd-expm-multiply": ("2026-12-04 (lane native-triage): the affine exponential's Pade quotient is an LU solve "
+                              "(pk_expm); expm_multiply words move"),
+    "fn-pkpd-simulate-expm": ("2026-12-04 (lane native-triage): the engine's interval propagators take pk_expm's LU "
+                              "solve; simulated concentrations move"),
     "fn-astro-frames": ("2026-12-03 (lane astro-precision): geodetic2enu / geodetic2ned are formed from the angle and "
                         "height differences instead of subtracting two float32 ECEF words, and enu2geodetic / "
                         "ned2geodetic take one residual correction after Bowring (astro/geodesy.mojo to_local, "

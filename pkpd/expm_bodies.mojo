@@ -8,19 +8,19 @@ Squaring Algorithm for the Matrix Exponential", SIAM J. Matrix Anal. Appl. 31(3)
 One call is one matrix: the batched forms run one matrix per device thread or per host task (pkpd/kernels.mojo,
 pkpd/pkpd_run.mojo). The thresholds theta_m and the coefficients c_{2m+1} are SciPy's double-precision values, so the
 degree and the scaling are SciPy's for the same norms (conservative for float32 words: the float32 result is never
-under-scaled). The Pade solve (V - U) X = V + U is `lu_inverse` (arima/impl/linalg/batched/matrix.mojo, partial
-pivoting, the repo's one batched small LU) and one product.
+under-scaled). The Pade solve (V - U) X = V + U is `lu_solve` (core/lu_inverse.mojo: the repo's one small LU with partial
+pivoting, then the n right-hand columns solved in place, as SciPy's `solve(Q, P)`).
 
 Workspace: `pk_expm_ws_words(n)` float32 words and n int32 pivot words per matrix.
 """
-from core.lu_inverse import lu_inverse
+from core.lu_inverse import lu_solve
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_abs, pk_log2, pk_pow, pk_ceil, pk_mm, pk_copy, pk_identity,
     pk_onenorm, pk_finite, pk_max, pk_min, pk_fill, pk_exp,
 )
 
 #: Matrices of n x n words in the workspace: A, A2, A4, A6, A8, A10, U, V, T, Q, R.
-comptime PK_EXPM_MATS = 11
+comptime PK_EXPM_MATS = 10  # the inverse's slot (_W_R) went with the solve
 from pkpd.codes import PK_EXPM_OK, PK_EXPM_SINGULAR, PK_EXPM_NONFINITE
 
 comptime _W_A = 0
@@ -33,7 +33,6 @@ comptime _W_U = 6
 comptime _W_V = 7
 comptime _W_T = 8
 comptime _W_Q = 9
-comptime _W_R = 10
 
 
 @always_inline
@@ -332,11 +331,15 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
     for i in range(nn):
         ws[q_at + i] = pk_s(ws[v_at + i], ws[u_at + i])
         ws[t_at + i] = pk_a(ws[v_at + i], ws[u_at + i])
-    var info = lu_inverse(ws, q_at, ws, wb + _W_R * nn, n, piv, pb)
+    # X = Q^-1 P as SciPy's `solve(Q, P)`: one LU of Q, the n columns of P solved in place (T). The earlier
+    # inverse-then-multiply rounded the inverse's words first (exp of the nilpotent [[0, 3], [0, 0]] gave 3.0000002
+    # where the solve's back substitution is exact: pkpd_check test_expm_rotation_and_nilpotent).
+    var info = lu_solve(ws, q_at, ws, t_at, n, piv, pb, n)
     if info != Int32(0):
         return PK_EXPM_SINGULAR
     # X into U, then s squarings alternating U <-> V
-    pk_mm(ws, wb + _W_R * nn, ws, t_at, ws, u_at, n)
+    for i in range(nn):
+        ws[u_at + i] = ws[t_at + i]
     var cur = u_at
     var other = v_at
     for _ in range(s):

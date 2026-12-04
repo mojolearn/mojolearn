@@ -12,20 +12,15 @@ from checks.numerics import ftz, identical_mul_add
 
 
 @always_inline
-def lu_inverse(
+def lu_factor(
     a: MutPointer[Float32, MutAnyOrigin],
     a_base: Int,
-    inv: MutPointer[Float32, MutAnyOrigin],
-    inv_base: Int,
     n: Int,
     piv: MutPointer[Int32, MutAnyOrigin],
     piv_base: Int,
 ) -> Int32:
-    """`Matrix::inv(A, Ainv, P, info)` for one `n x n` column-major matrix at
-    `a[a_base..]`, IN PLACE on `a` (getrf overwrites, as theirs), inverse to
-    `inv[inv_base..]`, pivots to `piv[piv_base..piv_base+n)`. Returns
-    `info`: 0, or `j + 1` for the first zero pivot (then `inv` is not
-    written)."""
+    """getrf: the LU factors of the `n x n` column-major matrix at `a[a_base..]`, in place, pivots to
+    `piv[piv_base..piv_base+n)`. Returns 0, or `j + 1` for the first zero pivot."""
     # getrf: LU with partial pivoting, column by column
     for j in range(n):
         var best = j
@@ -51,11 +46,23 @@ def lu_inverse(
                 var u = ftz(a.unsafe_load(a_base + j + c * n))
                 var cur = ftz(a.unsafe_load(a_base + i + c * n))
                 a.unsafe_store(a_base + i + c * n, ftz(identical_mul_add(-l, u, cur)))
-    # getri: solve A X = I column by column through P, L, U
-    for col in range(n):
-        # b = P e_col: apply the row swaps to the unit vector, in order
-        for i in range(n):
-            inv.unsafe_store(inv_base + i + col * n, Float32(1.0) if i == col else Float32(0.0))
+    return Int32(0)
+
+
+@always_inline
+def lu_solve_columns(
+    a: MutPointer[Float32, MutAnyOrigin],
+    a_base: Int,
+    inv: MutPointer[Float32, MutAnyOrigin],
+    inv_base: Int,
+    n: Int,
+    piv: MutPointer[Int32, MutAnyOrigin],
+    piv_base: Int,
+    cols: Int,
+):
+    """getrs over `lu_factor`'s factors: the `cols` right-hand columns at `inv[inv_base..]` (n words each,
+    column-major) are replaced by the solutions of A X = B, column by column through P, L, U."""
+    for col in range(cols):
         for j in range(n):
             var pj = Int(piv.unsafe_load(piv_base + j))
             if pj != j:
@@ -81,4 +88,49 @@ def lu_inverse(
             var d = ftz(a.unsafe_load(a_base + i + i * n))
             inv.unsafe_store(inv_base + i + col * n, ftz(acc / d))
             i -= 1
+
+
+@always_inline
+def lu_solve(
+    a: MutPointer[Float32, MutAnyOrigin],
+    a_base: Int,
+    inv: MutPointer[Float32, MutAnyOrigin],
+    inv_base: Int,
+    n: Int,
+    piv: MutPointer[Int32, MutAnyOrigin],
+    piv_base: Int,
+    cols: Int,
+) -> Int32:
+    """A X = B for the `cols` columns at `inv[inv_base..]`, in place (B in, X out), A factored in place. The solve
+    SciPy's `expm` takes for its Pade quotient (`solve(Q, P)`): more accurate than `lu_inverse` and a product."""
+    var info = lu_factor(a, a_base, n, piv, piv_base)
+    if info != Int32(0):
+        return info
+    lu_solve_columns(a, a_base, inv, inv_base, n, piv, piv_base, cols)
+    return Int32(0)
+
+
+@always_inline
+def lu_inverse(
+    a: MutPointer[Float32, MutAnyOrigin],
+    a_base: Int,
+    inv: MutPointer[Float32, MutAnyOrigin],
+    inv_base: Int,
+    n: Int,
+    piv: MutPointer[Int32, MutAnyOrigin],
+    piv_base: Int,
+) -> Int32:
+    """`Matrix::inv(A, Ainv, P, info)` for one `n x n` column-major matrix at
+    `a[a_base..]`, IN PLACE on `a` (getrf overwrites, as theirs), inverse to
+    `inv[inv_base..]`, pivots to `piv[piv_base..piv_base+n)`. Returns
+    `info`: 0, or `j + 1` for the first zero pivot (then `inv` is not
+    written). The same factor and solve words as before `lu_factor` /
+    `lu_solve_columns` were split out (the identity's columns)."""
+    var info = lu_factor(a, a_base, n, piv, piv_base)
+    if info != Int32(0):
+        return info
+    for col in range(n):
+        for i in range(n):
+            inv.unsafe_store(inv_base + i + col * n, Float32(1.0) if i == col else Float32(0.0))
+    lu_solve_columns(a, a_base, inv, inv_base, n, piv, piv_base, n)
     return Int32(0)
