@@ -426,7 +426,7 @@ DEBT = {
     'bindings/pca_fit_native_door.mojo': {'native_loaded_module': 1},
     'bindings/pca_metadata_pack.mojo': {'native_loaded_module': 1},
     'bindings/pca_metadata_unpack.mojo': {'native_loaded_module': 1},
-    'bindings/pca_native_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
+    'bindings/pca_native_door.mojo': {'native_loaded_module': 1},
     'bindings/pcs_native_boundary_unpack.mojo': {'cpython': 1},
     'bindings/pde_door.mojo': {'native_loaded_module': 2},
     'bindings/perf2_shared_fitted_field_pack.mojo': {'cpython': 1, 'native_loaded_module': 1},
