@@ -105,6 +105,7 @@ from bindings.py_balanced import py_call, py_get, py_item, py_setattr, py_setite
 from core.device_route import DeviceRoute, DEVICE_CPU
 from bindings.admitted_input_unpack import admitted_unfilled
 from bindings.native_unit_threads_unpack import native_unit_jobs
+from bindings.native_unit_os_threads_run import native_unit_cores
 from core.ensemble_member import (
     meta_plan_mint_with, meta_state_plans, meta_state_notices, meta_state_search_failures,
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_NESTED,
@@ -936,12 +937,18 @@ def _split_cv(cv: PythonObject, context: PythonObject, b: PythonObject, mut spli
 
 
 def _cap_of(fields: PythonObject, b: PythonObject) raises -> Int:
-    """The worker bound of the nested sets: an exact positive `n_jobs`, else none (0)."""
+    """The worker bound of the nested sets, joblib's meaning as the public doors read it
+    (`native_unit_jobs`): an exact positive `n_jobs` k is the bound; a negative one -k every core but
+    k - 1 (at least one); None, -1 and anything else none (0: every core). Audit A7, wave 5: the public
+    Voting / OneVsRest / CalibratedClassifierCV fits run in this member now, and their doors bound a
+    negative n_jobs (before, it read only a positive one). Once per admission."""
     var jobs = py_get(fields, "n_jobs")
     if jobs is not None:
         var word = _int_word(jobs, b)
         if word > 0:
             return word
+        if word < -1:
+            return max(native_unit_cores() + 1 + word, 1)
     return 0
 
 

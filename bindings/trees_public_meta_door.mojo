@@ -1367,7 +1367,7 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     # member with a native fit, predict or not); what it refuses raises the clone set's words
     # (`_meta_refuse`). The door's clone-set route is deleted.
     if not adm.owner.published:
-        _meta_refuse(active.ests, len(classes_of) if classifier else 0, owner, context)
+        _meta_refuse(active.ests, len(classes_of) if classifier else 0, owner, context, PythonObject(None))
     _meta_member_fit(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
                      weights, classes_of, active, context)
     if classifier:
@@ -1378,13 +1378,18 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
 
 struct _MetaAdmitted(Movable):
     """THE META ADMISSION of a public fit (wave 4i): `owner` (published: the META member serves this
-    configuration) and `context`, the META family context its PACK reads (`plan["context"]`)."""
+    configuration) and `context`, the META family context its PACK reads (`plan["context"]`).
+    `failure` (audit A7, wave 5): the words of an admission that RAISED (empty otherwise), so a caller
+    whose old door raised them itself (CalibratedClassifierCV's cv list, which its old fit read with `_splits`)
+    raises them instead of the clone set's words. Failure path only."""
     var owner: MemberOwner
     var context: PythonObject
+    var failure: String
 
     def __init__(out self, var owner: MemberOwner, context: PythonObject):
         self.owner = owner^
         self.context = context
+        self.failure = String("")
 
 
 def _meta_fit_admit(model: PythonObject, fields: PythonObject, classes: PythonObject,
@@ -1408,21 +1413,28 @@ def _meta_fit_admit(model: PythonObject, fields: PythonObject, classes: PythonOb
     var owner = MemberOwner()
     try:
         owner = member_admit_labeled(model, fields, plan, meta_context, b, classes)
-    except:
-        return _MetaAdmitted(MemberOwner(), meta_context)
+    except error:
+        var refused = _MetaAdmitted(MemberOwner(), meta_context)
+        refused.failure = String(error)  # failure path only: the words the caller may raise
+        return refused^
     if not owner.published:
         meta_member_refused_keep(model, context)
     return _MetaAdmitted(owner^, meta_context)
 
 
-def _meta_refuse(ests: PythonObject, classes: Int, owner: String, context: PythonObject) raises:
+def _meta_refuse(ests: PythonObject, classes: Int, owner: String, context: PythonObject,
+                 labels: PythonObject) raises:
     """THE META REFUSAL (wave 4i; failure path only): the META admission answered False, so the nested
     estimators hold one the door's clone set refused; raise ITS words, the first in member order
     (bindings/member_set_door.mojo `member_set_refusal`: a foreign class, a family's own refusal, no
     native fit, not a classifier), as the deleted clone-set route raised them before any fit. `classes`:
-    the class count each clone was fitted on (0: a regressor)."""
+    the class count each clone was fitted on (0: a regressor). `labels` (audit A7, wave 5): the set's
+    labels as the deleted route set them (None: the codes, as Voting's and OneVsRest's sets; a
+    CalibratedClassifierCV's set read its base's class_weight over `classes_`, or an empty list for an
+    unlabeled-marker base)."""
     var b = trees_builtins()
     var set = MemberSet(0, 0, 0, MEMBER_I32 if classes > 0 else MEMBER_F32, MEMBER_I32)
+    set.labels = labels
     for i in range(len(ests)):  # driver-loop: over the nested estimators (failure path only)
         var words = member_set_refusal(set, ests[i], 0, classes, context, b)
         if not words.startswith("RuntimeError: member_set_admit refused"):
@@ -1433,7 +1445,7 @@ def _meta_refuse(ests: PythonObject, classes: Int, owner: String, context: Pytho
 
 def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool, mx: _MetaX,
                     codes: PythonObject, y: PythonObject, weights: PythonObject, classes: PythonObject,
-                    active: Active, context: PythonObject) raises:
+                    active: Active, context: PythonObject, fold_codes: Bool = False) raises:
     """THE META ROUTE of a vote / stack / unit fit (lane typed-core-L7, wave 4h; wave 4i: the admission
     is the caller's `_meta_fit_admit`, made before X was admitted, published):
     UNPACK (X as `mx`: a fold's whole base with its rows as the row index,
@@ -1473,6 +1485,13 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
             call.row_index = MemberMatrix(trees_address(mx.draw), mx.n, 1, MEMBER_I32)
         if classifier:
             call.classes = len(classes)
+        # THE FOLD'S OWN CODES (audit A7, wave 5; `fold_codes`: CalibratedClassifierCV only): with a fold read
+        # in place the META calibrated FIT reads the fold's n codes in index order (its folds, cv checks and
+        # scores' targets), which `codes` already are, so it gathers nothing (core/ensemble_member.mojo
+        # `_cal_fold_codes`); the old door handed its RUN the same codes. Never for a kind that gathers its
+        # rows by the index (y_given would be read as base rows there).
+        if fold_codes and classifier and mx.draw is not None:
+            call.y_given = MemberMatrix(trees_address(codes), mx.n, 1, MEMBER_I32)
         # THE GIVEN y (lane mf-tail5): y as given, every row (at the base rows of a fold).
         if not classifier and y is not None and py_type(y) is context["array_class"]:
             var view = member_given_y(y, Int(py=y.shape[0]), 1 if Int(py=y.ndim) == 1 else Int(py=y.shape[1]),
@@ -1548,6 +1567,7 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
     _ = yt
     _ = wt
     _ = y
+    _ = codes  # THE FOLD'S OWN CODES (Calibrated) were read through `call.y_given` by the FIT
     _ = len(given_store)
     _ = adm.owner.published  # the owner's pins keep the images loaded through the calls above
 
@@ -3671,7 +3691,7 @@ def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: Pyt
     # old = k indicator Arrays and k clone admissions in one set; new = one META admission (its base once),
     # the indicators inside the META FIT; no added call, copy or scan.
     if not adm.owner.published:
-        _meta_refuse(Python.list(est), 2, _owner(model), context)
+        _meta_refuse(Python.list(est), 2, _owner(model), context, PythonObject(None))
     _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
                      labels.classes, Active(Python.list(PythonObject(None)), Python.list(est)), context)
     return model
@@ -4184,8 +4204,9 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
     Per site: loop = one public fit; old = the door's splitter run, (folds + 1) clone admissions into one set,
     one pin reference per fold, the RUN, the pack of each clone; new = one META admission (the base once),
     the same RUN inside the META FIT (its own folds: no splitter run here), one X pin reference (one cache
-    takes it at most once), the same packs and adoptions. Added: with a fold in place, one gather of the
-    fold's n codes inside the FIT (the door held them; the ABI's y is the base's); nothing else."""
+    takes it at most once), the same packs and adoptions. With a fold in place the FIT reads the fold's n
+    codes the door holds (`call.y_given`, audit A7 wave 5: the wave-4j gather of them is gone); nothing
+    added."""
     _calibrated_validate(model, context)
     # THE FOLD IN PLACE (lane vdf-meta4): a DeviceRows fold (the class opts in with `_mojolearn_device_rows`)
     # is read out of its host base (`_meta_x_fit`).
@@ -4212,6 +4233,8 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
     if n_y != mx.n:
         raise Error("Found input variables with inconsistent numbers of samples: [" + String(mx.n) + ", "
                     + String(n_y) + "]")
+    # The old door's empty pair list, set before any fit (audit A7, wave 5: a failed fit leaves it, as before).
+    _set(model, "calibrated_classifiers_", Python.list())
     var ensemble = _truthy(_attr(model, nk[].k_ensemble, PythonObject(True)))
     # THE UNLABELED MARKER with two classes and ensemble=False (lane mf-ens6): scikit-learn's own fit fails,
     # in its words, before any fit (the admission would answer unpublished on them).
@@ -4219,7 +4242,16 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
         raise Error(META_CAL_BINARY_MARKER_WORDS)
     var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
     if not adm.owner.published:
-        _meta_refuse(Python.list(base), k, _owner(model), context)
+        # Failure path only (audit A7, wave 5). An admission that RAISED raises its words: a cv index list the
+        # admission reads (`_user_folds`: "each cv split must be a (train, test) pair", "cv produced no
+        # splits"), as the old door's `_splits` raised them. Otherwise the base's refusal over the old set's
+        # labels: `classes_` (its class_weight read over them), an empty list for an unlabeled-marker base.
+        if adm.failure.byte_length() > 0:
+            raise Error(adm.failure)
+        var set_labels = labels.classes
+        if _cal_marker(base, labels.classes, context, trees_builtins()) >= 0:
+            set_labels = Python.list()
+        _meta_refuse(Python.list(base), k, _owner(model), context, set_labels)
     var mctx = PythonObject(None)
     var scope = PythonObject(None)
     if _cal_rows_resident(base, mx.x, mx.base_rows, mx.d, context):
@@ -4230,7 +4262,8 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
             scope = _cal_scope_open(mctx)
     try:
         _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
-                         labels.classes, Active(Python.list(PythonObject(None)), Python.list(base)), context)
+                         labels.classes, Active(Python.list(PythonObject(None)), Python.list(base)), context,
+                         True)
     finally:
         if scope is not None:
             _cal_scope_close(scope, mctx)
