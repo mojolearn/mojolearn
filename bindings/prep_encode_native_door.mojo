@@ -31,6 +31,7 @@ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 # Lane pyout-w4g-L6: the shared checks, `_missing_mark`, `_qselect`, `enc_caps` and IDN_STATS_BLOCKED moved unchanged
 # to a leaf (the Prep member admission leaf and the public adapters this door calls import them without a cycle).
 from bindings.prep_encode_words_unpack import (
+    _seed64, KbinsSample, kbins_sample_words, _kbins_strategy, _kbins_finite,
     IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
 )
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
@@ -279,16 +280,6 @@ def _bad_rows(ran: PythonObject, staged: Tuple[Int, Int], limit: Int) raises -> 
     return rows^
 
 
-def _seed64(value: PythonObject) raises -> Tuple[Int, Int]:
-    # (0 if None else int(value)) & 0xFFFFFFFFFFFFFFFF as its (low, high) words.
-    var b = builtin_types()
-    var seed = PythonObject(0) if value is None else py_call_typed(b[].t_int, value)
-    var mask = PythonObject(0xFFFFFFFF)
-    var lo = Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask))
-    var hi = Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed, PythonObject(32)), mask))
-    return (lo, hi)
-
-
 def _seed_words(lo: Int, hi: Int) -> List[Int]:
     # `_seed_words` / `put_ints`: the words as signed int32.
     return enc_seed_words(lo, hi)
@@ -349,76 +340,6 @@ def _to_floats(values: List[Int]) -> List[Float64]:
 
 # ---------------------------------------------------------------- KBinsDiscretizer
 @fieldwise_init
-struct KbinsSample(ImplicitlyCopyable, Movable):
-    """KBinsDiscretizer's subsample settings as words: `rows` (-1: None),
-    the uint64 seed's low / high 32-bit words, and `rng`: random_state is a
-    numpy RandomState (its draws are its own Python methods: refused at the
-    draw, in the words the door's int() gave)."""
-    var rows: Int
-    var lo: Int
-    var hi: Int
-    var rng: Bool
-
-
-def kbins_sample_words(fields: PythonObject, context: PythonObject) raises -> KbinsSample:
-    """UNPACK of `subsample` and `random_state` (lane mf-ens6), one body for
-    the door's `_kbins_fit` and the member's admission. scikit-learn refuses a
-    subsample that is not an integer >= 1 and a random_state that is not None,
-    an integer or a RandomState (sklearn/preprocessing/_discretization.py
-    KBinsDiscretizer._parameter_constraints: "subsample":
-    [Interval(Integral, 1, None, closed="left"), None], "random_state":
-    ["random_state"]): refused here in its InvalidParameterError words."""
-    var b = builtin_types()
-    var subsample = fields["subsample"]
-    if subsample is None:
-        return KbinsSample(-1, 0, 0, False)
-    if not _int_like(subsample, context) or Int(py=py_call_typed(b[].t_int, subsample)) < 1:
-        raise Error("ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range "
-                    + "[1, inf) or None. Got " + _repr(subsample) + " instead.")
-    var rows = Int(py=py_call_typed(b[].t_int, subsample))
-    var state = fields["random_state"]
-    if state is not None and not _int_like(state, context):
-        if String(py=py_type(state).__name__) == "RandomState":
-            return KbinsSample(rows, 0, 0, True)
-        raise Error("ValueError: The 'random_state' parameter of KBinsDiscretizer must be an int in the range "
-                    + "[0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got "
-                    + _repr(state) + " instead.")
-    var seed = _seed64(state)
-    return KbinsSample(rows, seed[0], seed[1], False)
-
-
-def _kbins_strategy(fields: PythonObject) raises -> Int:
-    var strategy = fields["strategy"]
-    var name = String(strategy) if _is_str(strategy) else String("")
-    if name == "uniform":
-        return 0
-    if name == "kmeans":
-        return 3
-    if name == "quantile":
-        var method = fields["quantile_method"]
-        var text = String(method) if _is_str(method) else String("")
-        if text == "averaged_inverted_cdf":
-            return 1
-        if text == "linear":
-            return 2
-        if text == "inverted_cdf":
-            return 4
-        if text == "closest_observation":
-            return 5
-        if text == "interpolated_inverted_cdf":
-            return 6
-        if text == "hazen":
-            return 7
-        if text == "weibull":
-            return 8
-        if text == "median_unbiased":
-            return 9
-        if text == "normal_unbiased":
-            return 10
-        raise Error("mojolearn: invalid quantile_method " + _repr(method))
-    raise Error("mojolearn: invalid strategy " + _repr(strategy))
-
-
 def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject, entries: PythonObject,
                    caps: XprepCaps, context: PythonObject) raises -> Tuple[PythonObject, Int]:
     """`_check_weights`: sample_weight as float32 words (nonnegative, length
@@ -446,20 +367,6 @@ def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject
         raise Error("mojolearn: " + who + " sample_weight is all zero")
     _ = ran^
     return (w, m)
-
-
-def _kbins_finite(values: PythonObject) raises:
-    """scikit-learn's check_array for KBinsDiscretizer: X with a NaN or an
-    infinity is refused before any program runs. `values` is xprep_values'
-    tuple; a host value (kind 0) is the C-order float32 (rows, columns)
-    buffer the program uploads, scanned once here (the input admission scan
-    the family doors share). A DeviceRows selection (kind 1) stays on the
-    device; its base was admitted by the model-selection door."""
-    if Int(py=values[0]) != 0:
-        return
-    var count = Int(py=values[3]) * Int(py=values[4])
-    if not host_all_finite_f32(F32P(unsafe_from_address=Int(py=classical_address(values[1]))), count):
-        raise Error("Input X contains NaN or infinity (KBinsDiscretizer).")
 
 
 def _kbins_fit(model: PythonObject, values: PythonObject, weight_source: PythonObject, context: PythonObject) raises:

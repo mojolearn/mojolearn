@@ -45,6 +45,7 @@ from bindings.scaler_door_unpack import scaler_door_calls
 # Lane pyout-w4d-L6: the route admission and the Binarizer / Normalizer admission and import moved unchanged to the
 # leaf providers/python/member_prep_route_unpack.mojo (the stateless door's adapters import it without a cycle).
 from providers.python.member_prep_route_unpack import (
+    prep_kbins_admit as _kbins_admit, prep_kbins_state as _kbins_state,
     prep_route_admit as _route_admit, prep_stateless_admit as _stateless_admit, prep_stateless_state as _stateless_state,
     prep_poly_admit as _poly_admit, prep_poly_state as _poly_state,
     prep_quantile_admit as _quantile_admit, prep_power_admit as _power_admit, prep_int_field as _int_field,
@@ -62,8 +63,7 @@ from bindings.prep_encode_words_unpack import (
     _float as enc_float, _is_str as enc_is_str, _real_like as enc_real_like, IDN_STATS_BLOCKED,
 )
 from bindings.prep_encode_native_door import (
-    _int_list as enc_int_list, _kbins_strategy as enc_kbins_strategy,
-    kbins_sample_words as enc_kbins_sample, _spline_checks as enc_spline_checks, _extrapolation as enc_extrapolation, _spline_fused as enc_spline_fused,
+    _int_list as enc_int_list, _spline_checks as enc_spline_checks, _extrapolation as enc_extrapolation, _spline_fused as enc_spline_fused,
     _knot_rows as enc_knot_rows, _f32 as enc_f32,
     _check_infrequent_params as enc_check_infrequent, _fast_unique as enc_fast_unique, _cls2_cat as enc_cls2_cat,
     _c08_route as enc_c08_route, _category_record as enc_category_record, _index_list as enc_index_list,
@@ -194,44 +194,6 @@ def prep_maxabs_words() raises -> List[Float64]:
 
 # Lane pyout-w4f-L6: `_poly_admit` moved unchanged to the leaf providers/python/member_prep_route_unpack.mojo
 # (`prep_poly_admit`; the PolynomialFeatures adapter the stateless door calls imports it without a module cycle).
-
-
-def _kbins_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
-    # The encode door's `_kbins_fit` UNPACK, in its order, read once here
-    # (the door per fit). subsample and random_state through the door's own
-    # `kbins_sample_words` (scikit-learn's refusals; a RandomState is
-    # refused at the draw, which depends on the rows: word [10]).
-    var b = builtin_types()
-    var encode = fields["encode"]
-    var encode_text = String(encode) if enc_is_str(encode) else String("")
-    if encode_text != "onehot" and encode_text != "onehot-dense" and encode_text != "ordinal":
-        raise Error("mojolearn: invalid encode " + stateless_repr(encode))
-    var strategy = enc_kbins_strategy(fields)
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = scaler_entries(model, mode, context)
-    var words = List[Float64](length=PREP_KBINS_HEADER, fill=0.0)
-    words[0] = Float64(PREP_KIND_KBINS)
-    words[1] = Float64(PREP_KBINS_ORDINAL if encode_text == "ordinal" else (
-        PREP_KBINS_ONEHOT_DENSE if encode_text == "onehot-dense" else PREP_KBINS_ONEHOT))
-    words[2] = Float64(strategy)
-    var sample = enc_kbins_sample(fields, context)
-    words[3] = Float64(sample.rows)
-    words[4] = Float64(sample.lo)
-    words[5] = Float64(sample.hi)
-    words[10] = 1.0 if sample.rng else 0.0
-    words[6] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
-    words[7] = 1.0 if xprep_r3("work") else 0.0
-    var n_bins = fields["n_bins"]
-    if stateless_int_like(n_bins, context):
-        words[9] = Float64(Int(py=py_call_typed(b[].t_int, n_bins)))
-    else:
-        var items = py_call_typed(b[].t_list, n_bins)
-        words[8] = Float64(len(items))
-        for i in range(len(items)):  # driver-loop: over the per-column n_bins argument
-            words.append(Float64(Int(py=py_call_typed(b[].t_int, items[i]))))
-    _route_admit(model, entries, context, owner, enc_caps(model, entries), False)
-    owner.plan.params = words^
-    return True
 
 
 def _spline_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
@@ -657,26 +619,6 @@ def _spline_state(fields: PythonObject, context: PythonObject, plan: MemberPlan)
     var call = member_new(plan)
     try:
         _import_vector(plan, call, fields["_knots"], PREP_BLOCK_CENTER, d * (nk + 2 * k), context)
-        call.block = MEMBER_BLOCK_SCALARS
-        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
-        call.flags = MEMBER_IMPORT_DONE
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-    except error:
-        member_free(plan, call)
-        raise error
-    _ = len(scalars)
-    return call.state
-
-
-def _kbins_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    # The attributes the encode door's `_kbins_transform` reads.
-    var d = _int_field(fields, "n_features_in_")
-    var stride = _int_field(fields, "_stride")
-    var scalars: List[Float64] = [Float64(d), Float64(stride)]
-    var call = member_new(plan)
-    try:
-        _import_vector(plan, call, fields["_edges"], PREP_BLOCK_CENTER, d * stride, context)
-        _import_vector(plan, call, fields["_ne"], PREP_BLOCK_SCALE, d, context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE

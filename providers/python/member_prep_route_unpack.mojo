@@ -29,6 +29,9 @@ from bindings.prep_encode_words_unpack import (
     _qselect as enc_qselect, _float as enc_float, _truth as enc_truth,
 )
 from bindings.py_balanced import py_call
+from bindings.py_typed_call import py_call_typed
+from bindings.prep_stateless_words_unpack import _int_like as stateless_int_like
+from bindings.prep_encode_words_unpack import _kbins_strategy as enc_kbins_strategy, kbins_sample_words as enc_kbins_sample
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_arrays_door import classical_address
 from core.prep_member import (
@@ -37,6 +40,7 @@ from core.prep_member import (
     PREP_KIND_QUANTILE, PREP_QUANTILE_PARAM_COUNT, PREP_KIND_POWER, PREP_POWER_PARAM_COUNT,
     PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_ANCHOR_KIND,
     PREP_KIND_IMPUTER, PREP_IMPUTER_PARAM_COUNT,
+    PREP_KIND_KBINS, PREP_KBINS_HEADER, PREP_KBINS_ONEHOT, PREP_KBINS_ONEHOT_DENSE, PREP_KBINS_ORDINAL,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
 )
 from core.member_abi import (
@@ -464,6 +468,67 @@ def prep_imputer_state(fields: PythonObject, context: PythonObject, plan: Member
                            PREP_IMPORT_READ if serving else PREP_IMPORT_EXACT)
         prep_import_indices(plan, call, fields["_keep"], PREP_BLOCK_EXTRA, d)
         prep_import_indices(plan, call, fields["_indicator"], PREP_BLOCK_ANCHOR, d)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# Lane pyout-w4h-L6: the boundary's KBinsDiscretizer admission (`_kbins_admit`) and fitted-state import
+# (`_kbins_state`), moved unchanged so the public adapter imports them without a module cycle (the boundary imports
+# them back).
+def prep_kbins_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    # The encode door's `_kbins_fit` UNPACK, in its order, read once here
+    # (the door per fit). subsample and random_state through the door's own
+    # `kbins_sample_words` (scikit-learn's refusals; a RandomState is
+    # refused at the draw, which depends on the rows: word [10]).
+    var b = builtin_types()
+    var encode = fields["encode"]
+    var encode_text = String(encode) if enc_is_str(encode) else String("")
+    if encode_text != "onehot" and encode_text != "onehot-dense" and encode_text != "ordinal":
+        raise Error("mojolearn: invalid encode " + stateless_repr(encode))
+    var strategy = enc_kbins_strategy(fields)
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = scaler_entries(model, mode, context)
+    var words = List[Float64](length=PREP_KBINS_HEADER, fill=0.0)
+    words[0] = Float64(PREP_KIND_KBINS)
+    words[1] = Float64(PREP_KBINS_ORDINAL if encode_text == "ordinal" else (
+        PREP_KBINS_ONEHOT_DENSE if encode_text == "onehot-dense" else PREP_KBINS_ONEHOT))
+    words[2] = Float64(strategy)
+    var sample = enc_kbins_sample(fields, context)
+    words[3] = Float64(sample.rows)
+    words[4] = Float64(sample.lo)
+    words[5] = Float64(sample.hi)
+    words[10] = 1.0 if sample.rng else 0.0
+    words[6] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
+    words[7] = 1.0 if xprep_r3("work") else 0.0
+    var n_bins = fields["n_bins"]
+    if stateless_int_like(n_bins, context):
+        words[9] = Float64(Int(py=py_call_typed(b[].t_int, n_bins)))
+    else:
+        var items = py_call_typed(b[].t_list, n_bins)
+        words[8] = Float64(len(items))
+        for i in range(len(items)):  # driver-loop: over the per-column n_bins argument
+            words.append(Float64(Int(py=py_call_typed(b[].t_int, items[i]))))
+    prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
+    owner.plan.params = words^
+    return True
+
+
+def prep_kbins_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    # The attributes the encode door's `_kbins_transform` reads.
+    var d = prep_int_field(fields, "n_features_in_")
+    var stride = prep_int_field(fields, "_stride")
+    var scalars: List[Float64] = [Float64(d), Float64(stride)]
+    var call = member_new(plan)
+    try:
+        prep_import_vector(plan, call, fields["_edges"], PREP_BLOCK_CENTER, d * stride, context)
+        prep_import_vector(plan, call, fields["_ne"], PREP_BLOCK_SCALE, d, context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
