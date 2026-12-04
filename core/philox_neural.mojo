@@ -239,10 +239,6 @@ def neural_rng_admit(
         raise Error("mojolearn neural rng: n must be at least 1, got " + String(n))
     if offset < 0:
         raise Error("mojolearn neural rng: offset must be >= 0, got " + String(offset))
-    # lane oracle-G2b (2026-12-04): the kernel carries n and the element index offset + i as Int32 words; an
-    # offset past them wrapped to a negative index and drew other elements of the stream without a word.
-    if offset + n > 2147483647:
-        raise Error("mojolearn neural rng: offset + n must be at most 2^31 - 1, got " + String(offset + n))
     if kind < NRNG_UNIFORM or kind > NRNG_DROPOUT_BACKWARD:
         raise Error("mojolearn neural rng: unknown kind " + String(kind))
     if seed_lo < 0 or seed_lo > 0xFFFFFFFF or seed_hi < 0 or seed_hi > 0xFFFFFFFF:

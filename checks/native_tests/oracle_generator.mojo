@@ -4,7 +4,8 @@
 
 checks/oracle_fixtures/generator/Generator.oracle (written once, offline, by tools/oracle/gen_generator.py: Random123
 Philox4x32-10 under the documented layout, Box-Muller in float64, torch's initializer formulas). A draw case calls
-what the door's RUN calls on the host image (`neural_rng_host_into`, the host binding's primitive operation 6 over
+what the door's RUN (`generator_draw_run`: `generator_index_check`, then the entry) calls on the host image
+(`neural_rng_host_into`, the host binding's primitive operation 6 over
 `neural_rng_host`); a scale case the RUN's float64 initializer functions (core/generator_draw_run.mojo); a stream
 case `generator_stream_next`. The cases are independent units across the host cores (`check_cases`).
 
@@ -18,6 +19,7 @@ from checks.native_tests.oracle_fixture import (
 from training.mojolearn_training_host_impl import neural_rng_host_into
 from core.generator_draw_run import (
     generator_kaiming_uniform_bound, generator_xavier_scale, generator_kaiming_normal_std, generator_stream_next,
+    generator_index_check,
 )
 
 comptime GENERATOR_ORACLE_FILES = 1
@@ -29,6 +31,7 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
         var n = c.word("N", 1)
         var x = c.ins[0].words.copy()
         var dst = List[Float32](length=n, fill=Float32(0))
+        generator_index_check(c.word("OFFSET", 0), n)  # generator_draw_run's refusal, then its entry call
         _ = neural_rng_host_into(Int(dst.unsafe_ptr()), Int(x.unsafe_ptr()), n, c.word("OFFSET", 0),
                                  c.word("SEED_LO", 0), c.word("SEED_HI", 0), c.word("STREAM", 0), c.word("KIND", 0),
                                  Float32(c.real("A", 0.0)), Float32(c.real("B", 1.0)))
