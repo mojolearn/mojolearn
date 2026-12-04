@@ -286,147 +286,10 @@ def mani_iso_plan(fields: PythonObject, context: PythonObject) raises -> IsoPlan
     return plan^
 
 
-def _iso_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`Isomap.fit(X)`; returns embedding_."""
-    classical_connect_numpy(context)
-    var fields = settings.values
-    var mode = settings.mode
-    var nk = mani_keys()
-    # The plan words are read before X is admitted (lane ma-pub-transform
-    # round 9: one plan function for the door and the member admit); they
-    # were read after it, so a bad n_neighbors / n_components beside a bad X
-    # now names the parameter first.
-    var plan = mani_iso_plan(fields, context)
-    var run = MRun()
-    try:
-        var k = _mani_kit(run, mode, args[0], context)
-        var m = _mani_x(run, k, x)
-        var nn_out = PythonObject(None) if plan.use_radius else PythonObject(plan.nn)
-        var fit = IsoFit()
-        with GILReleased(Python()):
-            fit = iso_fit_run(run, k, m, plan)
-        _ = x  # the admitted X stays alive through the RUNs above
-        # PACK
-        if fit.components > 1:
-            metric_warn("The number of connected components of the neighbors graph is "
-                        + String(fit.components) + " > 1. Completing the graph to fit Isomap might be slow.",
-                        native_loaded_module("builtins").UserWarning, context)
-        var dist = mk_out2(run, fit.d, context)
-        var embedding = mk_out2(run, fit.em, context)
-        # Fitted state is read-only from here (rows N291, N301): reads never
-        # move it, each side's copy is made once (bindings/mani_kit_run.mojo).
-        var dist_m = mk_owner(run, fit.d)
-        var k_col = mk_owner(run, fit.col)
-        var k_all = mk_owner(run, fit.allm)
-        var values = mk_owner(run, fit.w)
-        var vectors = mk_owner(run, fit.v)
-        var em = mk_owner(run, fit.em)
-        var fit_x = mk_owner(run, m)
-        var kc = mk_owner(run, fit.kc)
-        # transform's eigenvectors / sqrt(eigenvalues) (row N295)
-        var iv = mk_owner(run, fit.iv)
-        py_setitem(settings.fields, nk[].k_numeric_mode_, mode)
-        py_setitem(settings.fields, nk[].k__kind, PythonObject(plan.kind))
-        py_setitem(settings.fields, nk[].k__pw, PythonObject(plan.pw))
-        py_setitem(settings.fields, nk[].k_n_connected_components_, PythonObject(fit.components))
-        py_setitem(settings.fields, nk[].k_dist_matrix_m_, dist_m)
-        py_setitem(settings.fields, nk[].k_dist_matrix_, dist)
-        py_setitem(settings.fields, nk[].k__k_col, k_col)
-        py_setitem(settings.fields, nk[].k__k_all, k_all)
-        py_setitem(settings.fields, nk[].k_eigenvalues_m_, values)
-        py_setitem(settings.fields, nk[].k_eigenvectors_m_, vectors)
-        py_setitem(settings.fields, nk[].k_embedding_m_, em)
-        py_setitem(settings.fields, nk[].k_embedding_, embedding)
-        py_setitem(settings.fields, nk[].k__fit_X, fit_x)
-        py_setitem(settings.fields, nk[].k__knn, nn_out)
-        py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(run.c(m)))
-        py_setitem(settings.fields, nk[].k__Kc, kc)
-        py_setitem(settings.fields, nk[].k__iso_v_m_, iv)
-        return embedding
-    finally:
-        mk_finish(run, context)
-
-
-def _iso_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata, context: PythonObject) raises -> PythonObject:
-    """`Isomap.transform(X)`."""
-    _mani_check(model, settings.values, "embedding_m_")
-    classical_connect_numpy(context)
-    var fields = settings.values
-    var run = MRun()
-    var nk = mani_keys()
-    try:
-        var k = _mani_kit(run, settings.mode, args[0], context)
-        var q = _mani_x(run, k, x)
-        var st = IsoState()
-        var fit_x = mani_field(fields, nk[].k__fit_X, "_fit_X")
-        var d = mani_field(fields, nk[].k_dist_matrix_m_, "dist_matrix_m_")
-        var col = mani_field(fields, nk[].k__k_col, "_k_col")
-        var allm = mani_field(fields, nk[].k__k_all, "_k_all")
-        st.fit_x = mk_fitted(run, fit_x, "_fit_X")
-        st.d = mk_fitted(run, d, "dist_matrix_m_")
-        st.col = mk_fitted(run, col, "_k_col")
-        st.allm = mk_fitted(run, allm, "_k_all")
-        var knn = mani_field(fields, nk[].k__knn, "_knn")
-        st.kind = _mani_int(mani_field(fields, nk[].k__kind, "_kind"), context)
-        st.pw = _mani_float(mani_field(fields, nk[].k__pw, "_pw"), context)
-        if knn is None:
-            var radius = mani_field(fields, nk[].k_radius, "radius")
-            st.radius = _mani_f32(_mani_float(radius, context))
-            st.radius_text = family_str(radius)
-        else:
-            st.knn = _mani_int(knn, context)
-        # eigenvectors / sqrt(eigenvalues), kept by fit; a model fitted before
-        # it was kept makes it from eigenvectors_m_ / eigenvalues_m_
-        var iv = py_get(fields, nk[].k__iso_v_m_)
-        var w = PythonObject(None)
-        var v = PythonObject(None)
-        if iv is None:
-            w = mani_field(fields, nk[].k_eigenvalues_m_, "eigenvalues_m_")
-            v = mani_field(fields, nk[].k_eigenvectors_m_, "eigenvectors_m_")
-            st.w = mk_fitted(run, w, "eigenvalues_m_")
-            st.v = mk_fitted(run, v, "eigenvectors_m_")
-        else:
-            st.iv = mk_fitted(run, iv, "_iso_v_m_")
-        var out = -1
-        with GILReleased(Python()):
-            out = iso_transform_run(run, k, q, st)
-        _ = x  # the admitted X stays alive through the RUNs above
-        # PACK: the result, and the copies the RUN made of the fitted matrices
-        var result = mk_out2(run, out, context)
-        mk_keep(run, st.fit_x, fit_x)
-        mk_keep(run, st.d, d)
-        mk_keep(run, st.col, col)
-        mk_keep(run, st.allm, allm)
-        if iv is None:
-            mk_keep(run, st.w, w)
-            mk_keep(run, st.v, v)
-        else:
-            mk_keep(run, st.iv, iv)
-        return result
-    finally:
-        mk_finish(run, context)
-
-
-def _iso_reconstruction_error(model: PythonObject, settings: ManifoldSettings, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`Isomap.reconstruction_error()`."""
-    _mani_check(model, settings.values, "embedding_m_")
-    var fields = settings.values
-    var run = MRun()
-    var nk = mani_keys()
-    try:
-        var k = _mani_kit(run, settings.mode, args[0], context)
-        var kc_owner = mani_field(fields, nk[].k__Kc, "_Kc")
-        var w_owner = mani_field(fields, nk[].k_eigenvalues_m_, "eigenvalues_m_")
-        var kc = mk_fitted(run, kc_owner, "_Kc")
-        var w = mk_fitted(run, w_owner, "eigenvalues_m_")
-        var error = 0.0
-        with GILReleased(Python()):
-            error = iso_reconstruction_error_run(run, k, kc, w)
-        mk_keep(run, kc, kc_owner)
-        mk_keep(run, w, w_owner)
-        return PythonObject(error)
-    finally:
-        mk_finish(run, context)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 4i): `_iso_fit`, `_iso_transform` and `_iso_reconstruction_error` are
+# gone: Isomap fit / fit_transform / transform / reconstruction_error are the public door's `iso_public_*` over the
+# decomposition member (providers/python/member_xdecomp_boundary_door.mojo, kind 16); recoverable at the parent of
+# the commit that removed them. `mani_iso_plan` stays (the member admit and the public door read it).
 
 
 # ---------------------------------------------------------------- LocallyLinearEmbedding
@@ -533,14 +396,5 @@ def mani_decomp_operation(model: PythonObject, settings: ManifoldSettings, opera
         return model
     if operation == MANI_OPN_FAMILY_MANI_CMDS_FIT_TRANSFORM:
         return _cmds_fit(model, settings, args, x.value(), context)
-    if operation == MANI_OPN_FAMILY_MANI_ISO_FIT:
-        _ = _iso_fit(model, settings, args, x.value(), context)
-        return model
-    if operation == MANI_OPN_FAMILY_MANI_ISO_FIT_TRANSFORM:
-        return _iso_fit(model, settings, args, x.value(), context)
-    if operation == MANI_OPN_FAMILY_MANI_ISO_TRANSFORM:
-        return _iso_transform(model, settings, args, x.value(), context)
-    if operation == MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR:
-        return _iso_reconstruction_error(model, settings, args, context)
     # Unreachable from the entry (an unknown name is refused there by name).
     raise Error("RuntimeError: unknown manifold operation code " + String(operation))

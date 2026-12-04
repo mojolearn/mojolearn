@@ -10,6 +10,7 @@ from bindings.mani_umap_native_door import umap_graph_attribute, umap_transform_
 from providers.python.member_manifold_boundary_door import umap_public_operation
 from bindings.mani_decomp_native_door import mani_decomp_operation, mani_decomp_vendor_used, mani_decomp_numeric_mode_used
 from providers.python.member_xdecomp_boundary_door import lle_public_fit, lle_public_transform, mds_public_fit
+from providers.python.member_xdecomp_boundary_door import iso_public_fit, iso_public_transform, iso_public_reconstruction_error
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_transforms
 from bindings.manifold_lifecycle_native_door import (
     manifold_method, manifold_require_fitted, manifold_input, manifold_ignored_target,
@@ -27,7 +28,8 @@ from bindings.operation_names_mani import (
     MANI_OPN_FAMILY_MANI_TSNE_FIT, MANI_OPN_FAMILY_MANI_TSNE_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_UMAP_FIT,
     MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM, MANI_OPN_FAMILY_MANI_VENDOR_USED, MANI_OPN_FAMILY_MANI_UMAP_GRAPH,
     MANI_OPN_FAMILY_MANI_NUMERIC_MODE_USED, MANI_OPN_FAMILY_MANI_LLE_FIT, MANI_OPN_FAMILY_MANI_LLE_FIT_TRANSFORM,
-    MANI_OPN_FAMILY_MANI_LLE_TRANSFORM,
+    MANI_OPN_FAMILY_MANI_LLE_TRANSFORM, MANI_OPN_FAMILY_MANI_ISO_FIT, MANI_OPN_FAMILY_MANI_ISO_FIT_TRANSFORM,
+    MANI_OPN_FAMILY_MANI_ISO_TRANSFORM,
 )
 from bindings.mani_keys_unpack import mani_keys
 from bindings.py_balanced import py_item
@@ -105,7 +107,8 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
             return mani_decomp_numeric_mode_used(model, settings, context)
     var method = manifold_method(operation)
     if operation == MANI_OPN_FAMILY_MANI_ISO_RECONSTRUCTION_ERROR:
-        return mani_decomp_operation(model, settings, operation, args, Optional[ArrayMetadata](), context)
+        # Isomap (lane typed-core-L5, wave 4i): the member door; the old `_iso_*` are gone
+        return iso_public_reconstruction_error(model, settings, args, context)
     manifold_require_fitted(model, settings, method, context)
     var name = String(py_type(model).__name__)
     var tsne = operation == MANI_OPN_FAMILY_MANI_TSNE_FIT or operation == MANI_OPN_FAMILY_MANI_TSNE_FIT_TRANSFORM
@@ -126,6 +129,14 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
     try:
         if tsne:
             result = tsne_operation(model, settings, operation, args, x, x_pin, context)
+        elif operation == MANI_OPN_FAMILY_MANI_ISO_FIT:
+            # Isomap (wave 4i): the member door; the old `_iso_fit` / `_iso_transform` are gone
+            _ = iso_public_fit(model, settings, args, x, context)
+            result = model
+        elif operation == MANI_OPN_FAMILY_MANI_ISO_FIT_TRANSFORM:
+            result = iso_public_fit(model, settings, args, x, context)
+        elif operation == MANI_OPN_FAMILY_MANI_ISO_TRANSFORM:
+            result = iso_public_transform(model, settings, args, x, context)
         elif operation == MANI_OPN_FAMILY_MANI_LLE_FIT:
             # LocallyLinearEmbedding (lane typed-core-L5, wave 4h): the member door; the old `_lle_fit` /
             # `_lle_transform` are gone (recoverable at 302806a6dd)

@@ -97,6 +97,8 @@ from bindings.member_held_owner_unpack import MemberHeldOwner
 from core.array_metadata import ArrayMetadata
 from bindings.family_common_unpack import family_repr
 from bindings.mani_decomp_native_door import _mani_metric, _mani_truth, _mani_eq, _mani_int, _mani_float, _mani_seed
+from bindings.mani_decomp_native_door import _mani_f32
+from core.xdecomp_member import XDECOMP_ISO_RECON
 from bindings.mani_decomp_run import MDS_INIT_CLASSICAL, MDS_INIT_RANDOM, MDS_INIT_ARRAY, MdsPlan
 from bindings.admitted_family_door import admit_family_meta
 from providers.python.array_metadata_pyapi_door import ArrayPin
@@ -3191,6 +3193,8 @@ def _mani_binding(settings: ManifoldSettings, args: PythonObject, model: PythonO
     context: PythonObject) raises -> PythonObject:
     # The old `_mani_arguments`: the estimator's x_decomp image of the requested mode. The public shell passes no
     # module; an explicit one (the internal slots) is not carried by the member door.
+    if len(args) < 2:
+        raise Error("TypeError: manifold operation requires two binding slots")
     if not (args[0] is None) or not (args[1] is None):
         raise Error("TypeError: " + name + " runs on its estimator's x_decomp image; pass None for both "
             + "binding slots")
@@ -3276,6 +3280,206 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     _ = x
     _ = held.keeper
     return out
+
+
+# ------------------------------------------------------------ Isomap (lane typed-core-L5, wave 4i)
+# The old door (bindings/mani_decomp_native_door.mojo `_iso_fit` / `_iso_transform` / `_iso_reconstruction_error`,
+# recoverable at the parent of the switch commit): one kit RUN per call over the estimator's x_decomp image. Here:
+# UNPACK as the old door (mani_iso_plan before the image, the X the manifold entry admitted), RUN by the member
+# (kind 16: the same iso_fit_run / iso_transform_run / iso_reconstruction_error_run on the same image), PACK in
+# the old order with the same copies (embedding_ the fit's output, dist_matrix_ and the nine `_ManifoldMatrix`
+# owners copied from the state's blocks, as `mk_out2` / `mk_owner`). THE VIEW HOLD keyed on embedding_'s
+# address (under the entry's shared context): transform and reconstruction_error find the held state, else
+# import the fitted owners ONCE. `_knn`, `_kind`, `_pw` and radius are read per call, as the old transform did.
+
+
+def _iso_public_words(prefix: List[Float64], knn: Int, kind: Int, pw: Float64, use_radius: Bool, radius: Float64,
+    text: String, nc: Int) -> List[Float64]:
+    """The Isomap words (core/xdecomp_member.mojo kind 16): the route words [0 .. 3] of `prefix`, [4] n_neighbors
+    (-1 for a radius model), [5] metric kind, [6] p, [8] n_components, a radius model's [9 .. 11] and its text."""
+    var words = List[Float64](length=XDECOMP_ISOMAP_PARAM_COUNT, fill=0.0)
+    for i in range(4):  # small-loop(the four route words)
+        words[i] = prefix[i]
+    words[4] = Float64(-1 if use_radius else knn)
+    words[5] = Float64(kind)
+    words[6] = pw
+    words[8] = Float64(nc)
+    if use_radius:
+        words[9] = 1.0
+        words[10] = radius
+        words[11] = Float64(text.byte_length())
+        member_words_append_text(words, text)
+    return words^
+
+
+def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    # THE VIEW HOLD's import fallback: what `_iso_transform` and `_iso_reconstruction_error` read (_fit_X,
+    # dist_matrix_m_, _k_col, _k_all, _iso_v_m_; _Kc, eigenvalues_m_), once.
+    if py_get(fields, "_iso_v_m_") is None:
+        raise Error("NotImplementedError: member ABI: an Isomap fitted without _iso_v_m_ (a model saved before "
+            + "it was kept) is not served; refit it")
+    var components = py_get(fields, "n_connected_components_")
+    var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_", "_Kc", "eigenvalues_m_"]
+    var blocks: List[Int] = [8, 0, 1, 2, 7, 6, 3]
+    return _mani_state(fields, context, plan, names, blocks, 9, 4,
+                       Float64(decomp_int(components)) if components is not None else 1.0)
+
+
+def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
+    context: PythonObject) raises -> PythonObject:
+    """`Isomap.fit(X)` / fit_transform: returns embedding_ (the caller returns the model for fit)."""
+    classical_connect_numpy(context)
+    var iso = mani_iso_plan(settings.values, context)  # before the image, as the old door
+    var binding = _mani_binding(settings, args, model, "Isomap", context)
+    var pins = PythonObject(None)
+    var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
+        context, pins)
+    var text = String("")
+    if iso.use_radius:
+        text = family_str(py_get(settings.values, "radius"))
+    plan.params = _iso_public_words(plan.params, iso.nn, iso.kind, iso.pw, iso.use_radius, iso.radius, text, iso.nc)
+    plan.params[7] = 1.0 if iso.topk else 0.0
+    var call = member_new(plan)
+    var rows = x.source.rows
+    call.x = MemberMatrix(x.source.addr, rows, x.source.cols)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x
+    var nk = mani_keys()
+    var fields = settings.fields
+    var embedding = PythonObject(None)
+    var dist = PythonObject(None)
+    var scalars_view = MemberMatrix()
+    try:
+        scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        var components = Int(scalars[3])
+        plan.params[8] = scalars[2]   # the fitted width: the transform's output columns
+        if components > 1:
+            metric_warn("The number of connected components of the neighbors graph is " + String(components)
+                        + " > 1. Completing the graph to fit Isomap might be slow.",
+                        native_loaded_module("builtins").UserWarning, context)
+        # the old PACK's two public copies (`mk_out2`), from the state's blocks
+        dist = _mani_public(_export(plan, call, XDECOMP_BLOCK_COMPONENTS), context)
+        embedding = _mani_public(_export(plan, call, XDECOMP_BLOCK_COMPONENTS + 5), context)
+    except e:
+        member_free(plan, call)
+        raise e^
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+    var components = Int(scalars[3])
+    var features = Int(scalars[1])
+    var views: List[Int] = [_rp_field_address(embedding)]
+    _ = member_held_view_keep(model, binding, _mani_hold(context), pins, plan, call.state, views^, List[Float64]())
+    # the old `_iso_fit` PACK, in its order (the nine owners are the old `mk_owner` copies)
+    var state_call = MemberCall(plan.route, call.state)
+    py_setitem(fields, nk[].k_numeric_mode_, settings.mode)
+    py_setitem(fields, nk[].k__kind, PythonObject(iso.kind))
+    py_setitem(fields, nk[].k__pw, PythonObject(iso.pw))
+    py_setitem(fields, nk[].k_n_connected_components_, PythonObject(components))
+    py_setitem(fields, nk[].k_dist_matrix_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS)))
+    py_setitem(fields, nk[].k_dist_matrix_, dist)
+    py_setitem(fields, nk[].k__k_col, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 1)))
+    py_setitem(fields, nk[].k__k_all, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 2)))
+    py_setitem(fields, nk[].k_eigenvalues_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 3)))
+    py_setitem(fields, nk[].k_eigenvectors_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 4)))
+    py_setitem(fields, nk[].k_embedding_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 5)))
+    py_setitem(fields, nk[].k_embedding_, embedding)
+    py_setitem(fields, nk[].k__fit_X, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 8)))
+    py_setitem(fields, nk[].k__knn, PythonObject(None) if iso.use_radius else PythonObject(iso.nn))
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+    py_setitem(fields, nk[].k__Kc, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 6)))
+    py_setitem(fields, nk[].k__iso_v_m_, _mani_owner(_export(plan, state_call, XDECOMP_BLOCK_COMPONENTS + 7)))
+    return embedding
+
+
+def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
+    context: PythonObject) raises -> MemberHeldView:
+    """The held Isomap state of this estimator (keyed on embedding_), else the fitted owners imported ONCE and
+    kept under embedding_'s current address (nothing re-published)."""
+    var fields = settings.values
+    var nk = mani_keys()
+    var binding = _mani_binding(settings, args, model, "Isomap", context)
+    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_embedding_))]
+    var hold = _mani_hold(context)
+    var held = member_held_view(model, binding, hold, views, List[Float64]())
+    if held.published:
+        return held^
+    var pins = PythonObject(None)
+    var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
+        context, pins)
+    var iv = py_get(fields, "_iso_v_m_")
+    var width = 0
+    if iv is not None:
+        width = iv.downcast_value_ptr[ManifoldMatrix]()[].cols
+    plan.params = _iso_public_words(plan.params, 0, 0, 0.0, False, 0.0, String(""), width)
+    var state = _iso_public_state(fields, context, plan)
+    held.keeper = member_held_view_keep(model, binding, hold, pins, plan, state, views^, List[Float64]())
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def iso_public_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
+    context: PythonObject) raises -> PythonObject:
+    """`Isomap.transform(X)` by the held state, `_knn`, `_kind`, `_pw` and radius read now (`call.params`)."""
+    var fields = settings.values
+    var nk = mani_keys()
+    _mani_check(model, fields, "embedding_m_")
+    classical_connect_numpy(context)
+    var held = _iso_public_held(model, settings, args, context)
+    # the old transform's per-call reads, in its order
+    var knn = mani_field(fields, nk[].k__knn, "_knn")
+    var kind = _mani_int(mani_field(fields, nk[].k__kind, "_kind"), context)
+    var pw = _mani_float(mani_field(fields, nk[].k__pw, "_pw"), context)
+    var use_radius = knn is None
+    var radius = 0.0
+    var text = String("")
+    var nn = 0
+    if use_radius:
+        var value = mani_field(fields, nk[].k_radius, "radius")
+        radius = _mani_f32(_mani_float(value, context))
+        text = family_str(value)
+    else:
+        nn = _mani_int(knn, context)
+    var width = Int(held.plan.params[8])
+    var words = _iso_public_words(held.plan.params, nn, kind, pw, use_radius, radius, text, width)
+    var rows = x.source.rows
+    var out = family_array(Python.tuple(rows, width), "<f4", context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.source.addr, rows, x.source.cols)
+    call.dst = MemberMatrix(Int(py=classical_address(out)), rows, width)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = len(words)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = len(words)
+    _ = x
+    _ = held.keeper
+    return out
+
+
+def iso_public_reconstruction_error(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`Isomap.reconstruction_error()` by the held state (XDECOMP_ISO_RECON)."""
+    _mani_check(model, settings.values, "embedding_m_")
+    var held = _iso_public_held(model, settings, args, context)
+    var error = InlineArray[Float64, 1](fill=0.0)
+    var call = MemberCall(held.plan.route, held.state)
+    call.flags = XDECOMP_ISO_RECON
+    call.dst = MemberMatrix(Int(error.unsafe_ptr()), 1, 1, MEMBER_F64)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    var value = error[0]
+    _ = held.keeper
+    return PythonObject(value)
 
 
 # ------------------------------------------------------------ MDS (lane typed-core-L5, wave 4h)
