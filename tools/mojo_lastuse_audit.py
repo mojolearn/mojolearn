@@ -92,6 +92,19 @@ a pinned host buffer of the function: it calls the kit (`upload`, `upload_into`,
 holds the host memory and drains before it returns. A check whose subject is the queue itself uses the kit's
 `..._undrained_keep` forms or gets an allow line with its reason.
 
+FREED USE (2026-12-04, lane scanners). Two shapes of the native-triage round 1 (geostat, seqmc, survx, causal, chem
+checks: RUN read freed words, "unknown ... request 0") passed the rules above:
+  * `run_host(w.address(), w.count())` with `var w = q.write()` or `var b = read_one(...)`: `address` is a carrier
+    on 41 structs but plain on 6, so the by-name method rule dropped it. A receiver whose struct is known (a typed
+    parameter, `var x: T`, `var x = T(...)`, `var x = f(...)` or `var x = y.m(...)` through the return type, by
+    struct across files) is decided by that struct's own method; an unknown receiver keeps the by-name rule;
+  * `var q = Req(..., Int(x.unsafe_ptr()), ...)` then `_ = x^`, then `run_host(q.write()...)`: the constructor
+    STORES the address (a `@fieldwise_init` struct, or an `__init__` that assigns that parameter to a `self.` field),
+    so q holds it like an assigned pointer: q and the names built from it (`var w = q.write()`, `var r = q^`) must
+    not be used after x's last named use. Reads or writes of q's fields (`gamma = request.gamma`) are not uses of
+    the address; a constructor that reads the address on the spot (GPCAccuracyProgram copies both code arrays into
+    its arena) holds nothing.
+
 Fix: name the local again after the pointer's last use (`_ = x^`; free). A true false alarm (a stack array whose
 slot outlives the name, a value the caller owns) gets one line in tools/mojo_lastuse_allow.txt:
 `<path>:<function>:<local>  # <reason>`. Unlisted findings fail; allow lines that match nothing are printed as STALE.
@@ -116,6 +129,8 @@ _PARAM_VAR = re.compile(r"[(,]\s*(?:var|owned)\s+(\w+)\s*:")
 _ASSIGN = re.compile(r"^\s*(?:var\s+)?(\w+)\s*(?::[^=]*)?=(?!=)")
 #: wrappers that turn their argument into an address or pointer; not calls that consume the pointer
 _CONVERT = {"Int", "UInt", "UnsafePointer", "Pointer", "MutPointer", "ImmPointer", "OpaquePointer", "rebind"}
+#: calls through which a constructor stores an argument in a field (`self.w.append(addr)`): FREED USE holders
+_STORE_CALLS = {"append", "insert", "extend", "Optional"}
 #: calls that only compare the address they are handed (`assert_equal(_rows_of(rows), 0)`): nothing reads through it
 _COMPARE = {"assert_equal", "assert_not_equal"}
 _IDENT = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\b(?!=[^=])")
@@ -334,6 +349,11 @@ def _carrier_pass(lines, stmts, found):
         if method and any(re.match(r"^\s*return\s+self\.[\w.]+\.create_sub_buffer\b", t) for t in body):
             found["subview:" + name] = 1  # a view of memory self owns (`self.param.create_sub_buffer[...]`)
         if method:
+            skey = "smeth:" + struct + "." + name  # the same verdict per struct (FREED USE, by receiver type)
+            if carried and found.get(skey) != "untracked":
+                found[skey], grew = "untracked", True
+            elif not carried:
+                found.setdefault(skey, "plain")
             key = "meth:" + name
             if carried:
                 if found.get(key) != "untracked":
@@ -369,11 +389,52 @@ def helpers_of(text, seed=None):
                          re.M):
         found["ualias:" + m.group(1)] = "untracked"
     lines = text.splitlines()
+    stmts = None
     if "unsafe_ptr" in text or any(v == "untracked" for v in found.values()):
         stmts = statements(lines)
         for _ in range(6):  # helpers of helpers in the same file
             if not _carrier_pass(lines, stmts, found):
                 break
+    if "struct " in text or re.search(r"->\s*[A-Z]", text):
+        # FREED USE: each struct method's and free function's return type, to type a receiver (`var w = q.write()`,
+        # `var b = read_one(...)`)
+        stmts = stmts or statements(lines)
+        owners, starts = _owners(lines), {i: s for (i, _, s) in stmts}
+        for _, a, _ in functions(lines):
+            sig = _signature(starts.get(a, ""))
+            rt = re.match(r"\s*(?:ref\s*(?:\[[^\]]*\])?\s*)?([A-Za-z_]\w*)", sig[2]) if sig else None
+            if rt and a in owners:
+                found["sret:" + owners[a] + "." + sig[0]] = rt.group(1)
+            elif rt and len(lines[a]) == len(lines[a].lstrip()) and rt.group(1)[:1].isupper():
+                found["fret:" + sig[0]] = rt.group(1)
+        for m in re.finditer(r"^\s*struct\s+(\w+)", text, re.M):
+            found["struct:" + m.group(1)] = 1
+            prev = text[:m.start()].rstrip().rsplit("\n", 1)[-1].strip()
+            if prev.startswith("@fieldwise_init"):
+                found["holds:" + m.group(1)] = "*"  # every argument is a field
+        for fname, a, b in functions(lines):
+            struct = owners.get(a)
+            if struct is None or fname != "__init__":
+                continue
+            sig = _signature(starts.get(a, ""))
+            if not sig:
+                continue
+            params = [p for p in sig[1] if p != "self"]
+            body = [s for (i, _, s) in stmts if a < i < b]
+            kept = set()
+            for pos, p in enumerate(params):
+                rx = re.compile(r"(?<![\w.])" + re.escape(p) + r"\b(?!\s*[\[.])")
+                for s in body:
+                    if not re.match(r"^\s*self\.", s):
+                        continue
+                    if any(not [c for c in _enclosing_calls(s, h.start()) if c not in _CONVERT | _STORE_CALLS]
+                           for h in rx.finditer(s)):
+                        kept.update((str(pos), p))
+                        break
+            if kept:
+                old = found.get("holds:" + struct, "")
+                if old != "*":
+                    found["holds:" + struct] = ",".join(sorted(set(filter(None, old.split(","))) | kept))
     calls = {}  # for the queued rule: functions that drain directly (`drain:NAME`) and every def's callees
     for fname, a, b in functions(lines):
         if fname == "main":
@@ -464,6 +525,37 @@ def _held_by_the_call(s, name, start):
     return False
 
 
+def _ctor_holder(s, name, types):
+    """FREED USE (2026-12-04): Q of `var Q = T(..., Int(name.unsafe_ptr()), ...)` when an untracked derivation of
+    NAME is a direct argument of that constructor (only conversions between) and T stores that argument in a field
+    (a `@fieldwise_init` struct, or an `__init__` that assigns the parameter to `self.<field>`): Q keeps the address,
+    so NAME must outlive Q and every name built from Q (`var w = q.write()`). None otherwise: a constructor that
+    reads the address on the spot (GPCAccuracyProgram copies both code arrays into its arena) holds nothing."""
+    cm = _CTOR_VAR.match(s)
+    if not cm or cm.group(1) in (name, "_"):
+        return None
+    held = types.get("holds", {}).get(cm.group(2))
+    if not held:
+        return None
+    k = s.index("(", cm.end() - 1)
+    off = k + 1
+    for idx, part in enumerate(_top_split(s[k + 1:_close(s, k) - 1])):
+        kw = re.match(r"\s*(\w+)\s*=(?!=)", part)
+        for m in re.finditer(r"(?<![\w.])" + re.escape(name) + r"\b", part):
+            inner = [c for c in _enclosing_calls(s, off + m.start()) if c not in _CONVERT]
+            if inner == [cm.group(2)] and (held == "*" or (kw.group(1) if kw else str(idx)) in held):
+                return cm.group(1)
+        off += len(part) + 1
+    return None
+
+
+def _holder_use(s, n):
+    """Whether statement S uses the FREED USE holder N as a whole (`run(q)`, `q.write()`, `var r = q^`), not only
+    reads or writes its fields (`gamma = request.gamma`, `q.cressie = 1`)."""
+    return any(not re.match(r"\s*\.\s*\w+\b(?!\s*[\[(])", s[m.end():])
+               for m in re.finditer(r"(?<![\w.])" + re.escape(n) + r"\b", s))
+
+
 def _arg_span(s, p):
     """The text of the argument (of the innermost enclosing call that is not a conversion) that holds position P:
     an any-origin pointer built around an address (`MutPointer[T, MutAnyOrigin](unsafe_from_address=Int(..))`)
@@ -506,6 +598,14 @@ def _helper_call(s, p, end, helpers):
     THAT CARRY AN ADDRESS), or None: the name is a whole argument of a free helper or struct constructor at a carried
     position (or keyword), or the receiver of a method helper (`x.addr()`)."""
     mm = re.match(r"\s*\.\s*(\w+)\s*(?:\[[^\[\]]*\])?\s*\(", s[end:])
+    if mm:
+        # FREED USE (2026-12-04): a receiver whose struct is known (`var w = q.write()`, `w: Words`) is decided by
+        # that struct's method, not by the name across files (`address` is a carrier on 41 structs, plain on 6)
+        owner = helpers.get("__ltypes__", {}).get(s[p:end])
+        types = helpers.get("__types__")
+        verdict_ = types["smeth"].get(owner + "." + mm.group(1)) if owner and types else None
+        if verdict_ is not None:
+            return p if verdict_ == "untracked" else None
     if mm and helpers.get("meth:" + mm.group(1)) == "untracked" and mm.group(1) not in helpers.get("__methno__", ()):
         return p
     inner = _enclosing_calls(s, p, at=True)
@@ -628,10 +728,20 @@ def scan_text(path, text, helpers):
         helpers = dict(helpers, __methno__=frozenset(k[7:] for k in helpers if k.startswith("methno:")))
     if "__noaddr__" not in helpers:
         helpers = dict(helpers, __noaddr__=frozenset(k[7:] for k in helpers if k.startswith("noaddr:")))
+    types = helpers.get("__types__") or merge_types([helpers])
+    helpers = dict(helpers, __types__=types)
+    # the statements worth a derivation check: one alternation per file (the helper names, the carrier methods)
+    calls = {h for h, v in helpers.items() if v == "untracked" and ":" not in h and not h.startswith("__")}
+    meth_names = {h[5:] for h, v in helpers.items() if v == "untracked" and h.startswith("meth:")} | {
+        k.split(".", 1)[1] for k, v in types["smeth"].items() if v == "untracked"}
+    alts = [r"(?<![\w.])(?:" + "|".join(sorted(map(re.escape, calls))) + r")\("] if calls else []
+    alts += [r"\.(?:" + "|".join(sorted(map(re.escape, meth_names))) + r")\("] if meth_names else []
+    calls_rx = re.compile("|".join(alts)) if alts else None
     for fname, a, b in functions(lines):
         body = [(i, j, s) for (i, j, s) in stmts if a < i < b or (i == a)]
         if not body:
             continue
+        helpers["__ltypes__"] = local_types(body, types)
         indent = [len(lines[i]) - len(lines[i].lstrip()) for (i, _, _) in body]
         n_body = len(body)
 
@@ -650,9 +760,7 @@ def scan_text(path, text, helpers):
             return n_body
 
         idents = [set(_IDENT.findall(s)) if k else set() for k, (_, _, s) in enumerate(body)]
-        calls = [h + "(" for h, v in helpers.items() if v == "untracked" and ":" not in h] + [
-            "." + h[5:] + "(" for h, v in helpers.items() if v == "untracked" and h.startswith("meth:")]
-        hot = [bool(_HOT.search(s)) or any(h in s for h in calls) for (_, _, s) in body]
+        hot = [bool(_HOT.search(s)) or bool(calls_rx and calls_rx.search(s)) for (_, _, s) in body]
         loops = [k for k, (_, _, s) in enumerate(body) if _LOOP.match(s)]
         decls = {}  # name -> [(declaration statement, scope end)]
         for v in _PARAM_VAR.findall(body[0][2]):
@@ -789,26 +897,34 @@ def scan_text(path, text, helpers):
                         r"^\s*_\s*=\s*" + re.escape(x) + r"\^\s*$", body[last_x][2])
                     eff_x = effective_last(d, last_x)
                     bad, why, upto = False, "", k
+                    target = None
                     if sink == "assign":
                         am = _ASSIGN.match(s)
                         if am and am.group(1) not in (x, "_"):  # `_ = f(...)` discards the address
-                            names, frontier, p_last = {am.group(1)}, [am.group(1)], k
-                            while frontier:  # names assigned from the pointer after the derivation
-                                n = frontier.pop()
-                                sc = scope_of(n, k) or (d, e)
-                                for q in uses(n, k + 1, sc[1]):
-                                    if q not in on_path or _KEEP.match(body[q][2]) or _only_compared(body[q][2], n):
-                                        continue  # `_ = p` (a keep-alive) or `p == q`: no read through the pointer
-                                    p_last = max(p_last, q)
-                                    bm = _ASSIGN.match(body[q][2])
-                                    if bm and bm.group(1) not in names and bm.group(1) not in (n, "_") and \
-                                            _carries(body[q][2], n):
-                                        names.add(bm.group(1))
-                                        frontier.append(bm.group(1))
-                            upto = p_last
-                            if p_last > eff_x:
-                                bad, why = True, f"pointer {am.group(1)} used at line {body[p_last][0] + 1}"
-                    elif sink in ("call", "return") and k == last_x and eff_x == last_x and not any(
+                            target = am.group(1)
+                    elif sink == "call" and kind == "untracked":
+                        target = _ctor_holder(s, x, types)
+                    if target:
+                        holder = sink == "call"
+                        names, frontier, p_last = {target}, [target], k
+                        while frontier:  # names assigned from the pointer after the derivation
+                            n = frontier.pop()
+                            sc = scope_of(n, k) or (d, e)
+                            for q in uses(n, k + 1, sc[1]):
+                                if q not in on_path or _KEEP.match(body[q][2]) or _only_compared(body[q][2], n):
+                                    continue  # `_ = p` (a keep-alive) or `p == q`: no read through the pointer
+                                if holder and not _holder_use(body[q][2], n):
+                                    continue  # `gamma = request.gamma`: a field of the holder, not its address
+                                p_last = max(p_last, q)
+                                bm = _ASSIGN.match(body[q][2])
+                                if bm and bm.group(1) not in names and bm.group(1) not in (n, "_") and \
+                                        _carries(body[q][2], n):
+                                    names.add(bm.group(1))
+                                    frontier.append(bm.group(1))
+                        upto = p_last
+                        if p_last > eff_x:
+                            bad, why = True, f"pointer {target} used at line {body[p_last][0] + 1}"
+                    if not bad and sink in ("call", "return") and k == last_x and eff_x == last_x and not any(
                             d < h <= last_x < block_end(h) for h in loops):
                         # (a use inside a loop that began after the declaration: the value lives across the back
                         # edge and dies at the loop's exit, after the call, even when the call ends the body)
@@ -1008,6 +1124,73 @@ def _helper_pass_seeded(items):
     return [(path, helpers_of(text, seed)) for path, text, seed in items]
 
 
+def merge_types(helper_dicts):
+    """FREED USE receiver typing over every file's helpers: {'smeth': {S.m: untracked|plain}, 'sret': {S.m: T},
+    'mret': {m: T} (when every struct's m returns the same T), 'structs': {S}}. A struct method name defined twice
+    with different verdicts or return types (two structs of one name) is left out: the caller falls back to the
+    by-name rule."""
+    smeth, sret, bad_m, bad_r, structs, holds, fret = {}, {}, set(), set(), set(), {}, {}
+    for h in helper_dicts:
+        for k, v in h.items():
+            if k.startswith("smeth:"):
+                if smeth.setdefault(k[6:], v) != v:
+                    bad_m.add(k[6:])
+            elif k.startswith("sret:"):
+                if sret.setdefault(k[5:], v) != v:
+                    bad_r.add(k[5:])
+            elif k.startswith("fret:"):
+                fret.setdefault(k[5:], set()).add(v)
+            elif k.startswith("struct:"):
+                structs.add(k[7:])
+            elif k.startswith("holds:"):
+                cur = holds.get(k[6:], set())
+                holds[k[6:]] = "*" if "*" in (v, cur) else cur | set(v.split(","))
+    for k in bad_m:
+        smeth.pop(k)
+    for k in bad_r:
+        sret.pop(k)
+    by_name = {}
+    for k, v in sret.items():
+        by_name.setdefault(k.split(".", 1)[1], set()).add(v)
+    mret = {m: next(iter(v)) for m, v in by_name.items() if len(v) == 1}
+    fret = {f: next(iter(v)) for f, v in fret.items() if len(v) == 1}
+    return {"smeth": smeth, "sret": sret, "mret": mret, "fret": fret, "structs": frozenset(structs), "holds": holds}
+
+
+_TYPED_PARAM = re.compile(r"[(,]\s*(?:(?:mut|read|var|owned|ref|deinit)\s+)?(\w+)\s*:\s*([A-Za-z_]\w*)")
+_TYPED_VAR = re.compile(r"^\s*var\s+(\w+)\s*:\s*([A-Za-z_]\w*)")
+_CTOR_VAR = re.compile(r"^\s*(?:var\s+)?(\w+)\s*=\s*([A-Za-z_]\w*)\s*(?:\[[^\[\]]*\])?\s*\(")
+_METH_VAR = re.compile(r"^\s*(?:var\s+)?(\w+)\s*=\s*(\w+)\s*\.\s*(\w+)\s*(?:\[[^\[\]]*\])?\s*\(")
+
+
+def local_types(body, types):
+    """{local: struct name} of a function BODY [(i, j, statement)], the def first: typed parameters, `var x: T`,
+    `var x = T(...)`, `var x = f(...)` through f's return type, and `var x = y.m(...)` through the return type of m
+    on y's struct (or m's one return type)."""
+    structs, out = types["structs"], {}
+    for n, t in _TYPED_PARAM.findall(body[0][2]):
+        if t in structs:
+            out[n] = t
+    for (_, _, s) in body[1:]:
+        m = _TYPED_VAR.match(s)
+        if m and m.group(2) in structs:
+            out[m.group(1)] = m.group(2)
+            continue
+        m = _METH_VAR.match(s)
+        if m and _close(s, s.index("(", m.end(3))) >= len(s.rstrip()):
+            owner = out.get(m.group(2))
+            t = types["sret"].get(owner + "." + m.group(3)) if owner else types["mret"].get(m.group(3))
+            if t in structs:
+                out[m.group(1)] = t
+            continue
+        m = _CTOR_VAR.match(s)
+        if m and _close(s, s.index("(", m.end(2))) >= len(s.rstrip()):
+            t = m.group(2) if m.group(2) in structs else types.get("fret", {}).get(m.group(2))
+            if t in structs:
+                out[m.group(1)] = t
+    return out
+
+
 def scan(files, workers=None):
     """[finding] over FILES [(path, text)], split across WORKERS processes (default os.cpu_count())."""
     workers = max(1, workers or os.cpu_count() or 1)
@@ -1037,6 +1220,7 @@ def scan(files, workers=None):
         methno = frozenset(k[7:] for h in per_file.values() for k in h if k.startswith("methno:"))
         getters = frozenset(k[7:] for h in per_file.values() for k in h if k.startswith("getter:"))
         subviews = frozenset(k[8:] for h in per_file.values() for k in h if k.startswith("subview:"))
+        types = merge_types(per_file.values())
         items = []
         for path, text in files:
             local = dict(per_file.get(path, {}))
@@ -1048,6 +1232,7 @@ def scan(files, workers=None):
             local["__methno__"] = methno
             local["__getters__"] = getters
             local["__subviews__"] = subviews
+            local["__types__"] = types
             items.append((path, text, local))
         found = [f for part in pool.map(_scan_many, _chunks(items, workers)) for f in part]
     return sorted(found, key=lambda f: (f["path"], f["line"], f["local"]))

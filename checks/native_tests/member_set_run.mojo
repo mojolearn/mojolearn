@@ -176,6 +176,7 @@ def case_draws(workers: Bool) raises:
         _ = len(cols)
         _ = len(draws)
     _no_state(run, label)
+    _ = len(x)  # run holds x's address through _no_state
 
 
 def case_own_block() raises:

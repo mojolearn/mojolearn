@@ -1,0 +1,3 @@
+# Reviewed false alarms of tools/host_launch_audit.py, one per line: <path>:<function>  # <reason>
+# A real site is fixed in code (the launch in the else of `comptime if HOST_COLUMN`, or a device body called only
+# there), never listed here. Empty: every finding on the tree was fixed or is not one.

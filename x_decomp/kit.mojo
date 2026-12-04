@@ -140,6 +140,7 @@ def svd_order(s: Mat, v: Mat, mut sd: Mat, mut vt: Mat) raises:
         neg.d[i] = -s.d[i]
     var o = Mat(n, 1)
     order_f(neg.p(), n, o.p())
+    _ = neg^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
     sd = Mat(1, n)
     vt = Mat(n, n)
     for a in range(n):
@@ -352,6 +353,8 @@ struct Kit[E: Exec](Movable):
         var h = Mat(n, kk)
         var its = Mat(n, 1)
         Self.E.lasso_rows(G.p(), Q.p(), W.p(), h.p(), its.p(), n, kk, Float32(alpha), max_iter, Float32(tol), positive)
+        _ = h^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
+        _ = its^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
 
     def lars_rows(self, G: Mat, Q: Mat, m: Int, nnz: Int) raises -> Mat:
         var W = Mat(Q.r, Q.c)
@@ -360,6 +363,7 @@ struct Kit[E: Exec](Movable):
                 raise Error("x_decomp: lars_rows exceeds the Int32 index bound")
             var na = Mat(Q.r, 1)
             Self.E.lars_rows(G.p(), Q.p(), W.p(), na.p(), Q.r, Q.c, m, nnz)
+            _ = na^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
         return W^
 
     def omp_rows(self, G: Mat, Q: Mat, nnz: Int) raises -> Mat:
@@ -368,6 +372,8 @@ struct Kit[E: Exec](Movable):
             var s = Mat(Q.r, Q.c * Q.c + 3 * Q.c)
             var na = Mat(Q.r, 1)
             Self.E.omp_rows(G.p(), Q.p(), W.p(), s.p(), na.p(), Q.r, Q.c, nnz)
+            _ = na^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
+            _ = s^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
         return W^
 
     def dict_fused(self, D: Mat, A: Mat, B: Mat, mut Dn: Mat) raises -> Bool:
@@ -453,4 +459,5 @@ struct Kit[E: Exec](Movable):
         var s = List[Float32](length=n * (v + k) if n > 0 else 1, fill=Float32(0))
         var ps = F32Ptr(unsafe_from_address=Int(s.unsafe_ptr()))
         Self.E.lda_rows(X.p(), EW.p(), Dt.p(), Et.p(), ps, its.p(), n, k, v, Float32(prior), max_iter, Float32(tol))
+        _ = its^  # read by the call above: freed only after it (Mojo frees a local at its last named use)
         _ = s^
