@@ -19,8 +19,14 @@ from x_prep.stats_tests import (
     ST_P_COPY, ST_P_DIFF, ST_P_RANK, ST_P_FOLD, ST_P_RS_FIN, ST_P_SRANK, ST_P_SR_FIN, ST_P_TSUM, ST_P_TSS,
     ST_P_T_FIN, ST_P_TRIM1, ST_P_TRIM2, ST_P_TRIM_FIN, ST_PREC,
     ST_F_OMIT, ST_R_W2, ST_R_SW, ST_R_IND, ST_R_FLIP, ST_R_T, ST_R_FIN, ST_R_CHUNK, ST_R_REC, ST_R_PERM, ST_R_MC,
-    st_binom_upto,
+    st_binom_upto, ST_M_EXACT, ST_M_AUTO, ST_F_FITS, ST_SR_EXACT_MAX, st_binom_fits,
 )
+from core.padjust_words import (
+    ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
+    MT_FDR_TSBKY, MT_FDR_GBS,
+)
+from checks.numerics import identical_pow64
+from std.math import nan
 # lane stats-resample-1: the resample family's stream keys (FNV of the seed and the kind byte, host only)
 from core.resample_index_map import (
     resample_key, key_lo, key_hi, RESAMPLE_KIND_PERMUTATION, RESAMPLE_KIND_PERM_SAMPLES, RESAMPLE_KIND_MONTE_CARLO,
@@ -571,3 +577,126 @@ def st_t_tails[PERM: Bool = False](arena: Int, base: Int, d: Int, alt: Int, vals
 
     host_parallelize(task, st_tail_tasks(d))
 
+
+# ---------------------------------------------------------------- the calls' typed decisions (lane oracle-framework)
+# Moved here from bindings/stats_tests_native_door.mojo (lane oracle-framework, 2026-12-04), which calls them where it
+# formed them inline: the decisions a public call makes from its sizes and option words (the exact counts' bounds,
+# Yuen's trimmed sizes, the corrections' method and levels, the p-value admission) are RUN, not Python, and the
+# oracle checks (checks/native_tests/oracle_stats.mojo) take the same ones. Each is called once per public call on
+# sizes and option words, as the door's inline code was: no lookup, copy or allocation was added on any path.
+
+
+@fieldwise_init
+struct StMwuWords(Copyable, Movable):
+    """mannwhitneyu's exact-count words: `fits` (ST_F_FITS or 0) added to the flags; `kmax` the exact counts' bound
+    (-1: no exact p-value can be asked)."""
+    var fits: Int
+    var kmax: Int
+
+
+def st_mwu_words(n1: Int, n2: Int, method: Int, omit: Bool) raises -> StMwuWords:
+    """The sizes check and the exact counts' bound of mannwhitneyu (x of n1, y of n2 samples along the axis)."""
+    if n1 < 1 or n2 < 1:
+        raise Error("ValueError: mannwhitneyu: `x` and `y` must be of nonzero size.")
+    var small = min(n1, n2)
+    var large = max(n1, n2)
+    var fits = st_binom_fits(large, small)
+    var kmax = -1
+    if method == ST_M_EXACT:
+        if not fits:
+            raise Error("ValueError: mannwhitneyu: method='exact' counts the arrangements of the two samples"
+                        " in 64-bit integers, which holds C(n1 + n2, n1) below 2**62; these sizes ("
+                        + String(n1) + ", " + String(n2) + ") exceed it: use 'asymptotic' or 'auto'")
+        kmax = (n1 * n2) // 2
+    elif method == ST_M_AUTO and fits and (small <= 8 or omit):
+        # SciPy takes the exact test only when a size is at most 8 (per feature under 'omit')
+        kmax = min((n1 * n2) // 2, 4 * large)
+    return StMwuWords(ST_F_FITS if fits else 0, kmax)
+
+
+def st_signed_rank_hw(n: Int, method: Int, omit: Bool) raises -> Int:
+    """wilcoxon's exact counts' (or the sign-flip ranks') words per feature for n samples, where SciPy's rules can
+    ask for them (0: none); refuses method='exact' past ST_SR_EXACT_MAX samples."""
+    if method == ST_M_EXACT and n > ST_SR_EXACT_MAX:
+        raise Error("ValueError: wilcoxon: method='exact' counts the signed-rank null distribution in 64-bit"
+                    " integers, at most " + String(ST_SR_EXACT_MAX) + " samples; got " + String(n)
+                    + ": use 'asymptotic' or 'auto'")
+    var ncap = -1
+    if method == ST_M_EXACT:
+        ncap = n
+    elif method == ST_M_AUTO and (n <= 50 or omit):
+        ncap = min(n, 50)
+    var hw = 0
+    if ncap >= 0:
+        var half = (ncap * (ncap + 1) // 2) // 2
+        hw = max(2 * (half + 1), 14)
+    return hw
+
+
+def st_trim_sizes(nx: Int, ny: Int, trim: Float64) -> List[Int]:
+    """Yuen's trimmed counts: SciPy's g = int(m * trim) for every size m = 0 .. max(nx, ny) a feature can have once
+    NaNs are left out; empty for trim = 0 (the untrimmed test)."""
+    var trim_g = List[Int]()
+    if trim > 0.0:
+        var top = max(nx, ny)
+        for m in range(top + 1):  # driver-loop: over the sample sizes 0 .. n, a parameter table (sizes only)
+            trim_g.append(Int(Float64(m) * trim))
+    return trim_g^
+
+
+def st_check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
+    """Every p-value in [0, 1] (no NaN): one flag per set, each set's task scanning its own m values."""
+    var bad = List[Int](length=sets, fill=0)
+    var badp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+
+    def task(c: Int) {imm src, imm m, imm si, imm sc, imm badp}:
+        for i in range(m):  # driver-loop: over one set's p-values (the admission of that set)
+            var v = src[i * si + c * sc]
+            if not (v >= 0.0 and v <= 1.0):
+                badp[c] = 1
+                return
+
+    host_parallelize(task, sets)
+    for c in range(sets):  # small-loop(the sets' flags)
+        if bad[c] != 0:
+            return False
+    return True
+
+
+def st_multitest_method(mtext: String) raises -> Int:
+    """multipletests' method word from its (lower-cased) name, statsmodels' spellings."""
+    if mtext == "b" or mtext == "bonf" or mtext == "bonferroni":
+        return ADJ_BONFERRONI
+    if mtext == "s" or mtext == "sidak":
+        return ADJ_SIDAK
+    if mtext == "hs" or mtext == "holm-sidak":
+        return ADJ_HOLM_SIDAK
+    if mtext == "h" or mtext == "holm":
+        return ADJ_HOLM
+    if mtext == "fdr_bh" or mtext == "fdr_i" or mtext == "fdr_p" or mtext == "fdri" or mtext == "fdrp":
+        return ADJ_BH
+    if mtext == "fdr_by" or mtext == "fdr_n" or mtext == "fdr_c" or mtext == "fdrn" or mtext == "fdrcorr":
+        return ADJ_BY
+    if mtext == "sh" or mtext == "simes-hochberg":
+        return MT_SIMES_HOCHBERG
+    if mtext == "ho" or mtext == "hommel":
+        return MT_HOMMEL
+    if mtext == "fdr_tsbh" or mtext == "fdr_2sbh":
+        return MT_FDR_TSBH
+    if mtext == "fdr_tsbky" or mtext == "fdr_2sbky" or mtext == "fdr_twostage":
+        return MT_FDR_TSBKY
+    if mtext == "fdr_gbs":
+        return MT_FDR_GBS
+    if mtext == "lfdr" or mtext == "lfdr_sl":
+        raise Error("ValueError: multipletests: method '" + mtext + "' (statsmodels' support-line local FDR, an "
+                    "isotonic Grenander fit) is not supported; use 'fdr_bh', 'fdr_by', 'fdr_tsbh', 'fdr_tsbky' or "
+                    "'fdr_gbs'")
+    raise Error("ValueError: multipletests: method not recognized")
+
+
+def st_multitest_levels(alpha: Float64, m: Int) -> Tuple[Float64, Float64]:
+    """(alphacSidak, alphacBonf) of m tests; NaN for m = 0 (statsmodels :194-202). The portable pow
+    (checks/numerics.mojo `identical_pow64`), not the platform libm's `**`, so the words are the same on every host."""
+    if m < 1:
+        return (nan[DType.float64](), nan[DType.float64]())
+    return (1.0 - identical_pow64(1.0 - alpha, 1.0 / Float64(m)), alpha / Float64(m))

@@ -39,25 +39,21 @@ from providers.python.x_cluster_out_pyapi_pack import _py_array
 from core.host_parallel import host_parallelize
 from core.tails64 import student_ppf, inf64
 from core.padjust64 import harmonic
-from core.padjust_words import (
-    ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
-    MT_FDR_TSBKY, MT_FDR_GBS,
-)
+from core.padjust_words import ADJ_BH, ADJ_BY
 from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_ops_entry, sc_call
 from std.memory import bitcast
-from std.math import nan
-from checks.numerics import identical_mul64, identical_pow64
+from checks.numerics import identical_mul64
 from bindings.stats_tests_run import (
     StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails, st_t_tails,
     st_tail_tasks, ST_TAIL_CHUNK, StResample, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
+    st_mwu_words, st_signed_rank_hw, st_trim_sizes, st_check_sets, st_multitest_method, st_multitest_levels,
 )
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
-    ST_M_AUTO, ST_F_FITS, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,
-    ST_SR_EXACT_MAX, st_binom_fits,
+    ST_M_AUTO, ST_Z_SHIFT, ST_Z_WILCOX, ST_Z_PRATT, ST_Z_ZSPLIT, ST_T_WELCH, ST_T_STUDENT,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -414,26 +410,14 @@ def stats_rank_sum(mwu: Bool, args: PythonObject, context: PythonObject) raises 
     var lx = _layout(x, ax, who, "x")
     var ly = _layout(y, ax, who, "y")
     _same_features(lx, ly, who, "x", "y")
-    if mwu and (lx.n < 1 or ly.n < 1):
-        raise Error("ValueError: mannwhitneyu: `x` and `y` must be of nonzero size.")
     var omit = policy == _NP_OMIT
     var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + (ST_F_MWU if mwu else 0) + method
     var kmax = -1
     if mwu:
-        var small = min(lx.n, ly.n)
-        var large = max(lx.n, ly.n)
-        var fits = st_binom_fits(large, small)
-        if fits:
-            flags += ST_F_FITS
-        if method == ST_M_EXACT:
-            if not fits:
-                raise Error("ValueError: mannwhitneyu: method='exact' counts the arrangements of the two samples"
-                            " in 64-bit integers, which holds C(n1 + n2, n1) below 2**62; these sizes ("
-                            + String(lx.n) + ", " + String(ly.n) + ") exceed it: use 'asymptotic' or 'auto'")
-            kmax = (lx.n * ly.n) // 2
-        elif method == ST_M_AUTO and fits and (small <= 8 or omit):
-            # SciPy takes the exact test only when a size is at most 8 (per feature under 'omit')
-            kmax = min((lx.n * ly.n) // 2, 4 * large)
+        # the sizes check and the exact counts' bound (bindings/stats_tests_run.mojo, lane oracle-framework)
+        var words = st_mwu_words(lx.n, ly.n, method, omit)
+        flags += words.fits
+        kmax = words.kmax
     # RUN: the program (statistics and tail words), then the float64 tails
     var fin = EncProg()
     var xo = fin.own(x.array, x.rows * x.cols)
@@ -501,21 +485,8 @@ def stats_wilcoxon(args: PythonObject, context: PythonObject) raises -> PythonOb
         if lx.n != ly.n:
             raise Error("ValueError: wilcoxon: `x` and `y` must have the same length along `axis`.")
     var omit = policy == _NP_OMIT
-    var n_full = lx.n
-    if method == ST_M_EXACT and n_full > ST_SR_EXACT_MAX:
-        raise Error("ValueError: wilcoxon: method='exact' counts the signed-rank null distribution in 64-bit"
-                    " integers, at most " + String(ST_SR_EXACT_MAX) + " samples; got " + String(n_full)
-                    + ": use 'asymptotic' or 'auto'")
-    # the exact counts' (or the sign-flip ranks') words per feature, where SciPy's rules can ask for them
-    var ncap = -1
-    if method == ST_M_EXACT:
-        ncap = n_full
-    elif method == ST_M_AUTO and (n_full <= 50 or omit):
-        ncap = min(n_full, 50)
-    var hw = 0
-    if ncap >= 0:
-        var half = (ncap * (ncap + 1) // 2) // 2
-        hw = max(2 * (half + 1), 14)
+    # the exact counts' (or the sign-flip ranks') words per feature (bindings/stats_tests_run.mojo)
+    var hw = st_signed_rank_hw(lx.n, method, omit)
     var flags = alt + (ST_F_CONT if cont else 0) + (ST_F_OMIT if omit else 0) + method + (zmode << ST_Z_SHIFT)
     var fin = EncProg()
     var xo = fin.own(x.array, x.rows * x.cols)
@@ -585,12 +556,7 @@ def stats_ttest_ind(args: PythonObject, context: PythonObject) raises -> PythonO
     var ly = _layout(y, ax, who, "b")
     _same_features(lx, ly, who, "a", "b")
     var flags = alt + (ST_F_OMIT if policy == _NP_OMIT else 0)
-    var trim_g = List[Int]()
-    if trim > 0.0:
-        # SciPy's g = int(m * trim) for every size a feature can have once NaNs are left out
-        var top = max(lx.n, ly.n)
-        for m in range(top + 1):  # driver-loop: over the sample sizes 0 .. n, a parameter table (sizes only)
-            trim_g.append(Int(Float64(m) * trim))
+    var trim_g = st_trim_sizes(lx.n, ly.n, trim)
     var fin = EncProg()
     var xo = fin.own(x.array, x.rows * x.cols)
     var yo = fin.own(y.array, y.rows * y.cols)
@@ -768,25 +734,6 @@ def stats_t_ci(args: PythonObject, context: PythonObject) raises -> PythonObject
 # ---------------------------------------------------------------- the corrections (float64, no program)
 
 
-def _check_sets(src: _F64P, m: Int, sets: Int, si: Int, sc: Int) -> Bool:
-    """Every p-value in [0, 1] (no NaN): one flag per set, each set's task scanning its own m values."""
-    var bad = List[Int](length=sets, fill=0)
-    var badp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
-
-    def task(c: Int) {imm src, imm m, imm si, imm sc, imm badp}:
-        for i in range(m):  # driver-loop: over one set's p-values (the admission of that set)
-            var v = src[i * si + c * sc]
-            if not (v >= 0.0 and v <= 1.0):
-                badp[c] = 1
-                return
-
-    host_parallelize(task, sets)
-    for c in range(sets):  # small-loop(the sets' flags)
-        if bad[c] != 0:
-            return False
-    return True
-
-
 def _corrections_entry(context: PythonObject, b: PythonObject) raises -> NativeDescriptorCall:
     """The x_prep table of the image this call runs on (lane gpu-owed: SC_OP_PADJUST, SC_OP_MULTITEST): the
     `(mode, vendor)` the image recorded when it published its table (`x_prep_scorecard_native_key`), one exact
@@ -829,7 +776,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
         _ = ps^
         return out0
     var src = _F64P(unsafe_from_address=ps.address)
-    if not _check_sets(src, m, lay.d, lay.si, lay.sc):
+    if not st_check_sets(src, m, lay.d, lay.si, lay.sc):
         raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
     var method = ADJ_BY if mtext == "by" else ADJ_BH
     var cm = harmonic(m) if mtext == "by" else 1.0
@@ -865,35 +812,7 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
     if py_type(args[4]) is not b.str:
         raise Error("ValueError: multipletests: `method` must be a str")
     var mtext = String(args[4]).lower()
-    var method: Int
-    if mtext == "b" or mtext == "bonf" or mtext == "bonferroni":
-        method = ADJ_BONFERRONI
-    elif mtext == "s" or mtext == "sidak":
-        method = ADJ_SIDAK
-    elif mtext == "hs" or mtext == "holm-sidak":
-        method = ADJ_HOLM_SIDAK
-    elif mtext == "h" or mtext == "holm":
-        method = ADJ_HOLM
-    elif mtext == "fdr_bh" or mtext == "fdr_i" or mtext == "fdr_p" or mtext == "fdri" or mtext == "fdrp":
-        method = ADJ_BH
-    elif mtext == "fdr_by" or mtext == "fdr_n" or mtext == "fdr_c" or mtext == "fdrn" or mtext == "fdrcorr":
-        method = ADJ_BY
-    elif mtext == "sh" or mtext == "simes-hochberg":
-        method = MT_SIMES_HOCHBERG
-    elif mtext == "ho" or mtext == "hommel":
-        method = MT_HOMMEL
-    elif mtext == "fdr_tsbh" or mtext == "fdr_2sbh":
-        method = MT_FDR_TSBH
-    elif mtext == "fdr_tsbky" or mtext == "fdr_2sbky" or mtext == "fdr_twostage":
-        method = MT_FDR_TSBKY
-    elif mtext == "fdr_gbs":
-        method = MT_FDR_GBS
-    elif mtext == "lfdr" or mtext == "lfdr_sl":
-        raise Error("ValueError: multipletests: method '" + mtext + "' (statsmodels' support-line local FDR, an "
-                    "isotonic Grenander fit) is not supported; use 'fdr_bh', 'fdr_by', 'fdr_tsbh', 'fdr_tsbky' or "
-                    "'fdr_gbs'")
-    else:
-        raise Error("ValueError: multipletests: method not recognized")
+    var method = st_multitest_method(mtext)
     var is_sorted = _flag(args[6], "is_sorted", who, b)
     var returnsorted = _flag(args[7], "returnsorted", who, b)
     # smoke2-pharm, 2026-11-30: an empty list or tuple is the documented empty input (statsmodels :194-202: empty
@@ -915,13 +834,14 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
         if maxiter == -1:
             maxiter = m
     var src = _F64P(unsafe_from_address=ps.address)
-    if m > 0 and not _check_sets(src, m, 1, 1, 0):
+    if m > 0 and not st_check_sets(src, m, 1, 1, 0):
         raise Error("ValueError: multipletests: `pvals` must include only numbers between 0 and 1.")
     # statsmodels :194-202: no p-values give empty results and NaN corrected alphas
-    # final-tab: the portable pow (checks/numerics.mojo `identical_pow64`), not the platform libm's `**`, so the
-    # returned alphacSidak is the same word on every host
-    var sidak_level = 1.0 - identical_pow64(1.0 - alpha, 1.0 / Float64(m)) if m > 0 else nan[DType.float64]()
-    var bonf_level = alpha / Float64(m) if m > 0 else nan[DType.float64]()
+    # final-tab: the portable pow (st_multitest_levels, checks/numerics.mojo `identical_pow64`), not the platform
+    # libm's `**`, so the returned alphacSidak is the same word on every host
+    var levels = st_multitest_levels(alpha, m)
+    var sidak_level = levels[0]
+    var bonf_level = levels[1]
     # lane gpu-owed (2026-12-02): RUN is the x_prep image's SC_OP_MULTITEST (x_prep/host/padjust_host.mojo: the
     # gather, the parallel stable sort and the scatter across the host cores; x_prep/padjust_device.mojo: the same
     # stages on the GPU set; core/padjust_words.mojo's stages the rules in both). Before (lanes api-gaps-tab,

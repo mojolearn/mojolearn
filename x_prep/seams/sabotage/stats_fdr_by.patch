@@ -1,8 +1,8 @@
 diff --git a/bindings/stats_tests_native_door.mojo b/bindings/stats_tests_native_door.mojo
 --- a/bindings/stats_tests_native_door.mojo
 +++ b/bindings/stats_tests_native_door.mojo
-@@ -832,7 +832,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
-     if not _check_sets(src, m, lay.d, lay.si, lay.sc):
+@@ -779,7 +779,7 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
+     if not st_check_sets(src, m, lay.d, lay.si, lay.sc):
          raise Error("ValueError: false_discovery_control: `ps` must include only numbers between 0 and 1.")
      var method = ADJ_BY if mtext == "by" else ADJ_BH
 -    var cm = harmonic(m) if mtext == "by" else 1.0
