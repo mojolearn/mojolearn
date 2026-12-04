@@ -84,6 +84,19 @@ Option blocks, EXPORT: `MEMBER_BLOCK_FAMILY + 2` float32 the validation
 curve (epochs + 2 words: losses, epochs run, best epoch; empty without
 validation); `+ 3` float32 the optimizer block (IMPORT too); `+ 4096` int64
 the fit loop's record (EXPORT only).
+THE STREAMED FIT (wave 4f; the door's `_rnn_fit_source` RUN, moved): FIT /
+PARTIAL_FIT with thirty-two words read the twenty above (lengths, X_val's
+lengths as there; [16] 0) and then [20] the address of the source the
+door's BatchSource hold keeps open (autograd/batch_source.mojo, read in
+place by the training image, never through Python) and [21] its max_steps
+word (batch_source_fit_words); [22] the steps of this call; [23] records,
+[24] max_length, [25] features; [26] batch, [27] shuffle; [28] the stream
+flags (RNN_STREAM_BALANCED); [29] the carried monitor (RNN_STREAM_MONITOR_WORDS
+float32) or 0; [30] the validation curve's passes; [31] the outputs. X and y
+are empty views; sample weights in `call.weights`. `+ 4` int64 (EXPORT
+only): the saved source part (SOURCE_PART_WORDS) then the position words
+(consumed epoch, consumed batch, steps run); the validation curve then also
+holds the monitor words after its two result words.
 
 RESIDENT WEIGHTS: every predict names the fitted block (owner = the
 state's slot address, token = a new number at each fit or import), so a GPU
@@ -127,8 +140,9 @@ from sequence.xseq_neural_run import (
     xseq_run_rnn_gates, xseq_run_rnn_dims_check, xseq_run_rnn_param_count, xseq_run_rnn_bound, xseq_run_rnn_schedule,
     xseq_run_rnn_fit, xseq_run_rnn_layout, xseq_run_rnn_predict,
     XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options, xseq_run_rnn_predict_options,
-    xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs,
+    xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream,
 )
+from autograd.batch_source import SOURCE_PART_WORDS, RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS
 from sequence.fit_loop_words import fit_loop_words
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from sequence.lr_table import LrSpec
@@ -144,6 +158,8 @@ comptime _BLOCK_VCURVE = MEMBER_BLOCK_FAMILY + 2
 comptime _BLOCK_OPT = MEMBER_BLOCK_FAMILY + 3
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4096
 comptime _FIT_WORDS = 20
+comptime _FIT_STREAM_WORDS = 32
+comptime _BLOCK_STREAM = MEMBER_BLOCK_FAMILY + 4
 comptime _PREDICT_WORDS = 10
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -167,6 +183,8 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     var vcurve: List[Float32]
     var opt: List[Float32]
     var loop: List[Int64]
+    # The streamed fit's saved source part then its position words.
+    var stream: List[Int64]
     # The device-resident fitted block: owner word = this slot's address,
     # `token` names the current `params`; `stamp` never resets; `named`: a
     # predict named the block, so FREE posts the owner's death.
@@ -186,6 +204,7 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.vcurve = List[Float32]()
         self.opt = List[Float32]()
         self.loop = List[Int64]()
+        self.stream = List[Int64]()
         self.stamp = 0
         self.token = 0
         self.named = False
@@ -478,6 +497,7 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var nv = Int(o[7])
     slot[].vcurve = List[Float32](length=epochs + 2, fill=0.0) if nv > 0 else List[Float32]()
     slot[].loop = fit_loop_words()
+    slot[].stream = List[Int64]()
     var optimizer = XseqOptimizer(Int(w[9]), Int(w[10]), [w[11], w[12], w[13], w[14], w[15], w[16]])
     var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, steps_t,
         epochs, schedule.batch, w[6] != 0.0, child)
@@ -501,6 +521,105 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
         run = Int(slot[].vcurve[epochs])
     var classes = outputs if slot[].classifier else 0
     slot[].scalars = [Float64(t0 + run * per), Float64(steps_t), Float64(d), Float64(outputs), Float64(classes)]
+    slot[].stamp += 1
+    slot[].token = _TOKEN_BASE + slot[].stamp
+    slot[].fitted = True
+
+
+def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
+    """MEMBER_FIT_OPTIONS with thirty-two words: fit(source=) /
+    partial_fit(source=) (the door's `_rnn_fit_source` RUN, moved, same
+    words, same order): the parameters (the imported block, or the seeded
+    draw), the optimizer block of PARTIAL_FIT, the rates t0 .. t0 + steps,
+    the validation curve with the carried monitor, then RNN_FIT in its
+    streamed form on the source the door keeps open (its native address in
+    the words; the training image reads it in place, no Python). Fills the
+    curve, the validation curve, the loop record and the stream block (the
+    saved source part, then the position words)."""
+    var estimator = _name(slot)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].x.rows != 0 or call[].y.rows != 0 or call[].row_index.rows > 0:
+        raise Error("TypeError: an " + estimator + " member's streamed fit reads its source, not X or y")
+    if not call[].params:
+        raise Error("member ABI: a recurrent member's streamed fit takes thirty-two option words")
+    var o = _F64P(unsafe_from_address=call[].params)
+    var dirs = Int(o[0])
+    var total = Int(o[22])
+    var n = Int(o[23])
+    var longest = Int(o[24])
+    var d = Int(o[25])
+    var outputs = Int(o[31])
+    var v_epochs = Int(o[30])
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var cell = Int(w[1])
+    var hidden = Int(w[2])
+    var layers = Int(w[3])
+    var n_params = xseq_run_rnn_param_count_dirs(cell, d, hidden, layers, outputs, dirs)
+    slot[].fitted = False
+    slot[].token = 0
+    # The parameter draw's seed, and the dropout masks' seed from the
+    # random_state alone (a fresh stream: the door's second XseqStream; with
+    # random_state=None a second entropy seed, as that stream drew one).
+    var explicit = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
+    if o[18] != 0.0:
+        if len(slot[].params) != n_params:
+            raise Error("member ABI: the imported recurrent parameters do not fit this layout")
+    else:
+        var seed = _entropy_seed() if w[19] != 0.0 else explicit
+        slot[].params = List[Float32](length=n_params, fill=0.0)
+        var bound = xseq_run_rnn_bound(Float64(hidden))
+        _ = xseq_run_uniform(_output_entry(call), Int(slot[].params.unsafe_ptr()), n_params, seed, 0, -bound, bound)
+    var mask = xseq_stream_child_seed(_entropy_seed() if w[19] != 0.0 else explicit, 0)
+    var t0 = 0
+    var state = 0
+    if partial:
+        if o[19] != 0.0:
+            if len(slot[].opt) != 3 * n_params + 4:
+                raise Error("member ABI: the imported recurrent optimizer block does not fit this layout")
+            t0 = Int(slot[].opt[3 * n_params + 3])
+        else:
+            slot[].opt = List[Float32](length=3 * n_params + 4, fill=0.0)
+            slot[].opt[3 * n_params] = 1.0
+            slot[].opt[3 * n_params + 1] = 1.0
+            slot[].opt[3 * n_params + 2] = 1.0
+        state = Int(slot[].opt.unsafe_ptr())
+    else:
+        slot[].opt = List[Float32]()
+    var rates = List[Float32](length=t0 + total, fill=Float32(w[7]))
+    if w[20] != 0.0:
+        var spec = LrSpec(Int(w[22]), Int(w[23]), Int(w[24]), Int(w[25]), w[26], w[27], w[28], w[29])
+        optimizer_schedule_evaluation(Int(w[21]), spec, t0 + total, True).fill(
+            _F32P(unsafe_from_address=Int(rates.unsafe_ptr())))
+    slot[].curve = List[Float32](length=total, fill=0.0)
+    var nv = Int(o[7])
+    if nv > 0:
+        # the passes' losses, the two result words, then the monitor words a
+        # partial_fit continues (the door's carried `_stream_monitor_`)
+        slot[].vcurve = List[Float32](length=v_epochs + 2 + RNN_STREAM_MONITOR_WORDS, fill=0.0)
+        if o[29] != 0.0:
+            unsafe_memcpy(dest=slot[].vcurve.unsafe_ptr() + v_epochs + 2,
+                src=_F32P(unsafe_from_address=_addr(o[29])), count=RNN_STREAM_MONITOR_WORDS)
+    else:
+        slot[].vcurve = List[Float32]()
+    slot[].loop = fit_loop_words()
+    slot[].stream = List[Int64](length=SOURCE_PART_WORDS + RNN_STREAM_POSITION_WORDS, fill=Int64(0))
+    var optimizer = XseqOptimizer(Int(w[9]), Int(w[10]), [w[11], w[12], w[13], w[14], w[15], w[16]])
+    var request = XseqRnnFitRequest(cell, d, hidden, layers, outputs, 1 if slot[].classifier else 0, n, longest,
+        v_epochs, Int(o[26]), o[27] != 0.0, mask)
+    var sw = call[].weights.data if call[].weights.rows > 0 else 0
+    var options = XseqRnnFitOptions(dirs, o[1] != 0.0, o[2] != 0.0, sw, o[17] != 0.0, _addr(o[4]), _addr(o[5]),
+        _addr(o[6]), nv, Int(o[8]), o[9] != 0.0, _addr(o[10]), _addr(o[11]), _addr(o[12]),
+        Int(slot[].vcurve.unsafe_ptr()) if nv > 0 else 0, state, o[13], o[14], o[15])
+    var source_words: List[Int] = [_addr(o[20]), Int(o[21])]
+    var saved = Int(slot[].stream.unsafe_ptr())
+    xseq_run_rnn_fit_stream(_model_entry(call), request, optimizer, Int(slot[].params.unsafe_ptr()),
+        Int(slot[].curve.unsafe_ptr()), Int(rates.unsafe_ptr()) + 4 * t0, Int(slot[].loop.unsafe_ptr()), options,
+        source_words, saved, saved + 8 * SOURCE_PART_WORDS, Int(o[28]))
+    _ = rates^
+    var ran = Int(slot[].stream[SOURCE_PART_WORDS + 2])
+    var classes = outputs if slot[].classifier else 0
+    slot[].scalars = [Float64(t0 + ran), Float64(longest), Float64(d), Float64(outputs), Float64(classes)]
     slot[].stamp += 1
     slot[].token = _TOKEN_BASE + slot[].stamp
     slot[].fitted = True
@@ -691,6 +810,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].opt.unsafe_ptr()), 1, len(slot[].opt))
     elif block == _BLOCK_LOOP:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
+    elif block == _BLOCK_STREAM:
+        call[].dst = MemberMatrix(Int(slot[].stream.unsafe_ptr()), 1, len(slot[].stream), MEMBER_I64)
     else:
         raise Error("member ABI: a recurrent member has no fitted block " + String(block))
     call[].block = block
@@ -832,12 +953,17 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
     var options = (call[].flags & MEMBER_FIT_OPTIONS) != 0
     if operation == MEMBER_OP_FIT:
-        if options:
+        if options and call[].param_count == _FIT_STREAM_WORDS:
+            _fit_stream(slot, call, False)
+        elif options:
             _fit_options(slot, call, False)
         else:
             _fit(slot, call)
     elif operation == MEMBER_OP_PARTIAL_FIT and options:
-        _fit_options(slot, call, True)
+        if call[].param_count == _FIT_STREAM_WORDS:
+            _fit_stream(slot, call, True)
+        else:
+            _fit_options(slot, call, True)
     elif operation == MEMBER_OP_PREDICT:
         if options:
             _predict_options(slot, call, False)

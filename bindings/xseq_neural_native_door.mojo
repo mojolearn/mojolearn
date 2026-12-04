@@ -19,52 +19,35 @@ from bindings.neural_labels_native_unpack import neural_encode_labels, neural_de
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.sys.compile import is_defined
-from std.memory import unsafe_memcpy
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.optimizer_real_unpack import optimizer_real
 from bindings.native_identity_key_door import NativeIdentityKey
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
-from bindings.member_held_view_door import member_held_drop
 from bindings.py_model_records import records_open, model_generation
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider
 from bindings.sequential_arrays_door import sequential_array, sequential_address, sequential_descriptor
-from bindings.optimizer_admission_door import opt_schedule
-from bindings.optimizer_schedule_native_door import schedule_run
-from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_SCHEDULE_VALUES
 from bindings.xseq_native_common_door import (
-    XF32P, XI32P, xseq_route, XseqRoute, xseq_base, xseq_input, xseq_zeros,
+    XI32P, xseq_route, XseqRoute, xseq_base, xseq_input, xseq_zeros,
     xseq_addr, xseq_f32p, xseq_reshape, xseq_curve_list, xseq_int, xseq_float, xseq_truth, xseq_is_int,
-    XseqStream, xseq_neural_provider, xseq_zeros_i64,
+    xseq_neural_provider,
 )
 from bindings.admitted_sequence_door import admit_nd_f32
-# lane stream-fits: fit(source=) / partial_fit(source=)
-from autograd.batch_source import (
-    BS_FIELD_STEPS, BS_FIELD_TARGETS, SOURCE_PART_WORDS, batch_source_class_scan,
-    RNN_STREAM_BALANCED, RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS,
-    batch_source_fit_words, batch_source_part_of, program_training_source_refuse, source_part_load,
-)
-from providers.python.batch_source_pyapi_door import (
-    batch_source_spec, batch_source_position_out, batch_source_hold, BS_DOOR_RECURRENT,
-)
-from providers.python.autograd_program_arrays_pyapi_door import is_integer_input
 from providers.python.xseq_public_lifecycle_pyapi_door import xseq_public_labels, xseq_private_input
-from core.xseq_marshal import xseq_fill_f32, xseq_codes_f32, xseq_take_native
+from core.xseq_marshal import xseq_codes_f32, xseq_take_native
 from sequence.perf3_seq_resident_words import seq_resident_token
-from sequence.fit_loop_words import fit_loop_words
-from bindings.fit_loop_pack import fit_loop_pack
 from sequence.xseq_neural_run import (
     XseqNeuralEntry, XseqOptimizer, XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,
-    xseq_run_as_f32_check, xseq_run_uniform, xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min,
+    xseq_run_as_f32_check, xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min,
     xseq_run_opt_sgd, xseq_run_opt_adam, xseq_run_opt_nadam, xseq_run_opt_lion, xseq_run_opt_rmsprop,
     xseq_run_opt_adagrad, xseq_run_rnn_cell, xseq_run_rnn_gates, xseq_run_rnn_rank_check, xseq_run_rnn_dims_check,
-    xseq_run_rnn_param_count, xseq_run_rnn_bound, xseq_run_rnn_schedule, xseq_run_rnn_fit, xseq_run_rnn_layout,
+    xseq_run_rnn_param_count, xseq_run_rnn_schedule, xseq_run_rnn_fit, xseq_run_rnn_layout,
     xseq_run_rnn_predict, xseq_run_mlp_scalars_check, xseq_run_mlp_hidden_check, xseq_run_mlp_out_name,
     xseq_run_copy_f32,
     xseq_run_mlp_layers_check, xseq_run_mlp_layer_check, xseq_run_mlp_pack, xseq_run_mlp_output_check,
     XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options,
-    xseq_run_rnn_predict_options, xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream, xseq_run_balanced_class_weights, xseq_run_remap_codes,
+    xseq_run_rnn_predict_options, xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_balanced_class_weights, xseq_run_remap_codes,
     xseq_run_step_weights, xseq_run_lengths_check, xseq_run_class_counts, RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE,
     RNN_REVIEW_SABOTAGE_LENGTHS_HOST, RNN_REVIEW_SABOTAGE_PADDING_DEVICE, RNN_REVIEW_SABOTAGE_PADDING_HOST,
 )
@@ -211,31 +194,6 @@ def _rnn_optimizer(name: PythonObject, options: PythonObject, context: PythonObj
                                     _opt_real(py_item(o, nk[].k_weight_decay)), _opt_real(py_item(o, nk[].k_momentum)))
     return xseq_run_opt_adagrad(kind, _opt_real(py_item(o, nk[].k_lr_decay)), _opt_real(py_item(o, nk[].k_eps)), _opt_real(py_item(o, nk[].k_weight_decay)),
                                 _opt_real(py_item(o, nk[].k_initial_accumulator_value)))
-
-
-def _rnn_rates(fields: PythonObject, steps: Int, context: PythonObject) raises -> PythonObject:
-    """The float32 learning rate of every optimizer step: the built-in
-    schedule's `lr_values(steps)` (one native series), else `learning_rate`
-    repeated."""
-    var nk = xseq_keys()
-    var schedule = py_get(fields, nk[].k_lr_schedule)
-    if schedule is not None:
-        var optimizer_context = py_item(context, nk[].k_optimizer_context)
-        opt_schedule(schedule, optimizer_context)
-        return schedule_run(OPTIMIZER_OPN_SCHEDULE_VALUES, schedule, Python.tuple(steps), optimizer_context)
-    var rates = xseq_zeros(Python.tuple(steps), context)
-    var rate = Float32(_opt_real(py_item(fields, nk[].k_learning_rate)))
-    xseq_fill_f32(xseq_f32p(rates), steps, rate)
-    _ = rates  # keep the Python object alive through the native call above
-    return rates
-
-
-def _buffer_address(value: PythonObject) raises -> PythonObject:
-    """The data address of an ndarray or an `array.array`."""
-    var b = native_loaded_module("builtins")
-    if Bool(py=py_call(b.isinstance, value, native_loaded_module("array").array)):
-        return py_call(_method(value, "buffer_info"))[0]
-    return xseq_addr(value)
 
 
 # ---------------------------------------------------------------- fitted-weight records
@@ -487,69 +445,9 @@ def _rnn_class_weights(fields: PythonObject, target: PythonObject, n: Int, steps
     return words
 
 
-struct _RnnStart(Movable):
-    """The parameters a recurrent fit starts from (lane stream-fits: one body for the array and the streamed fit):
-    the fitted ones (warm_start, partial_fit) when they fit the layout, else a fresh seeded draw; the stream whose
-    later draws seed the fit; the parameter count."""
-
-    var params: PythonObject
-    var stream: XseqStream
-    var warm: Bool
-    var total: Int
-
-    def __init__(out self, var params: PythonObject, var stream: XseqStream, warm: Bool, total: Int):
-        self.params = params^
-        self.stream = stream^
-        self.warm = warm
-        self.total = total
-
-
-def _rnn_start_params(model: PythonObject, fields: PythonObject, route: XseqRoute, fo: RnnFieldOptions, cell: Int,
-                      d: Int, hidden: Int, layers: Int, outputs: Int, partial: Bool,
-                      context: PythonObject) raises -> _RnnStart:
-    """`_RnnStart` of a fit: writes params_ (a read-only view) and returns its buffer."""
-    var nk = xseq_keys()
-    var stream = XseqStream(py_get(fields, nk[].k_random_state), context)
-    var total = xseq_run_rnn_param_count_dirs(cell, d, hidden, layers, outputs, fo.dirs)
-    # warm_start / partial_fit: start from the fitted parameters when they fit this layout
-    var params = PythonObject(None)
-    var warm = (fo.warm_start or partial) and py_contains(fields, nk[].k_params_)
-    if warm:
-        var old = admit_nd_f32(xseq_private_input(py_item(fields, nk[].k_params_), context, "params_"), "params_",
-                               False, context)
-        if Int(py=old.size) == total:
-            params = xseq_zeros(Python.tuple(total), context)
-            unsafe_memcpy(dest=xseq_f32p(params), src=xseq_f32p(old), count=total)
-            _ = old
-        else:
-            warm = False
-    member_held_drop(model)  # the new params_ is not the held state's (the public predict imports it once)
-    if not warm:
-        var bound = xseq_run_rnn_bound(xseq_float(py_item(fields, nk[].k_hidden_size)))
-        params = xseq_zeros(Python.tuple(total), context)
-        var params_address = Int(py=xseq_addr(params))
-        var output_provider = xseq_neural_provider(route.output)
-        var output_entry = _entry(output_provider)
-        var py0 = Python()
-        with GILReleased(py0):
-            stream.offset = xseq_run_uniform(output_entry, params_address, total, stream.seed, stream.offset, -bound, bound)
-        _ = output_provider
-    py_setitem(fields, nk[].k_params_, xseq_readonly_view(params))
-    return _RnnStart(params, stream^, warm, total)
-
-
-def _rnn_rates_from(fields: PythonObject, t0: Int, steps: Int, context: PythonObject) raises -> PythonObject:
-    """_rnn_rates for the steps t0 .. t0 + steps - 1 (partial_fit continues a schedule where it stopped)."""
-    if t0 == 0:
-        return _rnn_rates(fields, steps, context)
-    var whole = _rnn_rates(fields, t0 + steps, context)
-    var b = native_loaded_module("builtins")
-    var part = xseq_zeros(Python.tuple(steps), context)
-    var src = XF32P(unsafe_from_address=Int(py=_buffer_address(whole)))
-    unsafe_memcpy(dest=xseq_f32p(part), src=src + t0, count=steps)
-    _ = whole
-    _ = b
-    return part
+# The streamed fit's start parameters and rates (`_RnnStart`, `_rnn_start_params`, `_rnn_rates_from`,
+# `_rnn_rates`, `_buffer_address`) had no reader left once it moved (wave 4f): the member draws or imports the
+# start parameters and evaluates the rates (sequence/sequence_member.mojo `_fit_stream`).
 
 
 # TOMBSTONE (not an experiment): the recurrent public fit and predict (`_rnn_fit_op`, `_rnn_fit_full`,
@@ -712,278 +610,9 @@ def _rnn_target(model: PythonObject, fields: PythonObject, y_source: PythonObjec
     return target
 
 
-comptime _XI64P = MutPointer[Int64, MutUntrackedOrigin]
-
-
-def _rnn_fit_source(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """fit(source=) and partial_fit(source=, steps=) of the recurrent estimators (lane stream-fits, 2026-11-25).
-    UNPACK: the exact BatchSource handle's words (providers/python/batch_source_pyapi_door.mojo
-    batch_source_spec: opened with inputs=("steps",), target="targets"), the step count, the parameters
-    (_rnn_start_params, as an array fit), the optimizer state of partial_fit, and the position to train from: the
-    estimator's saved source part (`_source_state_`) when partial_fit continues, else the handle's. A classifier's
-    classes are the source's class indices (classes_ = 0 .. K - 1, K scanned once from the targets on its first
-    fit). RUN: one RNN_FIT call in its streamed form (sequence/xseq_neural_run.mojo xseq_run_rnn_fit_stream): the
-    training image runs sequence/recurrent.mojo rnn_fit_stream in place on the source the handle's owner keeps
-    (its address; opened by the first fit, reused by the later ones). PACK: params_, the per-step
-    loss_curve_, the optimizer state, `_source_state_` (the consumed position and the source's binding words, so a
-    pickled estimator resumes in a fresh process on the same next batch) and the consumed position on the handle.
-    fit trains max_epochs epochs of the source from its position; partial_fit the rest of the current epoch, or
-    exactly `steps` batches."""
-    var nk = xseq_keys()
-    var fo = rnn_field_options(fields)
-    var route = xseq_route(model, fields, context)
-    var partial = xseq_truth(_arg(args, 8))
-    if args[0] is not None or args[1] is not None:
-        raise Error("TypeError: fit(source=) takes no X or y: the source holds the sequences and their targets")
-    if _arg(args, 2) is not None:
-        raise Error("TypeError: fit(source=) takes no lengths: they are the source's record lengths")
-    var source = args[9]
-    var spec = batch_source_spec(source)  # the exact connected BatchSource only (no Python iterable or callback)
-    if len(spec.inputs) != 1 or spec.inputs[0] != BS_FIELD_STEPS or spec.target != BS_FIELD_TARGETS:
-        raise Error("ValueError: fit(source=) reads a BatchSource opened with inputs=('steps',) and target='targets'")
-    # the source the handle's owner keeps (lane w3i11-source-keep; autograd/batch_source.mojo "the streamed fits"):
-    # opened here once, reused by every later fit and partial_fit while it stands at the handle's position; the
-    # training image uses it in place through its address. `hold` keeps the owner object alive through the call.
-    var hold = batch_source_hold[False, BS_DOOR_RECURRENT](source, spec.copy())
-    var max_steps = 0
-    var steps_in = _arg(args, 10)
-    if steps_in is not None:
-        if not is_integer_input(steps_in) or Int(py=steps_in) < 1:
-            raise Error("ValueError: steps must be a positive integer or None")
-        max_steps = Int(py=steps_in)
-    var task = Int(py=_attr(py_type(model), "_TASK"))
-    var width = Int(py=source.n_features)
-    var longest = Int(py=source.max_length)
-    var n = Int(py=source.n_records)
-    var nb = Int(py=source.n_batches)
-    var tw = Int(py=source.target_width)
-    var rows_per = longest if fo.seq_out else 1
-    xseq_run_rnn_dims_check(n, longest)
-    var fitted = partial and py_contains(fields, nk[].k_params_) and py_contains(fields, nk[].k_n_outputs_)
-    if fitted and width != Int(py=py_item(fields, nk[].k_n_features_in_)):
-        raise Error("ValueError: the source's records have " + String(width) + " features; the model was fitted on "
-                    + String(py=py_call(builtin_types()[].t_str, py_item(fields, nk[].k_n_features_in_))))
-    # partial_fit continues at the position its state saved, on the same sealed data, plan and fields
-    if fitted:
-        var kept = _field(fields, "_source_state_", PythonObject(None))
-        if kept is not None:
-            var part = source_part_load(_XI64P(unsafe_from_address=Int(py=xseq_addr(kept))))
-            _ = kept
-            if part.present:
-                if not spec.sealed:
-                    raise Error("ValueError: partial_fit(source=): the shard index under " + spec.path + " records no "
-                                + "content digest, so a resume could not tell these shards from other data of the "
-                                + "same shape; call BatchSource.seal(path) once after writing the shards")
-                program_training_source_refuse(batch_source_part_of(spec), part, "partial_fit(source=)")
-                spec.epoch = part.epoch
-                spec.consumed = part.consumed
-    # the steps of this call: from the pending batch, max_epochs epochs (fit), the rest of the epoch (partial_fit)
-    # or exactly `steps`
-    var first = spec.consumed if spec.consumed < nb else 0
-    var total = max_steps
-    if total == 0:
-        total = nb - first
-        if not partial:
-            total += (xseq_int(py_item(fields, nk[].k_max_epochs)) - 1) * nb
-    # the outputs: a regressor's target row is n_outputs_ words a step; a classifier's one class index a step
-    var outputs = 0
-    if task == 0:
-        if tw < 1 or tw % rows_per != 0:
-            raise Error("ValueError: fit(source=): each record's target row must hold n_outputs words"
-                        + (String(" a step, padded to the longest record") if fo.seq_out else String(""))
-                        + "; the source's targets have width " + String(tw))
-        outputs = tw // rows_per
-        if fitted and outputs != Int(py=py_item(fields, nk[].k_n_outputs_)):
-            raise Error("ValueError: the source's targets have another n_outputs_ than the fitted model")
-        py_setitem(fields, nk[].k__y_1d, outputs == 1)
-    else:
-        if tw != rows_per:
-            raise Error("ValueError: fit(source=): a classifier reads one class index a record"
-                        + (String(" a step, padded to the longest record") if fo.seq_out else String(""))
-                        + "; the source's targets have width " + String(tw))
-        if fitted:
-            outputs = Int(py=py_item(fields, nk[].k_n_outputs_))
-        else:
-            # the one class admission of this opened source (the training image's check answers from it)
-            outputs = batch_source_class_scan(hold.src[], 0, "fit(source=)")
-            if outputs < 2:
-                raise Error("classification needs at least two classes")
-            var classes = xseq_zeros_i64(Python.tuple(outputs), context)
-            var cp = _XI64P(unsafe_from_address=Int(py=xseq_addr(classes)))
-            for k in range(outputs):  # small-loop(classes: the class labels, PACK)
-                cp[k] = Int64(k)
-            py_setitem(fields, nk[].k_classes_, classes)
-    py_setitem(fields, nk[].k_n_outputs_, outputs)
-    py_setitem(fields, nk[].k_n_features_in_, width)
-    # CLASS WEIGHTS (lanes fable-finalize, stream-fits-2): a dict {class: weight}, one weight a class in classes_
-    # order, applied to every record (to every valid step with output="sequence") by its own label, batch by batch
-    # (sequence/recurrent.mojo rnn_fit_stream); 'balanced' is counted by the training image in its one admission
-    # read of the source's targets (RNN_STREAM_BALANCED; sequence/ops_impl.mojo), valid steps only.
-    var cw = PythonObject(None)
-    var stream_flags = 0
-    var cw_in = _field(fields, "class_weight", PythonObject(None))
-    if cw_in is not None:
-        if task != 1:
-            raise Error("ValueError: class_weight is for classifiers")
-        if _eq(cw_in, "balanced"):
-            stream_flags = RNN_STREAM_BALANCED
-        else:
-            cw = _rnn_class_weights(fields, PythonObject(None), n, rows_per, PythonObject(None), outputs, context)
-    # SAMPLE WEIGHTS AND INITIAL STATES (lane stream-fits-2): one per RECORD, the records numbered over the shards in
-    # index order (BatchSource.n_records): sample_weight (n_records,) or with output="sequence" (n_records,
-    # max_length); h_0 / c_0 (num_layers * num_directions, n_records, hidden_size). Each batch gathers its records'.
-    var sw = PythonObject(None)
-    var sw_steps = False
-    if _arg(args, 3) is not None:
-        sw = _rnn_f32(args[3], "sample_weight", context)
-        if Int(py=sw.ndim) == 2 and fo.seq_out and Int(py=sw.shape[0]) == n and Int(py=sw.shape[1]) == longest:
-            sw_steps = True
-        elif not (Int(py=sw.ndim) == 1 and Int(py=sw.shape[0]) == n):
-            raise Error("ValueError: fit(source=): sample_weight must have shape (n_records,) = (" + String(n) + ",)"
-                        + (String(" or (n_records, max_length) = (" + String(n) + ", " + String(longest) + ")")
-                           if fo.seq_out else String("")) + ": one weight a record of the source")
-    # VALIDATION PER PASS (lanes fable-finalize, stream-fits-2): validation_data=(X_val, y_val, lengths_val) arrays,
-    # padded to the source's max_length; their loss is taken at the end of every pass over the source this call
-    # completes (validation_loss_, best_epoch_). early_stopping stops after n_iter_no_change passes without an
-    # improvement of tol; restore_best (fit) keeps the best pass's parameters. The monitor carries across
-    # partial_fit calls (`_stream_monitor_`), so a resumed run stops where the uninterrupted one does.
-    var vx = PythonObject(None)
-    var vy = PythonObject(None)
-    var vlengths = PythonObject(None)
-    var nv = 0
-    var vd = _arg(args, 6)
-    if vd is not None:
-        if len(vd) != 2 and len(vd) != 3:
-            raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
-        if len(vd) != 3 or vd[2] is None:
-            raise Error("ValueError: fit(source=): validation_data needs the validation sequences' lengths, "
-                        + "(X_val, y_val, lengths_val): the source's records are masked by theirs")
-        vx = _rnn_x(vd[0], fields, False, context)
-        nv = Int(py=vx.shape[0])
-        if Int(py=vx.shape[1]) != longest:
-            raise Error("ValueError: fit(source=): the validation sequences must be padded to the source's "
-                        + "max_length (" + String(longest) + " steps)")
-        vlengths = _rnn_fit_lengths(vd[2] if len(vd) == 3 else PythonObject(None), nv, longest, "validation",
-                                    context, True)
-        vy = _rnn_target(model, fields, vd[1], nv, rows_per, fo.seq_out, True, route, context, False, vlengths)
-    if fo.early_stopping and nv == 0:
-        raise Error("ValueError: fit(source=) with early_stopping needs validation_data=(X_val, y_val, lengths_val): "
-                    + "no part of a stream is held out (validation_fraction holds out the end of an array)")
-    var restore = (not partial) and nv > 0 and (True if _arg(args, 7) is None else xseq_truth(args[7]))
-    var cell = _rnn_cell(model, fields)
-    var hidden = xseq_int(py_item(fields, nk[].k_hidden_size))
-    var layers = xseq_int(py_item(fields, nk[].k_num_layers))
-    var slots = layers * fo.dirs
-    var h0 = _rnn_state_arg(_arg(args, 4), slots, n, hidden, "h_0", context)
-    var c0 = _rnn_state_arg(_arg(args, 5), slots, n, hidden, "c_0", context)
-    _rnn_c0_check(h0, c0, cell)
-    var start = _rnn_start_params(model, fields, route, fo, cell, width, hidden, layers, outputs, partial, context)
-    var n_params = start.total
-    var params = start.params
-    # the dropout masks' seed from the estimator's random_state alone (a fresh stream, not the one the parameter
-    # draw advanced), so a partial_fit that continues from saved parameters keys its masks as the uninterrupted run
-    var mask_stream = XseqStream(py_get(fields, nk[].k_random_state), context)
-    var seed = mask_stream.child_seed()
-    var optimizer = _rnn_optimizer(py_get(fields, nk[].k_optimizer), py_get(fields, nk[].k_optimizer_options), context)
-    var state = PythonObject(None)
-    var t0 = 0
-    if partial:
-        var kept_state = _field(fields, "_optimizer_state_", PythonObject(None))
-        state = xseq_zeros(Python.tuple(3 * n_params + 4), context)
-        if kept_state is not None and start.warm and Int(py=kept_state.size) == 3 * n_params + 4:
-            unsafe_memcpy(dest=xseq_f32p(state), src=xseq_f32p(kept_state), count=3 * n_params + 4)
-            t0 = Int(xseq_f32p(state)[3 * n_params + 3])
-        else:
-            var sp = xseq_f32p(state)
-            sp[3 * n_params] = Float32(1.0)
-            sp[3 * n_params + 1] = Float32(1.0)
-            sp[3 * n_params + 2] = Float32(1.0)
-    var rates = _rnn_rates_from(fields, t0, total, context)
-    var losses = xseq_zeros(Python.tuple(total), context)
-    # the passes over the source this call completes (each ends with the validation loss); the request's epochs is
-    # the validation curve's length (at least 1: the run side sizes its words by it)
-    var passes = (first + total) // nb
-    var v_epochs = max(1, passes)
-    var vcurve = PythonObject(None)
-    if nv > 0:
-        # the passes' losses, the two result words, then the monitor words (sequence/recurrent.mojo
-        # RNN_STREAM_MONITOR_WORDS): partial_fit continues the monitor an earlier call left
-        vcurve = xseq_zeros(Python.tuple(v_epochs + 2 + RNN_STREAM_MONITOR_WORDS), context)
-        var carried = _field(fields, "_stream_monitor_", PythonObject(None)) if fitted else PythonObject(None)
-        if carried is not None and Int(py=carried.size) == RNN_STREAM_MONITOR_WORDS:
-            var cm = _rnn_f32(carried, "_stream_monitor_", context)
-            unsafe_memcpy(dest=xseq_f32p(vcurve) + v_epochs + 2, src=xseq_f32p(cm), count=RNN_STREAM_MONITOR_WORDS)
-            _ = cm
-    var request = XseqRnnFitRequest(cell, width, hidden, layers, outputs, task, n, longest, v_epochs, spec.batch,
-                                    spec.shuffle, seed)
-    var o = XseqRnnFitOptions(
-        fo.dirs, fo.seq_out, fo.no_bias, 0 if sw is None else Int(py=xseq_addr(sw)), sw_steps,
-        0 if cw is None else Int(py=xseq_addr(cw)), 0 if h0 is None else Int(py=xseq_addr(h0)),
-        0 if c0 is None else Int(py=xseq_addr(c0)), nv,
-        fo.n_iter_no_change if (fo.early_stopping and nv > 0) else 0, restore,
-        0 if vx is None else Int(py=xseq_addr(vx)), 0 if vy is None else Int(py=xseq_addr(vy)),
-        _rnn_lengths_address(vlengths), 0 if vcurve is None else Int(py=xseq_addr(vcurve)),
-        0 if state is None else Int(py=xseq_addr(state)), fo.dropout, fo.clip, fo.tol)
-    var provider = xseq_neural_provider(route.entries)
-    var entry = _entry(provider)
-    var loop_words = fit_loop_words()
-    # the position to train from (partial_fit continuing its saved one; else the handle's, where the owner stands)
-    hold.src[].seek(spec.epoch, spec.consumed)
-    var words = batch_source_fit_words(hold.src, total)
-    var saved = xseq_zeros_i64(Python.tuple(SOURCE_PART_WORDS), context)
-    var position = List[Int64](length=RNN_STREAM_POSITION_WORDS, fill=Int64(0))
-    var params_address = Int(py=xseq_addr(params))
-    var losses_address = Int(py=xseq_addr(losses))
-    var rates_address = Int(py=_buffer_address(rates))
-    var saved_address = Int(py=xseq_addr(saved))
-    var py = Python()
-    with GILReleased(py):
-        xseq_run_rnn_fit_stream(entry, request, optimizer, params_address, losses_address, rates_address,
-                                Int(loop_words.unsafe_ptr()), o, words, saved_address, Int(position.unsafe_ptr()),
-                                stream_flags)
-    _ = hold^  # keep the source's owner and every buffer alive through the native call above
-    _ = sw
-    _ = h0
-    _ = c0
-    _ = provider
-    _ = params
-    _ = state
-    _ = losses
-    _ = rates
-    _ = saved
-    _ = cw
-    _ = vx
-    _ = vy
-    _ = vlengths
-    _ = route.owner  # the route's images stay loaded through the call above
-    if vcurve is not None:
-        var vp = xseq_f32p(vcurve)
-        var vran = Int(vp[v_epochs])
-        py_setitem(fields, PythonObject("validation_loss_"), vcurve[py_call(builtin_types()[].t_slice,
-                                                                             PythonObject(0), PythonObject(vran))])
-        py_setitem(fields, PythonObject("best_epoch_"), Int(vp[v_epochs + 1]))
-        # the monitor the next partial_fit(source=) continues
-        var monitor = xseq_zeros(Python.tuple(RNN_STREAM_MONITOR_WORDS), context)
-        unsafe_memcpy(dest=xseq_f32p(monitor), src=vp + v_epochs + 2, count=RNN_STREAM_MONITOR_WORDS)
-        py_setitem(fields, PythonObject("_stream_monitor_"), monitor)
-        _ = vcurve  # vp reads its storage: keep it alive past the last read
-    else:
-        py_setitem(fields, PythonObject("_stream_monitor_"), PythonObject(None))
-    batch_source_position_out(source, Int(position[0]), Int(position[1]))
-    var ran = Int(position[2])
-    _ = position^
-    var curve = losses
-    if ran != total:
-        # early stopping ended the call after `ran` steps
-        curve = losses[py_call(builtin_types()[].t_slice, PythonObject(0), PythonObject(ran))]
-    if partial:
-        py_setitem(fields, PythonObject("_optimizer_state_"), state)
-    py_setitem(fields, PythonObject("_source_state_"), saved)
-    py_setitem(fields, nk[].k_loss_curve_, curve)
-    py_setitem(fields, nk[].k_n_iter_, (t0 if partial else 0) + ran)
-    py_setitem(fields, nk[].k_n_timesteps_, longest)
-    py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop_words))
-    return model
+# TOMBSTONE (not an experiment): the streamed recurrent fit (`_rnn_fit_source`, fit(source=) /
+# partial_fit(source=)) moved to the member (lane typed-core-L7 wave 4f): providers/python/member_rnn_boundary_door.mojo
+# `_rnn_public_fit_source` (UNPACK, PACK) and sequence/sequence_member.mojo `_fit_stream` (RUN).
 
 
 def xseq_rnn_sequence_score(model: PythonObject, prediction: PythonObject, args: PythonObject,
