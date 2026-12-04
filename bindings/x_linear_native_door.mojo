@@ -20,7 +20,7 @@
 # same call decoded; Lasso / ElasticNet score the prediction buffer as it is.
 #
 # Every operation here is three calls: UNPACK and PACK in the group's
-# bindings/x_linear_<group>_unpack.mojo / _pack.mojo (cd, infer, isotonic,
+# bindings/x_linear_<group>_unpack.mojo / _pack.mojo (cd, infer,
 # regressors, sgd, cv), RUN in x_linear/door_run.mojo with the GIL released
 # and no Python object. The scores are a split predict and the metric door's
 # own operation. RidgeCV's split path is the one loop driven from here (a
@@ -37,7 +37,7 @@ from providers.python.member_xlinear_boundary_door import (
     xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_huber_public_fit, xl_regressor_public_predict,
     xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std, xl_ridge_cv_public_fit,
     xl_ridge_cv_splits_public_fit, xl_enetcv_public_fit, xl_ridge_classifier_public_fit, xl_classifier_public_query,
-    xl_sgd_public_fit, xl_one_class_public, xl_sgd_public_proba,
+    xl_sgd_public_fit, xl_one_class_public, xl_sgd_public_proba, xl_isotonic_public_fit, xl_isotonic_public_transform,
 )
 from core.sgd_member import (
     SGD_MEMBER_REGRESSOR, SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PERCEPTRON,
@@ -63,12 +63,6 @@ from bindings.py_balanced import py_fields, py_item
 from bindings.admitted_input_unpack import admitted_vector, admitted_array
 from bindings.x_linear_common_unpack import XlDecision, xl_decision_refuse
 from bindings.classical_labels_door import labels_address, labels_cast, classical_decode_labels
-from x_linear.door_run import xl_isotonic_fit_run
-from bindings.x_linear_common_unpack import xl_fit_released
-from bindings.x_linear_isotonic_unpack import (
-    xl_isotonic_fit_unpack, xl_isotonic_transform_unpack, xl_isotonic_refit_transform_unpack,
-)
-from bindings.x_linear_isotonic_pack import xl_isotonic_fit_pack, xl_isotonic_transform_pack
 from x_linear.door_run import XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_decision_run, xl_bayes_sigma_run
 from x_linear.door_run import (
     xl_logcv_fit_run,
@@ -611,27 +605,14 @@ def xl_fit_ridge_classifier(model: PythonObject, args: PythonObject, entries: XL
 
 
 def xl_isotonic(model: PythonObject, operation: Int, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """IsotonicRegression.fit / fit_transform / transform / predict: UNPACK
-    (bindings/x_linear_isotonic_unpack.mojo), RUN (x_linear/door_run.mojo,
-    GIL released), PACK (bindings/x_linear_isotonic_pack.mojo).
-    fit_transform is the fit's three steps, then the transform's over the
-    column the fit already converted."""
+    """IsotonicRegression.fit / fit_transform / transform / predict on its
+    XLinear member state (kind 14; providers/python/member_xlinear_boundary_door.mojo
+    `xl_isotonic_public_fit` / `xl_isotonic_public_transform`, lane
+    typed-core-L1 wave 4h): fit_transform transforms the column the fit
+    already admitted."""
     if operation == X_LINEAR_OPN_ISOTONIC_FIT or operation == X_LINEAR_OPN_ISOTONIC_FIT_TRANSFORM:
-        var fields = py_fields(model)
-        var fitting = xl_isotonic_fit_unpack(model, fields, args, entries, context)
-        var rising = False
-        var py = Python()
-        with GILReleased(py):
-            rising = xl_isotonic_fit_run(fitting.fit.request, fitting.auto, fitting.targets)
-        xl_isotonic_fit_pack(fields, fitting, rising, context)
-        if operation == X_LINEAR_OPN_ISOTONIC_FIT:
-            return model
-        var again = xl_isotonic_refit_transform_unpack(model, fields, fitting, entries, context)
-        xl_fit_released(again.fit, model)
-        return xl_isotonic_transform_pack(again, context)
-    var call = xl_isotonic_transform_unpack(model, args[0], entries, context)
-    xl_fit_released(call.fit, model)
-    return xl_isotonic_transform_pack(call, context)
+        return xl_isotonic_public_fit(model, args, operation == X_LINEAR_OPN_ISOTONIC_FIT_TRANSFORM, entries, context)
+    return xl_isotonic_public_transform(model, args[0], entries, context)
 
 
 

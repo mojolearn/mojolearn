@@ -60,7 +60,7 @@ from bindings.msel_split_unpack import MselRoutePin, msel_split_route
 from bindings.msel_split_spec_unpack import msel_split_spec_read
 from bindings.msel_split_spec_pack import msel_spec_capsule
 from bindings.msel_split_spec_run import MselSplitSpec, msel_spec_mint, MSEL_SPEC_LISTED, MSEL_SPEC_KFOLD
-from bindings.x_linear_isotonic_unpack import _xl_isotonic_check
+from bindings.x_linear_common_unpack import _xl_column
 from bindings.x_linear_route_unpack import xl_route, xl_ops_require
 from core.entry_table import EntryRef, entry_ref_word
 from core.hostptr import f32_ptr
@@ -557,17 +557,38 @@ def _xl_logistic_cv_words(fields: PythonObject, context: PythonObject,
     return words^
 
 
+def _xl_isotonic_check(fields: PythonObject) raises:
+    """IsotonicRegression.fit's first refusal (out_of_bounds), the old
+    `xl_isotonic_fit_unpack`'s words (moved here, lane typed-core-L1 wave 4h)."""
+    var nk = x_linear_keys()
+    if not py_contains(Python.tuple("nan", "clip", "raise"), py_item(fields, nk[].k_out_of_bounds)):
+        raise Error("mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'")
+
+
+def _xl_isotonic_oob(fields: PythonObject) raises -> Float64:
+    """The out-of-bounds word (2 'raise', 1 'clip', else 0 'nan'), read as
+    the old transform read it on every call."""
+    var nk = x_linear_keys()
+    var mode = py_item(fields, nk[].k_out_of_bounds)
+    return 2.0 if _eq(mode, PythonObject("raise")) else (1.0 if _eq(mode, PythonObject("clip")) else 0.0)
+
+
 def _xl_isotonic_words(fields: PythonObject) raises -> List[Float64]:
     """Kind 14: `xl_isotonic_fit_unpack`'s refusal (out_of_bounds), then
     the seven words."""
-    var nk = x_linear_keys()
     _xl_isotonic_check(fields)
+    return _xl_isotonic_param_words(fields)
+
+
+def _xl_isotonic_param_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 14's seven NEW words, no refusal (an import of a fitted model:
+    the old transform checked nothing)."""
+    var nk = x_linear_keys()
     var increasing = py_item(fields, nk[].k_increasing)
     var direction = 2.0 if _eq(increasing, PythonObject("auto")) else (1.0 if _truth(increasing) else 0.0)
     var y_min = py_item(fields, nk[].k_y_min)
     var y_max = py_item(fields, nk[].k_y_max)
-    var mode = py_item(fields, nk[].k_out_of_bounds)
-    var oob = 2.0 if _eq(mode, PythonObject("raise")) else (1.0 if _eq(mode, PythonObject("clip")) else 0.0)
+    var oob = _xl_isotonic_oob(fields)
     return [Float64(XL_MEMBER_ISOTONIC), direction, 0.0 if y_min is None else 1.0, _xl_or(y_min, 0.0),
         0.0 if y_max is None else 1.0, _xl_or(y_max, 0.0), oob]
 
@@ -1205,6 +1226,8 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         # count only (no cv spec is minted, nothing is checked; lane
         # typed-core-L1 wave 4g)
         return [Float64(XL_MEMBER_LOGISTIC_CV), _intercept_word(fields), 100.0, 1.0e-4, 5.0, 0.0, 1.0, 1.0]
+    if kind == XL_MEMBER_ISOTONIC:
+        return _xl_isotonic_param_words(fields)
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
 
 
@@ -2481,5 +2504,181 @@ def xl_sgd_public_proba(model: PythonObject, source: PythonObject, entries: XLin
         _xl_sgd_query(model, held, x, MEMBER_OP_PREDICT_PROBA, MemberMatrix(labels_address(result), x.rows, width),
             SGD_MEMBER_PROBA_ASKED)
     _ = x
+    _ = held.keeper
+    return result
+
+
+# ================================================================ IsotonicRegression
+# (lane typed-core-L1 wave 4h): fit, fit_transform, transform and predict on
+# the XLinear member's kind 14 (core/xlinear_member.mojo `_isotonic_fit`,
+# `_isotonic_into`: the same ALGO_ISOTONIC / ALGO_ISOTONIC_PREDICT requests the
+# old door built). X_thresholds_ and y_thresholds_ ARE views of the state's
+# joined knots (the THRESHOLDS block, [X | y]), so the predict reads them in
+# place: the old door's per-call knots record (a prepared-registry lookup,
+# slot reads and a 2k-word compare, or a join) is gone. The old door's
+# bindings/x_linear_isotonic_unpack.mojo and _pack.mojo are deleted (code
+# recoverable at this commit's parent).
+
+
+def _xl_isotonic_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    state: Int, plan_key: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS of kind 14: hand `state` to the held owner and point
+    X_thresholds_ / y_thresholds_ at views of its THRESHOLDS block; `fit`:
+    the old `xl_isotonic_fit_pack`'s attributes in its order (increasing_,
+    X_min_, X_max_, X_thresholds_, y_thresholds_, n_features_in_). The hold
+    keeps the two view addresses and the words the transform reads (X_min_,
+    X_max_, the out-of-bounds word)."""
+    var nk = x_linear_keys()
+    var call = MemberCall(plan.route, state)
+    var rising = False
+    var x_min = 0.0
+    var x_max = 0.0
+    var knots = 0
+    var k = 0
+    try:
+        call.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        rising = scalars[0] != 0.0
+        x_min = scalars[1]
+        x_max = scalars[2]
+        call.block = XL_MEMBER_BLOCK_THRESHOLDS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        knots = call.dst.data
+        k = call.dst.cols
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [knots, knots + 4 * k]
+    var words: List[Float64] = [x_min, x_max, plan.params[6]]
+    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var xs = member_view_native_array(owner, knots, k, 0, "<f4", context)
+    var ys = member_view_native_array(owner, knots + 4 * k, k, 0, "<f4", context)
+    if fit:
+        py_setitem(fields, nk[].k_increasing_, PythonObject(rising))
+        py_setitem(fields, nk[].k_X_min_, PythonObject(x_min))
+        py_setitem(fields, nk[].k_X_max_, PythonObject(x_max))
+    py_setitem(fields, nk[].k_X_thresholds_, xs)
+    py_setitem(fields, nk[].k_y_thresholds_, ys)
+    if fit:
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(1))
+    return owner
+
+
+def _xl_isotonic_hold(model: PythonObject, fields: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> MemberHeldView:
+    """THE VIEW HOLD of kind 14: the held state when X_thresholds_ and
+    y_thresholds_ are still its views and X_min_, X_max_ and the current
+    out_of_bounds its words (the fields the old transform read on every
+    call); else the fields imported ONCE into a new state (its NEW words from
+    the current out_of_bounds), kept, and the two views re-pointed."""
+    var nk = x_linear_keys()
+    var xs = -1
+    var ys = -1
+    try:
+        xs = Int(py=classical_address(py_item(fields, nk[].k_X_thresholds_)))
+        ys = Int(py=classical_address(py_item(fields, nk[].k_y_thresholds_)))
+    except:
+        xs = -1
+    var views: List[Int] = [xs, ys]
+    var words: List[Float64] = [_float(py_item(fields, nk[].k_X_min_)), _float(py_item(fields, nk[].k_X_max_)),
+        _xl_isotonic_oob(fields)]
+    var held = member_held_view(model, entries.owner, context, views, words)
+    if held.published:
+        return held^
+    var fresh = MemberHeldView()
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_isotonic_param_words(fields)
+    var state = _xl_isotonic_state(fields, context, plan)
+    var owner = _xl_isotonic_pack_views(model, fields, context, plan, state, entries.owner, False)
+    fresh.plan = plan^
+    fresh.state = state
+    fresh.keeper = owner
+    fresh.published = True
+    return fresh^
+
+
+def _xl_isotonic_query(model: PythonObject, held: MemberHeldView, t: AdmittedX,
+    context: PythonObject) raises -> PythonObject:
+    """RUN of one held transform over an admitted column into a new (n,)
+    float32 vector, the GIL released (the predict entry tests the words, as
+    the old door's did)."""
+    var result = admitted_vector(t.rows, "<f4", context)
+    if t.rows > 0:
+        var call = MemberCall(held.plan.route, held.state)
+        call.x = MemberMatrix(t.address, t.rows, 1)
+        call.dst = MemberMatrix(labels_address(result), t.rows, 1)
+        var py = Python()
+        try:
+            with GILReleased(py):
+                _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        except error:
+            _xl_refuse_as_model(error^, model)
+    return result
+
+
+def xl_isotonic_public_fit(model: PythonObject, args: PythonObject, transform: Bool, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """IsotonicRegression.fit(X, y, sample_weight) and (`transform`)
+    fit_transform: the old door's refusals in its order (out_of_bounds, the
+    route, X, y, the weights); a NEW kind-14 state fitted with the GIL
+    released, PACK as views; fit_transform then the held transform over the
+    column the fit already admitted."""
+    var fields = py_fields(model)
+    _xl_isotonic_check(fields)
+    xl_ops_require(entries)
+    var x = _xl_column(args[0], "X", context)
+    var y = _xl_vector(args[1], x.rows, context)
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], x.rows, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_isotonic_param_words(fields)
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.address, x.rows, 1)
+    call.y = MemberMatrix(y.address, x.rows, 1)
+    if w_addr != 0:
+        call.weights = MemberMatrix(w_addr, x.rows, 1)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        _xl_refuse_as_model(error^, model)
+    var owner = _xl_isotonic_pack_views(model, fields, context, plan, call.state, entries.owner, True)
+    _ = y
+    _ = w_keep
+    if not transform:
+        _ = x
+        return model
+    var held = MemberHeldView()
+    held.plan = plan^
+    held.state = call.state
+    held.keeper = owner
+    held.published = True
+    var result = _xl_isotonic_query(model, held, x, context)
+    _ = x
+    _ = held.keeper
+    return result
+
+
+def xl_isotonic_public_transform(model: PythonObject, source: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """IsotonicRegression.transform(T) / predict(T): the old door's checks
+    in its order (fitted, the route, T), then the held state's transform."""
+    var nk = x_linear_keys()
+    var fields = py_fields(model)
+    if not py_contains(fields, nk[].k_X_thresholds_):
+        raise Error("RuntimeError: mojolearn IsotonicRegression: call fit first")
+    xl_ops_require(entries)
+    var t = _xl_column(source, "T", context)
+    var held = _xl_isotonic_hold(model, fields, entries, context)
+    var result = _xl_isotonic_query(model, held, t, context)
+    _ = t
     _ = held.keeper
     return result
