@@ -746,7 +746,9 @@ def _img_resample_to_spacing(args: PythonObject, context: PythonObject) raises -
         out_d[sp[k]] = img_spacing_length(cur[k], target[k], in_d[sp[k]])
     # the separate-z rule (RUN: image/image_plan.mojo `img_separate_z`); the flag is read only when given
     var forced_given = args[7] is not None
-    var forced = _img_flag(args[7], "force_separate_z", where, context) if forced_given else False
+    var forced = False
+    if forced_given:  # a raising call stays out of a conditional expression (AGENTS.md part 6)
+        forced = _img_flag(args[7], "force_separate_z", where, context)
     var z = img_separate_z(forced_given, forced, cur, target, thr, spatial)
     var sep = z >= 0
     var y = _img_out(out_d, where, context)
