@@ -4,6 +4,7 @@
 # decomp_c, which admits the model by its connected class and dispatches the
 # operation to the class's native file (bindings/ica_native.mojo, ...).
 from std.python import Python, PythonObject
+from bindings.py_c_entry import c_entry_args
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
 from std.python._cpython import PyObjectPtr
@@ -217,9 +218,7 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
 
 def decomp_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 4:
-            raise Error("TypeError: decomp_native_call requires model, operation, arguments and connected context")
+        var call = c_entry_args(args_ptr, 4, "TypeError: decomp_native_call requires model, operation, arguments and connected context")
         var model = call[0]
         var b = native_loaded_module("builtins")
         if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:

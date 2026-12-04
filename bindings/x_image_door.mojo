@@ -31,6 +31,7 @@
 # Every output is float32 (the references keep an integer input's dtype or compute in float64): FIXED.
 # Defines read here: none.
 from std.python import Python, PythonObject
+from bindings.py_c_entry import c_entry_args
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
@@ -937,9 +938,7 @@ def _python_error(error: Error) -> PyObjectPtr:
 def x_image_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_image_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_image_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_image_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_image_operation(op, call[1], call[2])
         return result.steal_data()
