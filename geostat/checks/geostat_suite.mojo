@@ -70,6 +70,7 @@ def check_variogram_line() raises:
                          Int(mean_h.unsafe_ptr()), Int(counts.unsafe_ptr()))
     var w = q.write()
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     for b in range(3):
         var h = Float32(b + 1)
         assert_equal(counts[b], Int64(10 - (b + 1)))
@@ -79,6 +80,7 @@ def check_variogram_line() raises:
     q.cressie = 1
     var wc = q.write()
     run_host(wc.address(), wc.count())
+    _ = wc^  # the request words outlive the call (Mojo frees a local at its last named use)
     for b in range(3):
         var h = Float32(b + 1)
         var nn = Float32(10 - (b + 1))
@@ -88,6 +90,8 @@ def check_variogram_line() raises:
     _ = len(z)
     _ = len(edges)
     _ = len(dirs)
+    _ = len(mean_h)  # the Cressie-Hawkins request writes these too
+    _ = len(counts)
 
 
 def check_variogram_directions() raises:
@@ -106,9 +110,10 @@ def check_variogram_directions() raises:
     var q = VarioRequest(n, 2, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), 1, Int(edges.unsafe_ptr()), 2, 0,
                          Int(dirs.unsafe_ptr()), Float32(0.9238795), Float32(0.0), 0, 0, Int(gamma.unsafe_ptr()),
                          Int(mean_h.unsafe_ptr()), Int(counts.unsafe_ptr()))
-    _ = mean_h^
     var w = q.write()
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
+    _ = mean_h^  # read by the call above: freed only after it
     assert_equal(counts[0], Int64(n - 1))
     assert_equal(counts[1], Int64(0))
     assert_equal(gamma[0], Float32(0.5))
@@ -125,6 +130,7 @@ def check_pair_range() raises:
     var q = RangeRequest(5, 1, Int(pos.unsafe_ptr()), Int(out2.unsafe_ptr()))
     var w = q.write()
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     assert_equal(out2[0], Float32(1.0))
     assert_equal(out2[1], Float32(4.0))
     _ = len(pos)
@@ -182,6 +188,7 @@ struct _Krige(Movable):
                               Int(info.unsafe_ptr()))
         var w = q.write()
         run_host(w.address(), w.count())
+        _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
         if info[0] != 0:
             raise Error("factor failed: " + String(info[0]))
 
@@ -193,6 +200,7 @@ struct _Krige(Movable):
                                Int(mean.unsafe_ptr()), Int(var_.unsafe_ptr()))
         var w = q.write()
         run_host(w.address(), w.count())
+        _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
 
 def _grid_pos() -> List[Float32]:
@@ -291,10 +299,11 @@ def check_local_equals_global() raises:
     var q = LocalRequest(9, 2, Int(pos.unsafe_ptr()), 1, Int(fm.unsafe_ptr()), Int(z.unsafe_ptr()), model.copy(), 1,
                          Float32(0.0), 9, 2, Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(lm.unsafe_ptr()),
                          Int(lv.unsafe_ptr()), Int(st.unsafe_ptr()))
-    _ = f0^
-    _ = tg^
     var w = q.write()
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
+    _ = f0^  # read by the call above: freed only after it
+    _ = tg^  # read by the call above: freed only after it
     for t in range(2):
         assert_equal(st[t], Int32(0))
         assert_true(_near(lm[t], gm[t], Float32(1e-4)))

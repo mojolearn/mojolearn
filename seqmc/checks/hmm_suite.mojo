@@ -116,6 +116,7 @@ def test_enumeration() raises:
     var w = Words(RUN_HMM_POSTERIOR)
     c.header(w, 5, False)
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     var total = 0.0
     var marg = List[Float64](length=15, fill=0.0)
     var best = -1.0
@@ -140,6 +141,7 @@ def test_enumeration() raises:
     var vw = Words(RUN_HMM_VITERBI)
     c.header(vw, 5, False)
     run_host(vw.address(), vw.count())
+    _ = vw^  # the request words outlive the call (Mojo frees a local at its last named use)
     var v = best_code
     for t in range(5):  # small-loop(times)
         require(Int(c.path[t]) == v % 3, "Viterbi state at " + String(t))
@@ -163,6 +165,7 @@ def test_gaussian_one_state() raises:
     var w = Words(RUN_HMM_POSTERIOR)
     c.header(w, 4, False)
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     var want = 0.0
     for i in range(4):  # small-loop(rows)
         for d in range(2):  # small-loop(features)
@@ -196,6 +199,7 @@ def test_baum_welch_monotone() raises:
     w.put(Int(hist.unsafe_ptr()))
     w.put(Int(ints.unsafe_ptr()))
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     require(Int(ints[0]) == 8, "eight iterations")
     for i in range(1, 8):  # small-loop(iterations)
         require(Float64(hist[i]) >= Float64(hist[i - 1]) - 1.0e-4 * abs(Float64(hist[i - 1])),
@@ -219,11 +223,13 @@ def test_viterbi_ties() raises:
     var w = Words(RUN_HMM_VITERBI)
     c.header(w, 6, False)
     run_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
     for t in range(6):  # small-loop(rows)
         require(Int(c.path[t]) == 0, "a tie keeps the lowest state index")
     var m = Words(RUN_HMM_POSTERIOR)
     c.header(m, 6, True)
     run_host(m.address(), m.count())
+    _ = m^  # the request words outlive the call (Mojo frees a local at its last named use)
     for t in range(6):  # small-loop(rows)
         require(Int(c.path[t]) == 0, "a MAP tie keeps the lowest state index")
 

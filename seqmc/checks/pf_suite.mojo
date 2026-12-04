@@ -72,6 +72,7 @@ struct _Run(Movable):
         w.put(Int(self.xs.unsafe_ptr()))
         w.put(Int(self.lws.unsafe_ptr()))
         run_host(w.address(), w.count())
+        _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
 
 def _observations() -> List[Float32]:

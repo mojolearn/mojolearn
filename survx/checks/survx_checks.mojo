@@ -67,6 +67,7 @@ def aj_read(times: F64P, cif: F64P, count: Int, xs: F64P, n_x: Int, dst: F64P) r
     w.set(R_DST, Int(dst))
     w.set(R_NDST, n_x)
     survx_reads_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
 
 def aft_predict(kind: Int, read_kind: Int, q: Float64, x: F64P, m: Int, p: Int, params: F64P, log_scale: Float64,
@@ -87,6 +88,7 @@ def aft_predict(kind: Int, read_kind: Int, q: Float64, x: F64P, m: Int, p: Int, 
     w.set(R_DST, Int(dst))
     w.set(R_NDST, m * max(nt, 1))
     survx_reads_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
 
 def csh_predict(x: F64P, m: Int, p: Int, mean: F64P, params: F64P, k_count: Int, which: Int, base_t: F64P,
@@ -109,6 +111,7 @@ def csh_predict(x: F64P, m: Int, p: Int, mean: F64P, params: F64P, k_count: Int,
     w.set(R_DST, Int(dst))
     w.set(R_NDST, m * nt)
     survx_reads_host(w.address(), w.count())
+    _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
 
 def check_aj_closed_form() raises:
