@@ -78,7 +78,7 @@ from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_OP_CO
 from providers.python.device_route_boundary_door import device_route_value
 from x_linear.door_run import LINK_IDENTITY, LINK_EXP
 from std.python._cpython import GILReleased
-from bindings.admitted_input_unpack import admit_weight_words, admitted_vector
+from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_vector
 from bindings.classical_attributes_door import classical_getattribute
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
@@ -175,16 +175,30 @@ def _xl_lars_words(model: PythonObject, fields: PythonObject, lasso: Bool) raise
     return words^
 
 
-def _xl_quantile_words(fields: PythonObject) raises -> List[Float64]:
-    """Kind 8: `xl_fit_quantile_unpack`'s refusals, then the six words."""
+def _xl_quantile_refuse(fields: PythonObject) raises:
+    """Kind 8: the old `xl_fit_quantile_unpack`'s checks before X, in its
+    words and order."""
     var nk = x_linear_keys()
     var q = py_item(fields, nk[].k_quantile)
     if not (_lt(PythonObject(0), q) and _lt(q, PythonObject(1))):
         raise Error("mojolearn QuantileRegressor: quantile must be strictly between 0 and 1")
     if not _ge(py_item(fields, nk[].k_alpha), PythonObject(0)):
         raise Error("mojolearn QuantileRegressor: alpha must be >= 0")
+
+
+def _xl_quantile_param_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 8: the six NEW words (no checks: a fit checked them first, an
+    import of a fitted model reads them only)."""
+    var nk = x_linear_keys()
     return [Float64(XL_MEMBER_QUANTILE), _intercept_word(fields), Float64(_int(py_item(fields, nk[].k_max_iter))),
-        _float(q), _float(py_item(fields, nk[].k_alpha)), _float(py_item(fields, nk[].k_tol))]
+        _float(py_item(fields, nk[].k_quantile)), _float(py_item(fields, nk[].k_alpha)),
+        _float(py_item(fields, nk[].k_tol))]
+
+
+def _xl_quantile_words(fields: PythonObject) raises -> List[Float64]:
+    """Kind 8: `xl_fit_quantile_unpack`'s refusals, then the six words."""
+    _xl_quantile_refuse(fields)
+    return _xl_quantile_param_words(fields)
 
 
 def _xl_ridge_classifier_words(model: PythonObject, fields: PythonObject) raises -> List[Float64]:
@@ -1030,13 +1044,18 @@ def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: Member
 # entry); nothing here decides a route or runs a kernel. score stays the door's
 # composition (this predict, then the metrics door's R^2).
 #
-# Converted: PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0..2).
-# Old door deleted (code recoverable at f2b535acaf):
+# Converted: PoissonRegressor, GammaRegressor, TweedieRegressor (kinds 0..2) and
+# QuantileRegressor (kind 8). Old door deleted (code recoverable at f2b535acaf):
 # bindings/x_linear_regressors_unpack.mojo `xl_fit_glm_unpack`,
-# bindings/x_linear_regressors_pack.mojo `xl_fit_glm_pack`, and the GLM branch of
-# the shared `xl_regressor_predict_unpack` (a fitted GLM is the model whose
-# fields hold `_link`: only a GLM fit writes it, and the old predict already read
-# it on every call, so the split costs the other regressors nothing).
+# `xl_fit_quantile_unpack`; bindings/x_linear_regressors_pack.mojo
+# `xl_fit_glm_pack`, `xl_fit_quantile_pack`.
+#
+# THE SPLIT of the shared regressor predict: a regressor fitted on its member
+# holds `_link` in its fields (a GLM's fit always wrote it; a converted kind's fit
+# writes its identity link too), and the old predict already read `_link` on
+# every call, so the split costs the regressors still on the old door nothing.
+# A model saved before its kind was converted (no `_link`) predicts through the
+# old door's decision, as before.
 
 
 def _xl_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObject) raises -> MemberPlan:
@@ -1056,13 +1075,29 @@ def _xl_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
     return plan^
 
 
-def _xl_glm_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+def _xl_plan_link(plan: MemberPlan) -> Int:
+    """The prediction's link word of the plan's kind (a GLM's state word;
+    every other kind identity)."""
+    return LINK_EXP if plan.kind <= 2 and plan.params[3] == 1.0 else LINK_IDENTITY
+
+
+def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link: Int) raises -> List[Float64]:
+    """The NEW words of a fitted model's import (no fit checks: the old
+    predict made none): a GLM with its stored link."""
+    if kind <= 2:
+        return _xl_glm_param_words(model, fields, kind, 1 if link == LINK_EXP else 0)
+    if kind == XL_MEMBER_QUANTILE:
+        return _xl_quantile_param_words(fields)
+    raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
+
+
+def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
     state: Int, plan_key: PythonObject, fit: Bool) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
     write) and point `coef_` at a view of its COEF block; `fit`: also the
-    other fitted attributes, in the old `xl_fit_glm_pack` order (coef_,
-    intercept_, n_iter_, n_features_in_, _link). Returns the owner. Used by
-    fit and by the hold's import fallback (the re-point)."""
+    other fitted attributes in the old pack's order (coef_, intercept_,
+    n_iter_, n_features_in_), then `_link`. Returns the owner. Used by fit
+    and by the hold's import fallback (the re-point)."""
     var nk = x_linear_keys()
     var call = MemberCall(plan.route, state)
     var coef_address = 0
@@ -1080,11 +1115,11 @@ def _xl_glm_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
         member_free(plan, call)
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
-    var link = LINK_EXP if plan.params[3] == 1.0 else LINK_IDENTITY
-    # THE BLOCK LIST of kinds 0..2: coef_ -> COEF (a view, compared);
+    var link = _xl_plan_link(plan)
+    # THE BLOCK LIST of kinds 0..2 and 8: coef_ -> COEF (a view, compared);
     # intercept_ -> SCALARS[0] (a word, compared: predict reads it); _link (a
-    # word, compared: predict reads it; the state's link word); n_iter_ ->
-    # SCALARS[1] (a word nothing after fit reads).
+    # word, compared: predict reads it); n_iter_ -> SCALARS[1] (a word nothing
+    # after fit reads).
     var views: List[Int] = [coef_address]
     var words: List[Float64] = [scalars[0], Float64(link)]
     var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
@@ -1100,38 +1135,18 @@ def _xl_glm_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     return owner
 
 
-def xl_glm_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
-    context: PythonObject) raises -> PythonObject:
-    """`_GLMBase.fit(X, y, sample_weight)`: Poisson, Gamma and Tweedie. The
-    old door's refusals in its order (the estimator's checks, the route, X,
-    y, Tweedie's power and link, the weights), a NEW member state fitted (GIL
-    released; the fit entry tests X and y as before, and the member refuses
-    targets outside the loss's range in the old words), PACK as views.
-    Nothing is published before the fit returned."""
-    var fields = py_fields(model)
-    var name = _name(model)
-    _xl_glm_refuse(model, fields)
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], name, context)
-    var n = x.rows
-    var y = _xl_vector(args[1], n, context)
-    var plan = _xl_public_plan(model, entries, context)
-    var link = _xl_tweedie_link(fields) if plan.kind == 2 else 1
-    var w_keep = PythonObject(None)
-    var w_addr = 0
-    if args[2] is not None:
-        var w = admit_weight_words(args[2], n, context)
-        w_keep = w.array
-        w_addr = w.address
-        _ = w^
-    plan.params = _xl_glm_param_words(model, fields, plan.kind, link)
+def _xl_member_fit(model: PythonObject, fields: PythonObject, plan: MemberPlan, x: AdmittedX, y: AdmittedX,
+    weights: Int, entries: XLinearOps, context: PythonObject) raises:
+    """RUN + PACK of one admitted fit: a NEW member state fitted with the GIL
+    released (the fit entry tests X and y as the old door's did; the member
+    joins targets and weights, the one join the old door made with
+    `_xl_join`), then PACK as views. Nothing is published before the fit
+    returned."""
     var call = member_new(plan)
-    call.x = MemberMatrix(x.address, n, x.cols)
-    call.y = MemberMatrix(y.address, n, 1)
-    if w_addr != 0:
-        # the member joins targets and weights (`_targets`: the one join the
-        # old door made with `_xl_join`)
-        call.weights = MemberMatrix(w_addr, n, 1)
+    call.x = MemberMatrix(x.address, x.rows, x.cols)
+    call.y = MemberMatrix(y.address, x.rows, 1)
+    if weights != 0:
+        call.weights = MemberMatrix(weights, x.rows, 1)
     var py = Python()
     try:
         with GILReleased(py):
@@ -1139,19 +1154,68 @@ def xl_glm_public_fit(model: PythonObject, args: PythonObject, entries: XLinearO
     except error:
         member_free(plan, call)
         raise error^
+    _ = _xl_regressor_pack_views(model, fields, context, plan, call.state, entries.owner, True)
+
+
+def xl_glm_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """`_GLMBase.fit(X, y, sample_weight)`: Poisson, Gamma and Tweedie. The
+    old door's refusals in its order (the estimator's checks, the route, X,
+    y, Tweedie's power and link, the weights); the member refuses targets
+    outside the loss's range after the fit, in the old words."""
+    var fields = py_fields(model)
+    _xl_glm_refuse(model, fields)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var y = _xl_vector(args[1], x.rows, context)
+    var plan = _xl_public_plan(model, entries, context)
+    var link = _xl_tweedie_link(fields) if plan.kind == 2 else 1
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], x.rows, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    plan.params = _xl_glm_param_words(model, fields, plan.kind, link)
+    _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
     _ = x
     _ = y
     _ = w_keep
-    _ = _xl_glm_pack_views(model, fields, context, plan, call.state, entries.owner, True)
     return model
 
 
-def _xl_glm_hold(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
+def xl_quantile_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """QuantileRegressor.fit(X, y, sample_weight): the old door's refusals in
+    its order (quantile, alpha, the route, X, y, the weights)."""
+    var fields = py_fields(model)
+    _xl_quantile_refuse(fields)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var y = _xl_vector(args[1], x.rows, context)
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], x.rows, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_quantile_param_words(fields)
+    _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
+    _ = x
+    _ = y
+    _ = w_keep
+    return model
+
+
+def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when `coef_` is still its
     view and `intercept_` and `_link` its words; else (load, unpickle, clone,
-    an assigned field) the fields imported ONCE into a new state with the
-    stored link, kept, and `coef_` re-pointed to its view."""
+    an assigned field) the fields imported ONCE into a new state (a GLM with
+    the stored link), kept, and `coef_` re-pointed to its view."""
     var nk = x_linear_keys()
     var address = -1
     try:
@@ -1166,9 +1230,9 @@ def _xl_glm_hold(model: PythonObject, fields: PythonObject, link: Int, entries: 
     # THE FALLBACK: the old door read coef_, intercept_ and _link on every
     # call; the imported state holds the same values.
     var plan = _xl_public_plan(model, entries, context)
-    plan.params = _xl_glm_param_words(model, fields, plan.kind, 1 if link == LINK_EXP else 0)
+    plan.params = _xl_import_words(model, fields, plan.kind, link)
     var state = xlinear_member_state(model, fields, context, PythonObject(None), plan)
-    var owner = _xl_glm_pack_views(model, fields, context, plan, state, entries.owner, False)
+    var owner = _xl_regressor_pack_views(model, fields, context, plan, state, entries.owner, False)
     held.plan = plan^
     held.state = state
     held.keeper = owner
@@ -1176,9 +1240,9 @@ def _xl_glm_hold(model: PythonObject, fields: PythonObject, link: Int, entries: 
     return held^
 
 
-def xl_glm_public_predict(model: PythonObject, fields: PythonObject, source: PythonObject, stored_link: PythonObject,
-    entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """PoissonRegressor / GammaRegressor / TweedieRegressor `predict(X)`:
+def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, source: PythonObject,
+    stored_link: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
+    """`predict(X)` of a regressor fitted on its member (kinds 0..2, 8):
     link(X @ coef_ + intercept_), (n,) float32, RUN by the held member state.
     The old door's checks in its order (fitted, route, X, width); X's finite
     test stays deferred to the decision entry (MEMBER_X_UNTESTED)."""
@@ -1191,7 +1255,7 @@ def xl_glm_public_predict(model: PythonObject, fields: PythonObject, source: Pyt
         # the old decision of no rows wrote nothing (the member reads no
         # empty view)
         return prediction
-    var held = _xl_glm_hold(model, fields, _int(stored_link), entries, context)
+    var held = _xl_regressor_hold(model, fields, _int(stored_link), entries, context)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.dst = MemberMatrix(labels_address(prediction), x.rows, 1)

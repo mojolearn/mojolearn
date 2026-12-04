@@ -29,7 +29,7 @@ def _xl_set_linear(fields: PythonObject, out_buf: PythonObject, d: Int, context:
 
 # TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_glm_pack` is
 # deleted: the GLM's fitted attributes are views of its XLinear member state
-# (providers/python/member_xlinear_boundary_door.mojo `_xl_glm_pack_views`, same
+# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`, same
 # attributes in the same order; the out-of-range refusal is the member's, in the
 # same words). Code recoverable at f2b535acaf.
 
@@ -138,12 +138,8 @@ def xl_fit_lars_pack(model: PythonObject, fields: PythonObject, call: XlFit, con
     return model
 
 
-def xl_fit_quantile_pack(model: PythonObject, fields: PythonObject, call: XlFit, context: PythonObject) raises -> PythonObject:
-    """QuantileRegressor.fit: `coef_`, `intercept_`, `n_iter_`,
-    `n_features_in_`."""
-    var nk = x_linear_keys()
-    var d = call.request.d
-    _xl_set_linear(fields, call.result, d, context)
-    py_setitem(fields, nk[].k_n_iter_, PythonObject(_xl_count(call.result, d + 1)))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    return model
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_quantile_pack` is
+# deleted: QuantileRegressor's fitted attributes are views of its XLinear member
+# state (providers/python/member_xlinear_boundary_door.mojo
+# `_xl_regressor_pack_views`, same attributes in the same order, then `_link`).
+# Code recoverable at f2b535acaf.

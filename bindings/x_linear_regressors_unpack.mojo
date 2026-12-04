@@ -175,26 +175,8 @@ def xl_fit_lars_unpack(model: PythonObject, fields: PythonObject, args: PythonOb
                         sz.out, sz.fw, sz.iw, context)
 
 
-def xl_fit_quantile_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                           context: PythonObject) raises -> XlFit:
-    """QuantileRegressor.fit(X, y, sample_weight)."""
-    var nk = x_linear_keys()
-    var q = py_item(fields, nk[].k_quantile)
-    if not (_lt(PythonObject(0), q) and _lt(q, PythonObject(1))):
-        raise Error("mojolearn QuantileRegressor: quantile must be strictly between 0 and 1")
-    if not _ge(py_item(fields, nk[].k_alpha), PythonObject(0)):
-        raise Error("mojolearn QuantileRegressor: alpha must be >= 0")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    var has_sw = 0
-    var yy = _xl_with_weights(y, args[2], n, has_sw, context)
-    var tol = py_item(fields, nk[].k_tol)
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, has_sw]
-    var fp: List[Float64] = [_float(q), _float(py_item(fields, nk[].k_alpha)), _float(py_call(_op().truediv, tol, PythonObject(100.0))),
-                             _float(tol), 1.0]  # fp[4]: unread since MOJOLEARN_XQ_ABS_BALANCE went (TOMBSTONE in x_linear/quantile.mojo)
-    var sz = xl_fit_sizes(ALGO_QUANTILE, n, d, False)
-    return xl_fit_build(entries, ALGO_QUANTILE, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^,
-                        fp^, sz.out, sz.fw, sz.iw, context)
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_quantile_unpack`
+# is deleted: QuantileRegressor fits through the XLinear member
+# (providers/python/member_xlinear_boundary_door.mojo `xl_quantile_public_fit`,
+# same refusals in the same order, same request words in core/xlinear_member.mojo
+# `_plain_fit`). Code recoverable at f2b535acaf.
