@@ -29,6 +29,7 @@ SERIAL BY NATURE: one member's admission or publication (record reads and
 one copy per fitted block); a caller runs its members in parallel.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_address
 from bindings.family_common_pack import family_call, family_array
@@ -86,7 +87,7 @@ def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int
     # The estimator's own checks, on a SCRATCH copy of its fields: the private
     # settings they write (`_hp_kernel`, `_hp_C`, ...) never reach the caller's
     # template estimator; PACK writes them into the clone it packs.
-    var scratch = py_call(native_loaded_module("builtins").dict, fields)
+    var scratch = py_call(builtin_types()[].t_dict, fields)
     var nk = svm_keys()
     # The class_weight is read BEFORE the settings admission (lane
     # mf-split4b): a value that is neither a str nor a dict (isinstance, as

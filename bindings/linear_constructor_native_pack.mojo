@@ -5,6 +5,7 @@
 # preserves an existing numeric_mode when the supplied mode is None, matching
 # NumericModeMixin's original post-constructor assignment rule.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -22,9 +23,9 @@ from bindings.py_c_entry import c_entry_args
 
 
 def _constructor_plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native constructors cannot invoke Python metaclass hooks")
     var plan = _connected_plan(cls, context)
     if plan is None:
@@ -44,16 +45,16 @@ def _constructor_plan(model: PythonObject, fields: PythonObject, context: Python
             if py_contains(fields, protected_fields[i]):
                 raise Error("TypeError: native constructors refuse instance protocol overrides")
         return plan
-    var ancestry = py_call(b.type.__dict__["__mro__"].__get__, cls)
+    var ancestry = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
     var base = plan["mro"]
-    var connected_ancestry = py_call(b.type.__dict__["__mro__"].__get__, base[0])
+    var connected_ancestry = py_call(b[].t_type.__dict__["__mro__"].__get__, base[0])
     if len(connected_ancestry) != len(base):
         raise Error("TypeError: native constructor ancestry changed")
     for i in range(len(base)):  # driver-loop: freeze the connected base while admitting passive inherited ancestry
         if connected_ancestry[i] is not base[i]:
             raise Error("TypeError: native constructor ancestry changed")
     for i in range(len(ancestry)):  # driver-loop: every class namespace must use ordinary native type metadata
-        if py_type(ancestry[i]) is not b.type:
+        if py_type(ancestry[i]) is not b[].t_type:
             raise Error("TypeError: native constructors cannot invoke Python metaclass hooks")
     var layout = plan["layout_hooks"]
     for i in range(len(layout)):  # driver-loop: original base method/storage identities remain frozen

@@ -28,8 +28,8 @@
 # The PACK half of the former `bindings/label_input_sources.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/label_input_sources_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get
 from bindings.classical_pandas_door import _pd_class, _pd_fields, _pd_get
 
@@ -50,7 +50,7 @@ def labels_series_values(value: PythonObject, context: PythonObject) raises -> P
     try:
         var manager = py_get(_pd_fields(value), "_mgr")
         var blocks = py_get(_pd_fields(manager), "blocks")
-        if py_type(blocks) is not native_loaded_module("builtins").tuple or len(blocks) != 1:
+        if py_type(blocks) is not builtin_types()[].t_tuple or len(blocks) != 1:
             return PythonObject(None)
         values = _pd_get("pandas._libs.internals", "Block", "values", blocks[0])
     except:

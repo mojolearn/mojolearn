@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Operation-local settings and retained state references for manifold owners.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.classical_attributes_door import classical_connect_numpy, _type_mro
 from bindings.mode_metadata_native_door import _class_fields
@@ -29,7 +29,7 @@ def _setting(value: PythonObject, context: PythonObject, depth: Int = 0,
     # the element is not admitted a second time, once per nesting level.
     if depth > 64:
         raise Error("TypeError: manifold settings exceed the supported nesting depth")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     var scalar = manifold_scalar_type(value, context)
     if not scalar and not admitted:
@@ -39,16 +39,16 @@ def _setting(value: PythonObject, context: PythonObject, depth: Int = 0,
         # cell can release the GIL. Number conversion/errors stay deferred to
         # the algorithm's existing validation point.
         _ = _snapshot(value, context)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         var result = Python.list()
         for i in range(len(value)):  # driver-loop: copy configuration contents before execution can release the GIL
             _ = py_call(result.append, _setting(value[i], context, depth + 1, freeze_buffers, True))
-        return py_call(b.tuple, result) if cls is b.tuple else result
-    if cls is b.dict:
+        return py_call(b[].t_tuple, result) if cls is b[].t_tuple else result
+    if cls is b[].t_dict:
         var result = Python.dict()
-        var keys = py_call(b.list, value)
+        var keys = py_call(b[].t_list, value)
         for i in range(len(keys)):  # driver-loop: configuration mapping keys before lookup or comparison
-            if py_type(keys[i]) is not b.str:
+            if py_type(keys[i]) is not b[].t_str:
                 raise Error("TypeError: manifold configuration mappings require exact string keys")
             py_setitem(result, keys[i], _setting(value[keys[i]], context, depth + 1, freeze_buffers))
         return result
@@ -98,7 +98,7 @@ def _setting(value: PythonObject, context: PythonObject, depth: Int = 0,
             var result = py_call(cls, shape, dtype=dtype, buffer=store)
             _ = _snapshot(result, context)
             return result
-    elif freeze_buffers and (cls is b.bytearray or cls is b.memoryview or cls is py_item(context, nk[].k_array_type)):
+    elif freeze_buffers and (cls is b[].t_bytearray or cls is b[].t_memoryview or cls is py_item(context, nk[].k_array_type)):
         # Keep the public native buffer type while capturing its scalar text
         # payload now. Later numeric parsing reads the private byte snapshot;
         # truth and error behavior keep the captured source layout.
@@ -164,7 +164,7 @@ struct ManifoldSettings(Copyable, Movable):
         # buffers and freeze configuration contents before execution. Writes
         # still publish into the original admitted dictionary.
         self.fields = classical_family_admit(model)
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var nk = mani_keys()
         if manifold_fit_only(operation) or manifold_fit_transform(operation):
             if py_contains(self.fields, nk[].k__mojolearn_after_fit):
@@ -173,11 +173,11 @@ struct ManifoldSettings(Copyable, Movable):
             for i in range(len(ancestry)):  # driver-loop: refuse application after-fit hooks before execution
                 if py_contains(_class_fields(ancestry[i]), nk[].k__mojolearn_after_fit):
                     raise Error("TypeError: native manifold fitting does not accept Python after-fit callbacks")
-        self.values = py_call(b.dict, self.fields)
+        self.values = py_call(b[].t_dict, self.fields)
         # Retain original field owners as well as the private scalar copies;
         # concurrent application field replacement cannot release an exporter
         # while this operation still owns its captured configuration.
-        self.owners = py_call(b.tuple, py_call(self.values.values))
+        self.owners = py_call(b[].t_tuple, py_call(self.values.values))
         self.default_mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
         self.requested = py_get(self.values, nk[].k_numeric_mode)
         self.fitted = py_get(self.values, nk[].k_numeric_mode_)
@@ -238,5 +238,5 @@ struct ManifoldSettings(Copyable, Movable):
             _freeze_setting(self.values, nk[].k_metric_kwds, context, True)
             _freeze_setting(self.values, nk[].k_a, context, True)
             _freeze_setting(self.values, nk[].k_b, context, True)
-        if py_type(self.default_mode) is not b.str:
+        if py_type(self.default_mode) is not b[].t_str:
             raise Error("TypeError: manifold default numeric mode requires an exact native string")

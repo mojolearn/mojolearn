@@ -4,7 +4,6 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_scalars import builtin_types
 from bindings.py_error_raise import (
     native_error_raise, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_IMPORT, ERR_ATTRIBUTE, ERR_RUNTIME,
@@ -43,12 +42,12 @@ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _IPCA_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_IMPORT | ERR_ATTRIBUTE | ERR_RUNTIME
 
 def _admitted(model: PythonObject, context: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         return False
     var target = context["ipca_class"]
-    if py_type(target) is not b.type:
+    if py_type(target) is not b[].t_type:
         return False
     return cpython_table()[].PyType_IsSubtype(cls._obj_ptr, target._obj_ptr) != 0
 
@@ -338,13 +337,13 @@ def ipca_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var call = c_entry_args(args_ptr, 4, "TypeError: ipca_native_call requires model, operation, arguments and connected context")
         var model = call[0]
-        var b = native_loaded_module("builtins")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:
+        var b = builtin_types()
+        if py_type(call[1]) is not b[].t_str or py_type(call[2]) is not b[].t_tuple:
             raise Error("TypeError: native IncrementalPCA operation and argument tuple are required")
         var operation = String(call[1])
         var args = call[2]
         var context = call[3]
-        if py_type(context) is not b.dict:
+        if py_type(context) is not b[].t_dict:
             raise Error("TypeError: native IncrementalPCA requires connected context")
         if not _admitted(model, context):
             raise Error("TypeError: the native IncrementalPCA owner requires an IncrementalPCA instance")

@@ -2,8 +2,8 @@
 # Complete native AutoARIMA search: exact option admission, candidate plan,
 # compiled differencing/fit/search/IC selection, grouping and finished state.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_arrays_door import classical_input, classical_typed, classical_address
@@ -111,13 +111,13 @@ def _where(words: PythonObject, want: Int, rows: Int, count: Int, context: Pytho
 
 
 def _options(name: String, value: PythonObject, low: Int, high: Int, context: PythonObject) raises -> List[Int]:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     var options = Python.list()
     if sequential_integer(value, context) or cls is py_type(PythonObject(True)):
         options = Python.list(value)
-    elif cls is b.list or cls is b.tuple or cls is b.range:
-        options = py_call(b.list, value)
+    elif cls is b[].t_list or cls is b[].t_tuple or cls is b[].t_range:
+        options = py_call(b[].t_list, value)
     else:
         var admitted_pin = ArrayPin()
         var admitted = _buffer(value, "order options", context, admitted_pin)

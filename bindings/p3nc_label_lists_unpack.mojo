@@ -8,8 +8,8 @@ borrowed from the container's C storage with one `PyFloat_AsDouble`, and the
 walk's tests run natively (core/p3nc_scan.mojo), in the same order with the
 same verdicts."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
 from bindings.label_input_sources_unpack import labels_list_scalar_kind, LABELS_LIST_FLOAT
 from core.p3nc_scan import p3nc_real_labels
@@ -22,7 +22,7 @@ def p3nc_float_list_verdict(source: PythonObject, classifier: Bool) raises -> In
     exact floats; else `p3nc_real_labels`' verdict on its items."""
     if labels_list_scalar_kind(source) != LABELS_LIST_FLOAT:
         return P3NC_LIST_NOT_TAKEN
-    var is_tuple = py_type(source) is native_loaded_module("builtins").tuple
+    var is_tuple = py_type(source) is builtin_types()[].t_tuple
     var n = len(source)
     var values = List[Float64](length=n, fill=0.0)
     ref cpy = Python().cpython()

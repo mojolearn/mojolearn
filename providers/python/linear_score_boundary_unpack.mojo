@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unpack/pin R² inputs and pack the native scalar result."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import AdmittedX, admit_x, admit_f32
 from core.linear_boundary_run import linear_predict_targets_run, linear_r2_targets
 from providers.python.linear_predict_boundary_unpack import linear_intercepts_unpack
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_validate_unpack import classical_check_x_snapshot, classical_estimator_name
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_get, py_type
 from bindings.sequential_description_unpack import sequential_fields
 from core.device_route import DeviceRoute
@@ -24,7 +24,7 @@ from core.linear_entry_table import LINEAR_TABLE_METRICS, linear_table_entry
 def _linear_metrics_provider(context: PythonObject) raises -> PythonObject:
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
     var metrics = context["classical_metrics"][mode]
-    if py_type(metrics) is native_loaded_module("builtins").str:
+    if py_type(metrics) is builtin_types()[].t_str:
         raise Error("ImportError: " + String(metrics))
     return neural_descriptor_connect_factory_once(
         metrics["metrics_program_native_api_v1"], String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
@@ -83,7 +83,7 @@ def classical_linear_score(model: PythonObject, args: PythonObject,
     if not route.has_fifth:
         var metric_mode = context["backend_fields"]["_DEFAULT_MODE"]
         metric_pins = context["classical_metrics"][metric_mode]
-        if py_type(metric_pins) is native_loaded_module("builtins").str:
+        if py_type(metric_pins) is builtin_types()[].t_str:
             raise Error("ImportError: " + String(metric_pins))
         var metric_connection = linear_entry_connection(metric_pins, LINEAR_TABLE_METRICS)
         var metric_key = metric_connection.key.copy()

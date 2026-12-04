@@ -3,6 +3,7 @@
 # have already been admitted and copied by ManifoldSettings; this cache owns
 # one descriptor/storage capture of each private native scalar/array value.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module
@@ -89,11 +90,11 @@ def manifold_buffer_bytes(value: PythonObject) raises -> PythonObject:
 
 
 def manifold_scalar_type(value: PythonObject, context: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.complex:
+    if cls is b[].t_complex:
         return True
-    if cls is b.int or cls is b.float or cls is b.bool or cls is b.str or cls is b.bytes or cls is b.bytearray or cls is b.list or cls is b.tuple or cls is b.dict or value is None:
+    if cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool or cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_bytearray or cls is b[].t_list or cls is b[].t_tuple or cls is b[].t_dict or value is None:
         return False
     var nk = mani_keys()
     if py_get(py_item(context, nk[].k_modules), nk[].k_numpy) is None:
@@ -231,9 +232,9 @@ def _builtin_number(value: PythonObject, integer: Bool) raises -> PythonObject:
     # configured digit limit permits them. Preserve that existing input
     # contract here; this increment does not claim the text parser is fully
     # native. The retained source is cpython-3.13-longobject.c in lane evidence.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is not b.int and cls is not b.float and cls is not b.bool and cls is not b.complex and cls is not b.str and cls is not b.bytes and cls is not b.bytearray and cls is not b.memoryview and cls is not b.list and cls is not b.tuple and cls is not b.dict and value is not None:
+    if cls is not b[].t_int and cls is not b[].t_float and cls is not b[].t_bool and cls is not b[].t_complex and cls is not b[].t_str and cls is not b[].t_bytes and cls is not b[].t_bytearray and cls is not b[].t_memoryview and cls is not b[].t_list and cls is not b[].t_tuple and cls is not b[].t_dict and value is not None:
         raise Error("TypeError: manifold scalar settings require native numbers or text; Python conversion protocols cannot execute")
     # Resolved once per process (was a by-name lookup per setting; p3 rank 703).
     var calls = cpython_table()

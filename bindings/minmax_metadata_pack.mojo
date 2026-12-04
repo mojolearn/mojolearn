@@ -3,7 +3,7 @@
 # The PACK half of the former `bindings/minmax_metadata.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/minmax_metadata_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_get
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_arrays_door import classical_input, classical_is_array
@@ -19,8 +19,8 @@ from bindings.minmax_keys_unpack import minmax_keys
 
 def minmax_range_values(value: PythonObject, context: PythonObject) raises -> Tuple[Float64, Float64]:
     classical_admit_value(value,context)
-    var b = native_loaded_module("builtins")
-    var sequence = py_type(value) is b.tuple or py_type(value) is b.list
+    var b = builtin_types()
+    var sequence = py_type(value) is b[].t_tuple or py_type(value) is b[].t_list
     var nk = minmax_keys()
     var ndarray = py_get(context,nk[].k_ndarray)
     if not sequence and not classical_is_array(value,context) and (ndarray is None or py_type(value) is not ndarray):

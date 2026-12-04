@@ -2,6 +2,7 @@
 # Complete AutoARIMA construction and forecast operation boundaries. Search and
 # fitting remain separate owners; this provider never calls their Python methods.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_class_admission_door import class_record, class_admit, dict_keys_admitted, dict_keys_admit
@@ -40,10 +41,10 @@ comptime _FIELDS_ROW_SLOT = "xseq_fields_row_v1"  # p3-cnn-sequence-tsa class re
 
 def _fields(model: PythonObject, cls: PythonObject) raises -> PythonObject:
     var nk = tsa_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(model) is not cls or py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(model) is not cls or py_type(cls) is not b[].t_type:
         raise Error("TypeError: AutoARIMA requires its connected native model classes")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     # p3-cnn-sequence-tsa: the MRO row whose `__dict__` descriptor serves the
     # instance storage is kept per class under the type watcher, and the
     # instance keys are re-checked only after the dict changed (dictionary
@@ -56,19 +57,19 @@ def _fields(model: PythonObject, cls: PythonObject) raises -> PythonObject:
         start = Int(py=kept)
         stop = start + 1
     for i in range(start, stop):  # driver-loop: over native instance dictionary descriptors
-        var own = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[i])
+        var own = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[i])
         var descriptor = py_get(own, nk[].k___dict__)
-        if descriptor is not None and py_type(descriptor) is py_type(b.memoryview.obj):
+        if descriptor is not None and py_type(descriptor) is py_type(b[].t_memoryview.obj):
             var fields = py_call(descriptor.__get__, model)
-            if py_type(fields) is not b.dict:
+            if py_type(fields) is not b[].t_dict:
                 raise Error("TypeError: AutoARIMA state requires an exact dictionary")
             if kept is None:
                 class_admit(mods, _FIELDS_ROW_SLOT, cls, PythonObject(i))
             if dict_keys_admitted(fields):
                 return fields
-            var keys = py_call(b.list, fields)
+            var keys = py_call(b[].t_list, fields)
             for j in range(len(keys)):  # driver-loop: over passive instance keys before hash lookup
-                if py_type(keys[j]) is not b.str:
+                if py_type(keys[j]) is not b[].t_str:
                     raise Error("TypeError: AutoARIMA state keys require exact strings")
             dict_keys_admit(fields)
             return fields
@@ -78,10 +79,10 @@ def _fields(model: PythonObject, cls: PythonObject) raises -> PythonObject:
 def _integer_object(value: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = tsa_keys()
     var cls = py_type(value)
-    var b = native_loaded_module("builtins")
-    if cls is not b.int and cls is not b.float and cls is not b.bool and cls is not b.str and cls is not b.bytes and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
+    var b = builtin_types()
+    if cls is not b[].t_int and cls is not b[].t_float and cls is not b[].t_bool and cls is not b[].t_str and cls is not b[].t_bytes and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
         raise Error("TypeError: AutoARIMA numeric settings require native scalar values")
-    return py_call(b.int, value)
+    return py_call(b[].t_int, value)
 
 
 def _integer(value: PythonObject, context: PythonObject) raises -> Int:

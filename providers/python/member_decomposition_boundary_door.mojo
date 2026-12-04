@@ -22,10 +22,10 @@ and five or six block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_address
 from bindings.member_owner_unpack import MemberOwner
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_item, py_type, py_setitem
 from bindings.sequential_arrays_door import sequential_array, sequential_address
 from bindings.pca_keys_unpack import pca_keys
@@ -151,31 +151,31 @@ def _fold_route(context: PythonObject, mut route: DeviceRoute, which: Int) raise
 def _randomized_words(fields: PythonObject, power_name: String, context: PythonObject,
     mut words: List[Float64]) raises:
     """n_oversamples, the power iterations ('auto': -1), the seed word."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var normalizer = fields["power_iteration_normalizer"]
-    var name = String(normalizer) if py_type(normalizer) is b.str else String("")
+    var name = String(normalizer) if py_type(normalizer) is b[].t_str else String("")
     if name != "auto" and name != "QR" and name != "LU" and name != "none":
         raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
     var seed = fields["random_state"]
-    if seed is not None and py_type(seed) is not b.int:
+    if seed is not None and py_type(seed) is not b[].t_int:
         raise Error("TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)")
     words[6] = Float64(tsvd_int(fields["n_oversamples"], context))
     if words[6] < 0.0:
         raise Error("n_oversamples must be nonnegative")
     var power = fields[power_name]
-    words[7] = -1.0 if (py_type(power) is b.str and String(power) == "auto") else Float64(tsvd_int(power, context))
+    words[7] = -1.0 if (py_type(power) is b[].t_str and String(power) == "auto") else Float64(tsvd_int(power, context))
     if seed is not None:
         # The Philox seed is taken mod 2^32 with Python integer semantics.
-        words[8] = Float64(Int(py=py_call(py_item(b.int.__dict__, "__and__"), seed, PythonObject(0xFFFFFFFF))))
+        words[8] = Float64(Int(py=py_call(py_item(b[].t_int.__dict__, "__and__"), seed, PythonObject(0xFFFFFFFF))))
 
 
 def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
     var nk = pca_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mode = py_get(fields, "numeric_mode")
     if mode is None:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(mode) is not b.str:
+    if py_type(mode) is not b[].t_str:
         raise Error("TypeError: numeric_mode must be identical, fast or None")
     var held = pca_route(model, fields, mode, context)
     var connection = held.connection
@@ -195,9 +195,9 @@ def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     words[4] = 2.0 if randomized else (1.0 if solver == "full" else 0.0)
     words[5] = 1.0 if whiten else 0.0
     var requested = py_item(fields, nk[].k_n_components)
-    if not randomized and py_type(requested) is b.str and String(requested) == "mle":
+    if not randomized and py_type(requested) is b[].t_str and String(requested) == "mle":
         words[2] = 2.0
-    elif not randomized and (py_type(requested) is b.float or py_type(requested) is py_item(context, nk[].k_float64).type):
+    elif not randomized and (py_type(requested) is b[].t_float or py_type(requested) is py_item(context, nk[].k_float64).type):
         var fraction = Float64(py=PCAFitScalar(requested, context).convert("fit", context, False))
         if not (fraction > 0 and fraction < 1):
             raise Error("mojolearn PCA: a float n_components must be in (0, 1)")
@@ -231,12 +231,12 @@ def _pca_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
 
 
 def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if tsvd_host_only(model):
         raise Error("TypeError: mojolearn: the host TruncatedSVD class does not run as a member")
     var tolerance = fields["tol"]
     decomp_scalar_admit(tolerance, context)
-    if Float64(py=py_call(b.float, tolerance)) != 0.0:
+    if Float64(py=py_call(b[].t_float, tolerance)) != 0.0:
         raise Error("NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance "
                     + "and algorithm='arpack' is not implemented; leave tol=0.0")
     var algorithm = tsvd_algorithm(fields)
@@ -257,7 +257,7 @@ def _tsvd_admit(model: PythonObject, fields: PythonObject, context: PythonObject
     if randomized:
         if extra < 0:
             var decomp = tsvd_decomp(held, context)
-            if py_type(decomp) is b.str:
+            if py_type(decomp) is b[].t_str:
                 raise Error(String(decomp))
             extra = tsvd_connect(decomp, held.mode, decomp_route_expected_vendor(held.device, context))
         _randomized_words(fields, "n_iter", context, words)

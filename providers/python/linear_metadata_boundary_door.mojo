@@ -6,6 +6,7 @@ compatibility. Native metadata code owns names, validation and fitted-state
 decisions; this boundary only admits and transfers those external owners.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
@@ -160,7 +161,7 @@ def linear_fitted_unpack(model: PythonObject) raises -> Bool:
     if linear_state_is_fitted(state, False):
         return True
     var pairs = _linear_dict_items(fields)
-    var native_str = native_loaded_module("builtins").str
+    var native_str = builtin_types()[].t_str
     for k in range(len(pairs[0])):  # driver-loop: unpack public attribute names for native fitted-state decisions
         var key = pairs[0][k]
         if py_type(key) is native_str and pairs[1][k] is not None:

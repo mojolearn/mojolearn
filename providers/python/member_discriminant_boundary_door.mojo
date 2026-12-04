@@ -26,11 +26,11 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner, member_labels_take
 from bindings.py_balanced import py_call, py_contains, py_item, py_setitem, py_type
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from bindings.native_array_storage_door import native_array_empty
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_classify_prog_door import f32_input
 from bindings.prep_classify_common_door import (
@@ -243,9 +243,9 @@ def _import(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: 
 
 
 def _native_int(fields: PythonObject, name: String, who: String) raises -> Int:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var value = fields[PythonObject(name)]
-    if py_type(value) is not bi.int:
+    if py_type(value) is not bi[].t_int:
         raise Error("TypeError: " + who + " " + name + " must be a native integer")
     return Int(py=value)
 

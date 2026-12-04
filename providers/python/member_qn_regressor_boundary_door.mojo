@@ -19,10 +19,10 @@ SERIAL BY NATURE: one member's admission or publication.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.member_owner_unpack import MemberOwner
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem
 from bindings.qn_boundary_unpack import qn_route
 from bindings.qn_keys_unpack import qn_keys
@@ -40,11 +40,11 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _int(value: PythonObject) raises -> Int:
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def _float(value: PythonObject) raises -> Float64:
-    return Float64(py=py_call(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call(builtin_types()[].t_float, value))
 
 
 def qn_regressor_member_admit(model: PythonObject, fields: PythonObject, context: PythonObject,

@@ -4,6 +4,7 @@
 # the UNPACK half is `bindings/sequence_array_warnings_unpack.mojo`.
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.classical_warnings_unpack import _warning_fields, _warning_class_fields, _warning_match, _warning_write
 from bindings.sequence_keys_unpack import sequence_keys
@@ -32,8 +33,8 @@ def sequence_array_errstate(context: PythonObject) raises -> PythonObject:
     # Each base-8 digit is a documented error action, in divide/over/under/
     # invalid order. Decode the metadata here instead of calling np.geterr,
     # whose wrapper executes Python. See NumPy 1.26 geterrobj API contract.
-    var b = native_loaded_module("builtins")
-    if py_type(stored) is not b.list or len(stored) != 3 or py_type(stored[1]) is not b.int:
+    var b = builtin_types()
+    if py_type(stored) is not b[].t_list or len(stored) != 3 or py_type(stored[1]) is not b[].t_int:
         raise Error("TypeError: NumPy error-state metadata requires a native mask")
     var mask = Int(py=stored[1])
     var result = Python.dict()

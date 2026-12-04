@@ -36,9 +36,9 @@ and two block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.classical_arrays_door import classical_address
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_type, py_setitem, py_contains
 from bindings.scaler_lifecycle_native_door import scaler_entries, scaler_requested_mode
 from bindings.scaler_native_door import scaler_door_calls
@@ -207,7 +207,7 @@ def _stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     words[0] = Float64(kind)
     if kind == PREP_KIND_BINARIZER:
         # The door's float(threshold), read once (the door per transform).
-        words[1] = Float64(py=py_call(native_loaded_module("builtins").float, fields["threshold"]))
+        words[1] = Float64(py=py_call(builtin_types()[].t_float, fields["threshold"]))
     else:
         words[1] = Float64(normalizer_norm(fields["norm"]))
     _route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
@@ -216,11 +216,11 @@ def _stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
 
 def _poly_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
     # The door's `_fit` checks, in its order (order, degree), read once here.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
     var entries = stateless_entries(model, mode, context)
     var order = fields["order"]
-    if py_type(order) is not b.str or (String(order) != "C" and String(order) != "F"):
+    if py_type(order) is not b[].t_str or (String(order) != "C" and String(order) != "F"):
         raise Error("mojolearn: PolynomialFeatures order must be 'C' or 'F'")
     var degrees = poly_degrees(fields, context)
     var words = List[Float64](length=PREP_POLY_PARAM_COUNT, fill=0.0)
@@ -236,9 +236,9 @@ def _poly_admit(model: PythonObject, fields: PythonObject, context: PythonObject
 def _quantile_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     mut owner: MemberOwner) raises -> Bool:
     # The door's `_quantile_fit` reads, once here (the door per fit).
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var distribution = fields["output_distribution"]
-    if py_type(distribution) is not b.str or (String(distribution) != "uniform" and String(distribution) != "normal"):
+    if py_type(distribution) is not b[].t_str or (String(distribution) != "uniform" and String(distribution) != "normal"):
         raise Error("mojolearn: invalid output_distribution " + stateless_repr(distribution))
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
     var entries = stateless_entries(model, mode, context)
@@ -246,14 +246,14 @@ def _quantile_admit(model: PythonObject, fields: PythonObject, context: PythonOb
     words[0] = Float64(PREP_KIND_QUANTILE)
     words[1] = 1.0 if String(distribution) == "normal" else 0.0
     # max(1, n_quantiles): the door's max(1, min(n_quantiles, n)) is unchanged by it.
-    words[2] = Float64(max(1, Int(py=py_call(b.int, fields["n_quantiles"]))))
+    words[2] = Float64(max(1, Int(py=py_call(b[].t_int, fields["n_quantiles"]))))
     # The door's own subsample read (scikit-learn's refusal below 1).
     words[3] = Float64(stateless_quantile_rows(fields["subsample"]))
     var state = fields["random_state"]
-    var seed = PythonObject(0) if state is None else py_call(b.int, state)
+    var seed = PythonObject(0) if state is None else py_call(b[].t_int, state)
     var mask = PythonObject(0xFFFFFFFF)
-    words[4] = Float64(Int(py=py_call(b.int.__dict__["__and__"], seed, mask)))
-    words[5] = Float64(Int(py=py_call(b.int.__dict__["__and__"], py_call(b.int.__dict__["__rshift__"], seed,
+    words[4] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask)))
+    words[5] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed,
         PythonObject(32)), mask)))
     words[6] = Float64(stateless_fam(mode, entries))
     words[7] = 1.0 if xprep_r3("work") else 0.0
@@ -264,9 +264,9 @@ def _quantile_admit(model: PythonObject, fields: PythonObject, context: PythonOb
 
 def _power_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
     # The door's `_power_fit` reads, once here (the door per fit).
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var method_name = fields["method"]
-    if py_type(method_name) is not b.str or (String(method_name) != "yeo-johnson" and String(method_name) != "box-cox"):
+    if py_type(method_name) is not b[].t_str or (String(method_name) != "yeo-johnson" and String(method_name) != "box-cox"):
         raise Error("mojolearn: invalid method " + stateless_repr(method_name))
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
     var entries = stateless_entries(model, mode, context)
@@ -323,7 +323,7 @@ def _kbins_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
     # (the door per fit). subsample and random_state through the door's own
     # `kbins_sample_words` (scikit-learn's refusals; a RandomState is
     # refused at the draw, which depends on the rows: word [10]).
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var encode = fields["encode"]
     var encode_text = String(encode) if enc_is_str(encode) else String("")
     if encode_text != "onehot" and encode_text != "onehot-dense" and encode_text != "ordinal":
@@ -345,12 +345,12 @@ def _kbins_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
     words[7] = 1.0 if xprep_r3("work") else 0.0
     var n_bins = fields["n_bins"]
     if stateless_int_like(n_bins, context):
-        words[9] = Float64(Int(py=py_call_typed(b.int, n_bins)))
+        words[9] = Float64(Int(py=py_call_typed(b[].t_int, n_bins)))
     else:
-        var items = py_call_typed(b.list, n_bins)
+        var items = py_call_typed(b[].t_list, n_bins)
         words[8] = Float64(len(items))
         for i in range(len(items)):  # driver-loop: over the per-column n_bins argument
-            words.append(Float64(Int(py=py_call_typed(b.int, items[i]))))
+            words.append(Float64(Int(py=py_call_typed(b[].t_int, items[i]))))
     _route_admit(model, entries, context, owner, enc_caps(model, entries), False)
     owner.plan.params = words^
     return True
@@ -361,13 +361,13 @@ def _spline_admit(model: PythonObject, fields: PythonObject, context: PythonObje
     # (the door per fit): `_spline_checks`, the extrapolation, the degree,
     # the knots argument (the user's rows as float32 words; their shape and
     # order are checked at the fit, where the feature count is known).
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     enc_spline_checks(fields)
     var extrap_field = fields["extrapolation"]
     var extrap = enc_extrapolation(extrap_field)
     var words = List[Float64](length=PREP_SPLINE_HEADER, fill=0.0)
     words[0] = Float64(PREP_KIND_SPLINE)
-    words[1] = Float64(Int(py=py_call_typed(b.int, fields["degree"])))
+    words[1] = Float64(Int(py=py_call_typed(b[].t_int, fields["degree"])))
     words[4] = Float64(extrap)
     words[5] = 1.0 if String(extrap_field) == "error" else 0.0
     words[6] = 1.0 if String(fields["handle_missing"]) == "error" else 0.0
@@ -379,7 +379,7 @@ def _spline_admit(model: PythonObject, fields: PythonObject, context: PythonObje
         if knot_kind != "uniform" and knot_kind != "quantile":
             raise Error("mojolearn: invalid knots " + stateless_repr(knots_arg))
         words[2] = 1.0 if knot_kind == "quantile" else 2.0
-        words[3] = Float64(Int(py=py_call_typed(b.int, fields["n_knots"])))
+        words[3] = Float64(Int(py=py_call_typed(b[].t_int, fields["n_knots"])))
     else:
         var rows = enc_knot_rows(knots_arg, context)
         var r = len(rows)
@@ -427,7 +427,7 @@ def _encoder_words(mut words: List[Float64], tail: Int, grouping: Bool, fields: 
     words[tail] = 1.0 if grouping else 0.0
     var max_categories = fields["max_categories"]
     words[tail + 1] = -1.0 if max_categories is None else Float64(
-        Int(py=py_call(native_loaded_module("builtins").int, max_categories)))
+        Int(py=py_call(builtin_types()[].t_int, max_categories)))
     var mf = enc_min_frequency(fields["min_frequency"], context)
     words[tail + 2] = Float64(mf[0])
     words[tail + 3] = mf[1]
@@ -435,7 +435,7 @@ def _encoder_words(mut words: List[Float64], tail: Int, grouping: Bool, fields: 
     if enc_is_str(categories) and String(categories) == "auto":
         words[tail + 4] = -1.0
         return
-    var lists = py_call(native_loaded_module("builtins").list, categories)
+    var lists = py_call(builtin_types()[].t_list, categories)
     words[tail + 4] = Float64(len(lists))
     for j in range(len(lists)):  # driver-loop: over the given category lists (user category lists)
         var column = enc_given_words(lists[j], context)
@@ -1030,14 +1030,14 @@ def prep_member_state(model: PythonObject, fields: PythonObject, context: Python
     if (not py_contains(fields, "n_features_in_")
             or not py_contains(fields, "max_abs_" if maxabs else "center_")):
         raise Error("NotFittedError: this member is not fitted yet")
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var estimator = String("MaxAbsScaler") if maxabs else String("RobustScaler")
-    if py_type(fields["n_features_in_"]) is not bi.int:
+    if py_type(fields["n_features_in_"]) is not bi[].t_int:
         raise Error("TypeError: " + estimator + " n_features_in_ must be a native integer")
     var d = Int(py=fields["n_features_in_"])
     var scalars: List[Float64] = [Float64(d)]
     if maxabs:
-        if not py_contains(fields, "n_samples_seen_") or py_type(fields["n_samples_seen_"]) is not bi.int:
+        if not py_contains(fields, "n_samples_seen_") or py_type(fields["n_samples_seen_"]) is not bi[].t_int:
             raise Error("TypeError: MaxAbsScaler n_samples_seen_ must be a native integer")
         scalars.append(Float64(Int(py=fields["n_samples_seen_"])))
         if fields["max_abs_"] is None or fields["scale_"] is None:
@@ -1061,7 +1061,7 @@ def _stateless_state(fields: PythonObject, plan: MemberPlan) raises -> Int:
     # A fitted Binarizer / Normalizer is its width.
     if not py_contains(fields, "n_features_in_"):
         raise Error("NotFittedError: this member is not fitted yet")
-    if py_type(fields["n_features_in_"]) is not native_loaded_module("builtins").int:
+    if py_type(fields["n_features_in_"]) is not builtin_types()[].t_int:
         raise Error("TypeError: n_features_in_ must be a native integer")
     var scalars: List[Float64] = [Float64(Int(py=fields["n_features_in_"]))]
     var call = member_new(plan)
@@ -1080,7 +1080,7 @@ def _stateless_state(fields: PythonObject, plan: MemberPlan) raises -> Int:
 def _int_field(fields: PythonObject, name: String) raises -> Int:
     if not py_contains(fields, name):
         raise Error("NotFittedError: this member is not fitted yet")
-    if py_type(fields[name]) is not native_loaded_module("builtins").int:
+    if py_type(fields[name]) is not builtin_types()[].t_int:
         raise Error("TypeError: " + name + " must be a native integer")
     return Int(py=fields[name])
 
@@ -1149,11 +1149,11 @@ def _fitted_state(fields: PythonObject, context: PythonObject, plan: MemberPlan)
 
 def _import_indices(plan: MemberPlan, mut call: MemberCall, value: PythonObject, block: Int, d: Int) raises:
     # A fitted list of column indices (`_keep`, `_indicator`) as float32 words.
-    var b = native_loaded_module("builtins")
-    var items = py_call(b.list, value)
+    var b = builtin_types()
+    var items = py_call(b[].t_list, value)
     var words = List[Float32](capacity=len(items))
     for i in range(len(items)):  # driver-loop: over fitted column indices (feature metadata)
-        var j = Int(py=py_call(b.int, items[i]))
+        var j = Int(py=py_call(b[].t_int, items[i]))
         if j < 0 or j >= d:
             raise Error("RuntimeError: mojolearn: a SimpleImputer fitted column index is out of range")
         words.append(Float32(j))

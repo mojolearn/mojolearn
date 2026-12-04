@@ -15,7 +15,7 @@
 from core.mode_answer import MODE_FAMILY_TSVD, answer_mode_word
 from std.python import Python, PythonObject
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from std.python._cpython import PyObjectPtr
 from bindings.py_scalars import builtin_types
@@ -75,12 +75,12 @@ def _admitted(model: PythonObject, context: PythonObject) raises -> Bool:
     var nk = tsvd_keys()
     # TruncatedSVD itself or a subclass: its MRO, read through type's own
     # descriptor, holds the connected class.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         return False
     var target = py_item(context, nk[].k_tsvd_class)
-    if py_type(target) is not b.type:
+    if py_type(target) is not b[].t_type:
         return False
     # CPython's own subtype test walks the same tp_mro by identity in one
     # native call (no MRO tuple fetch or per-row Python indexing).
@@ -100,11 +100,11 @@ def _host_only(model: PythonObject) raises -> Bool:
     var record = class_record(mods, _HOST_ONLY_SLOT, cls)
     if record is not None:
         return Bool(py=record)
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var found = False
     for k in range(len(mro)):  # driver-loop: over the model class's MRO
-        var class_fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[k])
+        var class_fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[k])
         if py_get(class_fields, nk[].k__HOST_INFERENCE_ONLY) is not None:
             found = True
             break
@@ -156,7 +156,7 @@ def _host_connection(model: PythonObject, fields: PythonObject, context: PythonO
     # method or loading a module during fit. Import setup pins the CPU image.
     var mode = py_get(fields, nk[].k_numeric_mode)
     if mode is not None and (py_type(mode) is not py_type(PythonObject("")) or String(mode) != "identical"):
-        var type_type = native_loaded_module("builtins").type
+        var type_type = builtin_types()[].t_type
         var name = String(py_call(py_item(type_type.__dict__, nk[].k___name__).__get__, py_type(model)))
         raise Error("mojolearn: " + name + " runs IDENTICAL only on the host; this model was saved " + decomp_scalar_repr(mode, context))
     return tsvd_connect(py_item(context, nk[].k_tsvd_host_factory), 1, "cpu")
@@ -727,14 +727,14 @@ def tsvd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var call = c_entry_args(args_ptr, 4, "TypeError: tsvd_native_call requires model, operation, arguments and connected context")
         var model = call[0]
-        var b = native_loaded_module("builtins")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:
+        var b = builtin_types()
+        if py_type(call[1]) is not b[].t_str or py_type(call[2]) is not b[].t_tuple:
             raise Error("TypeError: native TruncatedSVD operation and argument tuple are required")
         var nk = tsvd_keys()
         var operation = py_op_code(nk[].ops, call[1])
         var args = call[2]
         var context = call[3]
-        if py_type(context) is not b.dict:
+        if py_type(context) is not b[].t_dict:
             raise Error("TypeError: native TruncatedSVD requires connected context")
         if not _admitted(model, context):
             raise Error("TypeError: the native TruncatedSVD owner requires a TruncatedSVD instance")

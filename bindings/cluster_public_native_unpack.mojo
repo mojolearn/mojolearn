@@ -11,6 +11,7 @@
 # bindings/cluster_public_native_pack.mojo. Same entry, same inputs: the bits
 # do not move.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family
 from bindings.py_balanced import py_type, py_get, py_fields, py_item
@@ -18,7 +19,7 @@ from bindings.classical_arrays_door import (
     classical_address, classical_c_bytes, classical_is_f32, classical_c_order,
 )
 from core.host_finite_scan import host_all_finite_f32
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.perf2_shared_fitted_field_pack import native_fitted_get
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable, fitted_freeze
 from bindings.py_cluster_resident import (
@@ -128,10 +129,10 @@ def affinity_query_stage(mut mods: NativeModules, model: PythonObject, source: P
                          context: PythonObject, admitted: Bool) raises -> CentersQuery:
     """`AffinityPropagation.predict`: the fitted check, the precomputed
     refusal, X, then the exemplar rows."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     _ = _xc_fitted(mods, model, "labels_")
     var affinity = native_fitted_get(mods, model, "affinity")
-    if py_type(affinity) is b.str and String(affinity) == "precomputed":
+    if py_type(affinity) is b[].t_str and String(affinity) == "precomputed":
         raise Error("Predict method is not supported when affinity='precomputed'.")
     var x = _xc_input(mods, model, source, context, admitted)
     var centers = native_fitted_get(mods, model, "cluster_centers_")

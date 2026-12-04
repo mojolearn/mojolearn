@@ -45,6 +45,7 @@ reads and block copies); a caller runs its members in parallel.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
 from bindings.classical_arrays_door import classical_address, classical_c_bytes
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -218,12 +219,12 @@ def _optics_size_words(value: PythonObject, name: String, mut words: List[Float6
     """`OPTICS._size`'s reads without the row count (bindings/
     cluster_fit_public_native_unpack.mojo `_optics_size`): its refusals that
     need no n, in its words, then (mode, value, float word) for the fit."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var op = native_loaded_module("operator")
-    if family_isinstance(value, b.bool) or value is None:
+    if family_isinstance(value, b[].t_bool) or value is None:
         raise Error(name + " must be an int >= 2 or a float in (0, 1]")
-    var is_float = family_isinstance(value, b.float)
-    if family_isinstance(value, b.int) or (is_float and _truthy(py_call(op.gt, value, PythonObject(1)))):
+    var is_float = family_isinstance(value, b[].t_float)
+    if family_isinstance(value, b[].t_int) or (is_float and _truthy(py_call(op.gt, value, PythonObject(1)))):
         # A count: its range against n is checked at fit, in these words.
         words.append(0.0)
         words.append(Float64(py=_float(value)))
@@ -633,7 +634,7 @@ def _shape(values: List[Int]) raises -> PythonObject:
     var shape = Python.list()
     for i in range(len(values)):  # driver-loop: one to three axis lengths
         _ = py_call(shape.append, PythonObject(values[i]))
-    return py_call(native_loaded_module("builtins").tuple, shape)
+    return py_call(builtin_types()[].t_tuple, shape)
 
 
 def _bgmm_pack(model: PythonObject, context: PythonObject, plan: MemberPlan, mut call: MemberCall) raises:

@@ -9,8 +9,8 @@
 # storage is not well formed, returns None and the caller takes `tocoo()`,
 # so SciPy's own refusals and the empty-matrix refusal are unchanged.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_contains
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields, _sparse_indices
 from bindings.classical_arrays_door import classical_address
 from bindings.family_common_pack import family_array
@@ -26,20 +26,20 @@ def cfb_sparse_triples(source: PythonObject, context: PythonObject) raises -> Py
     var format = host_sparse_format(source)
     if format != "coo" and format != "csr" and format != "csc":
         return PythonObject(None)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = _sparse_fields(source)
     if not py_contains(fields, PythonObject("_shape")) or not py_contains(fields, PythonObject("data")):
         return PythonObject(None)
     var nk = cluster_keys()
     var shape = py_item(fields, nk[].k__shape)
-    if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int or py_type(shape[1]) is not b.int:
+    if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int or py_type(shape[1]) is not b[].t_int:
         return PythonObject(None)
     var data = py_item(fields, nk[].k_data)
     if format == "coo":
         if not py_contains(fields, PythonObject("coords")):
             return PythonObject(None)
         var coords = py_item(fields, nk[].k_coords)
-        if py_type(coords) is not b.tuple or len(coords) != 2:
+        if py_type(coords) is not b[].t_tuple or len(coords) != 2:
             return PythonObject(None)
         return Python.tuple(coords[0], coords[1], data, shape)
     if not py_contains(fields, PythonObject("indptr")) or not py_contains(fields, PythonObject("indices")):

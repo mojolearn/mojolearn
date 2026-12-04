@@ -4,7 +4,6 @@
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_SCALER
 from std.memory import unsafe_memcpy
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_scalars import builtin_types, BuiltinTypes
@@ -52,7 +51,7 @@ def _ptr(value: PythonObject) raises -> F32P:
 
 def _input(source: PythonObject, ndim: Int, strict: Bool, context: PythonObject) raises -> PythonObject:
     classical_admit_value(source, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var prepared = source
     if native_pandas_exact(source):
         prepared = native_pandas_f32(source, context, strict, True)
@@ -60,7 +59,7 @@ def _input(source: PythonObject, ndim: Int, strict: Bool, context: PythonObject)
         prepared = native_torch_numpy(source)
     var value = classical_input(prepared, context)
     var rank = Int(py=value.ndim)
-    var sequence = py_type(source) is b.list or py_type(source) is b.tuple or py_type(source) is b.range
+    var sequence = py_type(source) is b[].t_list or py_type(source) is b[].t_tuple or py_type(source) is b[].t_range
     if strict and not sequence and not _scaler_float(value, context):
         raise Error("TypeError: Scaler input must have dtype float32 or float64")
     if rank != ndim:

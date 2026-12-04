@@ -32,6 +32,7 @@ and seven block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_f32
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_family_door import admit_family
@@ -719,7 +720,7 @@ def _fa_admit(model: PythonObject, fields: PythonObject, context: PythonObject, 
     words[5] = -1.0
     var given = fields["noise_variance_init"]
     if given is not None:
-        var values = py_call(native_loaded_module("builtins").list, given)
+        var values = py_call(builtin_types()[].t_list, given)
         var count = len(values)
         words[5] = Float64(count)
         for j in range(count):  # driver-loop: over the caller's noise_variance_init entries (model structure)
@@ -1248,14 +1249,14 @@ def _mani_route(model: PythonObject, fields: PythonObject, settings: ManifoldSet
     var entries = _table_route(model, fields, context, owner)
     var run = MRun()
     try:
-        var k = mk_image(run, String(py=py_call(native_loaded_module("builtins").str, settings.mode)), binding,
+        var k = mk_image(run, String(py=py_call(builtin_types()[].t_str, settings.mode)), binding,
                          context)
         words[1] = Float64(run.images[k].capabilities())
         words[2] = 1.0 if run.images[k].lle_ordered else 0.0
         words[3] = Float64(run.images[k].key)
         owner.plan.route.entry = run.images[k].entry
         if helper is not None:
-            var hk = mk_image(run, String(py=py_call(native_loaded_module("builtins").str, settings.default_mode)),
+            var hk = mk_image(run, String(py=py_call(builtin_types()[].t_str, settings.default_mode)),
                               helper, context)
             words[helper_word] = Float64(run.images[hk].capabilities())
             words[helper_word + 1] = 1.0 if run.images[hk].lle_ordered else 0.0

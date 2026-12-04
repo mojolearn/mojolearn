@@ -3,7 +3,7 @@
 # to fit. This replaces Python attribute assignment without executing an input
 # protocol or eagerly converting a caller's buffers/settings.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_get, py_setitem, py_contains
 from bindings.mode_metadata_native_door import _fields
 from bindings.classical_attributes_door import _type_mro, classical_connect_numpy
@@ -16,12 +16,12 @@ from providers.python.device_route_boundary_door import device_route_clear
 
 def cluster_initialize_py(model: PythonObject, values: PythonObject,
                           context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(values) is not b.tuple:
+    var b = builtin_types()
+    if py_type(values) is not b[].t_tuple:
         raise Error("TypeError: cluster constructor requires its native argument tuple")
     var nk = cluster_keys()
     var schemas = py_item(context, nk[].k_cluster_public_parameters)
-    if py_type(schemas) is not b.dict:
+    if py_type(schemas) is not b[].t_dict:
         raise Error("TypeError: cluster constructor requires its connected parameter schema")
     var ancestry = _type_mro(py_type(model))
     # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
@@ -35,14 +35,14 @@ def cluster_initialize_py(model: PythonObject, values: PythonObject,
     var names = Optional[PythonObject]()
     if found_names:
         names = py_present(found_names.value())
-    if not names or py_type(names.value()) is not b.tuple:
+    if not names or py_type(names.value()) is not b[].t_tuple:
         raise Error("TypeError: cluster constructor requires its connected native class")
     if len(values) != len(names.value()):
         raise Error("TypeError: cluster constructor argument count differs from its parameter schema")
     classical_connect_numpy(context)
     var fields = _fields(model)
     for i in range(len(names.value())):  # driver-loop: admit every released owner before changing constructor state
-        if py_type(names.value()[i]) is not b.str:
+        if py_type(names.value()[i]) is not b[].t_str:
             raise Error("TypeError: cluster constructor parameter names require exact strings")
         if py_contains(fields, names.value()[i]) and fields[names.value()[i]] is not values[i]:
             native_release_admit(fields[names.value()[i]], context)

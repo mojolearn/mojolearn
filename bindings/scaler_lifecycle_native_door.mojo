@@ -3,7 +3,6 @@
 # kernels, operation order, modes, and copy semantics remain unchanged.
 from std.memory import unsafe_memcpy
 from bindings.py_typed_call import py_call_typed
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_scalars import builtin_types, read_int, BuiltinTypes
@@ -169,8 +168,8 @@ def _write_back(source: PythonObject, values: PythonObject, output: PythonObject
         return scaler_snapshot_write_back(snapshot, output, copy)
     if copy or native_pandas_exact(source):
         return output
-    var b = native_loaded_module("builtins")
-    if py_type(source) is b.list or py_type(source) is b.tuple or py_type(source) is b.range:
+    var b = builtin_types()
+    if py_type(source) is b[].t_list or py_type(source) is b[].t_tuple or py_type(source) is b[].t_range:
         return output
     var view = PythonObject(None)
     if classical_is_array(source,context):
@@ -182,7 +181,7 @@ def _write_back(source: PythonObject, values: PythonObject, output: PythonObject
         # handles only the supported ordinary native buffer interfaces here.
         try:
             var exporter = native_torch_numpy(source) if _ordinary_torch(py_type(source),context) else source
-            view = py_call(b.memoryview,exporter)
+            view = py_call(b[].t_memoryview,exporter)
         except:
             return output
         if Bool(py=view.readonly) or not Bool(py=view.c_contiguous):
@@ -192,7 +191,7 @@ def _write_back(source: PythonObject, values: PythonObject, output: PythonObject
             return output
     var dest = py_call(view.cast,"B")
     var payload = py_call(output._mv.cast,"B")
-    py_setitem(dest,py_call(b.slice,PythonObject(None)),payload)
+    py_setitem(dest,py_call(b[].t_slice,PythonObject(None)),payload)
     # `values` is borrowed from the caller and remains live through this call.
     return source
 
@@ -530,7 +529,7 @@ def scaler_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         var args = all[2]
         var root = all[3]
         var context = root
-        var is_class = py_type(model) is native_loaded_module("builtins").type
+        var is_class = py_type(model) is builtin_types()[].t_type
         var cls = model if is_class else py_type(model)
         if not is_class and (op == SCALER_OPN_TRANSFORM or op == SCALER_OPN_PARTIAL_FIT or op == SCALER_OPN_FIT_TRANSFORM):
             # A data operation runs in the estimator's route

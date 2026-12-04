@@ -3,6 +3,7 @@
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_cpython_table import cpython_table
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.memory import bitcast
 from std.sys.info import CompilationTarget
@@ -110,7 +111,7 @@ def sequence_array_release(context: PythonObject) raises -> Int:
     if module is None or py_type(module) is not py_item(context, nk[].k_module_type):
         raise Error("TypeError: array cast compatibility requires NumPy's native module")
     var version = py_get(py_fields(module), nk[].k___version__)
-    if py_type(version) is not native_loaded_module("builtins").str:
+    if py_type(version) is not builtin_types()[].t_str:
         raise Error("TypeError: array cast compatibility requires native NumPy version text")
     var text = String(version)
     var parts = text.split(".")

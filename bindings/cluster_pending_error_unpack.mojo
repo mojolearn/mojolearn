@@ -5,8 +5,8 @@
 # that door was split; the lifecycle doors that turn a stashed exception into
 # their own refusal import these.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, PENDING_PYTHON_ERROR
 
@@ -42,4 +42,4 @@ def _pending_text(error: Error) raises -> String:
     var value = _pending(1)
     if value is None:
         return String("")
-    return String(py=py_call(native_loaded_module("builtins").str, value))
+    return String(py=py_call(builtin_types()[].t_str, value))
