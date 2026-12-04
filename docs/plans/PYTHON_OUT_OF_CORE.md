@@ -126,6 +126,12 @@ indirect call and three request arrays on the stack; the custom weights are read
 door (one List either way); the Tweedie domain words are built only on a refusal (they were built on every call),
 which pays for the entry's copy of the shown power on explicit-power Tweedie calls.
 
+
+## Converted with the template
+
+| family | entry (ABI, resolver family) | RUN | door |
+| --- | --- | --- | --- |
+| classification metrics (11 public names: precision_recall_fscore_support, fbeta_score, jaccard_score, balanced_accuracy_score, matthews_corrcoef, multilabel_confusion_matrix, hamming_loss, zero_one_loss, cohen_kappa_score, class_likelihood_ratios, classification_report; wave 4b) | `core/metrics_cls_entry.mojo` `metrics_cls_entry_v1`, `mojolearn.metrics.classification.v1`, NATIVE_FAMILY_METRICS_CLASSIFICATION 2 | `bindings/mcls_classify_run.mojo` `cls_request_run` (the door's builders, which were already the scorers' `mc_*` / `kappa_stages` / `clr_stages`) | `bindings/metrics_exp_cls_door.mojo`: UNPACK (refusals, classes, chosen labels, codes on host or device, the pins) -> `metric_entry_open(prog, ...)` -> `metric_entry_run` -> PACK from the result head and the arrays the entry wrote in place |
 ## The way in without Python
 
 Today an entry is found through a `SharedSlot` name that an image fills inside its CPython module init

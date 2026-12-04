@@ -6,13 +6,15 @@
 # hamming_loss, zero_one_loss, class_likelihood_ratios and
 # classification_report.
 #
-# This owner is the Python `_Sums`, `_confusion` and their tails: the same
-# refusals (wording and order), then the same x_metrics PROGRAM with the same
-# arena layout, the same stage records in the same order and the same
-# parameter words, run by the shared program runner. classification_report
-# builds the one program (the sums and the four set-wise epilogues) its
-# Python memo made, and the support total's program. Same programs, same
-# kernels: the bits do not move.
+# This door is UNPACK -> entry -> PACK (lane typed-core-L8, wave 4b): UNPACK
+# is the refusals (wording and order), the classes, the chosen labels and the
+# codes in their order (on the host, or mapped on the device for a resident
+# side) and the route; the entry core/metrics_cls_entry.mojo builds and runs
+# the same x_metrics PROGRAM (bindings/mcls_classify_run.mojo
+# `cls_request_run`: the same stage records, order and parameter words) with
+# the GIL released; PACK reads its result words into the warnings and the
+# public values. classification_report is one program (the sums, the four
+# set-wise epilogues and the support total). Same programs, same kernels.
 from bindings.metrics_keys_unpack import metrics_keys
 from bindings.py_balanced import py_item
 from bindings.operation_names_mexp import (
@@ -34,11 +36,18 @@ from bindings.py_balanced import py_call, py_contains, py_setitem
 from bindings.family_common_unpack import FAMILY_F32P, FAMILY_I32P, family_str, family_repr
 from bindings.family_common_pack import family_array, family_call_kw
 from bindings.classical_arrays_door import classical_address
-from bindings.metrics_exp_common_run import MX_NONE, mx_nan, mx_inf, mx_isnan, mx_isinf
-from bindings.metrics_program_pack import metric_arena_array
-from bindings.metrics_program_door import MetricDoorProg, metric_door_run
-from bindings.arena_prog_run import MetricArenaOwner
-from bindings.mcls_classify_run import McEpi, mc_sums_stages, mc_epi_words, mc_mcc_words, kappa_stages, clr_stages
+from bindings.metrics_exp_common_run import mx_nan, mx_inf, mx_isnan, mx_isinf
+from bindings.metrics_program_door import MetricDoorProg, metric_entry_open
+from bindings.arena_prog_native_door import metric_entry_run
+from core.entry_table import EntryRef
+from std.memory import bitcast
+from bindings.mcls_classify_run import (
+    CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR, CLS_REPORT,
+)
+from core.metrics_cls_entry import (
+    metrics_cls_entry_v1, METRICS_CLS_OP_ADMITTED, METRICS_CLS_ADDRESSES, METRICS_CLS_INTS, METRICS_CLS_FLOATS,
+    METRICS_CLS_HEAD_WORDS, METRICS_CLS_FLAG_RANGES, METRICS_CLS_FLAG_OUTPUT_RANGES, METRICS_CLS_FLAG_STORE,
+)
 from bindings.metric_resident_labels_door import metric_resident_labels
 from bindings.metrics_exp_resident_labels_door import MxDevPair, mx_resident_pair, mx_resident_pair_of, mx_resident_lab
 from bindings.metrics_exp_common_unpack import (
@@ -49,120 +58,114 @@ from bindings.metrics_exp_common_unpack import (
 )
 
 # cm_epi kinds (x_metrics/cm_epi.mojo, op 59)
-comptime _CM_MLCM = 0
-comptime _CM_MCC = 1
-comptime _CM_COUNT = 2
-comptime _CM_NORM = 3
-comptime _CM_TOTAL = 6
-comptime _CM_WSUM_LEAF = 7
-comptime _CM_WSUM_FOLD = 8
-comptime _WSUM_BLOCK = 256
+# TOMBSTONE: the door's program builders (`MxSums`, `_sums`, `_wsum_sf64`, `_cm_stage`, `_prf_result`,
+# `_support_array`, the report's total stage and the kappa / likelihood-ratio program calls) and its runs
+# (`metric_door_run`) deleted 2026-12-04 by lane typed-core-L8 (wave 4b): the entry core/metrics_cls_entry.mojo
+# builds and runs the same programs (bindings/mcls_classify_run.mojo `cls_request_run`: `mc_sums_stages`,
+# `mc_epi_stage`, `mc_mcc_words`, `mc_count_tail`, `kappa_stages`, `clr_stages`, the same stage words);
+# code recoverable at the lane's merge base f2ed0dbf1e.
 
 
-struct MxSums(Movable):
-    """`_Sums`: the program with the per-label tp / true / pred groupings
-    (and the weighted total's), their count slots and the staged epilogues."""
-    var prog: MetricDoorProg
-    var n: Int
-    var L: Int
-    var weighted: Bool
-    var match_key: Int
-    var W: Int
-    var g_off: List[Int]
-    var g_out: List[Int]
-    var cnt: List[Int]
-    var eos: List[Int]
+struct _ClsHead(Copyable, Movable):
+    """The entry's result head (METRICS_CLS_HEAD_WORDS raw arena words of the
+    result slot, on the stack) and its typed reads (`MetricArenaOwner`'s)."""
+    var words: Array[UInt32, METRICS_CLS_HEAD_WORDS]
 
-    def __init__(out self, var prog: MetricDoorProg, n: Int, L: Int, weighted: Bool):
-        self.prog = prog^
-        self.n = n
-        self.L = L
-        self.weighted = weighted
-        self.match_key = MX_NONE
-        self.W = MX_NONE
-        self.g_off = List[Int]()
-        self.g_out = List[Int]()
-        self.cnt = List[Int]()
-        self.eos = List[Int]()
+    def __init__(out self):
+        self.words = Array[UInt32, METRICS_CLS_HEAD_WORDS](fill=UInt32(0))
 
-    def col(self) -> Int:
-        return 1 if self.weighted else 0
+    def address(mut self) -> Int:
+        return Int(self.words.unsafe_ptr())
 
-    def grp(self, i: Int) -> Int:
-        """groups[i][col]: the OFF table (unweighted) or the PairSums (weighted)."""
-        return self.g_out[i] if self.weighted else self.g_off[i]
+    def i32(self, at: Int) -> Int:
+        return Int(bitcast[DType.int32](self.words[at]))
 
-    def add_epi(mut self, kind: Int, k: Int, avg: Int, zd: Int, fmode: Int, b2: Float64,
-                context: PythonObject) raises:
-        """One `cls_epi` stage (x_metrics/cls_epi.mojo)."""
-        # the typed stage (bindings/mcls_classify_run.mojo `mc_epi_words`):
-        # FMODE 2's (1 + beta^2, beta^2) are program-owned binary64 words
-        # (were a pinned int32 array of the same four words)
-        var eo = mc_epi_words(self.prog.plan, self.grp(0), self.grp(1), self.grp(2), self.L, self.col(),
-                              McEpi(kind, k, avg, zd, fmode, b2))
-        self.eos.append(eo)
+    def i64(self, at: Int) -> Int:
+        return Int(bitcast[DType.int64](UInt64(self.words[at]) | (UInt64(self.words[at + 1]) << 32)))
+
+    def f64(self, at: Int) -> Float64:
+        return bitcast[DType.float64](UInt64(self.words[at]) | (UInt64(self.words[at + 1]) << 32))
 
 
-def _sums(mut d: MxDevPair, order: PythonObject, context: PythonObject) raises -> MxSums:
-    """`_Sums.__init__` up to its epilogues: the codes, the match key, the
-    three count groupings (and the weighted total's), the count slots.
-    A side resident on the device (lane vdf-xm-wire4) is mapped through
-    `order` there and read in place; `d` is kept until after the run."""
-    var n = d.pair.true.n
-    var L = mx_len(order)
-    var weighted = d.pair.w is not None
-    var s = MxSums(MetricDoorProg(), n, L, weighted)
-    # the one typed sums builder (bindings/mcls_classify_run.mojo
-    # `mc_sums_stages`): inputs a, b and (weighted) w, pinned in that order
-    var typed = mc_sums_stages(s.prog.plan, n, L, weighted)
-    # host codes are this call's temporaries: never kept resident (lane
-    # vdf-xm-wire2); device codes are the call's own slots (lane
-    # vdf-xm-wire4); the weights name their argument (`pin_arg`)
-    d.pin(s.prog, 0, order, context)
-    d.pin(s.prog, 1, order, context)
-    if weighted:
-        d.pin_weights(s.prog)
-    s.match_key = typed.match_off
-    s.W = typed.w_off
-    for i in range(len(typed.groups) // 2):  # driver-loop: over the count groupings (three, four weighted)
-        s.g_off.append(typed.groups[2 * i])
-        s.g_out.append(typed.groups[2 * i + 1])
-    s.cnt = typed.cnt.copy()
-    return s^
+struct _ClsArrays(Movable):
+    """PACK targets the entry writes in place (were the `metric_arena_array`
+    copies made after the run): precision, recall, F (`<f8`) and support
+    (`<f8` weighted, else `<i8`) of k labels, or none."""
+    var p: PythonObject
+    var r: PythonObject
+    var f: PythonObject
+    var support: PythonObject
+
+    def __init__(out self):
+        self.p = PythonObject(None)
+        self.r = PythonObject(None)
+        self.f = PythonObject(None)
+        self.support = PythonObject(None)
+
+    def __init__(out self, k: Int, weighted: Bool, context: PythonObject) raises:
+        var shape = Python.tuple(PythonObject(k))
+        self.p = family_array(shape, "<f8", context)
+        self.r = family_array(shape, "<f8", context)
+        self.f = family_array(shape, "<f8", context)
+        self.support = family_array(shape, "<f8" if weighted else "<i8", context)
 
 
-def _wsum_sf64(mut s: MxSums, k: Int) raises -> Int:
-    """`_wsum_sf64`: the weighted COUNT's hit and total as soft binary64 sums."""
-    var n = s.n
-    var nb = max(1, (n + _WSUM_BLOCK - 1) // _WSUM_BLOCK)
-    var slot = s.prog.scratch(4 * nb)
-    s.prog.stage("cm_epi", nb, [_CM_WSUM_LEAF, s.match_key, s.W, n, slot, k])
-    var stride = 1
-    while stride < nb:  # driver-loop: over the fold levels (log2 of the block count)
-        s.prog.stage("cm_epi", (nb - stride + 2 * stride - 1) // (2 * stride), [_CM_WSUM_FOLD, slot, stride, nb])
-        stride *= 2
-    return slot
+def _cls_at(array: PythonObject) raises -> Int:
+    """An output array's data address, 0 for None."""
+    if array is None:
+        return 0
+    return Int(py=classical_address(array))
 
 
-def _cm_stage(mut s: MxSums, k: Int, kind: Int, size: Int) raises -> Int:
-    """`_cm_stage`: a cm_epi tail over the groupings; the output slot."""
-    var col = s.col()
-    var tp = s.grp(0)
-    var tr = s.grp(1)
-    var pr = s.grp(2)
-    if kind == _CM_MCC:
-        # the typed tail (bindings/mcls_classify_run.mojo `mc_mcc_words`: the same 4-word slot)
-        return mc_mcc_words(s.prog.plan, tp, tr, pr, k, col)
-    var out = s.prog.alloc(max(size, 1))
-    var tot = s.g_out[3] if s.weighted else s.n
-    if kind == _CM_COUNT and s.weighted:
-        tot = _wsum_sf64(s, k)
-    if kind == _CM_MLCM:
-        if k:
-            s.prog.stage("cm_epi", k, [kind, tp, tr, pr, k, col, tot, out])
-    else:
-        s.prog.stage("cm_epi", 1, [kind, tp, k, col, tot, out])
-    return out
+def _cls_pins(mut d: MxDevPair, order: PythonObject, context: PythonObject) raises -> MetricDoorProg:
+    """The program's buffer inputs in its builders' order, as `_sums` pinned
+    them: the true and the predicted codes in `order` (a device side mapped
+    and read in place, a host side this call's temporary), then the weights."""
+    var prog = MetricDoorProg()
+    d.pin(prog, 0, order, context)
+    d.pin(prog, 1, order, context)
+    if d.pair.w is not None:
+        d.pin_weights(prog)
+    return prog^
+
+
+def _cls_run(program: Int, prog: MetricDoorProg, n: Int, labels: Int, k: Int, avg: Int, zd: Int, fmode: Int,
+             b2: Float64, wm: Int, mode: PythonObject, context: PythonObject, mut head: _ClsHead,
+             a0: Int, a1: Int, a2: Int, a3: Int) raises:
+    """UNPACK of the route and the pinned inputs (`metric_entry_open`, the
+    reads `metric_door_run` made), one entry call with the GIL released
+    (`metric_entry_run`), the slots released. The answer is in `head` and
+    the arrays at `a0`..`a3`."""
+    var pin = metric_entry_open(prog, mode, context)
+    var call = pin.route.route.program
+    var words = 0
+    if pin.route.route.ranges:
+        words |= METRICS_CLS_FLAG_RANGES
+    if pin.route.route.output_ranges:
+        words |= METRICS_CLS_FLAG_OUTPUT_RANGES
+    if pin.route.route.store:
+        words |= METRICS_CLS_FLAG_STORE
+    var has_w = len(prog.pins) == 3
+    var any_slot = len(pin.inputs.slots) > 0
+    var a: Array[Int, METRICS_CLS_ADDRESSES] = [
+        pin.inputs.addresses[0], pin.inputs.addresses[1], pin.inputs.addresses[2] if has_w else 0, head.address(),
+        Int(MutPointer(to=call)), a0, a1, a2, a3,
+    ]
+    var q: Array[Int, METRICS_CLS_INTS] = [
+        n, labels, k, avg, zd, fmode, wm, words,
+        pin.inputs.slots[0] if any_slot else -1, pin.inputs.slots[1] if any_slot else -1,
+        pin.inputs.slots[2] if any_slot and has_w else -1,
+    ]
+    var f: Array[Float64, METRICS_CLS_FLOATS] = [b2]
+    _ = metric_entry_run(pin.inputs, EntryRef(metrics_cls_entry_v1, 0), program + METRICS_CLS_OP_ADMITTED,
+                         Int(a.unsafe_ptr()), METRICS_CLS_ADDRESSES, Int(q.unsafe_ptr()), METRICS_CLS_INTS,
+                         Int(f.unsafe_ptr()), METRICS_CLS_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = call
+    _ = pin^
 
 
 def _epi_avg(average: PythonObject) raises -> Int:
@@ -236,36 +239,13 @@ def _prf_warn(bad: Int, warn_for: PythonObject, zero_division: PythonObject, con
                          + "samples. Use `zero_division` parameter to control this behavior.", context)
 
 
-def _prf_result(s: MxSums, arena: MetricArenaOwner, eo: Int, k: Int, average: PythonObject,
-                context: PythonObject) raises -> PythonObject:
-    """The answer of one set-wise epilogue: per-label arrays, or the scalars."""
+def _prf_pack(head: _ClsHead, at: Int, arrays: _ClsArrays, average: PythonObject) raises -> PythonObject:
+    """The answer of one set-wise epilogue (head words at `at`): the per-label
+    arrays, or the scalars."""
     if average is None:
-        var p = metric_arena_array(arena, eo + 8, 2 * k, Python.tuple(PythonObject(k)), "<f8", context)
-        var r = metric_arena_array(arena, eo + 8 + 2 * k, 2 * k, Python.tuple(PythonObject(k)), "<f8", context)
-        var f = metric_arena_array(arena, eo + 8 + 4 * k, 2 * k, Python.tuple(PythonObject(k)), "<f8", context)
-        var support = _support_array(s, arena, k, context)
-        return Python.tuple(p, r, f, support)
-    return Python.tuple(PythonObject(arena.f64(eo + 2)), PythonObject(arena.f64(eo + 4)),
-                        PythonObject(arena.f64(eo + 6)), PythonObject(None))
-
-
-def _support_array(s: MxSums, arena: MetricArenaOwner, k: Int, context: PythonObject) raises -> PythonObject:
-    """`s.true[:k]` as float64 (weighted PairSums) or int64 (counts)."""
-    if s.weighted:
-        var out = family_array(Python.tuple(PythonObject(k)), "<f8", context)
-        var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out)))
-        _ = out  # keep the Python object alive through the native call above
-        for j in range(k):  # driver-loop: over the reported labels
-            dst[j] = arena.f32(s.g_out[1] + j)
-            _ = out  # keep the Python object alive through the native call above
-        return out
-    var out = family_array(Python.tuple(PythonObject(k)), "<i8", context)
-    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out)))
-    _ = out  # keep the Python object alive through the native call above
-    for j in range(k):  # driver-loop: over the reported labels
-        dst[j] = Int64(arena.i32(s.cnt[1] + j))
-        _ = out  # keep the Python object alive through the native call above
-    return out
+        return Python.tuple(arrays.p, arrays.r, arrays.f, arrays.support)
+    return Python.tuple(PythonObject(head.f64(at + 2)), PythonObject(head.f64(at + 4)),
+                        PythonObject(head.f64(at + 6)), PythonObject(None))
 
 
 def _prfs(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -279,13 +259,17 @@ def _prfs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var chosen = _set_wise_labels(d.pair, average, args[3], args[4], caller, context)
     var order = mx_label_order(chosen, d.pair.present)
     var k = mx_len(chosen)
-    var s = _sums(d, order, context)
-    s.add_epi(2, k, _epi_avg(average), _epi_zd(args[8], context), _fmode(fb), fb * fb, context)
-    var arena = metric_door_run(s.prog, args[9], context)
+    var prog = _cls_pins(d, order, context)
+    var arrays = _ClsArrays()
+    if average is None:
+        arrays = _ClsArrays(k, d.pair.w is not None, context)
+    var head = _ClsHead()
+    _cls_run(CLS_PRFS, prog, d.pair.true.n, mx_len(order), k, _epi_avg(average), _epi_zd(args[8], context),
+             _fmode(fb), fb * fb, 0, args[9], context, head, _cls_at(arrays.p), _cls_at(arrays.r),
+             _cls_at(arrays.f), _cls_at(arrays.support))
     d.close()  # the device codes outlive the run above
-    var eo = s.eos[0]
-    _prf_warn(arena.i32(eo), args[6], args[8], context)
-    return _prf_result(s, arena, eo, k, average, context)
+    _prf_warn(head.i32(0), args[6], args[8], context)
+    return _prf_pack(head, 0, arrays, average)
 
 
 def _fbeta(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -304,17 +288,21 @@ def _jaccard(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var average = args[4]
     var chosen = _set_wise_labels(d.pair, average, args[2], args[3], caller, context)
     var k = mx_len(chosen)
-    var s = _sums(d, mx_label_order(chosen, d.pair.present), context)
-    s.add_epi(0, k, _epi_avg(average), _epi_zd(args[6], context), 0, 0.0, context)
-    var arena = metric_door_run(s.prog, args[7], context)
+    var order = mx_label_order(chosen, d.pair.present)
+    var prog = _cls_pins(d, order, context)
+    var scores = PythonObject(None)
+    if average is None:
+        scores = family_array(Python.tuple(PythonObject(k)), "<f8", context)
+    var head = _ClsHead()
+    _cls_run(CLS_JACCARD, prog, d.pair.true.n, mx_len(order), k, _epi_avg(average), _epi_zd(args[6], context), 0,
+             0.0, 0, args[7], context, head, _cls_at(scores), 0, 0, 0)
     d.close()  # the device codes outlive the run above
-    var eo = s.eos[0]
-    if arena.i32(eo) != 0 and mx_is_str(args[6]):
+    if head.i32(0) != 0 and mx_is_str(args[6]):
         mx_undefined("Jaccard is ill-defined and being set to 0.0 in labels with no true or "
                      + "predicted samples. Use `zero_division` parameter to control this behavior.", context)
     if average is None:
-        return metric_arena_array(arena, eo + 8, 2 * k, Python.tuple(PythonObject(k)), "<f8", context)
-    return PythonObject(arena.f64(eo + 2))
+        return scores
+    return PythonObject(head.f64(2))
 
 
 def _balanced_accuracy(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -322,27 +310,28 @@ def _balanced_accuracy(args: PythonObject, context: PythonObject) raises -> Pyth
     var d = mx_resident_pair(args[0], args[1], args[2], args[4], "balanced_accuracy_score", args, 2, context)
     var present = d.pair.present
     var L = mx_len(present)
-    var s = _sums(d, present, context)
-    s.add_epi(1, L, 0, 1 if mx_truthy(args[3]) else 0, 0, 0.0, context)
-    var arena = metric_door_run(s.prog, args[4], context)
+    var prog = _cls_pins(d, present, context)
+    var head = _ClsHead()
+    _cls_run(CLS_BALANCED, prog, d.pair.true.n, L, L, 0, 1 if mx_truthy(args[3]) else 0, 0, 0.0, 0, args[4],
+             context, head, 0, 0, 0, 0)
     d.close()  # the device codes outlive the run above
-    var eo = s.eos[0]
-    if arena.i32(eo + 1) != L:
+    if head.i32(1) != L:
         mx_warn("y_pred contains classes not in y_true", mx_b().UserWarning, 2, context)
-    return PythonObject(arena.f64(eo + 2))
+    return PythonObject(head.f64(2))
 
 
 def _matthews(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (y_true, y_pred, sample_weight, mode)."""
     var d = mx_resident_pair(args[0], args[1], args[2], args[3], "matthews_corrcoef", args, 2, context)
     var present = d.pair.present
-    var s = _sums(d, present, context)
-    var tail = _cm_stage(s, mx_len(present), _CM_MCC, 4)
-    var arena = metric_door_run(s.prog, args[3], context)
+    var L = mx_len(present)
+    var prog = _cls_pins(d, present, context)
+    var head = _ClsHead()
+    _cls_run(CLS_MCC, prog, d.pair.true.n, L, L, 0, 0, 0, 0.0, 0, args[3], context, head, 0, 0, 0, 0)
     d.close()  # the device codes outlive the run above
-    if arena.i32(tail) != 0:
+    if head.i32(0) != 0:
         raise Error("math domain error")
-    return PythonObject(arena.f64(tail + 2))
+    return PythonObject(head.f64(2))
 
 
 def _mlcm(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -354,38 +343,38 @@ def _mlcm(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var present = d.pair.present
     var chosen = mx_list(present) if args[3] is None else mx_selected(args[3], d.pair.kind, present, context)
     var k = mx_len(chosen)
-    var s = _sums(d, mx_label_order(chosen, present), context)
-    var tail = _cm_stage(s, k, _CM_MLCM, 8 * k)
-    var arena = metric_door_run(s.prog, args[5], context)
-    d.close()  # the device codes outlive the run above
+    var order = mx_label_order(chosen, present)
+    var prog = _cls_pins(d, order, context)
     var shape = Python.tuple(PythonObject(k), PythonObject(2), PythonObject(2))
-    var _keep_ret_tail_r338 = metric_arena_array(arena, tail, 8 * k, shape, "<f8" if s.weighted else "<i8", context)
-    _ = tail  # keep the Python object alive through the native call above
-    var _keep_ret_tail = _keep_ret_tail_r338^
-    _ = tail  # keep the Python object alive through the native call above
-    return _keep_ret_tail^
+    var matrix = family_array(shape, "<f8" if d.pair.w is not None else "<i8", context)
+    var head = _ClsHead()
+    _cls_run(CLS_MLCM, prog, d.pair.true.n, mx_len(order), k, 0, 0, 0, 0.0, 0, args[5], context, head,
+             _cls_at(matrix), 0, 0, 0)
+    d.close()  # the device codes outlive the run above
+    return matrix
 
 
-def _cm_count(args: PythonObject, caller: String, context: PythonObject) raises -> Tuple[MetricArenaOwner, Int, Bool]:
-    """`_cm_count`; args = (y_true, y_pred, sample_weight, ...): the arena,
-    the COUNT tail's 11-word slot and whether it is weighted."""
+def _cm_count(args: PythonObject, caller: String, context: PythonObject) raises -> Tuple[_ClsHead, Bool]:
+    """`_cm_count`; args = (y_true, y_pred, sample_weight, ...): the COUNT
+    tail's 11 words and whether it is weighted."""
     var mode = args[mx_len(args) - 1]
     var d = mx_resident_pair(args[0], args[1], args[2], mode, caller, args, 2, context)
     var present = d.pair.present
-    var s = _sums(d, present, context)
-    var out = _cm_stage(s, mx_len(present), _CM_COUNT, 11)
-    var weighted = s.weighted
-    var arena = metric_door_run(s.prog, mode, context)
+    var L = mx_len(present)
+    var weighted = d.pair.w is not None
+    var prog = _cls_pins(d, present, context)
+    var head = _ClsHead()
+    _cls_run(CLS_COUNT, prog, d.pair.true.n, L, L, 0, 0, 0, 0.0, 0, mode, context, head, 0, 0, 0, 0)
     d.close()  # the device codes outlive the run above
-    return (arena^, out, weighted)
+    return (head^, weighted)
 
 
 def _hamming(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (y_true, y_pred, sample_weight, mode)."""
     var r = _cm_count(args, "hamming_loss", context)
-    if r[0].i32(r[1]) != 0:
+    if r[0].i32(0) != 0:
         mx_zero_division("float division by zero")
-    return PythonObject(r[0].f64(r[1] + 6))
+    return PythonObject(r[0].f64(6))
 
 
 def _zero_one(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -393,14 +382,13 @@ def _zero_one(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if not mx_is_bool(args[3]):
         raise Error("normalize must be a bool")
     var r = _cm_count(args, "zero_one_loss", context)
-    var out = r[1]
     if mx_truthy(args[3]):
-        if r[0].i32(out) != 0:
-            mx_zero_division("float division by zero" if r[2] else "division by zero")
-        return PythonObject(r[0].f64(out + 6))
-    if r[2]:
-        return PythonObject(r[0].f64(out + 4))
-    return PythonObject(r[0].i32(out + 10))
+        if r[0].i32(0) != 0:
+            mx_zero_division("float division by zero" if r[1] else "division by zero")
+        return PythonObject(r[0].f64(6))
+    if r[1]:
+        return PythonObject(r[0].f64(4))
+    return PythonObject(r[0].i32(10))
 
 
 # ---------------------------------------------------------------- the confusion matrix
@@ -428,30 +416,28 @@ def _kappa(args: PythonObject, context: PythonObject) raises -> PythonObject:
         raise Error("At least one label in `labels` must be present in `y1` (even though "
                     + "`cohen_kappa_score` is otherwise agnostic to the order of `y1` and `y2`).")
     var k = mx_len(chosen)
-    # Lane mf-score8: ONE BODY. The program is bindings/mcls_classify_run.mojo
-    # `kappa_stages` (moved from here word for word: `_confusion`'s pair key
-    # and k*k grouping, then the four cm_epi KAPPA phases), which the search
-    # scorers' typed RUN calls too; its pins in its input order (the true and
-    # predicted codes in `chosen`'s order, then the weights).
-    # host codes: never kept resident (lane vdf-xm-wire2); a resident side
-    # is mapped on the device and read in place (lane vdf-xm-wire4)
-    var prog = MetricDoorProg()
-    d.pin(prog, 0, chosen, context)
-    d.pin(prog, 1, chosen, context)
-    var weighted = d.pair.w is not None
-    if weighted:
-        d.pin_weights(prog)
-    var out = kappa_stages(prog.plan, d.pair.true.n, k, weighted, wm)
-    var arena = metric_door_run(prog, args[6], context)
+    # kappa_stages' label cap, refused here before any input is opened (it
+    # was raised while the program was built, before the run's uploads).
+    if k > 4096:
+        raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
+    # The program is bindings/mcls_classify_run.mojo `kappa_stages` (lane
+    # mf-score8, ONE BODY with the search scorers), built and run by the entry
+    # core/metrics_cls_entry.mojo; its pins in its input order (the true and
+    # predicted codes in `chosen`'s order, then the weights). Host codes are
+    # never kept resident (lane vdf-xm-wire2); a resident side is mapped on
+    # the device and read in place (lane vdf-xm-wire4).
+    var prog = _cls_pins(d, chosen, context)
+    var head = _ClsHead()
+    _cls_run(CLS_KAPPA, prog, d.pair.true.n, k, k, 0, 0, 0, 0.0, wm, args[6], context, head, 0, 0, 0, 0)
     d.close()  # the device codes outlive the run above
-    var flags = arena.i32(out)
+    var flags = head.i32(0)
     if flags & 1:
         mx_undefined("`y2` contains no labels that are present in both `y1` and `labels`.", context)
         return args[5]
     if flags & 2:
         mx_undefined("`y1`, `y2` and `labels` have only one label in common.", context)
         return args[5]
-    return PythonObject(arena.f64(out + 2))
+    return PythonObject(head.f64(2))
 
 
 def _rub_ok(value: PythonObject, low: Float64, high: Float64, context: PythonObject) raises -> Bool:
@@ -495,22 +481,16 @@ def _likelihood_ratios(args: PythonObject, context: PythonObject) raises -> Pyth
         raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
     if k != 2:
         raise Error("class_likelihood_ratios needs a 2 x 2 confusion matrix")
-    # Lane mf-score8: ONE BODY. The program is bindings/mcls_classify_run.mojo
-    # `clr_stages` (moved from here: `_confusion`'s pair key and 2 x 2
-    # grouping over the chosen labels, then cm_epi CLR), which the search
-    # scorers' typed RUN calls too; its pins in its input order.
-    # host codes: never kept resident (lane vdf-xm-wire2); a resident side
-    # is mapped on the device and read in place (lane vdf-xm-wire4)
-    var prog = MetricDoorProg()
-    d.pin(prog, 0, chosen, context)
-    d.pin(prog, 1, chosen, context)
-    var weighted = d.pair.w is not None
-    if weighted:
-        d.pin_weights(prog)
-    var out = clr_stages(prog.plan, d.pair.true.n, weighted)
-    var arena = metric_door_run(prog, args[5], context)
+    # The program is bindings/mcls_classify_run.mojo `clr_stages` (lane
+    # mf-score8, ONE BODY with the search scorers), built and run by the entry
+    # core/metrics_cls_entry.mojo; its pins in its input order. Host codes are
+    # never kept resident (lane vdf-xm-wire2); a resident side is mapped on
+    # the device and read in place (lane vdf-xm-wire4).
+    var prog = _cls_pins(d, chosen, context)
+    var head = _ClsHead()
+    _cls_run(CLS_CLR, prog, d.pair.true.n, k, k, 0, 0, 0, 0.0, 0, args[5], context, head, 0, 0, 0, 0)
     d.close()  # the device codes outlive the run above
-    var flags = arena.i32(out)
+    var flags = head.i32(0)
     # positive_likelihood_ratio / negative_likelihood_ratio (lane mf-score8,
     # python/mojolearn/_expansion_metrics.py): the scorers' metrics, one
     # ratio of the same call (args[6] picks it)
@@ -520,8 +500,8 @@ def _likelihood_ratios(args: PythonObject, context: PythonObject) raises -> Pyth
         if pick >= 0:
             return PythonObject(mx_nan())
         return Python.tuple(PythonObject(mx_nan()), PythonObject(mx_nan()))
-    var lr_pos = PythonObject(arena.f64(out + 2))
-    var lr_neg = PythonObject(arena.f64(out + 4))
+    var lr_pos = PythonObject(head.f64(2))
+    var lr_neg = PythonObject(head.f64(4))
     if flags & 2:
         mx_undefined("`positive_likelihood_ratio` is ill-defined and set to `np.nan`.", context)
         lr_pos = rub[PythonObject("LR+")] if is_dict else rub
@@ -582,28 +562,21 @@ def _report(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var sel = _set_wise_labels(d.pair, PythonObject(None), chosen, PythonObject(1), caller, context)
     var order = mx_label_order(sel, d.pair.present)
     var k = mx_len(sel)
-    var s = _sums(d, order, context)
     var zd = _epi_zd(zero_division, context)
-    var avg_codes: List[Int] = [0, 1, 2, 3]
-    for i in range(4):  # small-loop(4: the report's four averages): fixed
-        s.add_epi(2, k, avg_codes[i], zd, 2, 1.0, context)
-    # p3-labels-metrics: the support total (cm_epi TOTAL over the k support
-    # words: the Float32 pair-sum images or the Int32 counts) is staged in
-    # this program over the slots that hold them; it was a second program
-    # fed by a host copy of the same k words (a device round trip and a
-    # second binding call). Same stage, same input words, same result.
-    var total_src = s.g_out[1] if s.weighted else s.cnt[1]
-    # A plain alloc, never `want`: this program declares no outputs, so it
-    # downloads every non-input, non-scratch word (the epilogues' slots and
-    # this total). One `want` would switch the plan to declared-only
-    # downloads and every epilogue result would read back as zero.
-    var total_out = s.prog.alloc(2)
-    s.prog.stage("cm_epi", 1, [_CM_TOTAL, total_src, k, 1 if s.weighted else 0, total_out])
-    var arena = metric_door_run(s.prog, mode, context)
+    # One program (bindings/mcls_classify_run.mojo `cls_request_run`
+    # CLS_REPORT, built and run by the entry core/metrics_cls_entry.mojo): the
+    # sums, the four set-wise epilogues (AVG 0..3) and the support total
+    # (p3-labels-metrics: staged in this program over the support words).
+    var prog = _cls_pins(d, order, context)
+    var weighted = d.pair.w is not None
+    var arrays = _ClsArrays(k, weighted, context)
+    var head = _ClsHead()
+    _cls_run(CLS_REPORT, prog, d.pair.true.n, mx_len(order), k, 0, zd, 2, 1.0, 0, mode, context, head,
+             _cls_at(arrays.p), _cls_at(arrays.r), _cls_at(arrays.f), _cls_at(arrays.support))
     d.close()  # the device codes outlive the run above
     var all_for = Python.tuple(PythonObject("precision"), PythonObject("recall"), PythonObject("f-score"))
-    _prf_warn(arena.i32(s.eos[0]), all_for, zero_division, context)
-    var per = _prf_result(s, arena, s.eos[0], k, PythonObject(None), context)
+    _prf_warn(head.i32(0), all_for, zero_division, context)
+    var per = _prf_pack(head, 0, arrays, PythonObject(None))
     var rows = mx_list(py_call(b.zip, names, metric_flatten(per[0], context), metric_flatten(per[1], context),
                                metric_flatten(per[2], context), metric_flatten(per[3], context)))
     var report = Python.dict()
@@ -612,11 +585,11 @@ def _report(args: PythonObject, context: PythonObject) raises -> PythonObject:
         var row = rows[i]
         py_setitem(report, row[0], py_call(b.dict, py_call(b.zip, headers,
                    Python.tuple(row[1], row[2], row[3], row[4]))))
-    var total = PythonObject(arena.f64(total_out)) if s.weighted else PythonObject(arena.i64(total_out))
+    var total = PythonObject(head.f64(32)) if weighted else PythonObject(head.i64(32))
     if micro_is_accuracy:
-        _prf_warn(arena.i32(s.eos[1]), all_for, zero_division, context)
+        _prf_warn(head.i32(8), all_for, zero_division, context)
         var nk = metrics_keys()
-        py_setitem(report, nk[].k_accuracy, PythonObject(arena.f64(s.eos[1] + 2)))
+        py_setitem(report, nk[].k_accuracy, PythonObject(head.f64(8 + 2)))
     var avg_names = Python.list()
     var avg_slots = List[Int]()
     if not micro_is_accuracy:
@@ -628,11 +601,11 @@ def _report(args: PythonObject, context: PythonObject) raises -> PythonObject:
     avg_slots.append(3)
     var avg_rows = Python.list()
     for i in range(len(avg_slots)):  # small-loop(3: the report's average rows): at most three
-        var eo = s.eos[avg_slots[i]]
-        _prf_warn(arena.i32(eo), all_for, zero_division, context)
-        var a = PythonObject(arena.f64(eo + 2))
-        var r = PythonObject(arena.f64(eo + 4))
-        var f = PythonObject(arena.f64(eo + 6))
+        var eo = 8 * avg_slots[i]
+        _prf_warn(head.i32(eo), all_for, zero_division, context)
+        var a = PythonObject(head.f64(eo + 2))
+        var r = PythonObject(head.f64(eo + 4))
+        var f = PythonObject(head.f64(eo + 6))
         py_setitem(report, avg_names[i], py_call(b.dict, py_call(b.zip, headers, Python.tuple(a, r, f, total))))
         _ = py_call(avg_rows.append, Python.tuple(avg_names[i], a, r, f, total))
     if mx_truthy(args[6]):
