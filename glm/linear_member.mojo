@@ -70,7 +70,7 @@ from core.member_abi import (
     MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_GIL_FREE, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_X_UNTESTED,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -86,6 +86,7 @@ from bindings.arena_cache_run import arena_cache_free
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.host_finite_scan import host_all_finite_f32
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -213,6 +214,27 @@ def _dense(view: MemberMatrix, what: String, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
 
 
+def _x_untested(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
+    """MEMBER_X_UNTESTED (core/member_abi.mojo): the caller deferred X's
+    finite test to this member, as the public doors deferred it to the
+    entries (lane typed-core-L1, wave 3)."""
+    return (call[].flags & MEMBER_X_UNTESTED) != 0
+
+
+def _refuse_x(estimator: String) raises:
+    # The entry wording; the caller's UNPACK maps it to scikit-learn's
+    # (`admitted_finite_entry_refuse`), with the estimator's class name.
+    raise Error("ValueError: mojolearn: X contains NaN or infinity (" + estimator + " member)")
+
+
+def _scan_x(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """The host scan the public doors made where no entry tests X (parallel
+    across host cores, core/host_finite_scan.mojo)."""
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data),
+                               call[].x.rows * call[].x.cols):
+        _refuse_x(estimator)
+
+
 def _fit(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     if call[].row_index.rows > 0 and call[].column_index.rows == 0:
         _fold_op(slot, call, MEMBER_OP_FIT)
@@ -258,6 +280,10 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     var failure = String("")
     try:
         if slot[].ridge:
+            # The public Ridge door admits X finite (a snapshot); a caller that
+            # deferred the test gets the host scan here.
+            if _x_untested(call):
+                _scan_x(call, estimator)
             result = linear_ridge_run(route.entry.call, route.third.call, request)
         else:
             var plan = linear_ols_plan(route.entry.call, rows, cols, estimator)
@@ -267,6 +293,11 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
                     raise Error("ImportError: mojolearn: the LinearRegression member needs the decomposition entry on its route")
                 decomp = route.fourth.call
             plan.one_entry = linear_ols_one_entry(plan, decomp, slot[].intercept, weights != 0)
+            # THE DOOR'S FINITE RULE (was providers/python/linear_ols_boundary_unpack.mojo:68-79):
+            # the one-entry centered TSQR tests X's words on upload; every
+            # other route scans X once on the host, before the fit.
+            if _x_untested(call) and not plan.one_entry:
+                _scan_x(call, estimator)
             result = linear_ols_run(route.entry.call, decomp, request, plan, route.vendor)
     except error:
         failure = String(error)
@@ -433,9 +464,18 @@ def _predict_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call:
         return
     if call[].dst.rows != call[].x.rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
+    # THE DOOR'S FINITE RULE (was providers/python/linear_predict_boundary_unpack.mojo:54-65, :83, :96):
+    # a deferred test goes to the prediction entry (its status word); only a
+    # width refusal scans first (scikit-learn refuses a non-finite X before
+    # the feature count).
+    var untested = _x_untested(call)
+    if untested and call[].x.cols != slot[].state.features:
+        _scan_x(call, estimator)
     var request = linear_state_predict_request(slot[].state, call[].x.data, call[].dst.data,
         call[].x.rows, call[].x.cols, estimator)
-    _ = linear_predict_run(call[].route.second.call, request)
+    request.test_x = untested
+    if linear_predict_run(call[].route.second.call, request) != 0:
+        _refuse_x(estimator)
 
 
 def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
@@ -449,13 +489,23 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var targets = slot[].targets
     if not slot[].state.fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var untested = _x_untested(call)
+    if untested and cols != slot[].state.features:
+        # scikit-learn refuses a non-finite X before the feature count
+        _scan_x(call, estimator)
     if cols != slot[].state.features:
         raise Error("X has " + String(cols) + " features, but " + estimator + " is expecting "
             + String(slot[].state.features) + " features as input.")
     if dst == call[].dst.data and (call[].dst.rows != rows or call[].dst.cols != targets):
         raise Error("ValueError: the prediction buffer holds one value per row of X and target")
-    _ = linear_predict_targets_run(call[].route.second.call, call[].x.data, Int(slot[].coef.unsafe_ptr()),
-        slot[].intercepts, dst, rows, cols, targets)
+    # THE VIEW HOLD (lane typed-core-L1): the public `intercept_` of a
+    # multi-target Ridge is a view of the SCALARS block, so its current words
+    # are read here (the old door built this list from `intercept_` per call).
+    for t in range(targets):  # small-loop(the targets' intercepts)
+        slot[].intercepts[t] = slot[].scalars[t]
+    if linear_predict_targets_run(call[].route.second.call, call[].x.data, Int(slot[].coef.unsafe_ptr()),
+            slot[].intercepts, dst, rows, cols, targets, untested) != 0:
+        _refuse_x(estimator)
 
 
 def _score(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:

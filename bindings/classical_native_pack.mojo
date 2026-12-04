@@ -9,10 +9,7 @@ from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.sequential_description_unpack import sequential_fields
 from providers.python.linear_parameter_boundary_unpack import classical_ridge_parameters
-from providers.python.linear_fit_boundary_unpack import classical_ridge_fit
-from providers.python.linear_predict_boundary_unpack import classical_linear_predict
-from providers.python.linear_ols_boundary_unpack import classical_ols_fit
-from providers.python.linear_score_boundary_unpack import classical_linear_score
+from providers.python.member_linear_boundary_door import linear_public_fit, linear_public_predict, linear_public_score
 from providers.python.linear_metadata_boundary_door import classical_initialize, classical_get_params, classical_set_params, classical_is_fitted, classical_parameter_list
 from bindings.classical_attributes_door import classical_check_layout_call, classical_getattribute, classical_connect_numpy
 from bindings.classical_archive_door import classical_archive_save, classical_archive_hash as classical_host_hash
@@ -428,19 +425,19 @@ def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjec
         if operation == CLASSICAL_OPN_RIDGE_FIT:
             if not ridge:
                 raise Error("TypeError: ridge_fit requires Ridge")
-            result = classical_ridge_fit(model, args, route, routed.owner, context)
+            result = linear_public_fit(model, args, True, routed, context, b)
         elif operation == CLASSICAL_OPN_OLS_FIT:
             if not linear:
                 raise Error("TypeError: ols_fit requires LinearRegression")
-            result = classical_ols_fit(model, args, route, routed.owner, context)
+            result = linear_public_fit(model, args, False, routed, context, b)
         elif (operation == CLASSICAL_OPN_PREDICT or operation == CLASSICAL_OPN_PREDICT_SCORE
               or operation == CLASSICAL_OPN_PREDICT_PUBLIC):
             # One result for every caller (Andrew, 2026-11-22, lane
             # predict-dtype): the kernel's float32 predictions, with no
             # caller test and no float64 widening.
-            result = classical_linear_predict(model, args[0], route, routed.owner, context)
+            result = linear_public_predict(model, args[0], ridge, routed, context, b)
         elif operation == CLASSICAL_OPN_SCORE or operation == CLASSICAL_OPN_SCORE_PUBLIC:
-            result = classical_linear_score(model, args, route, routed.owner, context)
+            result = linear_public_score(model, args, ridge, routed, context, b)
         elif operation == CLASSICAL_OPN_NUMERIC_MODE_USED:
             # The words the route's compiled fit entry reported when it was resolved.
             result = PythonObject("identical" if route.mode == 1 else "fast")

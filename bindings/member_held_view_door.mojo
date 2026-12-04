@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE VIEW HOLD: a public estimator's fitted member state, held from fit to
+predict on every supported Python version (lane typed-core-L1, wave 3).
+The owner type is bindings/member_held_owner_unpack.mojo `MemberHeldOwner`
+(the same record slot as bindings/member_held_door.mojo's generation hold);
+this file imports no member boundary, so a family boundary door may import it
+(bindings/member_held_door.mojo imports bindings/member_boundary_door.mojo,
+which imports every family's boundary door).
+
+SERIAL BY NATURE: one record read or write per public operation.
+"""
+from std.python import Python, PythonObject
+from bindings.member_held_owner_unpack import MemberHeldOwner, MEMBER_HELD_SLOT, member_held_type_ready
+from bindings.py_model_records import records_get, records_put, records_drop, RECORDS_PREPARED
+from core.device_route import DeviceRoute
+from core.member_abi import MemberPlan
+
+
+struct MemberHeldView(Movable):
+    """One operation's hold on a fitted member state (THE VIEW HOLD).
+    `published` False: nothing held. `keeper` is the owner object: keep it
+    named until the RUN has joined. The owner frees the state, never the
+    caller."""
+    var published: Bool
+    var plan: MemberPlan
+    var state: Int
+    var keeper: PythonObject
+
+    def __init__(out self):
+        self.published = False
+        self.plan = MemberPlan()
+        self.state = 0
+        self.keeper = PythonObject(None)
+
+
+# ------------------------------------------------------------ THE VIEW HOLD
+# (lane typed-core-L1, wave 3, 2026-12-04; the one fit-to-predict hold of a
+# public estimator whose door is adapter only; docs: the RESULT recipe
+# ~/mojolearn-evidence/briefs-20261204/pyout-L1-RESULT.md "Lifetime scheme").
+#
+# AT FIT: the adapter fits a NEW member state (MEMBER_OP_NEW + MEMBER_OP_FIT,
+# never a refit in place), reads the address of every fitted block it
+# publishes (MEMBER_OP_EXPORT: a view, no copy), makes the owner with
+# `member_held_view_keep` and builds each public fitted array as a view of
+# its block pinned by that owner (bindings/member_view_array_pack.mojo). No
+# copy at fit: the public arrays ARE the state's blocks, so an in-place write
+# to one reaches the next predict, as the old doors' per-call address reads
+# did.
+#
+# AT PREDICT: the adapter reads the data address of each fitted field (the
+# old doors read the same fields by address on every call) and the scalar
+# fitted attributes, and asks `member_held_view`: a HIT is one record read and
+# one compare per block and per word (no generation word, so no dictionary
+# watcher and no Python-version branch: the same on 3.10 through the newest).
+# A write of any other attribute (a predict that records something, a user's
+# own attribute) is no block and never misses. A MISS (no owner: unpickle,
+# load, clone; or a field that is no longer the held block: the user assigned
+# `model.coef_ = other`) imports the fields ONCE (the family's
+# `*_member_state`) and keeps that state with `member_held_view_keep`, keyed
+# by the fields' own addresses; nothing the user holds is re-pointed.
+#
+# The hold owns FITTED state only: nothing here calls `member_own`. A kind
+# whose state reads its fit buffers after FIT (`MEMBER_BORROWS_FIT`) puts
+# those Python owners into `pins`, which the owner keeps; no copy is made.
+
+
+def member_held_view_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    member: MemberPlan, state: Int, var views: List[Int], var words: List[Float64]) raises -> PythonObject:
+    """Give the fitted `state` to a new owner object kept in `model`'s
+    record (replacing, and so releasing, the previous one) and return that
+    owner: the `_pin` of every public view of the state's blocks. From the
+    call on, the owner frees the state (its `__del__`), kept or not; the
+    caller never frees it after this returns or raises past the allocation."""
+    if not member_held_type_ready():
+        raise Error("ImportError: mojolearn: the held member state type is not loaded "
+            + "(the runtime classical host image registers it)")
+    var record = PythonObject(alloc=MemberHeldOwner(member.copy(), state, plan_key, context, pins, views^, words^))
+    _ = records_put(RECORDS_PREPARED, model, MEMBER_HELD_SLOT, record)
+    return record
+
+
+def _held_word_same(held: Float64, current: Float64) -> Bool:
+    # The same word, a NaN equal to a NaN (a NaN fitted scalar never misses
+    # on every call).
+    return held == current or (held != held and current != current)
+
+
+def member_held_view(model: PythonObject, plan_key: PythonObject, context: PythonObject, views: List[Int],
+    words: List[Float64]) raises -> MemberHeldView:
+    """The held state of `model` when every fitted block address in `views`
+    and every fitted scalar in `words` is still the one its owner holds, and
+    the owner was made for this `plan_key` (the estimator's route owner) and
+    `context`. `published` False: the caller imports once and keeps the
+    state (`member_held_view_keep`). Never frees anything."""
+    var held = MemberHeldView()
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+    if record is None:
+        return held^
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    if native[].plan_key is not plan_key or native[].context is not context:
+        return held^
+    if len(native[].views) != len(views) or len(native[].words) != len(words) or len(views) == 0:
+        return held^
+    for i in range(len(views)):  # small-loop(the family's fixed fitted blocks)
+        if native[].views[i] != views[i]:
+            return held^
+    for i in range(len(words)):  # small-loop(the family's fixed fitted scalars)
+        if not _held_word_same(native[].words[i], words[i]):
+            return held^
+    held.plan = native[].plan.copy()
+    held.state = native[].state
+    held.keeper = record
+    held.published = True
+    return held^
+
+
+def member_held_route_plan(model: PythonObject, plan_key: PythonObject, context: PythonObject) raises -> MemberHeldView:
+    """AT A REFIT: the plan of the state `model` holds when it was made for
+    the same `plan_key` (the estimator's route owner) and `context`,
+    whatever its blocks: its resolved member entry and its route (with the
+    metrics entry a score filled in), so a refit resolves nothing again.
+    `published` False: no such owner (the caller resolves once). Reads the
+    plan only; the old state stays the owner's until the new owner replaces it."""
+    var held = MemberHeldView()
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+    if record is None:
+        return held^
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    if native[].plan_key is not plan_key or native[].context is not context or len(native[].views) == 0:
+        return held^
+    held.plan = native[].plan.copy()
+    held.keeper = record
+    held.published = True
+    return held^
+
+
+def member_held_set_route(held: MemberHeldView, route: DeviceRoute, pins: PythonObject) raises:
+    """Store a route the holder completed (a score's metrics entry, resolved
+    once) in the owner `held.keeper`, with the `pins` that keep its new
+    entry's images loaded, so the next operation reads it."""
+    if held.keeper is None:
+        return
+    var native = held.keeper.downcast_value_ptr[MemberHeldOwner]()
+    native[].plan.route = route
+    native[].pins = Python.tuple(native[].pins, pins)
+
+
+def member_held_drop(model: PythonObject) raises:
+    """`model`'s held state is no longer its fitted state (set_params reset
+    its fitted attributes): drop the record. The state lives on while a
+    public view of it does."""
+    records_drop(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
