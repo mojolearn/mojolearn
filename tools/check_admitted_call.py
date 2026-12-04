@@ -552,7 +552,7 @@ DEBT = {
     'bindings/tsa_autoarima_native_door.mojo': {'native_loaded_module': 1},
     'bindings/tsa_hw_native_door.mojo': {'native_loaded_module': 1},
     'bindings/tsa_public_native_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
-    'bindings/tsvd_native_door.mojo': {'native_loaded_module': 11},
+    'bindings/tsvd_native_door.mojo': {'native_loaded_module': 4},
     'bindings/umap_graph_input_unpack.mojo': {'native_loaded_module': 1},
     'bindings/umap_parameters_native_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
     'bindings/user_object_flatten_door.mojo': {'cpython': 5},
