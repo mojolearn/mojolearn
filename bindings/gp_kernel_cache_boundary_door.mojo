@@ -2,7 +2,7 @@
 """Prepared GP kernel cache: native metadata and public identity/lifetime pins."""
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import NativeModules, native_loaded_module
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.py_model_records import ContentRecord, content_object, content_same, model_generation, records_stampable
 from bindings.gp_svm_records_door import gpsvm_side_get, gpsvm_side_put
@@ -66,19 +66,19 @@ def _gp_key_value(mut key: GPKernelKey, value: PythonObject, depth: Int) raises:
     key.pin(value)
     if depth >= 4 or value is None:
         return
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         key.count(len(value))
         for i in range(len(value)):  # driver-loop: admitted public kernel container identities
             _gp_key_value(key, value[i], depth + 1)
-    elif cls is b.dict:
+    elif cls is b[].t_dict:
         var items = gp_mapping_snapshot(value)
         key.count(len(items.keys))
         for i in range(len(items.keys)):  # driver-loop: public mapping identities in original insertion order
             key.pin(items.keys[i])
             _gp_key_value(key, items.values[i], depth + 1)
-    elif not (cls is b.bool or cls is b.int or cls is b.float or cls is b.str or cls is b.bytes):
+    elif not (cls is b[].t_bool or cls is b[].t_int or cls is b[].t_float or cls is b[].t_str or cls is b[].t_bytes):
         key.pin(cls)
 
 

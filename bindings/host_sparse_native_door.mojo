@@ -36,10 +36,10 @@ def host_sparse_format(value: PythonObject) raises -> String:
     # module, a class whose metaclass is type or the exact loaded ABCMeta.
     ref cpy = Python().cpython()
     var cls = py_type(value)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # p3-array-arena: the common dense arguments return at once; no sparse
     # class can be a builtin container or number.
-    if cls is b.list or cls is b.tuple or cls is b.int or cls is b.float or cls is b.bool:
+    if cls is b[].t_list or cls is b[].t_tuple or cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool:
         return ""
     var sys = native_loaded_module("sys")
     var module_type = py_type(sys)
@@ -68,14 +68,14 @@ def host_sparse_format(value: PythonObject) raises -> String:
             if candidate is not cls:
                 continue
             var meta = py_type(candidate)
-            if meta is b.type:
+            if meta is b[].t_type:
                 return name
             if not abc_read:
                 abc_read = True
                 var abc_module = py_get(modules, PythonObject("abc"))
                 if abc_module is not None and py_type(abc_module) is module_type:
                     var found = py_get(py_fields(abc_module), PythonObject("ABCMeta"))
-                    if py_type(found) is b.type:
+                    if py_type(found) is b[].t_type:
                         abc_meta = found
             if Bool(abc_meta) and meta is abc_meta.value():
                 return name
@@ -88,16 +88,16 @@ def _sparse_fields(value: PythonObject) raises -> PythonObject:
     # The caller has matched an exact supported SciPy class. Explicit native
     # type descriptors read its ABCMeta-owned metadata without dispatching any
     # metaclass or instance attribute hook; only a native dictionary is used.
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(value))
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(value))
     for i in range(len(mro)):  # driver-loop: admitted sparse class dictionary descriptors
         var descriptor = py_get(_pd_type_fields(mro[i]), nk[].k___dict__)
-        if descriptor is not None and py_type(descriptor) is py_type(b.memoryview.obj):
+        if descriptor is not None and py_type(descriptor) is py_type(b[].t_memoryview.obj):
             var fields = py_call(descriptor.__get__, value)
-            if py_type(fields) is not b.dict:
+            if py_type(fields) is not b[].t_dict:
                 raise Error("TypeError: sparse storage requires its native instance dictionary")
             # One native dictionary walk, no key list (p3-array-arena).
-            if not native_namespace_string_keys(fields._obj_ptr, b.str):
+            if not native_namespace_string_keys(fields._obj_ptr, b[].t_str):
                 raise Error("TypeError: sparse stored field names must be exact native strings")
             return fields
     raise Error("TypeError: sparse storage has no native dictionary descriptor")
@@ -441,14 +441,14 @@ def host_sparse_dense(source: PythonObject, format: String, context: PythonObjec
     var nk = host_rest_keys()
     if format.byte_length() == 0 or host_sparse_format(source) != format:
         raise Error("TypeError: sparse storage requires an exact supported SciPy container")
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(source))
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(source))
     for i in range(len(mro)):  # driver-loop: refuse sparse finalizers before acquiring storage owners
         if py_get(_pd_type_fields(mro[i]), nk[].k___del__) is not None:
             raise Error("TypeError: sparse storage cannot use Python finalizers")
     var fields = py_call(py_item(py_type(Python.dict()).__dict__, nk[].k_copy), _sparse_fields(source))
     var shape = py_item(fields, nk[].k__shape)
-    if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int or py_type(shape[1]) is not b.int:
+    if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int or py_type(shape[1]) is not b[].t_int:
         raise Error("sparse input must have a native two-dimensional shape")
     var rows = Int(py=shape[0])
     var columns = Int(py=shape[1])
@@ -500,7 +500,7 @@ def host_sparse_dense(source: PythonObject, format: String, context: PythonObjec
         _ = indices^
     elif format == "coo":
         var coords = py_item(fields, nk[].k_coords)
-        if py_type(coords) is not b.tuple or len(coords) != 2:
+        if py_type(coords) is not b[].t_tuple or len(coords) != 2:
             raise Error("sparse coordinates must contain two native index arrays")
         var row = _sparse_indices(coords[0], context)
         var col = _sparse_indices(coords[1], context)
@@ -525,15 +525,15 @@ def host_sparse_dense(source: PythonObject, format: String, context: PythonObjec
         _ = offsets^
     elif format == "dok":
         var dictionary = py_item(fields, nk[].k__dict)
-        if py_type(dictionary) is not b.dict:
+        if py_type(dictionary) is not b[].t_dict:
             raise Error("TypeError: sparse DOK storage requires a native dictionary")
-        var pairs = py_call(b.list, dictionary.items())
+        var pairs = py_call(b[].t_list, dictionary.items())
         _ = py_call(owners.append, Python.tuple(dictionary, pairs))
         # p3-array-arena: classes read once per conversion; the snapshot's
         # pairs and coordinates read borrowed through the C API.
         var kinds = _SparseKinds(context)
         var t = cpython_table()
-        var tuple_class = Int(b.tuple._obj_ptr)
+        var tuple_class = Int(b[].t_tuple._obj_ptr)
         for i in range(len(pairs)):  # driver-loop: native dictionary's sparse coordinate records
             var pair = t[].PyList_GetItem(pairs._obj_ptr, i)
             var key = PythonObject(from_borrowed=t[].PyTuple_GetItem(pair, 0))
@@ -557,10 +557,10 @@ def host_sparse_dense(source: PythonObject, format: String, context: PythonObjec
         for row in range(rows):  # driver-loop: captured sparse object-row storage
             var row_indices = _sparse_object_at(indices, row)
             var row_values = _sparse_object_at(values, row)
-            if py_type(row_indices) is not b.list or py_type(row_values) is not b.list:
+            if py_type(row_indices) is not b[].t_list or py_type(row_values) is not b[].t_list:
                 raise Error("TypeError: sparse LIL rows require matching native lists")
-            var saved_indices = py_call(py_item(b.list.__dict__, nk[].k_copy), row_indices)
-            var saved_values = py_call(py_item(b.list.__dict__, nk[].k_copy), row_values)
+            var saved_indices = py_call(py_item(b[].t_list.__dict__, nk[].k_copy), row_indices)
+            var saved_values = py_call(py_item(b[].t_list.__dict__, nk[].k_copy), row_values)
             var entries = len(saved_indices)
             if entries != len(saved_values):
                 raise Error("TypeError: sparse LIL rows require matching native lists")

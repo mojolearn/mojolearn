@@ -5,6 +5,7 @@
 # kernel code, gamma ('auto', 'scale' from the exact limbs, or the float)
 # and the per-row bounds C * class_weight * sample_weight.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.base_helpers_key_unpack import base_helpers_key
 from bindings.base_helpers_released_unpack import base_bincount_i64
 from bindings.admitted_family_door import admit_family_weights
@@ -39,7 +40,7 @@ def _svm_integral(value: PythonObject, context: PythonObject) raises -> Bool:
 
 
 def _svm_parameter_admission(fields: PythonObject, classifier: Bool, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = Python.tuple("kernel", "degree", "gamma", "coef0", "C", "tol", "cache_size", "max_iter", "nochange_steps", "verbose", "output_type")
     for i in range(len(names)):  # driver-loop: scalar controls before native conversion, comparison or truth slots
         host_inference_scalar(fields[names[i]], context, True)
@@ -48,8 +49,8 @@ def _svm_parameter_admission(fields: PythonObject, classifier: Bool, context: Py
         for name in ["probability", "random_state", "decision_function_shape", "break_ties"]:  # small-loop(fixed classifier controls)
             host_inference_scalar(fields[name], context, True)
         var weights = py_item(fields, nk[].k_class_weight)
-        if py_type(weights) is b.dict:
-            var items = py_call(b.list, weights.items())
+        if py_type(weights) is b[].t_dict:
+            var items = py_call(b[].t_list, weights.items())
             for i in range(len(items)):  # driver-loop: class-weight hashing/comparison cannot invoke Python scalar protocols
                 host_inference_scalar(items[i][0], context)
                 host_inference_scalar(items[i][1], context)

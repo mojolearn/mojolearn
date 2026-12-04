@@ -2,6 +2,7 @@
 """GP image pins and the native GP table entry around synchronous RUN
 (core/gp_entry_table.mojo; lane gp-entry-table, 2026-11-12)."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_type, py_get, py_fields
 from bindings.native_loaded_module_door import native_loaded_module
@@ -87,8 +88,8 @@ struct GPConnection(Movable):
 
 
 def gp_kernel_view(arrays: PythonObject) raises -> GPKernelView:
-    var b = native_loaded_module("builtins")
-    if py_type(arrays) is not b.tuple and py_type(arrays) is not b.list:
+    var b = builtin_types()
+    if py_type(arrays) is not b[].t_tuple and py_type(arrays) is not b[].t_list:
         return arrays.downcast_value_ptr[GPPackedKernel]()[].storage.view()
     # The packed storage remains pinned by the caller. This adapter also
     # serves the explicit cross-interpreter transport unpack boundary.

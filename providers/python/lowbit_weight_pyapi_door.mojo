@@ -3,6 +3,7 @@
 # make one binding call; this owner admits buffers once, retains pins, and uses
 # the existing linalg numerical entries without redispatching Python wrappers.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_instance_item_pack import native_instance_item
@@ -35,12 +36,12 @@ from bindings.operation_names_low import (
 
 def low_fields(value: PythonObject) raises -> PythonObject:
     var fields = py_fields(value)
-    var b = native_loaded_module("builtins")
-    if py_type(fields) is not b.dict:
+    var b = builtin_types()
+    if py_type(fields) is not b[].t_dict:
         raise Error("TypeError: packed storage requires an exact native instance dictionary")
-    var keys = py_call(b.list, fields.keys())
+    var keys = py_call(b[].t_list, fields.keys())
     for i in range(len(keys)):  # small-loop(stored packed weight field names)
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: packed storage field names must be exact strings")
     return fields
 
@@ -146,9 +147,9 @@ def low_pack_dev(value: PythonObject, fmt: String, device: FunctionDevice, mut b
     lin_dev_device(device, "mojolearn.lowbit.pack_one")
     if fmt == "float32":
         return lin_dev_copy(value, TRAIN_DEV_F32, "tensor", low_binding(binding, context), held, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var lk = lowbit_keys()
-    var shape = py_call(b.tuple, py_item(py_fields(value), lk[].k_shape))
+    var shape = py_call(b[].t_tuple, py_item(py_fields(value), lk[].k_shape))
     if fmt == "bfloat16":
         return low_wrap_dev(1, lin_dev_narrow_bf16(value, low_binding(binding, context), held, context), PythonObject(None),
                             shape, context)
@@ -222,10 +223,10 @@ def low_pack_admitted(input: TensorView, var input_pin: AdmittedTypedPin, fmt: S
 
 
 def low_values(weights: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(weights) is b.dict:
-        return py_call(b.list, weights.values())
-    if py_type(weights) is b.list or py_type(weights) is b.tuple:
+    var b = builtin_types()
+    if py_type(weights) is b[].t_dict:
+        return py_call(b[].t_list, weights.values())
+    if py_type(weights) is b[].t_list or py_type(weights) is b[].t_tuple:
         return weights
     raise Error("TypeError: mojolearn.lowbit: use a native dict, list or tuple; Python iteration hooks are not supported")
 
@@ -339,26 +340,26 @@ def lowbit_weight_operation(model: PythonObject, operation: Int, args: PythonObj
         var input_pin = AdmittedTypedPin()
         var input = admitted_typed_once(args[0], context, input_pin)
         return low_pack_admitted(input, input_pin^, fmt, name, binding, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if operation == LOW_OPN_FAMILY_LOW_UNPACK:
-        if py_type(args[0]) is not b.dict:
+        if py_type(args[0]) is not b[].t_dict:
             return Python.tuple(args[0], "float32")
         var fmt = low_formats(args[0], context)
         if fmt == "float32":
             return Python.tuple(args[0], fmt)
         var result = Python.dict()
-        var pairs = py_call(b.list, args[0].items())
+        var pairs = py_call(b[].t_list, args[0].items())
         for i in range(len(pairs)):  # driver-loop: over named weights through one admitted provider
             var name = low_name(pairs[i][0])
             py_setitem(result, pairs[i][0], low_materialize_on(pairs[i][1], binding, context, held, device))
         return Python.tuple(result, fmt)
     if operation == LOW_OPN_FAMILY_LOW_PACK:
         var fmt = low_format(args[1])
-        if py_type(args[0]) is not b.dict:
+        if py_type(args[0]) is not b[].t_dict:
             raise Error("TypeError: mojolearn.lowbit.pack: weights must be a dict keyed by name; Python mapping hooks are not supported")
         var nk = lowbit_keys()
         var result = Python.dict()
-        var pairs = py_call(b.list, args[0].items())
+        var pairs = py_call(b[].t_list, args[0].items())
         for i in range(len(pairs)):  # driver-loop: over named weights through one admitted provider
             var key = pairs[i][0]
             var name = low_name(key)
@@ -403,7 +404,7 @@ def lowbit_weight_operation(model: PythonObject, operation: Int, args: PythonObj
                 continue
             if kind != 0:
                 value = low_materialize(value, binding, context)
-            if py_type(value) is b.list or py_type(value) is b.tuple:
+            if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
                 # Keep the existing direct float32 sequence construction and
                 # its large-integer/double-rounding behavior.
                 classical_admit_value(value, context)

@@ -19,6 +19,7 @@ fitted state.
 """
 from std.ffi import c_int
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.base_helpers_key_unpack import base_helpers_key
 from std.python._cpython import PyObjectPtr
 from std.python._cpython import PyObjectPtr, GILReleased
@@ -433,7 +434,7 @@ def _ets_fit(model: PythonObject, fields: PythonObject, args: PythonObject, cont
 def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     if args[2] is not None:
         raise Error("NotImplementedError: ETS: prediction intervals are not implemented")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = xseq_keys()
     if not py_contains(fields, nk[].k__y):
         raise Error("AttributeError: ETS: call fit before predict")
@@ -466,7 +467,7 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
     # the same fitted series returns the stored answer (key: the resolved
     # mode, which also names the binding; p3-cnn-sequence-tsa)
     var route = xseq_route(model, fields, context)
-    var key = Python.tuple(py_call(b.tuple, ip), py_call(b.tuple, fp), route.word)
+    var key = Python.tuple(py_call(b[].t_tuple, ip), py_call(b[].t_tuple, fp), route.word)
     var last = py_get(fields, nk[].k__last)
     _cache_record(last, context)
     var forecast: PythonObject
@@ -641,7 +642,7 @@ def _forecast_operation(model: PythonObject, kind: Int, args: PythonObject, cont
     var target = _forecast_fields(model, kind, context)
     # Fit/predict owners stage state in an exact dictionary. Commit only after
     # every replaced original owner has passed release admission.
-    var fields = py_call(native_loaded_module("builtins").dict, target)
+    var fields = py_call(builtin_types()[].t_dict, target)
     var nk = xseq_keys()
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     if kind == _KIND_GARCH:
@@ -664,10 +665,10 @@ def _forecast_operation(model: PythonObject, kind: Int, args: PythonObject, cont
                 raise Error("TypeError: GARCH stored observations require a native ndarray")
             _ = _garch_fit(model, fields, Python.tuple(xseq_first(y, xseq_truth(py_item(fields, nk[].k__one))), h), context)
             forecast = py_item(fields, nk[].k__fc)
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         # Exact ndarray native slicing preserves the original view semantics,
         # including zero/negative horizons and the one-series output rank.
-        var result = forecast[Python.tuple(py_call(b.slice, PythonObject(None)), py_call(b.slice, PythonObject(None), h))]
+        var result = forecast[Python.tuple(py_call(b[].t_slice, PythonObject(None)), py_call(b[].t_slice, PythonObject(None), h))]
         _ = metadata
         _ = pin^
         var finished = xseq_first(result, xseq_truth(py_item(fields, nk[].k__one)))
@@ -735,7 +736,7 @@ def xseq_forecast(model: PythonObject, operation: Int, name: PythonObject, args:
     if step == 1:
         return _forecast_operation(model, kind, args, context)
     var target = _forecast_fields(model, kind, context)
-    var fields = py_call(native_loaded_module("builtins").dict, target)
+    var fields = py_call(builtin_types()[].t_dict, target)
     if step == 3:
         # The fitted check the former `_mode` class-creation guard made:
         # NotFittedError (the xseq error boundary raises the active class)

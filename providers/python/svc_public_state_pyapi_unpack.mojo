@@ -2,19 +2,19 @@
 # Native pickle state restoration for the kernel SVM family. Incoming state
 # remains owned by its caller; replaced values are admitted before publication.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from bindings.mode_metadata_native_door import _truth
 from bindings.svm_keys_unpack import svm_keys
 
 
 def _state_keys(state: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(state) is not b.dict:
+    var b = builtin_types()
+    if py_type(state) is not b[].t_dict:
         raise Error("TypeError: SVM state requires an exact dictionary")
-    var keys = py_call(b.list, state)
+    var keys = py_call(b[].t_list, state)
     for i in range(len(keys)):  # driver-loop: keys are admitted before dictionary lookup or update
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: SVM state requires exact string keys")
     return keys
 
@@ -23,15 +23,15 @@ def _state_fitted(fields: PythonObject) raises -> Bool:
     var nk = svm_keys()
     if _truth(py_get(fields, nk[].k__mojolearn_fitted)) or _truth(py_get(fields, nk[].k__mojolearn_fitting)):
         return True
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = py_get(fields, nk[].k__mojolearn_params_reset)
     if names is not None:
-        if py_type(names) is not b.tuple:
+        if py_type(names) is not b[].t_tuple:
             raise Error("TypeError: SVM reset metadata requires an exact tuple")
     else:
-        names = py_call(b.list, fields)
+        names = py_call(b[].t_list, fields)
     for i in range(len(names)):  # driver-loop: same learned-field rule as native mode metadata
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: SVM reset metadata requires exact string names")
         var name = String(names[i])
         if name.endswith("_") and not name.startswith("_") and py_get(fields, names[i]) is not None:

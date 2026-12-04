@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """GP UNPACK argument pins; execution requests use typed core values."""
 from std.python import PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type
 from bindings.cpython_borrowed_pack import borrowed_item
 
@@ -10,10 +10,10 @@ struct GPArgumentPins(Movable, Sized):
     var values: List[PythonObject]
 
     def __init__(out self, source: PythonObject) raises:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var cls = py_type(source)
-        var tuple_source = cls is b.tuple
-        if not tuple_source and cls is not b.list:
+        var tuple_source = cls is b[].t_tuple
+        if not tuple_source and cls is not b[].t_list:
             raise Error("TypeError: native GP arguments require an exact tuple or list")
         self.values = List[PythonObject](capacity=len(source))
         for i in range(len(source)):  # UNPACK fixed public argument slots under GIL

@@ -4,7 +4,7 @@
 # The PACK half of the former `bindings/host_kde_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/host_kde_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_attributes_door import classical_getattribute
@@ -140,7 +140,7 @@ def host_kde_inference(model: PythonObject, fields: PythonObject, source: Python
         if ("NaN" in text or "Infinit" in text or "infinit" in text
                 or "nonfinite" in text or "non-finite" in text
                 or "not finite" in text or "requires finite" in text or "must be finite" in text):
-            var name = py_call(py_item(native_loaded_module("builtins").type.__dict__, nk[].k___name__).__get__, py_type(model))
+            var name = py_call(py_item(builtin_types()[].t_type.__dict__, nk[].k___name__).__get__, py_type(model))
             raise Error("Input X contains NaN or infinity (" + String(name) + ": " + text + ")")
         raise Error("HostKDEKernelError: " + text)
     _ = train^

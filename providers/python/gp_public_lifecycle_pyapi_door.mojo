@@ -4,9 +4,9 @@
 # parallel and model-selection callers that already prepare their arguments.
 from providers.python.family_common_label_target_pyapi_unpack import _gp_classifier_target
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.admitted_call_door import AdmittedCall
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
 from bindings.mode_metadata_native_door import _fields, _class_fields, _plan, _configuration_value
@@ -48,7 +48,7 @@ from bindings.py_balanced import py_item
 
 
 def _gp_admit_state(model: PythonObject, context: PythonObject, classifier: Bool, fitting: Bool) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = _fields(model)
     var nk = gp_keys()
     if classifier or py_contains(fields, nk[].k_estimators_):
@@ -86,7 +86,7 @@ def _gp_admit_state(model: PythonObject, context: PythonObject, classifier: Bool
         classical_admit_value(classifier_label_list(py_item(fields, nk[].k_classes_), context), context)
     if py_contains(fields, nk[].k_estimators_):
         var fits = py_item(fields, nk[].k_estimators_)
-        if py_type(fits) is not b.list and py_type(fits) is not b.tuple:
+        if py_type(fits) is not b[].t_list and py_type(fits) is not b[].t_tuple:
             raise Error("TypeError: GP fitted estimators require native list or tuple storage")
         for i in range(len(fits)):  # driver-loop: retained one-vs-rest binary fit owners
             if py_type(fits[i]) is not py_item(context, nk[].k_family_gp_binary_laplace):
@@ -100,12 +100,12 @@ def _gp_admit_state(model: PythonObject, context: PythonObject, classifier: Bool
 
 
 def _gp_finished(value: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = gp_keys()
     if py_type(value) is py_item(context, nk[].k_array_class):
         return native_array_ndarray_view(value, context)
-    var tuple_output = py_type(value) is b.tuple
-    if not tuple_output and not (py_type(value) is b.list and len(value) > 0
+    var tuple_output = py_type(value) is b[].t_tuple
+    if not tuple_output and not (py_type(value) is b[].t_list and len(value) > 0
                                  and py_type(value[0]) is py_item(context, nk[].k_array_class)):
         return value
     ref cpy = Python().cpython()

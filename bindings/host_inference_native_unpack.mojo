@@ -24,6 +24,8 @@ from bindings.host_kde_native_pack import (
 from bindings.host_kde_native_pack import host_kde_inference
 from bindings.host_iforest_native_door import host_iforest_admit_option, host_iforest_admit_state, host_iforest_inference
 from bindings.host_logistic_native_door import host_logistic_classes
+from bindings.host_logistic_run import host_infer_method, host_infer_check_mode
+from bindings.host_iforest_run import host_iforest_want
 from bindings.host_logistic_query_boundary_pack import host_logistic_operation
 from bindings.host_inference_state_unpack import host_inference_state
 from bindings.native_torch_admission_door import native_torch_numpy
@@ -122,27 +124,16 @@ def host_inference_operation(model: PythonObject, operation: String, args: Pytho
     var svr = String(kind) == "svr"
     if svr:
         host_svr_admit_state(fields, context)
-    var method = "inverse_transform" if operation == "host_infer_inverse_transform" else ("transform" if operation == "host_infer_transform" else "predict")
-    if operation == "host_infer_decision_function":
-        method = "decision_function"
-    elif operation == "host_infer_predict_proba":
-        method = "predict_proba"
-    elif operation == "host_infer_predict_log_proba":
-        method = "predict_log_proba"
-    elif operation == "host_infer_score_samples":
-        method = "score_samples"
-    elif operation == "host_infer_score":
-        method = "score"
-    classical_require_fitted(model, False, method, error_context)
+    classical_require_fitted(model, False, host_infer_method(operation), error_context)  # RUN word
     var mode = py_get(fields, nk[].k_numeric_mode)
-    if mode is not None and (py_type(mode) is not bt[].t_str or String(mode) != "identical"):
-        raise Error("explicit host models run identical mode only")
+    var present = mode is not None
+    host_infer_check_mode(present, present and py_type(mode) is bt[].t_str and String(mode) == "identical")  # RUN
     if kernel:
         return host_kernel_inference(model, fields, String(kind), args[0], context, public)
     if projection:
         return host_projection_inference(model, fields, String(kind) == "pca", operation == "host_infer_inverse_transform", args[0], context, public)
     if iforest:
-        return host_iforest_inference(model, fields, args[0], 2 if operation == "host_infer_predict" else (1 if operation == "host_infer_decision_function" else 0), context, public)
+        return host_iforest_inference(model, fields, args[0], host_iforest_want(operation), context, public)  # RUN want
     if kde:
         return host_kde_inference(model, fields, args[0], operation == "host_infer_score", context, public)
     if svc:

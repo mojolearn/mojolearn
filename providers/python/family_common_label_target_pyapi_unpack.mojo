@@ -8,7 +8,7 @@
 from bindings.admitted_finite_wording import admitted_finite_wording
 from std.math import isfinite, floor
 from std.python import PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_labels_door import _flatten_labels, labels_shape_of
@@ -25,11 +25,11 @@ from bindings.gp_keys_unpack import gp_keys
 def _gp_label_admit(value: PythonObject, name: String, context: PythonObject, depth: Int = 0) raises:
     if depth > 64:
         raise Error("TypeError: GP target nesting exceeds the supported depth")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(value)
-    if kind is b.complex:
+    if kind is b[].t_complex:
         raise Error("Complex data not supported: " + name + " got a complex y.")
-    if kind is b.list or kind is b.tuple:
+    if kind is b[].t_list or kind is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: passive label admission before encoder operations
             _gp_label_admit(value[i], name, context, depth + 1)
     else:
@@ -39,17 +39,17 @@ def _gp_label_admit(value: PythonObject, name: String, context: PythonObject, de
 def _gp_classifier_target(source: PythonObject, rows: Int, name: String, context: PythonObject) raises -> PythonObject:
     if source is None:
         raise Error(name + " requires y to be passed, but the target y is None.")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(source)
     # An exact flat list / tuple of exact ints first (lane p3-svm-gp-kernel,
     # row 80): every item is an exact int, which the per-label admission walk
     # below passes unchanged, so the walk is skipped (bools keep it).
-    if (kind is b.list or kind is b.tuple) and labels_list_integer_storage(source, False):
+    if (kind is b[].t_list or kind is b[].t_tuple) and labels_list_integer_storage(source, False):
         if len(source) != rows:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(len(source)) + "]")
-        return py_call(b.list, source)
+        return py_call(b[].t_list, source)
     _gp_label_admit(source, name, context)
-    if kind is b.str or kind is b.bytes:
+    if kind is b[].t_str or kind is b[].t_bytes:
         raise Error("mojolearn: y must be a sequence of labels")
     # A rank-1 integer ndarray or Array goes to the encoder unchanged:
     # gp_encode_labels reads it with one native prepare_targets call. The
@@ -73,26 +73,26 @@ def _gp_classifier_target(source: PythonObject, rows: Int, name: String, context
     if labels_list_integer_storage(source, False):
         if len(source) != rows:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(len(source)) + "]")
-        return py_call(b.list, source)
+        return py_call(b[].t_list, source)
     # A single native container snapshot retains label identities and integer
     # precision. All following shape/finite/integral checks use that snapshot;
     # the numerical owner sees the finished native list, never the user input.
     var values = source
     if _ordinary_torch(kind, context):
         values = gp_label_list(native_torch_numpy(source), context)
-    elif kind is not b.list and kind is not b.tuple:
+    elif kind is not b[].t_list and kind is not b[].t_tuple:
         values = gp_label_list(source, context)
     # A list / tuple source was admitted label by label above; only a new
     # snapshot is admitted here (one walk per label, not two).
     if not (values is source):
         _gp_label_admit(values, name, context)
-    if py_type(values) is not b.list and py_type(values) is not b.tuple:
+    if py_type(values) is not b[].t_list and py_type(values) is not b[].t_tuple:
         raise Error("mojolearn: y must be a sequence of labels")
     if len(values) != rows:
         raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(len(values)) + "]")
-    if len(values) > 0 and kind is not b.list and kind is not b.tuple and kind is not b.memoryview:
+    if len(values) > 0 and kind is not b[].t_list and kind is not b[].t_tuple and kind is not b[].t_memoryview:
         var first = values[0]
-        if (py_type(first) is b.list or py_type(first) is b.tuple) and len(first) == 1:
+        if (py_type(first) is b[].t_list or py_type(first) is b[].t_tuple) and len(first) == 1:
             classical_warn_column(context)
     var flat = _flatten_labels(values, context)
     var nk = gp_keys()
@@ -100,7 +100,7 @@ def _gp_classifier_target(source: PythonObject, rows: Int, name: String, context
     var ndarray_type = py_get(context, nk[].k_ndarray)
     for i in range(len(flat)):  # driver-loop: admitted scalar labels before native encoder/comparison
         var item = host_inference_primitive_number(flat[i], context)
-        if py_type(item) is b.float:
+        if py_type(item) is b[].t_float:
             var number = Float64(py=item)
             if not isfinite(number):
                 raise Error(admitted_finite_wording(name, "y"))

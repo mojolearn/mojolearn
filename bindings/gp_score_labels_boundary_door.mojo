@@ -18,7 +18,6 @@ from bindings.metrics_native_support_door import metric_is_integral_type
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.native_buffer_owner_pack import native_buffer_view
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
 from bindings.arena_prog_native_door import _family_entries
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
@@ -56,9 +55,9 @@ def _gp_score_keys(var owner: ScoreKeyOwner, kind: String) raises -> GPMetricLab
 
 
 def _gp_score_truth(values: PythonObject, context: PythonObject) raises -> GPMetricLabels:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(values)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         var words = gp_label_input(values, LABELS_LIST_INT)
         if words:
             var result = _gp_score_integer(words.value().address(), len(words.value().values))
@@ -113,11 +112,11 @@ def _gp_score_prediction_admit(prediction: GPDecodedScoreLabels, context: Python
         return False
     for i in range(len(prediction.pins)):  # UNPACK retained public class objects under GIL
         classical_admit_value(prediction.pins[i], context, 1)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nested = False
     if len(prediction.pins) > 0:
         var cls = py_type(prediction.pins[0])
-        nested = cls is b.list or cls is b.tuple
+        nested = cls is b[].t_list or cls is b[].t_tuple
         if nested and len(prediction.pins[0]) != 1:
             raise Error("NotImplementedError: mojolearn accuracy_score: y_pred is 2-D; multilabel-indicator "
                 + "targets are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv), only binary and multiclass 1-D labels")

@@ -82,8 +82,8 @@ def family_type_name(value: PythonObject) raises -> String:
 
 def family_shape_repr(view: PythonObject) raises -> String:
     """`repr(tuple(a.shape))`."""
-    var b = native_loaded_module("builtins")
-    return family_repr(py_call(b.tuple, view.shape))
+    var b = builtin_types()
+    return family_repr(py_call(b[].t_tuple, view.shape))
 
 
 # TOMBSTONE: family_view (the rank / emptiness refusals on a view before a second admission) deleted 2026-11-09 by lane a6-device-x-family-classical; code recoverable at f59d913b0b.

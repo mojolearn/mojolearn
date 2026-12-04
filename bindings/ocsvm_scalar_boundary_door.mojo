@@ -49,11 +49,11 @@ comptime OC_SCALAR_TYPES = SharedSlot[OcScalarTypes, "MojolearnOcScalarTypesV1"]
 
 
 def oc_dictionary(value: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.dict:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_dict:
         raise Error("TypeError: OneClassSVM metadata requires an exact native dictionary")
     if not p3_dict_admitted(P3_DICT_NATIVE_STRING_KEYS, value):
-        if not native_namespace_string_keys(value._obj_ptr, b.str):
+        if not native_namespace_string_keys(value._obj_ptr, b[].t_str):
             raise Error("TypeError: OneClassSVM metadata requires native string keys")
         p3_dict_admit(P3_DICT_NATIVE_STRING_KEYS, value)
 
@@ -77,13 +77,13 @@ def oc_scalar_admit[Numeric: Bool = False](value: PythonObject, context: PythonO
     # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
     var walked = Optional[PythonObject](value)
     var visited = List[Int]()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var connected = Optional[PythonObject]()
     while True:  # boundary-only traversal of a scalar object-array owner chain
         var current = walked.value()
         var cls = py_type(current)
-        if (cls is b.float or cls is b.int or cls is b.bool or cls is b.str or cls is b.bytes
-            or cls is b.bytearray or cls is b.complex or cls is py_type(PythonObject(None))):
+        if (cls is b[].t_float or cls is b[].t_int or cls is b[].t_bool or cls is b[].t_str or cls is b[].t_bytes
+            or cls is b[].t_bytearray or cls is b[].t_complex or cls is py_type(PythonObject(None))):
             return
         if not connected:
             var found = _oc_ndarray(context)

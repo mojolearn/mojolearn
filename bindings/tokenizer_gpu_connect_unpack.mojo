@@ -8,7 +8,7 @@ first, or one refusal string). Shared by the corpus door
 connect_vocab): one mechanism, read once per connection, never per call.
 Import-time metadata only: no numerical work to split."""
 from std.python import PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_setitem
 from core.entry_table import EntryRef
 from core.tokenizer_gpu_entry_table import tokenizer_gpu_resolve, tokenizer_gpu_vendor_word
@@ -26,13 +26,13 @@ def tokenizer_gpu_connection(holder: PythonObject) raises -> PythonObject:
     holder (lane gs-fix-2: `import mojolearn` loaded `_mojolearn_x_tokenizer` on every GPU box,
     test_lazy_family_import; the lazy connector form of `device_cpu_connect_late`). Later calls read
     the tuple: one type compare."""
-    var bi = native_loaded_module("builtins")
-    if py_type(holder) is bi.tuple:
+    var bi = builtin_types()
+    if py_type(holder) is bi[].t_tuple:
         return holder
-    if py_type(holder) is not bi.list or len(holder) != 1:
+    if py_type(holder) is not bi[].t_list or len(holder) != 1:
         raise Error("TypeError: GPU tokenizer connection requires its one-item holder")
     var item = holder[0]
-    if py_type(item) is bi.tuple:
+    if py_type(item) is bi[].t_tuple:
         return item
     var got = py_call(item)
     py_setitem(holder, PythonObject(0), got)
@@ -43,10 +43,10 @@ def tokenizer_gpu_entry_connect(gpu: PythonObject, mut entry: EntryRef) raises -
     """Resolve the image's entry into `entry`. Returns "" when resolved, else the words device='gpu'
     is refused with (the tuple's own string, or the connection failure); `entry` is then left as
     the caller holds it (unresolved)."""
-    var bi = native_loaded_module("builtins")
-    if py_type(gpu) is not bi.tuple or len(gpu) < 1:
+    var bi = builtin_types()
+    if py_type(gpu) is not bi[].t_tuple or len(gpu) < 1:
         raise Error("TypeError: GPU tokenizer connection requires its connection tuple")
-    if py_type(gpu[0]) is bi.str:
+    if py_type(gpu[0]) is bi[].t_str:
         return String(py=gpu[0])
     try:
         var module = gpu[0]

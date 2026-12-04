@@ -8,7 +8,6 @@ family or the tree owner behind it."""
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.memory import bitcast
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_item
 from bindings.sequential_description_unpack import sequential_fields
 from bindings.sequential_admission_door import _ordinary_torch, _one_of
@@ -23,14 +22,14 @@ from core.scaler_fit_impl import scaler_cast
 
 def host_archive_check_layout(cls: PythonObject, context: PythonObject) raises:
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native archive classes require an ordinary native class layout")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var found_dictionary = False
     var found_finalizer = False
     for i in range(len(mro)):  # driver-loop: connected class ancestry metadata
-        var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[i])
+        var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[i])
         if not found_finalizer and py_contains(fields, nk[].k___del__):
             if (py_item(fields, nk[].k___del__) is not py_get(context, nk[].k_host_archive_finalizer_descriptor)
                     and py_item(fields, nk[].k___del__) is not py_get(context, nk[].k_host_archive_peer_finalizer_descriptor)):
@@ -48,11 +47,11 @@ def host_archive_class_values(value: PythonObject, context: PythonObject) raises
     # Archive decoding produces exact strings, lists, and Arrays. Read their
     # native storage directly; Array.tolist/__iter__ and arbitrary label
     # protocols never participate in loading.
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.str:
+    var b = builtin_types()
+    if py_type(value) is b[].t_str:
         return Python.list(value)
     var result = Python.list()
-    if py_type(value) is b.list or py_type(value) is b.tuple:
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: saved class label nesting
             var nested = host_archive_class_values(value[i], context)
             _ = py_call(result.extend, nested)
@@ -142,7 +141,7 @@ def host_tree_scalar(value: PythonObject, context: PythonObject) raises:
     var nk = host_tree_archive_keys()
     # Conversions below call only native scalar slots. Container formatting
     # can transitively invoke element repr hooks and is not a scalar contract.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if not _one_of(cls, Python.tuple(b.str, b.bytes, b.bytearray, b.int, b.float, b.bool, py_type(PythonObject(None)))) and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
+    if not _one_of(cls, Python.tuple(b[].t_str, b[].t_bytes, b[].t_bytearray, b[].t_int, b[].t_float, b[].t_bool, py_type(PythonObject(None)))) and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
         raise Error("TypeError: tree scalar options require native scalar values without Python conversion hooks")

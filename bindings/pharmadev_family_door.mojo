@@ -8,6 +8,7 @@ bindings/pharmadev_native_door.mojo `pharmadev_operation`. The four-argument sha
 (bindings/pkpd_family_door.mojo). No module state."""
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
+from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.py_balanced import py_type
 from bindings.admitted_call_door import AdmittedCall
@@ -19,9 +20,7 @@ def x_pharmadev_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObj
     """`x_pharmadev_call(model, op, args, context)`: one public drug-development call (UNPACK, RUN, PACK in the
     door)."""
     try:
-        var request = PythonObject(from_borrowed=args_ptr)
-        if len(request) != 4:
-            raise Error("TypeError: x_pharmadev_call requires model, operation, arguments and context")
+        var request = c_entry_args(args_ptr, 4, "TypeError: x_pharmadev_call requires model, operation, arguments and context")
         var call = AdmittedCall()
         var b = call.builtins()
         if py_type(request[1]) is not b.int or py_type(request[3]) is not b.dict:

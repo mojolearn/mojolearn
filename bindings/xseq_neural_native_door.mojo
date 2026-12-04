@@ -314,7 +314,7 @@ def _record_put(mut mods: NativeModules, slot: String, model: PythonObject, firs
     var record = Python.list(PythonObject(alloc=key^))
     for i in range(len(operands)):  # small-loop(record operands)
         _ = py_call(record.append, operands[i])
-    prepared_put(mods, slot, model, py_call(native_loaded_module("builtins").tuple, record))
+    prepared_put(mods, slot, model, py_call(builtin_types()[].t_tuple, record))
 
 
 def xseq_readonly_view(value: PythonObject) raises -> PythonObject:
@@ -324,7 +324,7 @@ def xseq_readonly_view(value: PythonObject) raises -> PythonObject:
     turned back on. `value` itself is marked read-only too."""
     _ = py_call(native_loaded_module("builtins").setattr, value.flags, "writeable", PythonObject(False))
     # a memoryview of a non-writeable ndarray is itself read-only
-    var view = py_call(native_loaded_module("builtins").memoryview, value)
+    var view = py_call(builtin_types()[].t_memoryview, value)
     return py_call(py_type(value), value.shape, dtype=value.dtype, buffer=view)
 
 
@@ -345,9 +345,9 @@ def _xseq_array_frozen(value: PythonObject, freeze: Bool, ndarray: PythonObject)
 def _xseq_field_frozen(value: PythonObject, freeze: Bool, ndarray: PythonObject) raises -> Bool:
     """One fitted field: an array, or the arrays of an exact list or tuple
     (`coefs_`, `intercepts_`)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(value)
-    if kind is b.list or kind is b.tuple:
+    if kind is b[].t_list or kind is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: over fitted layer arrays
             if not _xseq_array_frozen(value[i], freeze, ndarray):
                 return False
@@ -715,16 +715,16 @@ def _rnn_fit_full(model: PythonObject, fields: PythonObject, x_source: PythonObj
         if nv >= n_all:
             raise Error("ValueError: early_stopping needs more sequences than validation_fraction holds out")
         var cut = n_all - nv
-        var b = native_loaded_module("builtins")
-        var head_s = py_call(b.slice, PythonObject(0), PythonObject(cut))
-        var tail_s = py_call(b.slice, PythonObject(cut), PythonObject(None))
+        var b = builtin_types()
+        var head_s = py_call(b[].t_slice, PythonObject(0), PythonObject(cut))
+        var tail_s = py_call(b[].t_slice, PythonObject(cut), PythonObject(None))
         vx = x_full[tail_s]
         x = x_full[head_s]
         # the target holds one row per sequence, or with output="sequence" one per step (n T rows): cut at the
         # held-out sequences' first row
         var rows_per = Int(py=x_full.shape[1]) if fo.seq_out else 1
-        var yhead = py_call(b.slice, PythonObject(0), PythonObject(cut * rows_per))
-        var ytail = py_call(b.slice, PythonObject(cut * rows_per), PythonObject(None))
+        var yhead = py_call(b[].t_slice, PythonObject(0), PythonObject(cut * rows_per))
+        var ytail = py_call(b[].t_slice, PythonObject(cut * rows_per), PythonObject(None))
         vy = target[ytail]
         target = target[yhead]
         if sw_source is not None:
@@ -849,13 +849,13 @@ def _rnn_fit_full(model: PythonObject, fields: PythonObject, x_source: PythonObj
     if vcurve is not None:
         var vp = xseq_f32p(vcurve)
         run = Int(vp[epochs])
-        py_setitem(fields, PythonObject("validation_loss_"), vcurve[py_call(native_loaded_module("builtins").slice,
+        py_setitem(fields, PythonObject("validation_loss_"), vcurve[py_call(builtin_types()[].t_slice,
                                                                              PythonObject(0), PythonObject(run))])
         py_setitem(fields, PythonObject("best_epoch_"), Int(vp[epochs + 1]))
         _ = vcurve^  # keep-alive: an address helper's argument (LASTUSE helpers)
     var curve = losses
     if run != epochs:
-        curve = losses[py_call(native_loaded_module("builtins").slice, PythonObject(0), PythonObject(run * per))]
+        curve = losses[py_call(builtin_types()[].t_slice, PythonObject(0), PythonObject(run * per))]
     if partial:
         py_setitem(fields, PythonObject("_optimizer_state_"), state)
     py_setitem(fields, nk[].k_loss_curve_, curve)
@@ -1395,7 +1395,7 @@ def _rnn_fit_source(model: PythonObject, fields: PythonObject, args: PythonObjec
     if vcurve is not None:
         var vp = xseq_f32p(vcurve)
         var vran = Int(vp[v_epochs])
-        py_setitem(fields, PythonObject("validation_loss_"), vcurve[py_call(native_loaded_module("builtins").slice,
+        py_setitem(fields, PythonObject("validation_loss_"), vcurve[py_call(builtin_types()[].t_slice,
                                                                              PythonObject(0), PythonObject(vran))])
         py_setitem(fields, PythonObject("best_epoch_"), Int(vp[v_epochs + 1]))
         # the monitor the next partial_fit(source=) continues
@@ -1411,7 +1411,7 @@ def _rnn_fit_source(model: PythonObject, fields: PythonObject, args: PythonObjec
     var curve = losses
     if ran != total:
         # early stopping ended the call after `ran` steps
-        curve = losses[py_call(native_loaded_module("builtins").slice, PythonObject(0), PythonObject(ran))]
+        curve = losses[py_call(builtin_types()[].t_slice, PythonObject(0), PythonObject(ran))]
     if partial:
         py_setitem(fields, PythonObject("_optimizer_state_"), state)
     py_setitem(fields, PythonObject("_source_state_"), saved)

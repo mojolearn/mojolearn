@@ -4,10 +4,9 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.host_logistic_run import host_infer_check_mode
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_TYPE, ERR_DEFAULT_RAW
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
-from bindings.native_error_class import error_without_class
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_check_layout, classical_getattribute, classical_connect_numpy
 from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_kind, classical_cast_kind
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, _pd_type_fields
@@ -45,7 +44,7 @@ def _svc_numeric_storage(value: PythonObject, context: PythonObject) raises:
 
 def host_svc_admit_state(fields: PythonObject, context: PythonObject) raises:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     _svc_numeric_storage(py_get(fields, nk[].k_dual_coef_), context)
     _svc_numeric_storage(py_get(fields, nk[].k_support_vectors_), context)
     var names = Python.tuple("n_features_in_", "_gamma", "_hp_cache_size", "_hp_degree", "_hp_coef0", "_label0", "_label1")
@@ -58,18 +57,18 @@ def host_svc_admit_state(fields: PythonObject, context: PythonObject) raises:
             host_inference_scalar(fields[flags[i]], context, True)
     var strings = Python.tuple("_hp_kernel", "decision_function_shape")
     for i in range(len(strings)):  # driver-loop: fixed string controls
-        if py_contains(fields, strings[i]) and py_type(fields[strings[i]]) is not b.str:
+        if py_contains(fields, strings[i]) and py_type(fields[strings[i]]) is not b[].t_str:
             raise Error("TypeError: saved SVC kernel and decision shape require exact native strings")
     var pairs = py_get(fields, nk[].k__pairs)
     if pairs is None:
         if py_contains(fields, nk[].k_n_support_):
             host_inference_scalar(py_item(fields, nk[].k_n_support_), context)
         return
-    if py_type(pairs) is not b.list and py_type(pairs) is not b.tuple:
+    if py_type(pairs) is not b[].t_list and py_type(pairs) is not b[].t_tuple:
         raise Error("TypeError: SVC pair state requires native list or tuple storage")
     for i in range(len(pairs)):  # driver-loop: native pair scalar admission before launch preparation
         var pair = pairs[i]
-        if py_type(pair) is not b.dict:
+        if py_type(pair) is not b[].t_dict:
             raise Error("TypeError: SVC pair state requires native dictionaries")
         _svc_numeric_storage(py_item(pair, nk[].k_dual), context)
         _svc_numeric_storage(py_item(pair, nk[].k_sv), context)
@@ -83,8 +82,8 @@ def host_svc_probability(model: PythonObject, fields: PythonObject, name: Python
     var probability = py_get(fields, nk[].k_probability, False)
     host_inference_scalar(probability, context, True)
     if not Bool(py=probability):
-        var b = native_loaded_module("builtins")
-        var cls_name = String(py_call(py_item(b.type.__dict__, nk[].k___name__).__get__, py_type(model)))
+        var b = builtin_types()
+        var cls_name = String(py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, py_type(model)))
         raise Error("AttributeError: This '" + cls_name + "' has no attribute '" + String(name) + "'")
 
 
@@ -115,8 +114,8 @@ def _svc_binary_support(value: PythonObject, count: Int, columns: Int, context: 
     var nk = host_rest_keys()
     # Binary SVC historically calls support_.tolist() before _i32; unlike
     # pair machines, even an Array's wider scalar storage is converted.
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.list or py_type(value) is b.tuple:
+    var b = builtin_types()
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
         raise Error("AttributeError: SVC support_ requires native array storage with tolist")
     var array = classical_input(value, context, "support_")
     if Int(py=array.ndim) != 1 or Int(py=array.size) != count:
@@ -216,8 +215,8 @@ def _svc_calibration_array(value: PythonObject, count: Int, vector: Bool, contex
 
 def _svc_calibration(value: PythonObject, count: Int, context: PythonObject) raises -> PythonObject:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.list and py_type(value) is not b.tuple:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_list and py_type(value) is not b[].t_tuple:
         return _svc_calibration_array(value, count, False, context)
     if len(value) != count:
         raise Error("SVC probability calibration requires one native pair per machine")
@@ -225,7 +224,7 @@ def _svc_calibration(value: PythonObject, count: Int, context: PythonObject) rai
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out)))
     for i in range(count):  # driver-loop: admitted Platt calibration words
         var pair = value[i]
-        if py_type(pair) is b.list or py_type(pair) is b.tuple:
+        if py_type(pair) is b[].t_list or py_type(pair) is b[].t_tuple:
             if len(pair) != 2:
                 raise Error("SVC probability calibration requires native (A, B) pairs")
             host_inference_scalar(pair[0], context)
@@ -350,8 +349,8 @@ def _svc_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
         # ownership does not freeze their contents: recheck mutable mode at the
         # original position, while reusing the admitted immutable string type.
         var mode = py_get(fields, nk[].k_numeric_mode)
-        if mode is not None and (py_type(mode) is not string_type or String(mode) != "identical"):
-            raise Error("explicit host models run identical mode only")
+        var present = mode is not None
+        host_infer_check_mode(present, present and py_type(mode) is string_type and String(mode) == "identical")  # RUN
         var dual = _kernel_buffer(py_item(fields, nk[].k_dual_coef_) if pairs is None else py_item(pairs[i], nk[].k_dual), count, "<f4", context)
         var support = _svr_matrix(py_item(fields, nk[].k_support_vectors_) if pairs is None else py_item(pairs[i], nk[].k_sv), count, features, context)
         _ = py_call(_kernel_entry("svc_dual_gemv", context), classical_address(dual), classical_address(support),
@@ -368,14 +367,14 @@ def host_svc_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -
         var context = args[0]
         var model = args[1]
         var name = args[2]
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         classical_connect_numpy(context)
         classical_check_layout(model, context)
-        if py_type(name) is not b.str:
+        if py_type(name) is not b[].t_str:
             raise Error("TypeError: native SVC attribute names must be exact strings")
         var attr = String(name)
         if attr == "coef_" or attr == "predict_proba" or attr == "predict_log_proba":
-            var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(model))
+            var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(model))
             for i in range(len(mro)):  # driver-loop: preserve normal MRO overrides and exact connected identities
                 var fields = _pd_type_fields(mro[i])
                 if py_contains(fields, name):
@@ -392,8 +391,6 @@ def host_svc_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -
                 value = original
         return value.steal_data()
     except error:
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        return raise_python_exception(error, ExceptionType.ValueError)
+        # B3 (typed-core-L4 wave 2): AttributeError, TypeError, else ValueError with the whole text (no prefix
+        # stripped): the rungs of the hand ladder this replaced.
+        return native_error_raise(error, ERR_ATTRIBUTE | ERR_TYPE | ERR_DEFAULT_RAW)

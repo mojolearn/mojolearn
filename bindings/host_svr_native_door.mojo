@@ -3,11 +3,10 @@
 # Its existing SVM numerical entries and reduction order stay unchanged.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.host_logistic_run import host_infer_check_mode
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_TYPE, ERR_DEFAULT_RAW
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
-from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_check_layout, classical_getattribute, classical_connect_numpy
 from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_is_f32, classical_c_order, classical_cast_kind, classical_kind
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, _pd_type_fields
@@ -182,8 +181,8 @@ def _svr_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var out = host_archive_typed(Python.tuple(1, features), "<f4", py_item(context, nk[].k_output_context))
     if count > 0:
         var mode = py_get(fields, nk[].k_numeric_mode)
-        if mode is not None and (py_type(mode) is not builtin_types()[].t_str or String(mode) != "identical"):
-            raise Error("explicit host models run identical mode only")
+        var present = mode is not None
+        host_infer_check_mode(present, present and py_type(mode) is builtin_types()[].t_str and String(mode) == "identical")  # RUN
         var dual = _kernel_buffer(py_item(fields, nk[].k_dual_coef_), count, "<f4", context)
         var support = _svr_matrix(py_item(fields, nk[].k_support_vectors_), count, features, context)
         _ = py_call(_kernel_entry("svc_dual_gemv", context), classical_address(dual), classical_address(support),
@@ -200,13 +199,13 @@ def host_svr_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -
         var context = args[0]
         var model = args[1]
         var name = args[2]
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         classical_connect_numpy(context)
         classical_check_layout(model, context)
-        if py_type(name) is not b.str:
+        if py_type(name) is not b[].t_str:
             raise Error("TypeError: native SVR attribute names must be exact strings")
         if String(name) == "coef_":
-            var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(model))
+            var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(model))
             for i in range(len(mro)):  # driver-loop: fixed computed-property identity and normal MRO precedence
                 var fields = _pd_type_fields(mro[i])
                 if py_contains(fields, nk[].k_coef_):
@@ -221,8 +220,6 @@ def host_svr_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -
                 value = original
         return value.steal_data()
     except error:
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        return raise_python_exception(error, ExceptionType.ValueError)
+        # B3 (typed-core-L4 wave 2): AttributeError, TypeError, else ValueError with the whole text (no prefix
+        # stripped): the rungs of the hand ladder this replaced.
+        return native_error_raise(error, ERR_ATTRIBUTE | ERR_TYPE | ERR_DEFAULT_RAW)

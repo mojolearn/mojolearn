@@ -7,10 +7,10 @@
 # layouts for `save`), the free hyperparameters `_hyper` listed, and the copy
 # `_replace` / `_with_free_values` built. No method of a kernel class runs.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from core.gp_native_storage import GPFreeParameters, GPKernelStorage
 from bindings.gp_kernel_storage_boundary import GPPackedKernel
 from bindings.admitted_family_door import admit_family, admit_family_owned
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.gp_native_boundary_door import GPConnection
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from std.memory import unsafe_memcpy
@@ -87,13 +87,13 @@ def gp_kernel_arrays_transport(kernel: PythonObject, context: PythonObject) rais
 def _gp_kernel_class(kernel: PythonObject, table: PythonObject) raises -> PythonObject:
     """The class of `kernel`'s ancestry that `table` connects (the walk
     archive_schema_native's layout lookup makes)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = gp_keys()
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(kernel))
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(kernel))
     for i in range(len(mro)):  # driver-loop: over the kernel class ancestry metadata
         if py_contains(table, mro[i]):
             return mro[i]
-        if py_contains(py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[i]), nk[].k__nodes):
+        if py_contains(py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[i]), nk[].k__nodes):
             break
     raise Error("TypeError: mojolearn: a " + String(py_type(kernel).__name__) + " kernel has no saved node layout")
 
@@ -165,8 +165,8 @@ def gp_fit_owned(source: PythonObject, caller: PythonObject, context: PythonObje
     which must never reach the caller's array; `copy_X_train=False` is
     refused, so `X_train_` is a copy in every admitted fit."""
     if source is caller:
-        var b = native_loaded_module("builtins")
-        var result = family_array(py_call(b.tuple, source.shape), "<f4", context)
+        var b = builtin_types()
+        var result = family_array(py_call(b[].t_tuple, source.shape), "<f4", context)
         unsafe_memcpy(dest=FAMILY_F32P(unsafe_from_address=Int(py=classical_address(result))),
                src=FAMILY_F32P(unsafe_from_address=Int(py=classical_address(source))), count=Int(py=source.size))
         _ = result  # keep the Python object alive through the native call above

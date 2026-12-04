@@ -7,7 +7,8 @@
 # The PACK half of the former `bindings/host_archive_predict_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/host_archive_predict_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module, _loaded_fields
+from bindings.py_scalars import builtin_types
+from bindings.native_loaded_module_door import _loaded_fields
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.family_common_unpack import family_repr
 from bindings.family_common_pack import family_call
@@ -35,9 +36,9 @@ comptime _ARCHIVE_PREDICT_SLOT = "host_archive_predict_descriptor_v1_"
 
 def _archive_prediction_record(model: PythonObject, method: Int, context: PythonObject) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: saved host prediction requires an ordinary native class")
     var records = py_item(context, nk[].k_host_archive_predict_records)
     for i in range(len(records)):  # driver-loop: over the fixed saved-model class inventory
@@ -49,16 +50,16 @@ def _archive_prediction_record(model: PythonObject, method: Int, context: Python
         var mods = NativeModules()
         var slot = String(_ARCHIVE_PREDICT_SLOT) + String(method)
         if class_record(mods, slot, cls) is None:
-            var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+            var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
             if ancestry is not record[1]:
                 raise Error("TypeError: saved host prediction class ancestry changed")
             # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
             var descriptor = Optional[PythonObject]()
             for k in range(len(ancestry)):  # driver-loop: over the class's method resolution order, without descriptors
-                var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, ancestry[k])
-                var keys = py_call(b.list, fields)
+                var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, ancestry[k])
+                var keys = py_call(b[].t_list, fields)
                 for j in range(len(keys)):  # driver-loop: over class field names, admitted before any keyed lookup
-                    if py_type(keys[j]) is not b.str:
+                    if py_type(keys[j]) is not b[].t_str:
                         raise Error("TypeError: saved host prediction requires native class field names")
                 if py_contains(fields, key):
                     descriptor = fields[key]
@@ -100,14 +101,14 @@ def host_archive_predict(path: PythonObject, source: PythonObject, probability: 
     var method = 1 if probability else 0
     var record = _archive_prediction_record(model, method, context)
     var recipe = record[4][method]
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if py_contains(py_item(context, nk[].k_host_archive_predict_mode_checked), record[2]):
         # _HostBound._bind's numeric-mode refusal, which the saved class's
         # public method reached before reading X.
         var mode = py_get(py_fields(model), nk[].k_numeric_mode)
-        if mode is not None and (py_type(mode) is not b.str or String(mode) != "identical"):
+        if mode is not None and (py_type(mode) is not b[].t_str or String(mode) != "identical"):
             raise Error("mojolearn: " + _class_name(record) + " runs IDENTICAL only on the host; this model was saved " + family_repr(mode))
-    if py_type(recipe[0]) is b.str:
+    if py_type(recipe[0]) is b[].t_str:
         raise Error(String(recipe[0]))
     if py_type(recipe[0]) is not py_item(context, nk[].k_host_archive_predict_entry_type):
         raise Error("TypeError: saved host prediction requires a compiled native owner")
@@ -120,7 +121,7 @@ def host_archive_predict(path: PythonObject, source: PythonObject, probability: 
             _ = py_call(arguments.append, source)
         elif kind == "constant":
             var value = word[1]
-            if py_type(value) is b.str and String(value).startswith("ImportError:"):
+            if py_type(value) is b[].t_str and String(value).startswith("ImportError:"):
                 # A host binding that is not built or failed its read-back
                 # at import: the refusal the old lazy `_bind` raised.
                 raise Error(String(value))
@@ -132,6 +133,6 @@ def host_archive_predict(path: PythonObject, source: PythonObject, probability: 
     var knn = py_get(context, nk[].k_host_archive_predict_knn_binding)
     if String(recipe[1]).startswith("archive_knn_") and py_type(knn) is py_item(context, nk[].k_host_archive_predict_module_type):
         _check_module(knn, context)
-    var result = family_call(recipe[0], model, recipe[1], py_call(b.tuple, arguments), recipe[2])
+    var result = family_call(recipe[0], model, recipe[1], py_call(b[].t_tuple, arguments), recipe[2])
     _ = model^
     return result

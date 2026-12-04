@@ -4,7 +4,6 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
 
 
@@ -22,7 +21,7 @@ def gp_mapping_snapshot[Values: Bool = True, Keys: Bool = True](value: PythonObj
     # another interpreter thread; PyDict_Next and reference acquisition invoke
     # no key hash/equality, iterator or application callback. The finished native
     # lists own each borrowed reference before any caller inspects its contents.
-    if py_type(value) is not native_loaded_module("builtins").dict:
+    if py_type(value) is not builtin_types()[].t_dict:
         raise Error("TypeError: GP metadata capture requires an exact native dictionary")
     var result = GPMappingSnapshot()
     # Native List storage, not Array (smoke-triage C01 pattern, reproduced on the Mac

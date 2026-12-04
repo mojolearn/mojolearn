@@ -6,7 +6,6 @@
 # docs/plans/TYPED_CORE.md). Initialization and training stay in the x_decomp/nmf_owner kernels.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.native_array_storage_admission_door import array_storage_address
@@ -91,11 +90,11 @@ def _beta(fields: PythonObject, context: PythonObject) raises -> Float64:
     var loss = py_item(fields, nk[].k_beta_loss)
     decomp_scalar_admit(loss, context)
     var cls = py_type(loss)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # The previous dictionary lookup refused these before value comparison.
     if cls is py_get(context, nk[].k_ndarray):
         raise Error("TypeError: unhashable type: 'numpy.ndarray'")
-    if cls is b.bytearray:
+    if cls is b[].t_bytearray:
         raise Error("TypeError: unhashable type: 'bytearray'")
     # UNPACK reads the loss word (and a number's Float64); RUN `nmf_beta` maps it or refuses.
     var word = NMF_LOSS_OTHER
@@ -239,12 +238,12 @@ def nmf_fit_transform(model: PythonObject, source: PythonObject, w_given: Python
 
 def nmf_fit(model: PythonObject, source: PythonObject, params: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = nmf_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(params) is not b.dict:
+    var b = builtin_types()
+    if py_type(params) is not b[].t_dict:
         raise Error("TypeError: NMF fit keywords require a native dictionary")
-    var keys = py_call(b.list, params)
+    var keys = py_call(b[].t_list, params)
     for k in range(len(keys)):  # driver-loop: the caller's keyword names
-        if py_type(keys[k]) is not b.str:
+        if py_type(keys[k]) is not b[].t_str:
             raise Error("TypeError: NMF fit keywords require native string names")
         var key = String(keys[k])
         if key != "W" and key != "H" and key != "y":

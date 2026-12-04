@@ -3,9 +3,8 @@
 # established numerical entries; every surrounding operation is native.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get
-from core.logistic_native_api import QnQueryRequest, QN_NATIVE_BINARY, QN_NATIVE_DECISION, QN_NATIVE_PROBA
+from core.logistic_native_api import QnQueryRequest, QN_NATIVE_BINARY
 from core.logistic_query_state import logistic_query_integer_width
 from bindings.logistic_descriptor_boundary_door import logistic_run_query, logistic_run_log
 from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_kind
@@ -20,11 +19,16 @@ from bindings.host_kernel_inference_native_unpack import _kernel_buffer
 from bindings.host_inference_features_unpack import host_inference_feature_names
 from bindings.host_inference_preparation_unpack import host_inference_pandas_finite
 from core.host_inference_impl import host_inference_raw_finite
-from core.host_tree_impl import host_tree_argmax, host_label_codes_in_range, host_label_first_unconverted, host_label_gather_i64, host_label_gather_f64
+from core.host_tree_impl import host_tree_argmax, host_label_gather_i64, host_label_gather_f64
 from core.host_sparse_impl import host_sparse_uint64_bound
 from bindings.p3_linear_helpers_pack import py_list_select
 from bindings.host_rest_keys_unpack import host_rest_keys
 from bindings.py_balanced import py_item
+from bindings.host_logistic_run import (
+    host_logistic_op, host_logistic_targets, host_logistic_validation_stages, host_logistic_check_dims,
+    host_logistic_query_plan, HostLogisticQueryPlan, HostLabelKinds, host_label_decode_plan, host_label_gather_route,
+    HOST_LABELS_SELECT, HOST_LABELS_I64,
+)
 
 
 struct _LabelAliases(Movable):
@@ -52,13 +56,13 @@ def _logistic_label_kind(value: PythonObject, context: PythonObject, mut alias_t
     var nk = host_rest_keys()
     # 1=integer, 2=real, 0=object labels. Only exact native scalar slots can
     # enter a numeric conversion; object labels are returned by reference.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.int:
+    if cls is b[].t_int:
         return 1
-    if cls is b.float:
+    if cls is b[].t_float:
         return 2
-    if _one_of(cls, Python.tuple(b.bool, b.str, b.bytes, b.complex, py_type(PythonObject(None)))):
+    if _one_of(cls, Python.tuple(b[].t_bool, b[].t_str, b[].t_bytes, b[].t_complex, py_type(PythonObject(None)))):
         return 0
     if _one_of(cls, py_item(context, nk[].k_scalar_types)):
         var kind = String(value.dtype.kind)
@@ -89,19 +93,19 @@ def _logistic_label_dtype(dtype: PythonObject, context: PythonObject) raises:
 
 def host_logistic_classes(source: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
     var labels = Python.list()
     if cls is py_get(context, nk[].k_host_inference_class_labels):
         # Fit's ClassLabels has Python indexing helpers. Copy its native list
         # payload through list's C descriptor, never those helpers or iterators.
-        var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+        var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
         for i in range(len(mro)):  # driver-loop: connected class-label lifetime admission
             if py_get(_pd_type_fields(mro[i]), nk[].k___del__) is not None:
                 raise Error("TypeError: class-label storage cannot use Python finalizers")
-        labels = py_call(py_item(b.list.__dict__, nk[].k_copy), source)
-    elif cls is b.list or cls is b.tuple:
-        labels = py_call(b.list, source)
+        labels = py_call(py_item(b[].t_list.__dict__, nk[].k_copy), source)
+    elif cls is b[].t_list or cls is b[].t_tuple:
+        labels = py_call(b[].t_list, source)
     elif cls is py_item(context, nk[].k_array_class):
         if Int(py=source.ndim) != 1:
             raise Error("class labels require one-dimensional native storage")
@@ -129,25 +133,17 @@ def _host_logistic_selected(labels: PythonObject, indices: List[Int]) raises -> 
 
 
 def _host_logistic_decode(labels: PythonObject, indices: List[Int], array_labels: Bool, context: PythonObject) raises -> PythonObject:
+    """UNPACK the fitted labels' kinds and words, RUN the decode route (bindings/host_logistic_run.mojo), PACK the
+    selected references or the gathered array."""
     var nk = host_rest_keys()
     var bt = builtin_types()
-    var integers = True
-    var numbers = True
+    var kinds = HostLabelKinds(True, True)
     var alias_types = _LabelAliases()
     for i in range(len(labels)):  # driver-loop: distinct label result-type metadata
-        var kind = _logistic_label_kind(labels[i], context, alias_types)
-        integers = integers and kind == 1
-        numbers = numbers and kind != 0
+        kinds.add(_logistic_label_kind(labels[i], context, alias_types))
     var k = len(labels)
-    if not host_label_codes_in_range(indices, k):
-        raise Error("predicted class index exceeds the fitted class table")
-    if not numbers:
+    if host_label_decode_plan(indices, k, kinds, array_labels) == HOST_LABELS_SELECT:
         return _host_logistic_selected(labels, indices)
-    if array_labels:
-        # The established decode's numeric gather tests `not classes`.
-        # Multi-element ndarrays reject that truth conversion; preserve the
-        # existing refusal without invoking a NumPy or element truth slot.
-        raise Error("The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()")
     # Each class is converted once, not once per predicted row: the k words
     # and whether each converts are exactly what the per-row conversion of a
     # selected reference produced (same int()/float() of the same object), so
@@ -157,7 +153,7 @@ def _host_logistic_decode(labels: PythonObject, indices: List[Int], array_labels
     var fits = List[Bool](length=k, fill=True)
     for i in range(k):  # driver-loop: over the fitted classes (model structure)
         try:
-            if integers:
+            if kinds.integers:
                 var value = py_call(bt[].t_int, labels[i])
                 if Bool(py=value < PythonObject(-9223372036854775807 - 1)) or Bool(py=value > PythonObject(9223372036854775807)):
                     fits[i] = False
@@ -169,12 +165,11 @@ def _host_logistic_decode(labels: PythonObject, indices: List[Int], array_labels
             # All conversions above have exact native scalar admission. This is
             # only the established numeric-overflow result contract, no callback.
             fits[i] = False
-    # The old decode returns an Array when the selected labels fit, even if
-    # an unselected table label does not. Otherwise it returns the label list.
-    if host_label_first_unconverted(indices, fits) >= 0:
+    var route = host_label_gather_route(indices, fits, kinds)
+    if route == HOST_LABELS_SELECT:
         return _host_logistic_selected(labels, indices)
-    var out = host_archive_typed(Python.tuple(len(indices)), "<i8" if integers else "<f8", py_item(context, nk[].k_output_context))
-    if integers:
+    var out = host_archive_typed(Python.tuple(len(indices)), "<i8" if route == HOST_LABELS_I64 else "<f8", py_item(context, nk[].k_output_context))
+    if route == HOST_LABELS_I64:
         host_label_gather_i64(indices, words_i, Int(py=classical_address(out)))
     else:
         host_label_gather_f64(indices, words_f, Int(py=classical_address(out)))
@@ -184,6 +179,7 @@ def _host_logistic_decode(labels: PythonObject, indices: List[Int], array_labels
 
 def host_logistic_inference(model: PythonObject, fields: PythonObject, labels: PythonObject, operation: String, source: PythonObject, context: PythonObject, public: Bool) raises -> PythonObject:
     var nk = host_rest_keys()
+    var op = host_logistic_op(operation)  # RUN
     var fitting = Bool(py=py_get(fields, nk[].k__mojolearn_fitting, False))
     classical_admit_value(source, context)
     var prepared = native_torch_numpy(source) if _ordinary_torch(py_type(source), context) else source
@@ -209,65 +205,55 @@ def host_logistic_inference(model: PythonObject, fields: PythonObject, labels: P
     var features = Int(py=x.shape[1])
     logistic_query_integer_width(features, Int(py=py_item(fields, nk[].k_n_features_in_)), True)
     var count = len(labels)
-    if count < 2:
-        raise Error("LogisticRegression requires at least two fitted classes")
-    var targets = 1 if count == 2 else count
+    var targets = host_logistic_targets(count)  # RUN
     if not fitting:
-        # Preserve warnings from the old nested public method chain. The
-        # original CPU multiclass predict called decision_function; proba
-        # did likewise and log_proba called both. No Python method is called.
-        var checks = 1
-        if (operation == "host_infer_predict" and targets > 1) or operation == "host_infer_predict_proba":
-            checks = 2
-        elif operation == "host_infer_predict_log_proba":
-            checks = 3
-        for i in range(checks):  # driver-loop: fixed original public validation stages
+        # Preserve warnings from the old nested public method chain. No Python method is called.
+        for i in range(host_logistic_validation_stages(op, targets)):  # driver-loop: fixed original public validation stages
             host_inference_feature_names(model, fields, context)
     var intercept = Bool(py=py_item(fields, nk[].k_fit_intercept))
-    var dims = features + Int(intercept)
-    if targets > 2147483647 // dims or rows > 2147483647 // count:
-        raise Error("LogisticRegression dimensions exceed native indexing")
+    var dims = host_logistic_check_dims(features, intercept, targets, rows, count)  # RUN
     var weights = _kernel_buffer(py_item(fields, nk[].k__w), dims * targets, "<f4", context)
+    var plan = host_logistic_query_plan(op, targets, count)  # RUN
     var scores = PythonObject(None)
     var out = PythonObject(None)
     var indices = List[Int]()
-    if operation == "host_infer_predict" and targets == 1:
+    if plan.mode == QN_NATIVE_BINARY:
         # The native decoder already consumes machine-word codes. The QN
         # ABI writes int64, the same word on every supported LP64 target;
         # write directly into that owned native list instead of allocating
         # a Python Array and copying each completed code into the list.
         indices = List[Int](length=rows, fill=0)
-        logistic_run_query(py_item(context, nk[].k_host_inference_entries), QN_NATIVE_BINARY,
+        logistic_run_query(py_item(context, nk[].k_host_inference_entries), plan.mode,
             QnQueryRequest(Int(py=classical_address(x)), Int(py=classical_address(weights)),
                 Int(indices.unsafe_ptr()), 0, rows, features, 1, intercept, False))
-    elif operation == "host_infer_predict_proba" or operation == "host_infer_predict_log_proba":
+    elif plan.probabilities:
         # Decision and link in one native call (no Python scores array).
-        var probabilities = host_archive_typed(Python.tuple(rows, count), "<f8", py_item(context, nk[].k_output_context))
-        logistic_run_query(py_item(context, nk[].k_host_inference_entries), QN_NATIVE_PROBA,
+        var probabilities = host_archive_typed(Python.tuple(rows, plan.cols), "<f8", py_item(context, nk[].k_output_context))
+        logistic_run_query(py_item(context, nk[].k_host_inference_entries), plan.mode,
             QnQueryRequest(Int(py=classical_address(x)), Int(py=classical_address(weights)),
                 Int(py=classical_address(probabilities)), 0, rows, features, targets, intercept, False))
-        if operation == "host_infer_predict_log_proba":
-            out = host_archive_typed(Python.tuple(rows, count), "<f8", py_item(context, nk[].k_output_context))
+        if plan.log:
+            out = host_archive_typed(Python.tuple(rows, plan.cols), "<f8", py_item(context, nk[].k_output_context))
             logistic_run_log(py_item(context, nk[].k_host_inference_entries), Int(py=classical_address(probabilities)),
-                Int(py=classical_address(out)), rows * count)
+                Int(py=classical_address(out)), rows * plan.cols)
         else:
             out = probabilities
         _ = probabilities^
     else:
-        scores = host_archive_typed(Python.tuple(rows) if targets == 1 else Python.tuple(rows, targets), "<f4", py_item(context, nk[].k_output_context))
-        logistic_run_query(py_item(context, nk[].k_host_inference_entries), QN_NATIVE_DECISION,
+        scores = host_archive_typed(Python.tuple(rows) if plan.rank == 1 else Python.tuple(rows, plan.cols), "<f4", py_item(context, nk[].k_output_context))
+        logistic_run_query(py_item(context, nk[].k_host_inference_entries), plan.mode,
             QnQueryRequest(Int(py=classical_address(x)), Int(py=classical_address(weights)),
                 Int(py=classical_address(scores)), 0, rows, features, targets, intercept, False))
-        if operation == "host_infer_predict":
+        if plan.argmax:
             indices = host_tree_argmax(Int(py=classical_address(scores)), rows, targets)
-        elif operation == "host_infer_decision_function":
+        elif plan.publish_scores:
             out = scores
     # Raw addresses do not keep converted input/weight owners alive through
     # the synchronous descriptor call (which releases the GIL).
     _ = x^
     _ = weights^
     _ = scores^
-    if operation == "host_infer_predict":
+    if plan.decode:
         out = _host_logistic_decode(labels, indices, py_type(py_item(fields, nk[].k_classes_)) is py_get(context, nk[].k_ndarray), context)
     var bt = builtin_types()
     return classical_input(out, context, "logistic result") if py_type(out) is not bt[].t_list and public and py_get(context, nk[].k_ndarray) is not None else out

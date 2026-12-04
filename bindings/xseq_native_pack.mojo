@@ -12,8 +12,12 @@ garch_fit, var_fit, stl_fit (bindings/xseq_forecast_native.mojo).
 """
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from std.python.bindings import raise_python_exception
 from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import (
+    native_error_raise, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_IMPORT, ERR_INDEX, ERR_ATTRIBUTE, ERR_OVERFLOW,
+    ERR_ZERO_DIVISION,
+)
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
 from bindings.xseq_neural_native_door import xseq_rnn, xseq_mlp, xseq_rnn_sequence_score
@@ -61,23 +65,11 @@ def _xseq_raise(error: Error, args_ptr: PyObjectPtr) -> PyObjectPtr:
             return causal_set_exception(error_without_class(error, "LinAlgError"), cls)
         except nested:
             return raise_python_exception(nested)
-    if text.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if text.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-    if text.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if text.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if text.startswith("IndexError:"):
-        return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
-    if text.startswith("AttributeError:"):
-        return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-    if text.startswith("OverflowError:"):
-        return raise_python_exception(error_without_class(error, "OverflowError"), ExceptionType("PyExc_OverflowError"))
-    if text.startswith("ZeroDivisionError:"):
-        return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    # B3 (typed-core-L4 wave 2): the class rungs of the hand ladder this replaced (TypeError, NotImplementedError,
+    # RuntimeError, ImportError, IndexError, AttributeError, OverflowError, ZeroDivisionError), else ValueError without
+    # its prefix. The pending and the two context rungs above stay: their class comes from the nested xseq context.
+    return native_error_raise(error, ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_RUNTIME | ERR_IMPORT | ERR_INDEX | ERR_ATTRIBUTE
+                              | ERR_OVERFLOW | ERR_ZERO_DIVISION)
 
 
 # bw2-sequence (2026-11-20): the owner of an operation code is a range test

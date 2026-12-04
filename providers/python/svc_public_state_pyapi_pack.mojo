@@ -4,7 +4,7 @@
 # The PACK half of the former `providers/python/svc_public_state_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/svc_public_state_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_owner_lifetime_door import native_release_admit
@@ -27,7 +27,7 @@ def svc_public_state_operation(model: PythonObject, operation: Int, args: Python
     var state = args[0]
     var keys = _state_keys(state)
     var fields = py_fields(model)
-    var staged = py_call(native_loaded_module("builtins").dict, fields)
+    var staged = py_call(builtin_types()[].t_dict, fields)
     for i in range(len(keys)):  # driver-loop: stage restoration without mutating or releasing model state
         py_setitem(staged, keys[i], state[keys[i]])
     var nk = svm_keys()

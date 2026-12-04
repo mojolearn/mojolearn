@@ -2,7 +2,7 @@
 # Container admission alone does not qualify scalar conversion: an exact
 # object ndarray can call its element's Python __int__/__float__/__bool__.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get
 from bindings.sequential_admission_door import _one_of
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
@@ -34,12 +34,12 @@ def host_inference_primitive_number(value: PythonObject, context: PythonObject,
 
 def host_inference_scalar(value: PythonObject, context: PythonObject, truth: Bool = False) raises:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     # Exact builtin scalar classes compared directly: no temporary 7-tuple
     # (and None instance) per admitted field, on every public call.
-    if (cls is b.float or cls is b.int or cls is b.str or cls is b.bool or cls is b.bytes
-            or cls is b.bytearray or cls is py_type(PythonObject(None))):
+    if (cls is b[].t_float or cls is b[].t_int or cls is b[].t_str or cls is b[].t_bool or cls is b[].t_bytes
+            or cls is b[].t_bytearray or cls is py_type(PythonObject(None))):
         return
     if _one_of(cls, py_item(context, nk[].k_scalar_types)):
         return
@@ -50,7 +50,7 @@ def host_inference_scalar(value: PythonObject, context: PythonObject, truth: Boo
         if Int(py=value.size) != 1 or (not truth and Int(py=value.ndim) != 0):
             raise Error("TypeError: scalar model state requires a scalar or zero-dimensional numeric array")
         var dtype = value.dtype
-        var types = py_call(b.list, py_item(context, nk[].k_numeric_dtypes).values())
+        var types = py_call(b[].t_list, py_item(context, nk[].k_numeric_dtypes).values())
         for i in range(len(types)):  # driver-loop: primitive native scalar dtype identities
             if py_type(dtype) is py_type(types[i]):
                 return
