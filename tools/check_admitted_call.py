@@ -386,7 +386,9 @@ DEBT = {
     'bindings/prep_owner_native_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_scorecard_native_door.mojo': {'cpython': 1},
     'bindings/prep_select_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 4},
+    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 2},
+    # lane pyout-w4f-L6: the door's `_repr` / `_int_like` moved here unchanged (the door's 4 -> 2)
+    'bindings/prep_stateless_words_unpack.mojo': {'native_loaded_module': 2},
     'bindings/public_lifecycle_owner_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/py2mojo_cluster_est_pack.mojo': {'native_loaded_module': 1},
     'bindings/py_attr.mojo': {'cpython': 1},

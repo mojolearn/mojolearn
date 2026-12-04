@@ -2,7 +2,7 @@
 """The Prep member's route admission and the Binarizer / Normalizer admission and import, shared by the member
 boundary (providers/python/member_prep_boundary_door.mojo, which imports these back under its old names) and the
 public adapters the stateless door calls (providers/python/prep_binarizer_public_door.mojo). Moved unchanged from
-the boundary (lane pyout-w4d-L6). A leaf: it imports no preprocessing door (prep_stateless_native_door,
+the boundary (lane pyout-w4d-L6; PolynomialFeatures' admission, lane pyout-w4f-L6). A leaf: it imports no preprocessing door (prep_stateless_native_door,
 prep_encode_native_door, prep_scprep_native_door) and not the boundary, so the stateless door's adapters import it
 without a module cycle (AGENTS.md part 6)."""
 from std.python import PythonObject
@@ -16,8 +16,9 @@ from bindings.x_prep_native_owner_run import XprepCaps
 from bindings.x_prep_native_owner_door import xprep_caps
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import entry_ref_mode, entry_ref_vendor
+from bindings.prep_stateless_words_unpack import _degrees as poly_degrees
 from core.prep_member import (
-    PREP_KIND_BINARIZER, PREP_STATELESS_PARAM_COUNT,
+    PREP_KIND_BINARIZER, PREP_STATELESS_PARAM_COUNT, PREP_KIND_POLYNOMIAL, PREP_POLY_PARAM_COUNT,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
 )
 from core.member_abi import (
@@ -89,6 +90,38 @@ def prep_stateless_admit_on(model: PythonObject, fields: PythonObject, kind: Int
         words[1] = Float64(normalizer_norm(fields["norm"]))
     prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
     owner.plan.params = words^
+
+
+def prep_poly_words(fields: PythonObject, context: PythonObject) raises -> List[Float64]:
+    # PolynomialFeatures' parameter words: the door's `_fit` checks, in its order (order, degree), read where the
+    # door read them (per fit). Moved from the boundary's `_poly_admit` (lane pyout-w4f-L6).
+    var b = builtin_types()
+    var order = fields["order"]
+    if py_type(order) is not b[].t_str or (String(order) != "C" and String(order) != "F"):
+        raise Error("mojolearn: PolynomialFeatures order must be 'C' or 'F'")
+    var degrees = poly_degrees(fields, context)
+    var words = List[Float64](length=PREP_POLY_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_POLYNOMIAL)
+    words[1] = Float64(degrees[0])
+    words[2] = Float64(degrees[1])
+    words[3] = 1.0 if Bool(py=fields["interaction_only"]) else 0.0
+    words[4] = 1.0 if Bool(py=fields["include_bias"]) else 0.0
+    return words^
+
+
+def prep_poly_admit_on(model: PythonObject, fields: PythonObject, entries: PythonObject, context: PythonObject,
+    mut owner: MemberOwner) raises:
+    # The boundary's `_poly_admit` on the image selection `entries` the caller already made (the selection first,
+    # then the door's checks, then the route: the old order).
+    var words = prep_poly_words(fields, context)
+    prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
+    owner.plan.params = words^
+
+
+def prep_poly_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # The boundary's `_poly_admit` (moved unchanged): the door's fit selection on the process's default mode.
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    prep_poly_admit_on(model, fields, stateless_entries(model, mode, context), context, owner)
 
 
 def prep_stateless_state(fields: PythonObject, plan: MemberPlan) raises -> Int:

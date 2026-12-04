@@ -15,6 +15,9 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from bindings.scaler_door_unpack import _ptr, _input
+# Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
+# admission leaf and the PolynomialFeatures adapter import them without a module cycle).
+from bindings.prep_stateless_words_unpack import _repr, _int_like, _degrees, _take_f
 from core.preprocessing_program import prep_program_stage as _stage
 from x_prep.prep_stateless_native_run import (
     F32P,
@@ -91,38 +94,6 @@ def _name(model: PythonObject) raises -> String:
     return String(py_type(model).__name__)
 
 
-def _repr(value: PythonObject) raises -> String:
-    return String(py_call(native_loaded_module("builtins").repr, value))
-
-
-def _int_like(value: PythonObject, context: PythonObject) raises -> Bool:
-    # numbers.Integral without its Python __instancecheck__: Python ints
-    # (bool included) and NumPy integer scalars when NumPy is connected.
-    var b = native_loaded_module("builtins")
-    if Bool(py=py_call(b.isinstance, value, b.int)):
-        return True
-    var integer = py_get(context, "integer")
-    return integer is not None and Bool(py=py_call(b.isinstance, value, integer))
-
-
-def _degrees(fields: PythonObject, context: PythonObject) raises -> Tuple[Int, Int]:
-    var b = builtin_types()
-    var degree = fields["degree"]
-    var lo = 0
-    var hi = 0
-    if _int_like(degree, context):
-        hi = Int(py=py_call(b[].t_int, degree))
-    else:
-        var pair = py_call(b[].t_tuple, degree)
-        if len(pair) != 2:
-            raise Error("mojolearn: invalid degree " + _repr(degree))
-        lo = Int(py=py_call(b[].t_int, pair[0]))
-        hi = Int(py=py_call(b[].t_int, pair[1]))
-    if hi < 0 or lo < 0 or lo > hi:
-        raise Error("mojolearn: invalid degree " + _repr(degree))
-    return (lo, hi)
-
-
 def _words(values: List[Int], context: PythonObject) raises -> PythonObject:
     # Index words as the float32 values `_Prog.put_list` packed (exact).
     var count = max(len(values), 1)
@@ -161,15 +132,6 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, context: Pytho
         py_setitem(fields, "powers_", powers)
     py_setitem(fields, "n_features_in_", d)
     py_setitem(fields, "numeric_mode_", context["backend_fields"]["_DEFAULT_MODE"])
-
-
-def _take_f(storage: PythonObject, offset: Int, rows: Int, cols: Int, context: PythonObject) raises -> PythonObject:
-    # The (rows, cols) column-major block p2m_transpose wrote, as an F-order Array.
-    var b = builtin_types()
-    var part = py_call(b[].t_memoryview, storage)[py_call(b[].t_slice, offset, offset + rows * cols)]
-    var store = py_call(context["array_type"], "f")
-    _ = py_call(store.frombytes, py_call(part.cast, "B"))
-    return classical_wrap_array(store, Python.tuple(rows, cols), "<f4", "F", context["output_context"])
 
 
 def _transform(model: PythonObject, kind: String, values: PythonObject, context: PythonObject) raises -> PythonObject:

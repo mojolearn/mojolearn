@@ -46,12 +46,12 @@ from bindings.scaler_door_unpack import scaler_door_calls
 # leaf providers/python/member_prep_route_unpack.mojo (the stateless door's adapters import it without a cycle).
 from providers.python.member_prep_route_unpack import (
     prep_route_admit as _route_admit, prep_stateless_admit as _stateless_admit, prep_stateless_state as _stateless_state,
+    prep_poly_admit as _poly_admit,
 )
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
-from bindings.prep_stateless_native_door import (
-    _degrees as poly_degrees, _fam as stateless_fam, _pt_flags as stateless_pt_flags, _repr as stateless_repr,
-)
+from bindings.prep_stateless_native_door import _fam as stateless_fam, _pt_flags as stateless_pt_flags
+from bindings.prep_stateless_words_unpack import _repr as stateless_repr
 from bindings.scaler_door_unpack import _input as scaler_input
 from bindings.classical_arrays_door import classical_typed
 from x_prep.prep_stateless_native_run import I64P, _poly_powers
@@ -70,7 +70,7 @@ from bindings.prep_encode_cats_run import (
     CatAuto, CatInfrequent, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT,
 )
 from bindings.prep_encode_onehot_run import OH_DROP_NONE, OH_DROP_GIVEN
-from bindings.prep_stateless_native_door import _int_like as stateless_int_like
+from bindings.prep_stateless_words_unpack import _int_like as stateless_int_like
 from bindings.prep_stateless_native_door import quantile_subsample_rows as stateless_quantile_rows
 from bindings.py_typed_call import py_call_typed
 from bindings.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
@@ -189,23 +189,8 @@ def prep_maxabs_words() raises -> List[Float64]:
     return words^
 
 
-def _poly_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
-    # The door's `_fit` checks, in its order (order, degree), read once here.
-    var b = builtin_types()
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
-    var order = fields["order"]
-    if py_type(order) is not b[].t_str or (String(order) != "C" and String(order) != "F"):
-        raise Error("mojolearn: PolynomialFeatures order must be 'C' or 'F'")
-    var degrees = poly_degrees(fields, context)
-    var words = List[Float64](length=PREP_POLY_PARAM_COUNT, fill=0.0)
-    words[0] = Float64(PREP_KIND_POLYNOMIAL)
-    words[1] = Float64(degrees[0])
-    words[2] = Float64(degrees[1])
-    words[3] = 1.0 if Bool(py=fields["interaction_only"]) else 0.0
-    words[4] = 1.0 if Bool(py=fields["include_bias"]) else 0.0
-    _route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
-    owner.plan.params = words^
+# Lane pyout-w4f-L6: `_poly_admit` moved unchanged to the leaf providers/python/member_prep_route_unpack.mojo
+# (`prep_poly_admit`; the PolynomialFeatures adapter the stateless door calls imports it without a module cycle).
 
 
 def _quantile_admit(model: PythonObject, fields: PythonObject, context: PythonObject,

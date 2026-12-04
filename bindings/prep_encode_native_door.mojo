@@ -62,7 +62,8 @@ from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.classical_validate_unpack import classical_estimator_name
 from core.host_finite_scan import host_all_finite_f32
-from bindings.prep_stateless_native_door import _fam, _int_like, _repr, _name, _take_f, _select_transform
+from bindings.prep_stateless_native_door import _fam, _name, _select_transform
+from bindings.prep_stateless_words_unpack import _int_like, _repr, _take_f
 from bindings.classical_labels_door import ClassicalLabels, labels_address, labels_cast, classical_encode_labels
 from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f32, admit_ids, admitted_vector
 from bindings.classical_arrays_door import classical_address
