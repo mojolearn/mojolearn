@@ -320,6 +320,13 @@ comptime MEMBER_SEEN_GIVEN = 1024
 #: image's output region (H = 0) keeps the n x d `dst`. 0 (the default): `dst`
 #: is the n x d output and the member runs in an arena of its own.
 comptime MEMBER_DST_ARENA = 2048
+#: `call.flags` of MEMBER_OP_TRANSFORM (and MEMBER_OP_FIT with fit_output
+#: TRANSFORM) to a member whose public door returned the output in
+#: column-major (F) order by a transpose stage of its own program (lane
+#: pyout-w4f-L6; PolynomialFeatures order='F'): the member runs the same
+#: transpose and writes `dst` (or the output's words of a MEMBER_DST_ARENA
+#: arena) column-major, n x out_cols. 0 (the default): row-major.
+comptime MEMBER_DST_F_ORDER = 2147483648
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
