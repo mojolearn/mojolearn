@@ -119,6 +119,12 @@ struct PrepKeys(Defaultable, Movable):
     var k_gnb_class_prior_: PythonObject
     var k_gnb__raw_var: PythonObject
     var k_gnb_epsilon_: PythonObject
+    var k_nb_feature_count_: PythonObject
+    var k_nb__w: PythonObject
+    var k_nb__bias: PythonObject
+    var k_nb__flp: PythonObject
+    var k_nb__cc: PythonObject
+    var k_nb_category_count_: PythonObject
     var k_classifier_labels_class: PythonObject
     var k_classifier_labels_namespace: PythonObject
     var k_cls_bindings: PythonObject
@@ -264,6 +270,12 @@ struct PrepKeys(Defaultable, Movable):
         self.k_gnb_class_prior_ = PythonObject(None)
         self.k_gnb__raw_var = PythonObject(None)
         self.k_gnb_epsilon_ = PythonObject(None)
+        self.k_nb_feature_count_ = PythonObject(None)
+        self.k_nb__w = PythonObject(None)
+        self.k_nb__bias = PythonObject(None)
+        self.k_nb__flp = PythonObject(None)
+        self.k_nb__cc = PythonObject(None)
+        self.k_nb_category_count_ = PythonObject(None)
         self.k_classifier_labels_class = PythonObject(None)
         self.k_classifier_labels_namespace = PythonObject(None)
         self.k_cls_bindings = PythonObject(None)
@@ -415,6 +427,12 @@ def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
     nk[].k_gnb_class_prior_ = py_key("class_prior_")
     nk[].k_gnb__raw_var = py_key("_raw_var")
     nk[].k_gnb_epsilon_ = py_key("epsilon_")
+    nk[].k_nb_feature_count_ = py_key("feature_count_")
+    nk[].k_nb__w = py_key("_w")
+    nk[].k_nb__bias = py_key("_bias")
+    nk[].k_nb__flp = py_key("_flp")
+    nk[].k_nb__cc = py_key("_cc")
+    nk[].k_nb_category_count_ = py_key("category_count_")
     nk[].k_classifier_labels_class = py_key("classifier_labels_class")
     nk[].k_classifier_labels_namespace = py_key("classifier_labels_namespace")
     nk[].k_cls_bindings = py_key("cls_bindings")

@@ -134,9 +134,19 @@ def _kind_name(kind: Int) -> String:
 
 def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     mut owner: MemberOwner) raises:
-    """The discrete kinds: the door's alpha and class prior checks
-    (`_check_alpha`, `given_priors` without its count check), the process
-    mode its fit runs in, the parameter words."""
+    """The discrete kinds: the parameter words (`naive_bayes_discrete_words`),
+    then the process mode its fit runs in."""
+    var words = naive_bayes_discrete_words(model, fields, kind, context)
+    _route(model, cls_mode(context), context, owner)
+    owner.plan.params = words^
+
+
+def naive_bayes_discrete_words(model: PythonObject, fields: PythonObject, kind: Int,
+    context: PythonObject) raises -> List[Float64]:
+    """The parameter words of a discrete kind (core/naive_bayes_member.mojo),
+    after the door's alpha and class prior checks (`_check_alpha`,
+    `given_priors` without its count check, which the member makes against
+    the class count). Read per fit and partial_fit, as the door read them."""
     var nk = prep_keys()
     var name = _kind_name(kind)
     var alpha = nb_alpha(fields, name, context)
@@ -149,7 +159,6 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
         check_priors(priors, name, False)
     # TOMBSTONE: MOJOLEARN_XPREP_BLOCKED (unmeasured run-time arm; the blocked folds are the only route where the image has them) deleted 2026-12-02 by lane/owed-deletions; code recoverable at f40496d988.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
-    _route(model, cls_mode(context), context, owner)
     # CategoricalNB's min_categories (the door's `_cat_fit_programs` reads it per fit): None, one integer for
     # every feature, or a list whose length its fit checks.
     var min_mode = 0
@@ -186,7 +195,7 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
         words[8] = 1.0
     for i in range(len(priors)):  # driver-loop: over the user prior list (class-count sized)
         words[NB_DISCRETE_PARAM_HEAD + i] = priors[i]
-    owner.plan.params = words^
+    return words^
 
 
 def naive_bayes_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
