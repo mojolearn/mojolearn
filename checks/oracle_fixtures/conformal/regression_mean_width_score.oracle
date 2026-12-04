@@ -2,7 +2,7 @@
 oracle 1
 family conformal
 endpoint mojolearn.conformal.regression_mean_width_score
-reference numpy 2.5.5 float64 transcription of mapie.metrics regression_mean_width_score (the mean of upper - lower)
+reference MAPIE 1.6.0 mapie.metrics regression_mean_width_score (the mean of upper - lower)
 call conformal.regression_mean_width_score(y_intervals)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_conformal.py --write
 case random_two_levels

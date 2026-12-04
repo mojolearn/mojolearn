@@ -2,7 +2,7 @@
 oracle 1
 family conformal
 endpoint mojolearn.conformal.split_conformal_set
-reference numpy 2.5.5 float64 transcription of LAC (Sadinle et al. 2019), APS (Romano et al. 2020) and RAPS (Angelopoulos et al. 2021) sets; MAPIE SplitConformalClassifier
+reference MAPIE 1.6.0 SplitConformalClassifier (LAC) and numpy 2.5.5 float64 transcription of APS (Romano et al. 2020) and RAPS (Angelopoulos et al. 2021) sets
 call conformal.split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize, ...)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_conformal.py --write
 case lac_k4
@@ -27,7 +27,7 @@ float W0 0
 out 48 8 plain 0 0 0 0 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 4607182418800017408 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408
 out 2 1 plain 0 0 4605426713789400962 4606230246252293604
 out 2 1 plain 0 0 0 0
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie); MAPIE SplitConformalClassifier(prefit, lac).predict_set
 end
 case aps_last_true
 items 6
@@ -51,7 +51,7 @@ float W0 0
 out 60 10 plain 0 0 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 4607182418800017408 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 0 0 4607182418800017408 0 4607182418800017408 0 4607182418800017408 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408
 out 2 1 plain 0 0 4605521440528038244 4606723811184150050
 out 2 1 plain 0 0 0 0
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie); transcription; DOCUMENTED DIFFERENCE: MAPIE randomizes the APS / RAPS calibration score (minus u p_true) and picks RAPS's k_reg on held-out rows; Mojolearn's score is deterministic
 end
 case aps_last_false
 items 6
@@ -75,7 +75,7 @@ float W0 0
 out 60 10 plain 0 0 0 4607182418800017408 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 4607182418800017408 0 4607182418800017408 0 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 4607182418800017408 0 0 4607182418800017408 4607182418800017408 0 4607182418800017408 0 4607182418800017408 4607182418800017408 4607182418800017408 0 0 0 0 0 4607182418800017408 0 0 0 4607182418800017408 4607182418800017408 4607182418800017408 0 0 0 4607182418800017408 0 0 0 4607182418800017408 4607182418800017408 4607182418800017408
 out 2 1 plain 0 0 4604766461572299910 4606878730725004854
 out 2 1 plain 0 0 0 0
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie); transcription; DOCUMENTED DIFFERENCE: MAPIE randomizes the APS / RAPS calibration score (minus u p_true) and picks RAPS's k_reg on held-out rows; Mojolearn's score is deterministic
 end
 case raps_given_kreg
 items 6
@@ -99,7 +99,7 @@ float W0 4591870180066957722
 out 30 5 plain 0 0 4607182418800017408 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 4607182418800017408 4607182418800017408 0 4607182418800017408 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 0 4607182418800017408
 out 1 1 plain 0 0 4607806746966582066
 out 1 1 plain 0 0 4607182418800017408
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie); transcription; DOCUMENTED DIFFERENCE: MAPIE randomizes the APS / RAPS calibration score (minus u p_true) and picks RAPS's k_reg on held-out rows; Mojolearn's score is deterministic
 end
 case lac_two_classes_one_row
 items 3
@@ -123,7 +123,7 @@ float W0 0
 out 6 2 plain 0 0 0 0 0 0 0 0
 out 1 1 plain 0 0 4592912713021865640
 out 1 1 plain 0 0 0
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie); transcription (MAPIE refuses fewer than 1 / (1 - c) calibration rows)
 end
 case aps_level_past_m
 items 3
@@ -147,5 +147,5 @@ float W0 0
 out 9 3 plain 0 0 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408 4607182418800017408
 out 1 1 plain 0 0 9218868437227405312
 out 1 1 plain 0 0 0
-why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie); k = 5 > m = 4: the quantile is +inf and every class is in the set (no clip for sets)
+why an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie); transcription; DOCUMENTED DIFFERENCE: MAPIE randomizes the APS / RAPS calibration score (minus u p_true) and picks RAPS's k_reg on held-out rows; Mojolearn's score is deterministic; k = 5 > m = 4: the quantile is +inf and every class is in the set (no clip for sets)
 end

@@ -2,7 +2,7 @@
 oracle 1
 family conformal
 endpoint mojolearn.conformal.classification_mean_width_score
-reference numpy 2.5.5 float64 transcription of mapie.metrics classification_mean_width_score (the mean set size)
+reference MAPIE 1.6.0 mapie.metrics classification_mean_width_score (the mean set size)
 call conformal.classification_mean_width_score(y_pred_set)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_conformal.py --write
 case random_two_levels

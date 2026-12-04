@@ -7,20 +7,25 @@
 Without --write it reports which files under checks/oracle_fixtures/conformal/ differ from what it would write (exit 1
 when any does); with --write it rewrites them. Nothing here is imported by a test or by the product.
 
-Reference. MAPIE is not in the oracle environment, so every expectation is the float64 numpy transcription of the
-documented formula of the method MAPIE implements (each file's `reference` line names the paper and the MAPIE class):
-split conformal (Lei et al. 2018; MAPIE SplitConformalRegressor), LAC / APS / RAPS sets (Sadinle et al. 2019, Romano
-et al. 2020, Angelopoulos et al. 2021; MAPIE SplitConformalClassifier), CV+ / CV-minmax / base (Barber et al. 2021;
-MAPIE CrossConformalRegressor), CQR (Romano et al. 2019; MAPIE ConformalizedQuantileRegressor), ACI (Gibbs and Candes
-2021, eqs. 2-3), the coverage and width metrics (mapie.metrics). The rank is k = ceil((m + 1) c) and the quantile
-the k-th smallest score.
+Reference (lane oracle-G1b, 2026-12-04: MAPIE 1.6.0 is now in the oracle environment). Where MAPIE's public API takes
+what the endpoint takes, the expectation IS MAPIE's answer: SplitConformalRegressor (absolute score) with a prefit
+estimator that returns the given predictions, SplitConformalClassifier (LAC) with a prefit classifier that returns
+the given probabilities, CrossConformalRegressor (plus / minmax / base) fitted with LinearRegression on predefined
+folds (the generator refits the same fold models to hand the endpoint their out-of-fold and test predictions, the
+same sklearn calls, the same bits), ConformalizedQuantileRegressor with three prefit estimators (symmetric and
+asymmetric correction), and mapie.metrics. MAPIE 1.6 takes the ceil((m + 1) c)-th smallest score
+(np.quantile(k / m, method="lower")), the order statistic Mojolearn returns. Every other case is the float64 numpy
+transcription of the documented formula (each case's `why` says which): the residual-normalized split (MAPIE fits
+its own residual model), APS / RAPS sets, the fold aggregate, ACI (Gibbs and Candes 2021, eqs. 2-3) and the edges
+MAPIE refuses.
 
-DELIBERATE DOCUMENTED DIFFERENCES from MAPIE 1.x (recorded on the cases that show them):
-- MAPIE takes np.quantile(scores, k / m, method="higher"), whose index ceil((k / m)(m - 1)) is the (k + 1)-th
-  smallest for most k < m: one rank more conservative than the k-th smallest the method's theorem needs. Mojolearn
-  returns the k-th smallest (its docstring says so); the fixtures pin the theorem's order statistic.
-- k > m: MAPIE raises unless allow_infinite_bounds; Mojolearn clips to the largest score (allow_infinite_bounds=False,
-  its documented default) or returns infinite bounds (True).
+DELIBERATE DOCUMENTED DIFFERENCES from MAPIE 1.6 (recorded on the cases that show them):
+- k > m: MAPIE raises (split, CQR, cross: "the number of calibration samples is too low"); Mojolearn clips to the
+  largest score (allow_infinite_bounds=False, its documented default) or returns infinite bounds (True).
+- APS: MAPIE always randomizes the calibration score (cumulative probability minus u times the true class's
+  probability, u uniform); Mojolearn's score is the deterministic cumulative probability (include_last_label decides
+  only the prediction set). RAPS: MAPIE picks k_reg on a held-out part of the conformalize rows; Mojolearn takes it
+  given or from all of them.
 
 The fixture's words (the check checks/native_tests/oracle_conformal.mojo builds conformal/request.mojo's ConfReq from
 them and runs conformal/run.mojo `run_request_host`, the host column the door hands the request to): `op` the CR_*
@@ -34,7 +39,17 @@ import pathlib
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
+import warnings
+
 import numpy as np
+import mapie
+import mapie.metrics.classification as MAPIE_C
+import mapie.metrics.regression as MAPIE_R
+from mapie.classification import SplitConformalClassifier
+from mapie.regression import ConformalizedQuantileRegressor, CrossConformalRegressor, SplitConformalRegressor
+from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import PredefinedSplit
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from oracle_fixture import Fixture, main_args, write_family  # noqa: E402
@@ -43,6 +58,40 @@ FAMILY = "conformal"
 SEED = 20261204
 REGEN = "~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_conformal.py --write"
 NUMPY = f"numpy {np.__version__} float64 transcription"
+MAPIE = f"MAPIE {mapie.__version__}"
+warnings.filterwarnings("ignore")
+
+
+class _Column(RegressorMixin, BaseEstimator):
+    """A prefit regressor whose prediction is column j of X: hands MAPIE the endpoint's given predictions."""
+
+    def __init__(self, j=0):
+        self.j = j
+
+    def fit(self, X=None, y=None):
+        self.fitted_ = True
+        return self
+
+    def predict(self, X):
+        return np.asarray(X, dtype=np.float64)[:, self.j].copy()
+
+
+class _Proba(ClassifierMixin, BaseEstimator):
+    """A prefit classifier whose probabilities are X itself."""
+
+    def __init__(self, k=2):
+        self.k = k
+
+    def fit(self, X=None, y=None):
+        self.classes_ = np.arange(self.k)
+        self.fitted_ = True
+        return self
+
+    def predict_proba(self, X):
+        return np.asarray(X, dtype=np.float64).copy()
+
+    def predict(self, X):
+        return np.argmax(np.asarray(X), axis=1)
 EXACT = "an order statistic and one IEEE add, subtract or product per value: the same float64 words, exact"
 MEAN = "a mean of n counts or widths: the fixed chunked sum may differ from numpy's pairwise sum in the last ulps"
 LAC, APS, RAPS = 0, 1, 2
@@ -121,8 +170,8 @@ def split_ref(y, yc, yhat, levels, clip, sigma=None, sigma_c=None):
 
 
 def build_split_interval():
-    f = fx("split_conformal_interval", f"{NUMPY} of split conformal regression (Lei et al. 2018; MAPIE "
-           "SplitConformalRegressor, absolute and residual_normalized scores)",
+    f = fx("split_conformal_interval", f"{MAPIE} SplitConformalRegressor (absolute score) and {NUMPY} of the residual-normalized "
+           "score (Lei et al. 2018)",
            "conformal.split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize, confidence_level=...)")
     r = rng("split")
     for name, m, n, levels, clip, norm in [
@@ -138,19 +187,24 @@ def build_split_interval():
         sig = np.abs(r.normal(size=n)) + 0.5 if norm else None
         sig_c = np.abs(r.normal(size=m)) + 0.5 if norm else None
         out, scores, srt = split_ref(y, yc, yhat, levels, bool(clip), sig, sig_c)
+        from_mapie = not norm and rank(m, max(levels)) <= m
+        if from_mapie:
+            scr = SplitConformalRegressor(_Column(0).fit(), confidence_level=levels, prefit=True)
+            _, got = scr.conformalize(yc[:, None], y).predict_interval(yhat[:, None])
+            assert np.array_equal(got, out), name  # the transcription agrees bit for bit
+            out = got
         c = f.case(name).items(n)
         request(c, "CR_SPLIT", [y, yc, sig_c, yhat, sig, None, levels],
                 {"M": m, "N": n, "NL": len(levels), "FLAG": int(norm), "CLIP": clip})
         c.output(out, 2 * len(levels), 0.0, 0.0)
         c.output(scores, 1, 0.0, 0.0)
         c.output(srt, 1, 0.0, 0.0)
-        why = EXACT
+        why = EXACT + ("; MAPIE SplitConformalRegressor(prefit, absolute).predict_interval" if from_mapie else
+                       "; transcription (MAPIE's residual_normalized fits its own residual model)" if norm else
+                       "; transcription (MAPIE raises at this level)")
         if name.startswith("level_past_m"):
             why += ("; k = 6 > m = 5 at 0.95: MAPIE raises unless allow_infinite_bounds, Mojolearn clips to the largest"
                     " score (CLIP 1, its documented default) or gives infinite bounds (CLIP 0)")
-        if name == "random_m50_three_levels":
-            why += ("; MAPIE's np.quantile(k / m, 'higher') would take one rank more at 0.8 and 0.9: the fixture pins"
-                    " the k-th smallest (the method's theorem, Mojolearn's documented rule)")
         c.why(why)
     return f
 
@@ -202,8 +256,8 @@ def class_set(row, kind, last, q, k_reg, lam):
 
 
 def build_split_set():
-    f = fx("split_conformal_set", f"{NUMPY} of LAC (Sadinle et al. 2019), APS (Romano et al. 2020) and RAPS "
-           "(Angelopoulos et al. 2021) sets; MAPIE SplitConformalClassifier",
+    f = fx("split_conformal_set", f"{MAPIE} SplitConformalClassifier (LAC) and {NUMPY} of APS (Romano et al. 2020) and "
+           "RAPS (Angelopoulos et al. 2021) sets",
            "conformal.split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize, ...)")
     r = rng("set")
     for name, kind, last, k_reg, lam, m, n, k, levels in [
@@ -224,6 +278,17 @@ def build_split_set():
         for li, q in enumerate(qs):
             for i in range(n):
                 sets[i, :, li] = class_set(pt[i], kind, last, q, kr, lam_used)
+        from_mapie = kind == LAC and rank(m, max(levels)) <= m
+        if from_mapie:
+            scc = SplitConformalClassifier(_Proba(k).fit(), confidence_level=levels, conformity_score="lac", prefit=True)
+            try:
+                _, got = scc.conformalize(pc, yc.astype(np.int64)).predict_set(pt)
+            except ValueError:  # MAPIE refuses fewer than 1 / (1 - c) calibration rows
+                from_mapie = False
+            else:
+                got = got.astype(np.float64)
+                assert np.array_equal(got, sets), name
+                sets = got
         c = f.case(name).items(n)
         request(c, "CR_CLASS", [pc, yc, None, pt, None, None, levels],
                 {"M": m, "N": n, "NL": len(levels), "K": k, "KIND": kind, "LAST": last, "KREG": k_reg},
@@ -232,6 +297,13 @@ def build_split_set():
         c.output(qs, 1, 0.0, 0.0)
         c.output([float(kr)] * len(levels), 1, 0.0, 0.0)
         why = EXACT + " (sums in rank order, as the method adds them; Dirichlet draws leave no score on a tie)"
+        if from_mapie:
+            why += "; MAPIE SplitConformalClassifier(prefit, lac).predict_set"
+        elif kind == LAC:
+            why += "; transcription (MAPIE refuses fewer than 1 / (1 - c) calibration rows)"
+        else:
+            why += ("; transcription; DOCUMENTED DIFFERENCE: MAPIE randomizes the APS / RAPS calibration score "
+                    "(minus u p_true) and picks RAPS's k_reg on held-out rows; Mojolearn's score is deterministic")
         if name == "aps_level_past_m":
             why += "; k = 5 > m = 4: the quantile is +inf and every class is in the set (no clip for sets)"
         c.why(why)
@@ -249,9 +321,9 @@ def build_metrics():
     lo = y[:, None] - np.abs(r.normal(size=(n, nl))) + 0.4 * r.normal(size=(n, nl))
     hi = lo + np.abs(r.normal(size=(n, nl))) + 0.1
     iv = np.stack([lo, hi], axis=1)  # (n, 2, nl)
-    cov = [np.mean((iv[:, 0, l] <= y) & (y <= iv[:, 1, l])) for l in range(nl)]
-    wid = [np.mean(iv[:, 1, l] - iv[:, 0, l]) for l in range(nl)]
-    f = fx("regression_coverage_score", f"{NUMPY} of mapie.metrics regression_coverage_score (the share of rows "
+    cov = [float(v) for v in MAPIE_R.regression_coverage_score(y, iv)]
+    wid = [float(v) for v in MAPIE_R.regression_mean_width_score(iv)]
+    f = fx("regression_coverage_score", f"{MAPIE} mapie.metrics regression_coverage_score (the share of rows "
            "with lower <= y <= upper)", "conformal.regression_coverage_score(y_true, y_intervals)")
     c = f.case("random_two_levels").items(n)
     request(c, "CR_REG_COVERAGE", [y, iv], {"N": n, "NL": nl}).output(cov, 1, 0.0, 1e-15).why(MEAN)
@@ -259,9 +331,11 @@ def build_metrics():
     ivb = np.array([[[1.0], [1.0]], [[2.5], [3.0]], [[-np.inf], [np.inf]]])
     c = f.case("closed_ends_and_infinite").items(3)
     request(c, "CR_REG_COVERAGE", [edge, ivb], {"N": 3, "NL": 1}).output([2.0 / 3.0], 1, 0.0, 1e-15)
-    c.why(MEAN + "; an end equal to y covers it (closed interval), the infinite interval covers every y")
+    c.why(MEAN + "; an end equal to y covers it (closed interval), the infinite interval covers every y; "
+          "transcription: MAPIE's regression_coverage_score refuses infinite ends, Mojolearn admits them (the "
+          "infinite bounds its intervals return)")
     out.append(f)
-    f = fx("regression_mean_width_score", f"{NUMPY} of mapie.metrics regression_mean_width_score (the mean of "
+    f = fx("regression_mean_width_score", f"{MAPIE} mapie.metrics regression_mean_width_score (the mean of "
            "upper - lower)", "conformal.regression_mean_width_score(y_intervals)")
     c = f.case("random_two_levels").items(n)
     request(c, "CR_REG_WIDTH", [None, iv], {"N": n, "NL": nl}).output(wid, 1, 1e-14, 1e-15).why(MEAN)
@@ -269,15 +343,15 @@ def build_metrics():
     k = 4
     codes = r.integers(0, k, size=n).astype(np.float64)
     sets = (r.random(size=(n, k, nl)) < 0.5).astype(np.float64)
-    ccov = [np.mean([sets[i, int(codes[i]), l] for i in range(n)]) for l in range(nl)]
-    cwid = [np.mean(sets[:, :, l].sum(axis=1)) for l in range(nl)]
-    f = fx("classification_coverage_score", f"{NUMPY} of mapie.metrics classification_coverage_score (the share "
+    ccov = [float(v) for v in MAPIE_C.classification_coverage_score(codes.astype(np.int64), sets.astype(bool))]
+    cwid = [float(v) for v in MAPIE_C.classification_mean_width_score(sets.astype(bool))]
+    f = fx("classification_coverage_score", f"{MAPIE} mapie.metrics classification_coverage_score (the share "
            "of rows whose set holds the true class)", "conformal.classification_coverage_score(y_true, y_pred_set)")
     c = f.case("random_two_levels").items(n)
     request(c, "CR_CLASS_COVERAGE", [codes, None, sets], {"N": n, "NL": nl, "K": k}).output(ccov, 1, 0.0, 1e-15)
     c.why(MEAN + "; the sets travel as float64 0 / 1 and the check narrows them to the door's uint8")
     out.append(f)
-    f = fx("classification_mean_width_score", f"{NUMPY} of mapie.metrics classification_mean_width_score (the "
+    f = fx("classification_mean_width_score", f"{MAPIE} mapie.metrics classification_mean_width_score (the "
            "mean set size)", "conformal.classification_mean_width_score(y_pred_set)")
     c = f.case("random_two_levels").items(n)
     request(c, "CR_CLASS_WIDTH", [None, None, sets], {"N": n, "NL": nl, "K": k}).output(cwid, 1, 1e-14, 1e-15)
@@ -316,8 +390,8 @@ def cross_ref(y, oof, folds, mu, yhat, method, levels, clip):
 
 
 def build_cross():
-    f = fx("cross_conformal_interval", f"{NUMPY} of CV+, CV-minmax and the base quantile (Barber et al. 2021, "
-           "Predictive inference with the jackknife+, section 3; MAPIE CrossConformalRegressor)",
+    f = fx("cross_conformal_interval", f"{MAPIE} CrossConformalRegressor (plus, minmax, base) and {NUMPY} of CV+ past n and "
+           "the fold aggregate (Barber et al. 2021, Predictive inference with the jackknife+, section 3)",
            "conformal.cross_conformal_interval(y_true, y_pred_oof, folds, y_pred_folds, method=...)")
     r = rng("cross")
     for name, method, n, kf, nt, levels, clip in [
@@ -326,18 +400,41 @@ def build_cross():
             ("base_k4", BASE, 20, 4, 3, [0.75, 0.9], 1),
             ("plus_level_past_n_infinite", PLUS, 6, 3, 2, [0.95], 0),
             ("plus_level_past_n_clip", PLUS, 6, 3, 2, [0.95], 1)]:
-        y = r.normal(size=n) * 2.0
-        oof = y + r.normal(size=n)
+        from_mapie = "past_n" not in name
         folds = np.array([i % kf for i in range(n)], dtype=np.float64)
         r.shuffle(folds)
-        mu = r.normal(size=(kf, nt)) * 2.0
-        yhat = mu.mean(axis=0) if method == BASE else None
-        out = cross_ref(y, oof, folds, mu, yhat, method, levels, bool(clip))
+        if from_mapie:
+            # LinearRegression on predefined folds: the endpoint gets the fold models' out-of-fold and test
+            # predictions (and for `base` the full-data model's), refitted here by the same sklearn calls
+            X = r.normal(size=(n, 2))
+            y = X @ np.array([1.0, -2.0]) + r.normal(size=n)
+            Xt = r.normal(size=(nt, 2))
+            oof = np.zeros(n)
+            mu = np.zeros((kf, nt))
+            for fo in range(kf):
+                est = LinearRegression().fit(X[folds != fo], y[folds != fo])
+                oof[folds == fo] = est.predict(X[folds == fo])
+                mu[fo] = est.predict(Xt)
+            yhat = LinearRegression().fit(X, y).predict(Xt) if method == BASE else None
+            ccr = CrossConformalRegressor(LinearRegression(), confidence_level=levels,
+                                          method=["plus", "minmax", "base"][method], cv=PredefinedSplit(folds))
+            _, got = ccr.fit_conformalize(X, y).predict_interval(Xt)
+            out = cross_ref(y, oof, folds, mu, yhat, method, levels, bool(clip))
+            assert np.array_equal(got, out), name
+            out = got
+        else:
+            y = r.normal(size=n) * 2.0
+            oof = y + r.normal(size=n)
+            mu = r.normal(size=(kf, nt)) * 2.0
+            yhat = None
+            out = cross_ref(y, oof, folds, mu, yhat, method, levels, bool(clip))
         c = f.case(name).items(nt)
         request(c, "CR_CROSS", [y, oof, folds, mu, yhat, None, levels],
                 {"N": n, "K": kf, "M": nt, "NL": len(levels), "KIND": method, "CLIP": clip})
         c.output(out, 2 * len(levels), 0.0, 0.0)
         why = EXACT + "; CV+ lower end the ((n + 1) - k)-th smallest of mu_{-f(i)}(x) - R_i, upper the k-th of mu + R"
+        why += ("; MAPIE CrossConformalRegressor(LinearRegression, PredefinedSplit).predict_interval" if from_mapie
+                else "; transcription (MAPIE raises at this level)")
         if "past_n" in name:
             why += "; k = 7 > n = 6: infinite ends (CLIP 0) or the extreme words (CLIP 1)"
         c.why(why)
@@ -358,8 +455,8 @@ def build_cross():
 
 
 def build_cqr():
-    f = fx("conformalized_quantile_interval", f"{NUMPY} of conformalized quantile regression (Romano et al. 2019, "
-           "eqs. 6-8 and the asymmetric variant, theorem 2; MAPIE ConformalizedQuantileRegressor)",
+    f = fx("conformalized_quantile_interval", f"{MAPIE} ConformalizedQuantileRegressor and {NUMPY} of its edges (Romano et al. 2019, "
+           "eqs. 6-8 and the asymmetric variant, theorem 2)",
            "conformal.conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, ...)")
     r = rng("cqr")
     for name, m, n, conf, sym, clip in [("symmetric_m40", 40, 6, 0.9, 1, 1), ("asymmetric_m40", 40, 6, 0.8, 0, 1),
@@ -380,12 +477,23 @@ def build_cqr():
             q_lo = order_stat(np.sort(s_low), k, bool(clip))
             q_hi = order_stat(np.sort(s_high), k, bool(clip))
         out = np.stack([lo - q_lo, hi + q_hi], axis=1)
+        from_mapie = "past_m" not in name and "one_row" not in name
+        if from_mapie:
+            xc = np.stack([lo_c, hi_c, 0.5 * (lo_c + hi_c)], axis=1)
+            xt = np.stack([lo, hi, 0.5 * (lo + hi)], axis=1)
+            cqr = ConformalizedQuantileRegressor([_Column(0).fit(), _Column(1).fit(), _Column(2).fit()],
+                                                 confidence_level=conf, prefit=True)
+            _, got = cqr.conformalize(xc, y).predict_interval(xt, symmetric_correction=bool(sym))
+            assert np.array_equal(got[:, :, 0], out), name
+            out = got[:, :, 0]
         c = f.case(name).items(n)
         request(c, "CR_CQR", [y, lo_c, hi_c, lo, hi, None, None],
                 {"M": m, "N": n, "FLAG": sym, "CLIP": clip}, {"W0": conf})
         c.output(out, 2, 0.0, 0.0)
         why = (EXACT + "; scores E_low = lo - y, E_high = y - hi, symmetric max(E_low, E_high) at rank ceil((m + 1) c);"
                " asymmetric each tail at ceil((m + 1)(1 + c) / 2)")
+        why += ("; MAPIE ConformalizedQuantileRegressor(prefit).predict_interval" if from_mapie
+                else "; transcription (MAPIE raises at this level)")
         if "past_m" in name:
             why += "; k = 6 > m = 5: infinite ends"
         c.why(why)
