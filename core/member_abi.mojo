@@ -325,6 +325,15 @@ comptime MEMBER_WEIGHTS_TESTED = 131072
 #: stored (nonzero) entry count goes to `call.value`; the caller builds the
 #: sparse result from `dst`. 0 (the default): no count.
 comptime MEMBER_DST_NONZEROS = 262144
+#: `call.flags` of MEMBER_OP_FIT to an AgglomerativeClustering member
+#: (hierarchy kind 0) whose NEW words carry a connectivity matrix's side,
+#: edge count, edge mode and refusal but no data words (count 0): the
+#: caller's UNPACK read the matrix for this X (`hierarchy_connectivity`, as
+#: the estimator's public door does) and lends its float32 words in `call.y`
+#: (1 x count, dense host F32), borrowed for the fit only, so the matrix is
+#: passed by pointer as that door passed it (no copy into the words). 0 (the
+#: default): the fit reads the words NEW carried.
+comptime MEMBER_CONN_BORROWED = 524288
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
