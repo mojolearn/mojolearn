@@ -145,6 +145,12 @@ comptime _INT32_BOUND = 2147483647
 # kind's words and then the caller's CURRENT kept column indices (the public doors read `_mask` per transform, so a
 # user edit behaves as before). Default off: the state's kept columns.
 comptime SELECT_COLUMNS_GIVEN = 140737488355328
+# Call flag (EXPORT; lane pyout-w5-L6, 2^48 as a Select-family word, default off): after a VarianceThreshold FIT that
+# refused because no feature met the threshold, the state still holds that fit's variances and (all-zero) support
+# mask, and EXPORT of SELECT_BLOCK_VARIANCES / SELECT_BLOCK_SUPPORT reads them. The public door wrote `variances_` and
+# `_mask` before that refusal (scikit-learn sets `variances_` before raising too); its adapter publishes them the same
+# way. Without the flag an unfitted state refuses every export, as before.
+comptime SELECT_EXPORT_REFUSED = 281474976710656
 
 
 def select_dst_arena(n: Int, d: Int, k: Int) -> PrepDstArena:
@@ -418,8 +424,12 @@ def _fit_variance(slot: _Slot, call: _Call) raises:
             any_kept = True
     _ = arena^
     if not any_kept:
-        slot[].clear()
-        # scikit-learn's wording, with its one-sample note
+        # The state stays unfitted (`clear` above), but keeps this fit's variances and support words for an EXPORT
+        # under SELECT_EXPORT_REFUSED (the public door published both before raising); the next fit, import or
+        # free clears them.
+        # scikit-learn's wording, with its one-sample note. The public adapter rebuilds the threshold's text with
+        # Python's own format(threshold, ".5f") (providers/python/select_public_door.mojo); `_fixed5` serves the
+        # native callers.
         var message = "No feature in X meets the variance threshold " + _fixed5(threshold)
         if n == 1:
             message += " (X contains only one sample)"
@@ -633,9 +643,13 @@ def _transform_select(slot: _Slot, call: _Call) raises:
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
-    if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var block = call[].block
+    if not slot[].fitted:
+        # SELECT_EXPORT_REFUSED: the refused fit's variances / support words (see the flag), by name only.
+        var refused = ((call[].flags & SELECT_EXPORT_REFUSED) != 0 and len(slot[].support) > 0
+                       and (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT))
+        if not refused:
+            raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var count = 4 if slot[].kind() == SELECT_KIND_KBEST else 3
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:

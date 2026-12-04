@@ -6,35 +6,25 @@
 # Python `_Prog` built) and runs it through the shared transport
 # (bindings/x_prep_native_owner.mojo `xprep_run`). fit_transform converts X once
 # and runs the one transform program.
-from std.memory import unsafe_memcpy, bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.prep_context_native_door import prep_operation_context
-from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
+from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
-from bindings.scaler_door_unpack import _ptr, _input
+from bindings.classical_arrays_door import classical_typed
+from bindings.scaler_door_unpack import _ptr
 # Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
-# admission leaf and the PolynomialFeatures adapter import them without a module cycle).
-from bindings.prep_stateless_words_unpack import _repr
+# admission leaf and the PolynomialFeatures adapter import them without a module cycle). Lane pyout-w5-L6: `_repr` and
+# `_fam` are no longer read here (their last readers moved into the members); `_support_columns` stays, re-exported
+# to the select door.
 from bindings.prep_stateless_words_unpack import _support_columns
-# Lane pyout-w4g-L6: `_fam` (and `_pt_flags`, `quantile_subsample_rows`, now read by the admission leaf only) moved
-# unchanged to the same leaf.
-from bindings.prep_stateless_words_unpack import _fam
 from core.preprocessing_program import prep_program_stage as _stage
-from x_prep.prep_stateless_native_run import (
-    F32P,
-    OP_GATHER_COLS,
-    PrepLayout,
-    _col_stats_run,
-    _place_scratch,
-    _variance_program,
-)
+from x_prep.prep_stateless_native_run import OP_GATHER_COLS
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_caps
-from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
-from bindings.prep_stateless_route_unpack import stateless_route_context, stateless_entries, stateless_caps
+from bindings.x_prep_native_owner_run import XprepCaps
+from bindings.prep_stateless_route_unpack import stateless_route_context, stateless_entries
 from bindings.prep_owner_route_unpack import prep_context_vendor_used, prep_context_numeric_mode_used
 from core.entry_table import entry_ref_unresolved
 from bindings.prep_support_native_pack import prep_support
@@ -47,6 +37,8 @@ from providers.python.prep_binarizer_public_door import binarizer_public_fit, bi
 from providers.python.prep_poly_public_door import poly_public_fit, poly_public_transform
 from providers.python.prep_quantile_public_door import quantile_public_fit, quantile_public_transform
 from providers.python.prep_power_public_door import power_public_fit, power_public_transform
+from providers.python.select_public_door import variance_public_fit, select_public_transform
+from core.select_member import SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.py_scalars import builtin_types
 
@@ -93,64 +85,9 @@ def _words(values: List[Int], context: PythonObject) raises -> PythonObject:
 # providers/python/prep_poly_public_door.mojo. No other kind reached them (Binarizer and Normalizer moved before).
 
 
-def _col_stats(mut program: List[Int32], mut layout: PrepLayout, mode: PythonObject, entries: PythonObject,
-               xo: Int, n: Int, d: Int, out_buf: Int, variance: Bool = True) raises:
-    """`_expansion_prep._cs`: the blocked order under IDN_STATS_BLOCKED on
-    the IDENTICAL tier, else one thread per column. `variance` False skips
-    the blocked variance pass (its callers read the other rows)."""
-    _col_stats_run(program, layout, _fam(mode, entries), xo, n, d, out_buf, variance)
-
-
-def _f64_input(value: PythonObject, context: PythonObject) raises -> PythonObject:
-    # A Python float as its binary64 word, two 4-byte words (`_f64_words`).
-    var words = classical_typed(Python.tuple(2), "<f4", context["output_context"])
-    var bits = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(words)))
-    _ = words  # keep the Python object alive through the native call above
-    bits[0] = bitcast[DType.uint64](Float64(py=py_call(builtin_types()[].t_float, value)))
-    _ = words  # keep the Python object alive through the native call above
-    return words
-
-
-def _variance_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:
-    """VarianceThreshold.fit: column statistics, var_ptp, then variance >
-    threshold compared in binary64 on the device (c2_key64, c2_gt): the
-    stages, operands and order of the Python program."""
-    var b = native_loaded_module("builtins")
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
-    var caps = stateless_caps(model, entries)
-    var threshold = fields["threshold"]
-    var layout = PrepLayout(n * d, xprep_r3("work"))
-    var program = List[Int32]()
-    var placed = _variance_program(program, layout, _fam(mode, entries), n, d, Bool(py=threshold == PythonObject(0)))
-    var variance = placed[0]
-    var mask = placed[1]
-    var limit = placed[2]
-    var words = _f64_input(threshold, context)
-    var inputs = Python.list(Python.tuple(0, values), Python.tuple(limit, Python.tuple(0, words, PythonObject(None), 2, 1)))
-    var arena = _run_layout(program^, layout, inputs, entries, context, caps)
-    py_setitem(fields, "variances_", xprep_take(arena[0], variance, d, 0, context["output_context"]))
-    var base = F32P(unsafe_from_address=Int(py=arena[1]))
-    var support = Python.list()
-    var any_kept = False
-    for j in range(d):  # driver-loop: over the fitted support mask (feature metadata)
-        var kept = base[mask + j] != 0
-        any_kept = any_kept or kept
-        _ = py_call(support.append, PythonObject(kept))
-    py_setitem(fields, "_mask", support)
-    _ = words^
-    _ = arena^
-    if not any_kept:
-        # scikit-learn's wording, with its one-sample note
-        var message = "No feature in X meets the variance threshold " + String(py_call(b.format, threshold, ".5f"))
-        if n == 1:
-            message += " (X contains only one sample)"
-        raise Error(message)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
+# Lane pyout-w5-L6: VarianceThreshold's fit (`_variance_fit`, with `_f64_input`) moved into the Select member
+# (core/select_member.mojo `_fit_variance`, the same program and words); its public door is
+# providers/python/select_public_door.mojo. `_col_stats` had no caller (deleted with them).
 
 
 # Lane pyout-w4i-L6: `_support_columns` moved unchanged to bindings/prep_stateless_words_unpack.mojo (imported
@@ -178,15 +115,6 @@ def _select_transform(model: PythonObject, values: PythonObject, context: Python
     var fields = py_fields(model)
     var keep = _select_keep(model, fields, values)
     return _select_gather(fields, values, _words(keep, context), len(keep), context)
-
-
-def _select_transform_routed(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_select_transform` of the stateless door: the selection and the
-    image's capabilities come from the estimator's device route."""
-    var fields = py_fields(model)
-    var keep = _select_keep(model, fields, values)
-    var entries = stateless_entries(model, fields["numeric_mode_"], context)
-    return _select_gather_run(entries, stateless_caps(model, entries), values, _words(keep, context), len(keep), context)
 
 
 def _select_gather(fields: PythonObject, values: PythonObject, columns: PythonObject, k: Int,
@@ -221,19 +149,6 @@ def _select_gather_run(entries: PythonObject, caps: XprepCaps, values: PythonObj
     _ = columns  # keep the Python object alive through the native call above
     _ = arena^
     return result
-
-
-def _run_layout(var program: List[Int32], layout: PrepLayout, inputs: PythonObject, entries: PythonObject,
-                context: PythonObject, caps: XprepCaps) raises -> PythonObject:
-    # One run of a program laid out by `PrepLayout`; returns the arena.
-    if layout.host + layout.scratch > 2147483647:
-        raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    _place_scratch(program, layout.host)
-    var device_scratch = layout.scratch > 0 and ((caps.has_out or caps.has_scratch) if caps.held else (
-        py_get(entries, "x_prep_run_out") is not None or py_get(entries, "x_prep_run_scratch") is not None))
-    var arena = xprep_storage(layout.host + (0 if device_scratch else layout.scratch), context)
-    xprep_run_caps(arena, layout.host, layout.scratch, PythonObject(None), 0, program^, inputs, entries, context, caps)
-    return arena
 
 
 def _stateless_kinds(model: PythonObject, kind: String, operation: String, args: PythonObject, b: PythonObject,
@@ -283,24 +198,26 @@ def _stateless_kinds(model: PythonObject, kind: String, operation: String, args:
             if not py_contains(fields, "n_features_in_"):
                 raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
             mode = fields["numeric_mode_"]
-        var values = xprep_values(args[0], stateless_entries(model, mode, context), context)
+        var entries = stateless_entries(model, mode, context)
+        var values = xprep_values(args[0], entries, context)
         var selector = kind == "variance_threshold" or kind == "selector"
+        # Lane pyout-w5-L6: the selectors' public adapter over the Select member (core/select_member.mojo) on the
+        # view hold (providers/python/select_public_door.mojo); the door's `_variance_fit` and routed gather moved
+        # into the member. The selection `entries` is the one X was admitted on (the door selected it twice).
         if operation == "transform":
             if not selector:
                 raise Error("unknown native stateless prep operation")
-            result = _select_transform_routed(model, values, context)
+            result = select_public_transform(model, SELECT_KIND_VARIANCE if kind == "variance_threshold"
+                                             else SELECT_KIND_KBEST, values, entries, context)
         elif kind == "selector":
             raise Error("TypeError: this selector's fit is not a native stateless operation")
         else:
-            if kind == "variance_threshold":
-                _variance_fit(model, values, context)
-            else:
+            if kind != "variance_threshold":
                 raise Error("unknown native stateless prep operation")
-            result = model
-            if operation == "fit_transform":
-                # The X converted for the fit is the transform's input.
-                result = _select_transform_routed(model, values, context)
+            # fit_transform: the X converted for the fit is the transform's input.
+            result = variance_public_fit(model, values, entries, context, operation == "fit_transform")
         _ = values^
+        _ = entries
     elif operation == "numeric_mode_used":
         # `numeric_mode_used()` (lane mode-readback-2): the tier word of the
         # x_prep image of this estimator's device route (`context`, the

@@ -334,6 +334,7 @@ DEBT = {
     'bindings/neighbors_local_native_door.mojo': {'native_loaded_module': 3},
     'bindings/neighbors_lp_query_unpack.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_semi_native_door.mojo': {'native_loaded_module': 6},
+    'providers/python/select_public_door.mojo': {'native_loaded_module': 1},
     'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_spatial_native_door.mojo': {'native_loaded_module': 5},
     'bindings/neural_labels_native_unpack.mojo': {'cpython': 4},
@@ -397,7 +398,7 @@ DEBT = {
     'bindings/prep_owner_native_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_scorecard_native_door.mojo': {'cpython': 1},
     'bindings/prep_select_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 2},
+    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 1},
     # lane pyout-w4f-L6: the door's `_repr` / `_int_like` moved here unchanged (the door's 4 -> 2)
     'bindings/prep_stateless_words_unpack.mojo': {'native_loaded_module': 2},
     'bindings/public_lifecycle_owner_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
