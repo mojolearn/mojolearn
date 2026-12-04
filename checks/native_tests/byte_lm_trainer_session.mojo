@@ -30,6 +30,9 @@ Units:
        byte, leave the step at 1 and do not write the caller's ids
   6    a full step's flat gradient is a lean step's gradient export, with
        the same loss word
+  7    save, load, continue equals continue: a fresh session admitted with
+       a two-step session's exported state takes the same third step (lane
+       oracle-G4c)
 
 `test_routes` (lane py2mojo-D, 2026-11-22): the original tests' NumPy
 inputs, stored in `fixtures/byte_lm_routes/` (test_byte_lm_step_routes.py,
@@ -78,7 +81,7 @@ from std.sys.compile import is_defined
 from training.byte_lm_host_dispatch import byte_host_operation
 
 
-comptime BYTE_LM_TRAINER_SESSION_CASES = 7
+comptime BYTE_LM_TRAINER_SESSION_CASES = 8
 comptime OP_STEP = 1
 comptime OP_LOGITS = 2
 comptime OP_EXPORT_STATE = 3
@@ -422,6 +425,37 @@ def full_is_lean_plus_export(key: ByteLmEntryKey) raises:
         lean.close()
 
 
+def save_load_equals_continue(key: ByteLmEntryKey) raises:
+    """Save, load, continue equals continue (lane oracle-G4c, 2026-12-04; `export_state` then `load_state_dict`):
+    a session trained two steps exports its state; a fresh session admitted with that state (parameters, both
+    moments, flags and the completed count, the words the door's `load_state` hands a new session) and the
+    session that kept going take the same third step: the same loss word and the same exported state bytes."""
+    var cfg = session_shape()
+    var n = cfg.n_total()
+    var width = cfg.batch * (cfg.length + 1)
+    var ids = batches(cfg, 3, 5)
+    var kept = Resident(key, cfg, weights(n, 3))
+    try:
+        _ = kept.step(slice_ids(ids, 0, 2 * width), 2, False)
+        var saved = kept.export_state()
+        var loaded = Resident(key, cfg, saved.p.copy())
+        try:
+            loaded.m = saved.m.copy()
+            loaded.v = saved.v.copy()
+            loaded.flags = saved.flags.copy()
+            loaded.completed = 2
+            var a = kept.step(slice_ids(ids, 2 * width, width), 1, False)
+            var b = loaded.step(slice_ids(ids, 2 * width, width), 1, False)
+            same_f32(a.losses, b.losses, "the step after a save and load")
+            require(kept.status_completed() == 3 and loaded.status_completed() == 3,
+                    "a loaded session does not count the saved steps")
+            same_state(kept.export_state(), loaded.export_state(), "save, load, continue against continue")
+        finally:
+            loaded.close()
+    finally:
+        kept.close()
+
+
 def run_case(key: ByteLmEntryKey, unit: Int) raises:
     if unit < 3:
         var counts: List[Int] = [1, 2, 4]
@@ -434,6 +468,8 @@ def run_case(key: ByteLmEntryKey, unit: Int) raises:
         logits_change_no_state(key)
     elif unit == 6:
         full_is_lean_plus_export(key)
+    elif unit == 7:
+        save_load_equals_continue(key)
     else:
         raise Error("unknown byte LM trainer session case")
 

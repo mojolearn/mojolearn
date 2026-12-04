@@ -1716,6 +1716,8 @@ LANES = {}
 LANE_REVISIONS = {
     # lane oracle-G1b (2026-12-04): ESS sd and MCSE sd in ArviZ 1.x's forms; a constant series has ESS its size
     "bayes-diagnostics": "oracle-g1b-arviz1-sd-1",
+    # lane oracle-G4c (2026-12-04): MolWt / HeavyAtomMolWt weigh an isotope-labelled atom by its isotope's mass
+    "chem-descriptors": "oracle-g4c-isotope-mass-1",
     # lane fix-native-rest (2026-12-04): Leiden splits the moved communities into connected parts (every quality)
     "x-neighbors-leiden": "fix-native-rest-connected-2",
     "x-neighbors-leiden-fit-predict": "fix-native-rest-connected-2",
@@ -2146,6 +2148,7 @@ def lane_floors():
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
     "bayes-diagnostics": ("2026-12-04 (lane oracle-G1b): ess(method='sd') is the split ESS of (x - mean x)^2 and mcse(method='sd') ArviZ 1.x's sqrt(var(c^2) / ess / E2 / 4) (was ArviZ 0.12's min(ess(x), ess(x^2)) and the normal-theory factor), so the sd ESS, the sd MCSE and the summary's mcse_sd move; a constant series has ESS its size (was NaN); every R-hat of a one-chain array is NaN (was the split R-hat); fixture unchanged"),
+    "chem-descriptors": ("2026-12-04 (lane oracle-G4c): MolWt and HeavyAtomMolWt weigh an isotope-labelled atom by its isotope's atomic mass and an H atom RDKit's RemoveHs keeps as a heavy-side atom, as RDKit's Atom.GetMass does ([13CH3] of the fixture moves); every other molecule unchanged"),
     "x-neighbors-leiden": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
     "x-neighbors-leiden-fit-predict": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
     "x-neighbors-snn": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),

@@ -7,7 +7,10 @@ molecule, one item per molecule, the same statements on the device and the host.
                          then HeavyAtomMolWt + count_H * weight_H, one rounded multiply-add (`identical_mul_add`);
                          the counts are exact, so no atom order enters.
    1 HeavyAtomMolWt      sum_e count_e * weight_e over the heavy element slots ascending (B, C, N, O, F, Si, P, S,
-                         Cl, Se, Br, I), from 0, one rounded multiply-add per slot.
+                         Cl, Se, Br, I), from 0, one rounded multiply-add per slot; then, when the molecule has
+                         any, plus the atoms RDKit weighs by their own mass (`isotope_mass` of an isotope-labelled
+                         atom, an H atom RemoveHs keeps: `h_atom_kept`), summed in atom order. An H atom RemoveHs
+                         drops counts as a hydrogen of MolWt only.
    2 HeavyAtomCount      atoms other than H.
    3 NumHeteroatoms      heavy atoms other than C.
    4 RingCount           bonds - atoms + connected components (the cyclomatic number = the SSSR size).
@@ -74,6 +77,143 @@ def desc_name(k: Int) -> String:
     if k == D_TPSA:
         return "TPSA"
     return "NumValenceElectrons"
+
+
+@always_inline
+def isotope_mass(z: Int, a: Int) -> Float32:
+    """The atomic mass (u) of isotope `a` of element `z`: RDKit's `Atom.GetMass()` of an isotope-labelled atom,
+    which MolWt and HeavyAtomMolWt sum in place of the element's average weight (lane oracle-G4c, 2026-12-04:
+    the descriptors summed the average weight for [13CH4] and [2H] atoms). Values: AME2020 atomic masses of the
+    stable isotopes of the supported elements and the common radiolabels. An isotope outside this list counts its
+    mass number (within 0.1 u of the atomic mass for every nuclide of these elements)."""
+    if z == 1:
+        if a == 1:
+            return 1.00782503223
+        if a == 2:
+            return 2.01410177812
+        if a == 3:
+            return 3.0160492779
+    elif z == 5:
+        if a == 10:
+            return 10.01293695
+        if a == 11:
+            return 11.00930536
+    elif z == 6:
+        if a == 11:
+            return 11.0114336
+        if a == 12:
+            return 12.0
+        if a == 13:
+            return 13.00335483507
+        if a == 14:
+            return 14.0032419884
+    elif z == 7:
+        if a == 13:
+            return 13.00573861
+        if a == 14:
+            return 14.00307400443
+        if a == 15:
+            return 15.00010889888
+    elif z == 8:
+        if a == 15:
+            return 15.0030656
+        if a == 16:
+            return 15.99491461957
+        if a == 17:
+            return 16.9991317565
+        if a == 18:
+            return 17.99915961286
+    elif z == 9:
+        if a == 18:
+            return 18.000938
+        if a == 19:
+            return 18.99840316273
+    elif z == 14:
+        if a == 28:
+            return 27.97692653465
+        if a == 29:
+            return 28.9764946649
+        if a == 30:
+            return 29.973770136
+    elif z == 15:
+        if a == 31:
+            return 30.97376199842
+        if a == 32:
+            return 31.97390764
+        if a == 33:
+            return 32.9717257
+    elif z == 16:
+        if a == 32:
+            return 31.9720711744
+        if a == 33:
+            return 32.9714589098
+        if a == 34:
+            return 33.967867004
+        if a == 35:
+            return 34.96903231
+        if a == 36:
+            return 35.96708071
+    elif z == 17:
+        if a == 35:
+            return 34.968852682
+        if a == 36:
+            return 35.968306809
+        if a == 37:
+            return 36.965902602
+    elif z == 34:
+        if a == 74:
+            return 73.922475934
+        if a == 75:
+            return 74.92252287
+        if a == 76:
+            return 75.919213704
+        if a == 77:
+            return 76.919914154
+        if a == 78:
+            return 77.91730928
+        if a == 80:
+            return 79.9165218
+        if a == 82:
+            return 81.9166995
+    elif z == 35:
+        if a == 76:
+            return 75.924542
+        if a == 77:
+            return 76.921379
+        if a == 79:
+            return 78.9183376
+        if a == 81:
+            return 80.9162897
+        if a == 82:
+            return 81.9168018
+    elif z == 53:
+        if a == 123:
+            return 122.905589
+        if a == 124:
+            return 123.9062099
+        if a == 125:
+            return 124.9046294
+        if a == 127:
+            return 126.9044719
+        if a == 129:
+            return 128.9049837
+        if a == 131:
+            return 130.9061263
+    return Float32(a)
+
+
+@always_inline
+def h_atom_kept(g: IP, w: IP, l: GL, a: Int) -> Bool:
+    """Whether H atom a stays an atom under RDKit's default RemoveHs (the sanitised molecule the descriptors stand
+    for): an isotope-labelled H, an H with no neighbour, with two or more, or bonded only to H atoms ([H][H]).
+    Every other H atom becomes a hydrogen count of its heavy neighbour (lane oracle-G4c, 2026-12-04)."""
+    if Int(g[l.iso() + a]) != 0:
+        return True
+    var lo = Int(w[l.nlo() + a])
+    var hi = Int(w[l.nhi() + a])
+    if hi - lo != 1:
+        return True
+    return Int(g[l.z() + Int(w[l.natom() + lo])]) == 1
 
 
 struct AtomBonds(TrivialRegisterPassable):
@@ -305,10 +445,23 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     var no = 0
     var valence_e = 0
     var tpsa = Float32(0)
+    # Atoms RDKit weighs by their own mass, outside the per-element counts: an isotope-labelled atom (its isotope's
+    # mass), and an H atom RemoveHs keeps (it stays an atom, so HeavyAtomMolWt carries it too). Summed in atom
+    # index order, each add rounded once; zero atoms of either kind leave both weights' bits unchanged.
+    var own_wt = Float32(0)
+    var owns = False
     for a in range(a0, a1):
         var z = Int(g[l.z() + a])
         var hs = Int(g[l.hs() + a])
-        counts[elem_slot(z)] += 1
+        var iso = Int(g[l.iso() + a])
+        if iso != 0:
+            own_wt = ftz(own_wt + isotope_mass(z, iso))
+            owns = True
+        elif z == 1 and h_atom_kept(g, w, l, a):
+            own_wt = ftz(own_wt + elem_weight(0))
+            owns = True
+        else:
+            counts[elem_slot(z)] += 1
         counts[0] += hs  # the hydrogens held (H atoms of the graph are counted as atoms above)
         valence_e += elem_outer(z) - Int(g[l.chg() + a]) + hs
         if z == 1:
@@ -341,6 +494,8 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     var heavy_wt = Float32(0)
     for s in range(1, ELEM_SLOTS):
         heavy_wt = ftz(identical_mul_add(Float32(counts[s]), elem_weight(s), heavy_wt))
+    if owns:
+        heavy_wt = ftz(heavy_wt + own_wt)
     var wt = ftz(identical_mul_add(Float32(counts[0]), elem_weight(0), heavy_wt))
     var o = m * DESC_COUNT
     res[o + D_MOLWT] = wt
