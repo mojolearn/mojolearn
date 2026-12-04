@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Exact native metric target/score/weight buffers, captured once per input.
+from bindings.metrics_reg_run import reg_check_weights
 from std.python import Python, PythonObject
 from bindings.admitted_input_unpack import AdmittedTypedPin, admitted_typed_once, admitted_typed_c, admitted_shape_tuple
 from bindings.family_common_unpack import family_repr, FAMILY_F32P
@@ -18,11 +19,7 @@ def metric_sample_weights(source: PythonObject, n: Int, caller: String,
     if count != n:
         raise Error("mojolearn " + caller + ": sample_weight has " + String(count) + " entries for " + String(n) + " samples")
     var output = admitted_typed_c(input, input_pin^, "<f4", "sample_weight", context, True)
-    var words = FAMILY_F32P(unsafe_from_address=output.addr)
-    if not host_all_finite_f32(words, n) or (n > 0 and family_min_f32(words, n) < 0):
-        raise Error("mojolearn " + caller + ": sample_weight must have finite nonnegative entries")
-    if n == 0 or not family_max_f32(words, n) > 0:
-        raise Error("mojolearn " + caller + ": sample_weight must have positive total weight")
+    reg_check_weights(output.addr, n, caller)
     var result = output.keep
     _ = output^
     return result

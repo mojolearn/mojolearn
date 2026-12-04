@@ -2,6 +2,7 @@
 # Exact native metric target/score/weight buffers, captured once per input.
 # The PACK half of the former `providers/python/metrics_matrix_input_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/metrics_matrix_input_pyapi_unpack.mojo`.
+from bindings.metrics_reg_run import reg_check_target
 from std.python import Python, PythonObject
 from bindings.admitted_input_unpack import AdmittedTypedPin, admitted_typed_once, admitted_typed_c, admitted_shape_tuple
 from bindings.tensor_view import base_format, TensorView
@@ -30,8 +31,7 @@ def metric_reg_target(source: PythonObject, name: String, caller: String,
     if (rank != 1 and rank != 2) or rows == 0 or cols == 0:
         raise Error("mojolearn " + caller + ": " + name + " must be a nonempty (n,) or (n, n_outputs) array")
     var output = admitted_typed_c(input, input_pin^, "<f4", name, context, True)
-    if not host_all_finite_f32(FAMILY_F32P(unsafe_from_address=output.addr), rows * cols):
-        raise Error("mojolearn " + caller + ": " + name + " contains NaN or infinity")
+    reg_check_target(output.addr, rows * cols, caller, name)
     var result = Python.tuple(output.keep, rows, cols)
     _ = output^
     return result

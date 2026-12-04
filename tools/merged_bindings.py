@@ -198,8 +198,55 @@ def PyInit_{name}() abi("C") -> PythonObject:
 '''
 
 
+# THE WAY IN WITHOUT PYTHON (lane typed-core-L8, 2026-12-04; core/native_resolve.mojo,
+# docs/plans/PYTHON_OUT_OF_CORE.md). A binding listed here also exports a plain C resolver,
+# `mojolearn_resolve<binding>`, beside its PyInit: the family entry's NativeDescriptorCall for a
+# family / tier / vendor, found with no CPython module init. Each row: the image's vendor word
+# (0 CPU, 1 Metal, 2 CUDA, 3 HIP) and its families' resolver rows, (module, function), each a
+# Python-free `def f(abi, family, mode, vendor, operations, image_vendor) -> Int` in a module the
+# binding already imports (so every cache's source closure of the binding holds it). The rows are
+# keyed with this script. One CPU image is wired today.
+NATIVE_RESOLVERS = {
+    "_mojolearn_runtime_metrics_host": (0, (("core.metrics_reg_entry", "metrics_reg_resolve"),)),
+}
+
+RESOLVER = '''
+
+@export
+def mojolearn_resolve{name}(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int) abi("C") -> Int:
+    var word = 0
+{rows}    return word
+'''
+
+RESOLVER_ROW = '''    word = {function}(abi, family, mode, vendor, operations, {vendor})
+    if word != 0:
+        return word
+'''
+
+
+def resolver_imports(name):
+    """The import lines of NAME's resolver rows (empty when it has none)."""
+    row = NATIVE_RESOLVERS.get(name)
+    if row is None:
+        return ""
+    return "".join(f"from {module} import {function}\n" for module, function in row[1])
+
+
+def resolver_text(name):
+    """NAME's exported C resolver (empty when it has none)."""
+    row = NATIVE_RESOLVERS.get(name)
+    if row is None:
+        return ""
+    rows = "".join(RESOLVER_ROW.format(function=function, vendor=row[0]) for _, function in row[1])
+    return RESOLVER.format(name=name, rows=rows)
+
+
 def entry_text(name):
-    return ENTRY.format(name=name)
+    text = ENTRY.format(name=name)
+    if name not in NATIVE_RESOLVERS:
+        return text
+    head, sep, tail = text.partition("\n\n\n@export")
+    return head + "\n" + resolver_imports(name).rstrip("\n") + sep + tail + resolver_text(name)
 
 
 def cmd_entry(args):
@@ -267,7 +314,8 @@ def root_text(stem, names, repo=None):
         raise SystemExit("merged_bindings: duplicate member or member named like the merged file")
     s = [ROOT_HEAD.format(stem=stem)]
     s += [f"from {n} import build_{n}\n" for n in names]
-    s += [ROOT_MEMBER.format(name=n) for n in names]
+    s += [resolver_imports(n) for n in names]
+    s += [ROOT_MEMBER.format(name=n) + resolver_text(n) for n in names]
     s.append(ROOT_TAIL.format(stem=stem, names=",".join(names)))
     return "".join(s)
 

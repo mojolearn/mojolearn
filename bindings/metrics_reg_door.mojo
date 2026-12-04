@@ -4,24 +4,27 @@
 # mean_absolute_percentage_error, mean_pinball_loss, median_absolute_error,
 # max_error, explained_variance_score, mean_tweedie_deviance,
 # mean_poisson_deviance, mean_gamma_deviance, d2_tweedie_score,
-# d2_pinball_score and d2_absolute_error_score.
+# d2_pinball_score, d2_absolute_error_score, the options forms of
+# mean_squared_error, mean_absolute_error, root_mean_squared_error and
+# r2_score, and regression_report.
 #
-# This owner is the Python `_Reg` and `_Prog` it replaces: the same input
-# refusals (wording and order), then the same x_metrics PROGRAM, built here
-# with the same arena layout, the same stage records in the same order and
-# the same parameter words, and run by the shared program runner
-# (bindings/arena_prog_native.mojo `_metrics_run`, the one native call the
-# Python `_run` made). The result words are read back from the arena as the
-# Python `words(out, 2, "d")` read them. Same program, same kernels: the
-# bits do not move.
-#
-# Lane metric-programs-2 (2026-11-12): renamed from metrics_reg_native.mojo.
-# This is the door: UNPACK (the refusals, the admitted y / p / w arrays and
-# the custom weights read once), the typed program (`_Reg` in
-# bindings/metrics_reg_run.mojo, stage records through the typed op and term
-# tables), the run with y / p / w as the only pins, and PACK.
+# THE ADAPTER (lane typed-core-L8, wave 3: the template of the function form,
+# docs/plans/PYTHON_OUT_OF_CORE.md). This door is UNPACK -> `entry_ref_call`
+# -> PACK over the family's Python-free entry core/metrics_reg_entry.mojo
+# `metrics_reg_entry_v1`:
+#   UNPACK: the Python admissions in the public order (each target's dtype and
+#   shape, the weights', the multioutput string or custom weights', the alpha
+#   and power types), each value refusal through the RUN's one body
+#   (bindings/metrics_reg_run.mojo `reg_check_*`, `reg_metric_shape_check`)
+#   at the same point, the image's route and the inputs' addresses or
+#   resident slots read once (bindings/metrics_program_door.mojo
+#   `metric_entry_open`);
+#   the entry: the program (the same `_Reg` builders, stages and arena
+#   layout) and its run on the image's program entry, the domain refusals,
+#   the not-defined answer;
+#   PACK: the float, the per-output Array, the report dict, the warning.
+# Same programs, same kernels, same words: the bits do not move.
 from bindings.metrics_keys_unpack import metrics_keys
-from std.memory import unsafe_memcpy, bitcast
 from bindings.admitted_family_door import admit_family, admit_family_f64
 from std.python import Python, PythonObject
 from providers.python.metrics_vector_input_pyapi_unpack import metric_vector_exact
@@ -38,24 +41,22 @@ from bindings.metrics_native_support_door import (
 from bindings.metrics_device_door import metric_device_admit, metric_device_identical
 from providers.python.function_device_boundary_door import function_device_scope
 from bindings.classical_validate_unpack import classical_view
-from bindings.arena_prog_run import MetricArenaOwner, metric_source_word
-from bindings.metrics_program_door import MetricDoorProg, metric_door_run, metric_plan_run, metric_plan_run_from
-
-
-@always_inline
-def _reg_src() -> UInt64:
-    """The sources word of `_reg_new`'s pins (y_true, y_pred, weights) over
-    the door call's arguments 0, 1 and 2 (lane vdf-xm-wire2): inside
-    `resident()` a converted copy (a float64 y_true narrowed to float32) is
-    a per-call temporary, never kept resident; the caller's float32 buffer is
-    kept as before."""
-    return metric_source_word(0, 0) | metric_source_word(1, 1) | metric_source_word(2, 2)
+from bindings.arena_prog_run import metric_source_word
+from bindings.arena_prog_native_door import metric_entry_run
+from bindings.metrics_program_door import metric_entry_open
 from bindings.metrics_program_pack import metric_f64_array
 from bindings.metrics_reg_run import (
-    _Reg, _NONE, _RE_DIV, reg_raw_values, tweedie_check, reg_mean_error_stages, reg_median_stages, reg_max_error_stages,
-    reg_explained_variance_stages, reg_tweedie_stages, reg_d2_pinball_stages, reg_r2_stages,
+    reg_check_alpha, reg_check_target, reg_check_weights, reg_check_custom, reg_metric_shape_check, reg_metric_d2,
+    REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE, REG_EXPLAINED_VARIANCE,
+    REG_MAX_ERROR, REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE, REG_PINBALL, REG_TWEEDIE, REG_D2_TWEEDIE,
+    REG_D2_PINBALL, REG_REPORT, REG_MO_UNIFORM, REG_MO_RAW, REG_MO_VARIANCE, REG_MO_CUSTOM,
 )
-from core.metrics_program_plan import metric_term
+from core.metrics_reg_entry import (
+    metrics_reg_entry_v1, METRICS_REG_OP_ADMITTED, METRICS_REG_ADDRESSES, METRICS_REG_INTS, METRICS_REG_FLOATS,
+    METRICS_REG_FLAG_FORCE_FINITE, METRICS_REG_FLAG_PARAM, METRICS_REG_FLAG_RANGES, METRICS_REG_FLAG_OUTPUT_RANGES,
+    METRICS_REG_FLAG_STORE,
+)
+from core.entry_table import EntryRef
 from bindings.family_common_unpack import (
     FAMILY_F32P,
     FAMILY_F64P,
@@ -63,15 +64,12 @@ from bindings.family_common_unpack import (
     family_str,
     family_isinstance,
     family_shape_repr,
-    family_min,
 )
 from bindings.family_common_pack import (
     family_call,
     family_call_kw,
     family_array,
 )
-from core.family_cast_impl import family_max_f32
-from core.host_finite_scan import host_all_finite_f32
 from bindings.operation_names_metric import (
     METRIC_OPN_FAMILY_METRIC_D2_ABSOLUTE,
     METRIC_OPN_FAMILY_METRIC_D2_PINBALL,
@@ -92,17 +90,44 @@ from bindings.operation_names_metric import (
 )
 from bindings.py_scalars import builtin_types
 
+
+@always_inline
+def _reg_src() -> UInt64:
+    """The sources word of `_reg_new`'s pins (y_true, y_pred, weights) over
+    the door call's arguments 0, 1 and 2 (lane vdf-xm-wire2): inside
+    `resident()` a converted copy (a float64 y_true narrowed to float32) is
+    a per-call temporary, never kept resident; the caller's float32 buffer is
+    kept as before."""
+    return metric_source_word(0, 0) | metric_source_word(1, 1) | metric_source_word(2, 2)
+
+
 # TOMBSTONE: `_Prog` (the third copy of the metric program builder, with a per-program Python opcode
 # snapshot), the Python-holding `_Reg`, `_reg_run` and the `_arena_*` readers deleted 2026-11-12 by lane
 # metric-programs-2: one door program (bindings/metrics_program_door.mojo `MetricDoorProg`), a typed `_Reg`
 # (bindings/metrics_reg_run.mojo) and the typed reads on `MetricArenaOwner`; code recoverable at 4f5a5ae6d8.
+# TOMBSTONE: the door's own program assembly and run (`_mean_error`, `_median_absolute_error`, `_max_error`,
+# `_explained_variance`, `_tweedie`, `_d2_pinball`, `_r2_options`, `_regression_report`'s stages, `_reg_result`)
+# deleted 2026-12-04 by lane typed-core-L8: the entry core/metrics_reg_entry.mojo runs the same builders
+# (`reg_metric_request_run`, `reg_report_run`); code recoverable at the lane's merge base.
 
 
-def _reg_result(r: _Reg, out_buf: Int, arena: MetricArenaOwner, context: PythonObject) raises -> PythonObject:
-    """PACK `_Reg.result`'s answer: a float, or the per-output float64 Array for raw_values."""
-    if r.mo == "raw_values":
-        return metric_f64_array(reg_raw_values(r, out_buf, arena), context)
-    return PythonObject(arena.f64(out_buf))
+struct _RegIn(Movable):
+    """UNPACK of `_Reg(y_true, y_pred, sample_weight, multioutput, caller)`:
+    the admitted y, p (and w) in the program's input order, the shape, the
+    multioutput word and the admitted custom weights (their binary64 words,
+    read once by the entry)."""
+    var pins: List[PythonObject]
+    var n: Int
+    var d: Int
+    var mo: Int
+    var custom: PythonObject
+
+    def __init__(out self, var pins: List[PythonObject], n: Int, d: Int, mo: Int, custom: PythonObject):
+        self.pins = pins^
+        self.n = n
+        self.d = d
+        self.mo = mo
+        self.custom = custom
 
 
 # ---------------------------------------------------------------- validation
@@ -144,8 +169,7 @@ def _reg_target(source: PythonObject, name: String, caller: String, context: Pyt
     # p3-labels-metrics: a list already cast above is the fresh C-order
     # float32 array this cast would return; it is not cast twice.
     var flat = view if cast else admit_family(view, -1, name, context, admitted=True, empty=True).array
-    if not host_all_finite_f32(FAMILY_F32P(unsafe_from_address=Int(py=classical_address(flat))), rows * cols):
-        raise Error("mojolearn " + caller + ": " + name + " contains NaN or infinity")
+    reg_check_target(Int(py=classical_address(flat)), rows * cols, caller, name)
     _ = flat  # keep the Python object alive through the native calls above
     _ = view^
     return Python.tuple(flat, PythonObject(rows), PythonObject(cols))
@@ -175,22 +199,17 @@ def _reg_weights(source: PythonObject, n: Int, caller: String, context: PythonOb
     if count != n:
         raise Error("mojolearn " + caller + ": sample_weight has " + String(count) + " entries for " + String(n) + " samples")
     var w = admit_family(view, -1, "sample_weight", context, admitted=True, empty=True).array
-    var words = FAMILY_F32P(unsafe_from_address=Int(py=classical_address(w)))
-    _ = w  # keep the Python object alive through the native call above
-    if not host_all_finite_f32(words, n) or family_min(w) < 0:
-        raise Error("mojolearn " + caller + ": sample_weight must have finite nonnegative entries")
-    if not family_max_f32(words, n) > 0:
-        raise Error("mojolearn " + caller + ": sample_weight must have positive total weight")
+    reg_check_weights(Int(py=classical_address(w)), n, caller)
     _ = w  # keep the Python object alive through the native calls above
     _ = view^
     return w
 
 
 def _reg_new(args: PythonObject, multioutput: PythonObject, caller: String, variance_ok: Bool,
-             mut pins: List[PythonObject], context: PythonObject) raises -> _Reg:
+             context: PythonObject) raises -> _RegIn:
     """UNPACK `_Reg(y_true, y_pred, sample_weight, multioutput, caller)` from
-    args = (y_true, y_pred, sample_weight, ...): the typed `_Reg`, with the
-    admitted y, p (and w) appended to `pins` in the program's input order."""
+    args = (y_true, y_pred, sample_weight, ...): the admitted y, p (and w)
+    in the program's input order, the shape and the multioutput word."""
     var b = builtin_types()
     var y = _reg_target(args[0], "y_true", caller, context)
     var p = _reg_target(args[1], "y_pred", caller, context)
@@ -201,8 +220,8 @@ def _reg_new(args: PythonObject, multioutput: PythonObject, caller: String, vari
                     + String(n) + ", " + String(d) + ") and (" + String(Int(py=p[1])) + ", "
                     + String(Int(py=p[2])) + ")")
     var w = _reg_weights(args[2], n, caller, context)
-    var mo = String("uniform_average")
-    var custom = List[Float64]()
+    var mo = REG_MO_UNIFORM
+    var custom = PythonObject(None)
     if family_isinstance(multioutput, b[].t_str):
         var allowed = Python.tuple(PythonObject("raw_values"), PythonObject("uniform_average"))
         if variance_ok:
@@ -210,28 +229,24 @@ def _reg_new(args: PythonObject, multioutput: PythonObject, caller: String, vari
         if not py_contains(allowed, multioutput):
             raise Error("Allowed 'multioutput' string values are " + family_repr(allowed)
                         + ". You provided multioutput=" + family_repr(multioutput))
-        mo = String(multioutput)
+        var spelled = String(multioutput)
+        if spelled == "raw_values":
+            mo = REG_MO_RAW
+        elif spelled == "variance_weighted":
+            mo = REG_MO_VARIANCE
     elif multioutput is not None:
-        # `[float(v) for v in flatten_mo(multioutput)]`, as binary64.
+        # `[float(v) for v in flatten_mo(multioutput)]`, as binary64: the
+        # entry reads the d words once (the program's own words).
         var view = classical_view(multioutput, context, "multioutput")
-        var values = admit_family_f64(view, "multioutput", context)
-        var count = Int(py=values.size)
-        if d == 1:
-            raise Error("Custom weights are useful only in multi-output cases.")
-        if count != d:
-            raise Error("There must be equally many custom weights (" + String(count) + ") as outputs (" + String(d) + ").")
-        mo = "custom"
-        # the custom weights read once (one buffer read): the program's own words
-        var src = FAMILY_F64P(unsafe_from_address=Int(py=classical_address(values)))
-        custom = List[Float64](capacity=d)
-        for i in range(d):  # driver-loop: over the metric's outputs
-            custom.append(src[i])
-        _ = values  # keep the Python object alive through the native reads above
+        custom = admit_family_f64(view, "multioutput", context)
+        reg_check_custom(Int(py=custom.size), d)
+        mo = REG_MO_CUSTOM
+    var pins = List[PythonObject](capacity=3)
     pins.append(y[0])
     pins.append(p[0])
     if w is not None:
         pins.append(w)
-    return _Reg(n, d, w is not None, mo, custom^)
+    return _RegIn(pins^, n, d, mo, custom)
 
 
 def _metric_real(value: PythonObject, context: PythonObject) raises -> Bool:
@@ -240,71 +255,15 @@ def _metric_real(value: PythonObject, context: PythonObject) raises -> Bool:
 
 def _check_alpha(alpha: PythonObject, context: PythonObject) raises -> Float64:
     """`_expansion_metrics._check_alpha`: a real number in [0, 1]."""
-    var b = builtin_types()
     if not _metric_real(alpha, context):
         raise Error("alpha must be a real number in [0, 1]")
     var value = metric_float(alpha, context)
-    if not (value >= 0 and value <= 1):
-        raise Error("alpha must be a real number in [0, 1]")
+    reg_check_alpha(value)
     return value
 
 
 def _undefined(message: String, context: PythonObject) raises:
     metric_undefined(message, context)
-
-
-def _mean_error(args: PythonObject, kind: String, caller: String, root: Bool, scalar: Float64,
-                log_domain: String, context: PythonObject) raises -> PythonObject:
-    """`_mean_error`: the per-output (root) mean of the term, averaged, in
-    one program; args = (y_true, y_pred, sample_weight, multioutput, mode)."""
-    var pins = List[PythonObject]()
-    var r = _reg_new(args, args[3], caller, False, pins, context)
-    var built = reg_mean_error_stages(r, metric_term(kind), root, scalar, log_domain.byte_length() > 0)
-    var out = built[0]
-    var flag = built[1]
-    var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[4], context)
-    if flag != _NONE and arena.i32(flag) != 0:
-        raise Error(log_domain + " cannot be used when targets contain values less than or equal to -1.")
-    return _reg_result(r, out, arena, context)
-
-
-def _median_absolute_error(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """args = (y_true, y_pred, sample_weight, multioutput, mode)."""
-    var pins = List[PythonObject]()
-    var r = _reg_new(args, args[3], "median_absolute_error", False, pins, context)
-    var out = reg_median_stages(r, metric_term("abs"))
-    var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[4], context)
-    return _reg_result(r, out, arena, context)
-
-
-def _max_error(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """args = (y_true, y_pred, mode): the largest |y - p| (single output)."""
-    var pins = List[PythonObject]()
-    var r = _reg_new(Python.tuple(args[0], args[1], PythonObject(None)), PythonObject("uniform_average"),
-                     "max_error", False, pins, context)
-    if r.d != 1:
-        raise Error("Multioutput not supported in max_error")
-    var prog = MetricDoorProg()
-    var out = reg_max_error_stages(prog.plan, r.n, metric_term("abs"))
-    prog.pin_arg(pins[0], args, 0)
-    prog.pin_arg(pins[1], args, 1)
-    var arena = metric_door_run(prog, args[2], context)
-    # Read through the helper: `arena` is the only owner of the store, and
-    # Mojo releases a local at its last named use, so a pointer taken from
-    # `arena.base()` here would read freed words (different max_error bits
-    # run to run on CUDA).
-    return PythonObject(arena.f32(out))
-
-
-def _explained_variance(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)."""
-    var b = builtin_types()
-    var pins = List[PythonObject]()
-    var r = _reg_new(args, args[3], "explained_variance_score", True, pins, context)
-    var out = reg_explained_variance_stages(r, metric_term("sq"), metric_term("diff"),
-                                            Bool(py=py_call(b[].t_bool, args[4])))
-    var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[5], context)
-    return _reg_result(r, out, arena, context)
 
 
 def _tweedie_power(power: PythonObject, context: PythonObject) raises -> Float64:
@@ -313,91 +272,134 @@ def _tweedie_power(power: PythonObject, context: PythonObject) raises -> Float64
     return Float64(py=family_call(builtin_types()[].t_float, power))
 
 
-def _tweedie(args: PythonObject, power_obj: PythonObject, caller: String, d2: Bool,
-             context: PythonObject) raises -> PythonObject:
-    """mean_tweedie_deviance (d2 False) or d2_tweedie_score (d2 True);
-    args = (y_true, y_pred, sample_weight, mode)."""
-    var power = _tweedie_power(power_obj, context)
-    var pins = List[PythonObject]()
-    var r = _reg_new(Python.tuple(args[0], args[1], args[2]), PythonObject("uniform_average"), caller, False, pins, context)
-    if r.d != 1:
-        raise Error("Multioutput not supported in " + caller)
-    if d2 and r.n < 2:
-        _undefined("D^2 score is not well-defined with less than two samples.", context)
-        return py_call(builtin_types()[].t_float, PythonObject("nan"))
-    var tw = reg_tweedie_stages(r, metric_term("tweedie"), power, d2, caller)
-    var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[3], context)
-    if tw.fy != _NONE:
-        tweedie_check(tw.fy, tw.fp, power, family_str(power_obj), arena)
-    return PythonObject(arena.f64(tw.out))
+def _nan() raises -> PythonObject:
+    return py_call(builtin_types()[].t_float, PythonObject("nan"))
 
 
-def _d2_pinball(args: PythonObject, alpha_obj: PythonObject, context: PythonObject) raises -> PythonObject:
-    """d2_pinball_score; args = (y_true, y_pred, sample_weight, multioutput, mode)."""
-    var alpha = _check_alpha(alpha_obj, context)
-    var pins = List[PythonObject]()
-    var r = _reg_new(args, args[3], "d2_pinball_score", False, pins, context)
-    if r.n < 2:
-        _undefined("D^2 score is not well-defined with less than two samples.", context)
-        return py_call(builtin_types()[].t_float, PythonObject("nan"))
-    var out = reg_d2_pinball_stages(r, metric_term("pinball"), alpha)
-    var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[4], context)
-    return _reg_result(r, out, arena, context)
+# ---------------------------------------------------------------- the entry call
 
 
-def _r2_options(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`r2_score_options`: SS_res over SS_tot per output, one program;
-    args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)."""
-    var b = builtin_types()
-    var pins = List[PythonObject]()
-    var r = _reg_new(args, args[3], "r2_score", True, pins, context)
-    if r.n < 2:
-        _undefined("R^2 score is not well-defined with less than two samples.", context)
-        return py_call(b[].t_float, PythonObject("nan"))
-    var out = reg_r2_stages(r, metric_term("sq"), Bool(py=py_call(b[].t_bool, args[4])))
-    var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[5], context)
-    return _reg_result(r, out, arena, context)
+def _reg_call(metric: Int, req: _RegIn, flags: Int, param: Float64, shown: String, args: PythonObject,
+              mode: PythonObject, context: PythonObject, values: Int, capacity: Int) raises -> Int:
+    """UNPACK of the route and the inputs (`metric_entry_open`), one entry
+    call with the GIL released (`metric_entry_run`), the slots released;
+    the warning word. `values`: the caller's binary64 words, `capacity` of
+    them."""
+    var pin = metric_entry_open(req.pins, UInt64(0), _reg_src(), args, mode, context)
+    var program = pin.route.route.program
+    var words = flags
+    if pin.route.route.ranges:
+        words |= METRICS_REG_FLAG_RANGES
+    if pin.route.route.output_ranges:
+        words |= METRICS_REG_FLAG_OUTPUT_RANGES
+    if pin.route.route.store:
+        words |= METRICS_REG_FLAG_STORE
+    var has_w = len(req.pins) == 3
+    var any_slot = len(pin.inputs.slots) > 0
+    var custom = 0
+    if req.mo == REG_MO_CUSTOM:
+        custom = Int(py=classical_address(req.custom))
+    var shown_bytes = shown.as_bytes()
+    var shown_at = Int(shown_bytes.unsafe_ptr()) if len(shown_bytes) > 0 else 0
+    var a: Array[Int, METRICS_REG_ADDRESSES] = [
+        pin.inputs.addresses[0], pin.inputs.addresses[1], pin.inputs.addresses[2] if has_w else 0, custom, values,
+        Int(MutPointer(to=program)), shown_at,
+    ]
+    var q: Array[Int, METRICS_REG_INTS] = [
+        req.n, req.d, req.mo, words, len(shown_bytes), capacity,
+        pin.inputs.slots[0] if any_slot else -1, pin.inputs.slots[1] if any_slot else -1,
+        pin.inputs.slots[2] if any_slot and has_w else -1,
+    ]
+    var f: Array[Float64, METRICS_REG_FLOATS] = [param]
+    var warn = metric_entry_run(pin.inputs, EntryRef(metrics_reg_entry_v1, 0), metric + METRICS_REG_OP_ADMITTED,
+                                Int(a.unsafe_ptr()), METRICS_REG_ADDRESSES, Int(q.unsafe_ptr()), METRICS_REG_INTS,
+                                Int(f.unsafe_ptr()), METRICS_REG_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = program
+    _ = shown_bytes
+    _ = shown
+    _ = pin^
+    return warn
+
+
+def _reg_value(metric: Int, var req: _RegIn, flags: Int, param: Float64, shown: String, args: PythonObject,
+               mode: PythonObject, context: PythonObject) raises -> PythonObject:
+    """One metric: the entry's value, PACKed as the door answered it: a float,
+    or the per-output float64 Array for raw_values."""
+    if req.mo == REG_MO_RAW:
+        var values = List[Float64](length=req.d, fill=0.0)
+        _ = _reg_call(metric, req, flags, param, shown, args, mode, context, Int(values.unsafe_ptr()), req.d)
+        return metric_f64_array(values, context)
+    var one: Array[Float64, 1] = [0.0]
+    _ = _reg_call(metric, req, flags, param, shown, args, mode, context, Int(one.unsafe_ptr()), 1)
+    var value = one[0]
+    _ = one
+    return PythonObject(value)
+
+
+def _reg_metric(metric: Int, args: PythonObject, multioutput: PythonObject, caller: String, variance_ok: Bool,
+                flags: Int, param: Float64, mode: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`_reg_metric` whose targets are the door call's own arguments."""
+    return _reg_metric(metric, args, multioutput, caller, variance_ok, flags, param, PythonObject(None), mode,
+                       context, args)
+
+
+def _reg_metric(metric: Int, args: PythonObject, multioutput: PythonObject, caller: String, variance_ok: Bool,
+                flags: Int, param: Float64, shown_source: PythonObject, mode: PythonObject, context: PythonObject,
+                source: PythonObject) raises -> PythonObject:
+    """`_Reg` UNPACK of `args`, the RUN's output-count refusals and
+    not-defined answer (`reg_metric_shape_check`, before any route or input
+    is read, as the door answered NaN before building a program), then the
+    entry. `source`: the door call's arguments the targets were admitted from
+    (the resident scope's source word); `shown_source`: the power the Tweedie
+    domain words print (`str(power)`), or None."""
+    var req = _reg_new(args, multioutput, caller, variance_ok, context)
+    if reg_metric_shape_check(metric, req.n, req.d, 0):
+        var what = String("D^2") if reg_metric_d2(metric) else String("R^2")
+        _undefined(what + " score is not well-defined with less than two samples.", context)
+        return _nan()
+    var shown = family_str(shown_source) if shown_source is not None else String("")
+    return _reg_value(metric, req^, flags, param, shown, source, mode, context)
 
 
 def _regression_report(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    # The existing report's stage order and shared target loads are retained.
-    # This is orchestration migration, not a new performance/default decision.
+    """args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode):
+    the mean squared error, the mean absolute error and the R^2 score of one
+    program (the entry's REG_REPORT)."""
     var b = builtin_types()
     if py_type(args[5]) is not b[].t_str or String(args[5]) != "identical":
         raise Error("regression_report requires numeric_mode='identical'")
     from bindings.host_inference_scalars_door import host_inference_scalar
     host_inference_scalar(args[4], context, True)
-    var pins = List[PythonObject]()
-    var r = _reg_new(args, args[3], "regression_report", False, pins, context)
-    r.program(0.0)
-    var y = r.y_off
-    var p = r.p_off
-    var squared = r.term(metric_term("sq"), y, p, False)
-    var absolute = r.term(metric_term("abs"), y, p, False)
-    var squared_sums = r.sums(squared)
-    var squared_means = r.fin(squared_sums, _RE_DIV)
-    var mse = r.average(squared_means, False, _NONE)
-    var absolute_sums = r.sums(absolute)
-    var absolute_means = r.fin(absolute_sums, _RE_DIV)
-    var mae = r.average(absolute_means, False, _NONE)
-    var y_sums = r.sums(y)
-    var y_mean = r.fin32(y_sums, _RE_DIV)
-    var centered = r.term(metric_term("sq"), y, y_mean, True)
-    var centered_sums = r.sums(centered)
-    var denominator = r.fin(centered_sums, 0)
-    var numerator = r.fin(squared_sums, 0)
-    var r2 = r.assemble(numerator, denominator, Bool(py=args[4]), True)
-    var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[5], context)
+    var req = _reg_new(args, args[3], "regression_report", False, context)
+    var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=args[4]) else 0
+    var k = req.d if req.mo == REG_MO_RAW else 1
+    var values = List[Float64](length=3 * k, fill=0.0)
+    var raw = req.mo == REG_MO_RAW
+    var warn = _reg_call(REG_REPORT, req, flags, 0.0, String(""), args, args[5], context, Int(values.unsafe_ptr()), 3 * k)
     var result = Python.dict()
     var nk = metrics_keys()
-    py_setitem(result, nk[].k_mean_squared_error, _reg_result(r, mse, arena, context))
-    py_setitem(result, nk[].k_mean_absolute_error, _reg_result(r, mae, arena, context))
-    if r.n < 2:
+    py_setitem(result, nk[].k_mean_squared_error, _report_item(values, 0, k, raw, context))
+    py_setitem(result, nk[].k_mean_absolute_error, _report_item(values, k, k, raw, context))
+    if warn != 0:
         _undefined("R^2 score is not well-defined with less than two samples.", context)
-        py_setitem(result, nk[].k_r2_score, py_call(b[].t_float, PythonObject("nan")))
+        py_setitem(result, nk[].k_r2_score, _nan())
     else:
-        py_setitem(result, nk[].k_r2_score, _reg_result(r, r2, arena, context))
+        py_setitem(result, nk[].k_r2_score, _report_item(values, 2 * k, k, raw, context))
     return result
+
+
+def _report_item(values: List[Float64], start: Int, k: Int, raw: Bool, context: PythonObject) raises -> PythonObject:
+    """PACK one report result: a float, or its per-output float64 Array."""
+    if not raw:
+        return PythonObject(values[start])
+    var part = List[Float64](capacity=k)
+    for i in range(k):  # driver-loop: over the metric's outputs
+        part.append(values[start + i])
+    return metric_f64_array(part, context)
 
 
 def metrics_reg_unknown_operation(operation: String) raises:
@@ -445,10 +447,12 @@ def _reg_mode(operation: Int, args: PythonObject, end: Int) raises -> PythonObje
 
 def _metrics_reg_run(operation: Int, var args: PythonObject, end: Int, context: PythonObject) raises -> PythonObject:
     """`args[:end]` are the metric's own arguments; `context` is already the
-    device's."""
+    device's. Each row: the arguments' admission in the public order, then
+    the entry's metric code."""
     classical_connect_numpy(context)
     classical_admit_value(args, context)
     args = metric_arguments_to(args, 0, end, context)
+    var b = builtin_types()
     if operation == METRIC_OPN_FAMILY_METRIC_REGRESSION_REPORT:
         return _regression_report(args, context)
     if operation == METRIC_OPN_FAMILY_METRIC_REGRESSION_ERROR:
@@ -457,43 +461,70 @@ def _metrics_reg_run(operation: Int, var args: PythonObject, end: Int, context: 
         # with weights, multioutput or 2-D targets.
         var name = String(args[0])
         var rest = Python.tuple(args[1], args[2], args[3], args[4], args[5])
+        var metric = -1
         if name == "mean_squared_error":
-            return _mean_error(rest, "sq", name, False, 0.0, "", context)
-        if name == "mean_absolute_error":
-            return _mean_error(rest, "abs", name, False, 0.0, "", context)
-        if name == "root_mean_squared_error":
-            return _mean_error(rest, "sq", name, True, 0.0, "", context)
-        raise Error("RuntimeError: unknown regression error metric " + family_repr(args[0]))
+            metric = REG_MSE
+        elif name == "mean_absolute_error":
+            metric = REG_MAE
+        elif name == "root_mean_squared_error":
+            metric = REG_RMSE
+        else:
+            raise Error("RuntimeError: unknown regression error metric " + family_repr(args[0]))
+        return _reg_metric(metric, rest, rest[3], name, False, 0, 0.0, rest[4], context)
     if operation == METRIC_OPN_FAMILY_METRIC_R2_OPTIONS:
-        return _r2_options(args, context)
+        # args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)
+        var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=py_call(b[].t_bool, args[4])) else 0
+        return _reg_metric(REG_R2, args, args[3], "r2_score", True, flags, 0.0, args[5], context)
     if operation == METRIC_OPN_FAMILY_METRIC_MSLE:
-        return _mean_error(args, "sqlog", "mean_squared_log_error", False, 0.0, "Mean Squared Logarithmic Error", context)
+        return _reg_metric(REG_MSLE, args, args[3], "mean_squared_log_error", False, 0, 0.0, args[4],
+                           context)
     if operation == METRIC_OPN_FAMILY_METRIC_RMSLE:
-        return _mean_error(args, "sqlog", "root_mean_squared_log_error", True, 0.0, "Root Mean Squared Logarithmic Error", context)
+        return _reg_metric(REG_RMSLE, args, args[3], "root_mean_squared_log_error", False, 0, 0.0,
+                           args[4], context)
     if operation == METRIC_OPN_FAMILY_METRIC_MAPE:
-        return _mean_error(args, "ape", "mean_absolute_percentage_error", False, 0.0, "", context)
+        return _reg_metric(REG_MAPE, args, args[3], "mean_absolute_percentage_error", False, 0, 0.0,
+                           args[4], context)
     if operation == METRIC_OPN_FAMILY_METRIC_PINBALL:
         # args = (y_true, y_pred, sample_weight, multioutput, mode, alpha)
         var alpha = _check_alpha(args[5], context)
-        return _mean_error(args, "pinball", "mean_pinball_loss", False, alpha, "", context)
+        return _reg_metric(REG_PINBALL, args, args[3], "mean_pinball_loss", False, METRICS_REG_FLAG_PARAM, alpha,
+                           args[4], context)
     if operation == METRIC_OPN_FAMILY_METRIC_MEDAE:
-        return _median_absolute_error(args, context)
+        return _reg_metric(REG_MEDAE, args, args[3], "median_absolute_error", False, 0, 0.0, args[4],
+                           context)
     if operation == METRIC_OPN_FAMILY_METRIC_MAX_ERROR:
-        return _max_error(args, context)
+        # args = (y_true, y_pred, mode): no weights, one output
+        return _reg_metric(REG_MAX_ERROR, Python.tuple(args[0], args[1], PythonObject(None)),
+                           PythonObject("uniform_average"), "max_error", False, 0, 0.0, PythonObject(None), args[2],
+                           context, args)
     if operation == METRIC_OPN_FAMILY_METRIC_EXPLAINED_VARIANCE:
-        return _explained_variance(args, context)
-    if operation == METRIC_OPN_FAMILY_METRIC_TWEEDIE:
+        # args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)
+        var flags = METRICS_REG_FLAG_FORCE_FINITE if Bool(py=py_call(b[].t_bool, args[4])) else 0
+        return _reg_metric(REG_EXPLAINED_VARIANCE, args, args[3], "explained_variance_score", True, flags, 0.0,
+                           args[5], context)
+    if operation == METRIC_OPN_FAMILY_METRIC_TWEEDIE or operation == METRIC_OPN_FAMILY_METRIC_D2_TWEEDIE:
         # args = (y_true, y_pred, sample_weight, mode, power)
-        return _tweedie(args, args[4], "mean_tweedie_deviance", False, context)
-    if operation == METRIC_OPN_FAMILY_METRIC_POISSON:
-        return _tweedie(args, PythonObject(1), "mean_tweedie_deviance", False, context)
-    if operation == METRIC_OPN_FAMILY_METRIC_GAMMA:
-        return _tweedie(args, PythonObject(2), "mean_tweedie_deviance", False, context)
-    if operation == METRIC_OPN_FAMILY_METRIC_D2_TWEEDIE:
-        return _tweedie(args, args[4], "d2_tweedie_score", True, context)
+        var d2 = operation == METRIC_OPN_FAMILY_METRIC_D2_TWEEDIE
+        var power = _tweedie_power(args[4], context)
+        # the power as the domain words print it (`str(power)`), read only
+        # when a domain refusal can name it (power 0 scans no sign)
+        var shown_source = args[4] if power != 0 else PythonObject(None)
+        var caller = String("d2_tweedie_score") if d2 else String("mean_tweedie_deviance")
+        return _reg_metric(REG_D2_TWEEDIE if d2 else REG_TWEEDIE, Python.tuple(args[0], args[1], args[2]),
+                           PythonObject("uniform_average"), caller, False, METRICS_REG_FLAG_PARAM, power,
+                           shown_source, args[3], context, args)
+    if operation == METRIC_OPN_FAMILY_METRIC_POISSON or operation == METRIC_OPN_FAMILY_METRIC_GAMMA:
+        # args = (y_true, y_pred, sample_weight, mode)
+        var gamma = operation == METRIC_OPN_FAMILY_METRIC_GAMMA
+        return _reg_metric(REG_GAMMA if gamma else REG_POISSON, Python.tuple(args[0], args[1], args[2]),
+                           PythonObject("uniform_average"), "mean_tweedie_deviance", False, 0, 0.0,
+                           PythonObject(None), args[3], context, args)
     if operation == METRIC_OPN_FAMILY_METRIC_D2_PINBALL:
         # args = (y_true, y_pred, sample_weight, multioutput, mode, alpha)
-        return _d2_pinball(args, args[5], context)
+        var alpha = _check_alpha(args[5], context)
+        return _reg_metric(REG_D2_PINBALL, args, args[3], "d2_pinball_score", False, METRICS_REG_FLAG_PARAM, alpha,
+                           args[4], context)
     if operation == METRIC_OPN_FAMILY_METRIC_D2_ABSOLUTE:
-        return _d2_pinball(args, PythonObject(0.5), context)
+        return _reg_metric(REG_D2_ABSOLUTE, args, args[3], "d2_pinball_score", False, 0, 0.0, args[4],
+                           context)
     raise Error("RuntimeError: unknown regression metric " + String(operation))

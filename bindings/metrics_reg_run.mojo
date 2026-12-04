@@ -13,7 +13,8 @@
 from std.memory import bitcast
 from core.metrics_program_plan import MetricProgramPlan, metric_term
 from core.host_finite_scan import host_all_finite_f32
-from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run
+from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_slots_run
+from core.family_cast_impl import family_min_f32, family_max_f32
 
 comptime _NONE = -1
 # reg_epi (op 60, x_metrics/reg_epi.mojo): kinds, MEAN modes, AVG modes.
@@ -171,20 +172,24 @@ def reg_raw_values(r: _Reg, out_buf: Int, arena: MetricArenaOwner) -> List[Float
 
 
 def tweedie_check(flags_y: Int, flags_p: Int, power: Float64, shown: String, arena: MetricArenaOwner) raises:
-    """`_tweedie_domain`'s check, after the run."""
-    var msg = "Mean Tweedie deviance error with power=" + shown + " can only be used on "
+    """`_tweedie_domain`'s check, after the run. The words are built only
+    on a refusal (lane typed-core-L8: they were built on every call)."""
     var y_neg = arena.i32(flags_y) != 0
     var y_nonpos = arena.i32(flags_y + 1) != 0
     var p_nonpos = arena.i32(flags_p + 1) != 0
     if power < 0:
         if p_nonpos:
-            raise Error(msg + "strictly positive y_pred.")
+            raise Error(_tweedie_words(shown) + "strictly positive y_pred.")
     elif power >= 1 and power < 2:
         if y_neg or p_nonpos:
-            raise Error(msg + "non-negative y and strictly positive y_pred.")
+            raise Error(_tweedie_words(shown) + "non-negative y and strictly positive y_pred.")
     elif power >= 2:
         if y_nonpos or p_nonpos:
-            raise Error(msg + "strictly positive y and y_pred.")
+            raise Error(_tweedie_words(shown) + "strictly positive y and y_pred.")
+
+
+def _tweedie_words(shown: String) -> String:
+    return "Mean Tweedie deviance error with power=" + shown + " can only be used on "
 
 
 # ---------------------------------------------------------------- the typed builders
@@ -348,6 +353,11 @@ comptime REG_D2_PINBALL = 16
 comptime REG_MO_UNIFORM = 0
 comptime REG_MO_RAW = 1
 comptime REG_MO_VARIANCE = 2
+#: Lane typed-core-L8: d binary64 custom weights (the door's `mo == "custom"`).
+comptime REG_MO_CUSTOM = 3
+#: Lane typed-core-L8: regression_report, the mean squared error, the mean
+#: absolute error and the R^2 score of one program (`reg_report_run`).
+comptime REG_REPORT = 17
 
 
 def reg_metric_d2(metric: Int) -> Bool:
@@ -424,35 +434,54 @@ def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
 def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: Int, d: Int, w: Int, mo: Int,
                            force_finite: Bool, param: Float64, param_given: Bool, param_shown: String,
                            mut per_output: List[Float64], mut warn: Int) raises -> Float64:
+    """`reg_metric_request_run` for a typed caller that admitted nothing (the
+    search scorers): every refusal runs here, no custom weights, host inputs."""
+    # the scorers admit their own weights: no weight scan here, as before
+    return reg_metric_request_run(route, metric, y, p, n, d, w, mo, List[Float64](), force_finite, param,
+                                  param_given, param_shown, False, False, List[Int](), per_output, warn)
+
+
+def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: Int, d: Int, w: Int, mo: Int,
+                           var custom: List[Float64], force_finite: Bool, param: Float64, param_given: Bool,
+                           param_shown: String, admitted: Bool, check_weights: Bool, slots: List[Int],
+                           mut per_output: List[Float64], mut warn: Int) raises -> Float64:
     """`d` (lane mf-score8 round b): the outputs, y and p n x d float32
     words (row-major, as the door's (n, d) arrays): `_Reg(n, d)`, the door's
     per-output stages and its multioutput rule; 'raw_values' over d > 1
     fills `per_output` (answering the first). max_error and the Tweedie
     family refuse d > 1 in the door's words.
-    THE ONE BODY of the 1-D regression metrics with their options (lane
-    mf-score8): `mo` the multioutput rule (REG_MO_*: the door's `_reg_new`
-    `mo` string, whose AVG stage or raw values the builders stage; on one
-    output every rule answers the output's value, but the program is the
-    door's), `force_finite` (r2_score, explained_variance_score), `param`
+    THE ONE BODY of the regression metrics with their options (lane
+    mf-score8; the public door's entry since lane typed-core-L8 wave 3,
+    core/metrics_reg_entry.mojo): `mo` the multioutput rule (REG_MO_*: the
+    door's `_reg_new` `mo` string, whose AVG stage or raw values the builders
+    stage; on one output every rule answers the output's value, but the
+    program is the door's; REG_MO_CUSTOM with `custom`, d binary64 weights),
+    `force_finite` (r2_score, explained_variance_score), `param`
     the metric's alpha (mean_pinball_loss, d2_pinball_score) or power
     (mean_tweedie_deviance, d2_tweedie_score) when `param_given`, else the
     metric's default (alpha 0.5, power 0); `param_shown` the given power as
     the door prints it (`str(power)`, the Tweedie domain words). The door's
     refusals in its order: alpha out of [0, 1] first (`_check_alpha`, read
-    before the targets), then the targets', then the Tweedie power and
-    domain words (`reg_tweedie_stages`, `tweedie_check`).
+    before the targets), then the targets', the weights', the custom
+    weights', then the Tweedie power and domain words (`reg_tweedie_stages`,
+    `tweedie_check`).
+    `admitted` (lane typed-core-L8): the caller's UNPACK already ran the
+    value refusals through the same functions (`reg_check_alpha`,
+    `reg_check_target`, `reg_check_weights`, `reg_check_custom`,
+    `reg_metric_shape_check`) at the door's points of its argument order;
+    none runs twice. `check_weights`: an unadmitted caller's weights get
+    `reg_check_weights` (the entry's outside callers; the search scorers
+    admit their own and pass False, their path unchanged). `slots` (empty,
+    or one word per buffer input of the program, y, p, then w):
+    a resident store slot (bindings/arena_prog_run.mojo `metric_slots_run`)
+    whose address is not read; only an admitted caller passes one.
     `w` (lane mf-score6): n float32 sample weights (0: none), the
     builder's third input (`_Reg(has_w)`: its weight total and weighted
     sums, the door's weighted program); max_error takes none.
-    THE TYPED RUN of one single-output, unweighted regression metric with
-    its default options over n float32 targets at `y` and n float32
-    predictions at `p` (the caller keeps both alive): the door's refusals
-    that read the values (non-finite words, the log and Tweedie domains), the
-    builder's program through `metric_inputs_run`, the value. A metric of
-    fewer than two samples that the door answers NaN with a warning answers
-    NaN and sets `warn` to 1 (lane mf-score5: the caller raises the door's
-    warning, "R^2 / D^2 score is not well-defined with less than two
-    samples."). No Python."""
+    A metric of fewer than two samples that the door answers NaN with a
+    warning answers NaN and sets `warn` to 1 (lane mf-score5: the caller
+    raises the door's warning, "R^2 / D^2 score is not well-defined with less
+    than two samples."). No Python."""
     warn = 0
     var caller = reg_metric_caller(metric)
     var alpha = 0.5
@@ -460,8 +489,8 @@ def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
     if metric == REG_PINBALL or metric == REG_D2_PINBALL:
         if param_given:
             # `_check_alpha` (the door reads alpha before the targets)
-            if not (param >= 0.0 and param <= 1.0):
-                raise Error("alpha must be a real number in [0, 1]")
+            if not admitted:
+                reg_check_alpha(param)
             alpha = param
     elif metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE:
         if param_given:
@@ -470,38 +499,33 @@ def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
         raise Error("RuntimeError: 'variance_weighted' on a regression metric that does not take it")
     if mo != REG_MO_UNIFORM and not reg_metric_takes_multioutput(metric):
         raise Error("RuntimeError: a multioutput rule on a regression metric that takes none")
-    var mo_words = String("uniform_average")
-    if mo == REG_MO_RAW:
-        mo_words = String("raw_values")
-    elif mo == REG_MO_VARIANCE:
-        mo_words = String("variance_weighted")
-    if n == 0:
-        raise Error("mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y), n * d):
-        raise Error("mojolearn " + caller + ": y_true contains NaN or infinity")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=p), n * d):
-        raise Error("mojolearn " + caller + ": y_pred contains NaN or infinity")
+    if len(slots) > 0 and not admitted:
+        raise Error("RuntimeError: a resident regression metric input needs an admitting caller")
+    var mo_words = reg_mo_words(mo)
+    if not admitted:
+        if n == 0:
+            raise Error("mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
+        reg_check_target(y, n * d, caller, "y_true")
+        reg_check_target(p, n * d, caller, "y_pred")
+        if w != 0 and check_weights:
+            reg_check_weights(w, n, caller)
+        if mo == REG_MO_CUSTOM:
+            reg_check_custom(len(custom), d)
+        if reg_metric_shape_check(metric, n, d, w):
+            # the doors' `_undefined` NaN (`_r2_options`, `_d2_pinball`, `_tweedie(d2)`)
+            warn = 1
+            return _reg_nan()
     var addresses: List[Int] = [y, p]
     var sizes: List[Int] = [n * d, n * d]
-    if d > 1 and metric == REG_MAX_ERROR:
-        raise Error("Multioutput not supported in max_error")
-    if d > 1 and (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE or metric == REG_POISSON or metric == REG_GAMMA):
-        raise Error("Multioutput not supported in " + caller)
     if metric == REG_MAX_ERROR:
-        if w != 0:
-            raise Error("TypeError: native metric received an unexpected keyword argument")
         var plan = MetricProgramPlan()
         var out = reg_max_error_stages(plan, n, metric_term("abs"))
-        var arena = metric_inputs_run(route, plan, addresses, sizes)
+        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
         return arena.f32(out)
-    if (metric == REG_R2 or reg_metric_d2(metric)) and n < 2:
-        # the doors' `_undefined` NaN (`_r2_options`, `_d2_pinball`, `_tweedie(d2)`)
-        warn = 1
-        return _reg_nan()
     if w != 0:
         addresses.append(w)
         sizes.append(n)
-    var r = _Reg(n, d, w != 0, mo_words, List[Float64]())
+    var r = _Reg(n, d, w != 0, mo_words, custom^)
     var out = _NONE
     var flag = _NONE
     var tw = RegTweedie(_NONE, _NONE, _NONE)
@@ -529,8 +553,6 @@ def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
         out = tw.out
     elif metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE:
         # lane mf-score8: `_tweedie(args, power, caller, d2)`, its power as given
-        if param_given:
-            shown = param_shown.copy()
         tw = reg_tweedie_stages(r, metric_term("tweedie"), power, metric == REG_D2_TWEEDIE, caller)
         out = tw.out
     elif metric == REG_D2_ABSOLUTE:
@@ -543,18 +565,160 @@ def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
         out = reg_mean_error_stages(r, metric_term("pinball"), False, alpha, False)[0]
     else:
         raise Error("RuntimeError: unknown regression metric " + String(metric))
-    var arena = metric_inputs_run(route, r.plan, addresses, sizes)
+    var arena = metric_slots_run(route, r.plan, addresses, sizes, slots)
     if flag != _NONE and arena.i32(flag) != 0:
         var words = String("Mean Squared Logarithmic Error") if metric == REG_MSLE else String(
             "Root Mean Squared Logarithmic Error")
         raise Error(words + " cannot be used when targets contain values less than or equal to -1.")
     if tw.fy != _NONE:
-        tweedie_check(tw.fy, tw.fp, power, shown, arena)
+        if (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE) and param_given:
+            # the power as given (no copy of the words)
+            tweedie_check(tw.fy, tw.fp, power, param_shown, arena)
+        else:
+            tweedie_check(tw.fy, tw.fp, power, shown, arena)
     var value = arena.f64(out)
     if d > 1 and mo == REG_MO_RAW:
         per_output = reg_raw_values(r, out, arena)
     _ = r^
     return value
+
+
+def reg_report_run(route: MetricRoute, y: Int, p: Int, n: Int, d: Int, w: Int, mo: Int, var custom: List[Float64],
+                   force_finite: Bool, admitted: Bool, slots: List[Int], mut values: List[Float64],
+                   mut warn: Int) raises:
+    """regression_report (bindings/metrics_reg_door.mojo `_regression_report`):
+    one program for the mean squared error, the mean absolute error and the
+    R^2 score; `values` gets the three results, each one value (d words with
+    'raw_values'), in that order. Fewer than two samples: the program still
+    runs (the door's order) and `warn` is 1 (the door answers R^2 NaN with
+    its warning). The refusals as in `reg_metric_request_run`."""
+    warn = 0
+    var caller = String("regression_report")
+    if mo == REG_MO_VARIANCE:
+        raise Error("RuntimeError: 'variance_weighted' on a regression metric that does not take it")
+    if len(slots) > 0 and not admitted:
+        raise Error("RuntimeError: a resident regression metric input needs an admitting caller")
+    if not admitted:
+        if n == 0:
+            raise Error("mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
+        reg_check_target(y, n * d, caller, "y_true")
+        reg_check_target(p, n * d, caller, "y_pred")
+        if w != 0:
+            reg_check_weights(w, n, caller)
+        if mo == REG_MO_CUSTOM:
+            reg_check_custom(len(custom), d)
+    var addresses: List[Int] = [y, p]
+    var sizes: List[Int] = [n * d, n * d]
+    if w != 0:
+        addresses.append(w)
+        sizes.append(n)
+    var r = _Reg(n, d, w != 0, reg_mo_words(mo), custom^)
+    var outs = reg_report_stages(r, force_finite)
+    var arena = metric_slots_run(route, r.plan, addresses, sizes, slots)
+    var raw = mo == REG_MO_RAW
+    _reg_put(values, r, outs[0], raw, arena)
+    _reg_put(values, r, outs[1], raw, arena)
+    _reg_put(values, r, outs[2], raw, arena)
+    if n < 2:
+        warn = 1
+    _ = r^
+
+
+def _reg_put(mut values: List[Float64], r: _Reg, at: Int, raw: Bool, arena: MetricArenaOwner):
+    """One report result: its d binary64 values ('raw_values') or its one."""
+    if not raw:
+        values.append(arena.f64(at))
+        return
+    for i in range(r.d):  # driver-loop: over the metric's outputs
+        values.append(arena.f64(at + 2 * i))
+
+
+def reg_report_stages(mut r: _Reg, force_finite: Bool) raises -> Tuple[Int, Int, Int]:
+    """`_regression_report`'s program, moved word for word out of
+    bindings/metrics_reg_door.mojo (lane typed-core-L8): the existing
+    report's stage order and shared target loads. The (mse, mae, r2) result
+    offsets."""
+    r.program(0.0)
+    var y = r.y_off
+    var p = r.p_off
+    var squared = r.term(metric_term("sq"), y, p, False)
+    var absolute = r.term(metric_term("abs"), y, p, False)
+    var squared_sums = r.sums(squared)
+    var squared_means = r.fin(squared_sums, _RE_DIV)
+    var mse = r.average(squared_means, False, _NONE)
+    var absolute_sums = r.sums(absolute)
+    var absolute_means = r.fin(absolute_sums, _RE_DIV)
+    var mae = r.average(absolute_means, False, _NONE)
+    var y_sums = r.sums(y)
+    var y_mean = r.fin32(y_sums, _RE_DIV)
+    var centered = r.term(metric_term("sq"), y, y_mean, True)
+    var centered_sums = r.sums(centered)
+    var denominator = r.fin(centered_sums, 0)
+    var numerator = r.fin(squared_sums, 0)
+    var r2 = r.assemble(numerator, denominator, force_finite, True)
+    return (mse, mae, r2)
+
+
+# ---------------------------------------------------------------- the value refusals (lane typed-core-L8)
+# One body each, in the public door's words. The door's UNPACK calls them at
+# its points of the argument order (the alpha before the targets, each
+# target's after its dtype and shape admission); a caller that admitted
+# nothing gets them from `reg_metric_request_run`. Never both.
+
+
+def reg_check_alpha(alpha: Float64) raises:
+    """`_expansion_metrics._check_alpha`'s range: a real number in [0, 1]."""
+    if not (alpha >= 0 and alpha <= 1):
+        raise Error("alpha must be a real number in [0, 1]")
+
+
+def reg_check_target(address: Int, count: Int, caller: String, name: String) raises:
+    """A target's float32 words are finite (`_reg_target`)."""
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), count):
+        raise Error("mojolearn " + caller + ": " + name + " contains NaN or infinity")
+
+
+def reg_check_weights(address: Int, n: Int, caller: String) raises:
+    """`_metrics_impl._sample_weight_f32`'s values: finite and nonnegative,
+    a positive total (`_reg_weights`)."""
+    var words = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+    if not host_all_finite_f32(words, n) or (n > 0 and family_min_f32(words, n) < 0):
+        raise Error("mojolearn " + caller + ": sample_weight must have finite nonnegative entries")
+    if n == 0 or not family_max_f32(words, n) > 0:
+        raise Error("mojolearn " + caller + ": sample_weight must have positive total weight")
+
+
+def reg_check_custom(count: Int, d: Int) raises:
+    """The custom multioutput weights' count (`_reg_new`)."""
+    if d == 1:
+        raise Error("Custom weights are useful only in multi-output cases.")
+    if count != d:
+        raise Error("There must be equally many custom weights (" + String(count) + ") as outputs (" + String(d) + ").")
+
+
+def reg_metric_shape_check(metric: Int, n: Int, d: Int, w: Int) raises -> Bool:
+    """The refusals of the output count and the weights the door raises after
+    `_reg_new` (max_error and the Tweedie family take one output, max_error
+    no weights), then True when the metric is not defined for `n` samples
+    (R^2 and D^2 below two: the door's NaN and warning, no program)."""
+    if d > 1 and metric == REG_MAX_ERROR:
+        raise Error("Multioutput not supported in max_error")
+    if d > 1 and (metric == REG_TWEEDIE or metric == REG_D2_TWEEDIE or metric == REG_POISSON or metric == REG_GAMMA):
+        raise Error("Multioutput not supported in " + reg_metric_caller(metric))
+    if metric == REG_MAX_ERROR and w != 0:
+        raise Error("TypeError: native metric received an unexpected keyword argument")
+    return (metric == REG_R2 or reg_metric_d2(metric)) and n < 2
+
+
+def reg_mo_words(mo: Int) -> String:
+    """The `_Reg.mo` spelling of a REG_MO_* word."""
+    if mo == REG_MO_RAW:
+        return String("raw_values")
+    if mo == REG_MO_VARIANCE:
+        return String("variance_weighted")
+    if mo == REG_MO_CUSTOM:
+        return String("custom")
+    return String("uniform_average")
 
 
 def _reg_nan() -> Float64:

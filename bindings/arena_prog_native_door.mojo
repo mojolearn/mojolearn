@@ -45,7 +45,7 @@ from bindings.arena_prog_run import (
 from bindings.x_metrics_resident_door import (
     metric_store_ref, metric_scope_word, metric_resident_of, metric_rows_gather, metric_store_release,
 )
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_call import native_descriptor_call
 from std.python._cpython import GILReleased
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
@@ -523,34 +523,75 @@ def metrics_run_plan_slots(plan: MetricProgramPlan, inputs: List[PythonObject], 
     var pin = metric_route_of(entries)
     if len(inputs) != plan.buffer_inputs() or (len(given) > 0 and len(given) != len(inputs)):
         raise Error("ValueError: x_metrics: the program's inputs do not match its layout")
-    # UNPACK: each buffer input's address and word count (or its store slot),
-    # its owner held across RUN.
-    var held = List[PythonObject](capacity=len(inputs))
-    var addresses = List[Int](capacity=len(inputs))
-    var sizes = List[Int](capacity=len(inputs))
-    # Empty (no allocation) unless an input is device-resident; then one
-    # word per buffer input, -1 for a host one. `any_slot` records that the
-    # list was started: a slot at input 0 starts it EMPTY (length 0), so its
-    # length cannot say so (lane gs-fix-2: `len(slots) > 0` dropped input 0's
-    # slot, the run then read host address 0, and every metric program whose
-    # first buffer input was resident segfaulted on the GPU install).
-    var slots = List[Int]()
+    var ins = metric_inputs_unpack(pin.route, inputs, given, temps, src, args, context)
+    var arena = MetricArenaOwner(0)
+    try:
+        with GILReleased(Python()):
+            arena = metric_slots_run(pin.route, plan, ins.addresses, ins.sizes, ins.slots)
+    except error:
+        var cleanup = metric_inputs_release(ins)
+        if cleanup.byte_length() > 0:
+            raise metric_inputs_cleanup_error(error, cleanup)
+        raise error
+    var cleanup = metric_inputs_release(ins)
+    _ = ins^
+    _ = pin^
+    _ = entries
+    if cleanup.byte_length() > 0:
+        raise Error("RuntimeError: x_metrics slot cleanup failed: " + cleanup)
+    return arena^
+
+
+struct MetricInputsPin(Movable):
+    """The UNPACK of a metric program's buffer inputs (lane typed-core-L8,
+    moved whole out of `metrics_run_plan_slots`): each input's address and
+    word count, or its resident store slot, the owners held across RUN, and
+    the slots this UNPACK put or gathered (freed by `metric_inputs_release`
+    after the run, newest first, even on error)."""
+
+    var held: List[PythonObject]
+    var addresses: List[Int]
+    var sizes: List[Int]
+    #: Empty (no allocation) unless an input is device-resident; then one
+    #: word per buffer input, -1 for a host one.
+    var slots: List[Int]
+    var owned: List[Int]
+    var store: Optional[EntryRef]
+
+    def __init__(out self, count: Int):
+        self.held = List[PythonObject](capacity=count)
+        self.addresses = List[Int](capacity=count)
+        self.sizes = List[Int](capacity=count)
+        self.slots = List[Int]()
+        self.owned = List[Int]()
+        self.store = Optional[EntryRef]()
+
+
+def metric_inputs_unpack(route: MetricRoute, inputs: List[PythonObject], given: List[Int], temps: UInt64,
+                         src: UInt64, args: PythonObject, context: PythonObject) raises -> MetricInputsPin:
+    """UNPACK of `metrics_run_plan_slots`' inputs (its words: `given`,
+    `temps`, `src`, `args`), for that runner and for a family entry that runs
+    the program itself (core/metrics_reg_entry.mojo). Same reads in the same
+    order as before the split; on error the slots it took are released."""
+    var ins = MetricInputsPin(len(inputs))
+    # `any_slot` records that the slot list was started: a slot at input 0
+    # starts it EMPTY (length 0), so its length cannot say so (lane gs-fix-2:
+    # `len(slots) > 0` dropped input 0's slot, the run then read host address
+    # 0, and every metric program whose first buffer input was resident
+    # segfaulted on the GPU install).
     var any_slot = False
-    var owned = List[Int]()
     var resident = xprep_resident_none()
     var resident_read = False
     var store_read = False
-    var store = Optional[EntryRef]()
-    var arena = MetricArenaOwner(0)
     try:
         for i in range(len(inputs)):  # driver-loop: over the program's buffer inputs
             var value = inputs[i]
             var size_i = Int(py=value.size)
             var slot = given[i] if len(given) > 0 else -1
-            if slot >= 0 and not pin.route.store:
+            if slot >= 0 and not route.store:
                 raise Error("RuntimeError: x_metrics: a door's resident input needs an image with a resident store")
             # a door temporary (`temps`) is copied, never kept resident
-            if slot == -1 and size_i > 0 and pin.route.store and not metric_input_temp(temps, i):
+            if slot == -1 and size_i > 0 and route.store and not metric_input_temp(temps, i):
                 var rows = _is_rows(value, context)
                 # The store entry is resolved only inside a scope or for a
                 # DeviceRows input (two entry calls and a table read), once
@@ -561,55 +602,77 @@ def metrics_run_plan_slots(plan: MetricProgramPlan, inputs: List[PythonObject], 
                     if scope >= 0:
                         # an x_prep image that is not connected raises in
                         # words here (lane vdf-xm-wire2), never the host route
-                        store = Optional[EntryRef](metric_store_ref(pin.route.program))
+                        ins.store = Optional[EntryRef](metric_store_ref(route.program))
                         store_read = True
-                        resident = metric_resident_of(scope, store.value())
+                        resident = metric_resident_of(scope, ins.store.value())
                 if rows and not store_read:
-                    store = Optional[EntryRef](metric_store_ref(pin.route.program))
+                    ins.store = Optional[EntryRef](metric_store_ref(route.program))
                     store_read = True
-                if not store:
+                if not ins.store:
                     pass  # outside resident() and not a DeviceRows: a host input, copied as before
                 elif rows:
-                    slot = metric_rows_gather(value, store.value(), owned, resident, context)
+                    slot = metric_rows_gather(value, ins.store.value(), ins.owned, resident, context)
                 elif resident.keeps(False, size_i):
                     var keep = metric_reads_source(src, args, i, value)
                     if keep is not None:
                         slot = resident.slot(keep, Int(py=classical_address(keep)), size_i)
             if slot >= 0 and not any_slot:
-                slots = List[Int](length=i, fill=-1)
+                ins.slots = List[Int](length=i, fill=-1)
                 any_slot = True
             if any_slot:
-                slots.append(slot)
+                ins.slots.append(slot)
             if size_i == 0:
-                addresses.append(0)
-                sizes.append(0)
+                ins.addresses.append(0)
+                ins.sizes.append(0)
                 continue
             if slot >= 0:
-                addresses.append(0)
+                ins.addresses.append(0)
             else:
                 if _is_rows(value, context):
                     value = _values(value, context, True)
-                addresses.append(Int(py=classical_address(value)))
-            sizes.append(size_i)
-            held.append(value)
-        with GILReleased(Python()):
-            arena = metric_slots_run(pin.route, plan, addresses, sizes, slots)
+                ins.addresses.append(Int(py=classical_address(value)))
+            ins.sizes.append(size_i)
+            ins.held.append(value)
     except error:
-        var cleanup = metric_store_release(store.value(), owned) if store else String()
+        var cleanup = metric_inputs_release(ins)
         if cleanup.byte_length() > 0:
-            _drop_pending(error)
-            raise Error("RuntimeError: x_metrics operation failed: " + String(error) + "; cleanup also failed: " + cleanup)
+            raise metric_inputs_cleanup_error(error, cleanup)
         raise error
-    var cleanup = metric_store_release(store.value(), owned) if store else String()
-    _ = held^
-    _ = addresses^
-    _ = sizes^
-    _ = slots^
-    _ = pin^
-    _ = entries
+    return ins^
+
+
+def metric_inputs_release(ins: MetricInputsPin) -> String:
+    """Free the slots the UNPACK put or gathered (newest first); failure
+    text, never raises."""
+    return metric_store_release(ins.store.value(), ins.owned) if ins.store else String()
+
+
+def metric_inputs_cleanup_error(error: Error, cleanup: String) -> Error:
+    """The words of a failed UNPACK or RUN whose slot release also failed (a
+    cleanup failure replaces the run's own error, Python's `finally`)."""
+    _drop_pending(error)
+    return Error("RuntimeError: x_metrics operation failed: " + String(error) + "; cleanup also failed: " + cleanup)
+
+
+def metric_entry_run(ins: MetricInputsPin, entry: EntryRef, operation: Int, addresses: Int, address_count: Int,
+                     ints: Int, int_count: Int, floats: Int, float_count: Int) raises -> Int:
+    """RUN of a family entry over UNPACKed inputs (lane typed-core-L8): one
+    `entry_ref_call` with the GIL released (as `metrics_run_plan_slots`
+    released it around the program run), then the slots released. The
+    caller holds `ins` and its request spans across the call."""
+    var answer = 0
+    try:
+        with GILReleased(Python()):
+            answer = entry_ref_call(entry, operation, addresses, address_count, ints, int_count, floats, float_count)
+    except error:
+        var cleanup = metric_inputs_release(ins)
+        if cleanup.byte_length() > 0:
+            raise metric_inputs_cleanup_error(error, cleanup)
+        raise error
+    var cleanup = metric_inputs_release(ins)
     if cleanup.byte_length() > 0:
         raise Error("RuntimeError: x_metrics slot cleanup failed: " + cleanup)
-    return arena^
+    return answer
 
 
 struct MetricRoutePin(Movable):
