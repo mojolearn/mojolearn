@@ -89,7 +89,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
 from core.host_parallel import host_widen_index_i64
 from core.tsvd_native_api import TSVD_FOLD
 from bindings.arena_cache_run import (
@@ -372,6 +372,9 @@ struct _Rows(Movable):
     # Lane vdf-scope-neural5: the fold's rows taken in the x_decomp store
     # (`route.third`), freed by `_rows_close`; -1 none.
     var xd_taken: Int
+    # Lane typed-core-L5 (wave 4d): the fold is the CALLER's resident fold (a device-home X and row index, a
+    # DeviceRows fold the public door admitted): `base` / `index` are its store ids, never freed here.
+    var borrowed: Bool
 
     def __init__(out self, n: Int, x: Int):
         self.n = n
@@ -381,6 +384,7 @@ struct _Rows(Movable):
         self.index = -1
         self.gathered = List[Int32]()
         self.xd_taken = -1
+        self.borrowed = False
 
     def fold(self) -> PCAFoldStore:
         return PCAFoldStore(self.base, self.base_rows, self.index) if self.index >= 0 else PCAFoldStore()
@@ -396,6 +400,8 @@ def _rows_open(call: _Call, device: Bool) raises -> _Rows:
     rows are gathered on the host in row tasks (`seq_rows_target`), the same
     words in the same order. Call `_rows_close` after the run."""
     var index = call[].row_index
+    if call[].x.home == MEMBER_HOME_DEVICE:
+        return _rows_device(call)
     if index.rows == 0:
         return _Rows(call[].x.rows, call[].x.data)
     if not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
@@ -423,6 +429,27 @@ def _rows_open(call: _Call, device: Bool) raises -> _Rows:
         return rows^
     rows.gathered = seq_rows_target(call, call[].x, call[].x.cols)
     rows.x = Int(rows.gathered.unsafe_ptr())
+    return rows^
+
+
+def _rows_device(call: _Call) raises -> _Rows:
+    """Lane typed-core-L5 (wave 4d): the PCA door's DeviceRows fold fit moved here
+    (bindings/pca_fit_native_door.mojo, `fold_connection` / `PCAFoldStore(x.store.base_id, x.store.base_rows,
+    x.store.index_id)`). `call.x` device-home (`data` the whole X's store id, `rows` its rows, `cols`) and
+    `call.row_index` device-home (`data` the fold's int64 index store id, `rows` the fold's rows), both already
+    resident in the store the fold entry (`route.fourth`) reads: no put, no gather, no upload; nothing is freed
+    at `_rows_close` (the caller's fold owns both ids)."""
+    var index = call[].row_index
+    var route = call[].route
+    if (index.home != MEMBER_HOME_DEVICE or index.rows <= 0 or index.dtype != MEMBER_I64 or call[].x.offset != 0
+            or not (seq_rows_route(route) and route.has_fourth)):
+        raise Error("TypeError: a decomposition member reads a device-home X only as a resident fold: a "
+                    + "device-home int64 row index on a route with the fold entry")
+    var rows = _Rows(index.rows, 0)
+    rows.base = call[].x.data
+    rows.base_rows = call[].x.rows
+    rows.index = index.data
+    rows.borrowed = True
     return rows^
 
 
@@ -493,7 +520,7 @@ def _rows_close(call: _Call, mut rows: _Rows) raises:
         var xd = rows.xd_taken
         rows.xd_taken = -1
         arena_cache_free(call[].route.third, xd)
-    if rows.index >= 0:
+    if rows.index >= 0 and not rows.borrowed:
         var taken = rows.index
         rows.index = -1
         arena_cache_free(call[].route.fifth, taken)
@@ -518,7 +545,8 @@ def _prefix(mut words: List[Float32], count: Int) -> List[Float32]:
 
 def _fit_checks(call: _Call, estimator: String) raises:
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    if call[].x.home != MEMBER_HOME_DEVICE:  # a device-home X is a resident fold (`_rows_device`)
+        _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -537,6 +565,9 @@ def _fit_pca(slot: _Slot, call: _Call) raises:
     var dense = solver == 1 and cols >= 2
     if rows < 2 or (randomized and cols < 2):
         raise Error(pca_too_small(rows, cols))
+    if randomized and call[].x.home == MEMBER_HOME_DEVICE:
+        # the door connects the DeviceRows fold for an exact fit only (its `solver != "randomized"`)
+        raise Error("TypeError: a PCA member fits a resident fold with an exact solver only")
     if dense and rows < cols and route.mode != 1:
         raise Error("NotImplementedError: mojolearn PCA: svd_solver='full' needs at least as many samples as "
                     + "features and got " + String(rows) + " x " + String(cols) + ". The dense route is an R-SVD, "
