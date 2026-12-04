@@ -31,6 +31,8 @@ from bindings.py_model_records import (
     RECORDS_TREES,
 )
 from bindings.trees_keys_unpack import trees_keys
+from bindings.py_model_records import records_get, records_put, RECORDS_PREPARED
+from providers.python.device_route_boundary_door import ROUTE_ADMISSION_SLOT
 from bindings.py_balanced import py_item
 
 
@@ -343,8 +345,13 @@ def meta_admit_configuration(model: PythonObject, context: PythonObject) raises:
 # the same configuration goes straight to the door's route and admits its
 # members once, not twice. A configuration the walk cannot prove keeps its
 # answer on the stamp alone; with neither (Python 3.10 / 3.11 and an
-# unprovable walk) the META admission is asked each fit. Reads: one stamp
-# read, else two side reads; no walk.
+# unprovable walk; wave 4j) the answer is kept in the model's member record
+# (RECORDS_PREPARED `ROUTE_ADMISSION_SLOT`, the record store of the view
+# hold), dropped with the routes by every `set_params` reset and `__init__`
+# (providers/python/device_route_boundary_door.mojo `device_route_clear`).
+# Reads: one stamp read, else two side reads, else one record read; no walk.
+# That record alone does not see a member assigned or edited in place
+# without `set_params` (no stamp exists there to see it).
 comptime _REFUSED_SLOT = "trees_meta_member_refused_v1"
 comptime _REFUSED_STAMP_SLOT = "trees_meta_member_refused_stamp_v1"
 
@@ -356,7 +363,7 @@ def meta_member_refused(model: PythonObject) raises -> Bool:
         return True
     var held = trees_side_get(_RECORD_SLOT, model)
     if held is None:
-        return False
+        return records_get(RECORDS_PREPARED, model, ROUTE_ADMISSION_SLOT) is not None
     var refused = trees_side_get(_REFUSED_SLOT, model)
     return refused is not None and refused is held
 
@@ -368,3 +375,7 @@ def meta_member_refused_keep(model: PythonObject, context: PythonObject) raises:
     var held = trees_side_get(_RECORD_SLOT, model)
     if held is not None:
         _ = trees_side_put(_REFUSED_SLOT, model, held)
+    elif records_stamped_get(RECORDS_TREES, model, _REFUSED_STAMP_SLOT) is None:
+        # Neither a stamp nor an identity record (wave 4j: Python 3.10 / 3.11, an unprovable walk):
+        # the model's member record, dropped by set_params. Never beside a stamp, whose miss must admit.
+        _ = records_put(RECORDS_PREPARED, model, ROUTE_ADMISSION_SLOT, PythonObject(True))
