@@ -301,6 +301,13 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_PARTIAL_FIT (lane pyout-w4c-L6): `call.y` holds
+#: the caller's fitted sample count(s), read in place of the state's (the
+#: estimator's door read its `n_samples_seen_` on every partial_fit): a
+#: MEMBER_I64 or MEMBER_F32 row of 1 x features (per-feature counts or weight
+#: sums), or MEMBER_F64 1 x 2 [value, 1 if a native int else 0]. 0 (the
+#: default): the state's own counts.
+comptime MEMBER_SEEN_GIVEN = 1024
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
