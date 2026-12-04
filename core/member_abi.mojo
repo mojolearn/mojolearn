@@ -310,7 +310,9 @@ comptime MEMBER_X_UNTESTED = 4
 #: tested X's words finite (its admission cast X and tested the cast, as the
 #: estimator's public door does), so the kind skips its own test of X, as
 #: that door's entry did. 0 (the default, every other caller): the kind
-#: tests X as before.
+#: tests X as before. A DBSCAN fit (density member kind 1): the caller made
+#: the whole X check (finite scan, precomputed square and sign) in its door's
+#: place and order, so the member skips its own.
 comptime MEMBER_X_TESTED = 65536
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_SCORE to a `MEMBER_CAN_TEST_ROWS`
 #: kind: the caller's admission already tested the host sample weights'
