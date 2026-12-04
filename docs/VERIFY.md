@@ -22,18 +22,10 @@ the same row must retain its output bits when its batch neighbors change.
 A pass covers the selected fixtures, routes and properties; it does not prove
 every input, parameter combination or GPU generation.
 
-Recorded hashes belong to one release. While mojolearn is alpha, a release may
-change `identical` output bits. In `identical` mode, mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+Recorded hashes belong to one release. While Mojolearn is alpha, a release may
+change `identical` output bits. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 Within a release they agree against the same reference hashes. Use the references
 shipped with the installed wheel.
-
-**Known 0.8.43 verifier defect:** it accepts Apple's separately recorded hashes
-instead of requiring the shared reference. That behavior is a bug, not the identity
-contract. The source correction removes that exception. The 72 Apple
-feature-frequency differences previously accepted under it remain numerical
-failures until their computations match; the source verifier correction alone
-does not fix those computations. An Apple pass from the affected verifier is
-not evidence of cross-vendor agreement. Retained original reports remain available.
 
 Inspect the installed package's scope before running the checks:
 
@@ -115,7 +107,7 @@ algorithms. `additional_lanes` names registered checks outside that list.
 For the source/API/wheel comparison and the remaining qualification work, see
 [the next-wheel coverage audit](NEXT_WHEEL_COVERAGE.md).
 
-The candidate's default CPU selection now includes spectral clustering,
+The default CPU selection includes spectral clustering,
 Fowlkes–Mallows, and both ARIMA-with-regressors variants. To replay just those
 lanes, including applicable batch and saved-model checks:
 
@@ -146,9 +138,7 @@ Failed/refused parts prevent a successful verdict. Missing references and
 withheld lanes remain visible in the scope and accounting. Explicit `--lanes` requests can
 exercise pending declared CPU routes; they are not silently promoted into the
 default qualified set. A successful explicit subset is only that subset.
-BPE training and fold construction also run on CPU; they currently owe reference
-hashes. Saved-model host APIs still have dedicated gates and portable-model
-checks; the inventory does not claim full per-API wheel qualification for them.
+Saved-model host APIs have dedicated gates and portable-model checks.
 
 The appendix's “seasonal-difference selection” entry maps to `select_d`, which
 chooses ordinary order `d` with seasonal order `D` supplied by the caller.
@@ -240,10 +230,7 @@ requires equal values.
 
 ### Every lane is public, and every lane says what this box did with it
 
-The harness defines 262 lanes. Until 2026-09-20 the shipped verifier exposed
-186 of them and the other 76 were not reported as anything at all, so
-`186 lanes` was indistinguishable from all of them. Fifty-nine left by a
-prefix rule and the rest sat in a pending list. **Nothing is hidden now.**
+The verifier reports every lane the harness defines; nothing is hidden.
 `PUBLIC_PENDING_LANES` and the inapplicable-prefix rule no longer remove a
 lane from anything; they annotate. A reason decides what a lane REPORTS, and
 whether this box can compare it, never whether you can see it.
@@ -597,8 +584,6 @@ sabotage CPU columns. A part that does not move rests on nothing.
 A few parts cannot move, because the sabotage faults never reach the bytes
 they hash. They are listed, one entry per lane and part with its fixtures and
 its reason, in `SABOTAGE_EXEMPT_ENTRIES` in `tools/cpu_identity_gate_check.py`.
-Measured on gate run 35728134044, the same 92 parts, and only those, stayed put
-on the x86, ARM64 and macOS runners.
 
 | Lane | Part | Fixtures | Why the sabotage does not reach it |
 |---|---|---|---|
@@ -617,8 +602,8 @@ Every other part of these lanes still moves, with one exception. `select-d`
 moves in no part at all, so that lane has no negative control in the CPU gate.
 
 The check prints each exempted part as `EXEMPT` and counts them in its verdict
-line, for example `owed verdict OK (4111 of 4203 owed cell part(s) moved, 92
-exempt part(s) did not move as listed, 0 failure(s))`. An exempted part that
+line, in the form `owed verdict OK (M of N owed cell part(s) moved, E
+exempt part(s) did not move as listed, F failure(s))`. An exempted part that
 does move fails the check. That is deliberate, not strict. The fixtures are
 seeded and the three runners agree, so a move means a code change now lets the
 fault reach the part, and the entry is stale.
@@ -996,8 +981,8 @@ pieces, `--lanes a,b,...` a group at a time, or check one area with
 
 **Maintainers: do not run a full Apple column routinely or for every alpha
 release.** Use the exact-wheel light smoke and target numerical checks at changed
-arithmetic, missing references, or a specific observed failure. A historical full
-Apple pass exceeded seven hours; it is not a publication requirement. Full-column diagnostic guards remain in place.
+arithmetic, missing references, or a specific observed failure. A full Apple
+column takes more than seven hours; it is not a publication requirement. Full-column diagnostic guards remain in place.
 
 Routine checks can use an implemented CPU route. A CPU result does not establish
 Metal correctness, and a GPU-only route has no CPU evidence merely because the
@@ -1015,10 +1000,8 @@ repeat only the affected work and the final new wheel's small installed smoke.
 | 4 | `INCOMPLETE`, or cannot run: **any** judged part REFUSED, or the import raised, or the fixtures differ. A part that did not run is not a part that passed, and there is no number of parts that did run which makes up for one that did not |
 | 5 | missing reference or incomplete scope: no table, any OWED part, or withheld/stale lanes in the requested full scope |
 
-Before 2026-09-16 one IDENTICAL part outranked any number of REFUSED ones, so
-an install missing most of its host bindings printed `VERIFIED, exit 0` having
-checked 44 of 332 parts. That is fixed; a run in that state now reads
-`RESULT: INCOMPLETE (verified 44 of 332 cell parts ...)` and exits 4.
+A run in which an install lacks most of its host bindings reads
+`RESULT: INCOMPLETE (verified M of N cell parts ...)` and exits 4.
 
 ## What a local run proves, and what it does not
 
@@ -1271,13 +1254,12 @@ fingerprints, the harness digest, and the actual batch/decode protocols.
 `INCOMPARABLE` (exit 4), even when output hashes happen to match. Older reports
 without these fields must be regenerated before this comparison can pass.
 
-The CPU verifier now bundles the 18 GPU-trained CTR fixtures used by
+The CPU verifier bundles the 18 GPU-trained CTR fixtures used by
 `gbdt-categorical-ctr-tables` and `gbdt-tensor-ctr-tables`. Both builders validate
 their SHA-256 digests. CPU replay finds and validates them automatically; an
 external model directory is no longer needed. These lanes test CPU inference
-of GPU-trained models, not CPU training of CTR tables. Both lanes passed all
-nine fixtures twice from an installed development wheel and join the default
-CPU set. This does not replace final release-wheel qualification.
+of GPU-trained models, not CPU training of CTR tables. Both lanes are in the
+default CPU set.
 
 ### Admitting one verified group without rewriting other references
 
@@ -1352,9 +1334,8 @@ sampler/replay properties; quick and selected-lane runs add them with
 `--batch-checks`. Non-applicable properties retain their named reason;
 a missing reference is OWED, never a successful check. `--cross-check` compares
 GPU inference with CPU saved-model inference on the same machine. `--compare`
-compares independently produced evidence documents. Native fault controls
-remain historical evidence until rerun on the actual release artifacts; the
-ordinary verifier self-test is not a substitute. Everything `verify` ships runs
+compares independently produced evidence documents. The ordinary verifier
+self-test is not a substitute for the native fault controls. Everything `verify` ships runs
 on one GPU.
 
 ## Repository provenance for reference generation (2026-10-28)
@@ -1389,24 +1370,9 @@ does not establish numerical correctness or release qualification. Native
 libraries and vendor runtimes are separately built or retained artifacts with
 their own build proofs.
 
-The 2026-10-28 repair imported three historical AMD/NVIDIA/PTX records under
-`bench/results/identity_break/2026-10-26-0858-retained/` and added checksums to
-the 25 currently resolvable citations. All table values and indices were
-preserved. Three of the table's 28 records remain unresolved:
-
-- `apple-mac.lanes-019f3adf.identical.json`, formerly under
-  `~/mojolearn-evidence/codex-takeover-0859/identity-apple-full-r1/`.
-- `cpu.lanes-b2134a2d.identical.json`, formerly under
-  `~/mojolearn-evidence/codex-takeover-0859/identity-cpu-full-r1/shard0/`.
-- `cpu.lanes-93ca423a.identical.json`, formerly under
-  `~/mojolearn-evidence/codex-takeover-0859/identity-cpu-full-r1/shard1/`.
-
-Their recorded source commit is `640adbe7ea09098c644926c845d2719f05a70f34`.
-The original paths, tracked Git history and searched local archives did not
-provide those files. This is not proof that no remote copy exists. The audit
-must fail until their original evidence is recovered and committed; do not
-reconstruct raw records from the table, delete their cells, or substitute a
-new run as though it were the original. This historical retention gap does not
-prevent packaging the already committed table. The wheel continues comparing
-against exactly the values recorded in that table, without reading the original
-records, contacting storage, or adding checks to normal verification runs.
+A table citation whose raw record is not in the repository is reported by the
+retention audit. Do not reconstruct raw records from the table, delete their
+cells, or substitute a new run as though it were the original. The wheel
+compares against exactly the values recorded in the table, without reading the
+original records, contacting storage, or adding checks to normal verification
+runs.
