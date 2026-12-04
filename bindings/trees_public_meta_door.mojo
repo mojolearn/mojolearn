@@ -138,7 +138,18 @@ from std.ffi import c_int, external_call
 from bindings.native_array_storage_door import native_array_from_values
 from bindings.msel_inputs_unpack import msel_admit, msel_input_count
 from bindings.msel_common_door import msel_warn
-from bindings.trees_meta_admission_door import meta_admit_configuration
+from bindings.trees_meta_admission_door import meta_admit_configuration, meta_member_refused, meta_member_refused_keep
+# THE META ROUTE (lane typed-core-L7, wave 4h).
+from bindings.member_boundary_door import member_admit_labeled
+from bindings.member_owner_unpack import MemberOwner, member_labels_hold
+from bindings.member_held_door import member_held_adopt
+from providers.python.member_ensemble_boundary_door import ensemble_member_pack_leaves, MetaPackLeaves
+from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_nonfinite_member
+from core.member_abi import (
+    MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
+    MEMBER_X_UNTESTED, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
+)
+from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from bindings.trees_staged_input_door import trees_stage_members, trees_stage_wanted, trees_stage_tables, trees_unstage
 from bindings.trees_side_records_unpack import trees_side_get, trees_side_put
 from bindings.base_helpers_key_unpack import base_helpers_key
@@ -1354,6 +1365,17 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var origin = meta_device_origin(model, device)
     meta_members_device(device, active.ests, owner, origin, context, trees_builtins())
     var weights = _member_weights(active.names, active.ests, sample_weight, n, context)
+    # THE META ROUTE (lane typed-core-L7, wave 4h): one META member admission,
+    # NEW, FIT and PACK (every nested member fitted by its own member in the
+    # META's nested set, each adopted into its clone's hold); the clone-set
+    # route below only where the META admission answers False (G3).
+    var classes_of = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
+    if _meta_member_fit(model, fields, classifier, mx, target if classifier else PythonObject(None), y, weights,
+                        classes_of, active, context):
+        if classifier:
+            _ = _voting_weights(model)
+        _ = fields
+        return model
     var fitted = Python.list()
     _set(model, "estimators_", fitted)
     var m = len(active.ests)
@@ -1385,6 +1407,129 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
         _ = _voting_weights(model)
     _ = fields
     return model
+
+
+def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool, mx: _MetaX, codes: PythonObject,
+                    y: PythonObject, weights: PythonObject, classes: PythonObject, active: Active,
+                    context: PythonObject) raises -> Bool:
+    """THE META ROUTE of a vote / stack fit (lane typed-core-L7, wave 4h):
+    UNPACK (the META admission with the labels, X as `mx`: a fold's whole
+    base with its rows as the row index, the targets and weights at the
+    base rows, THE GIVEN y of a regressor), RUN (one META FIT, the GIL
+    released when every nested kind allows it), PACK
+    (`ensemble_member_pack_leaves`: the door's attribute names) and THE
+    NESTED ADOPTION (each leaf state into its clone's hold, released from
+    the META state, as the door's set adopted them). False, nothing
+    written: the META admission does not serve this configuration (kept,
+    `meta_member_refused_keep`), and the caller takes its clone-set route.
+
+    Per site: loop = one public fit; old = m clone admissions in one member
+    set, a host finite scan of X / y when a member does not test its rows,
+    m packs and m adoptions; new = one META admission walking the same m
+    members, the same scan inside the META FIT (G1: only when a nested kind
+    does not test its rows), m packs, m adoptions; no added call, copy or
+    scan."""
+    if meta_member_refused(model):
+        return False
+    var b = trees_builtins()
+    var plan = prep_estimator_plan(model, context)
+    if plan is None or py_get(plan, "member") is None:
+        return False
+    var meta_context = plan["context"]
+    var owner = MemberOwner()
+    try:
+        owner = member_admit_labeled(model, fields, plan, meta_context, b, classes)
+    except:
+        return False  # the clone-set route raises its own words for what the admission refused
+    if not owner.published:
+        meta_member_refused_keep(model)
+        return False
+    var n = mx.base_rows
+    var yt = _meta_take(mx, codes if classifier else _f32_array(y, 1, "y", context), context)
+    if not classifier and _rows(yt) != n:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
+                    + String(mx.n) + ", " + String(_rows(yt)) + "]")
+    var wt = _meta_take(mx, weights, context)
+    var given_store = List[Float64]()
+    var call = member_new(owner.plan)
+    try:
+        call.x = MemberMatrix(trees_address(mx.x), n, mx.d)
+        call.y = MemberMatrix(trees_address(yt), n, 1, MEMBER_I32 if classifier else MEMBER_F32)
+        if wt is not None:
+            call.weights = MemberMatrix(trees_address(wt), n, 1)
+        if mx.draw is not None:
+            call.row_index = MemberMatrix(trees_address(mx.draw), mx.n, 1, MEMBER_I32)
+        if classifier:
+            call.classes = len(classes)
+        # THE GIVEN y (lane mf-tail5): y as given, every row (at the base rows of a fold).
+        if not classifier and y is not None and py_type(y) is context["array_class"]:
+            var view = member_given_y(y, Int(py=y.shape[0]), 1 if Int(py=y.ndim) == 1 else Int(py=y.shape[1]),
+                                      context["array_class"])
+            if view.given() and view.cols == 1:
+                if mx.inv is None and view.rows == n:
+                    call.y_given = view
+                elif mx.inv is not None:
+                    given_store = _given_rows(view, mx.inv, -1, n)
+                    if len(given_store) == n:
+                        call.y_given = MemberMatrix(Int(given_store.unsafe_ptr()), n, 1, MEMBER_F64)
+        # THE NESTED FINITE PROOF (G1): a held X already proved for this operation is not scanned again.
+        var held = admitted_held_index(mx.x)
+        if held < 0 or not admitted_held_verify(held) or not classifier:
+            call.flags = MEMBER_X_UNTESTED
+        var mask = member_call(owner.plan.member, MEMBER_OP_CAPABILITIES, call)
+        try:
+            if (mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0:
+                with GILReleased(Python()):
+                    _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+            else:
+                _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+        except error:
+            var hit = meta_nonfinite_member(String(error))
+            if hit[0] >= 0 and hit[0] < len(active.ests):
+                admitted_finite_refuse(1, String(py_type(active.ests[hit[0]]).__name__), hit[1])
+            raise error^
+        call.flags = 0
+        if classifier:
+            member_labels_hold(fields, classes)
+        var leaves = ensemble_member_pack_leaves(model, fields, meta_context, b, owner.plan, call.state)
+        _meta_adopt(owner, call.state, leaves)
+    finally:
+        member_free(owner.plan, call)
+    _ = mx.x  # every view above was read through its address until the pack and the adoptions
+    _ = mx.draw
+    _ = yt
+    _ = wt
+    _ = y
+    _ = len(given_store)
+    _ = owner.published  # the owner's pins keep the images loaded through the calls above
+    return True
+
+
+def _meta_adopt(owner: MemberOwner, state: Int, leaves: MetaPackLeaves) raises:
+    """THE NESTED ADOPTION (wave 4h, G2): each packed leaf state becomes its
+    clone's held state (`member_held_adopt`, after its pack), and an adopted
+    one is released from META state `state` (`META_EXPORT_RELEASE`: its
+    handle word 0, nothing freed), so the first predict imports nothing. A
+    tree, forest or extra-trees state is not adopted (its own door predicts
+    it from the staged X, as the door's set skipped it); a state not adopted
+    stays with the META state and is freed with it."""
+    for i in range(len(leaves.states)):  # driver-loop: over the nested members (one adoption each)
+        var family = leaves.plans[i].family
+        if family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES:
+            continue
+        var u = leaves.indices[i]
+        var kept = False
+        try:
+            kept = member_held_adopt(leaves.clones[i], leaves.entry_plans[i], leaves.contexts[i], owner.pins[u],
+                                     leaves.plans[i], leaves.states[i])
+        except:
+            kept = False
+        if kept:
+            var release = MemberCall(owner.plan.route, state)
+            release.block = META_BLOCK_NESTED
+            release.flags = META_EXPORT_RELEASE
+            release.classes = u
+            _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, release)
 
 
 # THE VOTE SPLIT (lane bm-meta, 2026-11-22). predict, predict_proba and

@@ -324,3 +324,34 @@ def meta_admit_configuration(model: PythonObject, context: PythonObject) raises:
     if record is not None:
         _ = trees_side_put(_RECORD_SLOT, model, record)
         _stamp(model, context)
+
+
+# THE META ROUTE'S CACHED ANSWER (lane typed-core-L7, wave 4h, gap G3). A
+# public meta fit first asks the META member's admission; where it answers
+# False (a nested kind it does not serve, where the door's clone set still
+# fits that member) the fit takes the door's clone-set route. The False is
+# kept beside the configuration record above (the SAME record object: a
+# changed configuration replaces that record, so the identity no longer
+# matches), so the next fit of the same configuration goes straight to the
+# clone-set route and admits its members once, not twice. Two side reads,
+# no walk: the configuration walk already ran for this call
+# (`meta_admit_configuration`). No record (a configuration the walk cannot
+# prove): nothing kept, the META admission is asked each fit.
+comptime _REFUSED_SLOT = "trees_meta_member_refused_v1"
+
+
+def meta_member_refused(model: PythonObject) raises -> Bool:
+    """True when the META member's admission answered False for `model`'s
+    current configuration (`meta_member_refused_keep`)."""
+    var held = trees_side_get(_RECORD_SLOT, model)
+    if held is None:
+        return False
+    var refused = trees_side_get(_REFUSED_SLOT, model)
+    return refused is not None and refused is held
+
+
+def meta_member_refused_keep(model: PythonObject) raises:
+    """Keep the META admission's False for `model`'s current configuration."""
+    var held = trees_side_get(_RECORD_SLOT, model)
+    if held is not None:
+        _ = trees_side_put(_REFUSED_SLOT, model, held)
