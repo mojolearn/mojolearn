@@ -6,7 +6,7 @@ ONE REQUEST, TWO COLUMNS (the survival family's form, survival/run.mojo): the do
 the molecules into one packed graph (chem/graph.mojo) it keeps alive for the call, owns the output, and writes one
 request of Int64 words: [0] the operation (RUN_*), [1..3] M, A, B, [4] the graph's address, [5] the output's
 address, [6..9] the operation's parameters. The host column runs it here (`run_host`, chem/chem_host.mojo); the
-device column is the GPU binding's `chem_run(words, count)` (bindings/_mojolearn_chem.mojo), which reads the same
+device column is the GPU binding's typed table `chem_native_api_v1` (chem/native_entry.mojo), which reads the same
 words with `ChemRequest.read` and runs chem/chem_dev.mojo. Both write the same output words. No Python object, no
 module state.
 """

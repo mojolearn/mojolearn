@@ -3,7 +3,7 @@
 """THE CHEM FAMILY'S GPU BINDING (lane nf-chem, 2026-12-01; release family chem). Named _mojolearn_chem (the PUBLISH
 pattern tools/python_free_dirs.sh admits).
 
-`chem_run(words, count)` is RUN of one fingerprint, descriptor, Butina or MaxMin request on this image's device: the Int64 words at
+`chem_native_api_v1` (operation 0, chem/native_entry.mojo; was `chem_run`) is RUN of one fingerprint, descriptor, Butina or MaxMin request on this image's device: the Int64 words at
 address `words` that the family's door (bindings/chem_door.mojo, in the host binding `_mojolearn_chem_host`) wrote
 and keeps alive for the call (chem/run.mojo). It runs chem/chem_dev.mojo with the GIL released and returns None, or
 the error's text. Typed Mojo only: no Python object is read here but the two integers.
@@ -15,25 +15,22 @@ chem/chem_dev.mojo.
 from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
-from chem.run_device import run_device
+from chem.native_entry import CHEM_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
-def chem_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN: the request of `count` Int64 words at address `words`."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            run_device(address, n)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
+# TOMBSTONE: the by-name `chem_run` export (made unnecessary: the door calls operation 0 of this image's typed table
+# `chem_native_api_v1`, chem/native_entry.mojo, the same body) deleted 2026-12-04 by lane typed-core-L8 wave 4g; code
+# recoverable at 4e95d4772a.
+# Restore: git show 4e95d4772a:bindings/_mojolearn_chem.mojo
+
+
+def chem_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (chem/native_entry.mojo) as a descriptor capsule."""
+    var api = CHEM_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_chem.mojo (generated) and in the
@@ -42,7 +39,7 @@ def build__mojolearn_chem() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_chem")
-        m.def_function[chem_run_binding]("chem_run")
+        m.def_function[chem_native_api_v1_binding]("chem_native_api_v1")
         m.def_function[entry_numeric_mode]("chem_numeric_mode")
         m.def_function[entry_vendor]("chem_vendor")
         return m.finalize()

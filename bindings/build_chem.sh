@@ -69,7 +69,7 @@ spec = importlib.util.spec_from_file_location('_mojolearn_chem', sys.argv[1])
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.chem_numeric_mode() == int(sys.argv[2])
-assert callable(b.chem_run)
+assert callable(b.chem_native_api_v1)  # lane typed-core-L8 wave 4g: the typed table (was chem_run)
 print('PASS chem native ABI', b.chem_numeric_mode(), b.chem_vendor())
 PY
 mkdir -p "$outdir"

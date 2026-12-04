@@ -8,7 +8,7 @@ returns it: any object with the ten graph arrays, read once by name and admitted
 molecule by molecule in Mojo), the parameters (integers by `operator.index`, bool refused; names refused by name),
 the `device` and from it the image of the call. SMILES text is read in RUN on the host cores (chem/smiles.mojo):
 reading text is input conversion; the graph it gives is then the call's input on either column.
-RUN: one request (chem/run.mojo) on the host cores or the GPU image's `chem_run`, with the GIL released (Butina and
+RUN: one request (chem/run.mojo) on the host cores or the GPU image's typed table `chem_native_api_v1`, with the GIL released (Butina and
 MaxMin too: chem/select.mojo).
 PACK: the Arrays (and, for `read_smiles`, a `types.SimpleNamespace` record of them; for Butina, a tuple of tuples).
 No module state.
@@ -35,6 +35,8 @@ from chem.scan import LP
 from chem.chem_host import MolBatch, host_check, host_read_smiles
 from chem.run import ChemRequest, RUN_MORGAN, RUN_PATH, RUN_DESC, RUN_BUTINA, RUN_MAXMIN, run_request_host
 from chem.descriptors import DESC_COUNT, desc_name
+from chem.native_abi import CHEM_NATIVE_ABI, CHEM_NATIVE_COUNT, CHEM_OP_DEVICE_RUN
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from chem.select import maxmin_seed_picks
 from chem.door_run import (
     chem_check_radius, chem_check_fp_size, chem_check_paths, chem_check_unsupported, chem_check_thresh,
@@ -143,8 +145,10 @@ def _image(device: FunctionDevice, context: PythonObject, who: String, b: Python
 
 
 def _run(image: PythonObject, r: ChemRequest) raises:
-    """RUN of a request: on the host cores with the GIL released, or the GPU image's `chem_run` (it releases the GIL
-    itself and returns None or the error's text)."""
+    """RUN of a request: on the host cores with the GIL released, or the GPU image's typed table (`chem_native_api_v1`,
+    operation 0, chem/native_entry.mojo) with the GIL released, connected once per process (a hit is one entry read
+    and one identity compare); its refusal propagates in its own words. Lane typed-core-L8 wave 4g: was the by-name
+    `chem_run` export called with two boxed integers, which returned its error text."""
     if image is None:
         var failure = String("")
         with GILReleased(Python()):
@@ -156,10 +160,10 @@ def _run(image: PythonObject, r: ChemRequest) raises:
             raise Error(failure)
         return
     var words = r.write()
-    var got = py_call(py_attr(image, "chem_run"), PythonObject(Int(words.unsafe_ptr())), PythonObject(len(words)))
+    var provider = neural_descriptor_connect_once(image, "chem_native_api_v1", String(CHEM_NATIVE_ABI), CHEM_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, CHEM_OP_DEVICE_RUN, [Int(words.unsafe_ptr())], [len(words)],
+                                  List[Float64]())
     _ = len(words)  # the words were read in place by the entry above
-    if got is not None:
-        raise Error(String(got))
 
 
 # ------------------------------------------------------------------ molecules
