@@ -169,7 +169,6 @@ DEBT = {
     'bindings/dict_learning_native_unpack.mojo': {'cpython': 1},
     'bindings/embedding_layer_native_door.mojo': {'native_loaded_module': 2},
     'bindings/entry/dev_verifier_repairs.mojo': {'import_module': 2},
-    'bindings/fa_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/family_common_pack.mojo': {'cpython': 3},
     'bindings/family_common_unpack.mojo': {'native_loaded_module': 2},
     'bindings/family_raw_attr_pack.mojo': {'cpython': 2},

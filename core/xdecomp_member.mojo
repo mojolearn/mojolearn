@@ -50,18 +50,20 @@ the sources (rows x n_components_) into `dst` in the fit call. No
 MEMBER_CAN_TEST_ROWS: x_decomp/ica_owner.mojo makes no finite test (the
 door's `decomp_input` admission does).
 
-FactorAnalysis (kind 8; bindings/fa_native_unpack.mojo `fa_fit` / `fa_query`,
+FactorAnalysis (kind 8; the public door providers/python/member_xdecomp_boundary_door.mojo `fa_public_*`,
 the same table entry): MEMBER_OP_NEW parameters (6 + noise_variance_init):
   [0] kind 8   [1] n_components: -1 falsy (n_features at fit), else the count
   [2] max_iter   [3] rotation: 0 None, 1 varimax, 2 quartimax   [4] tol
   [5] noise_variance_init: -1 None (ones), else its length c, followed by
       its c values [6 .. 6 + c) (checked against n_features at fit)
-Blocks: 0 scalars float64 [n_components_, n_features_in_, n_iter_, then
-loglike_ (one word per EM iteration of a member fit; none after an
-import)]; 1 components_ (n_components_ x n_features_in_); 2
+Blocks: 0 scalars float64 [n_components_, n_features_in_, n_iter_, the EM
+loop's nanoseconds (`fit_loop_`; 0 after an import), then loglike_ (one word
+per EM iteration of a member fit; none after an import)]; 1 components_ (n_components_ x n_features_in_); 2
 noise_variance_ (1 x n_features_in_); 3 mean_ (1 x n_features_in_).
 Operations: transform (rows x n_components_), score_samples (rows x 1),
-score (the mean log-likelihood into `call.value`; no y, no weights). No
+score (the mean log-likelihood into `call.value`; no y, no weights);
+TRANSFORM with MEMBER_DERIVED reads no X: `call.block` 1 get_covariance, 2
+get_precision into `dst` (n_features_in_ x n_features_in_). No
 MEMBER_CAN_TEST_ROWS: x_decomp/fa_owner.mojo has no finite test.
 
 Dictionary learning (the typed kit of bindings/dict_learning_run.mojo, the
@@ -230,7 +232,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -1079,6 +1081,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
 comptime _FA_TRANSFORM = 0
 comptime _FA_SCORE_SAMPLES = 3
 comptime _FA_SCORE = 4
+comptime _FA_SCALARS = 4   # n_components_, n_features_in_, n_iter_, the EM loop's nanoseconds; then loglike_
 
 
 def _fit_fa(slot: _Slot, call: _Call) raises:
@@ -1093,7 +1096,7 @@ def _fit_fa(slot: _Slot, call: _Call) raises:
 
 
 def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
-    """bindings/fa_native_unpack.mojo `fa_fit`: psi0 (ones, or the
+    """`FactorAnalysis.fit` (the old door bindings/fa_native_unpack.mojo `fa_fit`, deleted wave 4b): psi0 (ones, or the
     noise_variance_init words), one FAFitRequest through the route's table,
     the EM log-likelihoods kept after the scalars."""
     var estimator = _name(slot)
@@ -1108,31 +1111,36 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # RUN (x_decomp/fa_native_run.mojo): the door's plan and refusals.
     var plan = fa_fit_plan(d, slot[].words[1] >= 0.5, Int(slot[].words[1]), max_iter)
     var nc = plan.nc
-    fa_check_count(nc)
     var given = Int(slot[].words[5])
     var psi0 = List[Float32](length=max(d, 1), fill=Float32(1.0))
     if given >= 0:
         fa_check_noise_init(given, d)
         for j in range(d):  # driver-loop: over the features' initial noise variances (model structure)
             psi0[j] = fa_psi_word(slot[].words[XDECOMP_FA_PARAM_COUNT + j])
+    # after the initial noise variances, as the door refused (wave 4b: its order)
+    fa_check_count(nc)
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
     slot[].blocks.append(List[Float32](length=max(d, 1), fill=Float32(0)))
     var ll = List[Float64](length=plan.loglike, fill=Float64(0))
     var rotation = Int(slot[].words[3])
+    # the EM loop's nanoseconds (the door's `fit_loop_`; the driver times its loop either way): scalars word 3
+    var loop_ns = List[Int](length=1, fill=0)
     var request = FAFitRequest(_host_x(held), Int(psi0.unsafe_ptr()), _address(slot, 0), _address(slot, 1),
-        _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4], 0, _pool_of(held))
+        _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4],
+        Int(loop_ns.unsafe_ptr()), _pool_of(held))
     var iterations = fa_fit_call(call[].route.entry, request)
     _ = psi0^
     if iterations == 0:
         # The door's `_fit_store` refusal with no fitted W.
         slot[].clear()
         fa_fit_refuse(iterations, rotation)
-    var scalars = List[Float64](capacity=3 + iterations)
+    var scalars = List[Float64](capacity=_FA_SCALARS + iterations)
     scalars.append(Float64(nc))
     scalars.append(Float64(d))
     scalars.append(Float64(iterations))
+    scalars.append(Float64(loop_ns[0]))
     for k in range(iterations):  # driver-loop: over the EM iterations' log-likelihoods
         scalars.append(ll[k])
     _ = ll^
@@ -1183,6 +1191,26 @@ def _query_fa_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
         call[].value = value
 
 
+def _derived_fa(slot: _Slot, call: _Call) raises:
+    """TRANSFORM with MEMBER_DERIVED (wave 4b, the old door's `fa_query` ops 1 / 2): get_covariance or
+    get_precision of the fitted state into `dst` (d x d), no X read: the same FAQueryRequest (X's word the
+    components' address, rows 0, as the door's `spare`) through the same table entry."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    var op = call[].block
+    if op != 1 and op != 2:
+        raise Error("member ABI: a FactorAnalysis member derives block 1 (get_covariance) or 2 (get_precision)")
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].dst.rows != d or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds n_features_in_ values per row")
+    var spare = _address(slot, 0)
+    var request = FAQueryRequest(op, spare, spare, _address(slot, 1), _address(slot, 2), call[].dst.data,
+        0, d, slot[].count, -1)
+    _ = fa_query_call(call[].route.entry, request)
+
+
 def _export_fa(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -1210,8 +1238,8 @@ def _import_fa(slot: _Slot, call: _Call) raises:
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         var count = call[].x.rows * call[].x.cols
-        if not call[].x.dense_host(MEMBER_F64) or count < 3:
-            raise Error("member ABI: the FactorAnalysis scalars block is three or more host float64 words")
+        if not call[].x.dense_host(MEMBER_F64) or count < _FA_SCALARS:
+            raise Error("member ABI: the FactorAnalysis scalars block is four or more host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for index in range(count):  # driver-loop: the fitted scalars and log-likelihoods
@@ -1227,7 +1255,7 @@ def _import_fa(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a FactorAnalysis member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) < 3:
+    if len(slot[].scalars) < _FA_SCALARS:
         raise Error("member ABI: a fitted FactorAnalysis state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
@@ -3070,7 +3098,10 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     elif _is_mani(kind) and operation == MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_TRANSFORM:
-        _query_fa(slot, call, _FA_TRANSFORM)
+        if (call[].flags & MEMBER_DERIVED) != 0:
+            _derived_fa(slot, call)
+        else:
+            _query_fa(slot, call, _FA_TRANSFORM)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_SCORE_SAMPLES:
         _query_fa(slot, call, _FA_SCORE_SAMPLES)
     elif kind == XDECOMP_KIND_FA and operation == MEMBER_OP_SCORE:

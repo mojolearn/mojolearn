@@ -120,7 +120,7 @@ from core.member_abi import (
 from std.python._cpython import GILReleased
 from core.member_abi import (
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_UNTESTED,
-    MEMBER_X_FROM_SPARSE,
+    MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES,
 )
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from bindings.admitted_input_run import admitted_finite_entry_refuse
@@ -135,6 +135,7 @@ from bindings.member_view_array_pack import member_view_array
 from bindings.decomp_owner_common_unpack import decomp_check
 from x_decomp.decomp_owner_common_run import decomp_min_samples
 from core.fit_loop_clock import FitLoop
+from x_decomp.fa_native_run import fa_reads_x, fa_query_plan, FA_OUT_NONE, FA_OUT_MATRIX
 
 
 def _ipca_mode_object(fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -752,16 +753,26 @@ def _ica_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
 
 
 def _fa_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
-    # bindings/fa_native_unpack.mojo `fa_fit`: its two option checks first,
-    # in its words; noise_variance_init read as `_psi_init` reads it (its
-    # length checked against n_features in RUN, with the door's words).
+    # The old door's (`fa_fit`, deleted wave 4b; now `fa_public_fit`) two option checks first, in its words;
+    # noise_variance_init read as its `_psi_init` read it (the length checked against n_features in RUN).
+    _fa_options(fields)
+    _ = _table_route(model, fields, context, owner)
+    owner.plan.params = _fa_words(fields)
+
+
+def _fa_options(fields: PythonObject) raises:
+    """The old door's two option checks, in its words."""
     var operator = native_loaded_module("operator")
     if not Bool(py=py_call(operator.contains, Python.tuple("lapack", "randomized"), fields["svd_method"])):
         raise Error("svd_method must be 'lapack' or 'randomized'")
-    var rotation = fields["rotation"]
-    if not Bool(py=py_call(operator.contains, Python.tuple(None, "varimax", "quartimax"), rotation)):
+    if not Bool(py=py_call(operator.contains, Python.tuple(None, "varimax", "quartimax"), fields["rotation"])):
         raise Error("rotation must be None, 'varimax' or 'quartimax'")
-    _ = _table_route(model, fields, context, owner)
+
+
+def _fa_words(fields: PythonObject) raises -> List[Float64]:
+    """FactorAnalysis's NEW words in the old door's read order (n_components, max_iter, the noise_variance_init
+    values, tol)."""
+    var rotation = fields["rotation"]
     var words = List[Float64](length=6, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_FA)
     var requested = fields["n_components"]
@@ -771,7 +782,6 @@ def _fa_admit(model: PythonObject, fields: PythonObject, context: PythonObject, 
     if rotation is not None:
         code = 1 if decomp_eq(rotation, PythonObject("varimax")) else 2
     words[3] = Float64(code)
-    words[4] = decomp_float(fields["tol"])
     words[5] = -1.0
     var given = fields["noise_variance_init"]
     if given is not None:
@@ -780,7 +790,8 @@ def _fa_admit(model: PythonObject, fields: PythonObject, context: PythonObject, 
         words[5] = Float64(count)
         for j in range(count):  # driver-loop: over the caller's noise_variance_init entries (model structure)
             words.append(decomp_float(values[j]))
-    owner.plan.params = words^
+    words[4] = decomp_float(fields["tol"])
+    return words^
 
 
 def _fa_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int) raises:
@@ -794,7 +805,7 @@ def _fa_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, stat
     var features = Int(scalars[1])
     var iterations = Int(scalars[2])
     var loglike = Python.list()
-    for k in range(3, words):  # driver-loop: over the EM iterations' log-likelihoods
+    for k in range(4, words):  # driver-loop: over the EM iterations' log-likelihoods (after the loop ns word)
         _ = py_call(loglike.append, PythonObject(scalars[k]))
     py_setitem(fields, "components_", _rp_matrix(_export(plan, call, XDECOMP_BLOCK_COMPONENTS), context))
     for block in range(2):  # driver-loop: noise_variance_ and mean_
@@ -815,7 +826,7 @@ def _fa_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) rai
         raise Error("NotFittedError: this member is not fitted yet")
     var iterations = py_get(fields, "n_iter_")
     var scalars: List[Float64] = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
-        Float64(decomp_int(iterations)) if iterations is not None else 0.0]
+        Float64(decomp_int(iterations)) if iterations is not None else 0.0, 0.0]
     var call = member_new(plan)
     try:
         _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
@@ -2068,4 +2079,169 @@ def ica_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
         _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
     _ = x
     _ = held.keeper
+    return out
+
+
+# ================================================================ THE PUBLIC DOOR: FactorAnalysis
+# (lane typed-core-L5, wave 4b.) The public FactorAnalysis operations of bindings/decomp_native_door.mojo are
+# UNPACK -> member_call -> PACK over this family's member (core/xdecomp_member.mojo kind 8) with THE VIEW HOLD.
+# UNPACK keeps the old door's admissions, refusals and their order (bindings/fa_native_unpack.mojo `fa_fit` /
+# `fa_query`, deleted; recoverable at f934134960); RUN is the member (the same FAFitRequest / FAQueryRequest
+# through the same x_decomp table entry; get_covariance / get_precision are TRANSFORM with MEMBER_DERIVED).
+#
+# THE BLOCK LIST: components_ -> XDECOMP_BLOCK_COMPONENTS, noise_variance_ -> XDECOMP_BLOCK_COMPONENTS + 1 (1-D),
+# mean_ -> XDECOMP_BLOCK_COMPONENTS + 2 (1-D): views, all compared (every query reads all three). loglike_, n_iter_,
+# fit_loop_, n_features_in_ are written once at fit and read by no query: not words.
+
+
+def _fa_views(fields: PythonObject) -> List[Int]:
+    var views: List[Int] = [_rp_field_address(py_get(fields, "components_")),
+        _rp_field_address(py_get(fields, "noise_variance_")), _rp_field_address(py_get(fields, "mean_"))]
+    return views^
+
+
+def _fa_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point components_,
+    noise_variance_ and mean_ at views of its blocks; `fit`: also loglike_, n_iter_, fit_loop_ and n_features_in_,
+    in the old door's order. Returns the owner. Used by fit and by the hold's import fallback (the re-point)."""
+    var call = MemberCall(plan.route, state)
+    var count = 0
+    var features = 0
+    var iterations = 0
+    var loop_ns = 0
+    var loglike = PythonObject(None)
+    var addresses = List[Int](length=3, fill=0)
+    try:
+        var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        count = Int(scalars[0])
+        features = Int(scalars[1])
+        iterations = Int(scalars[2])
+        loop_ns = Int(scalars[3])
+        if fit:
+            loglike = Python.list()
+            for k in range(4, scalars_view.rows * scalars_view.cols):  # driver-loop: the EM log-likelihoods
+                _ = py_call(loglike.append, PythonObject(scalars[k]))
+        for block in range(3):  # driver-loop: the three fitted blocks
+            addresses[block] = _export(plan, call, XDECOMP_BLOCK_COMPONENTS + block).data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var owner = member_held_view_keep(model, entries, context, entries, plan, state, addresses.copy(),
+        List[Float64]())
+    var output = context["output_context"]
+    py_setitem(fields, "components_", member_view_array(owner, addresses[0], count, features, "<f4", output))
+    py_setitem(fields, "noise_variance_", member_view_array(owner, addresses[1], features, 0, "<f4", output))
+    py_setitem(fields, "mean_", member_view_array(owner, addresses[2], features, 0, "<f4", output))
+    if fit:
+        py_setitem(fields, "loglike_", loglike)
+        py_setitem(fields, "n_iter_", PythonObject(iterations))
+        var loop = FitLoop(iterations, loop_ns, True)
+        py_setitem(fields, "fit_loop_", Python.tuple(PythonObject(loop.iterations), PythonObject(loop.milliseconds())))
+        py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def fa_public_fit(model: PythonObject, source: PythonObject, transform: Bool, context: PythonObject) raises -> PythonObject:
+    """`FactorAnalysis.fit(X)` (the model) / `fit_transform(X)` (`_Base.fit_transform`: fit, then the
+    transform of the X the fit admitted, one conversion): UNPACK as the old door, a NEW member state fitted,
+    PACK as views."""
+    var fields = py_fields(model)
+    decomp_set_mode(fields, context)
+    _fa_options(fields)
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var x = decomp_input(source, "FactorAnalysis", context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var plan = _table_public_plan(model, XDECOMP_KIND_FA, XDECOMP_FA_PARAM_COUNT, entries, mode, context)
+    plan.params = _fa_words(fields)
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var state = call.state
+    var owner = _fa_pack_views(model, fields, context, plan, state, entries, True)
+    if not transform:
+        _ = x
+        return model
+    # fit_transform: the old door's second step (its transform), on the held state
+    var count = Int(py=fields["components_"].shape[0])
+    var out = decomp_f32(Python.tuple(n, count), context)
+    var query = MemberCall(plan.route, state)
+    query.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    query.dst = MemberMatrix(Int(py=classical_address(out)), n, count)
+    with GILReleased(py):
+        _ = member_call(plan.member, MEMBER_OP_TRANSFORM, query)
+    _ = x
+    _ = owner
+    return out
+
+
+def _fa_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when components_, noise_variance_ and mean_ are still its views;
+    else the fields imported ONCE into a new state (`_fa_state`), kept, and re-pointed to its views."""
+    var held = member_held_view(model, entries, context, _fa_views(fields), List[Float64]())
+    if held.published:
+        return held^
+    var plan = _table_public_plan(model, XDECOMP_KIND_FA, XDECOMP_FA_PARAM_COUNT, entries, mode, context)
+    var state = _fa_state(fields, context, plan)
+    var owner = _fa_pack_views(model, fields, context, plan, state, entries, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def fa_public_query(model: PythonObject, source: PythonObject, op: Int, context: PythonObject) raises -> PythonObject:
+    """transform (0) / get_covariance (1) / get_precision (2) / score_samples (3) / score (4), RUN by the held
+    state (the member's `_query_fa` with the door's broadcast refusal; `_derived_fa` for 1 and 2)."""
+    var fields = py_fields(model)
+    decomp_check(model, fields, "components_")
+    var mode = decomp_attr(model, fields, "numeric_mode_")
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var derived = not fa_reads_x(op)
+    var x = PythonObject(None)
+    var n = 0
+    var width = 0
+    if not derived:
+        x = decomp_input(source, "FactorAnalysis", context)
+        n = Int(py=x.shape[0])
+        width = Int(py=x.shape[1])
+    var held = _fa_hold(model, fields, entries, mode, context)
+    var shape = fields["components_"].shape
+    # RUN's output plan (x_decomp/fa_native_run.mojo, the old door's): none (score), a matrix or a vector
+    var plan = fa_query_plan(op, n, Int(py=shape[1]), Int(py=shape[0]))
+    var out = PythonObject(None)
+    var call = MemberCall(held.plan.route, held.state)
+    var operation = MEMBER_OP_TRANSFORM
+    if plan.out == FA_OUT_MATRIX:
+        out = decomp_f32(Python.tuple(plan.rows, plan.cols), context)
+        call.dst = MemberMatrix(Int(py=classical_address(out)), plan.rows, plan.cols)
+    elif plan.out != FA_OUT_NONE:
+        out = decomp_f32(Python.tuple(plan.rows), context)
+        call.dst = MemberMatrix(Int(py=classical_address(out)), plan.rows, 1)
+        operation = MEMBER_OP_SCORE_SAMPLES
+    else:
+        operation = MEMBER_OP_SCORE
+    if derived:
+        call.block = op
+        call.flags = MEMBER_DERIVED
+    else:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, width)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, operation, call)
+    _ = x
+    _ = held.keeper
+    if plan.out == FA_OUT_NONE:
+        return PythonObject(call.value)
     return out
