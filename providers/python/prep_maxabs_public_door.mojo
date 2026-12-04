@@ -45,10 +45,10 @@ from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_pin_settle,
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS,
-    MEMBER_SCOPE_NONE,
+    MEMBER_SCOPE_NONE, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
-from core.prep_member import PREP_KIND_MAXABS, PREP_BLOCK_MAX_ABS, PREP_BLOCK_SCALE, PREP_ROUTE_RANGES
+from core.prep_member import PREP_KIND_MAXABS, PREP_BLOCK_MAX_ABS, PREP_BLOCK_SCALE, PREP_ROUTE_RANGES, prep_dst_arena
 from providers.python.member_prep_boundary_door import (
     prep_maxabs_fill, prep_maxabs_words, prep_member_pack, prep_member_state,
 )
@@ -236,13 +236,21 @@ def maxabs_public_transform(model: PythonObject, fields: PythonObject, source: P
             loose = True
     var output = PythonObject(None)
     try:
-        var dst = xprep_storage(x.rows * x.cols, run)
+        # The door's `_maxabs_apply` storage (lane pyout-w4e-L6): its arena (`xprep_storage(host)` of
+        # maxabs_apply_plan: X, scale_, the output) handed as `dst` under MEMBER_DST_ARENA, so the member runs there
+        # and copies nothing; a large output on an image with the output region keeps the door's n x d output store.
+        var layout = prep_dst_arena(PREP_KIND_MAXABS, x.rows, x.cols, views[0] != 0, plan.route.flags)
         var call = member_call_of(plan, state)
-        call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
+        var dst = xprep_storage(layout.words if layout.words > 0 else x.rows * x.cols, run)
+        if layout.words > 0:
+            call.dst = MemberMatrix(Int(py=dst[1]), 1, layout.words)
+            call.flags |= MEMBER_DST_ARENA
+        else:
+            call.dst = MemberMatrix(Int(py=dst[1]), x.rows, x.cols)
         # RUN (the member refuses another feature count in the door's words before it writes dst)
         _maxabs_call(plan, call, MEMBER_OP_TRANSFORM, x, run, True)
-        # PACK
-        output = xprep_take(dst[0], 0, x.rows, x.cols, py_item(run, "output_context"))
+        # PACK: the door's `xprep_take` at its output word (a view of a large mapped arena, else one copy)
+        output = xprep_take(dst[0], layout.out, x.rows, x.cols, py_item(run, "output_context"))
         _ = dst
     finally:
         if loose:

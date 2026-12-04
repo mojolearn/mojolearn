@@ -241,7 +241,7 @@ from x_prep.robust_native_run import (
 )
 from x_prep.maxabs_native_run import (
     maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse, maxabs_check_features, maxabs_apply_plan,
-    maxabs_apply_program,
+    maxabs_apply_program, maxabs_apply_large,
 )
 from x_prep.prep_stateless_native_run import (
     OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
@@ -284,7 +284,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR,
+    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -370,6 +370,57 @@ comptime _PUT_WORDS = 1048576
 comptime _INT32_BOUND = 2147483647
 
 comptime _CHUNK = 256
+
+
+@fieldwise_init
+struct PrepDstArena(Copyable, Movable):
+    """The host arena a Prep transform's public door ran in (MEMBER_DST_ARENA):
+    `words` zeroed float32 words, the output's n x d words at `out`. `words`
+    0: the output goes to the image's output region (the door's separate
+    output store), or the layout exceeds the Int32 bound (the member refuses
+    it as before): the caller keeps the n x d `dst`."""
+    var words: Int
+    var out: Int
+
+
+def prep_dst_arena(kind: Int, n: Int, d: Int, has_scale: Bool, route_flags: Int) -> PrepDstArena:
+    """The door's arena layout of one transform of an n x d X, for the caller
+    that allocates it (as the door's `xprep_storage(host)`) and takes the output
+    from it (the door's `xprep_take(arena, out, n, d)`), and for the member
+    that checks and runs in it: Binarizer, Normalizer and MaxAbsScaler (the
+    three kinds that take MEMBER_DST_ARENA). Pure arithmetic, no refusal."""
+    var words = n * d
+    var route_out = (route_flags & PREP_ROUTE_OUT) != 0
+    if kind == PREP_KIND_BINARIZER:
+        # The door's binarizer branch: X, the threshold word, the output; always host words (it never took the output
+        # region, at any size).
+        var host = 2 * words + 1
+        return PrepDstArena(host if host <= _INT32_BOUND else 0, words + 1)
+    if kind == PREP_KIND_NORMALIZER:
+        # The door's _normalizer_apply: X then the output; a large output goes to the output region.
+        if (words >= OUT_MIN_WORDS and route_out) or 2 * words > _INT32_BOUND:
+            return PrepDstArena(0, 0)
+        return PrepDstArena(2 * words, words)
+    if kind == PREP_KIND_MAXABS:
+        # maxabs_apply_plan without its refusal: X, scale_ (when held), the output.
+        var dest = words + (d if has_scale else 0)
+        if (maxabs_apply_large(n, d) and route_out) or dest + words > _INT32_BOUND:
+            return PrepDstArena(0, 0)
+        return PrepDstArena(dest + words, dest)
+    return PrepDstArena(0, 0)
+
+
+def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
+    """Checks `call.dst` (the caller's arena under MEMBER_DST_ARENA when the
+    layout has one, else the n x d output) and says which it is."""
+    _dense(call[].dst, "the output buffer", estimator)
+    if (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+        return True
+    if call[].dst.rows != n or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds one value per element of X")
+    return False
 comptime _INDEX_SPAN = 16777216
 
 
@@ -739,6 +790,13 @@ def _execute(call: _Call, mut arena: HostZeroArena, host: Int, scratch: Int, out
 def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: Int, output: Int, out_words: Int,
     program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int]) raises:
     # `_execute` with the program's inout ranges (an `EncProgram`'s).
+    _execute_at(call, Int(arena.unsafe_ptr()), host, scratch, output, out_words, program, inputs, inout_ranges)
+    _ = arena
+
+
+def _execute_at(call: _Call, address: Int, host: Int, scratch: Int, output: Int, out_words: Int,
+    program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int]) raises:
+    # The run in the zeroed host arena at `address`: the member's own, or the caller's (MEMBER_DST_ARENA).
     var flags = call[].route.flags
     var has_out = (flags & PREP_ROUTE_OUT) != 0
     var has_scratch = (flags & PREP_ROUTE_SCRATCH) != 0
@@ -751,7 +809,7 @@ def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: I
     var key = call[].route.second
     var owned = List[Int](capacity=2 * len(inputs))
     try:
-        xprep_execute(key, Int(arena.unsafe_ptr()), host, scratch, output, out_words, program, inputs, inout_ranges,
+        xprep_execute(key, address, host, scratch, output, out_words, program, inputs, inout_ranges,
             XprepRoute(ranges, device_scratch, has_out), owned)
     except error:
         var cleanup = xprep_release(key, owned)
@@ -761,7 +819,6 @@ def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: I
     var cleanup = xprep_release(key, owned)
     if cleanup.byte_length() > 0:
         raise Error("RuntimeError: x_prep slot cleanup failed: " + cleanup)
-    _ = arena
 
 
 def _fit_robust(slot: _Slot, call: _Call) raises:
@@ -950,17 +1007,18 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
                     + "arguments before using transform.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
     maxabs_check_features(call[].x.cols, d)
-    if call[].dst.rows != n or call[].dst.cols != d:
-        raise Error("ValueError: the output buffer holds one value per element of X")
     # The door's plan (x_prep/maxabs_native_run.mojo): scale_ after X (none for an empty scale_ block: the public
     # transform of an estimator whose scale_ is None, as the door), the output region for a large output.
     var has_scale = len(slot[].scale) > 0
+    var given = _dst_arena_given(call, prep_dst_arena(PREP_KIND_MAXABS, n, d, has_scale, call[].route.flags), n, d,
+                                 estimator)
     var plan = maxabs_apply_plan(n, d, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
-    var arena = HostZeroArena(max(plan.host, 1))
+    # MEMBER_DST_ARENA: the run is in the caller's arena (the door's `xprep_storage(host)`), nothing is copied; else
+    # an arena of the member's own and one copy into the n x d `dst`.
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(plan.host, 1))
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
@@ -970,10 +1028,10 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
     maxabs_apply_program(program, plan)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
-    _execute(call, arena, plan.host, 0, call[].dst.data if plan.dev_out else 0, n * d if plan.dev_out else 0, program,
-             inputs)
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), plan.host, 0,
+                call[].dst.data if plan.dev_out else 0, n * d if plan.dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not plan.dev_out:
+    if not plan.dev_out and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.dest, count=n * d)
     _ = arena^
@@ -1003,44 +1061,45 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
-    if call[].dst.rows != n or call[].dst.cols != d:
-        raise Error("ValueError: the output buffer holds one value per element of X")
+    var kind = slot[].kind()
+    var layout = prep_dst_arena(kind, n, d, False, call[].route.flags)
+    # MEMBER_DST_ARENA: the run is in the caller's arena (the door's `xprep_storage(host)`, taken as the door took
+    # it: a view or one copy), nothing is copied here; else an arena of the member's own and one copy into `dst`.
+    var given = _dst_arena_given(call, layout, n, d, estimator)
     var words = n * d
     var program = List[Int32]()
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, words, held))
-    if slot[].kind() == PREP_KIND_BINARIZER:
-        # X, the threshold word, then the output (the door's binarizer branch, bindings/prep_stateless_native_door.mojo
-        # `_transform` before lane pyout-w4d-L6). The threshold is the caller's current word (`call.params` [1] when it
-        # passes the Binarizer's two words: the public door read `threshold` per transform, and set_params may change
-        # it after fit), else the state's. A large output comes back through the image's output region straight into
-        # the caller's buffer, as the Normalizer's and MaxAbsScaler's do: the door returned a view of its own arena
-        # there, which a member's caller buffer can only match without a host copy this way (same words).
+    if kind == PREP_KIND_BINARIZER:
+        # X, the threshold word, then the output, all host words at every size (the door's binarizer branch,
+        # bindings/prep_stateless_native_door.mojo `_transform` before lane pyout-w4d-L6: it never took the output
+        # region). The threshold is the caller's current word (`call.params` [1] when it passes the Binarizer's two
+        # words: the public door read `threshold` per transform, and set_params may change it after fit), else the
+        # state's.
         var threshold_word = slot[].words[1]
         if call[].param_count == PREP_STATELESS_PARAM_COUNT and call[].params != 0:
-            var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-            if given[0] == Float64(PREP_KIND_BINARIZER):
-                threshold_word = given[1]
+            var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+            if given_words[0] == Float64(PREP_KIND_BINARIZER):
+                threshold_word = given_words[1]
         var threshold: List[Float32] = [Float32(threshold_word)]
-        var dev_out = words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
-        var host = words + 1 + (0 if dev_out else words)
-        var out = host if dev_out else words + 1
-        if host + (words if dev_out else 0) > _INT32_BOUND:
+        var out = words + 1
+        var host = out + words
+        if host > _INT32_BOUND:
             raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
         inputs.append(XprepRunInput(words, 1, Int(threshold.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
         _stage(program, OP_BINARIZE, words, 0, words, words, out)
-        var arena = HostZeroArena(max(host, 1))
-        _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
+        var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
+        _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0, 0, 0, program, inputs,
+                    List[Int]())
         _ = held^  # the fold words X's record addresses live past the run
         _ = threshold^
-        if not dev_out:
+        if not given:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
                 src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
         _ = arena^
@@ -1052,10 +1111,11 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
     _stage(program, OP_NORMALIZE, n, 0, n, d, Int(slot[].words[1]), host if dev_out else words)
-    var arena = HostZeroArena(max(host, 1))
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not dev_out and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + words, count=words)
     _ = arena^
