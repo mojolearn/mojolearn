@@ -4,7 +4,7 @@ array that IS a view of a member state's fitted block, pinned by the
 estimator's held owner object.
 
 `member_view_array(pin, address, rows, cols, typestr, context)`:
-  * builds a mojolearn `Array` over the block's words (`PyMemoryView_FromMemory`,
+  * builds a mojolearn `Array` over the block's words (`admitted_raw_view`,
     writable, no copy) whose `_pin` slot holds `pin` (the `MemberHeldOwner`),
     with no `_store` (as the x_prep mapped outputs,
     bindings/x_prep_native_owner_door.mojo `xprep_take`);
@@ -24,13 +24,12 @@ member predict reads it.
 SERIAL BY NATURE: one Array per published block, once per fit.
 """
 from std.python import Python, PythonObject
-from std.python._cpython import PyObjectPtr
+from bindings.admitted_input_unpack import admitted_raw_view
 from bindings.classical_arrays_door import classical_numpy
 from bindings.classical_keys_unpack import classical_keys
 from bindings.native_array_storage_admission_door import array_storage_admit
 from bindings.native_buffer_owner_pack import native_storage_allocate
-from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_item, py_setattr
+from bindings.py_balanced import py_call, py_get, py_item, py_setattr
 
 
 def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typestr: String,
@@ -42,13 +41,7 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     var nbytes = count * itemsize
     if address == 0 and nbytes != 0:
         raise Error("RuntimeError: mojolearn: a fitted block has no words")
-    ref cpy = Python().cpython()
-    var raw = cpy.lib.get_function[PyObjectPtr]("PyMemoryView_FromMemory")(
-        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address), nbytes, Int32(0x200))
-    if not raw:
-        raise cpy.unsafe_get_error()
-    var bytes_view = PythonObject(from_owned=raw)
-    var view = py_call(bytes_view.cast, PythonObject(String("d") if typestr == "<f8" else String("f")))
+    var view = admitted_raw_view(address, nbytes, False, typestr)
     var nk = classical_keys()
     var cls = py_item(context, nk[].k_array_class)
     _ = array_storage_admit(cls, cls, py_item(context, nk[].k_array_storage_slots), "Array native output")
@@ -71,4 +64,6 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     py_setattr(array, "order", PythonObject("C"))
     if not classical_numpy(context):
         return array
-    return py_call(native_loaded_module("numpy").asarray, array)
+    # NumPy as the estimator's old door read it: the context's module table.
+    var numpy = py_get(py_item(context, nk[].k_modules), nk[].k_numpy)
+    return py_call(numpy.asarray, array)
