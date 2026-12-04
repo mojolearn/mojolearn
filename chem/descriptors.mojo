@@ -7,7 +7,10 @@ molecule, one item per molecule, the same statements on the device and the host.
                          then HeavyAtomMolWt + count_H * weight_H, one rounded multiply-add (`identical_mul_add`);
                          the counts are exact, so no atom order enters.
    1 HeavyAtomMolWt      sum_e count_e * weight_e over the heavy element slots ascending (B, C, N, O, F, Si, P, S,
-                         Cl, Se, Br, I), from 0, one rounded multiply-add per slot.
+                         Cl, Se, Br, I), from 0, one rounded multiply-add per slot; then, when the molecule has
+                         any, plus the atoms RDKit weighs by their own mass (`isotope_mass` of an isotope-labelled
+                         atom, an H atom RemoveHs keeps: `h_atom_kept`), summed in atom order. An H atom RemoveHs
+                         drops counts as a hydrogen of MolWt only.
    2 HeavyAtomCount      atoms other than H.
    3 NumHeteroatoms      heavy atoms other than C.
    4 RingCount           bonds - atoms + connected components (the cyclomatic number = the SSSR size).
@@ -30,7 +33,7 @@ from checks.numerics import ftz, identical_mul, identical_mul_add
 from x_neighbors.fp_cells import FP, IP
 from chem.graph import (
     GL, BOND_SINGLE, BOND_DOUBLE, BOND_TRIPLE, BOND_AROMATIC, ELEM_SLOTS, elem_slot, elem_weight, elem_outer,
-    total_h, heavy_degree, in_three_ring, bond_order2, ring_item,
+    total_h, heavy_degree, in_three_ring, bond_order2, ring_item, isotope_mass, h_atom_kept,
 )
 
 comptime DESC_COUNT = 12
@@ -305,10 +308,23 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     var no = 0
     var valence_e = 0
     var tpsa = Float32(0)
+    # Atoms RDKit weighs by their own mass, outside the per-element counts: an isotope-labelled atom (its isotope's
+    # mass), and an H atom RemoveHs keeps (it stays an atom, so HeavyAtomMolWt carries it too). Summed in atom
+    # index order, each add rounded once; zero atoms of either kind leave both weights' bits unchanged.
+    var own_wt = Float32(0)
+    var owns = False
     for a in range(a0, a1):
         var z = Int(g[l.z() + a])
         var hs = Int(g[l.hs() + a])
-        counts[elem_slot(z)] += 1
+        var iso = Int(g[l.iso() + a])
+        if iso != 0:
+            own_wt = ftz(own_wt + isotope_mass(z, iso))
+            owns = True
+        elif z == 1 and h_atom_kept(g, w, l, a):
+            own_wt = ftz(own_wt + elem_weight(0))
+            owns = True
+        else:
+            counts[elem_slot(z)] += 1
         counts[0] += hs  # the hydrogens held (H atoms of the graph are counted as atoms above)
         valence_e += elem_outer(z) - Int(g[l.chg() + a]) + hs
         if z == 1:
@@ -341,6 +357,8 @@ def descriptor_item(m: Int, g: IP, w: IP, l: GL, res: FP):
     var heavy_wt = Float32(0)
     for s in range(1, ELEM_SLOTS):
         heavy_wt = ftz(identical_mul_add(Float32(counts[s]), elem_weight(s), heavy_wt))
+    if owns:
+        heavy_wt = ftz(heavy_wt + own_wt)
     var wt = ftz(identical_mul_add(Float32(counts[0]), elem_weight(0), heavy_wt))
     var o = m * DESC_COUNT
     res[o + D_MOLWT] = wt

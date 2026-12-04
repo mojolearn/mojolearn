@@ -1714,6 +1714,8 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
+    # lane oracle-G4c (2026-12-04): MolWt / HeavyAtomMolWt weigh an isotope-labelled atom by its isotope's mass
+    "chem-descriptors": "oracle-g4c-isotope-mass-1",
     # lane fix-native-rest (2026-12-04): Leiden splits the moved communities into connected parts (every quality)
     "x-neighbors-leiden": "fix-native-rest-connected-2",
     "x-neighbors-leiden-fit-predict": "fix-native-rest-connected-2",
@@ -2143,6 +2145,7 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "chem-descriptors": ("2026-12-04 (lane oracle-G4c): MolWt and HeavyAtomMolWt weigh an isotope-labelled atom by its isotope's atomic mass and an H atom RDKit's RemoveHs keeps as a heavy-side atom, as RDKit's Atom.GetMass does ([13CH3] of the fixture moves); every other molecule unchanged"),
     "x-neighbors-leiden": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
     "x-neighbors-leiden-fit-predict": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
     "x-neighbors-snn": ("2026-12-04 (lane fix-native-rest): Leiden splits every community of the move phase into its connected parts before the refinement under every quality (modularity, CPM, RBER, Significance, Surprise; leidenalg's guarantee, its move offers the empty community); Leiden labels and qualities move"),
