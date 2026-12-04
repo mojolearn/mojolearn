@@ -67,28 +67,9 @@ class Evidence(unittest.TestCase):
         self.assertEqual(result["status"], "verified")
         self.assertEqual(path.read_bytes(), payload)
 
-    def test_shape_recovery_uses_original_verified_receipt_and_preserves_observations(self):
+    def test_measured_shape_comes_from_worker_readback(self):
         arrays = [dict(shape=[32, 16], dtype="float32", sha256="a" * 64)]
-        cell = dict(arm="ours", status="ok", median_ms=12.3, quality={"relative_residual": 1e-6},
-                    params={"raw_params": {"input_arrays": arrays}}, measurement={
-                    "id": "old-id", "shape": None, "missing": ["actual measured input shape"],
-                    "completeness": "incomplete"})
-        rr = dict(cells=[cell], evidence_directory="evidence", evidence_receipt={"sha256": "original"},
-                  evidence_failure="incomplete worker evidence")
-        path = self.root / "board.json"
-        (self.root / "evidence").mkdir()
-        E.write(path, {"races": {"r": rr}})
-        def fetch(ref, destination):
-            self.assertEqual(ref, rr["evidence_receipt"])
-            E.archive(destination, {"result.json": E.encoded(rr)})
-        with patch.object(E, "fetch", side_effect=fetch), patch.object(E, "upload", side_effect=lambda r: dict(r, status="verified")):
-            E.recover_shapes(path)
-        got = json.loads(path.read_text())["races"]["r"]["cells"][0]
-        self.assertEqual(got["median_ms"], cell["median_ms"])
-        self.assertEqual(got["quality"], cell["quality"])
-        self.assertEqual(got["measurement"]["shape"], {"input_arrays": arrays})
-        self.assertEqual(got["measurement"]["completeness"], "complete")
-        self.assertEqual(got["measurement"]["metadata_recovery"]["previous_id"], "old-id")
+        cell = dict(arm="ours", status="ok", params={"raw_params": {"input_arrays": arrays}})
         self.assertEqual(E.measured_shape(cell, {"inputs": {"prepared_rows": 99}}), {"input_arrays": arrays})
         cell["params"]["raw_params"]["input_arrays"][0].pop("sha256")
         self.assertIsNone(E.measured_shape(cell, {}))
@@ -116,7 +97,7 @@ class Evidence(unittest.TestCase):
         self.assertEqual(raw["n_jobs"], 32)
         self.assertEqual(raw["future_parameter"], {"nested":[True,3]})
 
-    def test_snapshot_contains_actual_working_source_and_external_driver(self):
+    def test_source_is_the_commit_and_the_inventory_covers_working_and_external_bytes(self):
         repo = self.root / "repo"; repo.mkdir()
         p = repo / "driver.py"; p.write_text("old\n")
         subprocess.run(["git","init","-q",str(repo)],check=True,capture_output=True)
@@ -125,58 +106,13 @@ class Evidence(unittest.TestCase):
                         "commit","-qm","source"],check=True,capture_output=True)
         p.write_text("actual working bytes\n")
         other=self.root/"external.py";other.write_text("external\n")
-        ref, inventory=E.source_snapshot(self.root/"out",repo,[other],self.root/"cache")
-        with tarfile.open(ref["local_path"]) as t:
-            self.assertEqual(t.extractfile("driver.py").read(),p.read_bytes())
-            self.assertTrue(any(n.startswith("external/") for n in t.getnames()))
+        ref, inventory=E.source_commit(repo,[other])
+        commit = subprocess.run(["git","-C",str(repo),"rev-parse","HEAD"],check=True,capture_output=True,text=True).stdout.strip()
+        self.assertEqual((ref["status"], ref["commit"]), ("commit", commit))
+        self.assertNotIn("local_path", ref)
         self.assertEqual(inventory[str(p.resolve())],E.file_hash(p))
-
-    def test_source_archives_share_bytes_without_changing_format(self):
-        cache = self.root / "cache"
-        members = {"driver.py": b"actual source", "source-manifest.json": b"{}"}
-        original = E.archive(self.root / "original.tgz", members)
-        a = E.source_archive(self.root / "a.tgz", members, cache)
-        b = E.source_archive(self.root / "b.tgz", members, cache)
-        self.assertEqual(a["sha256"], original["sha256"])
-        self.assertEqual(a["bytes"], original["bytes"])
-        self.assertTrue(os.path.samefile(a["local_path"], b["local_path"]))
-        # Reusing a run path must not alter any other run's shared inode.
-        E.source_archive(self.root / "a.tgz", {"driver.py": b"changed"}, cache)
-        self.assertEqual(E.file_hash(b["local_path"]), original["sha256"])
-        for p in cache.iterdir():
-            p.unlink()
-        with tarfile.open(b["local_path"]) as t:
-            self.assertEqual(t.extractfile("driver.py").read(), b"actual source")
-
-    def test_source_archive_cache_failure_preserves_standalone_archive(self):
-        members = {"driver.py": b"source"}
-        with patch.object(E.os, "link", side_effect=OSError(errno.EXDEV, "cross-device")):
-            ref = E.source_archive(self.root / "run.tgz", members, self.root / "cache")
-        with tarfile.open(ref["local_path"]) as t:
-            self.assertEqual(t.extractfile("driver.py").read(), b"source")
-        self.assertEqual(E.file_hash(ref["local_path"]), ref["sha256"])
-
-    def test_corrupt_source_cache_is_not_reused(self):
-        cache = self.root / "cache"
-        members = {"driver.py": b"source"}
-        first = E.source_archive(self.root / "first.tgz", members, cache)
-        entry = cache / (first["sha256"] + ".tar.gz")
-        entry.unlink()
-        entry.write_bytes(b"x" * first["bytes"])
-        ref = E.source_archive(self.root / "next.tgz", members, cache)
-        self.assertEqual(ref["sha256"], E.file_hash(ref["local_path"]))
-        self.assertFalse(os.path.samefile(entry, ref["local_path"]))
-
-    def test_concurrent_source_archives_share_complete_bytes(self):
-        from concurrent.futures import ThreadPoolExecutor
-        cache = self.root / "cache"
-        def make(i):
-            return E.source_archive(self.root / (str(i) + ".tgz"), {"driver.py": b"source"}, cache)
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            refs = list(pool.map(make, range(8)))
-        for ref in refs:
-            self.assertEqual(E.file_hash(ref["local_path"]), ref["sha256"])
-            self.assertTrue(os.path.samefile(refs[0]["local_path"], ref["local_path"]))
+        self.assertEqual(inventory[str(other.resolve())],E.file_hash(other))
+        self.assertFalse(list(self.root.rglob("*.tar.gz")))
 
     def test_readback_is_required_and_failure_preserves_local_bytes(self):
         p=self.root/"run.tar.gz";ref=E.archive(p,{"log.txt":b"full evidence"})
@@ -205,7 +141,7 @@ class Evidence(unittest.TestCase):
         E.write(d/"recipe.json",{})
         src=self.root/"source.py";src.write_text("code")
         ctx=dict(out=str(self.root),with_opponents=True,measurement_inventory={str(src):E.file_hash(src)},
-                 measurement_source={"status":"local"},evidence_r2=False)
+                 measurement_source={"status":"commit"})
         recipe=dict(source={"status":"local"},dataset={"identity":"hash"},hardware={})
         own=dict(arm="ours",library="mojolearn",params={"params":{"alpha":1}},library_version="1",
                  comparability={"span":{"input_home":"host"}},times_ms=[2],median_ms=2)
@@ -217,35 +153,13 @@ class Evidence(unittest.TestCase):
         self.assertIn("worker receipt",own["measurement"]["missing"])
         self.assertEqual(own["median_ms"],2)
 
-    def test_sync_retries_bytes_without_modifying_times(self):
-        d=self.root/"evidence/runs/r1";d.mkdir(parents=True)
-        ref=E.archive(d/"run.tar.gz",{"log":b"original"})
-        E.write(d/"upload.json",dict(source=ref,run=ref))
-        b=dict(races={"r":dict(evidence_directory="evidence/runs/r1",evidence_failure="R2 retention failed; retry sync without rerunning the measurement",
-                 cells=[dict(arm="ours",times_ms=[3,4],median_ms=3.5,measurement=dict(artifacts=E.public_ref(ref),
-                     retained_outputs=dict(status="local", member="run/work/scored.npz", sha256="scored-bytes")))])})
-        p=self.root/"board.json";E.write(p,b)
-        with patch.object(E,"upload",side_effect=lambda r: dict(r,status="verified",r2_key="key")):
-            E.sync(p)
-        rr=json.loads(p.read_text())["races"]["r"]
-        self.assertEqual(rr["cells"][0]["times_ms"],[3,4])
-        self.assertEqual(rr["cells"][0]["median_ms"],3.5)
-        self.assertNotIn("evidence_failure",rr)
-        self.assertEqual(rr["cells"][0]["measurement"]["retained_outputs"]["status"], "verified")
-        with tarfile.open(d/"synced-receipt.tar.gz") as receipt:
-            retained = json.load(receipt.extractfile("result.json"))
-        self.assertEqual(retained["cells"], rr["cells"])
-        with patch.object(E, "upload") as again:
-            E.sync(p)
-        again.assert_not_called()
-        self.assertEqual(json.loads(p.read_text())["races"]["r"], rr)
-
     def test_preflight_failure_never_enters_timed_driver(self):
         from types import SimpleNamespace
         B=load("bench_board")
         directory=self.root/"run";directory.mkdir()
         evidence=SimpleNamespace(begin=lambda *a: (directory, {}), write=E.write, seal=lambda *a: None,
-                                 scores_opponent=E.scores_opponent, discard_race_arrays=lambda *a: 0)
+                                 discard_race_arrays=lambda *a: 0, NOT_ARCHIVED=E.NOT_ARCHIVED,
+                                 public_ref=E.public_ref)
         original=B._load_tool
         race=dict(id="r",family="algos",lane="ridge",dataset="synthetic",rows=None,
                   arms=["ours","lib"],opponents=["lib"],our_arms={"ours":"identical"})
@@ -299,41 +213,13 @@ class Evidence(unittest.TestCase):
                  command=["python", "driver.py", "--seed", "7"])
         E.write(d/"workers/1.json",dict(status="recorded",arms={receipt_arm:"library"},environment={},
                 versions={receipt_arm:worker_version},hardware=hardware if worker_hardware is None else worker_hardware))
-        E.seal(dict(out=str(self.root),with_opponents=True,measurement_inventory={},measurement_source={"status":"local"},
-                    evidence_r2=False), d, dict(source={},dataset={"identity":"abc"},hardware={}),rec)
+        E.seal(dict(out=str(self.root),with_opponents=True,measurement_inventory={},measurement_source={"status":"commit"}),
+               d, dict(source={},dataset={"identity":"abc"},hardware={}),rec)
         return rec, cell
 
-    def test_seal_keeps_scored_and_quality_reference_output_bytes(self):
-        import tarfile
-        payload = b"retained scored array bytes"
-        self.sealed_cell(output_bytes=payload)
-        with tarfile.open(self.root/"evidence/runs/r1/run.tar.gz") as archive:
-            self.assertEqual(archive.extractfile("run/work/quality-reference/reference.npz").read(), payload)
-
-    def test_classical_arrays_must_exist_and_match_scored_digest(self):
-        import hashlib
-        import numpy as np
-        import bench_board_state as state
-        arrays = {"labels": np.array([0, 0, 1, 1], dtype=np.int32)}
-        h = hashlib.sha256(b"labels" + arrays["labels"].tobytes()).hexdigest()[:16]
-        cell = dict(arm="ours", status="ok", hash=h,
-                    state_receipts=[state.scored_receipt(arrays)])
-        rec = dict(lane="hdbscan", dataset="fixture", cells=[cell])
-        payload = io.BytesIO(); np.savez(payload, **arrays)
-        name = "run/work/hdbscan-fixture-ours.npz"
-        refs, missing = E.classical_output_refs(rec, {name: payload.getvalue()})
-        self.assertFalse(missing)
-        self.assertEqual(refs[("fit", "ours")]["output_sha256"], state.canonical_hash(arrays))
-        self.assertIn(("fit", "ours"), E.classical_output_refs(rec, {})[1])
-        refs, missing = E.classical_output_refs(rec, {name: b'PK\x03\x04truncated archive'})
-        self.assertFalse(refs)
-        self.assertIn(("fit", "ours"), missing)
-        rec["cells"].append(dict(cell, arm="library"))
-        refs, missing = E.classical_output_refs(rec, {name: payload.getvalue()})
-        self.assertIn(("fit", "ours"), refs)
-        self.assertEqual(set(missing), {("fit", "library")})
-        cell["hash"] = "changed"
-        self.assertIn(("fit", "ours"), E.classical_output_refs(rec, {name: payload.getvalue()})[1])
+    def test_seal_writes_no_archive_of_scored_or_quality_reference_bytes(self):
+        self.sealed_cell(output_bytes=b"scored array bytes")
+        self.assertFalse(list(self.root.rglob("*.tar.gz")))
 
     def test_complete_record_retains_call_settings_seed_and_final_receipt(self):
         rec,cell=self.sealed_cell()
@@ -341,9 +227,8 @@ class Evidence(unittest.TestCase):
         self.assertEqual(m["completeness"],"complete",m["missing"])
         self.assertEqual(m["seed"],7)
         self.assertEqual(m["invocation"]["effective_arguments"]["alpha"],1)
-        with tarfile.open(self.root/"evidence/runs/r1/receipt.tar.gz") as t:
-            saved=json.load(t.extractfile("result.json"))
-        self.assertEqual(saved["cells"][0]["measurement"],m)
+        self.assertEqual(m["evidence_scope"],"results")
+        self.assertEqual(rec["evidence_receipt"]["status"],"not-archived")
 
     def test_same_library_different_arm_cannot_supply_receipt(self):
         rec,cell=self.sealed_cell(receipt_arm="lib-other")

@@ -30,14 +30,31 @@
 # Every upload writes one status line to <results-dir>/persist.log:
 #   UPLOADED name=00.tgz seq=3 label=periodic bytes=.. sha256=..   FAILED name=.. http=..   REJECTED (403: expired
 #   or wrong key)   EXPIRED (URLs past their expiry: nothing more is sent)   READBACK-OK|READBACK-MISMATCH
-# Excluded from every tarball: venv, venv-*, .venv, .pixi, *.whl, .cache, __pycache__, .mojo_cache,
-# node_modules, *.persist.json, persist.json, plus the json's "excludes", and every executable or shared-library
-# BINARY of 1 MiB or more (ELF or Mach-O magic; 2026-11-21: the nvc-measure job persisted a 144 MB bin/run_gpu; a
-# job keeps results, never binaries, AGENTS.md "What a measurement keeps"; each upload logs EXCLUDED-BINARIES;
-# PERSIST_KEEP_BINARIES=1 keeps them). Nothing else is left out: the json's
-# `pieces` (minted from --max-total-gb) bounds one upload; a results dir that needs more pieces logs OVER-BUDGET
-# and that upload fails (re-mint with `box_persist.py remint --tag <tag> --max-total-gb N`). No whole tarball is
-# ever staged on the box (2026-11-14: a 27 GB staging tarball could never leave the full 80 GB L40S pod).
+# WHAT IS SENT (AGENTS.md "What a run keeps", Andrew, 2026-12-04): never the whole results dir, only its RESULTS
+# BUNDLE, built by one allow-list (build_bundle) into <root>/state/<tag>/bundle/ (hard links where the file system
+# allows, so it costs no second copy) and tarred from there:
+#   results   *.json *.jsonl *.tsv *.csv *.txt *.md *.sha256 *.yaml *.yml *.toml *.xml *.html *.exit *.rc and the bare
+#             names status, exit, rc, cmd, command, SUMMARY, DONE, FAILED: kept whole up to PERSIST_RESULT_MAX_BYTES
+#             (32 MiB); a larger text result keeps its tail, a larger *.json / *.jsonl is dropped (OVERSIZE row)
+#   logs      *.log *.out *.err *.nohup *.stdout *.stderr: a log of at most PERSIST_LOG_TAIL_LINES (200) lines and
+#             PERSIST_LOG_TAIL_BYTES (64 KiB) is kept whole; a longer one becomes, at the same path, a header, its
+#             first error block when that lies before the tail (a failed row's error), its marker lines (the
+#             `WORD key=value` summary lines the tools grep: RECORDED, ALGOS, VERIFIED, ...; at most 2,000) and its
+#             last 200 lines
+#   pinned    every path matching a pattern of the json's "keeps" (box_persist.py mint --keep) or of a line of
+#             <results>/persist-keep.txt (the job's own list), plus evidence/* (the staged verification evidence
+#             parts, already capped by tools/verification_evidence.py): kept whole, whatever it is. A job pins only
+#             what a board, the paper or a release reads back (tools/ops/release_gate_job.sh pins its autograd set).
+#   dropped   everything else: binaries, wheels, archives, arrays, models, build trees, source copies; directories
+#             venv*, .venv, *-venv, .pixi, .cache, .mojo_cache, __pycache__, node_modules, site-packages, .git are
+#             not walked; the job's persist json, *.persist.json and ts-urls.tsv (presigned URLs) never leave.
+# The bundle's persist-bundle.tsv lists every walked file (path, kind, bytes, bytes kept) and persist.log gets one
+# BUNDLE line per upload. `box_persist_run.sh --bundle <dir> <out>` builds the same bundle anywhere (the Mac's
+# results dirs); `--bundle-tar <base> <path>...` streams the bundle of those paths under <base> as a tar on stdout
+# (tools/box_archive.sh runs it on a box before a teardown). The json's `pieces` (minted from --max-total-gb) bounds
+# one upload; a bundle that needs more pieces logs OVER-BUDGET and that upload fails (re-mint with
+# `box_persist.py remint --tag <tag> --max-total-gb N`). No whole tarball is ever staged on the box (2026-11-14: a
+# 27 GB staging tarball could never leave the full 80 GB L40S pod).
 #
 # Box state: <root>/active/<tag>.env (one per running job; what --flush-all walks), <root>/state/<tag>/ (upload
 # counter, entries, lock). <root> is $BOX_PERSIST_ROOT, else the parent of this script's bin/ directory, else
@@ -53,7 +70,18 @@ POLL=${PERSIST_POLL_SEC:-2}
 GRACE=${PERSIST_TERM_GRACE_SEC:-10}
 PUT_MAX=${PERSIST_PUT_MAX_SEC:-1800}
 FINAL_PUT_MAX=${PERSIST_FINAL_PUT_MAX_SEC:-300}
-DEFAULT_EXCLUDES='venv venv-* .venv .pixi *.whl .cache __pycache__ .mojo_cache node_modules *.persist.json persist.json'
+LOG_TAIL_LINES=${PERSIST_LOG_TAIL_LINES:-200}
+LOG_TAIL_BYTES=${PERSIST_LOG_TAIL_BYTES:-65536}
+RESULT_MAX_BYTES=${PERSIST_RESULT_MAX_BYTES:-33554432}
+ERR_BLOCK_BYTES=16384
+MARK_MAX_LINES=2000
+MARK_MAX_BYTES=262144
+DEFAULT_KEEPS='evidence/*'
+KEEP_FILE=persist-keep.txt
+# the first error of a log (a failed row's error block) and the machine-readable marker lines the tools grep
+ERR_RE='Traceback|[Ee]rror[: ]|FAILED|FAIL:|panic|Segmentation fault|Killed|Aborted|core dumped|REFUSED'
+MARK_RE='^[A-Z][A-Z0-9_-]{2,}( |=|:|$)'
+MARK_NOISE_RE='^(INFO|DEBUG|WARNING|WARN|NOTE|TRACE)( |:|$)'
 
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 sum256() { if command -v sha256sum > /dev/null 2>&1; then sha256sum "$1" | cut -c1-64; else shasum -a 256 "$1" | cut -c1-64; fi; }
@@ -85,7 +113,7 @@ jget() {
 load_job() {  # JSON RES set
     [ -r "$JSON" ] || die "no persist json $JSON"
     TAG=$(jget tag); PREFIX=$(jget prefix); SLOTS=$(jget slots); EVERY=$(jget every_sec)
-    EXTRA_EXCL=$(jget excludes)
+    KEEPS=$(jget keeps)
     case "$TAG" in ''|*[!A-Za-z0-9._-]*) die "persist json $JSON has no valid tag" ;; esac
     case "$SLOTS" in ''|*[!0-9]*) SLOTS=1 ;; esac; [ "$SLOTS" -ge 1 ] || SLOTS=1
     case "$EVERY" in ''|*[!0-9]*) EVERY=900 ;; esac; [ "$EVERY" -ge 1 ] || EVERY=900
@@ -133,34 +161,106 @@ gz_stream() {  # gzip stdin to stdout on every core when pigz is there (HARD RUL
 }
 sha_stdin() { if command -v sha256sum > /dev/null 2>&1; then sha256sum | cut -c1-64; else shasum -a 256 | cut -c1-64; fi; }
 
-# the results dir's binaries (ELF or Mach-O executables and shared libraries of 1 MiB or more) as tar exclude
-# patterns ("./<path>", the member names `tar -C "$RES" .` writes), one per line in $ST/binary-excludes. Only files
-# of 1 MiB or more have their first four bytes read, so a results dir of thousands of small files costs one find.
-binary_excludes() {
-    local f="$ST/binary-excludes" p m
-    : > "$f"
-    [ "${PERSIST_KEEP_BINARIES:-0}" = 1 ] && return 0
-    find "$RES" -type f -size +1023k 2> /dev/null | while IFS= read -r p; do
-        m=$(head -c 4 "$p" 2> /dev/null | od -An -tx1 | tr -d ' \n')
-        case "$m" in
-            7f454c46|cffaedfe|cefaedfe|feedfacf|feedface) printf './%s\n' "${p#"$RES"/}" >> "$f" ;;
-        esac
-    done
-    [ -s "$f" ] && plog "EXCLUDED-BINARIES count=$(wc -l < "$f" | tr -d ' ') first=$(head -n 1 "$f")"
-    return 0
+# ---------------------------------------------------------------- the results bundle (AGENTS.md "What a run keeps")
+bundle_kind() {  # <relative path> <pinned 0|1> -> secret|pin|log|result|json|drop
+    local rel=$1 base=${1##*/}
+    case "$base" in persist.json|*.persist.json|ts-urls.tsv|curl.*.cfg) echo secret; return ;; esac
+    [ "$2" = 1 ] && { echo pin; return; }
+    case "$base" in
+        *.log|*.out|*.err|*.nohup|*.stdout|*.stderr|*.log.[0-9]*) echo log ;;
+        *.json|*.jsonl) echo json ;;
+        *.tsv|*.csv|*.txt|*.md|*.sha256|*.yaml|*.yml|*.toml|*.xml|*.html|*.exit|*.rc) echo result ;;
+        status|STATUS|exit|rc|cmd|command|SUMMARY|DONE|FAILED) echo result ;;
+        *) echo drop ;;
+    esac
 }
 
-tar_stream() {  # the results dir as one tar on stdout; rc 0 or 1 (GNU: files changed while read) is a tarball
-    local ex=() p jb
-    for p in $DEFAULT_EXCLUDES $EXTRA_EXCL; do ex+=("--exclude=$p"); done
-    jb=$(basename "$JSON"); ex+=("--exclude=$jb")
-    # the native-check program cache's presigned URL map (tools/nvidia_central.sh central_submit stages it 0600 as
-    # <jobs>/<tag>/ts-urls.tsv beside job.sh, outside the results dir) is never persisted, even when a
-    # --results dir holds the jobs directory (rel-fix-1, 2026-11-26)
-    ex+=("--exclude=ts-urls.tsv")
-    binary_excludes
-    [ -s "$ST/binary-excludes" ] && ex+=(-X "$ST/binary-excludes")
-    tar -cf - "${ex[@]}" -C "$RES" . 2>> "$ST/tar.err"
+pinned() {  # <relative path> <patterns...>: 0 when a pattern matches (shell glob over the whole path; * crosses /)
+    local rel=$1 pat; shift
+    for pat in "$@"; do
+        # shellcheck disable=SC2254
+        case "$rel" in $pat) return 0 ;; esac
+    done
+    return 1
+}
+
+link_or_copy() { ln "$1" "$2" 2> /dev/null || cp -p "$1" "$2"; }
+
+log_tail() {  # <src> <dst> <rel> <bytes> <lines>: a long log's header, first error block, marker lines and tail
+    local src=$1 rel=$3 bytes=$4 lines=$5 first a b
+    {
+        printf '# box_persist: %s is %s bytes, %s lines; kept: its first error block, marker lines and last %s lines. The full log is not kept (AGENTS.md "What a run keeps").\n' \
+            "$rel" "$bytes" "$lines" "$LOG_TAIL_LINES"
+        first=$(grep -n -m 1 -E "$ERR_RE" "$src" 2> /dev/null | cut -d: -f1)
+        if [ -n "$first" ] && [ "$first" -le $(( lines - LOG_TAIL_LINES )) ]; then
+            a=$(( first > 5 ? first - 5 : 1 )); b=$(( first + 40 ))
+            printf '# ---- first error block (lines %s-%s) ----\n' "$a" "$b"
+            sed -n "${a},${b}p" "$src" 2> /dev/null | head -c "$ERR_BLOCK_BYTES"
+        fi
+        printf '# ---- marker lines ----\n'
+        grep -E "$MARK_RE" "$src" 2> /dev/null | grep -v -E "$MARK_NOISE_RE" 2> /dev/null | head -n "$MARK_MAX_LINES" 2> /dev/null \
+            | head -c "$MARK_MAX_BYTES" 2> /dev/null
+        printf '# ---- last %s lines ----\n' "$LOG_TAIL_LINES"
+        tail -c "$LOG_TAIL_BYTES" "$src" 2> /dev/null | tail -n "$LOG_TAIL_LINES"
+    } > "$2"
+}
+
+# build_bundle <src dir> <bundle dir> <prune dir or ''> [relative paths to walk...]: the allow-list above, into a
+# fresh <bundle dir>; prints the BUNDLE summary line. With no paths, the whole <src dir> is walked.
+build_bundle() {
+    local src=$1 B=$2 skip=$3 rel p kind bytes lines kept n=0 nk=0 nt=0 np=0 nd=0 db=0 kb=0 no=0 keeps start
+    shift 3
+    rm -rf "$B" && mkdir -p "$B" || { echo "BUNDLE-FAILED cannot create $B"; return 1; }
+    set -f
+    keeps="$DEFAULT_KEEPS ${KEEPS:-}"
+    [ -r "$src/$KEEP_FILE" ] && keeps="$keeps $(grep -v -E '^[[:space:]]*(#|$)' "$src/$KEEP_FILE" | tr '\n' ' ')"
+    [ $# -gt 0 ] || set -- .
+    local walk=() keeparr=() pat
+    for start in "$@"; do [ -e "$src/$start" ] && walk+=("$src/$start"); done
+    for pat in $keeps; do keeparr+=("$pat"); done
+    set +f
+    printf 'path\tkind\tbytes\tkept_bytes\n' > "$B/persist-bundle.tsv"
+    [ ${#walk[@]} -gt 0 ] || { echo "BUNDLE files=0 kept=0 tailed=0 pinned=0 dropped=0 oversize=0 dropped_bytes=0 bytes=0"; return 0; }
+    while IFS= read -r -d '' p; do
+        rel=${p#"$src"/}; rel=${rel#./}
+        [ "$rel" = persist-bundle.tsv ] && continue
+        if [ ${#keeparr[@]} -gt 0 ] && pinned "$rel" "${keeparr[@]}"; then kind=$(bundle_kind "$rel" 1); else kind=$(bundle_kind "$rel" 0); fi
+        bytes=$(wc -c < "$p" 2> /dev/null | tr -d ' '); bytes=${bytes:-0}
+        n=$((n + 1)); kept=0
+        case "$kind" in
+            json) if [ "$bytes" -gt "$RESULT_MAX_BYTES" ]; then kind=oversize; else kind=result; fi ;;
+            result) [ "$bytes" -le "$RESULT_MAX_BYTES" ] || kind=log ;;
+        esac
+        case "$kind" in
+            pin|result|log) mkdir -p "$B/$(dirname "$rel")" ;;
+        esac
+        case "$kind" in
+            pin) link_or_copy "$p" "$B/$rel" && kept=$bytes; np=$((np + 1)) ;;
+            result) link_or_copy "$p" "$B/$rel" && kept=$bytes; nk=$((nk + 1)) ;;
+            log)
+                lines=$(wc -l < "$p" 2> /dev/null | tr -d ' '); lines=${lines:-0}
+                if [ "$bytes" -le "$LOG_TAIL_BYTES" ] && [ "$lines" -le "$LOG_TAIL_LINES" ]; then
+                    link_or_copy "$p" "$B/$rel" && kept=$bytes; nk=$((nk + 1)); kind=result
+                else
+                    log_tail "$p" "$B/$rel" "$rel" "$bytes" "$lines"; kept=$(wc -c < "$B/$rel" | tr -d ' '); nt=$((nt + 1)); kind=tail
+                fi ;;
+            oversize) no=$((no + 1)); db=$((db + bytes)) ;;
+            *) nd=$((nd + 1)); db=$((db + bytes)) ;;
+        esac
+        kb=$((kb + kept))
+        printf '%s\t%s\t%s\t%s\n' "$rel" "$kind" "$bytes" "$kept" >> "$B/persist-bundle.tsv"
+    done < <(find "${walk[@]}" \( -type d \( -name 'venv' -o -name 'venv-*' -o -name '*-venv' -o -name '.venv' -o -name '.pixi' \
+                 -o -name '.cache' -o -name '.mojo_cache' -o -name '__pycache__' -o -name 'node_modules' -o -name 'site-packages' \
+                 -o -name '.git' ${skip:+-o -path "$skip"} \) -prune \) -o -type f -print0 2> /dev/null)
+    echo "BUNDLE files=$n kept=$nk tailed=$nt pinned=$np dropped=$nd oversize=$no dropped_bytes=$db bytes=$kb"
+}
+
+tar_stream() {  # the results bundle as one tar on stdout; rc 0 or 1 (GNU: files changed while read) is a tarball
+    local line
+    line=$(build_bundle "$RES" "$ST/bundle" "$ROOT")
+    plog "$line"
+    case "$line" in BUNDLE-FAILED*) return 2 ;; esac
+    tar -cf - -C "$ST/bundle" . 2>> "$ST/tar.err"
 }
 
 # reads the gzip stream on stdin and PUTs it in pieces of at most max_bytes: <base>.00.tgz, <base>.01.tgz, ... each
@@ -263,7 +363,7 @@ snapshot() {  # <label> [exit] [why]
     pst=("${PIPESTATUS[@]}")
     exec 7>&-
     wait "$hp" 2> /dev/null
-    rm -f "$fifo" "$ST/piece" "$ST/piece.sha256"
+    rm -f "$fifo" "$ST/piece" "$ST/piece.sha256"; rm -rf "$ST/bundle"
     if [ "${pst[2]}" != 0 ]; then unlock; return 1; fi
     if [ "${pst[0]}" -gt 1 ] || [ "${pst[1]}" != 0 ]; then plog "TAR-FAILED name=$name tar=${pst[0]} gzip=${pst[1]} (see $ST/tar.err)"; unlock; return 1; fi
     sha=$(cat "$ST/whole.sha" 2> /dev/null); bytes=$(awk -F: '{ s += $3 } END { printf "%d", s }' "$ST/pieces.lst")
@@ -402,6 +502,17 @@ case "${1:-}" in
     --snapshot)
         shift; JSON="${1:?--snapshot <json> <results> [label]}"; RES="${2:?results dir}"; label=${3:-flush}
         load_job; snapshot "$label" "" "$label"; exit $? ;;
-    ''|-h|--help) sed -n 2,41p "$0"; exit 2 ;;
+    --bundle)  # <dir> <out>: the results bundle of <dir> into <out> (replaced); keeps: PERSIST_KEEPS and <dir>/persist-keep.txt
+        shift; [ $# -eq 2 ] || die "usage: box_persist_run.sh --bundle <dir> <out>"
+        src=$(cd "$1" && pwd) || die "no dir $1"; KEEPS=${PERSIST_KEEPS:-}
+        mkdir -p "$2" && out=$(cd "$2" && pwd) || die "cannot create $2"
+        case "$out/" in "$src"/*) build_bundle "$src" "$out" "$out" ;; *) build_bundle "$src" "$out" '' ;; esac; exit $? ;;
+    --bundle-tar)  # <base> <relative path>...: the bundle of those paths as a tar on stdout (a teardown's archive)
+        shift; [ $# -ge 2 ] || die "usage: box_persist_run.sh --bundle-tar <base> <relative path>..."
+        src=$(cd "$1" && pwd) || die "no dir $1"; shift; KEEPS=${PERSIST_KEEPS:-}
+        tmpb=$(mktemp -d "${TMPDIR:-/tmp}/persist-bundle.XXXXXX") || die "no temp dir"
+        build_bundle "$src" "$tmpb" "$tmpb" "$@" >&2 || { rm -rf "$tmpb"; exit 1; }
+        tar -cf - -C "$tmpb" .; rc=$?; rm -rf "$tmpb"; exit $rc ;;
+    ''|-h|--help) sed -n 2,60p "$0"; exit 2 ;;
     *) run_job "$@" ;;
 esac

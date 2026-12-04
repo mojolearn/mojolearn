@@ -339,7 +339,7 @@ export GQ_DIR=$QD GQ_LOCKD=$LOCKD GQ_UNIT=nvq; $NVQ ensure; sleep 7; $NVQ lease-
     echo "the queue lease ($NVQ, idle $NVC_IDLE_MIN min) owns this pod since $(date -u +%FT%TZ)" > "$STATE_ROOT/$k/QUEUE_LEASE"
     # the pod's own R2 archive: before the lease deletes the pod it flushes every box-persisted job and uploads the
     # queue dir (every job's log and record) with these URLs (7 days, the presign limit; `install` re-mints them)
-    if bp_prepare "nvc-pod-$k" nvidia_central-pod "$TMPD/podpersist.sh" --slots 1 --every-min 60 --days 7 --exclude 'gpu*.lock'; then
+    if bp_prepare "nvc-pod-$k" nvidia_central-pod "$TMPD/podpersist.sh" --slots 1 --every-min 60 --days 7; then
         out=$({ cat "$TMPD/podpersist.sh"; printf 'echo %s > %s/pod_persist\n' "$(sq "$BP_JSON")" "$QD"; } | BOX_TIMEOUT=120 box "bash -s") || true
         printf '%s\n' "$out" | grep -q '^BOX_PERSIST_STAGED ' && say "$k: the queue dir goes to R2 ($BP_TAG) before any lease delete" \
             || say "$k: WARNING: the pod archive did not stage; jobs still persist one by one"

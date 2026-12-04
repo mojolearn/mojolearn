@@ -346,10 +346,13 @@ def _pair_problems(race, ours, opp):
         if m:
             if m.get("completeness") != "complete":
                 missing.extend(m.get("missing") or ["incomplete measurement record"])
-            if cell is ours and m.get("evidence_scope") == "own-arms":
-                # An own-arms job (AGENTS.md "What a measurement keeps", Andrew, 2026-11-20) keeps no source or run
-                # archive: the commit is the record of the source, and the scored output and model hashes stand in
-                # the record (bench_board_evidence.scores_opponent). Our cell needs its commit, never an archive.
+            if (m.get("evidence_scope") == "results") or (cell is ours and m.get("evidence_scope") == "own-arms"):
+                # A record since 2026-12-04 (AGENTS.md "What a run keeps", evidence_scope "results"), ours or an
+                # opponent's, and our cell of an own-arms record (2026-11-20) keep no source or run archive: the
+                # commit is the record of the source, and the scored output and model hashes stand in the record.
+                # Such a cell needs its commit, never an archive. FAIRNESS FIX (2026-12-04 audit): an opponent cell
+                # scored after the storage rule changed would otherwise be marked broken for the archive the rule
+                # forbids; records of the older "opponent" scope keep their archive checks below.
                 if not re.fullmatch(r"[0-9a-f]{40}", str((m.get("source") or {}).get("commit") or "")):
                     missing.append("measurement source commit missing")
                 continue

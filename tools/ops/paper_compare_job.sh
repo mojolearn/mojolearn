@@ -113,7 +113,7 @@
 # board or owed phase refuses to start (exit 28) when the free disk is below its predicted evidence (disk_gate,
 # printed as a DISK line; a timed board counts only its races not yet done in its board.json). Every timed board runs
 # with --drop-race-scratch: each race's driver scratch (work/) goes once its record and evidence are written (the
-# 80 GB L40S pod filled during the d95f805cce full board, 2026-11-17); since 2026-11-20 an own-arms race's evidence
+# 80 GB L40S pod filled during the d95f805cce full board, 2026-11-17); since 2026-11-20 a race's evidence
 # is its board row, logs and small JSON, no archive and no arrays (see the note after box_job_lib); the prepared input blocks
 # in the cache stay, because the prior boards later in this job read the same blocks.
 # RESUME (2026-11-17): a job cut by the 240-minute cap ends its open phase with a `partial <done>/<total> <board>` line
@@ -129,10 +129,11 @@ set -uo pipefail
 JOB_NAME=paper-compare-job
 # shellcheck source=tools/ops/box_job_lib.sh
 source "$(dirname "$0")/box_job_lib.sh"
-# OWN ARMS ONLY, SO NO BULKY EVIDENCE (AGENTS.md "What a measurement keeps", Andrew, 2026-11-20): bench_board writes no
-# source, run, receipt or loaded-module archive here and deletes each race's arrays once its quality and hashes are
-# recorded (tools/bench_board_evidence.py scores_opponent / discard_race_arrays). A race leaves its board row, logs and
-# small JSON (about 1-3 MB); the disk gates count 4 MB a race and no per-board module archive.
+# NO BULKY EVIDENCE (AGENTS.md "What a run keeps", Andrew, 2026-12-04): bench_board writes no source, run, receipt or
+# loaded-module archive in any job and deletes each race's arrays once its quality and hashes are recorded
+# (tools/bench_board_evidence.py seal / discard_race_arrays). A race leaves its board row, logs and small JSON (about
+# 1-3 MB); the disk gates count 4 MB a race and no per-board module archive. What leaves the box is the results bundle
+# (tools/box_persist_run.sh): the rows and JSON whole, each log's tail.
 PC_EVIDENCE_MB_PER_RACE=${PC_EVIDENCE_MB_PER_RACE:-4}
 PC_LOADED_MB=${PC_LOADED_MB:-0}
 export PC_EVIDENCE_MB_PER_RACE PC_LOADED_MB

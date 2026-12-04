@@ -404,7 +404,10 @@ def test_the_build_prints_the_cache_in_one_line_and_the_gpu_job_shows_it():
 def test_the_url_map_never_reaches_the_persisted_results():
     """rel-fix-1 (review item 7): the 0600 presigned map is staged beside job.sh; a results dir that holds the jobs
     directory still never uploads it."""
-    assert '--exclude=ts-urls.tsv' in (ROOT / "tools/box_persist_run.sh").read_text()
+    # the results bundle's allow-list classes ts-urls.tsv as a secret: never sent (tools/box_persist_run.sh bundle_kind;
+    # tools/test_box_persist.py test_results_bundle_allow_list runs it)
+    assert any("ts-urls.tsv" in line and "echo secret" in line
+               for line in (ROOT / "tools/box_persist_run.sh").read_text().splitlines())
     assert "tsmap=$BP_BOX_ROOT/jobs/$BP_TAG/ts-urls.tsv" in (ROOT / "tools/nvidia_central.sh").read_text()
 
 

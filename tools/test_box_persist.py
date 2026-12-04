@@ -230,7 +230,7 @@ class TestSigning(Base):
         self.assertTrue(u.endswith("X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"), u)
 
     def test_mint_json(self):
-        r = self.tool("mint", "--tag", "m1", "--slots", "3", "--every-min", "5", "--days", "2", "--exclude", "big")
+        r = self.tool("mint", "--tag", "m1", "--slots", "3", "--every-min", "5", "--days", "2", "--keep", "out/bin/*")
         p = r.stdout.strip()
         self.assertEqual(stat.S_IMODE(os.stat(p).st_mode), 0o600)
         with open(p) as fh:
@@ -240,13 +240,14 @@ class TestSigning(Base):
                   "final.sha.put", "manifest.put"):
             self.assertIn(k, j)
         self.assertNotIn("slot.03.sha.put", j)
-        # 64 GB in 3800 MB pieces by default: 18 piece URLs per upload, and no single-object URL is minted
-        self.assertEqual(j["pieces"], "18")
-        self.assertIn("final.p17.put", j)
-        self.assertNotIn("final.p18.put", j)
+        # 8 GB in 3800 MB pieces by default: 3 piece URLs per upload, and no single-object URL is minted
+        self.assertEqual(j["pieces"], "3")
+        self.assertIn("final.p02.put", j)
+        self.assertNotIn("final.p03.put", j)
         self.assertNotIn("final.put", j)
         self.assertEqual(j["every_sec"], "300")
-        self.assertEqual(j["excludes"], "big")
+        self.assertEqual(j["keeps"], "out/bin/*")
+        self.assertNotIn("excludes", j)
         self.assertIn("/%s/measurements/box-jobs/" % BUCKET, j["final.p00.put"])
         self.assertIn("/final.00.tgz?", j["final.p00.put"])
         self.assertNotIn(SECRET, text)
@@ -317,59 +318,103 @@ class TestRun(Base):
         self.assertEqual(self.obj(tag, "01.tgz.sha256").decode().split()[0], sh256(self.whole(tag, "01.tgz")))
         self.assertEqual(m["uploads"][-1]["name"], "final.tgz")
 
-    def test_exclusions(self):
-        tag, js = self.stage(extra=("--exclude", "scratch"))
+    def test_results_bundle_allow_list(self):
+        # AGENTS.md "What a run keeps" (2026-12-04): only the results bundle leaves the box: results kept whole, long
+        # logs as their tail + first error block + marker lines, pinned paths whole, everything else dropped
+        tag, js = self.stage(extra=("--keep", "pinned/*"))
         res = os.path.join(self.w, "res")
-        for d in ("venv/lib", ".pixi/envs", "artifacts", ".cache", "keep", "scratch", "venv-old", "sub/__pycache__"):
+        for d in ("venv/lib", ".pixi/envs", "artifacts", ".cache", "keep", "sub/__pycache__", "pinned", "evidence/cpu/smoke"):
             os.makedirs(os.path.join(res, d), exist_ok=True)
-        for f in ("venv/lib/x", ".pixi/envs/y", "artifacts/m.whl", "artifacts/notes.txt", ".cache/z", "keep/real.txt",
-                  "scratch/s", "venv-old/v", "sub/__pycache__/c.pyc", "sub/a.py", "my.persist.json"):
-            with open(os.path.join(res, f), "w") as fh:
-                fh.write("x")
+        files = {"venv/lib/x.json": "x", ".pixi/envs/y.json": "y", "artifacts/m.whl": "w", "artifacts/notes.txt": "n",
+                 ".cache/z.json": "z", "keep/real.json": "{}", "keep/rows.tsv": "a\tb\n", "sub/__pycache__/c.pyc": "c",
+                 "sub/a.py": "src", "my.persist.json": "{}", "ts-urls.tsv": "secret", "model.npz": "arr",
+                 "src.tar.gz": "tgz", "pinned/run_gpu": "\x7fELFbinary", "evidence/cpu/smoke/job.log": "e\n" * 500,
+                 "status": "ok", "small.log": "short log\n", "job.exit": "0\n"}
+        for rel, body in files.items():
+            with open(os.path.join(res, rel), "w") as fh:
+                fh.write(body)
+        with open(os.path.join(res, "persist-keep.txt"), "w") as fh:
+            fh.write("# the job's own pins\nartifacts/m.whl\n")
+        with open(os.path.join(res, "long.log"), "w") as fh:
+            for i in range(3000):
+                fh.write("row %d\n" % i)
+                if i == 10:
+                    fh.write("Traceback (most recent call last):\n  boom\n")
+                if i == 1500:
+                    fh.write("RECORDED lane-x rc=0 admissible=yes\n")
         shutil.copy(js, os.path.join(res, "persist.json"))
         rc, _, _ = self.runner(js, res, "true")
         self.assertEqual(rc, 0)
-        names = [n for n in tar_names(self.whole(tag, "final.tgz")) if n not in ("", ".")]
+        fin = self.whole(tag, "final.tgz")
+        names = [n for n in tar_names(fin) if n not in ("", ".")]
         for n in names:
-            for bad in ("venv", ".pixi", ".whl", ".cache", "scratch", "__pycache__", "persist.json"):
+            for bad in ("venv", ".pixi", ".cache", "__pycache__", "persist.json", "ts-urls", ".npz", ".tar.gz", "a.py"):
                 self.assertNotIn(bad, n, names)
-        for good in ("keep/real.txt", "artifacts/notes.txt", "sub/a.py", "persist.log", "command.log"):
+        for good in ("keep/real.json", "keep/rows.tsv", "artifacts/notes.txt", "artifacts/m.whl", "pinned/run_gpu",
+                     "evidence/cpu/smoke/job.log", "status", "small.log", "job.exit", "persist.log", "command.log",
+                     "long.log", "persist-bundle.tsv", "persist-keep.txt"):
             self.assertIn(good, names)
+        with tarfile.open(fileobj=io.BytesIO(fin)) as tf:
+            tail = tf.extractfile("./long.log").read().decode()
+            self.assertEqual(tf.extractfile("./evidence/cpu/smoke/job.log").read(), b"e\n" * 500, "evidence is pinned whole")
+            self.assertEqual(tf.extractfile("./small.log").read(), b"short log\n")
+            rows = tf.extractfile("./persist-bundle.tsv").read().decode()
+        self.assertTrue(tail.startswith("# box_persist: long.log is "), tail[:200])
+        self.assertIn("Traceback (most recent call last):", tail)
+        self.assertIn("RECORDED lane-x rc=0 admissible=yes", tail)
+        self.assertIn("row 2999", tail)
+        self.assertNotIn("row 700\n", tail)
+        self.assertLess(len(tail), 16 * 1024)
+        self.assertIn("long.log\ttail\t", rows)
+        self.assertIn("model.npz\tdrop\t", rows)
+        self.assertIn("pinned/run_gpu\tpin\t", rows)
+        self.assertIn("ts-urls.tsv\tsecret\t", rows)
+        self.assertRegex(self.plog(res), r"BUNDLE files=\d+ kept=\d+ tailed=\d+ pinned=3 dropped=\d+")
+        self.assertFalse(os.path.exists(os.path.join(self.box, "state", tag, "bundle")), "the staged bundle is removed")
 
-    def test_binaries_are_not_kept(self):
-        # 2026-11-21: the nvc-measure job persisted its 144 MB bin/run_gpu. Executables and shared libraries of 1 MiB
-        # or more (ELF / Mach-O magic) leave every tarball; a large non-binary result and a small binary stay;
-        # PERSIST_KEEP_BINARIES=1 keeps them
-        big = 1100 * 1024
-        files = {"bin/run_gpu": b"\x7fELF" + b"\0" * big, "lib/x.so": b"\x7fELF" + b"\1" * big,
-                 "mac/tool": b"\xcf\xfa\xed\xfe" + b"\0" * big, "results/big.json": b"[" + b"0," * (big // 2) + b"0]",
-                 "small/elf": b"\x7fELF" + b"\0" * 100}
-        for keep in (False, True):
-            tag, js = self.stage()
-            res = os.path.join(self.w, "res-bin-%d" % keep)
-            for rel, body in files.items():
-                os.makedirs(os.path.dirname(os.path.join(res, rel)), exist_ok=True)
-                with open(os.path.join(res, rel), "wb") as fh:
-                    fh.write(body)
-            if keep:
-                self.env["PERSIST_KEEP_BINARIES"] = "1"
-            try:
-                rc, _, _ = self.runner(js, res, "true")
-            finally:
-                self.env.pop("PERSIST_KEEP_BINARIES", None)
-            self.assertEqual(rc, 0)
-            names = {n[2:] if n.startswith("./") else n for n in tar_names(self.whole(tag, "final.tgz"))}
-            for rel in ("results/big.json", "small/elf"):
-                self.assertIn(rel, names)
-            for rel in ("bin/run_gpu", "lib/x.so", "mac/tool"):
-                self.assertEqual(rel in names, keep, (rel, keep, sorted(names)))
-            self.assertEqual("EXCLUDED-BINARIES count=3" in self.plog(res), not keep)
+    def test_oversize_results(self):
+        # a results file over PERSIST_RESULT_MAX_BYTES: JSON is dropped (OVERSIZE row), other text keeps its tail
+        tag, js = self.stage()
+        res = os.path.join(self.w, "res")
+        os.makedirs(res)
+        with open(os.path.join(res, "big.json"), "w") as fh:
+            fh.write("[" + "0," * 5000 + "0]")
+        with open(os.path.join(res, "big.txt"), "w") as fh:
+            fh.write("".join("t%d\n" % i for i in range(5000)))
+        self.env["PERSIST_RESULT_MAX_BYTES"] = "4096"
+        try:
+            rc, _, _ = self.runner(js, res, "true")
+        finally:
+            self.env.pop("PERSIST_RESULT_MAX_BYTES", None)
+        self.assertEqual(rc, 0)
+        fin = self.whole(tag, "final.tgz")
+        names = tar_names(fin)
+        self.assertNotIn("big.json", names)
+        self.assertIn("big.txt", names)
+        with tarfile.open(fileobj=io.BytesIO(fin)) as tf:
+            self.assertIn("big.json\toversize\t", tf.extractfile("./persist-bundle.tsv").read().decode())
+            self.assertIn("t4999", tf.extractfile("./big.txt").read().decode())
+
+    def test_bundle_mode_on_any_dir(self):
+        # `--bundle <dir> <out>` builds the same bundle anywhere (the Mac's results dirs), with PERSIST_KEEPS pins
+        src, out = os.path.join(self.w, "src"), os.path.join(self.w, "out")
+        os.makedirs(os.path.join(src, "w"))
+        for rel, body in (("r.json", "{}"), ("w/m.bin", "b"), ("w/k.npz", "k")):
+            with open(os.path.join(src, rel), "w") as fh:
+                fh.write(body)
+        r = subprocess.run(["bash", os.path.join(HERE, "box_persist_run.sh"), "--bundle", src, out],
+                           env=dict(self.env, PERSIST_KEEPS="w/k.npz"), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("BUNDLE files=3 kept=1 tailed=0 pinned=1 dropped=1", r.stdout)
+        got = sorted(os.path.relpath(os.path.join(d, f), out) for d, _, fs in os.walk(out) for f in fs)
+        self.assertEqual(got, ["persist-bundle.tsv", "r.json", "w/k.npz"])
 
     def test_streamed_in_pieces_one_on_disk(self):
         # a results dir larger than max_bytes leaves the box WHOLE, streamed in max_bytes pieces with at most one
         # piece on the box's disk at a time (2026-11-14: the staging tarball of a 27 GB results dir could never be
         # built on the full 80 GB pod); nothing is left out and no PERSIST_TRUNCATED note is written
-        tag, js = self.stage(extra=("--max-mb", "0.05", "--max-total-gb", "0.001"))
+        tag, js = self.stage(extra=("--max-mb", "0.05", "--max-total-gb", "0.001", "--keep", "huge.bin",
+                                    "--keep", "ev/*"))
         res = os.path.join(self.w, "res")
         os.makedirs(os.path.join(res, "ev"))
         big = os.urandom(200000)
@@ -385,9 +430,10 @@ class TestRun(Base):
         with open(os.path.join(shim, "tar"), "w") as fh:
             fh.write('#!/bin/bash\necho "$*" >> %s\nexec %s "$@"\n' % (calls, shutil.which("tar")))
         # every PUT records the bytes on the box's state dir at that moment: the piece being sent, nothing more
+        # (the staged bundle/ is hard links to the results dir, no second copy, so it is not counted)
         with open(os.path.join(shim, "curl"), "w") as fh:
-            fh.write('#!/bin/bash\nfind %s -type f -exec cat {} + 2>/dev/null | wc -c >> %s\nexec %s "$@"\n'
-                     % (state, disk, shutil.which("curl")))
+            fh.write('#!/bin/bash\nfind %s -path %s/bundle -prune -o -type f -exec cat {} + 2>/dev/null | wc -c >> %s\n'
+                     'exec %s "$@"\n' % (state, state, disk, shutil.which("curl")))
         for f in ("tar", "curl"):
             os.chmod(os.path.join(shim, f), 0o755)
         self.env["PATH"] = shim + os.pathsep + self.env.get("PATH", os.environ["PATH"])
@@ -425,7 +471,7 @@ class TestRun(Base):
     def test_over_budget_is_refused_and_kept_active(self):
         # more pieces than were minted: the upload fails loudly (OVER-BUDGET) and the job stays registered for
         # --flush-all; a remint with a larger --max-total-gb under the same tag then lands the whole results dir
-        tag, js = self.stage(extra=("--max-mb", "0.05", "--max-total-gb", "0.00004"))
+        tag, js = self.stage(extra=("--max-mb", "0.05", "--max-total-gb", "0.00004", "--keep", "huge.bin"))
         with open(js) as fh:
             self.assertEqual(json.load(fh)["pieces"], "1")
         res = os.path.join(self.w, "res")
@@ -440,7 +486,7 @@ class TestRun(Base):
         self.assertNotIn("UPLOADED name=final.tgz", log)
         self.assertTrue(os.path.exists(os.path.join(self.box, "active", tag + ".env")))
         r = self.tool("prepare", "--tag", tag, "--force", "--slots", "2", "--days", "1", "--box-root", self.box,
-                      "--max-mb", "0.05", "--max-total-gb", "0.001")
+                      "--max-mb", "0.05", "--max-total-gb", "0.001", "--keep", "huge.bin")
         inst = subprocess.run(["bash", "-s"], input=r.stdout, capture_output=True, text=True, env=self.env)
         self.assertEqual(inst.returncode, 0, inst.stderr)
         r = subprocess.run(["bash", os.path.join(self.box, "bin", "box_persist_run.sh"), "--flush-all", "30"],
@@ -619,6 +665,34 @@ class TestFetch(Base):
         self.assertIn("VERIFY-FAILED final.00.tgz", r.stdout)
         self.assertIn("VERIFY-FAILED final.tgz", r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.w, "f2", "final.tgz")), "no partial final.tgz is left")
+
+    def test_pin_copies_under_pinned_and_fetch_reads_it(self):
+        # box_persist.py pin: every object of the job under pinned/ (the 30-day rule of tools/r2_lifecycle.py does
+        # not cover it), verified; once the job's own objects expire, fetch reads the pinned copy
+        tag, js = self.stage()
+        res = os.path.join(self.w, "res")
+        rc, _, _ = self.runner(js, res, 'echo result > "$MOJOLEARN_RESULTS_DIR/r.txt"')
+        self.assertEqual(rc, 0)
+        r = self.tool("pin", "--tag", tag)
+        self.assertNotIn("PIN-FAILED", r.stdout)
+        own = [k for k in self.srv.objects if k.startswith(self.prefix(tag) + "/")]
+        self.assertTrue(own)
+        for k in own:
+            self.assertEqual(self.srv.objects.get(box_persist.PIN_ROOT + "/" + k), self.srv.objects[k], k)
+            self.assertIn("PINNED %s/%s" % (box_persist.PIN_ROOT, k), r.stdout)
+        self.assertIn("\t%s\t" % tag, open(os.path.join(self.w, "home", "pinned.tsv")).read())
+        for k in own:                       # the lifecycle rule expired the job's own objects
+            del self.srv.objects[k]
+        dest = os.path.join(self.w, "fetched")
+        r = self.tool("fetch", "--tag", tag, "--dest", dest, "--extract")
+        self.assertIn("PINNED-COPY pinned/", r.stdout)
+        self.assertIn("VERIFIED final.tgz", r.stdout)
+        with open(os.path.join(dest, "final", "r.txt")) as fh:
+            self.assertEqual(fh.read().strip(), "result")
+        # a job with nothing in R2 pins nothing and fails loudly
+        r = self.tool("pin", "--tag", "never-ran", "--date", "2026-01-01", check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("PIN-FAILED", r.stdout)
 
     def test_fetch_extract_skips_absolute_symlink(self):
         tag, js = self.stage()

@@ -1,9 +1,10 @@
 #!/bin/bash
-# box_archive.sh <name> <ssh args...> : copy a rented box's logs and results home and to R2 BEFORE it can disappear.
+# box_archive.sh <name> <ssh args...> : copy a rented box's results bundle home and to R2 BEFORE it can disappear.
 #   e.g. tools/box_archive.sh nvlive -p 14530 root@202.181.159.235
 #        tools/box_archive.sh do-amd root@107.170.35.161
 # Writes ~/mojolearn-evidence/box-archive/<name>-<UTC stamp>/{box-info.txt,archive-lq.tgz,files.count,r2.log} and uploads
-# the tarball to R2 as measurements/box-archive/<name>/<name>-<stamp>.tgz. Exit 0: archived and in R2; 3: box unreachable
+# the tarball to R2 as measurements/box-archive/<name>/<name>-<stamp>.tgz (expired after 30 days by tools/r2_lifecycle.py).
+# Exit 0: archived and in R2; 3: box unreachable
 # (nothing could be saved); 1: reachable but the archive or the upload failed.
 # Called by tools/dev_pod.sh down and tools/do_amd_steward.sh down before the delete, and every hour by the launchd archiver
 # (~/mojolearn-evidence/archive_all_boxes.sh) for every live box in the state dirs (Andrew 2026-10-10: nothing may be lost if a
@@ -21,12 +22,15 @@ fi
 # the box's hardware + software snapshot, so a result can always be traced to what it ran on (Andrew 2026-10-10)
 # shellcheck disable=SC2086
 ssh $SO "$@" 'cd /root && { date -u; uname -a; nproc; free -g | head -n 2; nvidia-smi -q 2>/dev/null | head -n 40; rocm-smi --showproductname --showdriverversion 2>/dev/null; cat /opt/rocm/.info/version 2>/dev/null; nvcc --version 2>/dev/null | tail -n 2; for d in /root/mojolearn-ab2 /root/mojolearn; do [ -d $d ] && (cd $d && git log -1 --format="%H %cs" 2>/dev/null; .pixi/envs/default/bin/mojo --version 2>/dev/null); done; } > /root/box-info.txt 2>&1' < /dev/null
-# streamed straight to the Mac: no copy on the box (a 7 GB copy once filled nv2's disk, 2026-10-11). Every run directory's
-# logs and results, without its build caches, venvs or files over 50 MB (wheels, binaries and datasets are rebuilt or in R2).
+# streamed straight to the Mac: the RESULTS BUNDLE of every run directory (tools/box_persist_run.sh --bundle-tar, run
+# on the box from this checkout's copy on ssh stdin): results JSON/TSV, summaries, status, the box probe, log tails with
+# their first error block and marker lines; never full logs, wheels, binaries, arrays, archives, venvs or build trees
+# (AGENTS.md "What a run keeps", Andrew 2026-12-04). The bundle is built in the box's temp dir (hard links or small
+# copies, results capped at 32 MiB a file) and removed after the tar. box_merged_verify.sh writes /root/out and a
+# top-level .nohup log: both are walked. persist-bundle.tsv in the tarball lists every file walked and what was kept.
 # shellcheck disable=SC2086
-# box_merged_verify.sh writes /root/out and a top-level .nohup log. Keep them
-# in the teardown safety net as well as the frequent run-retention watcher.
-ssh $SO "$@" 'cd /root && find box-info.txt *.log *.nohup out lq gpu-queue/dispatcher.log ref-* *-fixtures* ols-* live-* measure-* race-* results* mojolearn-evidence -type f -size -50M ! -path "*/cache/*" ! -path "*/venv/*" ! -path "*/.venv/*" ! -path "*/finish-venv/*" ! -name "*.so" ! -name "*.whl" 2>/dev/null | tar czf - -T -' < /dev/null > "$D/archive-lq.tgz" 2>> "$D/remote.txt"
+ssh $SO "$@" 'cd /root && bash -s -- --bundle-tar /root box-info.txt *.log *.nohup out lq gpu-queue/dispatcher.log ref-* *-fixtures* ols-* live-* measure-* race-* results* mojolearn-evidence | gzip -c' \
+    < "$REPO/tools/box_persist_run.sh" > "$D/archive-lq.tgz" 2>> "$D/remote.txt"
 if ! gzip -t "$D/archive-lq.tgz" 2>/dev/null || [ ! -s "$D/archive-lq.tgz" ]; then
     echo "$(date -u +%H:%MZ) archive $name: FAILED, tarball incomplete ($(tail -c 160 "$D/remote.txt" | tr '\n' ' '))" | tee -a "$LOG"; exit 1
 fi

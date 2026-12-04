@@ -423,54 +423,15 @@ def runner_model(runner):
 
 
 def scored_receipt(outputs, runner=None, model=None):
-    """Capture already-scored values after the clock, with bytes in board runs.
+    """Capture the hashes of already-scored values after the clock.
 
-    No fit/predict is performed here. Public model exports remain snapshots,
-    not a claim that every estimator exposes its complete fitted state.
+    No fit/predict is performed here, and no bytes are kept (AGENTS.md "What a run keeps", Andrew, 2026-12-04): the
+    receipt holds the canonical output hash and the model receipt's hash (the model export goes to a temporary
+    directory that is deleted once hashed). Public model exports remain snapshots, not a claim that every estimator
+    exposes its complete fitted state.
     """
     present = outputs is not None and bool(outputs) and all(value is not None for value in outputs.values())
     receipt = {"schema": "mojolearn-scored-receipt/1", "output_status": "ok" if present else "unavailable",
                "output_sha256": canonical_hash(outputs) if present else None}
-    directory = None
-    receipts = os.environ.get("MOJOLEARN_MEASUREMENT_RECEIPTS")
-    # Bytes are kept only in a job that scores an opponent: bench_board sets MOJOLEARN_MEASUREMENT_RETAIN_BYTES from
-    # bench_board_evidence.scores_opponent. An own-arms job's receipt holds the output and model hashes only (the
-    # model export goes to a temporary directory that is deleted once hashed).
-    if receipts and os.environ.get("MOJOLEARN_MEASUREMENT_RETAIN_BYTES"):
-        # FAIRNESS FIX (2026-10-13 audit): tree/model receipts used to hash
-        # temporary exports and discard the actual bytes. Capture each scored
-        # call centrally, before a later round can replace its output/state.
-        # Outputs above MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES (default 256 MiB) are hashed, not retained: the box
-        # persist leaves out files that large anyway, and on 2026-11-13 they filled the L40S pod's disk.
-        try:
-            import numpy as np
-            root = Path(receipts).parent / "scored"
-            root.mkdir(parents=True, exist_ok=True)
-            directory = Path(tempfile.mkdtemp(prefix=str(os.getpid()) + "-", dir=root))
-            if present:
-                path = directory / "outputs.npz"
-                limit = int(os.environ.get("MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES") or 268435456)
-                size = None
-                if all(isinstance(value, np.ndarray) for value in outputs.values()):
-                    size = sum(int(value.nbytes) for value in outputs.values())
-                    if size <= limit:
-                        savez_atomic(path, **outputs)
-                    encoding = 'numpy output arrays'
-                else:
-                    save_typed_state(path, outputs)
-                    size = path.stat().st_size
-                    if size > limit:
-                        path.unlink()
-                    encoding = 'typed canonical state npz'
-                if size > limit:
-                    receipt['retained_output'] = {'omitted': True, 'bytes': size, 'limit': limit,
-                                                  'reason': 'over MOJOLEARN_RECEIPT_OUTPUT_MAX_BYTES'}
-                else:
-                    receipt['retained_output'] = dict(_retained_export(path), encoding=encoding)
-        except Exception as exc:
-            # Preserve the completed clock and its hash. Seal records the
-            # retention failure and blocks the next race, never reruns this one.
-            receipt['retention_error'] = type(exc).__name__ + ': ' + str(exc)
-    receipt['model'] = model_receipt(model if model is not None else runner_model(runner),
-                                    retain_directory=directory / 'model' if directory is not None else None)
+    receipt['model'] = model_receipt(model if model is not None else runner_model(runner))
     return receipt

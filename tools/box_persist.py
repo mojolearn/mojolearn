@@ -4,15 +4,20 @@ writes its results to R2 FROM THE BOX, so they survive the Mac disconnecting (An
 
 The R2 credentials never leave this Mac (~/.mojolearn_r2, or $MOJOLEARN_R2_CREDS). This tool signs presigned
 PUT and GET URLs for one job's keys only and hands them to the box as a 0600 json on ssh stdin; the box runs
-the job under tools/box_persist_run.sh, which uploads a tarball of the results directory every few minutes and
-on any exit. The URLs expire (at most 7 days, the SigV4 limit).
+the job under tools/box_persist_run.sh, which uploads a tarball of the results directory's RESULTS BUNDLE (its
+allow-list: results JSON/TSV, summaries, status, the probe, log tails, a failed row's error block; never binaries,
+wheels, archives, arrays or full logs; AGENTS.md "What a run keeps") every few minutes and on any exit. The URLs
+expire (at most 7 days, the SigV4 limit). Box-job objects in R2 expire after 30 days (tools/r2_lifecycle.py);
+`pin` copies a job a board, the paper or a release needs under pinned/, which the rule does not cover.
 
   box_persist.py mint --tag TAG [--slots N] [--every-min M] [--days D] [--max-mb MB] [--max-total-gb GB]
-                      [--readback final|all|none] [--exclude PATTERN]... [--out PATH] [--tool NAME] [--force]
+                      [--readback final|all|none] [--keep PATTERN]... [--out PATH] [--tool NAME] [--force]
         writes the job's persist json (0600) to ~/mojolearn-evidence/box-persist/<tag>/persist.json and prints
         its path. Keys: measurements/box-jobs/<YYYY-MM-DD>/<tag>/{00..N-1}.tgz.sha256, final.tgz.sha256, the
-        pieces <base>.{00..P-1}.tgz(.sha256) of each (P = ceil(GB*1024/MB), default 64 GB in 3800 MB pieces),
-        manifest.json.
+        pieces <base>.{00..P-1}.tgz(.sha256) of each (P = ceil(GB*1024/MB), default 8 GB in 3800 MB pieces),
+        manifest.json. --keep PATTERN pins paths of the results dir (a shell glob over the relative path, * crosses
+        /) into the bundle whole: only what a board, the paper or a release reads back. A job may also list
+        patterns in <results>/persist-keep.txt.
   box_persist.py prepare <mint options> [--box-root /root/box-persist]
         mint, then print a bash installer for the box on stdout: it writes box_persist_run.sh to
         <box-root>/bin/ and the json to <box-root>/jobs/<tag>/persist.json (0600) and prints
@@ -30,6 +35,11 @@ on any exit. The URLs expire (at most 7 days, the SigV4 limit).
         re-mints the URLs of an existing job under the SAME tag, date and prefix (more pieces, a later expiry); the
         old json is kept as persist.json.prev-<utc>. `mint --force` does the same. Stage it on the box with
         `prepare --force` (the running job re-reads pieces and expiry before every upload).
+  box_persist.py pin --tag TAG [--date YYYY-MM-DD]
+        copies every object of the job (manifest, sidecars, pieces) from measurements/box-jobs/<date>/<tag>/ to
+        pinned/measurements/box-jobs/<date>/<tag>/, verified by sha256 (PINNED / PIN-FAILED lines; exit 1 on any
+        failure): the 30-day expiry of measurements/box-jobs/ never reaches it. fetch reads the pinned copy when
+        the job's own objects are gone.
   box_persist.py opt-out --tool NAME --detail TEXT
         the explicit --no-persist path of the box entry points: always logged to
         ~/mojolearn-evidence/box-persist/unpersisted.log; exit 0 only with MOJOLEARN_ALLOW_UNPERSISTED=1.
@@ -63,6 +73,8 @@ MAX_EXPIRY_SEC = 7 * 24 * 3600          # SigV4 presigned URLs: 7 days at most
 MAX_PIECES = 100                        # piece objects <base>.00.tgz .. <base>.99.tgz per upload
 TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 KEY_ROOT = "measurements/box-jobs"
+#: what tools/r2_lifecycle.py never expires: a pinned job is a copy of its objects under this prefix
+PIN_ROOT = "pinned"
 
 
 def home():
@@ -190,14 +202,14 @@ def mint(a, remint=False):
         "every_sec": str(int(round(a.every_min * 60))) if a.every_sec is None else str(a.every_sec),
         "slots": str(a.slots), "max_bytes": str(int(a.max_mb * 1024 * 1024)), "readback": a.readback,
         "pieces": str(pieces), "max_total_gb": "%g" % a.max_total_gb,
-        "excludes": " ".join(a.exclude or []),
+        "keeps": " ".join(a.keep or []),
     }
     if previous:
         j["reminted_utc"] = j["created_utc"]
         j["created_utc"] = previous.get("created_utc", j["created_utc"])
-    for p in a.exclude or []:
-        if '"' in p or "\\" in p or "\n" in p:
-            die("an --exclude pattern may not hold quotes, backslashes or newlines")
+    for p in a.keep or []:
+        if '"' in p or "\\" in p or "\n" in p or " " in p:
+            die("a --keep pattern may not hold quotes, backslashes, spaces or newlines")
     # every upload is streamed in pieces (tools/box_persist_run.sh put_pieces): per upload, `pieces` piece objects
     # <base>.NN.tgz (PUT, GET for the read-back, PUT of its sidecar) and the whole stream's <name>.sha256
     objs = [("slot.%02d" % i, "%02d.tgz" % i) for i in range(a.slots)] + [("final", "final.tgz")]
@@ -433,6 +445,12 @@ def fetch(a):
     dest = a.dest or os.path.join(home(), a.tag, "fetched")
     os.makedirs(dest, exist_ok=True)
     code, body = http_get(s.url("GET", prefix + "/manifest.json", 3600), None, 120)
+    if code != 200:
+        # the job's own objects expired after 30 days (tools/r2_lifecycle.py): its pinned copy, when there is one
+        pcode, pbody = http_get(s.url("GET", "%s/%s/manifest.json" % (PIN_ROOT, prefix), 3600), None, 120)
+        if pcode == 200:
+            prefix, code, body = "%s/%s" % (PIN_ROOT, prefix), pcode, pbody
+            print("PINNED-COPY %s/" % prefix)
     manifest = None
     if code == 200:
         manifest = json.loads(body.decode())
@@ -503,6 +521,76 @@ def fetch(a):
     return 1 if bad else 0
 
 
+def http_put(url, path, timeout=3600):
+    """PUT the file at PATH to a presigned URL; the HTTP status (0: no answer)."""
+    try:
+        ctx = tls_context() if url.startswith("https:") else None
+        with open(path, "rb") as fh:
+            req = urllib.request.Request(url, data=fh, method="PUT",
+                                         headers={"Content-Length": str(os.path.getsize(path))})
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+                return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except (urllib.error.URLError, OSError):
+        return 0
+
+
+def pin_objects(manifest):
+    """[(object name, sha256 or None)] of a job to pin: manifest.json, and for the latest upload of every name its
+    whole-stream sidecar and each piece with its sidecar (the piece sha256 is checked on the copy)."""
+    latest = {}
+    for u in manifest.get("uploads", []):
+        latest[u["name"]] = u
+    objs = [("manifest.json", None)]
+    for name in sorted(latest):
+        objs.append((name + ".sha256", None))
+        for piece in latest[name].get("pieces") or []:
+            objs.append((piece["name"], piece["sha256"]))
+            objs.append((piece["name"] + ".sha256", None))
+    return objs
+
+
+def pin(a):
+    """Copy a job's objects under pinned/ (tools/r2_lifecycle.py expires measurements/box-jobs/, never pinned/)."""
+    if not TAG_RE.match(a.tag):
+        die("bad tag")
+    date = a.date or find_job(a.tag)[0]
+    if not date:
+        die("no date for tag %s (no index row; pass --date YYYY-MM-DD)" % a.tag)
+    s = Signer()
+    src = prefix_for(date, a.tag)
+    dst = "%s/%s" % (PIN_ROOT, src)
+    code, body = http_get(s.url("GET", src + "/manifest.json", 3600), None, 120)
+    if code != 200:
+        print("PIN-FAILED %s/manifest.json http=%s (nothing pinned)" % (src, code))
+        return 1
+    bad = 0
+    work = os.path.join(home(), a.tag, "pin.tmp")
+    os.makedirs(os.path.dirname(work), exist_ok=True)
+    for name, want in pin_objects(json.loads(body.decode())):
+        code, got = http_get(s.url("GET", "%s/%s" % (src, name), 3600), work, 3600)
+        if code != 200 or (want and got != want):
+            bad += 1
+            print("PIN-FAILED %s http=%s sha256=%s want=%s" % (name, code, got, want))
+            continue
+        put = http_put(s.url("PUT", "%s/%s" % (dst, name), 3600), work)
+        back, again = http_get(s.url("GET", "%s/%s" % (dst, name), 3600), work + ".back", 3600)
+        if put // 100 != 2 or back != 200 or again != got:
+            bad += 1
+            print("PIN-FAILED %s put=%s readback=%s" % (name, put, back))
+        else:
+            print("PINNED %s/%s sha256=%s" % (dst, name, got))
+        for f in (work, work + ".back"):
+            if os.path.exists(f):
+                os.unlink(f)
+    if not bad:
+        with open(os.path.join(home(), "pinned.tsv"), "a") as fh:
+            fh.write("%s\t%s\t%s\n" % (datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                        a.tag, dst))
+    return 1 if bad else 0
+
+
 def promote_ts(extracted):
     """The native-check programs a job uploaded to R2's inbox (its results' ts-uploads/, written by
     tools/ops/native_testsuite_cache.py) go to their content address: tools/bincache.py promote --namespace ts, which
@@ -551,10 +639,12 @@ def main(argv=None):
         p.add_argument("--days", type=float, default=3.0)
         p.add_argument("--max-mb", type=float, default=3800.0)   # one piece; one R2 PUT takes 5 GB at most
         # the largest results dir one upload may stream: sets how many piece URLs are minted per upload
-        p.add_argument("--max-total-gb", type=float, default=64.0)
+        # (2026-12-04: the bundle holds results and log tails only; 8 GB leaves room for pinned paths)
+        p.add_argument("--max-total-gb", type=float, default=8.0)
         p.add_argument("--force", action="store_true", help="re-mint an existing tag (same as remint)")
         p.add_argument("--readback", choices=("final", "all", "none"), default="final")
-        p.add_argument("--exclude", action="append")
+        p.add_argument("--keep", action="append",
+                       help="pin results-dir paths matching this glob into the bundle whole (repeatable)")
         p.add_argument("--out")
         p.add_argument("--tool")
     mint_args(sub.add_parser("mint"))
@@ -575,6 +665,9 @@ def main(argv=None):
     f.add_argument("--evidence", action="store_true",
                    help="with --extract: write the job's staged evidence into verification/latest/<column>/ and "
                         "commit it (tools/verification_evidence.py install)")
+    pn = sub.add_parser("pin")
+    pn.add_argument("--tag", required=True)
+    pn.add_argument("--date")
     o = sub.add_parser("opt-out")
     o.add_argument("--tool", required=True)
     o.add_argument("--detail", default="")
@@ -597,6 +690,8 @@ def main(argv=None):
         if a.evidence and not a.extract:
             die("--evidence needs --extract (the staged parts are inside the tarball)")
         return fetch(a)
+    if a.cmd == "pin":
+        return pin(a)
     if a.cmd == "opt-out":
         return opt_out(a)
     if a.cmd == "new-tag":
