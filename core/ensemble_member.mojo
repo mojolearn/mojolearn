@@ -292,7 +292,7 @@ from bindings.forest_config_run import (
 from bindings.trees_public_inputs_run import TREES_NONFINITE
 from xtrees.trees_boost_run import _sub_seed, boost_count_check, boost_weight_flags_check
 from xtrees.trees_calibrated_fit_run import (
-    CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED,
+    CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED, CAL_FIT_FAILED,
 )
 from xtrees.trees_meta_run import meta_binary_column_check
 from xtrees.trees_meta_vote_run import (
@@ -1529,6 +1529,10 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
                 mask |= MEMBER_CAN_PREDICT_PROBA
         if kind == META_CALIBRATED or kind == META_BAG_CLASSIFIER:
             mask |= MEMBER_CAN_PREDICT_PROBA
+        if kind == META_CALIBRATED and (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0:
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4j): a base without scores is admitted for its fit alone
+            # (whose FIT refuses it); the calibrated predict reads them, so predict is not served.
+            mask &= ~(MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA)
         elif kind == META_ADA_CLASSIFIER:
             # AdaBoostClassifier's predict_proba and decision_function
             mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
@@ -2681,10 +2685,25 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     var k = call[].classes
     if k < 2:
         raise Error("y has fewer than 2 classes")
-    var n = call[].x.rows
+    # THE FOLD IN PLACE (lane typed-core-L7, wave 4j; the public door's `_cal_native` two indexes, moved):
+    # with an int32 row index (`_cal_reads_index`) X and y are the caller's whole base (`x_rows` rows) and
+    # this fit's `n` rows are the index's. The folds are computed over the fold's own codes (gathered once
+    # from the base-addressed y: the n words the door's labels held), each fold's train and test rows are
+    # composed into base rows (the door's `_meta_compose`), the units draw them out of the base, and the
+    # caller's y is the units' target words at the base rows (the door's `_meta_take`).
+    var indexed = _index_given(call)
+    var x_rows = call[].x.rows
+    var n = call[].row_index.rows if indexed else x_rows
+    var index = call[].row_index.data if indexed else 0
     var d = call[].x.cols
     var x = call[].x.data
-    var y = call[].y.data
+    var draw_codes = call[].y.data
+    var local = List[Int32]()
+    var y = draw_codes
+    if indexed:
+        local = List[Int32](length=max(n, 1), fill=Int32(0))
+        _gather_bytes(draw_codes, index, False, n, 4, Int(local.unsafe_ptr()))
+        y = Int(local.unsafe_ptr())
     var glue = slot[].glue
     var sigmoid = slot[].words[META_CAL_SIGMOID] != 0.0
     var ensemble = slot[].words[META_CAL_ENSEMBLE] != 0.0
@@ -2733,11 +2752,29 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     var used = len(te_at)
     var units = used if ensemble else used + 1
     _expand(slot, units)
-    var run = _set_of(slot, x, n, d, MEMBER_I32)
+    # THE FOLD IN PLACE: each fold's train and test rows as base rows (one parallel gather each, the
+    # door's `_meta_compose`); without an index they are the fold rows themselves.
+    var tr_x = tr_at.copy()
+    var te_x = te_at.copy()
+    var composed = List[List[Int32]]()
+    if indexed:
+        for f in range(used):  # driver-loop: over the cv folds (their train and test rows composed, once each)
+            composed.append(List[Int32](length=max(tr_n[f], 1), fill=Int32(0)))
+            tr_x[f] = Int(composed[len(composed) - 1].unsafe_ptr())
+            _gather_bytes(index, tr_at[f], False, tr_n[f], 4, tr_x[f])
+            composed.append(List[Int32](length=max(te_n[f], 1), fill=Int32(0)))
+            te_x[f] = Int(composed[len(composed) - 1].unsafe_ptr())
+            _gather_bytes(index, te_at[f], False, te_n[f], 4, te_x[f])
+    # THE RESIDENT ROWS (wave 4j; the door's `member_set_resident`): the caller's scope on the set, and X's
+    # pin offered on the units' fits (`_offer_scope`: one reference, one cache).
+    var run = MemberSetRun(x, x_rows, d, MEMBER_I32, MEMBER_I32)
+    run.cap = slot[].cap
+    run.scope = call[].scope
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
-        _add(slot, run, f, k, y, 0, tr_at[f], tr_n[f])
+        _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
     if not ensemble:
-        _add(slot, run, used, k, y, 0, 0, 0)
+        _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
+    var offered = _offer_scope(slot, run, call)
     # THE SCORES' METHOD (wave 4j; the door's `_cal_native` checks, moved, in its order, before any fit): the
     # base's kind-exact mask was read at its admission (`base_masks`), so nothing is minted here.
     var kind_mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
@@ -2752,8 +2789,16 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(String(META_CAL_NO_SCORES) + ("1" if not decision and (kind_mask & both) == 0 else "2"))
     var operation = MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA
     var plan = CalFitPlan(x, n, d, y, k, operation, sigmoid, ensemble)
-    for f in range(used):  # driver-loop: over the cv folds (their test rows)
-        plan.fold(te_at[f], te_n[f])
+    if indexed:
+        plan.in_base(x_rows, draw_codes)
+    for f in range(used):  # driver-loop: over the cv folds (their test rows: fold positions, rows of X)
+        plan.fold_in(te_at[f], te_x[f], te_n[f])
+    # THE RESIDENT ROWS (wave 4j; the door's scoring pin): for a base whose kind reads a row index and keeps
+    # X resident, every fold's scores are asked over X by row index in the caller's scope, X's pin offered.
+    # The fits were offered the same one reference: the scope's one cache takes it at most once.
+    if (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0 and (kind_mask & MEMBER_CAN_ROW_INDEX) != 0
+            and run.plans[0].member.can(MEMBER_CAN_ROW_INDEX) and run.plans[0].member.can(MEMBER_CAN_SCOPE)):
+        plan.resident(call[].scope, call[].pin)
     # THE UNLABELED MARKER (lane mf-meta5b): a LabelPropagation / LabelSpreading base admitted with the
     # caller's code of -1 in its marker word. ensemble=True: every fold's fit reads y as given (its classes_
     # exclude -1). ensemble=False: scikit-learn's cross_val_predict encodes y first, so its fold fits see -1
@@ -2766,11 +2811,32 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
                 run.plans[f].params[_LP_MARKER] = -1.0
                 plan.markers[f] = -1
     var res = CalFitOut()
-    # A refused scoring call raises its member's words (the RUN released every state).
-    var answered = calibrated_fit_run(glue, run, plan, res)
+    var answered = CAL_ALL_ANSWERED
+    var failure = String("")
+    try:
+        answered = calibrated_fit_run(glue, run, plan, res)
+    except error:
+        # A refused scoring call (its member's words; the door's `_cal_native` caught it the same way).
+        failure = String(error)
+        answered = CAL_FIT_FAILED
+    # THE PIN RULE: the caller's reference was taken when a unit's fit or a fold's scoring cache took it.
+    _note_scope(run, call, offered)
+    if call[].pin != 0 and plan.pins_taken() > 0:
+        call[].pin_kept = 1
     if answered != CAL_ALL_ANSWERED:
         var first = member_set_first_failure(run)
         var words = String("RuntimeError: mojolearn: a CalibratedClassifierCV member's fit failed")
+        if failure.byte_length() > 0:
+            words = failure
+            first = -1
+        # A unit whose kind tests its rows refused a non-finite X / y in its entry's words: the base's
+        # scikit-learn words (`META_NONFINITE`, member 0), under the caller's deferred test (wave 4j).
+        if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
+            var which = String("X") if admitted_entry_nonfinite(words, "X") else (
+                String("y") if admitted_entry_nonfinite(words, "y") else String(""))
+            if which.byte_length() > 0:
+                member_set_run_release(run)
+                raise Error(String(META_NONFINITE) + "0 " + which)
         if first >= 0:
             words = run.errors[first].copy()
             if (first < plan.folds() and len(plan.fold_classes[first]) == 1
@@ -2802,7 +2868,7 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
         var u = kept[i]
         plans.append(run.plans[u].copy())
         masks.append(slot[].masks[u])
-        drawn.append(u < used)
+        drawn.append(u < used or indexed)  # the full unit over a fold drew the caller's index
         slot[].states[i] = run.states[u]
         run.states[u] = 0
         slot[].unit_held.append(plan.fold_classes[u].copy() if u < plan.folds() else plan.full_held.copy())
@@ -2834,6 +2900,10 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(fold_rows)  # the fold rows are read through the fits and the ownership above
     _ = len(fold_counts)
     _ = len(slot[].fold_train)  # a listed or split cv's rows, read through the fits and the ownership above
+    _ = len(local)  # THE FOLD IN PLACE: the fold's codes, the composed rows, read through the RUN and the ownership
+    _ = len(composed)
+    _ = len(tr_x)
+    _ = len(te_x)
     slot[].cal_iso = res.isotonic.copy()
     slot[].cal_a = res.a.copy()
     slot[].cal_b = res.b.copy()
@@ -4589,6 +4659,14 @@ def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     return not _indexed_kind(slot[].kind)
 
 
+def _cal_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """THE FOLD IN PLACE of a CalibratedClassifierCV FIT (lane typed-core-L7, wave 4j; the public door's two
+    indexes, `_fit_cal`): an int32 host row index is read in place (no gather); an int64 one is gathered by
+    `_fit` as before. Fit only: its predict gathers a row index as every unit kind's does."""
+    return (slot[].kind == META_CALIBRATED and _index_given(call) and call[].row_index.dtype == MEMBER_I32
+            and _index_ok(call[].row_index))
+
+
 #: THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h): the error text of a
 #: META fit under MEMBER_X_UNTESTED whose X (or float y) holds a NaN or an
 #: infinity: this prefix, the nested member's index, one space, "X" or "y".
@@ -4668,7 +4746,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     door proved the whole block its drawn members read."""
     if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
         _prove_nested_finite(slot, call)
-    if _gather_wanted(slot, call):
+    if _gather_wanted(slot, call) and not _cal_reads_index(slot, call):
         _fit_gathered(slot, call)
         return
     _fit_views(slot, call)
@@ -4735,8 +4813,9 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: a " + name + " member reads X as a dense host float32 view")
     # THE INDEXED ROWS (lane vdf-meta2): an indexed kind reads a host row index (y and the weights are then
     # addressed as X: the whole base's rows); every other kind's index was gathered by `_fit`.
-    if call[].column_index.rows > 0 or (_index_given(call) and not (_indexed_kind(slot[].kind)
-                                                                      and _index_ok(call[].row_index))):
+    if call[].column_index.rows > 0 or (_index_given(call) and not ((_indexed_kind(slot[].kind)
+                                                                       and _index_ok(call[].row_index))
+                                                                      or _cal_reads_index(slot, call))):
         raise Error("TypeError: a " + name + " member reads whole host views or a host row index (no column index)")
     var y_dtype = MEMBER_I32 if _classifier_kind(slot[].kind) else MEMBER_F32
     # THE 2-D y (lane mf-search4): a multi-output kind, or a search whose

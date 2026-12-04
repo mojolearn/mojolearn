@@ -83,7 +83,7 @@ from bindings.classical_labels_door import labels_accuracy, _classification_enco
 from bindings.member_set_door import (
     MemberSet, member_set_admit_or_raise, member_set_own_block, member_set_run, member_set_pack, member_set_release,
     member_set_notices, member_set_reads_given, member_set_given, member_set_refusal,
-    member_set_resident, member_set_resident_inputs, member_set_pins_take, member_set_pins_return,
+    member_set_resident, member_set_resident_inputs, member_set_pins_return,
 )
 from bindings.member_given_y_unpack import member_given_y
 from core.member_unit_classes import member_unit_classes, member_unit_recode
@@ -94,15 +94,7 @@ from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
 )
 from bindings.member_scope_door import member_pin_take, member_pin_return, member_scope_word
-from core.member_set_run import MEMBER_SET_TURN_HELD, member_set_first_failure
-from core.member_families import MEMBER_FAMILY_GP, MEMBER_FAMILY_ENSEMBLE
-from core.admitted_rows_plan import admitted_rows_shape
-from xtrees.trees_calibrated_fit_run import (
-    CalFitPlan, CalFitOut, CalPlace, CAL_ALL_ANSWERED, CAL_FIT_FAILED, calibrated_fit_run, cal_fold_place,
-    cal_lacking_warning, cal_cv_check,
-)
-from bindings.msel_split_spec_unpack import msel_cv_fold_words
-from std.memory import unsafe_memcpy
+from xtrees.trees_calibrated_fit_run import cal_fold_place
 from bindings.member_set_door import (
     member_set_tests, member_held_open, member_held_run, member_held_close, MemberHeldCall,
 )
@@ -121,7 +113,6 @@ from bindings.classical_labels_door import _label_list, classical_score_from_cod
 from bindings.member_owner_unpack import member_mark
 from bindings.trees_meta_device_door import meta_members_device, meta_member_device_set, meta_device_origin
 from providers.python.member_xneighbors_boundary_door import xneighbors_kind_reads_marker, xneighbors_marker_index
-from core.xneighbors_member import LP_MARKER_WORD
 from core.ensemble_member import META_CAL_BINARY_MARKER_WORDS
 from bindings.p3_labels_metrics_native_door import p3_interleave_columns
 from bindings.metrics_cls_native_unpack import metrics_cls_operation
@@ -137,7 +128,6 @@ from std.python._cpython import GILReleased
 from std.ffi import c_int, external_call
 from bindings.native_array_storage_door import native_array_from_values
 from bindings.msel_inputs_unpack import msel_admit, msel_input_count
-from bindings.msel_common_door import msel_warn
 from bindings.trees_meta_admission_door import meta_admit_configuration, meta_member_refused, meta_member_refused_keep
 # THE META ROUTE (lane typed-core-L7, wave 4h).
 from bindings.member_boundary_door import member_admit_labeled
@@ -145,6 +135,8 @@ from bindings.member_owner_unpack import MemberOwner, member_labels_hold
 from bindings.member_held_door import member_held_adopt
 from providers.python.member_ensemble_boundary_door import ensemble_member_pack_leaves, MetaPackLeaves
 from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_nonfinite_member
+from core.ensemble_member import META_CAL_NO_SCORES, meta_state_fail_notices
+from bindings.member_fit_notices_pack import member_fit_notices_raise
 from core.member_abi import (
     MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
     MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
@@ -1527,6 +1519,14 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
             var hit = meta_nonfinite_member(String(error))
             if hit[0] >= 0 and hit[0] < len(active.ests):
                 admitted_finite_refuse(1, String(py_type(active.ests[hit[0]]).__name__), hit[1])
+            # CalibratedClassifierCV (wave 4j; failure path only): a base without the scores' native call in
+            # the deleted `_cal_native`'s words, and the lacking folds' warnings before a failed fit's words
+            # (`meta_state_fail_notices`: the state is still the caller's here, freed below).
+            if len(active.ests) > 0:
+                meta_cal_scores_refuse(String(error), active.ests[0], context)
+            var fails = meta_state_fail_notices(call.state)
+            for i in range(len(fails)):  # small-loop(one warning per lacking fold, failure path only)
+                member_fit_notices_raise(fails[i], prep_native_context(context))
             # A nested tester's own entry refusal (wave 4j) arrives here as META_NONFINITE with THE
             # nested member that refused (core/ensemble_member.mojo `_fit_set`), named above.
             raise error^
@@ -4128,63 +4128,16 @@ def _cal_scope_close(scope: PythonObject, mctx: PythonObject) raises:
                        mctx)
 
 
-def _cal_f64(values: List[Float64], m: Int, context: PythonObject) raises -> PythonObject:
-    """PACK: `values[0:m]` as a new float64 (m,) Array (the door's
-    `_copy_block` of an isotonic knot vector)."""
-    var buf = admitted_unfilled(List[Int](length=1, fill=m), "<f8", context)
-    if m > 0:
-        unsafe_memcpy(dest=_F64P(unsafe_from_address=buf.addr), src=values.unsafe_ptr(), count=m)
-    return buf.keep
-
-
-def _cal_pack(res: CalFitOut, first: Int, count: Int, context: PythonObject) raises -> PythonObject:
-    """PACK: calibrators `first .. first + count` of the RUN as the door's
-    list: ("sigmoid", (a, b)) or ("isotonic", (knots_x, knots_y, m)), the
-    knots float64 Arrays."""
-    var cals = Python.list()
-    for j in range(first, first + count):  # driver-loop: over the class columns (one calibrator each)
-        if res.isotonic[j]:
-            var m = res.m[j]
-            _ = py_call(cals.append, Python.tuple(PythonObject("isotonic"),
-                                                  Python.tuple(_cal_f64(res.knots_x[j], m, context),
-                                                               _cal_f64(res.knots_y[j], m, context), PythonObject(m))))
-        else:
-            _ = py_call(cals.append, Python.tuple(PythonObject("sigmoid"),
-                                                  Python.tuple(PythonObject(res.a[j]), PythonObject(res.b[j]))))
-    return cals
-
-
+# TOMBSTONE (plain door path, no define): `_cal_native`, `_cal_pack`, `_cal_f64`, `_cal_fit_words` and
+# `_cal_warn_lacking` (CalibratedClassifierCV's typed-RUN fit in the public door: its member set, the cv splits,
+# the resident scoring pins, the fold-in-place indexes, the scores' method refusals and the lacking-fold
+# warnings) deleted 2026-12-04 by lane typed-core-L7 wave 4j: the fit is ONE META_CALIBRATED member FIT
+# (core/ensemble_member.mojo `_fit_cal`, which gained every one of them); code recoverable at 70f55a0c0e.
 # TOMBSTONE (plain door path, no define): `_CalUnits`, `_cal_units_thread`,
 # `_cal_units_run`, `_CAL_DONE` and `_CAL_NOT_MEMBER` (CalibratedClassifierCV's
 # door fold units and the answer that sent a base to them) deleted 2026-11-23
 # by lane mf-del8: every base is the typed RUN's (`_cal_native`), or refused
 # there in its refuser's words; code recoverable at f1385f8f1c.
-
-
-def _cal_fit_words(set: MemberSet, plan: CalFitPlan, u: Int) -> String:
-    """The words of member `u`'s refused fit, as its own fit door raises
-    them for the rows it was given. One family's door words carry the label
-    of a one-class y, which a member never sees (labels do not cross the
-    ABI): GaussianProcessClassifier (bindings/gp_classifier_native_door.mojo,
-    after scikit-learn's _gpc.py: "... got 1 class (only class <label> is
-    present)"), whose member says "... got 1 class"; the label is the fold's
-    one ensemble code, the y its fit door was given (the deleted door units
-    passed the fold's codes)."""
-    var words = set.run.errors[u].copy()
-    if (u < plan.folds() and len(plan.fold_classes[u]) == 1 and set.run.plans[u].family == MEMBER_FAMILY_GP
-            and words.endswith("got 1 class")):
-        words += " (only class " + String(Int(plan.fold_classes[u][0])) + " is present)"
-    return words^
-
-
-def _cal_warn_lacking(plan: CalFitPlan, upto: Int, context: PythonObject) raises:
-    """PACK, ensemble=False (lane mf-cal3b): scikit-learn's
-    `_enforce_prediction_order` RuntimeWarning for each of the first `upto`
-    folds whose train rows lack a class, in fold order."""
-    for f in range(min(upto, plan.folds())):  # driver-loop: over the cv folds (one warning per lacking fold)
-        if len(plan.fold_classes[f]) > 0:
-            msel_warn(cal_lacking_warning(len(plan.fold_classes[f]), plan.k),
-                      native_loaded_module("builtins").RuntimeWarning, prep_native_context(context))
 
 
 def _cal_marker(base: PythonObject, classes: PythonObject, context: PythonObject, b: PythonObject) raises -> Int:
@@ -4199,363 +4152,89 @@ def _cal_marker(base: PythonObject, classes: PythonObject, context: PythonObject
     return xneighbors_marker_index(classes)
 
 
-def _cal_native(model: PythonObject, xt: PythonObject, base: PythonObject, mx: _MetaX,
-                k: Int, codes: PythonObject, classes: PythonObject, splits: PythonObject, ensemble: Bool, jobs: Int,
-                pairs: PythonObject, device: PythonObject, origin: String, context: PythonObject) raises:
-    """CalibratedClassifierCV.fit as UNPACK / RUN / PACK over ONE native
-    member set (lanes mf-cal, mf-cal2 and mf-cal3, 2026-11-23;
-    xtrees/trees_calibrated_fit_run.mojo module note), `pairs` filled in
-    fold order exactly as the door's fold units filled it. Every other
-    outcome RAISES, nothing appended and no state left behind (lane mf-cal3;
-    lane mf-del8 deleted the door fold units, so no base is left to them):
-      * a base the set does not take (`member_set_admit_or_raise`: a foreign
-        class, its family's refused admission in its own words, a
-        configuration with no native member fit), and a base whose member
-        kind has no native call for the scores its class answers: before any
-        fit, in those words;
-      * a fold with no train or no test rows (a user's cv), before any fit:
-        scikit-learn's check_array words, the ones its fold's fit or
-        predict raises ("Found array with 0 sample(s) ...");
-      * a non-finite X: `admitted_finite_refuse`, the one wording of every
-        admission (before any fit for a member that does not test its rows;
-        after a failure for one that does, whose kernel refused it);
-      * a member's refused fit (a fold whose train rows hold one class
-        included: its fit decides as the estimator's own fit does): the
-        first failing fold's words, in fold order, as scikit-learn's fold
-        loop raises the first (`_cal_fit_words`); every family's member
-        raises its fit door's words for a one-class y (read for every
-        classifier family: logistic, linear SVM, SGD / passive-aggressive /
-        ridge, kernel SVM, discriminant, gbdt, dart, mlp, recurrent; the
-        forest families' "y has fewer than 2 classes"; GP's label suffix
-        added here);
-      * a refused scoring call, a refused publication, a resident-scope
-        read that raises: their own words.
-
-    UNPACK (GIL held): one clone per fold (plus one over every row for
-    ensemble=False), admitted into the set over X with the fold's train
-    rows as its row draw and the ensemble's codes with k classes; every
-    address read here; THE PIN RULE's references taken. RUN
-    (`calibrated_fit_run`, no Python): the fold classes (a fold that lacks a
-    class is re-coded onto the classes it holds), the fits (the folds in
-    parallel on the host cores, one at a time on a GPU), the scores and the
-    calibrators; the GIL released ONCE around all of it when every member's
-    kind may run without it (held, as the held member calls hold it, for
-    any other: the RUN has no Python either way). PACK: the pins returned,
-    `member_pack` into each clone (a re-coded fold's member labelled with
-    the ensemble codes it holds: the classes_ its fit door wrote), the fit
-    notices, the calibrator tuples.
-
-    THE FOLD IN PLACE (lane vdf-meta4): `mx` is X, or a model-selection
-    fold's whole host base with the fold's rows (`_meta_x_fit`). Over a
-    fold the units read the base: their row draws are the cv splits'
-    train rows composed inside the fold (`_meta_compose`, the full unit
-    of ensemble=False the fold's own rows) and their targets the fold's
-    codes put at the base rows (`_meta_take`); each fold's member reads its
-    test rows composed the same way while its scores are placed, and its
-    test codes read, at the fold positions (CalFitPlan's TWO INDEXES).
-    `codes` are the fold's (n rows) either way. No row of the fold is
-    gathered on the host: a member that reads a row index takes them on
-    the device out of the base model selection keeps resident."""
-    var nk = trees_keys()
-    var b = trees_builtins()
-    var Xa = mx.x
-    var n = mx.n
-    var d = mx.d
-    var folds = len(splits)
-    var sigmoid = String(_attr(model, nk[].k_method, PythonObject("sigmoid"))) == "sigmoid"
-    var decision = prep_estimator_has(base, "decision_function", context)
-    var units = folds if ensemble else folds + 1
-    # UNPACK
-    var set = MemberSet(trees_address(Xa), mx.base_rows, d, MEMBER_I32, MEMBER_I32)
-    set.run.cap = jobs
-    set.adopt = True
-    # `classes_` in code order: a base whose class_weight is a dict reads its
-    # table over them at admission (lane mf-adm3), as scikit-learn's fold fit
-    # reads the dict against the fold's labels.
-    set.labels = classes
-    # THE UNLABELED MARKER (lane mf-meta5b): a LabelPropagation / LabelSpreading base reads the label -1 as
-    # unlabeled. scikit-learn fits each fold (ensemble=True) and the full estimator (ensemble=False) on y as
-    # given, so those members get the marker's code in their marker word (their classes_ exclude -1; the RUN
-    # leaves it out of their held classes); cross_val_predict (ensemble=False's folds) encodes y first, so
-    # its fold members read -1 as one more class. They are admitted over the codes (an empty label list:
-    # these kinds read no class_weight). Two classes with ensemble=False: scikit-learn's own fit fails there
-    # (core/ensemble_member.mojo META_CAL_BINARY_MARKER_WORDS cites the line), raised natively in its words
-    # (lane mf-ens6; the door's fold units kept it before).
-    var marker = _cal_marker(base, classes, context, b)
-    if marker >= 0:
-        if not ensemble and k == 2:
-            raise Error(META_CAL_BINARY_MARKER_WORDS)
-        set.labels = Python.list()
-    var markers = List[Int]()
-    var codes_address = trees_address(codes)
-    # THE FOLD IN PLACE: the units' targets at the rows of `Xa` (the fold's codes at its base rows; `codes`
-    # itself otherwise), and every composed index (train draws, test reads) kept to the end of PACK.
-    var draw_codes = _meta_take(mx, codes, context)
-    var draw_codes_address = trees_address(draw_codes)
-    var composed = Python.list()
-    var clones = Python.list()
-    for u in range(units):  # driver-loop: over the cv folds (+ the full-X member), admission once each
-        var e = _clone(base, device, origin, context)
-        _ = py_call(clones.append, e)
-        var draw = 0
-        var count = 0
-        if u < folds:
-            var tr = _meta_compose(mx, splits[u][0], context)
-            _ = py_call(composed.append, tr)
-            draw = trees_address(tr)
-            count = Int(py=tr.shape[0])
-        elif mx.draw is not None:
-            draw = trees_address(mx.draw)  # the full unit over a fold: every fold row, in the base
-            count = n
-        member_set_admit_or_raise(set, e, draw_codes_address, 0, draw, count, 0, 0, k, context, b)
-        if marker >= 0:
-            var reads = ensemble or u == folds
-            if reads:
-                set.run.plans[u].params[LP_MARKER_WORD] = Float64(marker)
-            markers.append(marker if reads else -1)
-        # A scope read that raises raises its own doors' words (nothing is
-        # fitted yet; the set holds no state).
-        member_set_resident(set, Xa, context)
-        # THE PER-INPUT PINS: every unit reads `draw_codes` itself (by its
-        # fold's row index); no weights are handed to these units.
-        member_set_resident_inputs(set, draw_codes, PythonObject(None), context)
-    # KIND-EXACT (lane mf-meta3): the family's union mask holds bits another
-    # kind of it has (a hard VotingClassifier, META kind, has no
-    # predict_proba where a soft one has). One state minted, asked and
-    # released per fit.
-    var kind_mask = member_kind_capabilities(set.run.plans[0])
-    # A MEMBER-ONLY plan (python/mojolearn/_native_msel_more.py
-    # `connect_members`: no method recipes, e.g. the explicit Host* classes of
-    # lane mf-cal3b) answers `prep_estimator_has` from its class (lane w3f2-cv:
-    # scikit-learn's `hasattr(estimator, "decision_function")`), so HostSVC's
-    # decision_function is read above. REMOVED: the member-kind DECISION-bit
-    # answer this fit read for a member-only base after it (gate 5645984a8f
-    # mf_cal svch rows), which only that one door had.
-    var scoring = MEMBER_CAN_DECISION if decision else MEMBER_CAN_PREDICT_PROBA
-    var first = set.run.plans[0].copy()
-    if (first.family == MEMBER_FAMILY_ENSEMBLE and len(first.params) > 2 and Int(first.params[0]) == 0
-            and first.params[2] == 0.0 and (kind_mask & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0):
-        # A hard VotingClassifier base (META kind 0, soft word 0; lane
-        # mf-meta3b): it has neither decision_function nor predict_proba, so
-        # scikit-learn 1.9's `_check_response_method` refuses it
-        # (calibration.py, before any fit for ensemble=False, after the first
-        # fold's fit for ensemble=True: the same words), in its words.
-        raise Error("AttributeError: " + String(py_type(base).__name__)
-                    + " has none of the following attributes: decision_function, predict_proba.")
-    if not set.run.plans[0].member.can(scoring) or (kind_mask & scoring) == 0:
-        if (not decision and (kind_mask & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0
-                and not prep_estimator_has(base, "predict_proba", context)):
-            # Neither its member kind nor its estimator has decision_function
-            # or predict_proba (lane mf-cal7): scikit-learn 1.9's
-            # `_check_response_method` refuses it, as for the hard vote above,
-            # in its words (the door units fitted every fold and then failed).
-            raise Error("AttributeError: " + String(py_type(base).__name__)
-                        + " has none of the following attributes: decision_function, predict_proba.")
-        # Its class answers the scoring method but its member kind has no native
-        # call for it (lane mf-del8: the door fold units that fitted and scored
-        # such a base are deleted). No member kind of a classifier family is
-        # known to lack it (every classifier family's mask carries
-        # MEMBER_CAN_DECISION or MEMBER_CAN_PREDICT_PROBA as its class
-        # answers): refused natively, naming the gap, never answered by a
-        # Python call.
-        raise Error("NotImplementedError: CalibratedClassifierCV: " + String(py_type(base).__name__) + "'s native member has no "
-                    + ("decision_function" if decision else "predict_proba")
-                    + " call, which the calibration scores read. Use a base whose member serves it.")
-    # A fold with no train or no test rows (only a user's cv iterable makes
-    # one): scikit-learn's check_array refusal, raised by that fold's
-    # `estimator.fit` (no train rows) or its `decision_function` /
-    # `predict_proba` (no test rows), in its words, before any fit. (A train
-    # draw of 0 rows would read as "every row" in the set.)
-    for f in range(folds):  # driver-loop: over the cv folds (two row counts each)
-        if Int(py=splits[f][0].shape[0]) == 0 or Int(py=splits[f][1].shape[0]) == 0:
-            admitted_rows_shape(0, d, String(py_type(base).__name__))
-    # WHO REFUSES A NON-FINITE X (as in `_fit_units`): a member whose kind
-    # tests its rows refuses them itself; for any other X's verdict is read
-    # ONCE here (every fold's rows are rows of X; the door scanned each fold)
-    # and a non-finite X is refused in its doors' words (mf-cal2: the door
-    # units no longer run only to raise them; nothing is fitted yet).
-    var scan = False
-    for u in range(units):  # driver-loop: over the members (one flag each)
-        if not member_set_tests(set, u):
-            scan = True
-    if scan and not _x_finite(Xa, d):
-        admitted_finite_refuse(1, String(py_type(base).__name__), "X")
-    var plan = CalFitPlan(trees_address(Xa), n, d, codes_address, k,
-                          MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, sigmoid, ensemble)
-    if mx.draw is not None:
-        plan.in_base(mx.base_rows, draw_codes_address)
-    for f in range(folds):  # driver-loop: over the cv folds (their test rows' addresses, read with the GIL held)
-        var te = splits[f][1]
-        var te_x = _meta_compose(mx, te, context)  # `te` itself without a fold
-        _ = py_call(composed.append, te_x)
-        plan.fold_in(trees_address(te), trees_address(te_x), Int(py=te.shape[0]))
-        _ = te^  # `splits` owns the fold rows to the end of RUN; named past the call that stored its address
-    plan.markers = markers^
-    # THE RESIDENT ROWS (lane mf-cal7; xtrees/trees_calibrated_fit_run.mojo
-    # module note): inside the scope `_calibrated_fit` opened for a DeviceRows
-    # base, a member whose image reads a row index and keeps X resident
-    # (every unit is a clone on one image: unit 0 answers) is scored over the
-    # whole X plus each fold's test rows, X's pin offered on each scoring call:
-    # one reference per fold, taken here with the GIL held and the ones no
-    # cache took returned after the RUN. Its fits already read their train
-    # rows by index (core/member_set_run.mojo, `member_set_resident` above).
-    var score_pin = 0
-    if (set.run.scope != MEMBER_SCOPE_NONE and (kind_mask & MEMBER_CAN_ROW_INDEX) != 0
-            and set.run.plans[0].member.can(MEMBER_CAN_ROW_INDEX) and set.run.plans[0].member.can(MEMBER_CAN_SCOPE)):
-        score_pin = member_pin_take(Xa, folds)
-        if score_pin != 0:
-            plan.resident(set.run.scope, score_pin)
-    var glue = _xr(xt)
-    var released = True
-    for u in range(units):  # driver-loop: over the members (THE GIL RULE word of each)
-        if set.run.gil_free[u] == MEMBER_SET_TURN_HELD:
-            released = False
-    # RUN: one region, nothing Python inside (the pins are taken before it
-    # and returned after it, with the GIL held).
-    var res = CalFitOut()
-    var answered = CAL_ALL_ANSWERED
-    var failure = String("")
-    try:
-        try:
-            member_set_pins_take(set)
-            if released:
-                var py = Python()
-                with GILReleased(py):
-                    answered = calibrated_fit_run(glue, set.run, plan, res)
-            else:
-                answered = calibrated_fit_run(glue, set.run, plan, res)
-        finally:
-            member_set_pins_return(set)
-            if score_pin != 0:
-                member_pin_return(score_pin, folds - plan.pins_taken())
-    except error:
-        # A refused scoring call (its member's words), every state released.
-        failure = String(error)
-        answered = CAL_FIT_FAILED
-    # THE LIFETIME RULE: X, the codes and the fold rows were read through the
-    # fits and the RUN above (every address was read before the region).
-    _ = Xa
-    _ = codes
-    _ = splits
-    _ = draw_codes
-    _ = composed
-    if answered != CAL_ALL_ANSWERED:
-        member_set_release(set)
-        # A member whose kind tests its rows refused a non-finite X in its
-        # kernel: the admission's words, as its doors raise them (one scan,
-        # on this failure path only; `scan` proved X already for the rest).
-        if not scan and not _x_finite(Xa, d):
-            admitted_finite_refuse(1, String(py_type(base).__name__), "X")
-        if failure.byte_length() == 0:
-            failure = _cal_fit_words(set, plan, member_set_first_failure(set.run))
-        if not ensemble and plan.failed_fold >= 0:
-            # scikit-learn warned for each fold before the failing one (and for
-            # the failing fold itself when its scores were refused)
-            _cal_warn_lacking(plan, plan.failed_fold + 1 if plan.failed_scoring else plan.failed_fold, context)
-        _ = plan.folds()  # its fold classes were read for the words above
-        raise Error(failure)
-    # PACK
-    var code_list = py_call(b.list, py_call(b.range, PythonObject(k)))
-    try:
-        for u in range(units):  # driver-loop: over the members (publication)
-            var labels = code_list
-            if u < folds and len(plan.fold_classes[u]) > 0:
-                # a re-coded fold: fold code c is the ensemble code fold_classes[u][c]
-                labels = Python.list()
-                for c in range(len(plan.fold_classes[u])):  # driver-loop: over the fold's classes (a few labels)
-                    _ = py_call(labels.append, PythonObject(Int(plan.fold_classes[u][c])))
-            _ = member_set_pack(set, u, labels, b)
-    except error:
-        # A refused publication: its family's pack words, no state left.
-        member_set_release(set)
-        raise error^
-    member_set_notices(set)
-    member_set_release(set)
-    if not ensemble:
-        _cal_warn_lacking(plan, plan.folds(), context)
-    # THE LIFETIME RULE: a borrowing member read its re-coded targets (the
-    # plan's) and its draw and targets (`draw_codes`, `composed`) again at its pack: they live to here.
-    _ = plan.folds()
-    _ = draw_codes
-    _ = composed
-    if ensemble:
-        for f in range(folds):  # driver-loop: over the cv folds (the pairs, in fold order)
-            _ = py_call(pairs.append, Python.tuple(clones[f], _cal_pack(res, res.first[f], res.count[f], context)))
+def meta_cal_scores_refuse(text: String, base: PythonObject, context: PythonObject) raises:
+    """THE SCORES' METHOD (lane typed-core-L7, wave 4j; failure path only): a META calibrated FIT's
+    `META_CAL_NO_SCORES` status raised in the deleted `_cal_native`'s words, in the base's name: a hard
+    VotingClassifier base, or a base whose kind and class have neither decision_function nor predict_proba,
+    in scikit-learn 1.9's `_check_response_method` AttributeError; a base whose kind lacks the native call
+    its class answers, natively refused naming the gap. Returns for any other text."""
+    if not text.startswith(META_CAL_NO_SCORES):
         return
-    _ = py_call(pairs.append, Python.tuple(clones[folds], _cal_pack(res, res.final_first, res.final_count, context)))
+    var name = String(py_type(base).__name__)
+    var digit = String(text[byte=String(META_CAL_NO_SCORES).byte_length():])
+    if digit == "0" or (digit == "1" and not prep_estimator_has(base, "predict_proba", context)):
+        raise Error("AttributeError: " + name
+                    + " has none of the following attributes: decision_function, predict_proba.")
+    var decision = prep_estimator_has(base, "decision_function", context)
+    raise Error("NotImplementedError: CalibratedClassifierCV: " + name + "'s native member has no "
+                + ("decision_function" if decision else "predict_proba")
+                + " call, which the calibration scores read. Use a base whose member serves it.")
 
 
 def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: PythonObject) raises -> PythonObject:
+    """CalibratedClassifierCV.fit as ONE META_CALIBRATED member (lane typed-core-L7, wave 4j;
+    core/ensemble_member.mojo `_fit_cal`: the cv folds, one unit per fold over its train rows (and one over
+    every row for ensemble=False), the scores and the calibrators in one RUN, `calibrated_fit_run`), packed
+    as the door packed it (`calibrated_classifiers_`, each pair's clone adopting its unit's state).
+    THE FOLD IN PLACE: a DeviceRows fold's base and rows go to the FIT as X and its row index (`_meta_x_fit`).
+    THE RESIDENT ROWS (fb12-rows, a measured winner kept): for a base whose class takes DeviceRows the fit
+    runs inside one resident scope (`_cal_scope_open`), whose word and X's pin the META FIT hands its units'
+    fits and every fold's scoring call (`_meta_member_fit`, `CalFitPlan.resident`).
+
+    Per site: loop = one public fit; old = the door's splitter run, (folds + 1) clone admissions into one set,
+    one pin reference per fold, the RUN, the pack of each clone; new = one META admission (the base once),
+    the same RUN inside the META FIT (its own folds: no splitter run here), one X pin reference (one cache
+    takes it at most once), the same packs and adoptions. Added: with a fold in place, one gather of the
+    fold's n codes inside the FIT (the door held them; the ABI's y is the base's); nothing else."""
     _calibrated_validate(model, context)
-    var xt = _xt(py_fields(model), context)
     # THE FOLD IN PLACE (lane vdf-meta4): a DeviceRows fold (the class opts in with `_mojolearn_device_rows`)
-    # is read out of its host base (`_meta_x_fit`); the cv folds are composed inside it (`_cal_native`).
+    # is read out of its host base (`_meta_x_fit`).
     var mx = _meta_x_fit(X, context)
-    var Xa = mx.x
-    var n = mx.n
-    var d = mx.d
     var labels = trees_encode_labels(y, labels_scope(model, context))
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
     if k < 2:
         raise Error("y has fewer than 2 classes")
     var nk = trees_keys()
-    # scikit-learn's two cv refusals, after its label encode and before any
-    # split or fit (lane mf-del5; the META kind's one body, `cal_cv_check`).
-    # Inconsistent X and y rows are refused first, by `_splits`, as
-    # scikit-learn's `indexable` refuses them first.
-    var codes_view = labels.codes
-    if Int(py=codes_view.shape[0]) == n:
-        var cv_words = msel_cv_fold_words(_attr(model, nk[].k_cv, PythonObject(None)), prep_native_context(context))
-        cal_cv_check(trees_address(codes_view), n, k, cv_words[0], cv_words[1])
-        _ = codes_view  # keep the Python object alive through the native count above
     var base = _attr(model, nk[].k_estimator, PythonObject(None))
     if base is None:
-        base = prep_estimator_clone(py_item(py_item(context, nk[].k_native_estimator_defaults), nk[].k_LinearSVC), context)
+        base = prep_estimator_clone(py_item(py_item(context, nk[].k_native_estimator_defaults), nk[].k_LinearSVC),
+                                    context)
     _require_member(base, _owner(model), context)
     # The base runs on the calibration's device (bindings/trees_meta_device_door.mojo): read once per fit.
     var device = py_get(py_fields(model), "device")
     var origin = meta_device_origin(model, device)
     meta_members_device(device, Python.list(base), _owner(model), origin, context, trees_builtins())
-    _set(model, "_cal_fast", PythonObject(None))
+    # Inconsistent X and y rows, in the door's `_splits` words (scikit-learn's `indexable`).
+    var codes_view = labels.codes
+    var n_y = Int(py=codes_view.shape[0])
+    _ = codes_view
+    if n_y != mx.n:
+        raise Error("Found input variables with inconsistent numbers of samples: [" + String(mx.n) + ", "
+                    + String(n_y) + "]")
     var ensemble = _truthy(_attr(model, nk[].k_ensemble, PythonObject(True)))
-    var splits = _splits(xt, _attr(model, nk[].k_cv, PythonObject(None)), X, y, n, labels.codes, not ensemble, k, context)
-    var pairs = Python.list()
-    _set(model, "calibrated_classifiers_", pairs)
-    # The folds are independent units of ONE typed RUN (`_cal_native`,
-    # xtrees/trees_calibrated_fit_run.mojo, lane mf-cal; lane mf-del8 deleted
-    # the door fold units `_CalUnits`, so every base is fitted, scored and
-    # calibrated there, or refused there in its refuser's words).
-    var jobs = native_unit_jobs(_attr(model, nk[].k_n_jobs, PythonObject(None)), "CalibratedClassifierCV")
-    # THE RESIDENT ROWS (lane mf-cal7; fb12-rows 2026-11-17, a measured
-    # winner kept as a route of that RUN): for a base whose class takes
-    # DeviceRows (the naive Bayes and discriminant classifiers, GaussianNB
-    # the default board member) the fit runs inside one resident scope with
-    # the DeviceRows floor (`_cal_scope_open`), so the RUN hands every fold
-    # member's fit and scores the whole X plus the fold's row numbers: X goes
-    # up ONCE for the whole fit, each member program gathers its rows on the
-    # device (`x_prep_dev_take_rows`), nothing comes down, and X is tested
-    # finite once (`_cal_native`). Same rows in the same order as the door's
-    # DeviceRows fold units (deleted, lane mf-cal7): no bit changes. Before,
-    # each fold side was `_gather` (xtrees gather_f32_device): all of X
-    # uploaded, the rows gathered and DOWNLOADED, twice per fold, then each
-    # member uploaded its rows again and scanned them on the host.
+    # THE UNLABELED MARKER with two classes and ensemble=False (lane mf-ens6): scikit-learn's own fit fails,
+    # in its words, before any fit (the admission would answer unpublished on them).
+    if not ensemble and k == 2 and _cal_marker(base, labels.classes, context, trees_builtins()) >= 0:
+        raise Error(META_CAL_BINARY_MARKER_WORDS)
+    var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
+    if not adm.owner.published:
+        _meta_refuse(Python.list(base), k, _owner(model), context)
     var mctx = PythonObject(None)
     var scope = PythonObject(None)
-    if _cal_rows_resident(base, Xa, mx.base_rows, d, context):
+    if _cal_rows_resident(base, mx.x, mx.base_rows, mx.d, context):
         mctx = prep_native_context(context)
         # Inside model selection's own `resident()` scope (a fold read in place: its base is resident there
-        # already) no second scope is entered: the members find the base in the caller's (as stacking).
+        # already) no second scope is entered: the units find the base in the caller's (as stacking).
         if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
             scope = _cal_scope_open(mctx)
     try:
-        # Raises every refusal in its refuser's words (lanes mf-cal3, mf-del8).
-        _cal_native(model, xt, base, mx, k, labels.codes, labels.classes, splits, ensemble, jobs, pairs, device,
-                    origin, context)
+        _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
+                         labels.classes, Active(Python.list(PythonObject(None)), Python.list(base)), context)
     finally:
         if scope is not None:
             _cal_scope_close(scope, mctx)
-    _set(model, "n_features_in_", PythonObject(d))
+    _set(model, "n_features_in_", PythonObject(mx.d))
     _set(model, "_fitted", PythonObject(True))
     return model
 

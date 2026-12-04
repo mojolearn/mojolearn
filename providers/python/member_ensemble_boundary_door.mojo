@@ -1868,6 +1868,12 @@ def _admit_unit(model: PythonObject, fields: PythonObject, kind: Int, context: P
         # base. Before, this answered False and the caller kept its door (SHAP's `_DoorModel`, the meta doors).
         var decision = prep_estimator_has(base, "decision_function", context)
         var needs = base_needs | (MEMBER_CAN_DECISION if decision else MEMBER_CAN_PREDICT_PROBA)
+        if not owner.serving:
+            # THE FIT ROUTE IS THE MEMBER'S (wave 4j, as OneVsRest's in 4i): a fit admission asks of the base
+            # only its native fit, as the door's set did; a base without the scores' native call is refused by
+            # the FIT in the door's words (core/ensemble_member.mojo META_CAL_NO_SCORES), and the kind-exact
+            # mask drops predict for it.
+            needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
         if not _admit_cal_base(done, nested, base, needs, context, b, labels, whole):
             return False
         words.append(1.0 if sigmoid else 0.0)
