@@ -1,0 +1,6 @@
+AvgPool1d.oracle
+AvgPool2d.oracle
+Conv1d.oracle
+Conv2d.oracle
+MaxPool1d.oracle
+MaxPool2d.oracle

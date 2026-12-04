@@ -11,6 +11,7 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.bayes import bayes_sigma_cell
+from x_linear.bayes_words import bayes_out_words, ard_out_words
 from x_linear.ops import FP
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -183,6 +184,40 @@ def xl_seed_halves(lo: Int, hi: Int) -> Tuple[Int, Int]:
 def xl_lbfgs_work(p: Int) -> Int:
     """The Huber route's L-BFGS float work words for p parameters."""
     return 4 * p + 2 * XL_LBFGS_M * p + 2 * XL_LBFGS_M
+
+
+@fieldwise_init
+struct XlFitSizes(ImplicitlyCopyable, Movable):
+    """The result, float work and int work words of one XL_OP_FIT request."""
+    var out: Int
+    var fw: Int
+    var iw: Int
+
+
+def xl_fit_sizes(algo: Int, n: Int, d: Int, fit_intercept: Bool) -> XlFitSizes:
+    """The buffer words of the regressors' and isotonic fits (the layouts in each fit's docstring:
+    x_linear/glm_host.mojo, huber_host.mojo, bayes.mojo, bayes_host.mojo, lars.mojo, quantile_host.mojo,
+    isotonic_host.mojo). The door's UNPACK and the oracle check (checks/native_tests/oracle_linear.mojo) both ask
+    here, so the check sizes the fit as the door does (lane oracle-G6, 2026-12-04: moved verbatim out of
+    bindings/x_linear_regressors_unpack.mojo and x_linear_isotonic_unpack.mojo; plain integer arithmetic on the
+    stack, once per fit call as before). Any other algo: zero words."""
+    var m = d + 1
+    if algo == ALGO_GLM:
+        return XlFitSizes(d + 3, 3 * n + m * m + 3 * m, 1)
+    if algo == ALGO_HUBER:
+        var p = d + 2 if fit_intercept else d + 1
+        return XlFitSizes(d + 4 + p, xl_lbfgs_work(p) + n, 1)
+    if algo == ALGO_BAYES:
+        return XlFitSizes(bayes_out_words(d), 3 * d * d + 5 * d + n, 1)
+    if algo == ALGO_ARD:
+        return XlFitSizes(ard_out_words(d), 3 * d * d + 4 * d + n, 2 * d)
+    if algo == ALGO_LARS:
+        return XlFitSizes(2 * d + 4, 2 * d * d + 8 * d, 2 * d)
+    if algo == ALGO_QUANTILE:
+        return XlFitSizes(d + 3, m * m + 3 * m + 4 * n + 3 * d, 1)
+    if algo == ALGO_ISOTONIC:
+        return XlFitSizes(3 + 2 * n, 6 * n, 3 * n)
+    return XlFitSizes(0, 0, 0)
 
 
 def xl_sgd_class_floats(mut fp: List[Float64], class_weight: Int, n_classes: Int):
