@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The mode policy table: what `fast` may relax, row by row, and the contract.
+"""The mode policy table: the identical contract, and the shared seams `fast` relaxes.
 
-`fast` is `identical` with named relaxations switched on. This module is the
-one place that says which relaxations a build has on. It is a leaf: it reads
+What this module governs. In an `identical` build it is the guard: every row is
+off and a row define stops the build. In a `fast` build it switches the shared
+seams below (sums, multiply-adds, subnormals, math functions, matrix units,
+tile sizes). It does NOT govern the rest of `fast`: each family also has its own
+fast kernels behind its own `GLOBAL_NUMERIC_MODE == NUMERIC_FAST`, `FAST_BUILD`
+or `AFN_*` gates, and those never read a row. `fast` promises nothing about the
+bits; "What the shipped `fast` set uses" below lists what it actually does. It is a leaf: it reads
 `core/package_profile.mojo` and `core/accelerator_target.mojo` only, so
 `checks/numerics.mojo` and `checks/kernel_matrix.mojo` can both import it.
 Every value is a `comptime` constant, so no kernel pays a lookup: a seam that
@@ -44,6 +49,22 @@ The table (True = relaxed)
     MATRIX_UNITS        False          True           False          True on NVIDIA / AMD; Apple and host False (Apple: its own gates)
     WAITS_ELIDED        False          False          False          False (its own gates)
     TILE_FREE           False          False          False          True
+
+What the shipped `fast` set uses (Andrew, 2026-12-04; read from the fast kernels on main 37cd281aaf)
+------------------------------------------------------------------------------------------------
+The rows above, plus the families' own fast kernels, which the rows do not see:
+    TF32            NVIDIA: the large neural FP32 products on the tensor cores (gemm/fast_matrix_units.mojo, the
+                    MATRIX_UNITS route); AMD runs the same route on FP32 MFMA, full-width operands
+    BF16            Apple: `matmul_bf16` and the bf16 profile's products on the matrix units
+                    (gemm/afn_apple_fast.mojo)
+    matrix units    Apple simdgroup and NVIDIA/AMD MMA products in decomposition, neighbors, DBSCAN, hierarchy,
+                    kernel methods and CNN fast kernels (x_decomp/, neighbors/, dbscan/, ...)
+    approximate     ex2.approx / rcp.approx on NVIDIA and v_exp_f32 / v_rcp_f32 on AMD in the neural kernels
+    math            (core/neural_fast_math.mojo); fast exp forms in gradient boosting
+    any-order sums  atomic adds whose order is the order threads finish, in about 60 fast-gated files, most in
+                    gbdt/, then ensemble/, x_decomp/, x_prep/, mamba/, dbscan/, glm/, kde/, neighbors/
+Not used by `fast`: FP16, FP8 and FP4 arithmetic (FP16 appears only as an input format widened to FP32). INT8
+products with INT32 accumulation are an `identical` profile, not a `fast` relaxation.
 
 The host column reads the same rows as the device columns of its set, so a
 host routine that mirrors a device fold stays on the same side of every row.
