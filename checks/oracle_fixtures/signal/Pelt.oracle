@@ -2,7 +2,7 @@
 oracle 1
 family signal
 endpoint mojolearn.signal.Pelt
-reference ruptures 1.1 Pelt(model='l2', min_size, jump).fit(signal).predict(pen), Pelt._seg and CostL2 transcribed in float64 numpy (ruptures is not in the environment)
+reference ruptures 1.1.10 Pelt(model='l2', min_size, jump).fit(signal).predict(pen)
 call mojolearn.signal.Pelt(model='l2', min_size, jump).fit(signal).predict(pen)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_signal.py --write
 case two_steps
