@@ -26,20 +26,26 @@ A parameter's draws are a (chains m, draws n) block, chain-major. The pieces, af
   R-hat methods: rank = max(rhat(z_scale(split x)), rhat(z_scale(|split x - median|))); split = rhat(split x);
     folded = rhat(z_scale(|split x - median|)); z_scale = rhat(z_scale(split x)); identity = rhat(x)
   ESS methods: bulk = ess(z_scale(split x)); tail = min over q in {0.05, 0.95} of ess(split(x <= quantile(x, q)));
-    mean = ess(split x); sd = min(ess(split x), ess(split x^2)); median = ess(split(x <= median(x)));
-    identity = ess(x). relative=True divides by the draws of the array the ESS was formed on.
-  MCSE: mean = sd(x) / sqrt(ess mean); sd = sd(x) sqrt(e (1 - 1/E)^(E - 1) - 1), E = ess sd (ArviZ 0.12's form),
-    the power as exp((E - 1) log(1 - 1/E)) over words.
+    mean = ess(split x); sd = ess(split (x - mean x)^2); median = ess(split(x <= median(x)));
+    identity = ess(x). relative=True divides by the draws of the array the ESS was formed on. An array whose
+    max - min is below 1e-15 (numpy's float64 resolution) has ESS = its size (relative: 1), as ArviZ returns.
+  MCSE: mean = sd(x) / sqrt(ess mean); sd = sqrt(((mean c^4 - E2^2) / ess sd) / E2 / 4), c = x - mean x, E2 = mean
+    c^2 (ArviZ 1.x arviz_stats `_mcse_sd`, the form of the posterior R package).
 
 THE PINNED DECISIONS (the same on every column, because every column runs this body):
-- every sum ascending over its index (one running word); products through `dmul` (never fused); log and exp the
-  portable float64 functions (`dlog` / `dexp`), sqrt and division IEEE;
+- every sum ascending over its index (one running word); products through `dmul` (never fused); log the
+  portable float64 function `dlog`, sqrt and division IEEE;
 - the sort of the rank normalization and of the quantiles: each value's order-preserving 64-bit key (-0 read as +0,
   the host `<`'s tie), heap-sorted in the series' workspace; the sorted multiset of keys is unique, so the sort's
   algorithm decides nothing. A value's rank is its count of keys below and at or below it (binary searches on the
   keys): ties share their average rank;
 - comparisons on words (`dlt`, `dle`, false for NaN); min / max of two answers is NaN if either is NaN, else the
   left one on a tie; every published word is canonical (`dcanon`: one NaN word on every column).
+BITS (2026-12-04, lane oracle-G1b, checked against ArviZ 1.3.0 / arviz_stats 1.3.3 by the oracle fixtures
+checks/oracle_fixtures/bayes): ESS sd and MCSE sd move from ArviZ 0.12's forms (min(ess(x), ess(x^2)) and the
+normal-theory factor sqrt(e (1 - 1/E)^(E - 1) - 1)) to ArviZ 1.x's (above), so `mcse(method='sd')`, `ess(method='sd')`
+and the summary's mcse_sd column change; a constant series (max - min < 1e-15) now has ESS its size where it was NaN.
+Every R-hat method of one chain is now NaN, as in ArviZ 1.x (it was the split R-hat of the two halves).
 BITS (2026-12-01, against the host-only float64 version): unchanged on the host except (a) MCSE sd, whose power is
 now exp((E - 1) log(1 - 1/E)) instead of the portable pow, (b) a NaN answer, now the canonical quiet word, and (c) a
 -0 draw, now ranked and sorted as +0 in the median and quantiles. The device column equals the host column by IEEE.
@@ -47,7 +53,7 @@ now exp((E - 1) log(1 - 1/E)) instead of the portable pow, (b) a NaN answer, now
 Module state: none.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, disnan, dlt, dle,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dlog, disnan, dlt, dle,
     dgt, dge, dabs, dcanon, dfrom_int, dto_int,
 )
 from core.soft_f64 import SF64_SIGN
@@ -89,13 +95,14 @@ comptime SUM_RHAT = 6
 comptime SUM_COUNT = 7
 
 #: constants as their IEEE words (no float64 value exists in a kernel)
-comptime _E = UInt64(0x4005BF0A8B145769)       # 2.718281828459045
 comptime _LN10 = UInt64(0x40026BB1BBB55516)    # 2.302585092994046
 comptime _NEG_ONE = UInt64(0xBFF0000000000000)  # -1.0
 comptime _Q375 = UInt64(0x3FD8000000000000)    # 0.375
 comptime _Q25 = UInt64(0x3FD0000000000000)     # 0.25
 comptime _Q05 = UInt64(0x3FA999999999999A)     # 0.05
 comptime _Q95 = UInt64(0x3FEE666666666666)     # 0.95
+comptime _RESOLUTION = UInt64(0x3CD203AF9EE75616)  # 1e-15, numpy.finfo(float64).resolution
+comptime _Q4 = UInt64(0x4010000000000000)      # 4.0
 
 
 # ================================================================ the workspace of one series
@@ -251,11 +258,6 @@ def indicator(src: U64P, count: Int, s: U64P, q: D64, dst: U64P):
         dst[i] = D64_ONE if dle(src[i], cut) else D64_ZERO
 
 
-def square(src: U64P, count: Int, dst: U64P):
-    for i in range(count):
-        dst[i] = dmul(src[i], src[i])
-
-
 # ================================================================ R-hat and ESS of one (m, n) series
 
 
@@ -291,7 +293,7 @@ def rhat_of(x: U64P, m: Int, n: Int, means: U64P) -> D64:
         within = dadd(within, ddiv(ss, nm1))
     within = ddiv(within, dfrom_int(m))
     var nf = dfrom_int(n)
-    var between = dmul(nf, var_ddof1(means, m)) if m > 1 else D64_ZERO
+    var between = dmul(nf, var_ddof1(means, m))  # m >= 2: rhat_method answers NaN below two chains
     return dsqrt(ddiv(dsub(dadd(ddiv(between, within), nf), D64_ONE), nf))
 
 
@@ -312,6 +314,15 @@ def _mean_acov(x: U64P, m: Int, n: Int, means: U64P, lag: Int) -> D64:
 
 def ess_of(x: U64P, m: Int, n: Int, means: U64P, rho: U64P, relative: Bool) -> D64:
     """ArviZ's `_ess` (module docstring). `rho` holds n words."""
+    var lo = x[0]
+    var hi = x[0]
+    for i in range(1, m * n):  # ArviZ's constant-series answer: max - min below the float64 resolution
+        if dlt(x[i], lo):
+            lo = x[i]
+        if dgt(x[i], hi):
+            hi = x[i]
+    if dlt(dsub(hi, lo), _RESOLUTION):
+        return D64_ONE if relative else dfrom_int(m * n)
     var nf = dfrom_int(n)
     var nm1 = dsub(nf, D64_ONE)
     for c in range(m):
@@ -387,6 +398,8 @@ def rhat_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
     var b = ws + 2 * big
     var s = ws + 3 * big
     var means = ws + 4 * big
+    if m < 2:  # ArviZ 1.x: every R-hat method needs at least two chains
+        return D64_NAN
     if method == RHAT_IDENTITY:
         return rhat_of(x, m, n, means)
     var half = n // 2
@@ -428,17 +441,36 @@ def ess_method(ws: U64P, m: Int, n: Int, method: Int, relative: Bool) -> D64:
         return _min(_ess_quantile(ws, m, n, _Q05, relative), _ess_quantile(ws, m, n, _Q95, relative))
     if method == ESS_MEDIAN:
         return _ess_quantile(ws, m, n, D64_HALF, relative)
+    if method == ESS_SD:
+        _ = _centered_squares(ws, m * n, a)
+        return _ess_split(ws, m, n, relative)
     var half = n // 2
     var m2 = 2 * m
     split_chains(ws, m, n, a)
     if method == ESS_BULK:
         z_scale(a, m2 * half, ws + 3 * big, a)
         return ess_of(a, m2, half, means, rho, relative)
-    var e1 = ess_of(a, m2, half, means, rho, relative)
-    if method == ESS_MEAN:
-        return e1
-    square(a, m2 * half, a)
-    return _min(e1, ess_of(a, m2, half, means, rho, relative))
+    return ess_of(a, m2, half, means, rho, relative)  # ESS_MEAN
+
+
+def _centered_squares(ws: U64P, big: Int, a: U64P) -> D64:
+    """A = (X - mean X)^2 over all `big` draws; returns mean X."""
+    var s = D64_ZERO
+    for i in range(big):
+        s = dadd(s, ws[i])
+    var mean = ddiv(s, dfrom_int(big))
+    for i in range(big):
+        var d = dsub(ws[i], mean)
+        a[i] = dmul(d, d)
+    return mean
+
+
+def _ess_split(ws: U64P, m: Int, n: Int, relative: Bool) -> D64:
+    """ess(split A): A's split into B (A holds the series already)."""
+    var big = m * n
+    var b = ws + 2 * big
+    split_chains(ws + big, m, n, b)
+    return ess_of(b, 2 * m, n // 2, ws + 4 * big, ws + 4 * big + 2 * m, relative)
 
 
 @always_inline
@@ -447,14 +479,23 @@ def _sd_all(ws: U64P, m: Int, n: Int) -> D64:
 
 
 def mcse_method(ws: U64P, m: Int, n: Int, method: Int) -> D64:
-    var sd = _sd_all(ws, m, n)
     if method == MCSE_MEAN:
-        return ddiv(sd, dsqrt(ess_method(ws, m, n, ESS_MEAN, False)))
-    var ess = ess_method(ws, m, n, ESS_SD, False)
-    # (1 - 1/E)^(E - 1) as exp((E - 1) log(1 - 1/E)): the same two portable functions on every column
-    var power = dexp(dmul(dsub(ess, D64_ONE), dlog(dsub(D64_ONE, ddiv(D64_ONE, ess)))))
-    var fac = dsqrt(dsub(dmul(_E, power), D64_ONE))
-    return dmul(sd, fac)
+        return ddiv(_sd_all(ws, m, n), dsqrt(ess_method(ws, m, n, ESS_MEAN, False)))
+    # ArviZ 1.x `_mcse_sd`: c = x - mean x; E2 = mean c^2, E4 = mean c^4; sqrt(((E4 - E2^2) / ess(split c^2)) / E2 / 4)
+    var big = m * n
+    var a = ws + big
+    _ = _centered_squares(ws, big, a)
+    var e2 = D64_ZERO
+    var e4 = D64_ZERO
+    for i in range(big):
+        e2 = dadd(e2, a[i])
+        e4 = dadd(e4, dmul(a[i], a[i]))
+    var nb = dfrom_int(big)
+    e2 = ddiv(e2, nb)
+    e4 = ddiv(e4, nb)
+    var ess = _ess_split(ws, m, n, False)
+    var varvar = ddiv(dsub(e4, dmul(e2, e2)), ess)
+    return dsqrt(ddiv(ddiv(varvar, e2), _Q4))
 
 
 def diag_one(ws: U64P, m: Int, n: Int, which: Int, method: Int, relative: Bool) -> D64:
