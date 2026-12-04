@@ -1198,3 +1198,12 @@ already run every lane clean on the release's binaries, and the release run woul
 waited for an AMD droplet before recording anything. The new text is in AGENTS.md part 2 "Identity and bits" (the
 CPU column) and part 4 "Verify once".
 
+## Care: the report row per changed function, removed (Andrew, 2026-12-04)
+
+Removed from "Care" on Andrew's order ("get rid of it. just i don't want unnecessary calls in loops"). The old text,
+verbatim:
+
+- **One report row for every changed function:** who calls it, how often, what the old code did, and what an
+  existing caller now pays. A change without a row does not merge.
+
+Care is unchanged otherwise: no unnecessary calls, lookups, copies, reads or synchronizations inside a loop.
