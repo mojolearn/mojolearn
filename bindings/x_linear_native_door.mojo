@@ -35,7 +35,7 @@ from bindings.x_linear_cd_unpack import xl_cd_host_prediction_unpack
 from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
 from providers.python.member_xlinear_boundary_door import (
     xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_huber_public_fit, xl_regressor_public_predict,
-    xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std,
+    xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std, xl_ridge_cv_public_fit,
 )
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
@@ -47,7 +47,7 @@ from x_linear.door_run import LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, ROWS_
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
     XlDecision, xl_decision_build, _attr, _eq, _int, _name, _repr, _xl_check_fitted, _xl_matrix,
-    _xl_width, _xl_words,
+    _xl_width, _xl_words, _xl_vector,
 )
 from bindings.py_balanced import py_fields, py_get, py_item
 from bindings.admitted_input_unpack import AdmittedX
@@ -74,16 +74,16 @@ from bindings.x_linear_sgd_pack import (
     xl_fit_sgd_regressor_pack, xl_fit_one_class_pack, xl_fit_sgd_classifier_pack, xl_fit_ridge_classifier_pack,
 )
 from x_linear.door_run import (
-    xl_logcv_fit_run, xl_ridge_cv_plain_run, xl_ridge_cv_kfold_run, xl_ridge_cv_splits_run, xl_ridge_cv_choose_run,
+    xl_logcv_fit_run, xl_ridge_cv_splits_run, xl_ridge_cv_choose_run,
     XlRidgeSplitsOut,
 )
 from bindings.x_linear_sgd_unpack import xl_class_fit_released
 from bindings.x_linear_cv_unpack import (
-    XL_RIDGE_CV_PLAIN, XL_RIDGE_CV_KFOLD, xl_fit_ridge_cv_unpack, xl_ridge_cv_split_words, xl_fit_lasso_cv_unpack,
+    xl_ridge_cv_refuse, xl_fit_ridge_cv_splits_unpack, _xl_is_int_cv, xl_ridge_cv_split_words, xl_fit_lasso_cv_unpack,
     xl_fit_elastic_net_cv_unpack, xl_fit_logistic_cv_unpack,
 )
 from bindings.x_linear_cv_pack import (
-    xl_ridge_singular_refuse, xl_fit_ridge_cv_pack, xl_fit_ridge_cv_kfold_pack, xl_fit_ridge_cv_splits_pack,
+    xl_ridge_singular_refuse, xl_fit_ridge_cv_splits_pack,
     xl_ridge_cv_splits_finish,
     xl_fit_lasso_cv_pack, xl_fit_elastic_net_cv_pack, xl_fit_logistic_cv_pack,
 )
@@ -700,23 +700,35 @@ def xl_cd_score(model: PythonObject, args: PythonObject, entries: XLinearOps, co
 
 
 def xl_fit_ridge_cv(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """RidgeCV.fit(X, y, sample_weight). cv=None and the k-fold path are one
-    RUN each. The split path (lane mf-split4b) is ONE RUN too: every split's
-    typed row gathers and alpha grid (`xl_ridge_cv_splits_run`), then, when
-    no split stopped it, the choice and the refit; PACK raises the warnings
-    and a stop's refusal in split order (`xl_ridge_cv_splits_finish`)."""
+    """RidgeCV.fit(X, y, sample_weight). The old door's refusals, the route,
+    X and y in their order, then the path by the old rule: cv=None and the
+    k-fold path (an integer cv, unweighted, at least two rows a fold) fit on
+    the XLinear member and publish views (lane typed-core-L1 wave 4d,
+    providers/python/member_xlinear_boundary_door.mojo
+    `xl_ridge_cv_public_fit`). The split path (lane mf-split4b) stays here:
+    ONE RUN, every split's typed row gathers and alpha grid
+    (`xl_ridge_cv_splits_run`), then, when no split stopped it, the choice
+    and the refit; PACK raises the warnings and a stop's refusal in split
+    order (`xl_ridge_cv_splits_finish`). It stays because the member's split
+    route (a msel spec, core/xlinear_member.mojo `_ridge_cv_splits`) and this
+    door's (`_xl_default_folds` / `prep_native_split` index lists) are not
+    proved equal, and the member raises its notices only after a fit returns
+    (a stop's warnings before its refusal are this door's)."""
+    var nk = x_linear_keys()
     var fields = py_fields(model)
-    var call = xl_fit_ridge_cv_unpack(model, fields, args, entries, context)
+    var alphas = xl_ridge_cv_refuse(fields)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var y = _xl_vector(args[1], x.rows, context)
+    var cv = py_item(fields, nk[].k_cv)
+    var int_cv = False
+    if cv is not None:
+        int_cv = _xl_is_int_cv(cv, context)
+    if cv is None or (int_cv and args[2] is None and _int(cv) >= 2 and x.rows // _int(cv) >= 2):
+        return xl_ridge_cv_public_fit(model, fields, args, x, y, alphas^, cv, entries, context)
+    var call = xl_fit_ridge_cv_splits_unpack(model, fields, args, x, y, alphas^, cv, int_cv, entries, context)
     var py = Python()
     var best = 0
-    if call.path == XL_RIDGE_CV_PLAIN:
-        with GILReleased(py):
-            xl_ridge_cv_plain_run(call.request)
-        return xl_fit_ridge_cv_pack(model, fields, call, context)
-    if call.path == XL_RIDGE_CV_KFOLD:
-        with GILReleased(py):
-            best = xl_ridge_cv_kfold_run(call.request)
-        return xl_fit_ridge_cv_kfold_pack(model, fields, call, best, context)
     var name = _name(model)
     # UNPACK: every split's index words, the scratch words' addresses (GIL held).
     var words = xl_ridge_cv_split_words(call)

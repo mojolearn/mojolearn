@@ -28,7 +28,6 @@ from std.math import isinf
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.entry_table import entry_ref_unresolved
 from core.device_route import device_mode_code, device_vendor_code
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from x_linear.door_run import (
@@ -55,6 +54,7 @@ from bindings.msel_split_plan_run import MselSplitPlan, MselSeed, msel_plan_kfol
 from x_linear.cv_fold_ids_run import xl_kfold_ids_f32_run
 from bindings.msel_inputs_unpack import msel_admit
 from bindings.admitted_input_unpack import admit_weight_words, admitted_vector, admitted_storage_native, admit_ids
+from bindings.admitted_input_unpack import AdmittedX
 from bindings.py_optional import py_or_none, py_present
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.classical_labels_door import (
@@ -62,8 +62,8 @@ from bindings.classical_labels_door import (
 )
 
 # The three paths of RidgeCV.fit (`XlRidgeCv.path`).
-comptime XL_RIDGE_CV_PLAIN = 0
-comptime XL_RIDGE_CV_KFOLD = 1
+# cv=None (0) and `_fit_kfold` (1) fit on the XLinear member (wave 4d); the
+# split path is the only one this door still runs.
 comptime XL_RIDGE_CV_SPLITS = 2
 
 
@@ -325,12 +325,13 @@ def _xl_r2_entry(entries: XLinearOps, context: PythonObject) raises -> NativeDes
     return metrics_r2_entry(MetricsEntryKey(device_mode_code(selected), vendor))
 
 
-def xl_fit_ridge_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                           context: PythonObject) raises -> XlRidgeCv:
-    """RidgeCV.fit(X, y, sample_weight): cv=None (one fit over the alpha
-    grid), `_fit_kfold` (an int cv without weights and with at least two
-    rows a fold) or `_fit_splits` (any other cv: a fit, a prediction and an
-    R^2 per split and alpha)."""
+def xl_ridge_cv_refuse(fields: PythonObject) raises -> List[Float64]:
+    """RidgeCV.fit's first refusals (scoring, alpha_per_target, the alpha
+    grid), in the old door's order; returns the grid. Then the caller tests
+    the route and admits X and y and picks the path (cv=None and
+    `_fit_kfold` on the XLinear member: providers/python/
+    member_xlinear_boundary_door.mojo `xl_ridge_cv_public_fit`; every other
+    cv `xl_fit_ridge_cv_splits_unpack`)."""
     var nk = x_linear_keys()
     var b = _b()
     if py_item(fields, nk[].k_scoring) is not None or _truth(py_item(fields, nk[].k_alpha_per_target)):
@@ -346,41 +347,28 @@ def xl_fit_ridge_cv_unpack(model: PythonObject, fields: PythonObject, args: Pyth
         refuse = refuse or not (alphas[i] > 0)
     if refuse:
         raise Error("mojolearn RidgeCV: alphas must be positive")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
+    return alphas^
+
+
+# TOMBSTONE (lane typed-core-L1, wave 4d, 2026-12-04): the cv=None and
+# `_fit_kfold` paths of `xl_fit_ridge_cv_unpack` (and their packs
+# `xl_fit_ridge_cv_pack` / `xl_fit_ridge_cv_kfold_pack`) are deleted: they fit
+# through the XLinear member (`xl_ridge_cv_public_fit`, same refusals in the same
+# order, same `xl_ridge_cv_plain_run` / `xl_ridge_cv_kfold_run` requests in
+# core/xlinear_member.mojo `_ridge_cv_fit`). Code recoverable at 419a8874a2.
+
+
+def xl_fit_ridge_cv_splits_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, x: AdmittedX,
+                                  y: AdmittedX, var alphas: List[Float64], cv: PythonObject, int_cv: Bool,
+                                  entries: XLinearOps, context: PythonObject) raises -> XlRidgeCv:
+    """RidgeCV.fit, `_fit_splits` (any cv the k-fold rule does not take: a
+    fit, a prediction and an R^2 per split and alpha), after the caller's
+    refusals and admissions of X and y."""
+    var nk = x_linear_keys()
     var n = x.rows
     var d = x.cols
-    var y = _xl_vector(args[1], n, context)
     var sample_weight = args[2]
-    var cv = py_item(fields, nk[].k_cv)
     var A = len(alphas)
-    var none = PythonObject(None)
-    if cv is None:
-        var has_sw = 0
-        var yy = _xl_with_weights(y, sample_weight, n, has_sw, context)
-        var fit_intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-        var result = admitted_vector(xl_ridge_out(d, A), "<f4", context)
-        var store = _truth(py_item(fields, nk[].k_store_cv_results))
-        var plain = XlRidgeCvRequest(entries.entry, x.address, n, d, yy.address, has_sw == 1, fit_intercept,
-                                     alphas^, labels_address(result), 0, 0, 0, 0, entry_ref_unresolved().call,
-                                     entry_ref_unresolved())
-        return XlRidgeCv(XL_RIDGE_CV_PLAIN, plain^, x.array, yy.array, result, none, none, none, none, none, store)
-    var int_cv = _xl_is_int_cv(cv, context)
-    if int_cv and sample_weight is None and _int(cv) >= 2 and n // _int(cv) >= 2:
-        # `_fit_kfold`: the k-fold scores on the binding, the first best
-        # finite score chosen in Mojo
-        var folds = _int(cv)
-        if not (2 <= folds and folds <= n):
-            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-        if _truth(py_item(fields, nk[].k_store_cv_results)):
-            raise Error("cv!=None and store_cv_results=True are incompatible")
-        var fit_intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-        var scores = admitted_vector(A, "<f4", context)
-        var result = admitted_vector(xl_ridge_out(d, 1), "<f4", context)
-        var kfold = XlRidgeCvRequest(entries.entry, x.address, n, d, y.address, False, fit_intercept, alphas^,
-                                     labels_address(result), folds, labels_address(scores), 0, 0,
-                                     entry_ref_unresolved().call, entry_ref_unresolved())
-        return XlRidgeCv(XL_RIDGE_CV_KFOLD, kfold^, x.array, y.array, result, scores, none, none, none, none, False)
     # `_fit_splits`: a native fit, predict and r2_score per split and alpha
     if _truth(py_item(fields, nk[].k_store_cv_results)):
         raise Error("cv!=None and store_cv_results=True are incompatible")

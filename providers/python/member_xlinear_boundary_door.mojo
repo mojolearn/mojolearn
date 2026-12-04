@@ -1134,6 +1134,10 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
         return _xl_bayes_param_words(fields)
     if kind == XL_MEMBER_ARD:
         return _xl_ard_param_words(fields)
+    if kind == XL_MEMBER_RIDGE_CV:
+        # cv=None and no grid: the import reads coef_, intercept_, alpha_ and
+        # best_score_ only (no spec is minted, nothing is checked)
+        return [Float64(XL_MEMBER_RIDGE_CV), _intercept_word(fields), 0.0, 0.0, 0.0]
     raise Error("RuntimeError: mojolearn: XLinear kind " + String(kind) + " has no public member predict")
 
 
@@ -1200,6 +1204,17 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         py_setitem(fields, nk[].k_lambda_, member_view_native_array(owner, call.dst.data, call.dst.cols, 0, "<f4",
             context))
         py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[2])))
+    elif plan.kind == XL_MEMBER_RIDGE_CV:
+        # the old `xl_fit_ridge_cv_pack` / `_kfold_pack`: alpha_ (cv=None: the
+        # float32 word; k-fold: the user's own value), best_score_, and with
+        # store_cv_results cv_results_ (a view of CV_RESULTS)
+        py_setitem(fields, nk[].k_alpha_, PythonObject(scalars[1]))
+        py_setitem(fields, nk[].k_best_score_, PythonObject(scalars[2]))
+        if blocks > 2:
+            call.block = XL_MEMBER_BLOCK_CV_RESULTS
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            py_setitem(fields, nk[].k_cv_results_, member_view_native_array(owner, call.dst.data, call.dst.cols, 0,
+                "<f4", context))
     else:
         py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
     if plan.kind == XL_MEMBER_LARS or plan.kind == XL_MEMBER_LASSO_LARS:
@@ -1289,7 +1304,7 @@ def _xl_member_fit(model: PythonObject, fields: PythonObject, plan: MemberPlan, 
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
-        raise error^
+        _xl_refuse_as_model(error^, model)
     _ = _xl_regressor_pack_views(model, fields, context, plan, call.state, entries.owner, True)
 
 
@@ -1438,6 +1453,44 @@ def xl_ard_public_fit(model: PythonObject, args: PythonObject, entries: XLinearO
     return model
 
 
+def xl_ridge_cv_public_fit(model: PythonObject, fields: PythonObject, args: PythonObject, x: AdmittedX,
+    y: AdmittedX, var alphas: List[Float64], cv: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """RidgeCV.fit(X, y, sample_weight) on cv=None and on `_fit_kfold` (an
+    integer cv, unweighted, at least two rows a fold): the caller
+    (bindings/x_linear_native_door.mojo `xl_fit_ridge_cv`) made the old
+    door's refusals, the route test and X and y in their order and chose
+    the path by the old rule; here the k-fold path's store_cv_results
+    refusal, then (cv=None) the weights, as the old door. The member runs
+    the same `xl_ridge_cv_plain_run` / `xl_ridge_cv_kfold_run` request
+    (word 3: the fold count, no spec minted) and refuses a system that does
+    not factor in the old words (`_xl_refuse_as_model`)."""
+    var nk = x_linear_keys()
+    var folds = 0
+    if cv is not None:
+        folds = _int(cv)
+        if _truth(py_item(fields, nk[].k_store_cv_results)):
+            raise Error("cv!=None and store_cv_results=True are incompatible")
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], x.rows, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var plan = _xl_public_plan(model, entries, context)
+    var grid = len(alphas)
+    var words: List[Float64] = [Float64(XL_MEMBER_RIDGE_CV), _intercept_word(fields),
+        1.0 if folds == 0 and _truth(py_item(fields, nk[].k_store_cv_results)) else 0.0, Float64(folds),
+        Float64(grid)]
+    for i in range(grid):  # driver-loop: over the alpha grid
+        words.append(alphas[i])
+    plan.params = words^
+    _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
+    _ = w_keep
+    return model
+
+
 def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when `coef_` is still its
@@ -1516,6 +1569,16 @@ def _xl_refuse_as_model(var error: Error, model: PythonObject) raises:
     var text = String(error)
     if text.startswith("Input X contains NaN or infinity ("):
         raise Error(admitted_finite_wording(_name(model)))
+    var singular = "mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
+    if text.startswith(singular):
+        # the old `xl_ridge_singular_refuse`: the class's name and alpha as
+        # Python's format(alpha, "g") (the member's text holds the word in
+        # its shortest round-trip form)
+        var rest = String(text[byte=singular.byte_length():text.byte_length()])
+        var cut = rest.find(")")
+        var alpha = py_call(_b().float, PythonObject(String(rest[byte=0:cut])))
+        raise Error("mojolearn " + _name(model) + ": X'X + alpha I is singular even in float-float (alpha="
+            + String(py=py_call(_b().format, alpha, PythonObject("g"))) + "); rescale X or use a larger alpha")
     raise error^
 
 

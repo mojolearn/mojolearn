@@ -28,39 +28,12 @@ def xl_ridge_singular_refuse(model: PythonObject, words: PythonObject, d: Int) r
                 + "); rescale X or use a larger alpha")
 
 
-def xl_fit_ridge_cv_pack(model: PythonObject, fields: PythonObject, call: XlRidgeCv,
-                         context: PythonObject) raises -> PythonObject:
-    """RidgeCV.fit with cv=None: refuse a system that does not factor, then
-    `coef_`, `intercept_`, `alpha_`, `best_score_`, `cv_results_` (with
-    store_cv_results) and `n_features_in_`."""
-    var nk = x_linear_keys()
-    var d = call.request.d
-    var A = len(call.request.alphas)
-    if xl_ridge_singular(labels_address(call.result), d, A):
-        xl_ridge_singular_refuse(model, call.result, d)
-    _xl_set_linear(fields, call.result, d, context)
-    py_setitem(fields, nk[].k_alpha_, _xl_float(call.result, d + 1))
-    py_setitem(fields, nk[].k_best_score_, _xl_float(call.result, d + 2))
-    if call.store:
-        py_setitem(fields, nk[].k_cv_results_, _xl_slice(call.result, d + 3, A, Python.tuple(A), context))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    return model
-
-
-def xl_fit_ridge_cv_kfold_pack(model: PythonObject, fields: PythonObject, call: XlRidgeCv, best: Int,
-                               context: PythonObject) raises -> PythonObject:
-    """RidgeCV.fit, `_fit_kfold`: refuse a refit that does not factor, then
-    `coef_`, `intercept_`, `alpha_` (the user's own value), `best_score_`
-    (that alpha's k-fold score) and `n_features_in_`."""
-    var nk = x_linear_keys()
-    var d = call.request.d
-    if xl_ridge_singular(labels_address(call.result), d, 1):
-        xl_ridge_singular_refuse(model, call.result, d)
-    _xl_set_linear(fields, call.result, d, context)
-    py_setitem(fields, nk[].k_alpha_, PythonObject(call.request.alphas[best]))
-    py_setitem(fields, nk[].k_best_score_, _xl_float(call.scores, best))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    return model
+# TOMBSTONE (lane typed-core-L1, wave 4d, 2026-12-04): `xl_fit_ridge_cv_pack` and
+# `xl_fit_ridge_cv_kfold_pack` are deleted: RidgeCV's cv=None and k-fold fits
+# publish views of the XLinear member state
+# (providers/python/member_xlinear_boundary_door.mojo `_xl_regressor_pack_views`,
+# same attributes in the same order, then `_link`; the singular refusal in the
+# same words through `_xl_refuse_as_model`). Code recoverable at 419a8874a2.
 
 
 def xl_ridge_cv_splits_finish(call: XlRidgeCv, ran: XlRidgeSplitsOut, model: PythonObject,
