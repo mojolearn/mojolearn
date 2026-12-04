@@ -42,6 +42,7 @@ from bindings.decomp_device_route_door import decomp_route_hit
 from bindings.decomp_truth_boundary_unpack import decomp_truth
 from bindings.ipca_descriptor_boundary_door import _ipca_route as ipca_route, ipca_provider
 from bindings.ipca_native_door import _int as ipca_int, _f32 as ipca_f32
+from bindings.ipca_keys_unpack import ipca_keys
 from bindings.ipca_owner_boundary_door import ipca_owner_drop
 from x_decomp.ipca_descriptor_boundary_run import ipca_driver, ipca_mode, ipca_vendor, ipca_resident
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_admit, decomp_scalar_repr
@@ -384,7 +385,8 @@ def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> Member
 
 def _array(view: MemberMatrix, matrix: Bool, context: PythonObject) raises -> PythonObject:
     # The door's `_f32`: the same native array type its transform and save read.
-    var array = ipca_f32(view.rows if matrix else view.cols, view.cols if matrix else 0, context, not matrix)
+    # One keys-slot fetch per array (was a str build of "output_context" per array).
+    var array = ipca_f32(view.rows if matrix else view.cols, view.cols if matrix else 0, context, ipca_keys(), not matrix)
     var count = view.rows * view.cols
     if count > 0:
         unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(array))), src=f32_ptr(view.data), count=count)

@@ -18,7 +18,8 @@ from x_decomp.ipca_descriptor_boundary_run import (
     ipca_connection_index, ipca_connection_add, ipca_mode, ipca_vendor, ipca_capabilities, ipca_driver,
 )
 from bindings.py_provider_pins import ProviderPins, provider_word
-from bindings.py_balanced import py_call, py_get, py_type
+from bindings.py_balanced import py_call, py_get, py_type, py_item
+from bindings.ipca_keys_unpack import ipca_keys
 from bindings.decomp_device_route_door import (
     decomp_route_hit, decomp_route_keep, decomp_route_resolve_device, decomp_route_on_cpu_image, decomp_cpu_table,
     decomp_route_expected_vendor, decomp_route_mode, DecompRoute,
@@ -73,11 +74,11 @@ def _ipca_route(model: PythonObject, mode: PythonObject, fields: PythonObject, c
     var device = decomp_route_resolve_device(fields, 1 if name == "identical" else 0, context)
     var table = PythonObject(None)
     if decomp_route_on_cpu_image(device, context):
-        table = decomp_cpu_table(context, PythonObject("ipca_cpu_bindings"))
+        table = decomp_cpu_table(context, ipca_keys()[].k_ipca_cpu_bindings)
         if table is None:
             raise Error("ImportError: device='cpu' is not connected in this installation")
     else:
-        table = context["ipca_bindings"]
+        table = py_item(context, ipca_keys()[].k_ipca_bindings)
     if py_type(table) is not py_type(Python.dict()):
         raise Error("TypeError: IPCA binding tables require native dictionaries")
     if not dict_keys_admitted(table):

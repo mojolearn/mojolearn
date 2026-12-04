@@ -244,6 +244,7 @@ from core.decomp_factor_api import (
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
+from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse
 from x_decomp.fa_native_run import (
     fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
 )
@@ -645,7 +646,8 @@ def _fit_ipca_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         member_unsupported(estimator, call[].fit_output)
     var rows = held.n
     var cols = call[].x.cols
-    var batch = 5 * cols if slot[].words[3] < 0.0 else Int(slot[].words[3])
+    var batch_given = not (slot[].words[3] < 0.0)
+    var batch = ipca_batch_size(batch_given, Int(slot[].words[3]) if batch_given else 0, cols)  # RUN, as the door
     var requested = -1 if slot[].words[1] < 0.0 else Int(slot[].words[1])
     var route = call[].route
     var keep = (route.flags & XDECOMP_ROUTE_RESIDENT) != 0
@@ -709,11 +711,11 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
     var rows = held.n
     var count = slot[].count
     var features = slot[].features
-    if not inverse and call[].x.cols != features:
-        raise Error("X has " + String(call[].x.cols) + " features, but IncrementalPCA is expecting "
-                    + String(features))
-    if inverse and call[].x.cols != count:
-        raise Error("x_decomp: gemm inner dimensions " + String(call[].x.cols) + " and " + String(count) + " differ")
+    # RUN, as the door (x_decomp/ipca_run.mojo)
+    if not inverse:
+        ipca_check_features(features, call[].x.cols)
+    else:
+        ipca_check_inverse(call[].x.cols, count)
     var width = features if inverse else count
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
