@@ -67,8 +67,7 @@ bash ~/mojolearn-evidence/compile_slot.sh \
 
 Repeat that command after editing; unchanged groups reuse their retained
 binaries. Since key schema v2 (2026-11-26) the key holds no worktree or cache
-path: the same source built in two worktrees at different paths, each with its
-own cache, gave byte-identical bindings (6 of 6 groups, host and sm_89). The one
+path. The one
 path that reaches a binding is the toolchain's library directory, which `mojo
 build` writes as its RUNPATH, so that resolved path is in the key: a worktree
 reuses another's binaries when both use the same toolchain location (a shared

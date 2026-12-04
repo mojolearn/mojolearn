@@ -51,7 +51,7 @@ comptime FAST_IVFPQ_DEVICE_CODEBOOKS = ANN_FAST_APPLE
 
 #: lane/apple-fast-gap-cagra (2026-10-03), the CAGRA build's k-NN graph on
 #: rows wider than 64 features (x_ann/cagra_fast_knn.mojo,
-#: docs/apple-fast/notes/gap-cagra.md):
+#: docs/apple-fast/notes/gap-cagra.md@d1c4050591):
 #:   IVFG  an approximate k-NN graph: device Lloyd k-means (n / 384 lists),
 #:         each row's candidates the rows of its list's 16 nearest lists
 #:         (the 64 x 64 tile), as cuVS builds CAGRA's graph from an IVF

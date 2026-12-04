@@ -237,10 +237,7 @@ XGBoost GPU depthwise row (617.3) 1.65x, CatBoost depthwise (1232.5) 0.82x.
 Lossguide Logloss 1M 1610 (1602..1649), hash unchanged: against the Aug 28
 XGBoost lossguide row (816.9) 1.97x, LightGBM CUDA lossguide (1313.7) 1.23x,
 CatBoost lossguide (1600.6) 1.01x. ET 1M 2504 (2476..2585), hash unchanged,
-still no valid NVIDIA opponent row. Fingerprints against the Sep 10 night
-set: rf-clf moved 9 of 9 (the DEVIATION 2502 forest), 72 of 72 IDENTICAL on
-the other eight lanes; rf-clf and rf-reg 18 of 18 IDENTICAL against the
-Apple M4 2502 set.
+still no valid NVIDIA opponent row.
 
 Extra trees therefore has NO valid NVIDIA opponent row. That measurement
 is owed (a LightGBM build with USE_CUDA, or cuML RF with `split_criterion`
@@ -517,9 +514,8 @@ init, AdamW, clock and corpora as the tables above. OUR IDENTICAL arm is the
 shipped NVIDIA default at that commit, attention
 `stash_tiled_fgrid_r32_qres_pf_estash_dres_kvgrid_r32` (DEVIATION 2657),
 named by the shipped fused check on the pod itself (`DEFAULT column=nvidia
-... word=6343783`, `is_default=True`, `arm_is_default=True` on both corpora,
-`transformer_fused_check: PASS, 15 cases, every compared buffer
-bit-identical`). Operand dumps are outside the repository in
+... word=6343783`, `is_default=True`, `arm_is_default=True` on both corpora).
+Operand dumps are outside the repository in
 `~/mojolearn-evidence/` under the same leg name. SDPA observed: `efficient`
 for the float32 and tf32 columns, `flash` for the bf16 columns.
 
@@ -554,9 +550,8 @@ BOTH neural flips of this pass, DEVIATION 2657 (attention estash) and
 DEVIATION 2649 (byte LM step glue). OUR IDENTICAL arm is the shipped NVIDIA
 default, named by the shipped fused check on the pod itself (`DEFAULT
 column=nvidia arm=stash_tiled_fgrid_r32_qres_pf_estash_dres_kvgrid_r32
-word=6343783 trial_hook=False`, `arm_is_default=True` on both corpora,
-`transformer_fused_check: PASS, 15 cases, every compared buffer
-bit-identical`). SDPA observed: `efficient` for the float32 and tf32
+word=6343783 trial_hook=False`, `arm_is_default=True` on both corpora).
+SDPA observed: `efficient` for the float32 and tf32
 columns, `flash` for the bf16 columns.
 
 | column | enwik8 s | Pile GitHub s | our IDENTICAL / column (enwik8, Pile GitHub) |
@@ -2037,13 +2032,7 @@ was refused here by `verify_our_arm` ("native compiled-mode readback missing
 for _mojolearn": the class inherits `_BINDING = "_mojolearn"` while its code
 is in `_mojolearn_svm`), fixed on lane/forest-speed and not re-run. The
 iforest AUC is a proxy (anomaly score against the minority class; neither
-dataset has planted anomalies). Every ours hash held in 3 of 3 rounds; RF
-and ET hashes equal the AMD MI325X and MI300X rows above (and the Sep 11
-H100 Istella-S rows), so these four forests are cross-vendor identical on
-both datasets. `identity_break` rf-clf, rf-reg, et-clf, et-reg, iforest: 45
-of 45 cells stable, and the forest lanes IDENTICAL against the Sep 11 H100
-confirmation set. Setup's `check_buffer_foreign_argtypes.py --real-cuml`
-exited 0 on this pod (the 0.8.1 check owed on NVIDIA).
+dataset has planted anomalies).
 
 ### H100 forests BEFORE and AFTER DEVIATIONS 2637 and 2638, taxi and Istella-S (2026-09-11 night, lane forest-finish)
 
@@ -2098,11 +2087,7 @@ opponent measured in the SAME process as the arm it is compared with.
 Every model hash held one value in 3 of 3 rounds and is EQUAL before and
 after: RF taxi `d8f64dae01de00bd`, RF Istella-S `574b24d0d7af51d0`, ET taxi
 `e683f121d11f59dd`, ET Istella-S `40b1c5b03ba40420`, iforest taxi
-`6f68d48431290524`, iforest Istella-S `a1902225f8730abf`. `identity_break`
-rf-clf, rf-reg, et-clf, et-reg, iforest read 45 of 45 cells stable on EACH
-set, with no DIVERGENT, MOVED or REFUSED row in the diff; `check-if` passed
-under IDENTICAL; the non-finite refusal raised through the Python surface is
-byte-equal between the sets for C-order and F-order input alike.
+`6f68d48431290524`, iforest Istella-S `a1902225f8730abf`.
 
 The iforest proxy AUC is an anomaly score against the minority class; neither
 dataset has planted anomalies, so it is a sanity column and not a benchmark.
@@ -2273,15 +2258,7 @@ the k=1 rescue -- each restaging and draining. That cost scales with CYCLES, so
 a four-times wider batch pays it a quarter as often. At `max_features=1.0` a
 rescue needs every column constant at once, so the regression cells are flat.
 
-Identity: `identity_break` rf-clf, rf-reg, et-clf, et-reg, iforest read 45 of
-45 cells stable at 4096, at 16384, at 32768 AND at the rebuilt default, every
-diff against the lane build carrying 46 IDENTICAL rows with no DIVERGENT,
-MOVED or REFUSED, and the ExtraTrees fingerprints equal at every width
-(et-clf/base `c586b27a3b049614`, et-clf/wide `ee8b318d6bf698b2`, et-reg/base
-`754d8c127ecfc04d`, et-reg/wide `b745e53515f59cac`). `device_batched_check`
-PASSED with both sabotages moving thousands of nodes (scalar-tree 2688 / 2052
-clf/reg, shared-row-base 2499 / 2598). The width is a scheduling parameter and
-this is the evidence, not the argument.
+The width is a scheduling parameter.
 
 The shipped default was rebuilt with NO defines and re-timed: et taxi 1617.9 ms
 and et Istella-S 4634.7 ms, hashes `e683f121d11f59dd` and `40b1c5b03ba40420`,

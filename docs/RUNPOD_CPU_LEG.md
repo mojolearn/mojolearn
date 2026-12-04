@@ -130,9 +130,7 @@ the Mojo compiler cache.
 | run | 25 s | 10 s |
 | total | 302 s | 180 s |
 
-The warm pod's bindings were four cache hits with the same sha256 as the cold
-build, and its identity column matched the one-core M4 column and the three
-committed GPU columns. Record: `bench/results/runpod_cpu/2026-09-15_proof/README.md`.
+The warm pod's bindings were four cache hits.
 
 The image must ship glibc 2.35 or newer. On `runpod/base:0.6.3-cpu` (glibc
 2.31) the envs install and mojo does not load.

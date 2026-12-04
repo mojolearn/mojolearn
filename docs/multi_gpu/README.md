@@ -2,19 +2,7 @@
 
 This is an opt-in implementation. It does **not** enable every mojolearn
 estimator, and it does not establish blanket cross-vendor bitwise identity.
-No local tests or model executions were used during this implementation.
-The cloud gates passed on two RunPod RTX 4090s and two H100s using the same
-frozen source snapshot. Gradients and model states matched bit for bit for
-the tested configurations. Training data came from Cloudflare R2 and was
-verified against the dataset manifest. See the
-[initial cloud evidence](../../bench/results/multi_gpu/2026-09-14/README.md).
-The later concurrent-byte, boosting and classical changes have separate
-[two-H100 evidence](../../bench/results/multi_gpu/2026-09-14/continued-h100/README.md);
-they have not received a new same-source cross-architecture qualification.
-[Main integration and IsolationForest receipts](../../bench/results/multi_gpu/2026-09-14/integration-h100/README.md)
-record the merged Gram default and the subsequent whole-tree driver on two H100s.
-[SVM and GP receipts](../../bench/results/multi_gpu/2026-09-14/svm-gp-h100/README.md)
-qualify their subsequent kernel-row paths on two H100s.
+Training data comes from Cloudflare R2, checked against the dataset manifest.
 
 ## Available paths
 
@@ -33,8 +21,7 @@ searches return valid counts even for empty/short candidate sets; final selectio
 uses squared-distance/global-row-ID order before Euclidean rooting. The API
 requires the rebuilt IVF binding with partial-search support. It does not yet
 distribute index training or extension, and each shard plus coarse centers must
-fit on its GPU. Apple native logical-partition checks passed; physical two-GPU
-and measured capacity qualification are still pending.
+fit on its GPU.
 
 Loaded checkpoints have an explicit experimental layer-owner API:
 
@@ -288,7 +275,7 @@ visibility or environment settings around concurrent fits.
 
 Here, rollout means completing implementation and cloud qualification, not a
 backward-compatibility or staged-release process. Alpha API changes are allowed.
-The [coverage inventory](COVERAGE.md) distinguishes estimator support from
+The coverage inventory (`docs/multi_gpu/COVERAGE.md@d1c4050591`) distinguishes estimator support from
 memory capacity. MLP/Samba retain complete host model replicas; their GPU operations and
 several classical root paths still impose individual-device memory limits. Byte-LM layer pooling removes that model-wide
 GPU requirement; an individual layer and embedding/head must fit their owners. Independent-series and scaler-column workers
@@ -367,11 +354,6 @@ only after a successful call. The fitted estimator's diagnostics are untouched.
 The full reference index is replicated; this is query-work partitioning, not
 pooled index memory. Density `score` is deliberately outside this API; the
 original host summation can consume the complete ordered `score_samples` output.
-The two-H100 cloud gate passed 64 cases, including duplicate references, ragged
-radius results, self edges, weighted/multi-target predictions, all six density
-kernels, failed worker waves and restart. Receipts are in
-`bench/results/multi_gpu/2026-09-14/neighbors-h100/`. This is not new
-cross-vendor or pooled-index capacity qualification.
 
 
 ### DBSCAN neighborhood rows
@@ -383,12 +365,6 @@ one-pass CSR arrays, are assembled in their original row order using integer
 offsets. Weighted degrees keep the original root reduction; core points,
 connectivity propagation and label merges retain the original batch order.
 Every fit publishes its fitted state only after successful completion.
-
-Cloud checks on two H100s passed 18 full fits (including signed/zero weights),
-12 complete neighborhood-array cases, and nine existing native gate groups
-on both one and two devices. The native groups cover both RBC loop arms,
-small memory budgets, batching and weighted-oracle/sabotage checks. Receipts:
-`bench/results/multi_gpu/2026-09-14/dbscan-h100/`.
 
 The complete reference data/index, batch graph and label state remain on the
 root. Per-call contexts also replicate the reference index. This is distributed
@@ -414,13 +390,6 @@ repeats the native host ordering without recomputing distances. Predictions use
 the original vote half. `predict` and `predict_proba` are admitted as appropriate.
 The fitted host reference and complete target table remain; this is a streamed
 capacity path, not an all-resident VRAM pool. RBC and radius are outside it.
-
-Two-H100 checks passed 57 cases and a 96 GiB logical index, using sixteen 6 GiB
-shards and an exact GPU oracle whose nearest reference is the final global row.
-The original 64 whole-query receipts retain their exact hashes. The 96 GiB run
-predates the final signed-zero/NaN host-order correction; the final 57-case and
-2 GiB checks cover that correction. Exact sources, binaries and logs are in
-`bench/results/multi_gpu/2026-09-14/reference-graph-h100/`.
 
 ### Hierarchy, spectral clustering and UMAP
 

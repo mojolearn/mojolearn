@@ -1,8 +1,7 @@
 # Conformal prediction (family `conformal`)
 
 Lane nf-conformal, 2026-12-01 (post-release; plan group 3, `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`
-"Conformal prediction (split, cross, adaptive, conformalized quantile regression)"). Written, not yet compiled or
-run: every lane below is RECORD OWED.
+"Conformal prediction (split, cross, adaptive, conformalized quantile regression)").
 
 Prediction intervals and prediction sets with a finite-sample coverage guarantee, computed from predictions and
 targets. Every public name is in `mojolearn.conformal` and is one native call of the family's host binding

@@ -117,7 +117,7 @@ IMAGE_DECL = "runpod-cpu:" + IMAGE
 #: dispatched only when a measurement build names it; no workflow default carries it.
 ARCHS = {"sm_90a": "cuda", "sm_89": "cuda", "sm_80": "cuda", "gfx942": "hip", "gfx950": "hip"}
 #: THE ONE LEG WHOSE VENDOR-NEUTRAL HOST GROUPS GO TO THE BINDING CACHE
-#: (2026-11-05, finding 3 of docs/release/0.8.66-release-state.md). Every leg
+#: (2026-11-05, finding 3 of the 0.8.66 release handoff, deleted 2026-12-04, in git history). Every leg
 #: compiles the host groups under ONE key (no GPU input is keyed), and the hip
 #: leg's _mojolearn_native_series_host.so came out with other bytes than the
 #: cuda legs': one key, two contents, the last promote winning. Only this

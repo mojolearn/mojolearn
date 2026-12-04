@@ -98,5 +98,4 @@ whose execution writes the row's evidence:
   bump that the `hf-*` lanes read. Result: 0 `blocked-provenance`, 442 `reused`, 0 `waived`,
   `ready=YES`. Each row records the waiver as `waiver_unused`. A closure edited after its record
   gives `missing-execution` with a `tools/reference_refresh.sh` next action, never `blocked`. The
-  closures are fake. The real 0.8.65 closures and the full 1.1 GB ledger are not replayed here;
-  docs/release/IDENTITY_CLOSURES.md gives that replay (85 neural-training lanes untested).
+  closures are fake. The real 0.8.65 closures and the full 1.1 GB ledger are not replayed here.

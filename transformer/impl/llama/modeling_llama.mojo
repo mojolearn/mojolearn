@@ -2340,7 +2340,7 @@ def residual_rms_norm_kernel(
 # residual, which pays while the residual working set is small; as M * d_model
 # grows the extra serial pass per row thread costs more than the launch it
 # saves. Measured on Apple at d_model 768 (evidence
-# 2026-09-20_residual_rmsnorm_fusion.md): faster at 1.6 M f32 elements,
+# bench/evidence/2026-09-20_residual_rmsnorm_fusion.md@d1c4050591): faster at 1.6 M f32 elements,
 # neutral at 3.1 M and 6.3 M, 10.7% slower at 25.2 M. The cut is a working-set
 # RANGE between the last neutral and the first slower point (2^23 elements,
 # 32 MiB f32), so it scales with d_model and is not tied to one row count.

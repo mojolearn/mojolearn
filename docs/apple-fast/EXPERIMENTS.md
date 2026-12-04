@@ -387,7 +387,7 @@ Each row is one define, or one combination of defines, on one branch. Combinatio
 | `PTIMPUTE_ALL` | power-transformer / istella; power-transformer / taxi | lane/apple-fast-batchv @ 77f1f5afb | batchv-pt-all-istella, batchv-pt-all-taxi | istella 2,258 -> 512 (-77%); taxi B 65.5 (main arm crashed: core/staged_download bug, fixed) | DROP (quality) | PT quality (tools/batchv_quality.sh + batchv_quality_sk.sh, M2, 100k x 220 / x 11): lambdas vs define-off max rel 9.5e-3 (abs 2.2e-3), transform 8.4e-4 of scale; vs sklearn float64 lambdas 6.3e-3 rel (main 5.7e-3): fails the 1e-4 gate; stays opt-in |
 | `PT_COLBATCH` | power-transformer / istella; power-transformer / taxi | lane/apple-fast-batchv @ 30aa43339 | batchv-pt-nospec-istella, batchv-pt-nospec-taxi2 (COLBATCH + FUSED_TRANSFORM + SI_ONEPASS) | istella 2,262 -> 425 (-81%); taxi 305 -> 54.5 (-82%) | DROP (quality) | PT quality (tools/batchv_quality.sh + batchv_quality_sk.sh, M2, 100k x 220 / x 11): lambdas vs define-off max rel 9.5e-3 (abs 2.2e-3), transform 8.4e-4 of scale; vs sklearn float64 lambdas 6.3e-3 rel (main 5.7e-3): fails the 1e-4 gate; the lambda shift comes from COLBATCH (the SI arm alone keeps lambdas exact); stays opt-in |
 | `PT_COLBATCH + PT_SPEC` | power-transformer / istella | lane/apple-fast-batch @ 3150d75c1 | ptimpute-pt-spec-vs-colbatch-istella | 910 -> 1,012 (+11%) | DROP | slower than COLBATCH; on main PTIMPUTE_ALL 512 vs no-SPEC set 425 |
-| `PT_FOLD_NOX` | power-transformer / istella; power-transformer / taxi | lane/apple-fast-ptimpute @ 9623cd7dc | ptimpute-pt-nox-istella, ptimpute-pt-nox-taxi | - | DROP | moot under COLBATCH (notes/ptimpute.md); opt-in only |
+| `PT_FOLD_NOX` | power-transformer / istella; power-transformer / taxi | lane/apple-fast-ptimpute @ 9623cd7dc | ptimpute-pt-nox-istella, ptimpute-pt-nox-taxi | - | DROP | moot under COLBATCH (docs/apple-fast/notes/ptimpute.md@d1c4050591); opt-in only |
 | `PT_FUSED_TRANSFORM` | power-transformer / istella; power-transformer / taxi | lane/apple-fast-batchv | (in batchv-pt-nospec-*) | see PT_COLBATCH | DROP (quality, with COLBATCH) | not A/B-ed alone vs main; stays opt-in |
 | `PT_SPEC` | power-transformer / istella; power-transformer / taxi | lane/apple-fast-batch @ 3150d75c1 | ptimpute-pt-spec-istella | +10% vs COLBATCH | DROP | opt-in only |
 | `RESAMPLE_FAST_GATHER` | resample / taxi | lane/apple-fast-resample @ 50b96e795 | resample-rs-gather-taxi | - | SUPERSEDED | reconciled 2026-10-05: parse failure, never measured; recovered as `MOJOLEARN_RESAMPLE_FAST_GATHER` on lane/apple-fast-resample-gpu-recovery (Recovered branch candidate row; matched timing below). Was OPEN: A/B queued, no judged result yet |
@@ -755,7 +755,7 @@ FAST bit changes are allowed. Acceptance requires faster M3 timing and no qualit
 | CTR_PREP_SHARED | lane/apple-fast-batch @ 3150d75c1 | sym-ctr-prep-shared-taxicat-x | 27548 → 26357 (-4.3%) | AUC .631249 → .630964; noise not established | HOLD: old base; quality decline requires assessment before any current-main verification |
 | CTR_INDEX_FUSED | lane/apple-fast-batch @ 3150d75c1 | sym-ctr-index-fused-taxicat-x | 27240 → 25566 (-6.1%) | AUC .630808 → .630766; logloss .528548 → .528535 | HOLD: old base; candidate only, no merge without current-main A/B and quality |
 
-Gap26 accounting evidence and converted arm-B records: [ab/gap26/README.md](ab/gap26/README.md). Label-direct experiment verdict is owned by its promotion branch; its two measured board cells and independent quality receipt are preserved in this accounting bundle.
+Gap26 accounting evidence and converted arm-B records: `docs/apple-fast/ab/gap26/README.md@d1c4050591`. Label-direct experiment verdict is owned by its promotion branch; its two measured board cells and independent quality receipt are preserved in this accounting bundle.
 
 
 ## Label-direct promotion (2026-10-04)
@@ -790,7 +790,7 @@ speed was measured only for LabelBinarizer; do not update their timing rows.
 |---|---|---|---|---|---|---|
 | `MOJOLEARN_MCD_BATCH_COMPAT` | MinCovDet / taxi cap3000 | lane/apple-fast-mcd-exact @ ab4265c9a | gap26-mcdrepair-small-ready | quality-only fit5595.80 ->828.96; full-board timing gated | HOLD-quality | location_rel.032817, covariance_rel.085678, precision_rel.999817, distances_rel.997423; support Jaccard.941431, raw_support.798209, both raw ranks10. Collective-entry repair removed launch/convergence failure but fitted values remain different. Same flags(all true) do not establish quality. |
 
-Audit/proposal in `ab/mcd-compat-review.md`: main uses native Apple MMA for
+Audit/proposal in `docs/apple-fast/ab/mcd-compat-review.md@d1c4050591`: main uses native Apple MMA for
 covariance, weighted eigenvector Gram and Mahalanobis products; COMPAT uses
 scalar FMA chains. Main covariance also splits K for support>=1024, unlike
 COMPAT's4096-term folds. This concrete arithmetic mismatch can amplify through
@@ -826,9 +826,9 @@ Raw M3 receipt: `~/mojolearn-evidence/apple-fast/sync/quality-repairs-results-09
 
 | Experiment | Source / tag | Quality | Verdict / next step |
 |---|---|---|---|
-| `PT_SCORE` | lane/apple-fast-pt-precision @ bc112b172; gap26-pt-score-quality | Stress per-column worst regression: lambda .01330737 vs1e-5 tolerance; NLL/sample4.083e-7 vs1e-7; transform RMS9.606e-5 vs1e-5; normality nonfinite/shape failure. Box-Cox improves and passes | HOLD-quality; timing skipped, no speed claim/default. Diagnose saved stress columns and distinguish nonfinite reference from candidate before repair. Tolerances unchanged; source context [PT_SCORE.md](PT_SCORE.md) |
+| `PT_SCORE` | lane/apple-fast-pt-precision @ bc112b172; gap26-pt-score-quality | Stress per-column worst regression: lambda .01330737 vs1e-5 tolerance; NLL/sample4.083e-7 vs1e-7; transform RMS9.606e-5 vs1e-5; normality nonfinite/shape failure. Box-Cox improves and passes | HOLD-quality; timing skipped, no speed claim/default. Diagnose saved stress columns and distinguish nonfinite reference from candidate before repair. Tolerances unchanged; source context `docs/apple-fast/PT_SCORE.md@d1c4050591` |
 
-Saved-array diagnosis: PT stress columns0–5 improve to ~1.5–1.8e-7 transform RMS. Regressions are near-constant columns6/7: reference lambdas52.6079/-63.3852 exceed main and candidate[-8,8] interval; f32 per-row log/transform/derivative precision remains before compensated reduction. The normality NaN belongs to reference column7 (constant sklearn transform, std0), not GPU outputs. No threshold relaxation or speculative kernel repair; a stable shared score/output transform and corrected stable oracle are needed before retry. See [PT_SCORE.md](PT_SCORE.md) for exact per-column evidence.
+Saved-array diagnosis: PT stress columns0–5 improve to ~1.5–1.8e-7 transform RMS. Regressions are near-constant columns6/7: reference lambdas52.6079/-63.3852 exceed main and candidate[-8,8] interval; f32 per-row log/transform/derivative precision remains before compensated reduction. The normality NaN belongs to reference column7 (constant sklearn transform, std0), not GPU outputs. No threshold relaxation or speculative kernel repair; a stable shared score/output transform and corrected stable oracle are needed before retry. See `docs/apple-fast/PT_SCORE.md@d1c4050591` for exact per-column evidence.
 
 ### Measurement isolation audit — 2026-10-04 09:13 UTC
 
@@ -850,7 +850,7 @@ Detailed isolation audit and six identified scan-window tags: [MEASUREMENT_AUDIT
 
 | Experiment | Measured source / tags | A → B ms | Quality | Verdict / remaining gate |
 |---|---|---|---|---|
-| `ARIMA_ORDER_BATCH` → default + `ARIMA_ORDER_BATCH_OFF` | 7ba385b30; gap26-orders-current-synthetic / taxi-hourly | synthetic13780.316917 →9287.286750 (-32.6%); taxi-hourly22706.248042 →13747.215083 (-39.5%) | Fitted/order/likelihood/forecast full-quality PASS before timing; both board digests and RMSE identical (2.624119555 /74.659122441). Existing fused tail enabled in BOTH arms | KEEP, default merged on main dc2285bc0; manager default/OFF builds both rc0. Source review against main d1871643b preserved accepted fused tail. Taxi opponent-quality HOLD remains (74.6591 vs68.21). [Raw evidence and review](ab/arima-orders-default.md) |
+| `ARIMA_ORDER_BATCH` → default + `ARIMA_ORDER_BATCH_OFF` | 7ba385b30; gap26-orders-current-synthetic / taxi-hourly | synthetic13780.316917 →9287.286750 (-32.6%); taxi-hourly22706.248042 →13747.215083 (-39.5%) | Fitted/order/likelihood/forecast full-quality PASS before timing; both board digests and RMSE identical (2.624119555 /74.659122441). Existing fused tail enabled in BOTH arms | KEEP, default merged on main dc2285bc0; manager default/OFF builds both rc0. Source review against main d1871643b preserved accepted fused tail. Taxi opponent-quality HOLD remains (74.6591 vs68.21). Raw evidence and review (`docs/apple-fast/ab/arima-orders-default.md@d1c4050591`) |
 
 ## Wave 2 kernel features (lane/apple-fast-w2-kfeat, 2026-10-04, base 254e50a01)
 
@@ -913,7 +913,7 @@ float64 oracle with independent Decimal check; existing thresholds unchanged.
 No builds/quality/timings yet; checkpointed for manager handoff, **not accepted**.
 Update: oracle v2 (9c458698d) w2-pt-centered2-quality PASS; promoted to
 FAST+Apple DEFAULT, rollback `MOJOLEARN_PT_SCORE_STABLE_OFF`.
-See [PT_SCORE_STABLE.md](PT_SCORE_STABLE.md) for code scope and exact owed checks.
+See `docs/apple-fast/PT_SCORE_STABLE.md@d1c4050591` for code scope and exact owed checks.
 | `MOJOLEARN_GBDT_DW_FLAT_GRID` | gbdt-depthwise taxi | lane/apple-fast-w3-dw 1fb97706a | w2-w3dw-* | quality PASS (AUC +0.000107); 11054.9 -> 11822.4 ms | DROP-speed, opt-in only |
 | `MOJOLEARN_ARIMA_SLAB` | autoarima | lane/apple-fast-w3-arima 40fedfcea | w2-w3arima-slab-* | quality PASS bit-exact; synthetic 9219.3 -> 9096.6, taxi-hourly 13763.6 -> 13519.0 ms | HOLD (gain within noise) |
 | `MOJOLEARN_X_PREP_PINNED_OUT` | label-binarizer / multilabel-binarizer / target-encoder taxi | lane/apple-fast-w3-prep 92e4661e6 | w2-pinned-*-r1 | outputs sha-identical; timed call lb taxi 270.2 -> 64.5, mlb taxi 169.7 -> 87.7, te 201.6 -> 201.6 ms; BUT caller first read of the returned pinned array: lb taxi shape A 331.5 ms vs B 2153.2 ms, mlb 256.0 vs 1680.7 ms (call+read A ~604 ms vs B ~2199 ms) | DROP: moves the cost to the caller's read (write-combined pinned memory); benchmark-only gain |
@@ -1131,7 +1131,7 @@ See [scoped adapter contract](ab/scoped-gemm.md). M2/M3 manager gates required.
 
 | Define | Source | Prior evidence | State / next gate |
 |---|---|---|---|
-| `MOJOLEARN_RESAMPLE_FAST_GATHER` | `lane/apple-fast-resample-gpu-recovery`, base `34795a43c23f64790859977f5520048c51378771`; recovery checkpoint `9e68ac913`; original `origin/lane/apple-fast-resample@50b96e795` | Historical `resample-rs-gather-taxi` parse failure, no measured result; no istella result found by manager | DROPPED-slower (reconciled 2026-10-05: matched timing r2-20261004: taxi 68.49 -> 58.82 ms, istella 390.82 -> 805.39 ms (+106%), outputs exact (Completed matched timing); toggle stays OFF; was: OPEN, opt-in only. Minimal GPU draw/gather recovery; distinct from held host `RESAMPLE_FAST_ROW_GATHER`. M2 compile, pinned exact quality/reach/lifetime and M3 one-run caller-read timings owed. See `ab/resample-gpu-recovery.md`.) |
+| `MOJOLEARN_RESAMPLE_FAST_GATHER` | `lane/apple-fast-resample-gpu-recovery`, base `34795a43c23f64790859977f5520048c51378771`; recovery checkpoint `9e68ac913`; original `origin/lane/apple-fast-resample@50b96e795` | Historical `resample-rs-gather-taxi` parse failure, no measured result; no istella result found by manager | DROPPED-slower (reconciled 2026-10-05: matched timing r2-20261004: taxi 68.49 -> 58.82 ms, istella 390.82 -> 805.39 ms (+106%), outputs exact (Completed matched timing); toggle stays OFF; was: OPEN, opt-in only. Minimal GPU draw/gather recovery; distinct from held host `RESAMPLE_FAST_ROW_GATHER`. M2 compile, pinned exact quality/reach/lifetime and M3 one-run caller-read timings owed. See `docs/apple-fast/ab/resample-gpu-recovery.md@d1c4050591`.) |
 ## MCD non-split batched G1 covariance (remote source-only, 2026-10-04)
 
 | Define | Algorithm / scope | Source | Evidence | Verdict |

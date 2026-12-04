@@ -3,7 +3,7 @@
 """Lane af-ptimpute (2026-10-03): PowerTransformer's evaluation and the
 `col_stats` stage as ROW-TILED grids. FAST + Apple only, each switch behind its
 own switch (SI_ONEPASS is the FAST + Apple default since lane/apple-fast-batchv;
-its defines were deleted 2026-11-15; docs/apple-fast/ab/ptimpute.md):
+its defines were deleted 2026-11-15; docs/apple-fast/ab/ptimpute.md@d1c4050591):
 
   (-D MOJOLEARN_PT_FOLD_NOX, pt_fold_fast_kernel reading X only at K = 0,
    was deleted 2026-10-09: DROP; see the TOMBSTONE below.)
@@ -21,7 +21,7 @@ its defines were deleted 2026-11-15; docs/apple-fast/ab/ptimpute.md):
   (-D MOJOLEARN_PTIMPUTE_ALL, all of the above, was deleted 2026-10-09:
    DROP quality; see the TOMBSTONE at the guards below.)
 
-Why (docs/apple-fast/notes/ptimpute.md): the FAST fold gives a block ONE
+Why (docs/apple-fast/notes/ptimpute.md@d1c4050591): the FAST fold gives a block ONE
 column, so its 256 threads read words d apart, a cache line each, for every
 row of the 220-column Istella block at every one of the 50 evaluations
 (board power-transformer Istella: FAST 2,957 ms, IDENTICAL 433 ms). Here a
@@ -58,7 +58,7 @@ comptime _FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_
 # Near-constant stress cols6/7 still round per-row log/y/dy in f32;
 # f64 optima52.61/-63.39 exceed fixed[-8,8]. Reference col7 transform
 # itself has std0/NaN normality. Cols0-5 improve; no isolated fix accepted.
-# See docs/apple-fast/PT_SCORE.md; diagnostics preserve all thresholds.
+# See docs/apple-fast/PT_SCORE.md@d1c4050591; diagnostics preserve all thresholds.
 # Explicitly disables speculation, whose objective tree is incompatible.
 # TOMBSTONE: MOJOLEARN_PT_SCORE (DROP quality, EXP:2280; the stable score is the FAST+Apple default through PT_SCORE_STABLE) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 1de4f202c5.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_SCORE.patch
@@ -66,7 +66,7 @@ comptime PT_SCORE = _FAST_APPLE and PT_SCORE_STABLE
 # TOMBSTONE: MOJOLEARN_PTIMPUTE_ALL (DROP quality: M3 batchv-pt-all-istella 2,258 -> 512 ms, but M2 lambda max relative
 # shift 9.5e-3, sklearn-f64 lambda error 5.7e-3 -> 6.3e-3 fails the 1e-4 gate) deleted 2026-10-09 on lane/owed-deletions-D2:
 # the bundle alias; code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_PTIMPUTE_ALL.patch
-# TOMBSTONE: MOJOLEARN_PT_FOLD_NOX (DROP: moot under COLBATCH, notes/ptimpute.md; ptimpute-pt-nox-* no recorded gain)
+# TOMBSTONE: MOJOLEARN_PT_FOLD_NOX (DROP: moot under COLBATCH, docs/apple-fast/notes/ptimpute.md@d1c4050591; ptimpute-pt-nox-* no recorded gain)
 # deleted 2026-10-09 on lane/owed-deletions-D2; code recoverable at b639a2bd2.
 # Restore: git apply experiments/removed/MOJOLEARN_PT_FOLD_NOX.patch
 # TOMBSTONE: MOJOLEARN_PT_SPEC (DROP: M3 ptimpute-pt-spec-istella +10% vs COLBATCH, ptimpute-pt-spec-vs-colbatch-istella

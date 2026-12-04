@@ -879,7 +879,7 @@ Record file: [docs/identical/optimization-ledger.json](../docs/identical/optimiz
 | GMM E-step stack (MOJOLEARN_IDN_GMM_ESTEP_STACK) | none | See the linked record | DROP |
 | OCSVM chunk256 (MOJOLEARN_IDN_OCSVM_CHUNK256) | none | See the linked record | DROP |
 
-Additional candidate disposition and pending work: [docs/identical/candidate-priority-queue.json](../docs/identical/candidate-priority-queue.json); [docs/identical/block-eigh-centering-experiment.json](../docs/identical/block-eigh-centering-experiment.json); [docs/identical/candidate-audit/candidates-2026-10-04.tsv](../docs/identical/candidate-audit/candidates-2026-10-04.tsv); [docs/identical/candidate-audit/candidate-audit-2026-10-04.md](../docs/identical/candidate-audit/candidate-audit-2026-10-04.md).
+Additional candidate disposition and pending work: [docs/identical/candidate-priority-queue.json](../docs/identical/candidate-priority-queue.json); [docs/identical/block-eigh-centering-experiment.json](../docs/identical/block-eigh-centering-experiment.json); [docs/identical/candidate-audit/candidates-2026-10-04.tsv](../docs/identical/candidate-audit/candidates-2026-10-04.tsv); `docs/identical/candidate-audit/candidate-audit-2026-10-04.md@d1c4050591`.
 
 ## Historical Apple FAST experiments
 

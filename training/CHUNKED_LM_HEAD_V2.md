@@ -109,8 +109,7 @@ those placeholders.
 The V2 route is a memory/maximum-shape option, not a speed default. Local Metal
 evidence at B=1, L=64, DM=64, V=8192 retained 16,389 rather than 1,323,009
 head-path cells. Chunk GEMM cut scalar V2 from 232--242 ms to 122--157 ms,
-while V1 remained faster. See
-`bench/evidence/2026-09-20_byte_lm_chunked_head_v2.md`.
+while V1 remained faster.
 
 ## NI34 source-only model integration, 2026-10-06
 

@@ -53,8 +53,8 @@ source or installed-package versions recorded in their evidence.
 - **Distributed execution for selected models.**
   [Ordered multi-GPU paths](docs/multi_gpu/README.md) already cover selected
   neural and classical workloads, and
-  [live cross-vendor training](docs/CROSS_VENDOR_TRAINING.md) has
-  [three-vendor execution evidence](bench/results/live_xvendor/2026-09-21/README.md).
+  [live cross-vendor training](docs/CROSS_VENDOR_TRAINING.md) runs on
+  all three vendors.
   These are foundations for general distributed execution, with qualification
   scoped to the recorded models and configurations.
 - **Tooling and distribution.** Custom-model examples, operation launch

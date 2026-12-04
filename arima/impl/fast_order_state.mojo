@@ -28,7 +28,7 @@ from glm.impl.qn.qn_util import LBFGSParam
 # order, likelihood and forecast arrays exact. Accepted fused tail in both.
 # Taxi's existing opponent-quality hold remains (RMSE74.659 vs68.21).
 # Default only within existing FAST+Apple guards.
-# See docs/apple-fast/ab/arima-orders-default.md and EXPERIMENTS.md.
+# See docs/apple-fast/ab/arima-orders-default.md@d1c4050591 and EXPERIMENTS.md.
 # IDENTICAL ON EVERY VENDOR since lane/fam-timeseries (2026-10-04), with
 # IDN_ARIMA_EVAL_WS and IDN_ARIMA_LLONLY (`batched_kalman.mojo`): AutoARIMA's
 # nonseasonal order grid runs as grouped device fits (one filter launch per

@@ -13,8 +13,8 @@
 # byte_lm_cpu_train_gate.py, byte_lm_seeded_init_gate.py and their sabotage
 # builds). The captures left the tree; git history keeps them.
 #
-# A green job is evidence for docs/BYTE_LM_CPU_INFERENCE.md's certified table
-# only after its uploaded reports are read; the job summary is not the record.
+# A green job is evidence only after its uploaded reports are read; the job
+# summary is not the record.
 #
 # Hosted macOS has failed GPU binding builds with "Unknown GPU architecture
 # detected" (wheel-ci.yml). This binding compiles no kernel, but it imports

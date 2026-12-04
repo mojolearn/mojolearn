@@ -7,7 +7,7 @@ default since the M3 A/B (n=1, quality identical: bayesian-ridge taxi
 102 -> 15.3 ms with all three BAYES switches, ard taxi 14.4 -> 8.3 ms with
 all three ARD switches, ridge-clf taxi 120 -> 19.0 ms with CODES), off with
 -D <NAME>_OFF, and compiles to nothing on IDENTICAL or off Apple. Notes:
-docs/apple-fast/notes/gap-cls1.md.
+docs/apple-fast/notes/gap-cls1.md@d1c4050591.
 
   * MOJOLEARN_BAYES_FAST_CLS1_STATS: BayesianRidge's means, Gram and X'y
     from the shared grid Gram (x_linear/fast_gram.mojo) in place of the

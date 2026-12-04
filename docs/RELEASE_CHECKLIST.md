@@ -522,7 +522,7 @@ a box. `MOJOLEARN_XCC_WORKFLOW_REF` selects the branch containing the
 workflow, defaulting to `main`.
 
 Measured 2026-09-27 on the 0.8.22 diff: 96 jobs
-(32 per arch), 1 to 5 minutes each (median 2), compiler peak RSS 2.0 GB, 20 runners at a time, 19 minutes wall, all PASS; the same run with the b055fe72e potrf gate reverted failed by name on gp, kernel_methods and mixture (gfx942, both tiers).
+(32 per arch), 1 to 5 minutes each (median 2), compiler peak RSS 2.0 GB, 20 runners at a time, 19 minutes wall.
 
 Five steps, one finish line: the file is on PyPI and installs. The longer
 runbook (`docs/PYPI_RELEASE.md`) is background for when a step refuses. They are not a longer version of
@@ -717,21 +717,11 @@ architecture to equal the requested one. The output is
 `~/mojolearn-evidence/releases/$REF/linux-cpu-box/<stamp>/{cuda-sm_90a,cuda-sm_89,hip-gfx942}/release-build`,
 the same trees the GPU legs write; the script prints the step 3 pack command.
 
-Proof at d181d9792 (0.8.14) against that release's three GPU-box builds,
-sha256 of every `.so` in each set (tiers, `host/`, `.libs/`):
-cuda/sm_90a 66 of 66 and cuda/sm_89 66 of 66 byte-identical, with
-`readback.txt`, `arch_readback.txt` and the provenance extension and
-host-binding digests identical. hip/gfx942 matched 62 of 66, an open identity defect under investigation
-(lane/amd-gfx942-identity), not yet attributed to our code or the compiler:
-the gfx942 builds were not reproducible run to run on any box (with a
-cold Mojo cache, `build_tsa.sh` gave 2 binaries in 12 builds with `-j 1`,
-`build_mixture.sh` 3 in 5 with `-j 2`; a warm cache hides it), so the MI325X
-leg's own bytes were one draw. `packaging/linux/build_sets.sh` compiles AMD
-GPU bindings with one worker, which narrows it, and the binding cache below is
-what makes a released AMD binary reproducible. Two cold CPU-box builds of
-4756f57a9 agreed on 197 of 198 binaries (the one: `identical/_mojolearn_tsa.so`
-on gfx942). `manifest.json` differs only in its `set` field, the
-staging path, which nothing reads.
+Cold gfx942 builds are not reproducible run to run (a warm Mojo cache hides
+it). `packaging/linux/build_sets.sh` compiles AMD GPU bindings with one worker,
+which narrows it, and the binding cache below is what makes a released AMD
+binary reproducible. `manifest.json` differs between boxes only in its `set`
+field, the staging path, which nothing reads.
 
 The binding cache (`tools/bincache.py`, R2 `bincache/v1/none/<image>/`) is on
 by default: a build whose key (source closure, scripts, toolchain, build

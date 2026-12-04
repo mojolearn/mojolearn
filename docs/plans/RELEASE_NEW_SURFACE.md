@@ -74,8 +74,7 @@ checkpoint and export.
 
 `LanguageModelTrainer(device="cpu")` replaces `LanguageModelHostTrainer`. `ParallelByteLanguageModelTrainer(schedule=
 "replica"|"model_pool"|"offload")` replaces `PooledByteLanguageModelTrainer` and `OffloadedByteLanguageModelTrainer`.
-The blocks take `device="cpu"` in place of the `*BlockInference` classes. Verify lane byte-lm-host-train is
-verified against the shipped table. Owed: GPU runs of the pooled and offloaded schedules.
+The blocks take `device="cpu"` in place of the `*BlockInference` classes.
 `ParallelByteLanguageModelTrainer` keeps its multi-GPU exclusion line.
 
 ## Modules of the nn-* lanes (2026-11-23)

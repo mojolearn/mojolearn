@@ -6,10 +6,7 @@ checkpoint written by `SmallByteLanguageModelTrainer.export_checkpoint` and
 runs the forward pass on the CPU through `_mojolearn_byte_lm_host`, which
 composes the host FP32 oracles the GPU kernels are gated against.
 
-This module holds no arithmetic. What it promises is what the gate measured:
-docs/BYTE_LM_CPU_INFERENCE.md lists the CPUs on which the loss bytes of the
-retained Metal, CUDA and HIP captures were reproduced. A CPU not listed there
-is not certified, whatever this code returns on it.
+This module holds no arithmetic.
 
 The binary is loaded by path and not through `_backend.load_set`, because
 that selector refuses a binary whose vendor read-back is not a GPU API, and

@@ -13154,7 +13154,7 @@ def select(paths, ref=None, sources=None, backend=None, stop_when=None):
 
 # ------------------------------------------------- the on-disk selection cache
 # ONE SELECTION PER (COMMIT, COLUMN), ON DISK (2026-11-05, finding 2 of
-# docs/release/0.8.66-release-state.md). `tools/release.py <v> --plan`,
+# the 0.8.66 release handoff, deleted 2026-12-04, in git history). `tools/release.py <v> --plan`,
 # `tools/reference_refresh.py --plan` and the refresh run each ran
 # `tools/identity_columns.py changed-lanes` per column, and each spent ~20 min
 # per column in `lane_sources()` + `select()` for the same commit: three times

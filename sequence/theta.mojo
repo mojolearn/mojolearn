@@ -66,7 +66,7 @@ comptime THETA_REG_FAST = (
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-30-neural.patch
 comptime THETA_REG = THETA_REG_FAST or GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
-#: lane apple-fast-regress (2026-10-03; docs/apple-fast/notes/regress-oct3.md).
+#: lane apple-fast-regress (2026-10-03; docs/apple-fast/notes/regress-oct3.md@d1c4050591).
 #: Since SEQ_FAST_FMA became the FAST + Apple default (95a09d1fd), the
 #: board's dynamic-optimized-theta taxi-hourly row went 727 -> 2,087 ms
 #: while synthetic went 485 -> 377: the fused fmas move the objective's

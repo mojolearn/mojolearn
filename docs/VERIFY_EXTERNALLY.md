@@ -368,10 +368,7 @@ CPU-only lane set).
 
 `bench/results/verify_reports/` carries our own sealed `verify --all` output,
 so this recipe works on the day you install the wheel rather than on the day
-you find a second party. Its README says which device classes are there; as
-of the first publication it is **CPU only**, two boxes, and the comparison
-between them reads `AGREE` on 5,174 cell parts with both commitments
-verified. **That pair answers no challenge**, because it was taken before the
+you find a second party. **That pair answers no challenge**, because it was taken before the
 challenge existed, so it sits at the weaker rung: it shows the two files were
 fixed before they met, not that either was computed rather than written out of
 the table. Re-taking it at the stronger rung means rerunning `verify --all` on

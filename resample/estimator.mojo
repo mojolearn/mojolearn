@@ -2397,7 +2397,7 @@ def resample_indices_host(
 # Both output checks PASS; matched board warmup + one scored call/arm.
 # Historical wide-row regression retained; no dataset-specific switch.
 # Initial metadata failures produced NO scores. Full receipt hashes are in
-# docs/apple-fast/ab/resample-gpu-recovery.md.
+# docs/apple-fast/ab/resample-gpu-recovery.md@d1c4050591.
 # TOMBSTONE: MOJOLEARN_CLASSICAL_C11_DRAW_GATHER (opt-in IDENTICAL arm, no A/B recorded; non-owner site, owner expdel2-07-base) folded to False 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.
 # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.expdel2-37-series.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_GATHER_OFF (old path, EXP:1131 reconciled; the FAST + Apple gather default kept) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 6b87cc7de9.

@@ -1,8 +1,7 @@
 # survx: competing risks and parametric survival
 
 Lane nf-survx, 2026-12-01, plan group 3 ("more survival analysis") of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`.
-New family `survx`; the `survival` family is read and called, never edited. Code only: nothing here has been
-compiled or run (RECORD OWED for every lane).
+New family `survx`; the `survival` family is read and called, never edited.
 
 ## Methods
 

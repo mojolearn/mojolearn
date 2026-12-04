@@ -25,9 +25,8 @@ else READS it:
                                      from the command line below, in one step
   tools/identity_break.py            records `host.surface` beside
                                      `host.families` in every CPU column
-  tools/docs_facts.py                checks the marked spans of README.md,
-                                     SUPPORT_MATRIX.md and
-                                     docs/BYTE_LM_CPU_TRAINING.md against it
+  tools/docs_facts.py                checks the marked spans of README.md
+                                     and SUPPORT_MATRIX.md against it
   python/mojolearn/tests/test_host_surface.py
                                      fails when a binding exports a name
                                      this file does not list, when this file
@@ -5527,7 +5526,6 @@ PUBLIC_PENDING_LANES = {
     # (verification/records/identity/2026-09-22_holtwinters-estimated-init/).
     # ADMITTED 2026-09-28: gmm and gmm-sample at classic-kmeanspp-init-1;
     # complete nine-fixture witnesses and current CPU/Metal/HIP base agreement.
-    # See docs/CONSOLIDATED_REFERENCE_ADMISSION_124.md.
     # lane cpu (2026-09-27): new lanes, no release record carries them yet
     # lane/neural (2026-09-28): a covered lane whose CPU and NVIDIA columns
     # agree (algos_lane_check, nine fixtures), with no release record yet, so
@@ -6766,7 +6764,7 @@ def _join(items):
 
 def markdown_table():
     """The CPU surface as one table, for the marked spans in
-    SUPPORT_MATRIX.md and docs/BYTE_LM_CPU_TRAINING.md."""
+    SUPPORT_MATRIX.md."""
     rows = [
         "| family | binding under `mojolearn/host/` | routes (CPU-only install) | internal CPU reference lanes | predicts on a CPU from a saved model | gate | in a wheel |",
         "|---|---|---|---|---|---|---|",

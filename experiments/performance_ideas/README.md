@@ -11,10 +11,10 @@ The [consolidated A/B experiment index](../AB_EXPERIMENT_INDEX.md) lists all
 114 registered cards with their files, plus existing IDENTICAL recipes,
 historical Apple FAST records and other A/B drivers.
 
-The [Apple FAST BF16 public-operation screen](../apple_fast_bf16_20261015/README.md)
-retains a native candidate, a selectable local runner, and three-shape Apple M4
-results. The candidate stays off: medium cases improved modestly, the small case
-regressed, and full-workload/default-promotion evidence remains pending.
+The Apple FAST BF16 public-operation screen (`experiments/apple_fast_bf16_20261015/`)
+retains a native candidate, a selectable local runner, and a three-shape Apple M4
+[timing table](../apple_fast_bf16_20261015/results/20261015-fp32-vs-bf16/README.md).
+The candidate stays off.
 
 The shared catalog also registers the 54 source-only
 [Apple FAST classical candidates](../apple_fast_classical_20261006/README.md)

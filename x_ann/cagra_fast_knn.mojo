@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CAGRA's k-NN graph, FAST on Apple by default (lane/apple-fast-gap-cagra,
 2026-10-03; switches in x_ann/fast_env.mojo, cost model in
-docs/apple-fast/notes/gap-cagra.md).
+docs/apple-fast/notes/gap-cagra.md@d1c4050591).
 
 Cause: the Istella build (400,000 x 220, intermediate degree 64) spends
 nearly all of its 21.2 s in the exact k-NN graph, `knn_tiled_bigd_kernel`:

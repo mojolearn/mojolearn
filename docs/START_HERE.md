@@ -89,7 +89,7 @@ contribution merges. An inferred column does not.
 | file | what it covers |
 |---|---|
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | contribution and engineering rules, licensing |
-| [SUPPORT_MATRIX.md](../SUPPORT_MATRIX.md) | verified devices and what each numeric mode promises |
+| [SUPPORT_MATRIX.md](../SUPPORT_MATRIX.md) | supported devices and what each numeric mode promises |
 | [IDENTITY_PATHS.md](../IDENTITY_PATHS.md) | which code paths carry a bitwise identity claim |
 | [VERIFY.md](VERIFY.md) | the verifier and how to read its output |
 | [TEST_RUNTIME.md](TEST_RUNTIME.md) | bounded test iteration |

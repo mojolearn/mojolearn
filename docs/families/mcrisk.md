@@ -51,7 +51,7 @@ symbols (S0, mu, sigma, kappa, theta, xi, rho, T).
 | Gumbel copula | stable mixing draw | U = pi (k + 1/2) 2^-24 strictly inside (0, pi); theta == 1 gives V = 1 |
 | fit_corr_param | Kendall's tau | exact integer counts (sign tests on the words) per (pair, row), Int64 chunk sums; tau-b; Frank theta by 200 bisection steps on [1e-6, 1e4] with the Debye function by Simpson on 2000 intervals (float64, host) |
 
-## Verification lanes (tools/identity_lanes/mcrisk.py; RECORD OWED)
+## Verification lanes (tools/identity_lanes/mcrisk.py)
 
 `fn-mcrisk-bs`, `fn-mcrisk-iv`, `fn-mcrisk-sde`, `fn-mcrisk-price`, `fn-mcrisk-american`, `fn-mcrisk-var`,
 `fn-mcrisk-mcvar`, `fn-mcrisk-copula`: light dedicated fixtures (48 options, 64 to 512 paths of 6 to 8 steps, 9000 x 3
