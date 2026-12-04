@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """FactorAnalysis RUN (lane typed-core-L7, 2026-12-04; docs/plans/TYPED_CORE.md section 1): every decision the door
-(bindings/fa_native_unpack.mojo `fa_fit` / `fa_query`) and the native member (core/xdecomp_member.mojo `_fit_fa_rows`
+(bindings/fa_native_unpack.mojo `fa_fit` / `fa_query`, deleted wave 4b: the public door is now
+providers/python/member_xdecomp_boundary_door.mojo `fa_public_*` over the member) and the native member (core/xdecomp_member.mojo `_fit_fa_rows`
 / `_query_fa_rows`) made in two copies, made once, on typed words. Python-free (x_decomp/).
 
     fa_fit_plan(d, has_count, count, max_iter)  n_components_ (the given count, or every feature) and the
                                                 log-likelihood buffer's words
     fa_check_count(nc)                          a negative n_components_ refused
-    fa_psi_ones(p, d) / fa_psi_word(v)          the initial noise variances: ones, or a given value's float32
+    fa_psi_word(v)                              a given initial noise variance's float32 (fa_psi_ones, the
+                                                door's ones, went with the door, wave 4b: the member fills ones)
     fa_check_noise_init(count, d)               noise_variance_init of another length refused
     fa_fit_refuse(iterations, rotation)         a fit that produced no W refused as the Python shell's attribute read
     fa_check_width(d, n, width)                 X of another width refused (the broadcast words)
@@ -54,13 +56,6 @@ def fa_fit_plan(d: Int, has_count: Bool, count: Int, max_iter: Int) -> FAFitPlan
 def fa_check_count(nc: Int) raises:
     if nc < 0:
         raise Error("ValueError: negative dimensions are not allowed")
-
-
-@always_inline
-def fa_psi_ones(p: MutPointer[Float32, MutUntrackedOrigin], d: Int):
-    """`_psi_init` without noise_variance_init: one per feature."""
-    for j in range(d):  # driver-loop: over the features' initial noise variances (model structure)
-        p[j] = 1.0
 
 
 @always_inline

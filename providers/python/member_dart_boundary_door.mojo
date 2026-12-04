@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The member boundary of the Dart family (DARTClassifier DARTRegressor),
-UNPACK / PACK of core/dart_member.mojo.
+UNPACK / PACK of gbdt/dart_member.mojo, and the classes' PUBLIC ADAPTER.
 
   * `dart_member_admit` (UNPACK, once per member): the estimator's DART
     settings with the door's own checks (`dart_words`), its first one-tree
@@ -9,63 +9,96 @@ UNPACK / PACK of core/dart_member.mojo.
     and the members' typed configuration (`dart_member_config`); the route (the run
     context of the estimator's device, `trees_route_context`; its x_trees
     image's DART entry, glue entry and key; the rf image's forest entry);
-    the parameter words of core/dart_member.mojo.
-  * `dart_member_pack` (PACK): the fitted attributes the estimator's own fit
-    writes (`dart_pack_rounds`: `init_score_`, `n_classes_`, the `trees_`
-    members with their model arrays, `tree_values_`, the coefficients and
-    weights, `n_features_in_`; `_KIND` for a classifier) from the state's
-    blocks. The caller publishes `classes_`.
+    the parameter words of gbdt/dart_member.mojo.
+  * `dart_member_pack` (PACK, a meta caller's member: the caller frees the
+    state): the fitted attributes the estimator's own fit writes
+    (`dart_pack_blocks`: `init_score_`, `n_classes_`, the `trees_` members
+    with their model arrays, `tree_values_`, the coefficients and weights,
+    `n_features_in_`; `_KIND` for a classifier), copied ONCE from the
+    state's EXPORT views. The caller publishes `classes_`.
   * `dart_member_state` (UNPACK): a member state from a fitted estimator's
     members, leaf values, coefficients, weights and starts.
+  * THE PUBLIC ADAPTER (lane typed-core-L3, wave 4, 2026-12-04; the recipe
+    ~/mojolearn-evidence/briefs-20261204/pyout-L1-RESULT.md "Lifetime scheme
+    v2"): `dart_public_fit`, `dart_public_predict`, `dart_public_codes`,
+    `dart_public_decision`, `dart_public_proba`, called by
+    bindings/trees_public_boost_door.mojo `boost_operation_of` in place of
+    the door's own fit and predict (deleted from
+    bindings/trees_public_dart_door.mojo). UNPACK as the door did, one
+    `member_call`, PACK as the door did; the fitted state is HELD from fit to
+    predict (bindings/member_held_view_door.mojo).
+
+THE BLOCK LIST of the DART family's hold. DART's public fitted arrays are
+per-tree Arrays inside Python lists (`trees_[j]`'s five model arrays,
+`tree_values_[j]`), not one block each, and the door's validity key was the
+IDENTITY of the fitted sequences, never a per-tree walk (`_dart_key`, about
+9T Python reads per predict before it). The hold keeps that key:
+  views: the object addresses of `trees_`, `tree_values_`, `tree_coefs_`
+         (and of `init_score_` when it is a list, K > 1); the owner PINS
+         these objects (`pins`), so an address is never reused while held;
+  words: K (`n_classes_`), `n_features_in_`, the three sequences' lengths,
+         and `init_score_` when it is one float (K == 1).
+The per-tree arrays are copies of the state's arenas (one copy at fit, as
+the door's fit made from its rounds), exported READ-ONLY (the node arrays by
+`_store_model`, the leaf values here, as before), so they never change in
+place; they do not pin the owner (no reference cycle through the pinned
+sequences). Not noticed, as by the door's key: an item assigned INTO an
+existing fitted list.
 
 SERIAL BY NATURE: one member's admission or publication (driver loops over
 its fitted trees); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy, bitcast
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.member_owner_unpack import MemberOwner
-from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields
-from bindings.admitted_input_unpack import classical_view, admitted_dtype
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains
+from bindings.admitted_input_unpack import classical_view, admitted_dtype, admit_f32, admitted_vector
 from bindings.classical_arrays_door import classical_address
+from bindings.labels_descriptor_boundary_door import labels_scope
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+)
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.trees_route_boundary_door import trees_route_context
-from bindings.trees_side_records_unpack import trees_side_drop
-from bindings.py_trees_resident import trees_resident_forget
-from bindings.py_model_records import model_identity_key
+from bindings.trees_public_inputs_door import trees_encode_labels, trees_decode_labels, trees_reshape, trees_address
 # Lane family-host-split-1 (2026-11-28): read from the files that define them since bindings/trees_public_boost_door.mojo
 # was cut in three; this member door no longer imports the Bagging / AdaBoost door.
 from bindings.trees_public_dart_door import (
-    dart_words, dart_first_request, dart_pack_rounds, _DART_SLOT, dart_member_shape,
+    dart_words, dart_first_request, dart_pack_blocks, dart_member_shape, _dart_freeze,
 )
-from bindings.trees_public_boost_common_door import _xt, _xk
-from bindings.trees_public_forest_door import forest_key
+from bindings.trees_public_boost_common_door import _xt, _xk, _x_f32, _P
+from bindings.trees_public_forest_door import forest_key, _int, _float
 from bindings.trees_dart_rounds_run import (
-    DartRounds, DART_M_WORDS, DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES,
+    DartWords, DART_M_WORDS, DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES,
     DART_M_LEAF_START, DART_M_LEAF_N, DART_M_VAL_START, DART_M_VAL_N, DART_M_COLS, DART_M_TREES, DART_M_OUTPUTS,
     dart_member_config,
 )
+from xtrees.trees_forest_run import trees_check_features, _y_rows_check
 from xtrees.dart_calls import xd_ref
 from xtrees.glue_calls import xt_ref
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
+from core.member_families import MEMBER_FAMILY_DART
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
+    MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
     MEMBER_F32, MEMBER_F64, MEMBER_I32,
 )
 
 comptime _ARENAS = 6
+# gbdt/dart_member.mojo `_HEAD`: the parameter words before the member slots.
+comptime _HEAD = 27
 
 
 def _int_word(value: Int) -> Float64:
     return bitcast[DType.float64](Int64(value))
 
 
-def dart_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    b: PythonObject, mut owner: MemberOwner) raises -> Bool:
-    """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
-    from the unfitted estimator (see the module docstring)."""
-    var run = trees_route_context(model, context)
-    var words = dart_words(fields, run)
-    var xt = _xt(fields, run)
+def _dart_route(xt: PythonObject) raises -> DeviceRoute:
+    """The member's route over the estimator's x_trees image: its DART entry,
+    its glue entry and its key (what the door's fit and predict resolved from
+    the same table: `xd_ref(_xk(xt))`, `_xr(xt)`)."""
     var key = _xk(xt)
     var route = DeviceRoute(DEVICE_CPU if key.vendor == 0 else DEVICE_GPU)
     route.mode = key.mode
@@ -73,7 +106,16 @@ def dart_member_admit(model: PythonObject, fields: PythonObject, kind: Int, cont
     route.entry = xd_ref(key)
     route.second = xt_ref(key)
     route.has_second = True
-    var params = List[Float64](capacity=27 + 60)
+    return route^
+
+
+def _dart_params(fields: PythonObject, kind: Int, words: DartWords, built: PythonObject,
+    mut route: DeviceRoute) raises -> List[Float64]:
+    """The NEW parameter words of gbdt/dart_member.mojo from the settings
+    (`words`, read once) and, with trees, the first member `built`
+    (`dart_first_request`, run once): its rf image's forest entry goes into
+    `route.third`."""
+    var params = List[Float64](capacity=_HEAD + 60)
     params.append(0.0 if kind == 0 else 1.0)
     params.append(Float64(words.n_iters))
     params.append(Float64(words.node_cap))
@@ -95,18 +137,13 @@ def dart_member_admit(model: PythonObject, fields: PythonObject, kind: Int, cont
     params.append(1.0 if words.col_seed_refusal != "" else 0.0)
     params.append(_int_word(words.seed))
     params.append(_int_word(words.drop_seed))
-    var pins = Python.list(xt, run)
-    if words.n_iters > 0:
-        # The first member's constructor checks, once (the estimator's fit
-        # runs them on its first member the same way).
-        var built = dart_first_request(fields, words.seed, run)
+    if built is not None:
         # The members' configuration, typed (lane bm-trees:
         # bindings/trees_dart_rounds_run.mojo `dart_member_config`), as the
-        # door's fit takes it; the constructor above ran its checks.
+        # door's fit took it; the first member's constructor ran its checks.
         var config = dart_member_config(dart_member_shape(fields), words.seed)
         route.third = forest_key(built[2])
         route.has_third = True
-        _ = py_call(pins.append, built[2])
         params.append(Float64(config.criterion))
         params.append(Float64(config.features.form))
         params.append(Float64(config.features.count))
@@ -122,83 +159,116 @@ def dart_member_admit(model: PythonObject, fields: PythonObject, kind: Int, cont
         for _ in range(5):  # small-loop: the five member configuration words, unused without trees
             params.append(0.0)
         params.append(0.0)
+    return params^
+
+
+def dart_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
+    b: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
+    from the unfitted estimator (see the module docstring)."""
+    var run = trees_route_context(model, context)
+    var words = dart_words(fields, run)
+    var xt = _xt(fields, run)
+    var route = _dart_route(xt)
+    var pins = Python.list(xt, run)
+    var built = PythonObject(None)
+    if words.n_iters > 0:
+        # The first member's constructor checks, once (the estimator's fit
+        # runs them on its first member the same way).
+        built = dart_first_request(fields, words.seed, run)
+        _ = py_call(pins.append, built[2])
+    var params = _dart_params(fields, kind, words, built, route)
     owner.plan.route = route
     owner.plan.params = params^
     owner.pins = pins
     return True
 
 
-def _block_into_i32(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> List[Int32]:
-    call.block = block
+struct _DartBlocks(Movable):
+    """The EXPORT views of a fitted DART state (gbdt/dart_member.mojo blocks
+    0..9): addresses the state owns until its next fit, import or free."""
+    var arenas: List[Int]
+    var members: Int
+    var count: Int
+    var coefs: Int
+    var n_coefs: Int
+    var weights: Int
+    var n_weights: Int
+    var d: Int
+    var k: Int
+    var kind: Int
+    var starts: List[Float64]
+
+    def __init__(out self):
+        self.arenas = List[Int]()
+        self.members = 0
+        self.count = 0
+        self.coefs = 0
+        self.n_coefs = 0
+        self.weights = 0
+        self.n_weights = 0
+        self.d = 0
+        self.k = 0
+        self.kind = 0
+        self.starts = List[Float64]()
+
+
+def _dart_blocks(plan: MemberPlan, state: Int) raises -> _DartBlocks:
+    """EXPORT each of the ten blocks: a view, no copy (one member call per
+    block, once per fit)."""
+    var call = MemberCall(plan.route, state)
+    var blocks = _DartBlocks()
+    for f in range(_ARENAS):  # driver-loop: over the six arenas
+        call.block = MEMBER_BLOCK_FAMILY + f
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        blocks.arenas.append(call.dst.data)
+    call.block = MEMBER_BLOCK_FAMILY + 6
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var count = call.dst.rows * call.dst.cols
-    var words = List[Int32](length=count, fill=0)
-    if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call.dst.data),
-            count=count)
-    return words^
-
-
-def _block_into_f32(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> List[Float32]:
-    call.block = block
+    blocks.members = call.dst.data
+    blocks.count = call.dst.rows
+    call.block = MEMBER_BLOCK_FAMILY + 7
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var count = call.dst.rows * call.dst.cols
-    var words = List[Float32](length=count, fill=0.0)
-    if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(),
-            src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call.dst.data), count=count)
-    return words^
-
-
-def _block_into_f64(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> List[Float64]:
-    call.block = block
+    blocks.coefs = call.dst.data
+    blocks.n_coefs = call.dst.rows * call.dst.cols
+    call.block = MEMBER_BLOCK_FAMILY + 8
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    var count = call.dst.rows * call.dst.cols
-    var words = List[Float64](length=count, fill=0.0)
-    if count > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr(),
-            src=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data), count=count)
-    return words^
+    blocks.weights = call.dst.data
+    blocks.n_weights = call.dst.rows * call.dst.cols
+    call.block = MEMBER_BLOCK_SCALARS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    blocks.d = Int(scalars[0])
+    blocks.k = Int(scalars[1])
+    blocks.kind = Int(scalars[2])
+    for c in range(blocks.k):  # small-loop(K): the class starts
+        blocks.starts.append(scalars[4 + c])
+    return blocks^
+
+
+def _dart_pack(fields: PythonObject, blocks: _DartBlocks, first: PythonObject, first_fields: PythonObject, seed: Int,
+    context: PythonObject) raises:
+    dart_pack_blocks(fields, blocks.arenas, blocks.members, blocks.count, blocks.coefs, blocks.n_coefs,
+        blocks.weights, blocks.n_weights, blocks.starts, blocks.k, blocks.d, first, first_fields, seed, context)
 
 
 def dart_member_pack(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
     plan: MemberPlan, state: Int) raises:
     """PACK: write the fitted attributes of state `state` into `model`, as
-    the estimator's own fit does (see the module docstring)."""
+    the estimator's own fit does (see the module docstring). Before wave 4
+    every block was copied into a List and then into the Arrays; now each
+    word is copied once, from the EXPORT view."""
     var run = trees_route_context(model, context)
-    trees_side_drop(_DART_SLOT, model)
-    trees_resident_forget(model_identity_key(model))
-    var call = MemberCall(plan.route, state)
-    var rounds = DartRounds()
-    rounds.offsets = _block_into_i32(plan, call, MEMBER_BLOCK_FAMILY)
-    rounds.colid = _block_into_i32(plan, call, MEMBER_BLOCK_FAMILY + 1)
-    rounds.quesval = _block_into_f32(plan, call, MEMBER_BLOCK_FAMILY + 2)
-    rounds.left = _block_into_i32(plan, call, MEMBER_BLOCK_FAMILY + 3)
-    rounds.leaves = _block_into_f32(plan, call, MEMBER_BLOCK_FAMILY + 4)
-    rounds.values = _block_into_f32(plan, call, MEMBER_BLOCK_FAMILY + 5)
-    var member_words = _block_into_f64(plan, call, MEMBER_BLOCK_FAMILY + 6)
-    rounds.members = List[Int](length=len(member_words), fill=0)
-    for w in range(len(member_words)):  # driver-loop: over the members' words (11 per tree, PACK)
-        rounds.members[w] = Int(member_words[w])
-    rounds.coefs = _block_into_f64(plan, call, MEMBER_BLOCK_FAMILY + 7)
-    rounds.weights = _block_into_f64(plan, call, MEMBER_BLOCK_FAMILY + 8)
-    var scalars = _block_into_f64(plan, call, MEMBER_BLOCK_SCALARS)
-    var d = Int(scalars[0])
-    var K = Int(scalars[1])
-    var kind = Int(scalars[2])
-    var starts = List[Float64]()
-    for c in range(K):  # small-loop(K): the class starts
-        starts.append(scalars[4 + c])
+    var blocks = _dart_blocks(plan, state)
     var words = dart_words(fields, run)
     var first = PythonObject(None)
     var first_fields = PythonObject(None)
-    if rounds.count() > 0:
+    if blocks.count > 0:
         var built = dart_first_request(fields, words.seed, run)
         first = built[0]
         first_fields = built[1]
-    if kind != 0:
-        py_setitem(fields, "_KIND", PythonObject(kind))
-    dart_pack_rounds(model, fields, rounds, starts, K, d, first, first_fields, words.seed, run)
+    if blocks.kind != 0:
+        py_setitem(fields, "_KIND", PythonObject(blocks.kind))
+    _dart_pack(fields, blocks, first, first_fields, words.seed, run)
 
 
 def _view_of(source: PythonObject, typestr: String, context: PythonObject) raises -> PythonObject:
@@ -332,3 +402,296 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
     _ = len(arena_i32)
     _ = len(arena_f32)
     return call.state
+
+
+# ------------------------------------------------------- THE PUBLIC ADAPTER
+# (lane typed-core-L3, wave 4, 2026-12-04). Per-call cost against the door it
+# replaces (bindings/trees_public_dart_door.mojo at f2ed0dbf1e):
+#   fit:     the same X / y admissions, labels, `dart_words` and ONE
+#            `dart_first_request`; the plan resolved on the estimator's first
+#            fit only (`member_held_route_plan`), the door resolved `xd_ref`
+#            per fit; member_new (store lock); the same RUN inside FIT
+#            (`dart_starts`, `dart_round_admit`, `dart_round_plan`,
+#            `dart_rounds_run`); ten EXPORT views; the same PACK (T trees, one
+#            copy per word); one owner + one record write. Removed: the side
+#            record drop and the resident-table forget.
+#   predict: the same X admission and width check; the hold (four field
+#            reads, three lengths, one record read, 4-5 address and 5-6 word
+#            compares) replaces `_dart_key` (four field reads, a generation
+#            read, a nine-entry key list), the side-record read and key
+#            compare, the x_trees `xd_ref` + caps read, and the resident
+#            table's find / pin / unpin with its mirrors list; then one
+#            `member_call` (the member's first-predict flag is one acquire
+#            load) running XD_FOREST_PREDICT or XD_PREDICT and the glue steps.
+#   miss (load, unpickle, clone, a replaced sequence): one IMPORT (the
+#            door rebuilt its flat per-tree arrays and its device forest at
+#            the same moment) and the arrays' read-only rule (`_dart_freeze`).
+
+
+struct _DartKey(Movable):
+    """THE BLOCK LIST of the DART hold (module docstring)."""
+    var views: List[Int]
+    var words: List[Float64]
+    var held: PythonObject
+
+    def __init__(out self):
+        self.views = List[Int]()
+        self.words = List[Float64]()
+        self.held = PythonObject(None)
+
+
+def _dart_key(fields: PythonObject, K: Int, d: Int) raises -> _DartKey:
+    """The hold key of the fitted sequences as `fields` holds them now."""
+    var key = _DartKey()
+    var trees = fields["trees_"]
+    var values = fields["tree_values_"]
+    var coefs = fields["tree_coefs_"]
+    var init = fields["init_score_"]
+    key.views.append(Int(trees._obj_ptr))
+    key.views.append(Int(values._obj_ptr))
+    key.views.append(Int(coefs._obj_ptr))
+    key.words.append(Float64(K))
+    key.words.append(Float64(d))
+    key.words.append(Float64(len(trees)))
+    key.words.append(Float64(len(values)))
+    key.words.append(Float64(len(coefs)))
+    if K == 1:
+        key.words.append(Float64(py=_float(init)))
+    else:
+        key.views.append(Int(init._obj_ptr))
+    key.held = Python.tuple(trees, values, coefs, init)
+    return key^
+
+
+def _dart_keep(model: PythonObject, xt: PythonObject, context: PythonObject, pins: PythonObject, plan: MemberPlan,
+    state: Int, mut key: _DartKey) raises -> PythonObject:
+    """`member_held_view_keep` of `state` with `key`; the owner also pins the
+    keyed sequences. Frees the state only when no owner was made."""
+    # Swapped out, never moved out of the aggregate (part 6).
+    var views = List[Int]()
+    var words = List[Float64]()
+    swap(views, key.views)
+    swap(words, key.words)
+    try:
+        return member_held_view_keep(model, xt, context, Python.tuple(pins, key.held), plan, state,
+            views^, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
+
+
+def _dart_public_plan(model: PythonObject, xt: PythonObject, context: PythonObject, classifier: Bool) raises -> MemberPlan:
+    """The member plan of this estimator's x_trees table: the one its held
+    state was made with (a refit or an import resolves nothing), else
+    resolved ONCE here. The parameter words are the caller's."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, xt, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_DART
+        plan.kind = 0 if classifier else 1
+        plan.route = _dart_route(xt)
+        plan.member = member_resolve_family(MEMBER_FAMILY_DART, plan.route)
+    return plan^
+
+
+def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: Int, d: Int, y: Int, classes: Int,
+    classifier: Bool, context: PythonObject) raises:
+    """UNPACK (the door's `_dart_boost` order: the table, the settings, the
+    cleared fields, the first member), RUN (a NEW member state fitted, GIL
+    released: the member is MEMBER_GIL_FREE), PACK and HOLD."""
+    var xt = _xt(fields, context)
+    var words = dart_words(fields, context)
+    # A failed fit leaves no previous fit's trees behind (as before).
+    py_setitem(fields, "trees_", Python.list())
+    py_setitem(fields, "tree_values_", Python.list())
+    py_setitem(fields, "tree_coefs_", Python.list())
+    py_setitem(fields, "tree_weights_", Python.list())
+    py_setitem(fields, "_bag_at", PythonObject(None))
+    var built = PythonObject(None)
+    var first = PythonObject(None)
+    var first_fields = PythonObject(None)
+    var pins = Python.list(xt, context)
+    if words.n_iters > 0:
+        # The first member, validated once (the door: `n_iters * K > 0`, K >= 1).
+        built = dart_first_request(fields, words.seed, context)
+        first = built[0]
+        first_fields = built[1]
+        _ = py_call(pins.append, built[2])
+    var plan = _dart_public_plan(model, xt, context, classifier)
+    plan.params = _dart_params(fields, 0 if classifier else 1, words, built, plan.route)
+    plan.classes = classes
+    var call = member_new(plan)
+    call.x = MemberMatrix(x, n, d, MEMBER_F32)
+    call.y = MemberMatrix(y, n, 1, MEMBER_I32 if classifier else MEMBER_F32)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var state = call.state
+    try:
+        var blocks = _dart_blocks(plan, state)
+        _dart_pack(fields, blocks, first, first_fields, words.seed, context)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var key = _dart_key(fields, _dart_k(fields), d)
+    _ = _dart_keep(model, xt, context, pins, plan, state, key)
+
+
+def _dart_k(fields: PythonObject) raises -> Int:
+    """The fitted class-score count (`n_classes_`; 1 for a regressor or a
+    binary classifier), as the door's predict read it."""
+    return Int(py=_int(py_get(fields, "n_classes_", _P(1))))
+
+
+def dart_public_fit(model: PythonObject, args: PythonObject, classifier: Bool, context: PythonObject) raises -> PythonObject:
+    """DARTRegressor / DARTClassifier `fit` (the door's `dart_fit`)."""
+    var fields = py_fields(model)
+    var x = _x_f32(args[0], context)
+    if not classifier:
+        var y32 = admit_f32(args[1], 1, "y", context, finite=False)
+        _y_rows_check(y32.rows, x.rows)
+        _dart_public_fit_run(model, fields, x.address, x.rows, x.cols, y32.address, 0, False, context)
+        _ = x  # owner pins: the views above read their words
+        _ = y32
+        return model
+    var labels = trees_encode_labels(args[1], labels_scope(model, context))
+    py_setitem(fields, "classes_", labels.classes)
+    var K = len(labels.classes)
+    if K < 2:
+        raise Error("y must hold at least two classes")
+    _y_rows_check(labels.n, x.rows)
+    var kind = 1 if K == 2 else 2
+    py_setitem(fields, "_KIND", _P(kind))
+    # The member reads the int32 codes and makes the float32 targets itself
+    # (the door cast them with the glue first: the same words).
+    _dart_public_fit_run(model, fields, x.address, x.rows, x.cols, trees_address(labels.codes), K, True, context)
+    _ = labels  # the codes are read through their address above
+    _ = x  # owner pin: the view above reads its words
+    return model
+
+
+def _dart_hold(model: PythonObject, fields: PythonObject, xt: PythonObject, K: Int, d: Int, classifier: Bool,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when the fitted sequences are
+    still the ones it was kept with; else (load, unpickle, clone, a replaced
+    sequence) the fields imported ONCE into a new state and kept under their
+    own identities (nothing is re-pointed: the per-tree arrays are copies
+    and read-only)."""
+    var key = _dart_key(fields, K, d)
+    var held = member_held_view(model, xt, context, key.views, key.words)
+    if held.published:
+        return held^
+    var plan = _dart_public_plan(model, xt, context, classifier)
+    if len(plan.params) < _HEAD:
+        # A predict-only state: the kind word and no member slots (MEMBER_OP_NEW
+        # reads nothing else before an import; a fit always makes its own).
+        var params = List[Float64](length=_HEAD, fill=0.0)
+        params[0] = 0.0 if classifier else 1.0
+        plan.params = params^
+    # The read-only rule of the mirrored arrays (the door applied it when it
+    # built its kept device forest from them): the state below is a copy.
+    _dart_freeze(fields, context)
+    var state = dart_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = _dart_keep(model, xt, context, Python.list(xt, context), plan, state, key)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def _dart_run(held: MemberHeldView, operation: Int, x: Int, n: Int, d: Int, dst: Int, cols: Int, dtype: Int) raises:
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x, n, d, MEMBER_F32)
+    call.dst = MemberMatrix(dst, n, cols, dtype)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, operation, call)
+
+
+struct _DartInput(Movable):
+    """One predict's admitted X, its width checked against the fitted one
+    (the door's `_dart_raw` order: fitted, X, width), and the fitted K."""
+    var x: PythonObject
+    var address: Int
+    var n: Int
+    var d: Int
+    var k: Int
+
+    def __init__(out self, x: PythonObject, address: Int, n: Int, d: Int, k: Int):
+        self.x = x
+        self.address = address
+        self.n = n
+        self.d = d
+        self.k = k
+
+
+def _dart_input(fields: PythonObject, X: PythonObject, context: PythonObject) raises -> _DartInput:
+    if not py_contains(fields, "trees_"):
+        raise Error("RuntimeError: this estimator is not fitted yet")
+    var x = _x_f32(X, context)
+    var fitted = Int(py=_int(fields["n_features_in_"]))
+    trees_check_features(x.cols, fitted)
+    var admitted = _DartInput(x.array, x.address, x.rows, x.cols, _dart_k(fields))
+    _ = x
+    return admitted^
+
+
+def _dart_scores(model: PythonObject, fields: PythonObject, X: PythonObject, operation: Int, classifier: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """predict (regressor: K * n raw float64), decision_function (n x K, a
+    1-D n for K == 1) or predict_proba (n x 2 or n x K), RUN by the held
+    state; zero rows return the door's empty result without the hold."""
+    var input = _dart_input(fields, X, context)
+    var n = input.n
+    var K = input.k
+    var cols = 1 if (operation == MEMBER_OP_PREDICT or (operation == MEMBER_OP_DECISION and K == 1)) else (
+        2 if K == 1 else K)
+    var out = admitted_vector(n * cols, "<f8", context)
+    if n > 0:
+        var xt = _xt(fields, context)
+        var held = _dart_hold(model, fields, xt, K, input.d, classifier, context)
+        _dart_run(held, operation, input.address, n, input.d, trees_address(out), cols, MEMBER_F64)
+        _ = held.keeper
+    _ = input.x  # keep X alive through the member call above
+    if cols == 1:
+        return out
+    return trees_reshape(out, Python.tuple(n, cols), context)
+
+
+def dart_public_codes(model: PythonObject, fields: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
+    """DARTClassifier's predicted class codes (int32), undecoded (the door's
+    `dart_codes`)."""
+    var input = _dart_input(fields, X, context)
+    var n = input.n
+    var codes = admitted_vector(n, "<i4", context)
+    if n > 0:
+        var xt = _xt(fields, context)
+        var held = _dart_hold(model, fields, xt, input.k, input.d, True, context)
+        _dart_run(held, MEMBER_OP_PREDICT, input.address, n, input.d, trees_address(codes), 1, MEMBER_I32)
+        _ = held.keeper
+    _ = input.x
+    return codes
+
+
+def dart_public_predict(model: PythonObject, args: PythonObject, classifier: Bool, context: PythonObject) raises -> PythonObject:
+    var fields = py_fields(model)
+    if not classifier:
+        return _dart_scores(model, fields, args[0], MEMBER_OP_PREDICT, False, context)
+    return trees_decode_labels(fields["classes_"], dart_public_codes(model, fields, args[0], context), context)
+
+
+def dart_public_decision(model: PythonObject, args: PythonObject, classifier: Bool, context: PythonObject) raises -> PythonObject:
+    return _dart_scores(model, py_fields(model), args[0], MEMBER_OP_DECISION, classifier, context)
+
+
+def dart_public_proba(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    return _dart_scores(model, py_fields(model), args[0], MEMBER_OP_PREDICT_PROBA, True, context)

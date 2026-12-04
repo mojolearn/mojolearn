@@ -42,20 +42,6 @@ def _jl_publish(bound: Float64, table: UnsafePointer[CPythonTable, MutAnyOrigin]
     return result
 
 
-def jl_min_dim(n_samples: PythonObject, eps: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The bound for already admitted Python scalars (RandomProjection's
-    n_components='auto'); the public function goes through `jl_c`."""
-    var table = cpython_table()
-    var words = jl_type_words()
-    var e = jl_scalar_word(eps._obj_ptr, jl_type_word(eps._obj_ptr), True, context._obj_ptr, table, words)
-    var n = jl_scalar_word(n_samples._obj_ptr, jl_type_word(n_samples._obj_ptr), False, context._obj_ptr, table, words)
-    var result = _jl_publish(jl_bound(e, n), table)
-    _ = n_samples
-    _ = eps
-    _ = context
-    return PythonObject(from_owned=result)
-
-
 def _jl_min_dim_name(address: Int, size: Int) -> Bool:
     """The operation word is exactly "min_dim" (its UTF-8 bytes)."""
     comptime expected: StaticString = "min_dim"

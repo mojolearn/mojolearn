@@ -116,12 +116,11 @@ def test_dbscan_legacy_internal_query_keeps_its_direct_upload_route():
 
     model = _model().fit(_x())
     expected = np.asarray(model.predict(_x())).copy()
-    model._resident_holder = None
     # the exact compiled module (on a CPU-only install `binding()` is the `_HostBinding` facade)
     binding = _backend.exact_host_module(_backend.binding("_mojolearn_density", "identical"))
     actual = density._NATIVE(model, "family_xc_dbscan_predict", (binding, _x()), density._NATIVE_CONTEXT)
     np.testing.assert_array_equal(np.asarray(actual), expected)
-    assert model._resident_holder is None
+    assert "_resident_holder" not in vars(model)
 
 
 def test_dbscan_fit_predict_preserves_public_label_storage_alias():
@@ -132,17 +131,23 @@ def test_dbscan_fit_predict_preserves_public_label_storage_alias():
     assert np.asarray(model.components_).shape[1] == 2
 
 
-def test_dbscan_mutable_rebound_reference_arrays_use_current_values():
+def test_dbscan_rebound_reference_arrays_are_imported_once_and_repointed():
+    # The view hold (lane typed-core-L4 wave 4c): rebound core arrays are
+    # imported into a new member state at the next predict and the fields are
+    # re-pointed to its views; later in-place writes to the caller's own
+    # arrays are not seen (the old door re-read them by address per call).
     model = _model().fit(_x())
     components = np.asarray(model.components_).copy()
-    keys = np.asarray(model.core_sample_indices_).copy()
-    labels = np.asarray(model._core_labels).copy()
-    model.components_, model.core_sample_indices_, model._core_labels = components, keys, labels
     query = components[:1].copy()
     first = np.asarray(model.predict(query)).copy()
+    keys = np.asarray(model.core_sample_indices_).copy()
+    labels = np.asarray(model._core_labels).copy() + 7
+    model.components_, model.core_sample_indices_, model._core_labels = components, keys, labels
+    np.testing.assert_array_equal(np.asarray(model.predict(query)), first + 7)
+    assert model._core_labels is not labels
+    np.testing.assert_array_equal(np.asarray(model._core_labels), labels)
     labels += 7
     np.testing.assert_array_equal(np.asarray(model.predict(query)), first + 7)
-    assert model.components_ is components and model._core_labels is labels
 
 
 def test_dbscan_precomputed_keeps_default_rbc_admission_and_brute_execution():
@@ -170,6 +175,7 @@ def test_dbscan_invalid_weight_preserves_early_publication_order():
 def test_dbscan_pickle_drops_residency_and_restores_reusable_public_state():
     model = _model().fit(_x())
     expected = np.asarray(model.predict(_x())).copy()
+    assert "_resident_holder" not in vars(model)
     assert "_resident_holder" not in model.__getstate__()
     restored = copy.deepcopy(model)
     np.testing.assert_array_equal(np.asarray(restored.predict(_x())), expected)

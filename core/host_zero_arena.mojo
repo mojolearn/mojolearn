@@ -29,6 +29,12 @@ struct HostZeroArena(Movable):
             raise Error("MemoryError: x_prep: the program arena could not be allocated")
         self.address = Int(raw.value())
 
+    def __init__(out self, *, unallocated: Bool):
+        """No words: a run in the caller's arena (core/member_abi.mojo
+        MEMBER_DST_ARENA); nothing is allocated or freed."""
+        self.address = 0
+        self.words = 0
+
     def __del__(deinit self):
         if self.address:
             external_call["free", NoneType](_ArenaBytes(unsafe_from_address=self.address))

@@ -78,9 +78,15 @@ def _assert_x_admitted_once_per_operation(source):
     assert operation.count('admit_family_meta(fx.array, 2, "X", context, x_pin, True)') == 1
     inner = body(source, '_kernel_methods_operation')
     assert 'admit_family_meta(args[1]' not in inner
-    for call in ('_krr_fit(model, args, context, x, x_pin, fold)', '_nys_fit(model, args, context, x, x_pin)',
-                 '_nys_transform(model, args, context, x, x_pin)', '_rbf_transform(model, args, context, x, x_pin)',
-                 '_rbf_fit(model, args, False, context, x, x_pin)', '_rbf_fit(model, args, True, context, x, x_pin)'):
+    # the member doors (providers/python/member_kernel_{ridge,approx}_boundary_door.mojo) take the admitted X
+    for call in ('kernel_ridge_public_fit(model, args, context, x, x_pin, fold)',
+                 'kernel_ridge_public_predict(model, args, context, x, x_pin, True, fold)',
+                 'kernel_approx_public_fit(model, args[0], 0, False, context, x, x_pin)',
+                 'kernel_approx_public_transform(model, args[0], 0, context, x, x_pin)',
+                 'kernel_approx_public_transform(model, args[0], 1, context, x, x_pin)',
+                 'kernel_approx_public_fit(model, args[0], 0, True, context, x, x_pin)',
+                 'kernel_approx_public_fit(model, args[0], 1, False, context, x, x_pin)',
+                 'kernel_approx_public_fit(model, args[0], 1, True, context, x, x_pin)'):
         assert call in inner, call
 
 def test_native_transport_preserves_existing_numerical_owners_and_route_defines():
@@ -140,15 +146,20 @@ def test_common_array_metadata_snapshot_retains_owner_and_native_shape():
     assert 'snapshot.replace_f32(address)\n        pin.keep = result' in pack
     source = read('bindings/kernel_methods_native_door.mojo')
     _assert_x_admitted_once_per_operation(source)
-    for name in ('_krr_fit', '_krr_predict', '_nys_fit', '_nys_transform', '_rbf_fit', '_rbf_transform'):
-        part = body(source, name)
+    ridge = read('providers/python/member_kernel_ridge_boundary_door.mojo')
+    approx = read('providers/python/member_kernel_approx_boundary_door.mojo')
+    for door, name in ((ridge, 'kernel_ridge_public_fit'), (ridge, 'kernel_ridge_public_predict'),
+                       (approx, 'kernel_approx_public_fit'), (approx, 'kernel_approx_public_transform')):
+        part = body(door, name)
         assert re.search(r'\bx(?:q)?_meta: ArrayMetadata', part.split(' raises', 1)[0]), name
-        assert part.count('admit_family_meta(args[1]') == 0, name
+        assert part.count('admit_family_meta(args[1]') == 0, name  # a host-gathered fold admits its own rows once
         for text in ('x.shape', 'xq.shape', 'x.size', 'xq.size', 'classical_address(x)', 'classical_address(xq)'):
             assert text not in part, (name, text)
-    # the fitted X is the admission's own copy when it made one, else one memcpy; never the caller's Array
-    assert 'km_fit_owned(x_meta, x_pin, context)' in source
-    owned = body(read('bindings/kernel_methods_boundary_pack.mojo'), 'km_fit_owned')
-    assert 'if x_meta.copied and x_meta.owned_writable:\n        return x_pin.keep' in owned
-    assert 'unsafe_memcpy(' in owned
-    assert '_km_scale_gamma(u.route, x_meta, d)' in source
+    # the fitted X is the admission's own copy when it made one (pinned, read in place), else the
+    # member state's one copy (MEMBER_EXPORT_OWN); never the caller's Array
+    fit = body(ridge, 'kernel_ridge_public_fit')
+    assert 'if x_meta.copied and x_meta.owned_writable:\n            x_keep = x_pin.keep' in fit
+    assert 'own_x = True' in fit
+    assert 'call.flags = MEMBER_EXPORT_OWN' in body(ridge, '_krr_pack_views')
+    # RBFSampler gamma='scale': the capability half of the admission, at UNPACK
+    assert 'km_scale_gamma_admit(route, 1)' in approx

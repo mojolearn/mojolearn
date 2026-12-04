@@ -130,7 +130,9 @@ DEBT = {
     'bindings/causal_lm_public_door.mojo': {'cpython': 2},
     'bindings/causal_model_config_door.mojo': {'cpython': 1},
     'bindings/causal_operation_owner_door.mojo': {'cpython': 3},
-    'bindings/cfb_agglo_door.mojo': {'native_loaded_module': 2},
+    # lane typed-core-L4 wave 4d: `_fast_mst` moved to cfb_agglo_validate_unpack (1); `_agglo_x`'s builtins read
+    # moved with its warning to member_hierarchy_boundary_door.
+    'bindings/cfb_agglo_validate_unpack.mojo': {'native_loaded_module': 1},
     'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 7},
     'bindings/chem_door.mojo': {'native_loaded_module': 1},
     'bindings/class_weight_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
@@ -146,10 +148,16 @@ DEBT = {
     'bindings/classical_pandas_door.mojo': {'cpython': 3, 'native_loaded_module': 2},
     'bindings/classical_warnings_unpack.mojo': {'native_loaded_module': 4},
     'bindings/classifier_public_lifecycle_door.mojo': {'cpython': 3},
-    'bindings/cluster_centroid_fit_boundary_door.mojo': {'native_loaded_module': 1},
-    'bindings/cluster_fit_public_native_pack.mojo': {'native_loaded_module': 2},
-    'bindings/cluster_fit_public_native_unpack.mojo': {'cpython': 1, 'native_loaded_module': 9},
-    'bindings/cluster_native_door.mojo': {'native_loaded_module': 1},
+    # bindings/cluster_centroid_fit_boundary_door.mojo: its one read went with CentroidPackedResult (lane typed-core-L4
+    # wave 4e: MeanShift and AffinityPropagation publish member views).
+    # bindings/cluster_fit_public_native_pack.mojo: its two reads (partial_fit's n_steps_ getattr and add) moved with
+    # the MiniBatchKMeans PACK to member_xcluster_public_door (lane typed-core-L4 wave 4f).
+    # 9 -> 8: the MeanShift bandwidth refusal's format read moved with it to member_xcluster_public_door (wave 4e).
+    # 8 -> 5 (wave 4f): partial_fit's hasattr and ne reads moved with minibatch_partial_stage to
+    # member_xcluster_public_door; one went with the deleted MiniBatchKMeans stages.
+    'bindings/cluster_fit_public_native_unpack.mojo': {'cpython': 1, 'native_loaded_module': 5},
+    # bindings/cluster_native_door.mojo: its one read moved with `_agglo_predict` to member_hierarchy_boundary_door
+    # (lane typed-core-L4 wave 4d).
     'bindings/cluster_pending_error_unpack.mojo': {'cpython': 2},
     'bindings/cluster_side_records_unpack.mojo': {'native_loaded_module': 1},
     'bindings/conformal_estimator_door.mojo': {'native_loaded_module': 2},
@@ -159,7 +167,6 @@ DEBT = {
     'bindings/cross_vendor_admission_unpack.mojo': {'import_module': 5},
     'bindings/cross_vendor_native_door.mojo': {'cpython': 1, 'import_module': 4},
     'bindings/dbscan_core_device_pack.mojo': {'native_loaded_module': 1},
-    'bindings/dbscan_public_native_pack.mojo': {'native_loaded_module': 1},
     'bindings/declared_params_native_door.mojo': {'native_loaded_module': 2},
     'bindings/decomp_kit_native_door.mojo': {'native_loaded_module': 3},
     'bindings/decomp_owner_common_unpack.mojo': {'native_loaded_module': 5},
@@ -169,7 +176,6 @@ DEBT = {
     'bindings/dict_learning_native_unpack.mojo': {'cpython': 1},
     'bindings/embedding_layer_native_door.mojo': {'native_loaded_module': 2},
     'bindings/entry/dev_verifier_repairs.mojo': {'import_module': 2},
-    'bindings/fa_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/family_common_pack.mojo': {'cpython': 3},
     'bindings/family_common_unpack.mojo': {'native_loaded_module': 2},
     'bindings/family_raw_attr_pack.mojo': {'cpython': 2},
@@ -216,11 +222,10 @@ DEBT = {
     'bindings/host_solver_index_unpack.mojo': {'native_loaded_module': 1},
     'bindings/host_sparse_native_door.mojo': {'cpython': 4, 'native_loaded_module': 1},
     'bindings/host_tree_native_door.mojo': {'cpython': 1, 'import_module': 2},
-    'bindings/ica_native_unpack.mojo': {'native_loaded_module': 2},
     'bindings/jl_native_pack.mojo': {'cpython': 1},
     'bindings/kernel_methods_boundary_pack.mojo': {'native_loaded_module': 1},
     'bindings/kernel_methods_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
-    'bindings/kmeans_native_pack.mojo': {'native_loaded_module': 2},
+    'providers/python/member_kmeans_boundary_door.mojo': {'native_loaded_module': 2},
     'bindings/kmeans_native_unpack.mojo': {'native_loaded_module': 1},
     'bindings/kmeans_owner_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/kmeans_variants_boundary_door.mojo': {'native_loaded_module': 3},
@@ -253,7 +258,7 @@ DEBT = {
     'bindings/logistic_query_boundary_pack.mojo': {'cpython': 1},
     'bindings/logistic_query_boundary_unpack.mojo': {'cpython': 1},
     'bindings/lr_schedule_block_door.mojo': {'cpython': 3},
-    'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 6},
+    'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 5},  # -1: `_lle_fit` deleted (wave 4h)
     'bindings/mani_kit_door.mojo': {'native_loaded_module': 2},
     'bindings/mani_tsne_native_unpack.mojo': {'native_loaded_module': 2},
     'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 7},
@@ -275,7 +280,9 @@ DEBT = {
     'bindings/metrics_exp_curve_door.mojo': {'native_loaded_module': 1},
     'bindings/metrics_native_support_door.mojo': {'cpython': 2},
     'bindings/minmax_native_door.mojo': {'cpython': 1},
-    'bindings/mixture_public_native_unpack.mojo': {'native_loaded_module': 9},
+    # 9 -> 6: the option-parity and default queries' operator.ne feature-count reads moved to
+    # member_xcluster_public_door with their doors (wave 4h; the default record-hit read went with the record).
+    'bindings/mixture_public_native_unpack.mojo': {'native_loaded_module': 6},
     'bindings/model_catalog_native_door.mojo': {'cpython': 1},
     'bindings/model_selection_native_door.mojo': {'native_loaded_module': 3},
     'bindings/msel_common_door.mojo': {'cpython': 6, 'native_loaded_module': 10},
@@ -326,7 +333,8 @@ DEBT = {
     'bindings/neighbors_knn_native_door.mojo': {'cpython': 2, 'native_loaded_module': 5},
     'bindings/neighbors_local_native_door.mojo': {'native_loaded_module': 4},
     'bindings/neighbors_lp_query_unpack.mojo': {'native_loaded_module': 2},
-    'bindings/neighbors_semi_native_door.mojo': {'native_loaded_module': 7},
+    'bindings/neighbors_semi_native_door.mojo': {'native_loaded_module': 6},
+    'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 1},
     'bindings/neighbors_spatial_native_door.mojo': {'native_loaded_module': 5},
     'bindings/neural_labels_native_unpack.mojo': {'cpython': 4},
     'bindings/neural_prefill_native_door.mojo': {'native_loaded_module': 5},
@@ -374,7 +382,9 @@ DEBT = {
     'bindings/prep_classify_common_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_composition_lifecycle_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/prep_context_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 13},
+    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 10},
+    # lane pyout-w4g-L6: the door's `_is_str` / `_is_float` / `_real_like` moved here unchanged (the door's 13 -> 10)
+    'bindings/prep_encode_words_unpack.mojo': {'native_loaded_module': 3},
     'bindings/prep_fit_error_pack.mojo': {'cpython': 2, 'native_loaded_module': 1},
     'bindings/prep_iterimp_native_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_labels_native_door.mojo': {'cpython': 4, 'native_loaded_module': 2},
@@ -386,7 +396,9 @@ DEBT = {
     'bindings/prep_owner_native_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_scorecard_native_door.mojo': {'cpython': 1},
     'bindings/prep_select_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 4},
+    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 2},
+    # lane pyout-w4f-L6: the door's `_repr` / `_int_like` moved here unchanged (the door's 4 -> 2)
+    'bindings/prep_stateless_words_unpack.mojo': {'native_loaded_module': 2},
     'bindings/public_lifecycle_owner_door.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/py2mojo_cluster_est_pack.mojo': {'native_loaded_module': 1},
     'bindings/py_attr.mojo': {'cpython': 1},
@@ -396,7 +408,7 @@ DEBT = {
     'bindings/py_slice_native.mojo': {'cpython': 1},
     'bindings/py_typed_call.mojo': {'cpython': 3, 'native_loaded_module': 1},
     'bindings/py_version_tags.mojo': {'cpython': 3},
-    'bindings/qn_boundary_unpack.mojo': {'native_loaded_module': 2},
+    'bindings/qn_boundary_unpack.mojo': {'native_loaded_module': 1},
     'bindings/qn_native_door.mojo': {'native_loaded_module': 3},
     'bindings/radius_estimators_door.mojo': {'native_loaded_module': 4},
     # lane pyout-L6: the two builtins reads moved with `_quantiles` / `robust_range_refuse` from the RobustScaler door
@@ -480,7 +492,7 @@ DEBT = {
     'bindings/xseq_forecast_native_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/xseq_native_common_door.mojo': {'cpython': 2, 'native_loaded_module': 7},
     'bindings/xseq_native_pack.mojo': {'cpython': 2},
-    'bindings/xseq_neural_native_door.mojo': {'native_loaded_module': 15},
+    'bindings/xseq_neural_native_door.mojo': {'native_loaded_module': 11},
     'bindings/xseq_prophet_native_door.mojo': {'native_loaded_module': 1},
     'providers/python/arima_lifecycle_pyapi_door.mojo': {'native_loaded_module': 2},
     'providers/python/array_layout_boundary_pack.mojo': {'cpython': 1},
@@ -519,16 +531,24 @@ DEBT = {
     'providers/python/linear_metadata_boundary_door.mojo': {'cpython': 3, 'native_loaded_module': 1},
     'providers/python/linear_parameter_boundary_unpack.mojo': {'native_loaded_module': 1},
     'providers/python/lowbit_weight_pyapi_door.mojo': {'native_loaded_module': 1},
-    'providers/python/member_density_boundary_door.mojo': {'native_loaded_module': 1},
+    'providers/python/member_density_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_ensemble_boundary_door.mojo': {'native_loaded_module': 26},
     'providers/python/member_gbdt_boundary_door.mojo': {'native_loaded_module': 1},
-    'providers/python/member_hierarchy_boundary_door.mojo': {'native_loaded_module': 2},
+    # +2 lane typed-core-L4 wave 4d: the public adapter's component warning (was cfb_agglo_door `_agglo_x`) and
+    # `agglo_xc_predict`'s builtins read (was cluster_native_door `_agglo_predict`).
+    'providers/python/member_hierarchy_boundary_door.mojo': {'native_loaded_module': 4},
     'providers/python/member_kernel_svm_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
+    'providers/python/member_rnn_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
-    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 5},
+    # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
+    # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
+    # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
+    # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
+    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
+    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 7},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h)
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/neighbors_public_lifecycle_pyapi_door.mojo': {'native_loaded_module': 1},

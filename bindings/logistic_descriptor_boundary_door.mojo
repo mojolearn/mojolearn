@@ -7,8 +7,9 @@ from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
 from core.logistic_native_api import (
     LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QnFitRequest, QnQueryRequest,
-    LOGISTIC_FOLD_ABI, QN_FOLD_COUNT, QnFoldDriver, QnFoldStore, QnFoldResult,
+    LOGISTIC_FOLD_ABI, QN_FOLD_COUNT,
 )
+from core.entry_table import EntryRef
 from glm.logistic_descriptor_boundary_run import (
     logistic_connection_index, logistic_connection_add, logistic_driver,
 )
@@ -65,28 +66,20 @@ def logistic_run_log(entries: PythonObject, source: Int, dst: Int, count: Int) r
         _ = provider
 
 
-def logistic_run_fold_fit(factory: PythonObject, store: QnFoldStore, request: QnFitRequest) raises -> QnFoldResult:
-    var provider = neural_descriptor_connect_factory_once(factory, String(LOGISTIC_FOLD_ABI), QN_FOLD_COUNT)
-    var driver = QnFoldDriver(provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
-    var words = List[Int32](length=2, fill=0)
-    var iterations = 0
-    try:
-        with GILReleased(Python()):
-            iterations = driver.fit(store, request, Int(words.unsafe_ptr()))
-    finally:
-        _ = provider
-        _ = words
-    return QnFoldResult(iterations, Int(words[0]), Int(words[1]))
+# TOMBSTONE: `logistic_run_fold_fit` / `logistic_run_fold_query` (the door's own RUN of the resident DeviceRows
+# fold: connect the fold factory, call `QnFoldDriver.fit` / `.query` with the GIL released, return the two status
+# words) deleted 2026-12-04 by lane typed-core-L1 (wave 4b): the same driver calls, requests and refusals are the
+# logistic member's RESIDENT FOLD (glm/logistic_member.mojo `_resident`), handed the entry below in
+# `route.second`; code recoverable at the parent of that commit.
 
 
-def logistic_run_fold_query(factory: PythonObject, operation: Int, store: QnFoldStore, request: QnQueryRequest) raises -> QnFoldResult:
-    var provider = neural_descriptor_connect_factory_once(factory, String(LOGISTIC_FOLD_ABI), QN_FOLD_COUNT)
-    var driver = QnFoldDriver(provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
-    var words = List[Int32](length=2, fill=0)
-    try:
-        with GILReleased(Python()):
-            driver.query(operation, store, request, Int(words.unsafe_ptr()))
-    finally:
-        _ = provider
-        _ = words
-    return QnFoldResult(0, Int(words[0]), Int(words[1]))
+def logistic_fold_provider(factory: PythonObject) raises -> PythonObject:
+    """The connected fold provider of the identical device image (the same
+    connection the deleted fold RUN made per operation). The caller keeps it
+    named until the member call that reads its entry returned."""
+    return neural_descriptor_connect_factory_once(factory, String(LOGISTIC_FOLD_ABI), QN_FOLD_COUNT)
+
+
+def logistic_fold_ref(provider: PythonObject) raises -> EntryRef:
+    """The fold entry of `provider`, for a member call's `route.second`."""
+    return EntryRef(provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry, 0)

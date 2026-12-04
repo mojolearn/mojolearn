@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+"""HostForest's public predicts on the Forest member (wave 4h, lane typed-core-L3): `host_tree_predict`,
+`host_tree_proba` and `host_tree_vote` of a saved RandomForest / ExtraTrees model run the member's predict-only
+kind (core/forest_member_run.mojo kinds 2 / 3) on THE VIEW HOLD (bindings/member_held_view_door.mojo), not the
+host tree door's `host_tree_vote`.
+
+UNPACK is the door's, unchanged and in its order: the host tree admission (`host_tree_prepare`,
+`host_tree_fields`, by the caller), the regressor's predict_proba refusal, X admitted by `host_tree_input` with
+the door's feature count refusal, the output count refusal. On a hold miss the five stored arrays pass the door's
+`host_tree_array` checks before the member imports them; the member's import makes the door's per-predict size
+check ("forest model array shapes do not match metadata"). RUN is the member's PREDICT (regressor) or
+PREDICT_PROBA (classifier: the votes) on THE SAVED-MODEL HOST ROUTE: the door's kernels on the forest host entry
+(`route.fourth` = `host_tree_key`): fh_vote, or the grove engine over the snapshot the state owns (built at its
+first predict, as the door built `_groves`). The GIL: released around the sequential vote, held around the grove
+engine, as the door did. PACK is the door's: the vote as is (`host_tree_vote`; RandomForest's predict_proba),
+widened to float64 (`host_tree_wide`, ExtraTrees' predict_proba), the labels (`host_tree_labels`) or the flat
+float32 values.
+
+THE HOLD: one state per saved model, keyed by the identities of its five arrays, `family`, `_inference_engine`,
+`is_classifier` and `n_classes_`, and the words n_trees, n_features_in_ and num_outputs (a setstate or an
+assignment re-imports once); plan key and context the host tree context. The state is a copy of the five arrays
+made once per hold miss (the door read them by address per call).
+"""
+from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
+from bindings.py_balanced import py_get, py_item, py_call
+from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
+from bindings.host_tree_native_door import host_tree_key, host_tree_array, host_tree_wide, host_tree_labels
+from bindings.host_input_native_door import host_tree_input
+from bindings.host_array_native_pack import host_archive_typed
+from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_wrap_array
+from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep
+from bindings.member_held_owner_unpack import member_held_type_ready
+from providers.python.forest_member_common_boundary_door import forest_member_state_common
+from providers.python.member_forest_boundary_door import forest_host_public_plan
+from core.member_abi import (
+    MemberCall, MemberMatrix, member_call, member_free, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_F32,
+)
+
+
+def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, context: PythonObject,
+    var views: List[Int], var words: List[Float64]) raises -> MemberHeldView:
+    """The held predict-only state of `model`, or one imported once from its fields and kept (module note)."""
+    var held = member_held_view(model, host, host, views, words)
+    if held.published:
+        return held^
+    # The door's stored-array checks (type, dtype, rank, order), before the import reads them.
+    var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
+    var arrays = Python.list()
+    for i in range(5):  # driver-loop: the five fixed forest model buffers
+        _ = py_call(arrays.append, host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", host))
+    var owner = forest_host_public_plan(model, context, host_tree_key(host))
+    var state = forest_member_state_common(model, context, owner.plan)
+    var pins = Python.tuple(owner.pins, arrays)
+    try:
+        held.keeper = member_held_view_keep(model, host, host, pins, owner.plan, state, views^, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(owner.plan.route, state)
+            member_free(owner.plan, call)
+        raise error^
+    held.plan = owner.plan.copy()
+    held.state = state
+    held.published = True
+    return held^
+
+
+def host_forest_public_operation(model: PythonObject, fields: PythonObject, operation: String, args: PythonObject,
+    host: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`host_tree_predict` / `host_tree_proba` / `host_tree_vote` of a HostForest whose `fields` the caller
+    admitted (`host_tree_prepare`, `host_tree_fields`); `host` the host tree context, `context` the connection
+    context."""
+    var nk = host_tree_archive_keys()
+    var probability = operation == "host_tree_proba"
+    var classifier = Bool(py=py_item(fields, nk[].k_is_classifier))
+    if probability and not classifier:
+        raise Error("AttributeError: this forest regressor has no predict_proba")
+    var x = host_tree_input(args[0], host)
+    var rows = Int(py=x.shape[0])
+    var features = Int(py=x.shape[1])
+    if features != Int(py=py_item(fields, nk[].k_n_features_in_)):
+        raise Error("X feature count differs from the fitted model")
+    var outputs = Int(py=py_item(fields, nk[].k__num_outputs))
+    if outputs < 1:
+        raise Error("stored forest output count must be positive")
+    var family = py_item(fields, nk[].k_family)
+    var engine = py_item(fields, nk[].k__inference_engine)
+    var views: List[Int] = [
+        Int(py_item(fields, nk[].k__offsets)._obj_ptr), Int(py_item(fields, nk[].k__colid)._obj_ptr),
+        Int(py_item(fields, nk[].k__quesval)._obj_ptr), Int(py_item(fields, nk[].k__left_child)._obj_ptr),
+        Int(py_item(fields, nk[].k__leaves)._obj_ptr), Int(family._obj_ptr), Int(engine._obj_ptr),
+        Int(py_item(fields, nk[].k_is_classifier)._obj_ptr), Int(py_get(fields, nk[].k_n_classes_)._obj_ptr),
+    ]
+    var words: List[Float64] = [Float64(Int(py=py_item(fields, nk[].k__n_trees))), Float64(features),
+        Float64(outputs)]
+    var held = _forest_hold(model, fields, host, context, views^, words^)
+    var vote = host_archive_typed(Python.tuple(rows, outputs), "<f4", py_item(host, nk[].k_output_context))
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), rows, features, MEMBER_F32)
+    call.dst = MemberMatrix(Int(py=classical_address(vote)), rows, outputs if classifier else 1, MEMBER_F32)
+    var op = MEMBER_OP_PREDICT_PROBA if classifier else MEMBER_OP_PREDICT
+    if String(engine) == "parallel_groves":
+        # The door held the GIL around the grove engine.
+        _ = member_call(held.plan.member, op, call)
+    else:
+        with GILReleased(Python()):  # the door released the GIL around fh_vote; the member is GIL-free
+            _ = member_call(held.plan.member, op, call)
+    _ = held.keeper  # the owner (and the state) stay alive through the call above
+    _ = x^  # the admitted input lives through the member call
+    if operation == "host_tree_vote":
+        return vote
+    if probability:
+        return vote if String(family) == "rf" else host_tree_wide(vote, host)
+    # predict returns what the saving estimator's predict returns, for every
+    # caller (Andrew, 2026-11-22, lane predict-dtype): the labels, or the
+    # forest's float32 mean vote for both families with no float64 widening
+    # pass, as a NumPy view when NumPy is loaded.
+    if classifier:
+        var labels = host_tree_labels(py_item(fields, nk[].k_classes_), vote, host)
+        return classical_input(labels, host, "prediction") if classical_is_array(labels, host) else labels
+    var flat = classical_wrap_array(vote._store, Python.tuple(vote.shape[0]), "<f4", "C", py_item(host, nk[].k_output_context))
+    return classical_input(flat, host, "prediction")

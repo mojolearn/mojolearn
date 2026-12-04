@@ -144,9 +144,11 @@ door's `encode_given_words` reads them, checked at FIT in the door's order),
 then e entries `[a Python float NaN 0 / 1, float32 value, m, the m
 codepoints of str(value)]`.
 
-The Apple fast direct fit entry (`x_prep_maxabs_fit_direct`, opt-in
-PREP3_MAXABS) is not a member route: the admit answers False there and the
-caller keeps the door.
+MaxAbsScaler's direct fit (`maxabs_fit_direct`, x_prep/fastmaxabs.mojo, the
+measured PREP3_MAXABS route of the public door; lane pyout-w4-L6) is a member
+route: where the image ships it (PREP_ROUTE_MAXABS_DIRECT, the transport
+operation XP_MAXABS_FIT_DIRECT) a fit over a whole host X runs it, as the
+door did; a fold (row index) keeps the program route.
 
 Views: X dense row-major host float32 (NaN allowed, as the estimator allows
 it); no y (ignored), no sample weights (refused, except KBinsDiscretizer and SplineTransformer), no column index, no
@@ -230,6 +232,8 @@ bookkeeping; the programs are the family's.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from bindings.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
+from core.prep_entry_table import xp_transport_call
+from x_prep.transport_abi import XP_MAXABS_FIT_DIRECT
 from core.host_zero_arena import HostZeroArena
 from x_prep.robust_native_run import (
     robust_fit_plan, robust_fit_program, robust_fill_fractions, robust_check_features, robust_apply_plan,
@@ -237,10 +241,10 @@ from x_prep.robust_native_run import (
 )
 from x_prep.maxabs_native_run import (
     maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse, maxabs_check_features, maxabs_apply_plan,
-    maxabs_apply_program,
+    maxabs_apply_program, maxabs_apply_large, MAXABS_FUSED_LIMIT,
 )
 from x_prep.prep_stateless_native_run import (
-    OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
+    OP_BINARIZE, OP_NORMALIZE, OP_POLY, OP_TRANSPOSE, OP_QT_APPLY, OP_QT_INVERSE, OP_RGATHER, OP_PERM_ROWS,
     OP_PT_APPLY, OP_PT_INVERSE, OUT_MIN_WORDS, PrepLayout, _place_scratch, _poly_terms,
     _quantile_program, _power_program,
 )
@@ -280,7 +284,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_NOTICES,
-    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR,
+    MEMBER_CAN_NOTICES, MEMBER_GIL_DOOR, MEMBER_DST_ARENA, MEMBER_DST_F_ORDER,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -313,6 +317,10 @@ comptime PREP_KBINS_HEADER = 11
 comptime PREP_KBINS_ONEHOT = 0
 comptime PREP_KBINS_ONEHOT_DENSE = 1
 comptime PREP_KBINS_ORDINAL = 2
+# Call flag (FIT with sample_weight; lane pyout-w4h-L6, the shared value 2^47 as a Prep-family word): `call.weights`
+# holds one weight per row of the fold (`call.row_index`), as the public door's sample_weight did, not the whole X's.
+# Default off: a native caller's weights are the whole X's and are gathered by the fold's rows.
+comptime PREP_WEIGHTS_OF_ROWS = 140737488355328
 comptime PREP_KIND_SPLINE = 9
 #: SplineTransformer's fixed words; `words[12] * words[13]` given knot words follow.
 comptime PREP_SPLINE_HEADER = 14
@@ -355,6 +363,9 @@ comptime PREP_ROUTE_RANGES = 4
 comptime PREP_ROUTE_DEV_PUT = 8
 #: The image exports the device row gather (`x_prep_dev_take_rows`).
 comptime PREP_ROUTE_TAKE_ROWS = 16
+#: The image ships MaxAbsScaler's direct fit (XP_MAXABS_FIT_DIRECT, PREP3_MAXABS; the door's
+#: SCALER_CAP_MAXABS_DIRECT): a fit over a whole host X runs it (lane pyout-w4-L6).
+comptime PREP_ROUTE_MAXABS_DIRECT = 32
 
 #: The door's limits: the fused fit_transform and the output region
 #: (bindings/robust_native_pack.mojo), the direct put (x_prep_native_owner_door).
@@ -363,6 +374,189 @@ comptime _PUT_WORDS = 1048576
 comptime _INT32_BOUND = 2147483647
 
 comptime _CHUNK = 256
+
+
+@fieldwise_init
+struct PrepDstArena(Copyable, Movable):
+    """The host arena a Prep transform's public door ran in (MEMBER_DST_ARENA):
+    `words` zeroed float32 words, the output's n x d words at `out`. `words`
+    0 and `out` 0: the output goes to the image's output region (the caller
+    hands the door's separate n x d output store as `dst`). `words` 0 and
+    `out` -1: the layout exceeds the Int32 bound and the member refuses it in
+    the door's words before it touches `dst` (the caller allocates nothing)."""
+    var words: Int
+    var out: Int
+
+
+def prep_dst_arena(kind: Int, n: Int, d: Int, has_scale: Bool, route_flags: Int) -> PrepDstArena:
+    """The door's arena layout of one transform of an n x d X, for the caller
+    that allocates it (as the door's `xprep_storage(host)`) and takes the output
+    from it (the door's `xprep_take(arena, out, n, d)`), and for the member
+    that checks and runs in it: Binarizer, Normalizer and MaxAbsScaler (the
+    three kinds that take MEMBER_DST_ARENA). Pure arithmetic, no refusal."""
+    var words = n * d
+    var route_out = (route_flags & PREP_ROUTE_OUT) != 0
+    if kind == PREP_KIND_BINARIZER:
+        # The door's binarizer branch: X, the threshold word, the output; always host words (it never took the output
+        # region, at any size).
+        var host = 2 * words + 1
+        if host > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        return PrepDstArena(host, words + 1)
+    if kind == PREP_KIND_NORMALIZER:
+        # The door's _normalizer_apply: X then the output; a large output goes to the output region.
+        if 2 * words > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        if words >= OUT_MIN_WORDS and route_out:
+            return PrepDstArena(0, 0)
+        return PrepDstArena(2 * words, words)
+    if kind == PREP_KIND_MAXABS:
+        # maxabs_apply_plan without its refusal: X, scale_ (when held), the output.
+        var dest = words + (d if has_scale else 0)
+        if dest + words > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        if maxabs_apply_large(n, d) and route_out:
+            return PrepDstArena(0, 0)
+        return PrepDstArena(dest + words, dest)
+    return PrepDstArena(0, 0)
+
+
+def prep_fit_dst_arena(kind: Int, n: Int, d: Int, work: Bool, route_flags: Int, direct: Bool) -> PrepDstArena:
+    """The door's arena of one fit_transform (FIT with TRANSFORM output) of an n x d X under MEMBER_DST_ARENA:
+    MaxAbsScaler's fused program runs in the fit's own arena (the door's `xprep_storage(plan.arena)`, the scaled X
+    taken at `plan.dest`); the direct fit, or an output too large to fuse, runs the transform after the fit in the
+    transform's arena (`prep_dst_arena`, scale_ held). `work`: the parameter word 2; `direct`: the member's direct
+    route condition (PREP_ROUTE_MAXABS_DIRECT and no row index). Pure arithmetic, no refusal."""
+    if kind == PREP_KIND_MAXABS and not direct and n * d < MAXABS_FUSED_LIMIT:
+        try:
+            var plan = maxabs_fit_plan(n, d, work, True, (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
+            return PrepDstArena(plan.arena, plan.dest)
+        except:
+            # Past the Int32 bound: the member's maxabs_fit_plan refuses in the door's words before it touches dst.
+            return PrepDstArena(0, -1)
+    return prep_dst_arena(kind, n, d, True, route_flags)
+
+
+def prep_poly_dst_arena(n: Int, d: Int, index_words: Int, start_words: Int, fortran: Bool,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one PolynomialFeatures transform (its `_transform`, before lane pyout-w4f-L6): X, the
+    term indices, the term starts, the products and, for order='F', the transposed block after them; an F-order
+    output large enough for the image's output region goes there (`words` 0, `out` 0: the caller hands the door's
+    n x n_output_features_ output store). `out` is the output's first word (the transposed block for 'F'). Past
+    the Int32 bound `out` is -1 (the member refuses in the door's words before it touches dst). Pure arithmetic."""
+    var nout = start_words - 1
+    var words = n * nout
+    var out = n * d + index_words + start_words
+    var transpose = fortran and words > 0
+    var dev_out = transpose and words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = out + words + (words if transpose and not dev_out else 0)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if dev_out:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out + words if transpose else out)
+
+
+def prep_quantile_dst_arena(n: Int, d: Int, nq: Int, route_flags: Int) -> PrepDstArena:
+    """The door's arena of one QuantileTransformer transform or inverse_transform (its `_quantile_apply`, before lane
+    pyout-w4g-L6): X, `_q` (nq x d), references_ (nq), then the n x d output; a large output goes to the image's
+    output region (`words` 0, `out` 0: the caller hands the door's n x d output store). Past the Int32 bound `out` is
+    -1 (the member refuses in the door's words before it touches dst). Pure arithmetic."""
+    var words = n * d
+    var out = words + nq * d + nq
+    var dev_out = words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = out + (0 if dev_out else words)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if dev_out:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out)
+
+
+def prep_power_dst_arena(n: Int, d: Int, standardize: Bool, anchored: Bool, route_flags: Int) -> PrepDstArena:
+    """The door's arena of one PowerTransformer transform or inverse_transform (its `_power_apply`, before lane
+    pyout-w4g-L6): X, lambdas_, `_mean` and `_scale` (standardize), the n x d output (unless it goes to the image's
+    output region: `words` 0, `out` 0, the caller hands the door's output store), then `_pt_anchor` and
+    `_pt_anchor_kind` (anchored). Past the Int32 bound `out` is -1 (the member refuses in the door's words before it
+    touches dst). Pure arithmetic."""
+    var words = n * d
+    var out = words + d + (2 * d if standardize else 0)
+    var dev_out = words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = out + (0 if dev_out else words) + (2 * d if anchored else 0)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if dev_out:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out)
+
+
+def prep_imputer_dst_arena(n: Int, d: Int, mark: Bool, fill_words: Int, kept: Int, indicators: Int,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one SimpleImputer transform (its `_imputer_transform`, before lane pyout-w4g-L6): the
+    words `imputer_transform_stage` lays out on an EncProgram, in its order: X, the marked X (a numeric
+    missing_values: its one word, then n x d), the fill vector, the kept columns' list (one word at least), the
+    filled kept block and, with indicator columns, their list, the mask block and the joined output (the image's
+    output region when large: `words` 0, `out` 0, the caller hands the door's output store). Past the Int32 bound
+    `out` is -1 (the member refuses in the door's words before it touches dst). Pure arithmetic."""
+    var host = n * d
+    if mark:
+        host += 1 + n * d
+    host += max(fill_words, 0) + max(kept, 1)
+    var out = host
+    host += n * kept
+    if indicators > 0:
+        host += indicators + n * indicators
+        var total = n * (kept + indicators)
+        if total >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0:
+            if host + total > _INT32_BOUND:
+                return PrepDstArena(0, -1)
+            return PrepDstArena(0, 0)
+        out = host
+        host += total
+    if host > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    return PrepDstArena(host, out)
+
+
+def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, onehot: Bool, total: Int,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one KBinsDiscretizer transform (its `_kbins_transform`, before lane pyout-w4h-L6): the
+    words `kbins_transform_stage` lays out on an EncProgram, in its order: X, the fitted edges, the fitted edge
+    counts (an empty one: no words), the n x d codes (ordinal: the output) and, one-hot, the block starts (one word
+    at least) and the n x `total` one-hot output (the image's output region when large: `words` 0, `out` 0, the
+    caller hands the door's output store). Past the Int32 bound `out` is -1 (the member refuses in the door's words
+    before it touches dst). Pure arithmetic."""
+    var host = n * d + max(edges_words, 0) + max(counts_words, 0)
+    var codes = host
+    host += n * d
+    if not onehot:
+        if host > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        return PrepDstArena(host, codes)
+    host += max(d, 1)
+    var words = n * total
+    if words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0:
+        if host + words > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        return PrepDstArena(0, 0)
+    var out = host
+    host += words
+    if host > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    return PrepDstArena(host, out)
+
+
+def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
+    """Checks `call.dst` (the caller's arena under MEMBER_DST_ARENA when the
+    layout has one, else the n x d output) and says which it is."""
+    _dense(call[].dst, "the output buffer", estimator)
+    if (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+        return True
+    if call[].dst.rows != n or call[].dst.cols != d:
+        raise Error("ValueError: the output buffer holds one value per element of X")
+    return False
 comptime _INDEX_SPAN = 16777216
 
 
@@ -732,6 +926,13 @@ def _execute(call: _Call, mut arena: HostZeroArena, host: Int, scratch: Int, out
 def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: Int, output: Int, out_words: Int,
     program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int]) raises:
     # `_execute` with the program's inout ranges (an `EncProgram`'s).
+    _execute_at(call, Int(arena.unsafe_ptr()), host, scratch, output, out_words, program, inputs, inout_ranges)
+    _ = arena
+
+
+def _execute_at(call: _Call, address: Int, host: Int, scratch: Int, output: Int, out_words: Int,
+    program: List[Int32], inputs: List[XprepRunInput], inout_ranges: List[Int]) raises:
+    # The run in the zeroed host arena at `address`: the member's own, or the caller's (MEMBER_DST_ARENA).
     var flags = call[].route.flags
     var has_out = (flags & PREP_ROUTE_OUT) != 0
     var has_scratch = (flags & PREP_ROUTE_SCRATCH) != 0
@@ -744,7 +945,7 @@ def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: I
     var key = call[].route.second
     var owned = List[Int](capacity=2 * len(inputs))
     try:
-        xprep_execute(key, Int(arena.unsafe_ptr()), host, scratch, output, out_words, program, inputs, inout_ranges,
+        xprep_execute(key, address, host, scratch, output, out_words, program, inputs, inout_ranges,
             XprepRoute(ranges, device_scratch, has_out), owned)
     except error:
         var cleanup = xprep_release(key, owned)
@@ -754,7 +955,6 @@ def _execute_ranges(call: _Call, mut arena: HostZeroArena, host: Int, scratch: I
     var cleanup = xprep_release(key, owned)
     if cleanup.byte_length() > 0:
         raise Error("RuntimeError: x_prep slot cleanup failed: " + cleanup)
-    _ = arena
 
 
 def _fit_robust(slot: _Slot, call: _Call) raises:
@@ -859,7 +1059,7 @@ def _transform_robust(slot: _Slot, call: _Call) raises:
 
 
 def _fit_maxabs(slot: _Slot, call: _Call) raises:
-    """The door's `maxabs_fit` (bindings/maxabs_native_door.mojo) over the
+    """The door's `maxabs_fit` (deleted bindings/maxabs_native_door.mojo, at f2ed0dbf1e) over the
     caller's X: the same arena layout, program and fused fit_transform."""
     var estimator = _name(slot)
     _whole(call, estimator)
@@ -871,24 +1071,34 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = call[].x.cols
     var project = call[].fit_output == MEMBER_OP_TRANSFORM
+    var flags = call[].route.flags
+    var direct = (flags & PREP_ROUTE_MAXABS_DIRECT) != 0 and call[].row_index.rows == 0
+    var work = slot[].words[2] != 0.0
+    # MEMBER_DST_ARENA (fit_transform): the fused program runs in the caller's arena (the door's fit arena) and the
+    # scaled X stays there for the caller's `xprep_take` at plan.dest; else the transform after the fit runs in the
+    # caller's transform arena (`_transform_maxabs`). Same layout function as the caller (prep_fit_dst_arena).
+    var given = False
     if project:
-        _dense(call[].dst, "the output buffer", estimator)
-        if call[].dst.rows != n or call[].dst.cols != d:
-            raise Error("ValueError: the output buffer holds one value per element of X")
+        given = _dst_arena_given(call, prep_fit_dst_arena(PREP_KIND_MAXABS, n, d, work, flags, direct), n, d, estimator)
     # The door's plan (x_prep/maxabs_native_run.mojo, lane typed-core-pilot): the same layout, program and fused
     # fit_transform the door builds. words[1] (blocked statistics) is reserved and unread: the blocked order is the
     # only order (lane dead-ops).
-    var flags = call[].route.flags
-    var plan = maxabs_fit_plan(n, d, slot[].words[2] != 0.0, project, (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
-    var arena = HostZeroArena(max(plan.arena, 1))
+    if direct:
+        _fit_maxabs_direct(slot, call, n, d, project)
+        return
+    var plan = maxabs_fit_plan(n, d, work, project, (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
+    # The caller's arena only holds the fused layout; the unfused fit (n*d at the fused limit) keeps its own.
+    var in_dst = given and plan.fused
+    var arena = HostZeroArena(unallocated=True) if in_dst else HostZeroArena(max(plan.arena, 1))
     var program = List[Int32]()
     maxabs_fit_program(program, plan)
     var inputs = List[XprepRunInput](capacity=1)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
-    _execute(call, arena, plan.host, plan.scratch, 0, 0, program, inputs)
+    var address = call[].dst.data if in_dst else Int(arena.unsafe_ptr())
+    _execute_at(call, address, plan.host, plan.scratch, 0, 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    var ap = _F32P(unsafe_from_address=address)
     var ma = plan.ma
     var sc = plan.sc
     maxabs_fit_refuse(ap + ma, d)
@@ -900,10 +1110,35 @@ def _fit_maxabs(slot: _Slot, call: _Call) raises:
     slot[].features = d
     slot[].scalars = [Float64(d), Float64(n)]
     slot[].fitted = True
-    if plan.fused:
+    if plan.fused and not in_dst:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=ap + plan.dest, count=n * d)
     _ = arena^
     if project and not plan.fused:
+        _transform_maxabs(slot, call)
+
+
+def _fit_maxabs_direct(slot: _Slot, call: _Call, n: Int, d: Int, project: Bool) raises:
+    """The door's direct fit (the deleted bindings/maxabs_native_door.mojo `maxabs_fit` direct route, recoverable at
+    f2ed0dbf1e; lane pyout-w4-L6):
+    the image's `maxabs_fit_direct` writes max_abs_ then scale_ (2 d words) from the whole host X (one upload, two
+    launches), the infinite-input refusal, then for fit_transform the transform program on the same X (the door's
+    `_maxabs_apply` after a direct fit: no fused projection on this route). The same calls and words as the door."""
+    # The shape and buffer checks are the transport operation's (the entry's own, in its words).
+    var output = List[Float32](length=2 * d, fill=Float32(0))
+    var addresses: List[Int] = [call[].x.data, Int(output.unsafe_ptr())]
+    _ = xp_transport_call(call[].route.second, XP_MAXABS_FIT_DIRECT, addresses, [n, d])
+    var op = _F32P(unsafe_from_address=Int(output.unsafe_ptr()))
+    maxabs_fit_refuse(op, d)
+    slot[].clear()
+    slot[].center = List[Float32](length=d, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=op, count=d)
+    slot[].scale = List[Float32](length=d, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=op + d, count=d)
+    slot[].features = d
+    slot[].scalars = [Float64(d), Float64(n)]
+    slot[].fitted = True
+    _ = output^
+    if project:
         _transform_maxabs(slot, call)
 
 
@@ -915,27 +1150,31 @@ def _transform_maxabs(slot: _Slot, call: _Call) raises:
                     + "arguments before using transform.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
     maxabs_check_features(call[].x.cols, d)
-    if call[].dst.rows != n or call[].dst.cols != d:
-        raise Error("ValueError: the output buffer holds one value per element of X")
-    # The door's plan (x_prep/maxabs_native_run.mojo): scale_ after X, the output region for a large output.
-    var plan = maxabs_apply_plan(n, d, True, (call[].route.flags & PREP_ROUTE_OUT) != 0)
-    var arena = HostZeroArena(max(plan.host, 1))
+    # The door's plan (x_prep/maxabs_native_run.mojo): scale_ after X (none for an empty scale_ block: the public
+    # transform of an estimator whose scale_ is None, as the door), the output region for a large output.
+    var has_scale = len(slot[].scale) > 0
+    var given = _dst_arena_given(call, prep_dst_arena(PREP_KIND_MAXABS, n, d, has_scale, call[].route.flags), n, d,
+                                 estimator)
+    var plan = maxabs_apply_plan(n, d, has_scale, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    # MEMBER_DST_ARENA: the run is in the caller's arena (the door's `xprep_storage(host)`), nothing is copied; else
+    # an arena of the member's own and one copy into the n x d `dst`.
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(plan.host, 1))
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, n * d, held))
-    inputs.append(XprepRunInput(n * d, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    if has_scale:
+        inputs.append(XprepRunInput(n * d, d, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     maxabs_apply_program(program, plan)
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
-    _execute(call, arena, plan.host, 0, call[].dst.data if plan.dev_out else 0, n * d if plan.dev_out else 0, program,
-             inputs)
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), plan.host, 0,
+                call[].dst.data if plan.dev_out else 0, n * d if plan.dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not plan.dev_out:
+    if not plan.dev_out and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.dest, count=n * d)
     _ = arena^
@@ -965,35 +1204,48 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
-    if call[].dst.rows != n or call[].dst.cols != d:
-        raise Error("ValueError: the output buffer holds one value per element of X")
+    var kind = slot[].kind()
+    var layout = prep_dst_arena(kind, n, d, False, call[].route.flags)
+    # MEMBER_DST_ARENA: the run is in the caller's arena (the door's `xprep_storage(host)`, taken as the door took
+    # it: a view or one copy), nothing is copied here; else an arena of the member's own and one copy into `dst`.
+    var given = _dst_arena_given(call, layout, n, d, estimator)
     var words = n * d
     var program = List[Int32]()
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(_x_input(call, words, held))
-    if slot[].kind() == PREP_KIND_BINARIZER:
-        # X, the threshold word, then the output as arena words (the door's
-        # binarizer branch; no output region).
-        var threshold: List[Float32] = [Float32(slot[].words[1])]
+    # The kind's word (Binarizer threshold, Normalizer norm code) is the caller's current one (`call.params` [1] when
+    # it passes the kind's two words: each public door read `threshold` / `norm` per transform, and set_params may
+    # change it after fit), else the state's.
+    var word = slot[].words[1]
+    if call[].param_count == PREP_STATELESS_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(kind):
+            word = given_words[1]
+    if kind == PREP_KIND_BINARIZER:
+        # X, the threshold word, then the output, all host words at every size (the door's binarizer branch,
+        # bindings/prep_stateless_native_door.mojo `_transform` before lane pyout-w4d-L6: it never took the output
+        # region).
+        var threshold: List[Float32] = [Float32(word)]
         var out = words + 1
         var host = out + words
         if host > _INT32_BOUND:
             raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
         inputs.append(XprepRunInput(words, 1, Int(threshold.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
         _stage(program, OP_BINARIZE, words, 0, words, words, out)
-        var arena = HostZeroArena(max(host, 1))
-        _execute(call, arena, host, 0, 0, 0, program, inputs)
+        var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
+        _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0, 0, 0, program, inputs,
+                    List[Int]())
         _ = held^  # the fold words X's record addresses live past the run
         _ = threshold^
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
+        if not given:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+                src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
         _ = arena^
         return
     # Normalizer (the door's _normalizer_apply): a large output comes back
@@ -1002,11 +1254,12 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     var host = words + (0 if dev_out else words)
     if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
-    _stage(program, OP_NORMALIZE, n, 0, n, d, Int(slot[].words[1]), host if dev_out else words)
-    var arena = HostZeroArena(max(host, 1))
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
+    _stage(program, OP_NORMALIZE, n, 0, n, d, Int(word), host if dev_out else words)
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not dev_out and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + words, count=words)
     _ = arena^
@@ -1091,11 +1344,30 @@ def _fit_poly(slot: _Slot, call: _Call) raises:
 
 def _transform_poly(slot: _Slot, call: _Call) raises:
     """The door's `_transform` polynomial branch (X, the term indices, the
-    term starts, the products) into the caller's row-major dst."""
+    term starts, the products; with MEMBER_DST_F_ORDER, its order='F'
+    transpose into a column-major block, through the image's output region
+    when large) into the caller's dst, or in the caller's arena under
+    MEMBER_DST_ARENA (lane pyout-w4f-L6: the door's layout, `prep_poly_dst_arena`)."""
+    var estimator = _name(slot)
     var nout = Int(slot[].scalars[1]) if slot[].fitted else 0
-    _apply_begin(slot, call, nout)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
+    var layout = prep_poly_dst_arena(n, d, len(slot[].center), len(slot[].scale), fortran, call[].route.flags)
+    _dense(call[].dst, "the output buffer", estimator)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != nout:
+        raise Error("ValueError: the output buffer holds " + String(nout) + " values per row of X")
     if len(slot[].scale) != nout + 1:
         raise Error("RuntimeError: PolynomialFeatures term table does not match n_output_features_")
     var words = n * nout
@@ -1104,8 +1376,10 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     var io = n * d
     var so = io + len(slot[].center)
     var out = so + len(slot[].scale)
-    var host = out + words
-    if host > _INT32_BOUND:
+    var fo = out + words
+    var dev_out = fortran and words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var host = out + words + (words if fortran and not dev_out else 0)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
         raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
     var inputs = List[XprepRunInput](capacity=3)
     var held = PrepXHeld()
@@ -1114,11 +1388,17 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     inputs.append(XprepRunInput(so, len(slot[].scale), Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     _stage(program, OP_POLY, words, 0, n, d, io, so, nout, out)
-    var arena = HostZeroArena(host)
-    _execute(call, arena, host, 0, 0, 0, program, inputs)
+    if fortran:
+        _stage(program, OP_TRANSPOSE, words, out, n, nout, host if dev_out else fo)
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(host)
+    # A large F-order output comes back through the image's output region straight into the caller's buffer (the
+    # door's output store).
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
+    if not given and not dev_out:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + (fo if fortran else out), count=words)
     _ = arena^
 
 
@@ -1177,14 +1457,30 @@ def _fit_quantile(slot: _Slot, call: _Call) raises:
 
 
 def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
-    """The door's `_quantile_apply`: one qt_apply / qt_inverse stage."""
-    _apply_begin(slot, call, slot[].features)
+    """The door's `_quantile_apply`: one qt_apply / qt_inverse stage, into the caller's n x d dst, or in the caller's
+    arena under MEMBER_DST_ARENA (lane pyout-w4g-L6: the door's layout, `prep_quantile_dst_arena`; no copy)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
     var nq = Int(slot[].scalars[1])
+    var given = _dst_arena_given(call, prep_quantile_dst_arena(n, d, nq, call[].route.flags), n, d, estimator)
     if len(slot[].center) != nq * d or len(slot[].scale) != nq:
         raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
-    var normal = slot[].words[1] != 0.0
+    # output_distribution is the caller's current word (`call.params` [1] when it passes the kind's words: the public
+    # door read it per transform, and set_params may change it after fit), else the state's (lane pyout-w4g-L6).
+    var normal_word = slot[].words[1]
+    if call[].param_count == PREP_QUANTILE_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_QUANTILE):
+            normal_word = given_words[1]
+    var normal = normal_word != 0.0
     var words = n * d
     var qo = words
     var ro = qo + nq * d
@@ -1200,12 +1496,13 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     inputs.append(XprepRunInput(ro, nq, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     _stage(program, OP_QT_INVERSE if inverse else OP_QT_APPLY, words, 0, n, d, qo, nq, ro, 1 if normal else 0, out)
-    var arena = HostZeroArena(max(host, 1))
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not given and not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
     _ = arena^
@@ -1259,12 +1556,32 @@ def _fit_power(slot: _Slot, call: _Call) raises:
 
 def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_power_apply`: one pt_apply / pt_inverse stage over the
-    fitted lambdas, standardization and anchors, in the door's layout."""
-    _apply_begin(slot, call, slot[].features)
+    fitted lambdas, standardization and anchors, in the door's layout, into the caller's n x d dst, or in the
+    caller's arena under MEMBER_DST_ARENA (lane pyout-w4g-L6: the door's layout, `prep_power_dst_arena`; no copy).
+    The method and standardize words are the caller's current ones (`call.params` [1], [2] when it passes the kind's
+    words: the public door read `_method` and `standardize` per transform), else the state's."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var method = Int(slot[].words[1])
     var standardize = len(slot[].center) > 0
+    if call[].param_count == PREP_POWER_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_POWER):
+            method = Int(given_words[1])
+            standardize = given_words[2] != 0.0
+    if standardize and (len(slot[].center) != d or len(slot[].scale) != d):
+        raise Error("RuntimeError: PowerTransformer was fitted without standardize: _mean and _scale are not set")
     var anchored = len(slot[].anchor) > 0
+    var given = _dst_arena_given(call, prep_power_dst_arena(n, d, standardize, anchored, call[].route.flags), n, d,
+                                 estimator)
     var words = n * d
     var inputs = List[XprepRunInput](capacity=6)
     var held = PrepXHeld()
@@ -1300,12 +1617,12 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     if dev_out:
         out = host
     var program = List[Int32]()
-    _stage(program, OP_PT_INVERSE if inverse else OP_PT_APPLY, words, 0, n, d, lo, Int(slot[].words[1]), mo, so, out,
-        ao, ko)
-    var arena = HostZeroArena(max(host, 1))
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
+    _stage(program, OP_PT_INVERSE if inverse else OP_PT_APPLY, words, 0, n, d, lo, method, mo, so, out, ao, ko)
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not given and not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
     _ = arena^
@@ -1317,7 +1634,8 @@ def _enc_run(call: _Call, mut prog: EncProgram, second: Int, output: Int, scoped
     return _enc_run(call, prog, seconds, output, scoped)
 
 
-def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int, scoped: Bool = True) raises -> HostZeroArena:
+def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int, scoped: Bool = True,
+    at: Int = 0) raises -> HostZeroArena:
     """The encode door's `EncProg.run_caps` over the member's own input
     records: owner 0 is the caller's X (`_x_record`: resident in the caller's
     scope, gathered by the fold's row index, or put on the device when the
@@ -1345,9 +1663,10 @@ def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int,
     var host = prog.host
     var scratch = prog.scratch_size
     var device_scratch = scratch > 0 and (call[].route.flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    var arena = HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
-    _execute_ranges(call, arena, host, scratch, output if prog.out_words > 0 else 0, prog.out_words,
-        prog.stage_words(), inputs, prog.inout_ranges)
+    # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
+    var arena = HostZeroArena(unallocated=True) if at != 0 else HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
+    _execute_at(call, at if at != 0 else Int(arena.unsafe_ptr()), host, scratch,
+        output if prog.out_words > 0 else 0, prog.out_words, prog.stage_words(), inputs, prog.inout_ranges)
     _ = held^  # the fold words X's record addresses live past the run
     return arena^
 
@@ -1417,12 +1736,16 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
         return out^
     if not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1:
         raise Error("member ABI: a " + estimator + " member reads sample_weight as a dense host float32 vector")
-    if call[].weights.rows != call[].x.rows:
+    # PREP_WEIGHTS_OF_ROWS: the weights are the fold's own rows (one per row of call.row_index; the public door's
+    # sample_weight, aligned with the X it was given), never gathered.
+    var own_rows = (call[].flags & PREP_WEIGHTS_OF_ROWS) != 0 and call[].row_index.rows > 0
+    var expect = call[].row_index.rows if own_rows else call[].x.rows
+    if call[].weights.rows != expect:
         raise Error("mojolearn: sample_weight has " + String(call[].weights.rows) + " entries; X has "
-                    + String(call[].x.rows) + " rows")
+                    + String(expect) + " rows")
     out.given = True
     out.address = call[].weights.data
-    if call[].row_index.rows > 0:
+    if call[].row_index.rows > 0 and not own_rows:
         out.fold = _fold_weights(call)
         out.address = Int(out.fold.unsafe_ptr())
     var check = EncProgram(work)
@@ -1552,22 +1875,49 @@ def _fit_kbins(slot: _Slot, call: _Call) raises:
 def _transform_kbins(slot: _Slot, call: _Call) raises:
     """The encode door's `_kbins_transform`: `kbins_transform_stage` (the
     codes, then the one-hot blocks), its output region straight into the
-    caller's dst when the image has one and the output is large."""
-    var cols = _kbins_cols(slot) if slot[].fitted else 0
-    _apply_begin(slot, call, cols)
-    var n = _rows(call)
+    caller's dst when the image has one and the output is large; under
+    MEMBER_DST_ARENA in the caller's arena (lane pyout-w4h-L6: the door's
+    layout, `prep_kbins_dst_arena`; no copy). The encode word is the caller's
+    current one (`call.params` [1] when it passes the kind's words: the public
+    door read `encode` per transform), else the state's."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    var onehot = slot[].words[1] != Float64(PREP_KBINS_ORDINAL)
+    if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_KBINS):
+            onehot = given_words[1] != Float64(PREP_KBINS_ORDINAL)
     var d = slot[].features
+    var widths = _kbins_widths(slot) if onehot else List[Int]()
+    var cols = d
+    if onehot:
+        cols = 0
+        for j in range(len(widths)):  # driver-loop: over the fitted per-column bin counts
+            cols += widths[j]
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var n = _rows(call)
+    var layout = prep_kbins_dst_arena(n, d, len(slot[].center), len(slot[].scale), onehot, cols, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != cols:
+        raise Error("ValueError: the output buffer holds " + String(cols) + " values per row of X")
     if n * cols == 0:
         return
-    var onehot = slot[].words[1] != Float64(PREP_KBINS_ORDINAL)
-    var widths = _kbins_widths(slot) if onehot else List[Int]()
     var prog = EncProgram(slot[].words[7] != 0.0)
     var request = KBinsApply(n, d, 0, 1, len(slot[].center), 2, len(slot[].scale), Int(slot[].scalars[1]), onehot,
                              widths^)
     var result = kbins_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
-    var arena = _enc_run(call, prog, seconds, call[].dst.data)
-    if prog.out_words == 0:
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + result, count=n * cols)
     _ = arena^
@@ -1813,20 +2163,50 @@ def _fit_imputer(slot: _Slot, call: _Call) raises:
 def _transform_imputer(slot: _Slot, call: _Call) raises:
     """The door's `_imputer_transform`: `imputer_transform_stage` (the filled
     kept columns, then the indicator columns), its output region straight
-    into the caller's dst when the image has one and the output is large."""
-    var cols = len(slot[].extra) + len(slot[].anchor)
-    _apply_begin(slot, call, cols)
+    into the caller's dst when the image has one and the output is large; under
+    MEMBER_DST_ARENA in the caller's arena (lane pyout-w4g-L6: the door's layout,
+    `prep_imputer_dst_arena`; no copy). The missing_values words are the
+    caller's current ones (`call.params` [2], [3] when it passes the kind's
+    words: the public door read `missing_values` per transform), else the
+    state's."""
+    var estimator = _name(slot)
+    var kept = len(slot[].extra)
+    var indicators = len(slot[].anchor)
+    var cols = kept + indicators
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var mark = slot[].words[2] != 0.0
+    var missing = slot[].words[3]
+    if call[].param_count == PREP_IMPUTER_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_IMPUTER):
+            mark = given_words[2] != 0.0
+            missing = given_words[3]
+    var layout = prep_imputer_dst_arena(n, d, mark, len(slot[].scale), kept, indicators, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != cols:
+        raise Error("ValueError: the output buffer holds " + String(cols) + " values per row of X")
     if n * cols == 0:
         return
     var prog = EncProgram(slot[].words[9] != 0.0)
-    var request = ImputerApply(n, d, 0, slot[].words[2] != 0.0, slot[].words[3], 1, len(slot[].scale),
+    var request = ImputerApply(n, d, 0, mark, missing, 1, len(slot[].scale),
         _index_words(slot[].extra), _index_words(slot[].anchor))
     var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
     var out = imputer_transform_stage(prog, request, region)
-    var arena = _enc_run(call, prog, Int(slot[].scale.unsafe_ptr()), call[].dst.data)
-    if prog.out_words == 0:
+    var seconds: List[Int] = [Int(slot[].scale.unsafe_ptr())]
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * cols)
     _ = arena^
@@ -2434,8 +2814,10 @@ def _import(slot: _Slot, call: _Call) raises:
         complete = (complete and nq >= 1 and len(slot[].center) == nq * d and len(slot[].scale) == nq
                     and len(slot[].extra) == nq * d)
     elif kind == PREP_KIND_IMPUTER:
-        complete = (complete and len(slot[].center) == d and len(slot[].scale) == d and len(slot[].extra) <= d
-                    and len(slot[].anchor) <= d)
+        # statistics_ (center) is never read by the transform: a serving import of an unusable one is an empty
+        # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_).
+        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d
+                    and len(slot[].extra) <= d and len(slot[].anchor) <= d)
     elif kind == PREP_KIND_SPLINE:
         var nk = Int(slot[].scalars[1])
         var k = Int(slot[].scalars[2])
@@ -2600,7 +2982,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         # KBinsDiscretizer invert; KBinsDiscretizer and SplineTransformer
         # read weights; no kind reads a column index.
         var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
-        if held[].kind() == PREP_KIND_ROBUST:
+        if held[].kind() == PREP_KIND_ROBUST or held[].kind() == PREP_KIND_MAXABS:
             # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_DOOR; lane pyout-L6,
             # the public RobustScaler runs this member): (1) no operation of the kind touches CPython (fx-gil trace:
             # CLEAN); (2) its RUN calls are the transport `xprep_execute` / `xprep_release`, which the door ran inside
@@ -2608,6 +2990,45 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # cache (bindings/arena_cache_run.mojo, written to run with the lock released, its own lock word), and
             # pure layout / program builders (x_prep/robust_native_run.mojo) over local words; (3) the slot store has
             # its own lock (`_mint` / `_lookup`). The other kinds stay GIL-held until each is traced.
+            # MaxAbsScaler (lane pyout-w4-L6, its public door runs this member): the same three facts (its programs
+            # are x_prep/maxabs_native_run.mojo builders over local words, the same transport and cache), and its
+            # direct fit is the transport operation the door's entry ran with the GIL released.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_BINARIZER or held[].kind() == PREP_KIND_NORMALIZER:
+            # Binarizer (lane pyout-w4d-L6) and Normalizer (lane pyout-w4e-L6; its door's `_normalizer_apply` ran
+            # `xprep_run`, the same transport inside the same GIL release), their public doors run this member:
+            # the same three facts. Its fit
+            # records X's width (no CPython), its transform's program is `_stage` over local words and its RUN the
+            # transport `_execute`, which the door's `xprep_run_caps` ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_POLYNOMIAL:
+            # PolynomialFeatures (lane pyout-w4f-L6; its public door runs this member): the same three facts. Its
+            # fit builds the term table from local words (`_poly_terms`, no CPython); its transform's program is
+            # `_stage` over local words and its RUN the transport `_execute_at`, which the door's `xprep_run_caps`
+            # ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_POWER:
+            # PowerTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its fit's
+            # program is `_power_program` over local words (the binding words from the parameter words) and its
+            # Box-Cox refusal reads the arena; its RUN `_run_layout` / `_execute_at`, the transport the door's
+            # `_run_layout` and `xprep_run_caps` ran inside their GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_IMPUTER:
+            # SimpleImputer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its programs
+            # are the typed `imputer_fit_stage` / `imputer_transform_stage` over local words (EncProgram) and its RUN
+            # `_enc_run`, the transport the door's `EncProg.run_caps` (`xprep_run_records`) ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_KBINS:
+            # KBinsDiscretizer (lane pyout-w4h-L6; its public door runs this member): its fit and transform are the
+            # typed `kbins_fit_stage` / `kbins_transform_stage` (and the weights' `enc_weights_stage`) over local
+            # words (EncProgram) and its RUN `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its
+            # GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_QUANTILE:
+            # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its
+            # fit's programs are `_stage` / `_quantile_program` over local words (the seed words from the parameter
+            # words, no CPython) and its RUN `_run_layout` / `_execute_at`, the transport the door's `_run_layout`
+            # and `xprep_run_caps` ran inside their GIL release.
             mask |= MEMBER_GIL_DOOR
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM

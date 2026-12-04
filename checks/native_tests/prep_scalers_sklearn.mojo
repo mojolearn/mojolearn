@@ -137,7 +137,7 @@ def normalizer_case(unit: Int) raises:
     for i in range(words):  # small-loop(fixture: the input rows into the arena)
         arena[i] = x[i]
     var program = List[Int32]()
-    # the norm code of bindings/prep_stateless_native_door.mojo `_norm_code`: l1 0, l2 1, max 2
+    # the norm code of bindings/prep_stateless_native_door.mojo `_norm_code` (deleted by lane pyout-w4e-L6; bindings/prep_normalizer_lifecycle_unpack.mojo `_normalizer_norm`): l1 0, l2 1, max 2
     prep_program_stage(program, OP_NORMALIZE, n, 0, n, d, unit, words)
     run(arena, program)
     var want = fixture_f64(PREP_SANITY_DIR + "normalizer-" + names[unit] + ".f64", words)

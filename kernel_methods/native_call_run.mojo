@@ -28,8 +28,7 @@ comptime KM_OP_NYS_TRANSFORM = 10
 comptime KM_OP_RBF_FIT = 11
 comptime KM_OP_RBF_TRANSFORM = 12
 comptime KM_OP_SCALE_GAMMA_LIMBS = 16
-# A request only a list entry takes (no provider operation).
-comptime KM_OP_LISTED_ONLY = -1
+comptime KM_OP_RBF_FIT_TRANSFORM_RESIDENT = 17
 
 
 @fieldwise_init
@@ -251,8 +250,9 @@ def km_rbf_joint_call(weights: Int, offset: Int, scalars: Int, x: Int, dst: Int,
                       gamma: Float64, seed: Int, m: Int) raises -> KmCall:
     """ORDER MATCHES kernel_methods/rbf_resident.mojo::rbf_sampler_fit_transform_binding
     (lane apple-fast-w2-kfeat MOJOLEARN_KM_FAST_RBF_RESIDENT): weights_out,
-    offset_out, scalars_out, x, out; d, q, gamma, seed, m. A list entry only."""
-    var call = KmCall(KM_OP_LISTED_ONLY, 5, 4)
+    offset_out, scalars_out, x, out; d, q, gamma, seed, m. Provider operation
+    17 (a KM_FAST_RBF_RESIDENT build; was the `fast` door's list entry)."""
+    var call = km_call(KM_OP_RBF_FIT_TRANSFORM_RESIDENT)
     call.address(weights)
     call.address(offset)
     call.address(scalars)

@@ -2,7 +2,7 @@
 # The native owner door of the decomposition expansion's estimators
 # (FastICA, ...): every public operation of those classes is one call into
 # decomp_c, which admits the model by its connected class and dispatches the
-# operation to the class's native file (bindings/ica_native.mojo, ...).
+# operation to the class's native file (FastICA, the random projections: the XDecomp member's public door).
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_c_entry import c_entry_args
@@ -12,20 +12,22 @@ from std.python._cpython import PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 from bindings.py_balanced import py_call, py_get, py_type, py_fields
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.ica_native_unpack import ica_fit, ica_project
-from bindings.fa_native_unpack import fa_fit, fa_query
 from bindings.kpca_native_door import kpca_fit, kpca_fit_transform, kpca_transform, kpca_route_vendor, kpca_route_numeric_mode
 from bindings.classical_error_boundary_pack import classical_python_error
 from providers.python.family_public_lifecycle_pyapi_door import family_lifecycle_begin, family_lifecycle_finish
 from providers.python.family_public_lifecycle_run import kpca_lifecycle_spec
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_end, neighbors_public_refusal
-from bindings.rp_native_door import rp_components, rp_fit, rp_getstate, rp_project, rp_query, rp_set_components
+from providers.python.member_xdecomp_boundary_door import (
+    rp_public_fit, rp_public_query, rp_public_components, rp_public_set_components, rp_public_getstate,
+    ica_public_fit, ica_public_query, fa_public_fit, fa_public_query,
+    nmf_public_fit, nmf_public_fit_transform, nmf_public_transform, nmf_public_inverse,
+)
+from core.xdecomp_member import XDECOMP_KIND_GRP, XDECOMP_KIND_SRP
 from bindings.lda_native_door import lda_fit, lda_partial_fit, lda_project, lda_query
 from bindings.decomp_public_lifecycle_unpack import decomp_public_begin
 from bindings.decomp_public_lifecycle_pack import decomp_public_finish
 from x_decomp.decomp_public_lifecycle_run import decomp_public_method
 from bindings.public_lifecycle_owner_door import lifecycle_end
-from bindings.nmf_native_door import nmf_fit, nmf_fit_transform, nmf_inverse_transform, nmf_transform
 from bindings.nmf_descriptor_boundary_door import nmf_route_vendor, nmf_route_numeric_mode
 from bindings.decomp_device_route_door import decomp_device_admit, decomp_route_clear
 from bindings.decomp_kit_native_door import decomp_kit_device_operation, decomp_kit_numeric_mode_used
@@ -112,12 +114,14 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         # names (`cpu` for a `device="cpu"` estimator).
         return decomp_kit_device_operation(model, False, args, context)
     if family == "FastICA":
+        # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4b,
+        # providers/python/member_xdecomp_boundary_door.mojo `ica_public_*`).
         if operation == "fit":
-            result = ica_fit(model, args[0], False, context)
+            result = ica_public_fit(model, args[0], False, context)
         elif operation == "fit_transform":
-            result = ica_fit(model, args[0], True, context)
+            result = ica_public_fit(model, args[0], True, context)
         elif operation == "transform" or operation == "inverse_transform":
-            result = ica_project(model, args[0], operation == "inverse_transform", context)
+            result = ica_public_query(model, args[0], operation == "inverse_transform", context)
         elif operation == "numeric_mode_used":
             # lane mode-readback-2: the tier of the x_decomp image the route
             # names (the image vendor_used reads); after every older operation
@@ -125,14 +129,16 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         else:
             raise Error("unknown private FastICA operation")
     elif family == "NMF":
+        # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4c,
+        # providers/python/member_xdecomp_boundary_door.mojo `nmf_public_*`).
         if operation == "fit":
-            result = nmf_fit(model, args[0], args[1], context)
+            result = nmf_public_fit(model, args[0], args[1], context)
         elif operation == "fit_transform":
-            result = nmf_fit_transform(model, args[0], args[1], args[2], context)
+            result = nmf_public_fit_transform(model, args[0], args[1], args[2], True, context)
         elif operation == "transform":
-            result = nmf_transform(model, args[0], context)
+            result = nmf_public_transform(model, args[0], context)
         elif operation == "inverse_transform":
-            result = nmf_inverse_transform(model, args[0], context)
+            result = nmf_public_inverse(model, args[0], context)
         elif operation == "vendor_used":
             result = PythonObject(nmf_route_vendor(model, py_fields(model), context))
         elif operation == "numeric_mode_used":
@@ -142,23 +148,24 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         else:
             raise Error("unknown private NMF operation")
     elif family == "FactorAnalysis":
+        # UNPACK -> member_call -> PACK over the XDecomp member with the view hold (wave 4b,
+        # providers/python/member_xdecomp_boundary_door.mojo `fa_public_*`).
         if operation == "fit":
-            result = fa_fit(model, args[0], context)
+            result = fa_public_fit(model, args[0], False, context)
         elif operation == "fit_transform":
             # `_Base.fit_transform`: fit, then transform(X), the same two
-            # steps in this one call
-            _ = fa_fit(model, args[0], context)
-            result = fa_query(model, args[0], 0, context)
+            # steps in this one call (X admitted once)
+            result = fa_public_fit(model, args[0], True, context)
         elif operation == "transform":
-            result = fa_query(model, args[0], 0, context)
+            result = fa_public_query(model, args[0], 0, context)
         elif operation == "get_covariance":
-            result = fa_query(model, PythonObject(None), 1, context)
+            result = fa_public_query(model, PythonObject(None), 1, context)
         elif operation == "get_precision":
-            result = fa_query(model, PythonObject(None), 2, context)
+            result = fa_public_query(model, PythonObject(None), 2, context)
         elif operation == "score_samples":
-            result = fa_query(model, args[0], 3, context)
+            result = fa_public_query(model, args[0], 3, context)
         elif operation == "score":
-            result = fa_query(model, args[0], 4, context)
+            result = fa_public_query(model, args[0], 4, context)
         elif operation == "numeric_mode_used":
             # lane mode-readback-2: the tier of the x_decomp image the route
             # names (the image vendor_used reads); after every older operation
@@ -188,22 +195,20 @@ def _decomp_dispatch(model: PythonObject, family: String, operation: String, arg
         else:
             raise Error("unknown private LatentDirichletAllocation operation")
     elif family == "GaussianRandomProjection" or family == "SparseRandomProjection":
-        var sparse = family == "SparseRandomProjection"
-        if operation == "fit":
-            _ = rp_fit(model, args[0], sparse, context)
-            result = model
-        elif operation == "fit_transform":
-            # the transform projects the X the fit converted: one conversion
-            var x = rp_fit(model, args[0], sparse, context)
-            result = rp_project(model, py_fields(model), args[0], x, False, context)
+        # Adapter only (lane typed-core-L5, wave 4): UNPACK -> the XDecomp member -> PACK, with the view hold
+        # (providers/python/member_xdecomp_boundary_door.mojo `rp_public_*`).
+        var kind = XDECOMP_KIND_SRP if family == "SparseRandomProjection" else XDECOMP_KIND_GRP
+        if operation == "fit" or operation == "fit_transform":
+            # fit_transform projects the X the fit admitted: one conversion
+            result = rp_public_fit(model, args[0], kind, operation == "fit_transform", context)
         elif operation == "transform" or operation == "inverse_transform":
-            result = rp_query(model, args[0], operation == "inverse_transform", context)
+            result = rp_public_query(model, args[0], kind, operation == "inverse_transform", context)
         elif operation == "components":
-            result = rp_components(model)
+            result = rp_public_components(model)
         elif operation == "set_components":
-            rp_set_components(model, args[0])
+            rp_public_set_components(model, args[0])
         elif operation == "getstate":
-            result = rp_getstate(model)
+            result = rp_public_getstate(model)
         elif operation == "numeric_mode_used":
             # lane mode-readback-2: the tier of the x_decomp image the route
             # names (the image vendor_used reads); after every older operation

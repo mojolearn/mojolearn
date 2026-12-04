@@ -31,7 +31,6 @@ connection scan (twice per fit, up to three times per predict), the compiled
 tier compare, the fold entry's host-class and mode tests.
 """
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_type, py_get, py_item
 from bindings.logistic_keys_unpack import logistic_keys
 from bindings.logistic_descriptor_boundary_door import logistic_connection
@@ -40,10 +39,8 @@ from glm.logistic_descriptor_boundary_run import (
 )
 from core.linear_metadata import linear_mode_name, linear_vendor_code
 from core.device_route import DEVICE_CPU, DEVICE_INSTALL, device_installed, device_cpu_fast
-from core.logistic_native_api import QnFitRequest, QnQueryRequest
 from core.logistic_route import (
-    LogisticRoute, logistic_route_admit, logistic_route_pack, logistic_route_view, logistic_fit_run,
-    logistic_query_run,
+    LogisticRoute, logistic_route_admit, logistic_route_pack, logistic_route_view,
 )
 from providers.python.device_route_boundary_door import (
     DeviceRouteOwner, device_unpack, device_request, device_route_owner, device_route_keep,
@@ -224,21 +221,9 @@ def logistic_route_of(owner: PythonObject) raises -> LogisticRouteCall:
     return LogisticRouteCall(logistic_route_view(owner.downcast_value_ptr[DeviceRouteOwner]()[].route), owner)
 
 
-def logistic_route_fit(routed: LogisticRouteCall, request: QnFitRequest) raises -> Int:
-    """RUN of fit with the GIL released; the owner pins the image."""
-    var iterations = 0
-    try:
-        with GILReleased(Python()):
-            iterations = logistic_fit_run(routed.route, request)
-    finally:
-        _ = routed.owner
-    return iterations
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `logistic_route_fit` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.
 
 
-def logistic_route_query(routed: LogisticRouteCall, operation: Int, request: QnQueryRequest) raises:
-    """RUN of one inference entry with the GIL released; the owner pins the image."""
-    try:
-        with GILReleased(Python()):
-            logistic_query_run(routed.route, operation, request)
-    finally:
-        _ = routed.owner
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `logistic_route_query` deleted (no public method reaches it
+# after the family's conversion to its member); code recoverable at the parent of this commit.

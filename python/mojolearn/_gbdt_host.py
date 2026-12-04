@@ -228,21 +228,6 @@ class HostGBDT:
         return _native_host_archive(self, _OP.host_tree_proba, (X,), _ARCHIVE_CONTEXT)
 
 
-# CPU-only entries the gbdt `_HostBinding` serves beside the host binding's
-# own (`_backend._HOST_PY_ENTRIES`): a CPU-trained model with CTR records,
-# whose records the host binding's parser refuses by name. GPU-path modules
-# reach these only through a CPU-vendor binding, never by import.
-def gbdt_ctr_model_dim(text):
-    """The approx dim of a CTR model text, read by `parse_model_text`."""
-    return _native_host_archive(None, _OP.host_tree_ctr_dim, (text,), _ARCHIVE_CONTEXT)
-
-
-def gbdt_ctr_predict(X, *, loss, text, n_features_in, approx_dim, n_classes, estimator, category_map=None):
-    """`HostGBDT(...).predict(X)` for a CTR model text (and its category map)."""
-    return _native_host_archive(None, _OP.host_tree_ctr_predict,
-        (X, loss, text, n_features_in, approx_dim, n_classes, estimator, category_map), _ARCHIVE_CONTEXT)
-
-
 # Defer this import until HostGBDT exists: the shared archive registry also
 # connects this class when HostForest is the first public name imported.
 from ._forest_host import _load, _native_host_archive, _ARCHIVE_CONTEXT

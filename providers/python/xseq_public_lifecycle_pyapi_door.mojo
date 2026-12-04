@@ -313,7 +313,7 @@ struct XseqPublicLifecycle(Movable):
         if self.fitting and self.source is None and len(args) > 9 and args[9] is not None:
             # fit(source=) / partial_fit(source=) (lane stream-fits): the BatchSource holds X and y; the arguments
             # go through as they are, and the fit door admits the exact handle and refuses X and y beside it
-            # (bindings/xseq_neural_native_door.mojo _rnn_fit_source). w3-integrate-10: X None was refused here
+            # (providers/python/member_rnn_boundary_door.mojo _rnn_public_fit_source). w3-integrate-10: X None was refused here
             # as an array before the door was reached.
             return
         if not self.fitting:

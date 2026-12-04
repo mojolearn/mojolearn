@@ -117,41 +117,10 @@ def _publish(slot: Int, model: PythonObject, binding: PythonObject, var dims: Li
 
 # Both families retain native Arcs and required boundary pins. They share
 # one unchanged bounded LRU and byte accounting mechanism.
-def cres_variant_lookup(model: PythonObject, binding: PythonObject, centers: PythonObject,
-                        provider: PythonObject, dims: List[Int]) raises -> Optional[VariantsResidentLease]:
-    var slot = model_identity_key(model) + CRES_X_CLUSTER
-    cres_run_drain()
-    _settle()
-    if not cres_run_has(slot):
-        return None
-    var generation = model_generation(model)
-    var matched = cres_run_matches(slot, generation, Int(binding._obj_ptr), dims)
-    var result = Optional[VariantsResidentLease]()
-    var p = _pins()
-    if matched and slot in p[].pins:
-        # GIL-held metadata only. Copy the Arc and both Python pins before
-        # any released-GIL work; never keep a borrowed Dict value across it.
-        ref held = p[].pins[slot]
-        if held.native_variant:
-            ref lease = held.native_variant.value()
-            if lease.centers is centers and lease.provider is provider:
-                result = held.native_variant.value().copy()
-    if result:
-        cres_run_touch(slot)
-    else:
-        _forget_now(slot)
-    return result^
-
-
-def cres_variant_store(model: PythonObject, binding: PythonObject, var dims: List[Int],
-                       var lease: VariantsResidentLease, nbytes: Int) raises:
-    var slot = model_identity_key(model) + CRES_X_CLUSTER
-    cres_run_drain()
-    cres_run_reserve(slot, nbytes)
-    _settle()
-    var pin = CresPin(binding)
-    pin.native_variant = lease^
-    _publish(slot, model, binding, dims^, pin^, nbytes)
+# TOMBSTONE: cres_variant_lookup, cres_variant_store (the KMeans-variants doors' resident-centers table entries)
+# deleted by lane typed-core-L4 wave 4f: the x_cluster member state keeps its own resident centers; recoverable at
+# its parent commit. OWED: CresPin's `native_variant` arm and bindings/kmeans_variants_resident_boundary_unpack.mojo
+# go when SpectralClustering converts (the table then has no user).
 
 
 # Spectral shares only the bounded LRU/accounting mechanism. Its native Arc

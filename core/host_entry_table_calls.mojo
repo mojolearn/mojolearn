@@ -16,7 +16,7 @@ from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from core.host_entry_table import (
     HostEntryKey, host_table_entry, HOST_TABLE_FOREST_HOST, FOREST_HOST_ABI, FH_OP_COUNT,
     FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT, FH_GROVES_PREPARE, FH_GROVES_PREDICT,
-    FH_GBDT_EXPAND_CTR, FH_GBDT_PREDICT, FH_GBDT_SIGMOID_PAIR,
+    FH_GBDT_EXPAND_CTR, FH_GBDT_PREDICT, FH_GBDT_SIGMOID_PAIR, FH_GROVES_RELEASE,
 )
 
 
@@ -57,6 +57,15 @@ def fh_groves_predict(entry: EntryRef, handle: Int, x: Int, dst: Int, n_rows: In
     var ints: Array[Int, 5] = [handle, n_rows, n_cols, num_outputs, family]
     var floats = Array[Float64, 5](fill=0.0)
     return entry_ref_call(entry, FH_GROVES_PREDICT, addrs, ints, floats)
+
+
+def fh_groves_release(entry: EntryRef, handle: Int, family: Int) raises:
+    """Drop the host grove snapshot `handle` of `family` (0 rf, 1 et): the binding's
+    `forest_host_groves_release` run, through the table (wave 4h)."""
+    var addrs = List[Int]()
+    var ints: List[Int] = [handle, family]
+    var floats = List[Float64](length=len(ints), fill=0.0)
+    _ = fh_call(entry, FH_GROVES_RELEASE, addrs, ints, floats)
 
 
 def fh_gbdt_expand_ctr(entry: EntryRef, addrs: List[Int], params: List[Int]) raises -> Int:

@@ -2041,9 +2041,9 @@ class _NoGpuBinding(type(sys)):
 # binding name -> (CPU-side module, entry names). They exist only on the CPU
 # vendor, so GPU-path Python reaches CPU-side code through the binding it
 # already holds and never imports it (ensemble.py's CTR model reader).
-_HOST_PY_ENTRIES = {
-    "_mojolearn_gbdt": ("_gbdt_host", frozenset({"gbdt_ctr_model_dim", "gbdt_ctr_predict"})),
-}
+# wave 4g: the gbdt binding's two CTR entries (`gbdt_ctr_model_dim`, `gbdt_ctr_predict`) were deleted (no public
+# method reached them since GradientBoosting's CPU CTR predict moved onto the Gbdt member); none remain.
+_HOST_PY_ENTRIES = {}
 
 
 class NoCpuEntry(AttributeError):

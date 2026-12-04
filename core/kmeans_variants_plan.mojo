@@ -4,14 +4,8 @@ from core.host_parallel_copy import host_parallel_copy_bytes
 from core.kmeans_variants_api import VariantsSpan
 
 
-@fieldwise_init
-struct MiniBatchStreamState(Copyable, Movable):
-    var init_mode: Int
-    var init_size: Int
-    var batch_size: Int
-    var since_reassignment: Int
-    var state_hi: Int
-    var state_lo: Int
+# TOMBSTONE: MiniBatchStreamState (the partial_fit door's carried stream words) deleted by lane typed-core-L4 wave 4f:
+# the x_cluster member reads them as its nine step words; recoverable at its parent commit.
 
 
 struct VariantsAuxiliary(Movable):

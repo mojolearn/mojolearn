@@ -49,7 +49,7 @@ door writes them.
     eval set, else None: lane mf-left4), `n_features_in_`,
     `category_map_` (the member's map block, None without cat_features),
     `approx_dim_`, `n_classes_`, `learning_rate_`,
-    `boosting_type_`), the old resident copy dropped as the fit drops it.
+    `boosting_type_`).
   * `gbdt_member_state` (UNPACK): a member state from a fitted estimator's
     model text, loss curve, scalars, (a CTR model) its category map and (a
     fit with an eval set) its held-out curve.
@@ -71,6 +71,7 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
+from bindings.member_held_view_door import member_held_drop
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_type
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import classical_view, admitted_vector
@@ -109,7 +110,7 @@ from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FEATURE_IMPORTANCES,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FEATURE_IMPORTANCES, member_resolve_family,
 )
 from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, gbdt_importances_store
 
@@ -230,6 +231,23 @@ def _host_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwn
     owner.plan.params = words^
     owner.pins = Python.tuple(table, run)
     return True
+
+
+def gbdt_host_public_plan(model: PythonObject, context: PythonObject, fourth: EntryRef) raises -> MemberOwner:
+    """HostGBDT's own public predicts (wave 4g, providers/python/member_gbdt_host_public_door.mojo), once per
+    hold miss: `_host_admit`'s route and words, family and kind 5, the member resolved, and THE CPU CTR APPLY's
+    forest host entry `fourth` (`route.fourth`) for every saved model, as its door ran `_host_gbdt_run` for
+    each (CTR records or not). `owner.pins` keeps the gbdt table and its run context loaded."""
+    var owner = MemberOwner()
+    if not _host_admit(model, context, owner):
+        raise Error("NotFittedError: this member is not fitted yet")
+    owner.plan.family = MEMBER_FAMILY_GBDT
+    owner.plan.kind = 5
+    owner.plan.route.fourth = fourth
+    owner.plan.route.has_fourth = True
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_GBDT, owner.plan.route)
+    owner.published = True
+    return owner^
 
 
 def _learner_admit(model: PythonObject, kind: Float64, run: PythonObject, mut owner: MemberOwner,
@@ -770,8 +788,8 @@ def _learner_pack(model: PythonObject, context: PythonObject, plan: MemberPlan, 
     var run = trees_route_context(model, context)
     var nk = trees_keys()
     var own = py_fields(model)
-    # A refit drops the previous model's device copy (its holder releases it).
-    _ = py_call(own.pop, "_resident", PythonObject(None))
+    # A refit drops the previous model's device copy: the public predict's held state (wave 4f) with it.
+    member_held_drop(model)
     var call = MemberCall(plan.route, state)
     call.block = MEMBER_BLOCK_SCALARS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -833,9 +851,13 @@ def _learner_pack(model: PythonObject, context: PythonObject, plan: MemberPlan, 
 
 
 def gbdt_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, predict_only: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`
-    (an adapter's: of its `_learner_`). The caller frees it (`member_free`)."""
+    (an adapter's: of its `_learner_`). The caller frees it (`member_free`).
+    `predict_only` (GradientBoosting's own public predict, wave 4f): only what
+    its predict door read (the model text, `n_features_in_`, `approx_dim_`,
+    `n_classes_`, the category map; `bias_` when held), as a HostGBDT's import:
+    a loaded or hand-built model without curves or a learning rate predicts."""
     var nk = trees_keys()
     var own = py_fields(model)
     if plan.kind == 0 or plan.kind == 2:
@@ -861,20 +883,21 @@ def gbdt_member_state(model: PythonObject, fields: PythonObject, context: Python
     # A HostGBDT (a saved model, lane mf-hostent5) has neither curves nor a rate nor the fit's scalars: its
     # model text, dimensions, bias and category map are what its predict reads.
     var feature_freq = plan.kind == 3 or plan.kind == 4
-    var host = plan.kind == 5
+    var host = plan.kind == 5 or predict_only
     var no_curve = List[Float64](length=1, fill=0.0)
     var curve_view = PythonObject(None)
-    if not (feature_freq or host) or curve is not None:
+    if not predict_only and (not (feature_freq or host) or curve is not None):
         curve_view = classical_view(curve, context, "gbdt loss curve")
-    var test_curve = py_get(own, nk[].k_test_loss_curve_)
     var test_view = PythonObject(None)
-    if test_curve is not None:
-        test_view = classical_view(test_curve, context, "gbdt test loss curve")
-    # lane mf-imp6: the fitted `feature_importances_` (float64), when held
-    var imp_held = py_get(own, PythonObject(GBDT_IMPORTANCES_FIELD))
     var imp_view = PythonObject(None)
-    if imp_held is not None:
-        imp_view = classical_view(imp_held, context, "feature_importances_")
+    if not predict_only:
+        var test_curve = py_get(own, nk[].k_test_loss_curve_)
+        if test_curve is not None:
+            test_view = classical_view(test_curve, context, "gbdt test loss curve")
+        # lane mf-imp6: the fitted `feature_importances_` (float64), when held
+        var imp_held = py_get(own, PythonObject(GBDT_IMPORTANCES_FIELD))
+        if imp_held is not None:
+            imp_view = classical_view(imp_held, context, "feature_importances_")
     var classes_source = py_get(own, nk[].k_n_classes_)
     var boosting = py_get(own, nk[].k_boosting_type_)
     var best_source = py_get(own, nk[].k_best_iteration_)
@@ -882,9 +905,11 @@ def gbdt_member_state(model: PythonObject, fields: PythonObject, context: Python
     var rate = 0.0
     if not host:
         rate = Float64(py=py_item(own, nk[].k_learning_rate if feature_freq else nk[].k_learning_rate_))
+    var bias_source = py_get(own, nk[].k_bias_) if predict_only else py_item(own, nk[].k_bias_)
     var scalars: List[Float64] = [
         Float64(py=py_item(own, nk[].k_n_features_in_)), Float64(py=py_item(own, nk[].k_approx_dim_)),
-        0.0 if classes_source is None else Float64(py=classes_source), Float64(py=py_item(own, nk[].k_bias_)),
+        0.0 if classes_source is None else Float64(py=classes_source),
+        0.0 if bias_source is None else Float64(py=bias_source),
         0.0 if best_source is None else Float64(py=best_source),
         1.0 if stopped_source is not None and Bool(py=stopped_source) else 0.0,
         rate, Float64(nbytes),

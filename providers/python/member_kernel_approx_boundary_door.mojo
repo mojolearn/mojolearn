@@ -25,21 +25,32 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family_meta
+from bindings.classical_arrays_door import classical_address
+from bindings.classical_attributes_door import classical_connect_numpy
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+)
+from bindings.member_view_array_pack import member_view_array
+from bindings.svm_keys_unpack import svm_keys
+from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from bindings.family_common_pack import family_field
 from bindings.kernel_methods_boundary_pack import km_matrix, km_vector, km_nys_fit_pack, km_rbf_fit_pack
 from bindings.kernel_methods_boundary_unpack import (
     KmRoute, KmUnpacked, km_extension, km_int, km_number, km_seed, km_tuple, km_scale_gamma_admit,
-    _km_kernel_code, _km_degree, _km_real, _km_params, _km_i32_snapshot,
+    _km_kernel_code, _km_degree, _km_real, _km_params, _km_i32_snapshot, _km_chi2_input,
+    km_nys_fit_unpack, km_rbf_fit_unpack,
 )
 from bindings.member_owner_unpack import MemberOwner
-from bindings.py_balanced import py_call, py_type
+from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_fields
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE,
-    MEMBER_F64, MEMBER_I32,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_IMPORT_DONE, MEMBER_X_TESTED, MEMBER_F64, MEMBER_I32,
 )
 from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from kernel_methods.native_call_run import KmKernel
@@ -109,17 +120,36 @@ def kernel_approx_member_admit(model: PythonObject, fields: PythonObject, kind: 
         seed = km_seed(family_field(fields, "random_state"), context)
         if not scaled:
             route = km_extension(fields, binding, where, context)
-    if not route.described():
-        # A `fast` binding (lane mf-lin6, as KernelRidge since lane mf-img3): its door keeps its list and pointer
-        # entries; the member runs the same bodies through the image's own provider table
-        # (`kernel_method_member_provider`: Nystroem fit / fit-pointer / transform and RBFSampler fit / transform
-        # are the same km_*_run / kmh_*_run calls the door's entries make). The mode check and gamma='scale''s
-        # capability check above ran on the door's own route first, in the door's order.
-        var table = kernel_method_member_provider(fields, binding)
-        route = KmRoute(binding, table, kernel_method_metadata(table, 14), neural_descriptor_provider_id(table))
     words[6] = Float64(q)
     words[7] = Float64(seed & 0xFFFFFFFF)
     words[8] = Float64(seed >> 32)
+    var resolved = kernel_approx_device_route(fields, binding, route^)
+    owner.plan.route = resolved.route
+    owner.plan.params = words^
+    owner.pins = resolved.pins
+    return True
+
+
+struct KernelApproxRoute(Movable):
+    """The member route of one kernel methods binding and what keeps its
+    table loaded (`pins`: the binding and the table)."""
+    var route: DeviceRoute
+    var pins: PythonObject
+
+    def __init__(out self, route: DeviceRoute, pins: PythonObject):
+        self.route = route
+        self.pins = pins
+
+
+def kernel_approx_device_route(fields: PythonObject, binding: PythonObject, var route: KmRoute) raises -> KernelApproxRoute:
+    """The member route of the door's `route` (`km_extension`): its provider
+    table, or for a `fast` binding (no provider on the door's route) the
+    image's own table (lane mf-lin6, as KernelRidge since lane mf-img3: the
+    member runs the same bodies as the door's list and pointer entries,
+    `kernel_method_member_provider`), its flag word, mode and vendor."""
+    if not route.described():
+        var table = kernel_method_member_provider(fields, binding)
+        route = KmRoute(binding, table, kernel_method_metadata(table, 14), neural_descriptor_provider_id(table))
     var mode = kernel_method_metadata(route.native, 13)
     var vendor = xd_vendor_code(String(py_call(neural_descriptor_entry(binding, "kernel_methods_vendor"))))
     var entry = route.native.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
@@ -128,10 +158,7 @@ def kernel_approx_member_admit(model: PythonObject, fields: PythonObject, kind: 
     device_route.vendor = vendor
     device_route.entry = EntryRef(entry, entry_ref_word(mode, vendor, KERNEL_METHOD_OPERATIONS))
     device_route.flags = route.flags
-    owner.plan.route = device_route
-    owner.plan.params = words^
-    owner.pins = Python.tuple(binding, route.native)
-    return True
+    return KernelApproxRoute(device_route, Python.tuple(binding, route.native))
 
 
 def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
@@ -279,3 +306,267 @@ def kernel_approx_member_state(model: PythonObject, fields: PythonObject, contex
     _ = pins^
     _ = len(scalars)
     return call.state
+
+
+# ================================================================ THE PUBLIC DOOR
+# (lane typed-core-L2, wave 4b, 2026-12-04: Python out of the core). The public
+# Nystroem and RBFSampler fit / fit_transform / transform (and the multi-GPU
+# drivers' Nystroem fit / transform, bindings/kernel_methods_native_door.mojo)
+# are UNPACK -> member_call -> PACK over THIS family's member
+# (kernel_methods/kernel_approx_member.mojo), with THE VIEW HOLD
+# (bindings/member_held_view_door.mojo, the recipe of lane typed-core-L1).
+# UNPACK keeps the old door's admissions, refusals, the clamp warning and their
+# order (bindings/kernel_methods_boundary_unpack.mojo `km_nys_fit_unpack` /
+# `km_rbf_fit_unpack`; the envelope's finite test of RBFSampler's X); the
+# member is told so (`MEMBER_X_TESTED`) and scans nothing again. RUN is the
+# member over the same provider operations: Nystroem fit (8, or the pointer
+# fit 9), fit_transform's one entry (7) where the flag word has it, transform
+# (10); RBFSampler gamma='scale''s limbs (16), fit (11), transform (12) and,
+# in a KM_FAST_RBF_RESIDENT build, the resident fit_transform (17: the request
+# the `fast` door handed its list entry). A `fast` binding runs the image's
+# own table (`kernel_approx_device_route`), whose bodies are its list
+# entries'. THE BLOCK LIST: Nystroem components_ -> FAMILY+0,
+# component_indices_ -> FAMILY+1 (int32), normalization_ -> FAMILY+2,
+# eigenvalues_ -> FAMILY+3, eigenvectors_ -> FAMILY+4; RBFSampler
+# random_weights_ -> FAMILY+0, random_offset_ -> FAMILY+1: all views, all
+# compared (the old transform read each of them by address on every call).
+# No word is compared: the scalars (`_kernel_params`, `_params`, `sweeps_`,
+# `sigma_`, `scale_`) are the held state's, as fitted.
+# Old door code deleted (recoverable at 4779b1e612): bindings/kernel_methods_native_door.mojo
+# `_nys_fit`, `_nys_transform`, `_rbf_fit`, `_rbf_transform`; bindings/kernel_methods_boundary_unpack.mojo
+# `km_nys_transform_unpack`, `km_rbf_transform_unpack`, the list / pointer / joint entry selection of
+# `km_nys_fit_unpack` and `km_rbf_fit_unpack`.
+
+
+def _ka_field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without
+    one: a miss, never a refusal here."""
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _ka_public_plan(model: PythonObject, fields: PythonObject, binding: PythonObject, var route: KmRoute,
+    context: PythonObject, kind: Int, var words: List[Float64], mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's binding: the plan its held state
+    was made with (a refit resolves nothing; `pins` are that owner's), else
+    resolved ONCE here (the route, the table, the member entry); `words`
+    are this fit's (or this import's) NEW words."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published:
+        plan = prior.plan.copy()
+        pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+    else:
+        var resolved = kernel_approx_device_route(fields, binding, route^)
+        plan.family = MEMBER_FAMILY_KERNEL_APPROX
+        plan.kind = kind
+        plan.route = resolved.route
+        plan.member = member_resolve_family(MEMBER_FAMILY_KERNEL_APPROX, plan.route)
+        pins = resolved.pins
+    plan.params = words^
+    return plan^
+
+
+def _ka_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, binding: PythonObject,
+    plan: MemberPlan, state: Int, pins: PythonObject, fit: Bool, var u: KmUnpacked) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write) and point the fitted array fields at views of its blocks; `fit`:
+    also the fitted scalars, in the old door's order (`km_nys_fit_pack` /
+    `km_rbf_fit_pack`). The import fallback (`fit` False) re-points the array
+    fields only. Returns the owner."""
+    var nk = svm_keys()
+    var nystroem = plan.kind == 0
+    var call = MemberCall(plan.route, state)
+    var views = List[Int]()
+    var q = 0
+    var d = 0
+    var sweeps = 0
+    var gamma = 0.0
+    var sigma = 0.0
+    var scale = 0.0
+    try:
+        var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=_export(plan, call, MEMBER_BLOCK_SCALARS).data)
+        gamma = s[3]
+        q = Int(s[5])
+        d = Int(s[6])
+        sweeps = Int(s[7])
+        sigma = s[8]
+        scale = s[9]
+        for i in range(5 if nystroem else 2):  # driver-loop: over the kind's fitted blocks (two or five)
+            views.append(_export(plan, call, _B_FIRST + i).data)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var addresses = views.copy()
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    if nystroem:
+        var components = member_view_array(owner, addresses[0], q, d, "<f4", context)
+        var indices = member_view_array(owner, addresses[1], q, 0, "<i4", context)
+        var normalization = member_view_array(owner, addresses[2], q, q, "<f4", context)
+        var eigenvalues = member_view_array(owner, addresses[3], q, 0, "<f4", context)
+        var eigenvectors = member_view_array(owner, addresses[4], q, q, "<f4", context)
+        if not fit:
+            py_setitem(fields, nk[].k_components_, components)
+            py_setitem(fields, nk[].k_component_indices_, indices)
+            py_setitem(fields, nk[].k_normalization_, normalization)
+            py_setitem(fields, nk[].k_eigenvalues_, eigenvalues)
+            py_setitem(fields, nk[].k_eigenvectors_, eigenvectors)
+            return owner
+        u.cols = d
+        km_nys_fit_pack(u, components, indices, normalization, eigenvalues, eigenvectors, sweeps)
+        return owner
+    var weights = member_view_array(owner, addresses[0], d, q, "<f4", context)
+    var offset = member_view_array(owner, addresses[1], q, 0, "<f4", context)
+    if not fit:
+        py_setitem(fields, nk[].k_random_weights_, weights)
+        py_setitem(fields, nk[].k_random_offset_, offset)
+        return owner
+    u.cols = d
+    u.kernel.gamma = gamma  # gamma='scale': the member's resolved value, as the old door's RUN wrote it
+    km_rbf_fit_pack(u, weights, offset, sigma, scale)
+    return owner
+
+
+def kernel_approx_public_fit(model: PythonObject, binding: PythonObject, kind: Int, transform: Bool,
+    context: PythonObject, x_meta: ArrayMetadata, x_pin: ArrayPin) raises -> PythonObject:
+    """`Nystroem.fit(X)` (kind 0) / `RBFSampler.fit(X)` (kind 1); with
+    `transform`, `fit_transform(X)`: returns the transform of X, written by
+    the same member FIT (`fit_output`), else the model. UNPACK as the old door
+    (same refusals, the clamp warning, in the same order), a NEW member state
+    fitted with the GIL released, PACK as views."""
+    classical_connect_numpy(context)
+    var fields = py_fields(model)
+    var u = KmUnpacked(KmRoute(PythonObject(None), PythonObject(None), 0, 0), fields)
+    if kind == 0:
+        u = km_nys_fit_unpack(model, binding, context, x_meta)
+    else:
+        u = km_rbf_fit_unpack(model, binding, context, x_meta)
+    var n = u.rows
+    var d = u.cols
+    var q = u.count
+    var words = List[Float64](length=9, fill=0.0)
+    words[0] = Float64(kind)
+    words[1] = Float64(u.kernel.kernel) if kind == 0 else 2.0
+    words[2] = Float64(u.kernel.degree) if kind == 0 else 3.0
+    # A resolved gamma (UNPACK's `_km_gamma`: None is 1 / n_features), or RBFSampler's gamma='scale'
+    # (the member computes it from the provider's exact limbs, as the old door's RUN did).
+    words[3] = 2.0 if u.scaled else 0.0
+    words[4] = u.kernel.gamma
+    words[5] = u.kernel.coef0
+    words[6] = Float64(q)  # Nystroem: already min(n_components, rows), warned in UNPACK
+    words[7] = Float64(u.seed & 0xFFFFFFFF)
+    words[8] = Float64(u.seed >> 32)
+    var pins = PythonObject(None)
+    var plan = _ka_public_plan(model, fields, binding, KmRoute(u.route.binding, u.route.native, u.route.flags,
+        u.route.provider_id), context, kind, words^, pins)
+    var result = PythonObject(None)
+    var dst = 0
+    if transform:
+        var joint_dst = km_matrix(n, q, context)
+        dst = joint_dst.address
+        result = joint_dst.value
+    var call = member_new(plan)
+    call.x = MemberMatrix(x_meta.source.addr, n, d)
+    call.flags = MEMBER_X_TESTED
+    if transform:
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(dst, n, q)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # X is read by the fit only: alive until it returned.
+    _ = x_meta
+    _ = x_pin
+    _ = _ka_pack_views(model, fields, context, binding, plan, call.state, pins, True, u^)
+    if transform:
+        return result
+    return model
+
+
+def _ka_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, var route: KmRoute,
+    context: PythonObject, kind: Int) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state while every fitted array field
+    is still its block's view; else (unpickle, clone, an assigned array) the
+    fitted fields imported ONCE (`kernel_approx_member_state`), kept, and the
+    array fields re-pointed to the new state's views."""
+    var nk = svm_keys()
+    var views = List[Int]()
+    if kind == 0:
+        views.append(_ka_field_address(py_get(fields, nk[].k_components_)))
+        views.append(_ka_field_address(py_get(fields, nk[].k_component_indices_)))
+        views.append(_ka_field_address(py_get(fields, nk[].k_normalization_)))
+        views.append(_ka_field_address(py_get(fields, nk[].k_eigenvalues_)))
+        views.append(_ka_field_address(py_get(fields, nk[].k_eigenvectors_)))
+    else:
+        views.append(_ka_field_address(py_get(fields, nk[].k_random_weights_)))
+        views.append(_ka_field_address(py_get(fields, nk[].k_random_offset_)))
+    var held = member_held_view(model, binding, context, views, List[Float64]())
+    if held.published:
+        return held^
+    # The import's NEW words: the kind, the fitted kernel words and the
+    # fitted component count (the transform's width, `kernel_approx_public_transform`);
+    # the import's SCALARS block sets the fitted gamma and width.
+    var words = List[Float64](length=9, fill=0.0)
+    words[0] = Float64(kind)
+    words[1] = 2.0
+    words[2] = 3.0
+    words[6] = Float64(len(py_get(fields, nk[].k_components_ if kind == 0 else nk[].k_random_offset_)))
+    if kind == 0:
+        var kp = _km_params(fields, False, context)
+        words[1] = Float64(kp.kernel.kernel)
+        words[2] = Float64(kp.kernel.degree)
+        words[4] = kp.kernel.gamma
+        words[5] = kp.kernel.coef0
+        words[7] = Float64(kp.seed & 0xFFFFFFFF)
+        words[8] = Float64(kp.seed >> 32)
+    var pins = PythonObject(None)
+    var plan = _ka_public_plan(model, fields, binding, route^, context, kind, words^, pins)
+    var state = kernel_approx_member_state(model, fields, context, PythonObject(None), plan)
+    var u = KmUnpacked(KmRoute(PythonObject(None), PythonObject(None), 0, 0), fields)
+    var owner = _ka_pack_views(model, fields, context, binding, plan, state, pins, False, u^)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def kernel_approx_public_transform(model: PythonObject, binding: PythonObject, kind: Int, context: PythonObject,
+    x_meta: ArrayMetadata, x_pin: ArrayPin) raises -> PythonObject:
+    """`Nystroem.transform(X)` (kind 0): K(X, components_) @ normalization_.T;
+    `RBFSampler.transform(X)` (kind 1): scale_ * cos(X @ random_weights_ +
+    random_offset_). RUN by the held state into a new float32 array."""
+    classical_connect_numpy(context)
+    var where = String("Nystroem") if kind == 0 else String("RBFSampler")
+    var fields = py_fields(model)
+    var nk = svm_keys()
+    if not py_contains(fields, nk[].k_components_ if kind == 0 else nk[].k_random_weights_):
+        raise Error("mojolearn " + where + ": call fit before transform")
+    var route = km_extension(fields, binding, where, context)
+    var held = _ka_hold(model, fields, binding, route^, context, kind)
+    var m = x_meta.source.rows
+    var d = x_meta.source.cols
+    if kind == 0:
+        # The chi2 kernels' negative-input refusal, before any device work (the
+        # old UNPACK's `_km_chi2_input`; the member's own scan is skipped).
+        _km_chi2_input(x_meta, Int(held.plan.params[1]), where)
+    # The fitted component count: the held plan's NEW word (the fit's
+    # min(n_components, rows), or the import's fitted count).
+    var q = Int(held.plan.params[6])
+    var dst = km_matrix(m, q, context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x_meta.source.addr, m, d)
+    call.dst = MemberMatrix(dst.address, m, q)
+    call.flags = MEMBER_X_TESTED
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    # The held state and X outlive RUN.
+    _ = held.keeper
+    _ = x_meta
+    _ = x_pin
+    return dst.value

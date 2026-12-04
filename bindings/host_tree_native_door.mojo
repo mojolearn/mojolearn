@@ -3,36 +3,32 @@
 # validation, buffer ownership, kernel calls and completed output publication.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import PyObjectPtr, GILReleased
+from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import NativeModules
 from bindings.trees_side_records_unpack import trees_side_get, trees_side_put, trees_key_value, trees_key_same
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.sequential_description_unpack import sequential_fields
-from bindings.sequential_admission_door import _ordinary_torch, _one_of
+from bindings.sequential_admission_door import _one_of
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_is_f32, classical_cast_kind, classical_c_order, classical_wrap_array
-from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact, native_pandas_f32
-from bindings.native_torch_admission_door import native_torch_numpy
+from bindings.classical_arrays_door import classical_address
+from bindings.classical_pandas_door import classical_admit_value
 # Lane family-host-split-1 (2026-11-28): read from the modules that define them, not through
 # bindings/host_archive_native_door.mojo (the loader of every family's saved model), which this door no longer imports.
 from bindings.host_input_native_door import host_archive_check_layout, host_archive_class_values
 from bindings.host_array_native_pack import host_archive_typed
-from bindings.host_archive_helpers_door import host_archive_allocate, host_archive_gbdt_state, host_archive_category_map
-from bindings.gbdt_category_unpack import gbdt_category_block_list, gbdt_category_admit, gbdt_category_apply
-from bindings.host_archive_lifetime_door import host_archive_finalize
+from bindings.host_archive_helpers_door import host_archive_gbdt_state, host_archive_category_map
+from bindings.member_held_view_door import member_held_drop
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
-from core.scaler_fit_impl import scaler_cast
-from bindings.admitted_input_run import RESHAPE_HINT
-from core.host_tree_impl import host_label_first_unconverted, host_label_gather_i64, host_label_gather_f64, host_tree_widen, host_tree_argmax, host_tree_column_copy
+from core.host_tree_impl import host_label_first_unconverted, host_label_gather_i64, host_label_gather_f64, host_tree_widen, host_tree_argmax
 from core.sha256 import Sha256
-from core.host_entry_table import HostEntryKey, FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
+from core.host_entry_table import HostEntryKey
 from core.entry_table import EntryRef
-from core.host_entry_table_calls import fh_ref, fh_vote, fh_groves_prepare, fh_groves_predict, fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
+from core.host_entry_table_calls import fh_ref
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.py_balanced import py_item
 from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, gbdt_importances_read
-from bindings.host_input_native_door import host_tree_input, host_tree_cast, host_tree_constructor_fields, host_tree_scalar
+from bindings.host_input_native_door import host_tree_constructor_fields, host_tree_scalar
 
 
 def host_tree_key(context: PythonObject) raises -> EntryRef:
@@ -109,78 +105,11 @@ def host_tree_fields(model: PythonObject, context: PythonObject) raises -> Pytho
     return fields
 
 
-def host_tree_groves(fields: PythonObject, addresses: List[Int], context: PythonObject) raises -> PythonObject:
-    var nk = host_tree_archive_keys()
-    var b = builtin_types()
-    var cached = py_item(fields, nk[].k__groves)
-    if cached is not None:
-        if py_type(cached) is not b[].t_tuple or len(cached) != 2 or py_type(cached[0]) is not b[].t_int or cached[1] is not None:
-            raise Error("TypeError: CPU groves require a native lifetime handle")
-        return cached[0]
-    var family = 0 if String(py_item(fields, nk[].k_family)) == "rf" else 1
-    # The grove operations hold the GIL: a handle is never released under a
-    # running prediction (the binding's contract).
-    var token = PythonObject(fh_groves_prepare(host_tree_key(context), addresses, Int(py=py_item(fields, nk[].k__n_trees)),
-        Int(py=py_item(fields, nk[].k_n_features_in_)), Int(py=py_item(fields, nk[].k__num_outputs)), Int(py=py_item(fields, nk[].k__colid).size), family))
-    py_setitem(fields, nk[].k__groves, Python.tuple(token, PythonObject(None)))
-    return token
-
-
-def host_tree_vote(fields: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = host_tree_archive_keys()
-    var model_owner = fields
-    var x = host_tree_input(source, context)
-    var rows = Int(py=x.shape[0])
-    var features = Int(py=x.shape[1])
-    if features != Int(py=py_item(fields, nk[].k_n_features_in_)):
-        raise Error("X feature count differs from the fitted model")
-    var outputs = Int(py=py_item(fields, nk[].k__num_outputs))
-    if outputs < 1:
-        raise Error("stored forest output count must be positive")
-    var key = host_tree_key(context)
-    var addresses = List[Int](capacity=7)
-    var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
-    for i in range(5):  # driver-loop: the five fixed forest model buffers
-        var array = host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", context)
-        addresses.append(Int(py=classical_address(array)))
-    # edge-hunt-trees round 2 (2026-12-02): the vote and the groves read the five arrays through bare addresses with
-    # the tree count from `_n_trees` and the node count from `_colid`. The constructor checks their sizes against each
-    # other, but a restored state (`host_tree_setstate` updates the fields as given) or a reassigned array did not, and
-    # a short `_offsets`, `_quesval`, `_left_child` or `_leaves` was read past its end. The constructor's check, here
-    # per predict: five size words and one offset word, no per-row work.
-    var n_trees = Int(py=py_item(fields, nk[].k__n_trees))
-    var n_nodes = Int(py=py_item(fields, nk[].k__colid).size)
-    if (n_trees < 1 or Int(py=py_item(fields, nk[].k__offsets).size) != n_trees + 1 or n_nodes < n_trees
-            or Int(py=py_item(fields, nk[].k__quesval).size) != n_nodes
-            or Int(py=py_item(fields, nk[].k__left_child).size) != n_nodes
-            or Int(py=py_item(fields, nk[].k__leaves).size) != n_nodes * outputs
-            or Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addresses[0])[n_trees]) != n_nodes):
-        raise Error("forest model array shapes do not match metadata")
-    var out = host_archive_typed(Python.tuple(rows, outputs), "<f4", py_item(context, nk[].k_output_context))
-    var x_addr = Int(py=classical_address(x))
-    var out_addr = Int(py=classical_address(out))
-    var family = 0 if String(py_item(fields, nk[].k_family)) == "rf" else 1
-    var wrote = 0
-    if String(py_item(fields, nk[].k__inference_engine)) == "parallel_groves":
-        var token = Int(py=host_tree_groves(fields, addresses, context))
-        wrote = fh_groves_predict(key, token, x_addr, out_addr, rows, features, outputs, family)
-    else:
-        var op = FH_ET_PREDICT
-        if family == 0:
-            op = FH_RF_PREDICT_PROBA if Bool(py=py_item(fields, nk[].k_is_classifier)) else FH_RF_PREDICT_REG
-        addresses.append(x_addr)
-        addresses.append(out_addr)
-        with GILReleased(Python()):
-            wrote = fh_vote(key, op, addresses, rows, features, n_trees, outputs, n_nodes)
-    # Pointer lists do not retain the buffers they name. In particular, x
-    # can be the sole owner of a native cast/copy, rather than a caller's
-    # ndarray. Its lifetime must include the consuming native call.
-    _ = x^
-    _ = model_owner^
-    _ = addresses^
-    if wrote != rows:
-        raise Error("RuntimeError: forest prediction did not write every input row")
-    return out
+# TOMBSTONE (wave 4h, lane typed-core-L3): `host_tree_groves` and `host_tree_vote` (HostForest's predict RUN:
+# the five-array checks, fh_vote / the grove snapshot cached in `_groves`) are deleted: HostForest's predicts run
+# the Forest member's predict-only kind on THE SAVED-MODEL HOST ROUTE (core/forest_member_run.mojo `_host_vote`,
+# the same kernels, the snapshot owned by the state) through providers/python/member_forest_host_public_door.mojo.
+# Code recoverable at the parent of the commit that removed it.
 
 
 def host_tree_wide(value: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -274,127 +203,11 @@ def host_tree_labels(classes: PythonObject, vote: PythonObject, context: PythonO
     return out
 
 
-def host_gbdt_predict(fields: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    """UNPACK of a HostGBDT predict: X admitted, then `_host_gbdt_run`.
-
-    fx-hostgbdt (2026-11-21): a model fitted with cat_features carries its
-    category map (`category_map_`, read from the file by
-    host_archive_category_map, the reader `GradientBoosting.load` uses). Its
-    X is admitted and encoded by the SAME functions GradientBoosting's
-    predict calls (bindings/trees_public_gbdt_door.mojo `_fitted_x`):
-    `gbdt_category_admit` (numbers, lists, object / U / S arrays, pandas,
-    with its refusals in words) and `gbdt_category_apply` (the map searched
-    in place; a value the fit did not see takes the unseen code). The block
-    is column-major, which both the CTR expansion and the column-major
-    predict read directly (no transpose). Before, the map was never read
-    and raw categorical input was predicted on its Float32 words (wrong
-    answers; text was refused). A model without a map: one dict read with
-    the held key more per call, otherwise the old admission unchanged."""
-    var nk = host_tree_archive_keys()
-    var category_map = py_get(fields, nk[].k_category_map_)
-    if category_map is not None:
-        var fitted_width = Int(py=py_item(fields, nk[].k_n_features_in_))
-        var cat_columns = gbdt_category_block_list(category_map, fitted_width, context)
-        var cat_keys = List[UInt64]()
-        var xc = gbdt_category_admit(source, "X", cat_columns, cat_keys, context)
-        if xc.cols != fitted_width:
-            raise Error("mojolearn: model was fitted on " + String(fitted_width) + " features, got " + String(xc.cols))
-        gbdt_category_apply(xc, cat_keys, category_map, fitted_width, context)
-        var encoded = _host_gbdt_run(fields, xc.address, xc.rows, xc.cols, False, context)
-        # Retain the encoded block (and the map) through the last native read.
-        _ = xc^
-        _ = category_map
-        return encoded
-    var x = host_tree_input(source, context)
-    var rows = Int(py=x.shape[0])
-    var features = Int(py=x.shape[1])
-    if features != Int(py=py_item(fields, nk[].k_n_features_in_)):
-        raise Error("X feature count differs from the fitted GBDT model")
-    var out = _host_gbdt_run(fields, Int(py=classical_address(x)), rows, features, True, context)
-    # Retain the prepared input through the last native pointer consumer.
-    _ = x^
-    return out
-
-
-def _host_gbdt_run(fields: PythonObject, x_address: Int, rows: Int, features: Int, row_major_input: Bool,
-                   context: PythonObject) raises -> PythonObject:
-    """RUN of a HostGBDT predict over admitted float32 words at `x_address`
-    (`rows` x `features`, row-major when `row_major_input`, else
-    column-major): the CTR expansion (tree-CTR combination tables and the
-    Ordered CTR records are in the parsed model text's arrays,
-    core/host_archive_gbdt.mojo) when the model has CTR tables, then the
-    predict. The caller keeps the words alive."""
-    var nk = host_tree_archive_keys()
-    var model_owner = fields
-    var a = py_item(fields, nk[].k__arrays)
-    var dim = Int(py=py_item(fields, nk[].k_approx_dim_))
-    var columns = Int(py=py_item(fields, nk[].k_n_model_columns_))
-    var has_ctr = Int(py=py_item(a, nk[].k_n_ctr_tables)) != 0 or Int(py=py_item(a, nk[].k_n_tensor_tables)) != 0
-    var x = x_address
-    var x_features = features
-    var expanded = PythonObject(None)
-    if has_ctr:
-        # The expansion reads raw columns column-major: a row-major input
-        # is transposed once; a column-major one (the category block) is
-        # read where it is.
-        var column = PythonObject(None)
-        var column_address = x_address
-        if row_major_input:
-            column = host_archive_typed(Python.tuple(rows * features), "<f4", py_item(context, nk[].k_output_context))
-            column_address = Int(py=classical_address(column))
-            host_tree_column_copy(x_address, rows, features, column_address)
-        expanded = host_archive_typed(Python.tuple(rows * columns), "<f4", py_item(context, nk[].k_output_context))
-        var addresses = List[Int](capacity=10)
-        addresses.append(column_address)
-        var names = Python.tuple("ctr_ints", "ctr_floats", "tensor_ints", "tensor_floats", "ctr_counts", "border_offsets", "borders", "one_hot")
-        for i in range(len(names)):  # driver-loop: fixed native CTR expansion buffers
-            var array = host_tree_array(a, String(names[i]), "<f4" if i == 1 or i == 3 or i == 6 else "<i4", context)
-            addresses.append(Int(py=classical_address(array)))
-        addresses.append(Int(py=classical_address(expanded)))
-        var params: List[Int] = [rows, features, columns, Int(py=py_item(a, nk[].k_n_ctr_tables)), Int(py=py_item(a, nk[].k_n_ctr_ints)),
-            Int(py=py_item(a, nk[].k_n_ctr_floats)), Int(py=py_item(a, nk[].k_n_tensor_tables)), Int(py=py_item(a, nk[].k_n_tensor_ints)),
-            Int(py=py_item(a, nk[].k_n_tensor_floats)), Int(py=py_item(a, nk[].k_n_ctr_counts)), Int(py=py_item(a, nk[].k_n_borders))]
-        var key = host_tree_key(context)
-        var wrote = 0
-        with GILReleased(Python()):
-            wrote = fh_gbdt_expand_ctr(key, addresses, params)
-        # The address list owns only integers, not this transposed
-        # allocation. Retain the column storage until expansion completes.
-        _ = column^
-        _ = addresses^
-        _ = params^
-        if wrote != columns:
-            raise Error("RuntimeError: GBDT expansion did not write every model column")
-        x = Int(py=classical_address(expanded))
-        x_features = columns
-    var out = host_archive_typed(Python.tuple(rows) if dim == 1 else Python.tuple(rows, dim), "<f4", py_item(context, nk[].k_output_context))
-    var names = Python.tuple("border_offsets", "borders", "fold_counts", "one_hot", "nan_treatment", "tree_offsets",
-        "split_feature", "split_bin", "split_take_bin", "node_left", "node_right", "leaf_offsets", "leaves")
-    var addresses = List[Int](capacity=15)
-    for i in range(len(names)):  # driver-loop: fixed native GBDT prediction buffers
-        var array = host_tree_array(a, String(names[i]), "<f4" if i == 1 or i == 12 else "<i4", context)
-        addresses.append(Int(py=classical_address(array)))
-    addresses.append(x)
-    addresses.append(Int(py=classical_address(out)))
-    var row_major = row_major_input and not has_ctr
-    var params: List[Int] = [rows, x_features, Int(py=py_item(a, nk[].k_n_trees)), dim, 1 if Bool(py=py_item(a, nk[].k_non_symmetric)) else 0,
-        Int(py=py_item(a, nk[].k_n_splits)), Int(py=py_item(a, nk[].k_n_leaf_values)), Int(py=py_item(a, nk[].k_n_borders)), 1 if row_major else 0]
-    var bias = Float64(py=py_item(fields, nk[].k_bias_))
-    var key = host_tree_key(context)
-    var wrote = 0
-    with GILReleased(Python()):
-        wrote = fh_gbdt_predict(key, addresses, params, bias)
-    _ = addresses^
-    _ = params^
-    # Retain the expanded input and the parsed model arrays through the
-    # last native pointer consumer, including helper-created models that
-    # have no reference held by the Python caller.
-    _ = expanded^
-    _ = a^
-    _ = model_owner^
-    if wrote != rows:
-        raise Error("RuntimeError: GBDT prediction did not write every input row")
-    return out
+# TOMBSTONE (wave 4g, lane typed-core-L3): `host_gbdt_predict` and `_host_gbdt_run` (HostGBDT's predict UNPACK
+# and RUN, and the `host_tree_ctr_predict` operation GradientBoosting's CPU CTR route called) are deleted: both
+# callers run the Gbdt member's CPU CTR apply (gbdt/gbdt_member.mojo `_apply_host_ctr`, moved unchanged in wave
+# 4f) through providers/python/member_gbdt_host_public_door.mojo and member_gbdt_public_door.mojo. Code
+# recoverable at the parent of the commit that removed it.
 
 
 def host_tree_initialize_forest(model: PythonObject, args: PythonObject, context: PythonObject) raises:
@@ -452,8 +265,9 @@ def host_tree_initialize_forest(model: PythonObject, args: PythonObject, context
         raise Error("ImportError: " + String(py_item(context, nk[].k_host_archive_forest_binding_error)))
     if String(engine) == "parallel_groves" and not Bool(py=py_item(context, nk[].k_host_archive_forest_has_groves)):
         raise Error("RuntimeError: forest host binding predates the parallel_groves engine")
-    # Reinitialization drops a previous native grove snapshot exactly once.
-    host_archive_finalize(model, context)
+    # Reinitialization drops the held member state (wave 4h: it owns the grove snapshot the door kept in
+    # `_groves` and dropped here through the finalizer); the next predict imports the new arrays once.
+    member_held_drop(model)
     py_setitem(fields, nk[].k_estimator, estimator)
     py_setitem(fields, nk[].k_family, metadata[0])
     py_setitem(fields, nk[].k_is_classifier, classifier)
@@ -522,7 +336,10 @@ def host_tree_initialize_gbdt(model: PythonObject, args: PythonObject, context: 
     py_setitem(fields, nk[].k__binding, module)
 
 
-def host_tree_operation(model: PythonObject, operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_tree_prepare(args: PythonObject, context: PythonObject) raises:
+    """Every host tree operation's admission before its own work (the label scalar types, `args`), shared by
+    `host_tree_operation` and HostGBDT's public predicts (providers/python/member_gbdt_host_public_door.mojo,
+    wave 4g): moved unchanged."""
     var nk = host_tree_archive_keys()
     classical_connect_numpy(context)
     # NumPy string/byte labels also expose native scalar slots. Connect their
@@ -545,29 +362,25 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
         py_setitem(context, nk[].k_scalar_types, connected_types)
         py_setitem(context, nk[].k__host_tree_scalar_types, connected_types)
     classical_admit_value(args, context)
+
+
+def host_tree_operation(model: PythonObject, operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """A host tree operation but a predict (bindings/classical_trees_door.mojo sends `host_tree_predict`,
+    `host_tree_proba` and `host_tree_vote` to providers/python/member_gbdt_host_public_door.mojo)."""
+    var nk = host_tree_archive_keys()
+    host_tree_prepare(args, context)
     if operation == "host_tree_init_forest":
         host_tree_initialize_forest(model, args, context)
         return PythonObject(None)
     if operation == "host_tree_init_gbdt":
         host_tree_initialize_gbdt(model, args, context)
         return PythonObject(None)
-    if operation == "host_tree_parse" or operation == "host_tree_ctr_dim":
+    if operation == "host_tree_parse":
         host_tree_scalar(args[0], context)
         var text = py_call(builtin_types()[].t_str, args[0])
-        var state = host_archive_gbdt_state(text, py_item(context, nk[].k_output_context))
-        return py_item(state, nk[].k_dim) if operation == "host_tree_ctr_dim" else state
-    if operation == "host_tree_ctr_predict":
-        var restored = host_archive_allocate(py_item(context, nk[].k_host_tree_classes)[1], context)
-        host_tree_initialize_gbdt(restored, Python.tuple(args[1], args[2], args[3], args[4], args[5], PythonObject(None), PythonObject(None), args[6]), context)
-        var restored_fields = sequential_fields(restored)
-        # fx-hostgbdt: args[7] is the GradientBoosting model's own
-        # `category_map_` (None without cat_features), already admitted at
-        # its fit or load: held as it is (no second admission), so this CPU
-        # apply encodes raw categorical input exactly as the model does.
-        # Before, the map was not passed and raw input was read as numbers.
-        if len(args) > 7 and args[7] is not None:
-            py_setitem(restored_fields, nk[].k_category_map_, args[7])
-        return host_gbdt_predict(restored_fields, args[0], context)
+        return host_archive_gbdt_state(text, py_item(context, nk[].k_output_context))
+    # TOMBSTONE (wave 4g): `host_tree_ctr_predict` and `host_tree_ctr_dim` (the `_gbdt_host` Python entries
+    # `gbdt_ctr_predict` / `gbdt_ctr_model_dim`) are deleted: no public method reaches them since wave 4f.
     if operation == "host_tree_setstate":
         host_archive_check_layout(py_type(model), context)
         if py_type(args[0]) is not builtin_types()[].t_dict:
@@ -578,7 +391,14 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
         _ = host_tree_fields(model, context)
         return PythonObject(None)
     var fields = host_tree_fields(model, context)
-    var gbdt = py_contains(fields, nk[].k__arrays)
+    return host_tree_fitted_operation(model, fields, py_contains(fields, nk[].k__arrays), operation, args, context)
+
+
+def host_tree_fitted_operation(model: PythonObject, fields: PythonObject, gbdt: Bool, operation: String,
+    args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The metadata operations of a constructed host tree model on its admitted `fields` (`host_tree_fields`);
+    `gbdt`: a HostGBDT (its `_arrays` held). The predicts are the members' (waves 4g / 4h)."""
+    var nk = host_tree_archive_keys()
     if operation == "host_tree_getstate":
         var state = py_call(builtin_types()[].t_dict, fields)
         py_setitem(state, nk[].k__groves, PythonObject(None))
@@ -616,40 +436,8 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
                 var value = host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", context)
                 hash.update(Int(py=classical_address(value)), Int(py=value.nbytes))
         return PythonObject(hash.hexdigest())
-    var probability = operation == "host_tree_proba"
-    if gbdt:
-        if probability:
-            if String(py_item(fields, nk[].k_loss)) == "MultiClass" or String(py_item(fields, nk[].k_loss)) == "MultiClassOneVsAll":
-                raise Error("NotImplementedError: HostGBDT.predict_proba has no qualified multiclass transform")
-            if not Bool(py=py_item(fields, nk[].k_has_proba)):
-                raise Error("predict_proba is defined for Logloss and CrossEntropy")
-        var raw = host_gbdt_predict(fields, args[0], context)
-        if not probability:
-            # predict: the estimator's type (lane predict-dtype, 2026-11-22):
-            # its float32 scores as a NumPy view when NumPy is loaded.
-            return classical_input(raw, context, "prediction")
-        var wide = host_tree_wide(raw, context)
-        var rows = Int(py=raw.shape[0])
-        var out = host_archive_typed(Python.tuple(rows, 2), "<f8", py_item(context, nk[].k_output_context))
-        var wrote = fh_gbdt_sigmoid_pair(host_tree_key(context), Int(py=classical_address(wide)),
-            Int(py=classical_address(out)), rows)
-        _ = wide^
-        if wrote != rows:
-            raise Error("RuntimeError: GBDT probability conversion did not write every row")
-        return out
-    if probability and not Bool(py=py_item(fields, nk[].k_is_classifier)):
-        raise Error("AttributeError: this forest regressor has no predict_proba")
-    var vote = host_tree_vote(fields, args[0], context)
-    if operation == "host_tree_vote":
-        return vote
-    if probability:
-        return vote if String(py_item(fields, nk[].k_family)) == "rf" else host_tree_wide(vote, context)
-    # predict returns what the saving estimator's predict returns, for every
-    # caller (Andrew, 2026-11-22, lane predict-dtype): the labels, or the
-    # forest's float32 mean vote for both families with no float64 widening
-    # pass, as a NumPy view when NumPy is loaded.
-    if Bool(py=py_item(fields, nk[].k_is_classifier)):
-        var labels = host_tree_labels(py_item(fields, nk[].k_classes_), vote, context)
-        return classical_input(labels, context, "prediction") if classical_is_array(labels, context) else labels
-    var flat = classical_wrap_array(vote._store, Python.tuple(vote.shape[0]), "<f4", "C", py_item(context, nk[].k_output_context))
-    return classical_input(flat, context, "prediction")
+    # TOMBSTONE (wave 4g, wave 4h; lane typed-core-L3): the predict / predict_proba / vote tail (HostGBDT's in
+    # wave 4g, HostForest's in wave 4h) moved onto the members (providers/python/member_gbdt_host_public_door.mojo,
+    # providers/python/member_forest_host_public_door.mojo); bindings/classical_trees_door.mojo routes the three
+    # names there. Code recoverable at the parent of the commit that removed it.
+    raise Error("TypeError: mojolearn: unknown host tree operation " + operation)

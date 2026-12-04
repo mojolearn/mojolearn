@@ -22,7 +22,7 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_get
 from bindings.classical_arrays_door import classical_typed, classical_address
 from core.code_counts import codes_first_small_group_of
-from bindings.scaler_native_door import _ptr
+from bindings.scaler_door_unpack import _ptr
 from bindings.scaler_lifecycle_native_door import _entries
 from bindings.classical_labels_door import classical_encode_labels
 from bindings.prep_scprep_native_door import _SpX

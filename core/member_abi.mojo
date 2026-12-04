@@ -25,6 +25,14 @@ the call returns):
   * `MEMBER_X_UNTESTED` in `call.flags` of a FIT / PREDICT / SCORE /
     TRANSFORM: the caller's admission deferred X's finite test (0, every
     caller that scans X itself: no test in the member).
+  * `MEMBER_X_F_ORDER` in `call.flags` of a FIT / PREDICT / SCORE: X's
+    words are column-major (a kind that documents it; 0: row-major).
+  * `MEMBER_W_TESTED` (FIT: the weights are admitted final row weights, no
+    scan) and `MEMBER_PROBA_LOG` (PREDICT_PROBA: log(p)), lane typed-core-L1.
+  * `MEMBER_EXPORT_BYTES` (EXPORT: a byte-flag block as its bytes,
+    `MEMBER_U8`), lane typed-core-L1.
+  * `MEMBER_X_TESTED` in the same calls to a TEST_ROWS kind: the caller's
+    admission already tested X (a cast); the kind skips its own test.
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -301,12 +309,296 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE
+#: (appended, lane typed-core-L1 wave 4): X's float32 words are COLUMN-major
+#: (F order: element (r, c) at `data + 4 * (c * rows + r)`), as the
+#: estimator's public door admitted them for an entry that reads F order
+#: (the coordinate-descent pair). Only a kind that documents it reads it; 0
+#: (the default, every existing caller): row-major as `dense_host` says.
+comptime MEMBER_X_F_ORDER = 8
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4b; values
+#: 64 and 128 are this lane's): the caller already admitted `weights` as the
+#: estimator's public door does (finite, one per row, any class weight already
+#: multiplied in); the member neither scans them nor applies a class-weight
+#: tail again. 0 (the default, every existing caller): the member tests them.
+comptime MEMBER_W_TESTED = 64
+#: `call.flags` of MEMBER_OP_PREDICT_PROBA (appended, lane typed-core-L1 wave
+#: 4b): `dst` receives log(p) (predict_log_proba) from the same fused entry
+#: the probabilities come from. Only a kind that documents it reads it; 0 (the
+#: default): the probabilities.
+comptime MEMBER_PROBA_LOG = 128
+#: `call.flags` of MEMBER_OP_EXPORT (appended, lane typed-core-L1 wave 4c; the
+#: value 16777216 is this lane's): a block the state keeps as one byte a
+#: element (0 / 1 flags, e.g. an outlier mask) is handed as THOSE bytes
+#: (`dst.dtype` MEMBER_U8) instead of the int32 words made from them, so a
+#: PACK that reads each flag once makes no widened copy. Only a kind that
+#: documents it reads it; 0 (the default, every existing caller): int32 words.
+comptime MEMBER_EXPORT_BYTES = 16777216
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4e; the
+#: value 33554432 is this lane's): THE CALLER'S SPLITS. `call.column_index` is
+#: then NOT a column selection: it holds the cv splits the estimator's public
+#: door admitted (its own index lists, in split order) as MEMBER_I64 rows of
+#: four words (train address, train count, test address, test count; address
+#: 0 for an empty side), which the caller keeps alive through the call;
+#: `call.route.fourth` is the base helper table their rows gather through and
+#: `call.route.fifth` the R^2 entry the door scored with. A kind that
+#: documents it runs the door's split route over exactly those splits in
+#: place of its own split plan, writes one notice per split event (split
+#: index + code) before any stop's refusal, and raises the stop after them.
+#: Only a kind that documents it reads it; 0 (the default): no change.
+comptime MEMBER_SPLITS_GIVEN = 33554432
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4f; the
+#: values 1073741824, 2199023255552 and 4398046511104 are this lane's; the
+#: flag word is 64-bit): THE CALLER'S CLASS WEIGHTS. `call.y_given` then holds
+#: the k float32 class weights the estimator's public door admitted (host,
+#: k x 1, one per class code; for 'balanced' k words the fit's class step
+#: writes, with MEMBER_CW_GIVEN_BALANCED also set), which the caller keeps
+#: alive through the call. A kind that documents it reads them in place of its
+#: NEW words' class-weight tail. Only a kind that documents it reads it; 0
+#: (the default): no change.
+comptime MEMBER_CW_GIVEN = 1073741824
+comptime MEMBER_CW_GIVEN_BALANCED = 2199023255552   # only with MEMBER_CW_GIVEN
+#: `call.flags` of MEMBER_OP_FIT: THE CALLER'S DEVICE FOLD (a DeviceRows fold
+#: the public door kept resident). `call.x` is MEMBER_HOME_DEVICE: `data` the
+#: id of the resident base store, `rows` the base's rows, `cols` the
+#: features; `call.row_index` is MEMBER_HOME_DEVICE: `data` the id of the
+#: fold's int64 row-number store, `rows` the fold's rows. A kind that
+#: documents it runs its door's device-fold fit (the rows gathered on the
+#: device, no host words) and refuses the fold's status words in the
+#: admission's wording; the member's own row-index route is not taken. Only a
+#: kind that documents it reads it; 0 (the default): no change.
+comptime MEMBER_X_FOLD_GIVEN = 4398046511104
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4g; the
+#: value 35184372088832 is this lane's): THE CALLER ADMITTED THE CLASS CODES.
+#: `call.y` is the int32 codes the estimator's public door encoded (dense
+#: host, one per row of the fit) and `call.classes` their count, which the
+#: door already refused below two; a classifier kind that documents it skips
+#: its own two repeats of those checks. Only a kind that documents it reads
+#: it; 0 (the default, every existing caller): the member checks them.
+comptime MEMBER_CODES_ADMITTED = 35184372088832
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_TRANSFORM
+#: (lane typed-core-L2, wave 4b; PREDICT and y / weights wave 4c): the caller
+#: already ran the estimator's own admission tests of X, and of y and the
+#: sample weights where the same UNPACK admitted them (its public door's
+#: finite tests where that door scans, a kernel's value rule such as chi2's
+#: non-negative input, gamma='scale''s cell count). A member that tests its
+#: inputs itself (MEMBER_CAN_TEST_ROWS) runs the view checks only and scans
+#: nothing again. 0 (the default): the member tests as before.
+comptime MEMBER_X_TESTED = 16384
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT (lane typed-core-L2,
+#: wave 4c): the caller's public door hands X to its route's entries in the
+#: form that tests X ON THE DEVICE and answers status words (KernelRidge: a
+#: `fast` image's pointer entries in their list form); the member calls that
+#: form, refuses from the words in the door's wording, and makes no host
+#: scan. Only with it may X be a DeviceRows fold of model selection
+#: (`x` device-home: the base store id, its rows and the features;
+#: `row_index` device-home: the int64 index store id and the fold's rows),
+#: gathered on the device. 0 (the default): the member's own form, as before.
+comptime MEMBER_ENTRY_TESTS = 32768
+#: `call.flags` of MEMBER_OP_PREDICT (lane typed-core-L2, wave 4c): keep no
+#: device copy of the fitted state for later calls (the caller binds a device
+#: plan for this call only, whose root must not outlive it): the fitted words
+#: are uploaded for this call alone. 0 (the default): as before.
+comptime MEMBER_NO_RESIDENT = 268435456
+#: `call.flags` of MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM, and of
+#: MEMBER_OP_FIT with `fit_output` (lane typed-core-L2, wave 4d; PLS): the
+#: call has a second operand in `y` (TRANSFORM: Y; INVERSE_TRANSFORM: the Y
+#: scores; FIT: the target it fits) and the member writes that operand's
+#: result to `weights`, a host output view of the result's rows x cols (no
+#: weights are read). 0 (the default): X only, as before.
+comptime MEMBER_PAIRED = 17179869184
+#: `call.flags` of MEMBER_OP_PREDICT (lane typed-core-L2, wave 4f; the Gp
+#: regressor's predict(return_cov=True), sample_y and
+#: log_marginal_likelihood(theta)): the call is the family's own named query
+#: `call.block`, with the operands and results the family documents beside
+#: its entry (gaussian_process/gp_member.mojo). 0 (the default): a plain
+#: predict, as before.
+comptime MEMBER_FAMILY_QUERY = 34359738368
+#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912, 274877906944, 549755813888: other
+#: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
+#: MEMBER_OP_TRANSFORM to a `MEMBER_CAN_TEST_ROWS` kind: the caller already
+#: tested X's words finite (its admission cast X and tested the cast, as the
+#: estimator's public door does), so the kind skips its own test of X, as
+#: that door's entry did. 0 (the default, every other caller): the kind
+#: tests X as before. A DBSCAN fit (density member kind 1): the caller made
+#: the whole X check (finite scan, precomputed square and sign) in its door's
+#: place and order, so the member skips its own.
+comptime MEMBER_X_ROWS_TESTED = 65536
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_SCORE to a `MEMBER_CAN_TEST_ROWS`
+#: kind: the caller's admission already tested the host sample weights'
+#: words (the estimator's public door's weight admission), so the kind
+#: skips its own host scan of them. 0 (the default): the kind scans as before.
+comptime MEMBER_WEIGHTS_TESTED = 131072
+#: `call.flags` of MEMBER_OP_TRANSFORM (or MEMBER_OP_FIT with `fit_output` =
+#: MEMBER_OP_TRANSFORM) to a kind whose transform has a sparse public form
+#: (AdditiveChi2Sampler of a sparse X): after the dense `dst` is written, its
+#: stored (nonzero) entry count goes to `call.value`; the caller builds the
+#: sparse result from `dst`. 0 (the default): no count.
+comptime MEMBER_DST_NONZEROS = 262144
+#: `call.flags` of MEMBER_OP_FIT to an AgglomerativeClustering member
+#: (hierarchy kind 0) whose NEW words carry a connectivity matrix's side,
+#: edge count, edge mode and refusal but no data words (count 0): the
+#: caller's UNPACK read the matrix for this X (`hierarchy_connectivity`, as
+#: the estimator's public door does) and lends its float32 words in `call.y`
+#: (1 x count, dense host F32), borrowed for the fit only, so the matrix is
+#: passed by pointer as that door passed it (no copy into the words). 0 (the
+#: default): the fit reads the words NEW carried.
+comptime MEMBER_CONN_BORROWED = 524288
+#: `call.flags` of MEMBER_OP_EXPORT of an AgglomerativeClustering member's
+#: reference-rows block (hierarchy kind 0, `MEMBER_BLOCK_FAMILY + 2`): the
+#: X the fit borrowed is the CALLER's own buffer (its admission cast X, as
+#: the estimator's public door's `_fit_copy` reused the cast buffer as
+#: `_fit_X`) and the caller keeps it alive for the state's whole life (its
+#: held owner pins it). The export answers the borrowed rows as the view;
+#: the state copies nothing. 0 (the default): the state copies the borrowed
+#: rows once into words it owns (`_fit_copy` of a caller-owned X).
+comptime MEMBER_REFS_LENT = 536870912
+#: `call.flags` of MEMBER_OP_FIT to a MeanShift member (x_cluster kind 2)
+#: whose NEW words carry no seeds block: the caller's UNPACK admitted the
+#: explicit seeds as the estimator's public door does (float32 C order,
+#: refused by name when not finite, X's feature count) and lends them in
+#: `call.y` (n_seeds x features, dense host F32), borrowed for the fit only,
+#: passed by pointer as that door passed them: the member neither copies nor
+#: rescans them. 0 (the default): the seeds are the NEW data words.
+#: (Bits 2^30 .. 2^37 are left to other lanes; this lane's next is 2^38.)
+comptime MEMBER_SEEDS_LENT = 274877906944
+#: `call.flags` of MEMBER_OP_FIT to an AffinityPropagation member (x_cluster
+#: kind 4) whose NEW words carry the per-sample preference mode (word [5] 2)
+#: with no preference data words (count [8] 0): the caller's UNPACK read the
+#: preference once as the estimator's public door does
+#: (`affinity_preference_prepare`, its one-per-sample refusal in that door's
+#: order) and lends its float32 words in `call.y` (1 x count, dense host
+#: F32), borrowed for the fit only: no copy into the words. 0 (the default):
+#: the preference is the NEW data words.
+comptime MEMBER_PREF_LENT = 549755813888
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (with any bit above):
+#: X is the dense copy of a SPARSE input (the caller densified it, as the
+#: estimator's public door does). A member whose door routes a sparse input
+#: differently takes that route (the random projections: no fused fit, the
+#: plain product). 0 (the default): X was given dense; nothing changes.
+comptime MEMBER_X_FROM_SPARSE = 16  # 8 is MEMBER_X_F_ORDER (lane L1)
+#: `call.flags` of MEMBER_OP_TRANSFORM (lane typed-core-L5, wave 4b; L5 owns
+#: 256 and 512): X is NOT read; `dst` receives the fitted state's DERIVED
+#: matrix numbered `call.block`, as the kind documents it (FactorAnalysis: 1
+#: get_covariance, 2 get_precision, each n_features_in_ x n_features_in_).
+#: 0 (the default, every existing caller): an ordinary transform of X.
+comptime MEMBER_DERIVED = 256
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L5,
+#: wave 4c): the caller's admission already found X finite, so the member's
+#: entry does not test it again (NMF: the public door's `not admitted.finite`
+#: test word). 0 (the default, every existing caller): the member tests X as
+#: it does today.
+comptime MEMBER_X_FINITE = 512
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L5,
+#: wave 4d; L5 owns 4194304 and 8388608): X is a SciPy-layout CSR, never
+#: densified: `call.x.data` is the address of the caller's CSR request block
+#: (core/tsvd_csr_api.mojo, TSVD_CSR_WORDS Int words: ptr, idx, val, nnz; the
+#: member writes the route words 4..7 of that block), `call.x.rows` x
+#: `call.x.cols` the CSR's shape, `dtype` MEMBER_F32. The caller has decided
+#: the sparse route applies (a kind documents its rule, PCA:
+#: core/decomposition_member.mojo `pca_csr_plan`). 0 (the default, every
+#: existing caller): X is a dense view.
+comptime MEMBER_X_CSR = 4194304
+#: `call.flags` of MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM (lane
+#: typed-core-L5, wave 4d): the state's blocks are PUBLIC VIEWS a user may
+#: have written in place since the last call, so the kind re-tests them
+#: where its public door tested the public arrays on every call (PCA
+#: whitening: components_ and mean_ finite, singular_values_ and
+#: explained_variance_ finite and nonnegative). 0 (the default, every
+#: existing caller): the state is trusted as fitted or imported.
+comptime MEMBER_STATE_UNTESTED = 8388608
+#: Flag bit 2^32 (4294967296) is taken, family-local: core/xdecomp_member.mojo `XDECOMP_CODER_LENT` (SparseCoder's
+#: lent dictionary, lane typed-core-L5 wave 4h). Do not reuse it. Bit 2^33 (8589934592) likewise:
+#: core/xdecomp_member.mojo `XDECOMP_MDS_INIT_LENT` (MDS's lent init array, wave 4h).
+#: Bits 2^51 .. 2^55 likewise, family-local (lane typed-core-L5, wave 4i): core/manifold_member.mojo
+#: `MANIFOLD_FIT_IVF`, `MANIFOLD_FIT_CURVE`, `MANIFOLD_Y_CODES`, `MANIFOLD_FIT_GRAPH`, `MANIFOLD_DST_ZEROED` (UMAP's
+#: public door). Next free: 2^56.
+#: `call.flags` of MEMBER_OP_PARTIAL_FIT (lane pyout-w4c-L6): `call.y` holds
+#: the caller's fitted sample count(s), read in place of the state's (the
+#: estimator's door read its `n_samples_seen_` on every partial_fit): a
+#: MEMBER_I64 or MEMBER_F32 row of 1 x features (per-feature counts or weight
+#: sums), or MEMBER_F64 1 x 2 [value, 1 if a native int else 0]. 0 (the
+#: default): the state's own counts.
+comptime MEMBER_SEEN_GIVEN = 1024
+#: `call.flags` of MEMBER_OP_TRANSFORM (and MEMBER_OP_FIT with fit_output
+#: TRANSFORM) to a member whose public door ran its program in a zeroed host
+#: arena of its own and returned the output from it (lane pyout-w4e-L6):
+#: `call.dst` is that arena, MEMBER_F32 1 x H words, allocated by the caller
+#: exactly as the door allocated it (H and the output's first word come from
+#: the family's own layout function, e.g. core/prep_member.mojo
+#: `prep_dst_arena`), and the member runs the program in it and copies
+#: nothing; the caller takes the output from it as the door did (a view or one
+#: copy, by the door's own thresholds). A layout whose output goes to the
+#: image's output region (H = 0) keeps the n x d `dst`. 0 (the default): `dst`
+#: is the n x d output and the member runs in an arena of its own.
+comptime MEMBER_DST_ARENA = 2048
+#: `call.flags` of MEMBER_OP_TRANSFORM (and MEMBER_OP_FIT with fit_output
+#: TRANSFORM) to a member whose public door returned the output in
+#: column-major (F) order by a transpose stage of its own program (lane
+#: pyout-w4f-L6; PolynomialFeatures order='F'): the member runs the same
+#: transpose and writes `dst` (or the output's words of a MEMBER_DST_ARENA
+#: arena) column-major, n x out_cols. 0 (the default): row-major.
+comptime MEMBER_DST_F_ORDER = 2147483648
+#: `call.flags` of MEMBER_OP_FIT of a kind that proves its caller's y (a
+#: META kind's nested finite proof; lane typed-core-L7, wave 4i): the
+#: caller has NOT tested a float `y` for non-finite values. Separate from
+#: MEMBER_X_UNTESTED so that each of X and y is scanned at most once per
+#: fit, exactly where the caller's old door scanned it (an X the caller
+#: holds proved is not scanned again for a regressor's y). 0 (the
+#: default): y is not scanned.
+comptime MEMBER_Y_UNTESTED = 68719476736
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST
+#: kind (lane typed-core-L7, wave 4): SERIES-MAJOR views. FIT: `y` is
+#: series x observations, kept BORROWED (the caller pins it for the state's
+#: life, as its public `_y`); PREDICT: `dst` is series x horizon. 0 (the
+#: default): observations x series, copied at FIT, as before.
+#: IMPORT (wave 4b): the series-major data blocks (a forecaster's series,
+#: regressors, parameters) are BORROWED, not copied (the caller pins them
+#: for the state's life); with MEMBER_IMPORT_DONE, `call.classes` 1 says the
+#: caller froze them read-only (a device-resident copy may be made once),
+#: 0 that they may change (every PREDICT reads them in place).
+comptime MEMBER_SERIES_MAJOR = 32
+#: `call.flags` of MEMBER_OP_FIT (lane typed-core-L7, wave 4b): the caller's
+#: own public fit already ran the kind's fit-time data checks on `y` (a
+#: forecaster: length, positivity scan, tiny data, parameter count) and
+#: kept their result, so the member runs none of them again; a forecaster
+#: takes the season letter that fit kept in `call.classes` (0 N, 1 A, 2 M).
+#: 0 (the default): the member runs its checks, as before.
+comptime MEMBER_FIT_CHECKED = 4096
+#: `call.flags` of MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST kind, with
+#: MEMBER_SERIES_MAJOR (lane typed-core-L7, wave 4b): a SPAN predict, the
+#: estimator's `predict(start, end)` (in-sample and beyond) through its
+#: predict kernels: `call.classes` is start, `dst` is series x (end - start);
+#: future regressors, when end passes the fitted length, in `x` as
+#: (series * (end - observations)) x n_exog. 0 (the default): PREDICT is
+#: the forecast form, as before.
+comptime MEMBER_PREDICT_SPAN = 8192
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PARTIAL_FIT of a trainer with
+#: an optimizer (lane typed-core-L7, wave 4c): KEEP THE CHECKPOINT, as the
+#: estimator's public fit does: the optimizer moments, the progress words,
+#: the saved shuffle order and the fit loop's record stay in the state as
+#: EXPORT blocks (the kind documents their ids), and PARTIAL_FIT continues
+#: from them (one epoch), a first PARTIAL_FIT starting fresh. 0 (the
+#: default): no checkpoint is kept and PARTIAL_FIT is refused, as before.
+comptime MEMBER_FIT_CHECKPOINT = 67108864
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PARTIAL_FIT / MEMBER_OP_PREDICT /
+#: MEMBER_OP_PREDICT_PROBA / MEMBER_OP_IMPORT of a kind whose estimator has
+#: fit and predict options beyond the NEW words (lane typed-core-L7, wave
+#: 4e): THE ESTIMATOR'S OPTIONS. `call.params` (`param_count` words) holds
+#: the kind's option words for this one call (the kind documents them:
+#: directions, per-step output, lent addresses of lengths, weights, initial
+#: states, validation data), read during the call only; FIT keeps the
+#: option-dependent blocks (validation curve, loop record) as EXPORT blocks.
+#: 0 (the default): `call.params` keeps its meaning (words to renew).
+comptime MEMBER_FIT_OPTIONS = 134217728
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
 comptime MEMBER_F64 = 1
 comptime MEMBER_I32 = 2
 comptime MEMBER_I64 = 3
+comptime MEMBER_U8 = 4   # appended (lane typed-core-L1 wave 4c): only with MEMBER_EXPORT_BYTES
 
 #: Where a view's words live. HOST: `data` is an address. DEVICE: `data` is
 #: the id of a resident store of the route's device holding `rows` x `cols`
@@ -368,6 +660,8 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
             and self.stride == self.cols and self.offset == 0)
 
     def element_bytes(self) -> Int:
+        if self.dtype == MEMBER_U8:
+            return 1
         return 4 if (self.dtype == MEMBER_F32 or self.dtype == MEMBER_I32) else 8
 
     def rows_from(self, first: Int, count: Int) -> Self:
@@ -400,6 +694,9 @@ struct MemberCall(Movable):
     var column_index: MemberMatrix
     # MEMBER_OP_NEW: the member's hyperparameters as Float64 words, in the
     # order the family documents beside its entry (address, count).
+    # MEMBER_OP_TRANSFORM (wave 4c): param_count 0 (the default) runs with the
+    # state's NEW words; a kind that documents it (NMF) runs this one call
+    # with the words given here (the caller's current settings).
     var params: Int
     var param_count: Int
     var flags: Int

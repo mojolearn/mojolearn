@@ -51,7 +51,11 @@ log-likelihood). `call.fit_output = MEMBER_OP_PREDICT` writes predict of the
 fitted model for the training rows (fit_predict: in the fit's own crossing
 where the image has `MIXTURE_CAP_FIT_PREDICT`, else a second entry call).
 Score (lane mf-rows8c): `call.value` = the mean log-likelihood, the public
-`score`'s own entry words (`_score_mean`).
+`score`'s own entry words (`_score_mean`). With `call.block` =
+`MIXTURE_SCORE_WORDS` (lane typed-core-L4 wave 4h, family-local, default
+off: no other caller sets it on a score) the entry's three words (score,
+bic, aic) are also written into `call.dst`, a host float64 1 x 3 view: the
+public `bic` / `aic` read words 1 and 2 of the same call.
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 0 `MEMBER_BLOCK_FAMILY` float32 1 x k, the weights;
@@ -95,6 +99,8 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _EST = "GaussianMixture"
 comptime _BLOCKS = 6
+# A score call's family-local word (`call.block`): write the entry's three words into call.dst (module docstring).
+comptime MIXTURE_SCORE_WORDS = MEMBER_BLOCK_FAMILY + 5
 
 
 struct MixtureMemberSlot(Copyable, Movable, Defaultable):
@@ -356,6 +362,10 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     var d = slot[].features
     if x.cols != d:
         raise Error(String(_EST) + ": X has " + String(x.cols) + " features, the fit had " + String(d))
+    var all_words = call[].block == MIXTURE_SCORE_WORDS
+    if all_words and (not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows * call[].dst.cols != 3):
+        raise Error("TypeError: a GaussianMixture member writes the score words (score, bic, aic) as a dense"
+            + " host float64 1 x 3 view")
     var words = List[Float64](length=3, fill=0.0)
     # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model (as `_score`).
     var request = GmmScoreRequest(Int(slot[].weights.unsafe_ptr()), Int(slot[].means.unsafe_ptr()),
@@ -367,6 +377,10 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     else:
         GmmDriver(call[].route.entry.call).score(MIXTURE_NATIVE_SCORE_BIC_AIC, request)
     call[].value = words[0]
+    if all_words:
+        var dst = _Words(unsafe_from_address=call[].dst.data)
+        for i in range(3):  # driver-loop: the entry's three score words
+            dst[i] = words[i]
     _ = len(words)  # written through its address by the entry above
 
 

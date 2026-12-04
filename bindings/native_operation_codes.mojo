@@ -582,8 +582,6 @@ def _operation_names(mut names: List[String], mut leaves: List[Int]):
     `trees_*` name with its leaf (bindings/operation_names_trees.mojo, lane
     bw3-trees). Straight-line appends (no branch per name)."""
     names.append("host_tree_count")
-    names.append("host_tree_ctr_dim")
-    names.append("host_tree_ctr_predict")
     names.append("host_tree_engine")
     names.append("host_tree_getstate")
     names.append("host_tree_hash")

@@ -9,7 +9,8 @@ from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.mode_metadata_native_door import _fields, _truth
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm
-from bindings.prep_normalizer_lifecycle_pack import _setting, _class_setting, _tags, _native_entries, _normalizer_apply
+from bindings.prep_normalizer_lifecycle_pack import _setting, _class_setting, _tags, _native_entries
+from providers.python.prep_normalizer_public_door import normalizer_member_fit
 from bindings.prep_fit_error_pack import prep_fit_error
 from bindings.parallel_public_result_door import parallel_public_result
 from providers.python.prep_transform_pyapi_unpack import prep_transform_snapshot
@@ -110,8 +111,11 @@ def normalizer_fit(model: PythonObject, source: PythonObject, target: PythonObje
         _publication(state)
         py_setitem(state, nk[].k_n_features_in_, d)
         py_setitem(state, nk[].k_numeric_mode_, mode)
+        # RUN on the Prep member (lane pyout-w4e-L6; the door's `_normalizer_apply` moved there): a fit records the
+        # width in a new held state; fit_transform also normalizes the rows into the door's arena.
+        var output = normalizer_member_fit(model, fields, mode, values, n, d, code, entries, context, project)
         if project:
-            result = _normalizer_apply(values, n, d, code, entries, context)
+            result = output
             # PublicOutputsMixin installs this conversion before _track_fit
             # wraps fit_transform, so output failure is still a failed fit.
             result = parallel_public_result(result, "fit_transform", PythonObject(None), context)

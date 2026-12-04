@@ -21,7 +21,10 @@ MEMBER_OP_NEW parameters (Float64 words):
       arrays (the blocks below) and predicted by the same predict route as an
       imported RandomForest / ExtraTrees state on the host image (word [9]
       names its saved engine); the fit settings are unread (the admission
-      writes three empty slots)
+      writes three empty slots). Imported with `route.has_fourth` (HostForest's own
+      public plan, wave 4h) they vote instead on the forest host entry
+      `route.fourth` with the host tree door's kernels (THE SAVED-MODEL
+      HOST ROUTE: fh_vote, or the grove snapshot the slot owns)
   [1] layout: 0 the RF slots (RandomForest, DecisionTree splitter='best'),
       1 the ET slots (ExtraTrees)
   [2] criterion (the XF_W_CRITERION word; -1 for the ET layout)
@@ -59,7 +62,7 @@ admission keeps the estimator's own doors for it). Refused in words: a
 column index, a device-home view, a nonzero `fit_output`, a multi-column
 y, a weighted score, and on a regressor of the RF layout weights together
 with importances or the out-of-bag outputs (the estimator's own refusal). predict writes int32 codes
-(classifier) or float32 values; predict_proba float32 rows x classes; score
+(classifier; int64 into a MEMBER_I64 destination) or float32 values; predict_proba float32 rows x classes; score
 (classifier only) the accuracy count / rows, unweighted.
 
 THE FOLD ROWS (lane vdf-scope-trees, 2026-11-24; ExtraTrees and the
@@ -167,6 +170,8 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, member_unsupported,
 )
+from core.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
+from core.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
@@ -181,11 +186,36 @@ comptime FM_HEAD = 13
 #: the out-of-bag output blocks, exported by name only
 comptime FM_BLOCK_OOB = MEMBER_BLOCK_FAMILY + 5
 comptime FM_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 6
+#: THE FIT LOOP WORDS (lane typed-core-L3, wave 4c): a FIT whose `call.flags` has `FM_FLAG_FIT_LOOP` passes the
+#: image the two `fit_loop_` words (XF_W_LOOP: iterations, ns) the estimator's own fit door asks
+#: (`_rf_fit_arrays` / `_et_fit_arrays`); exported by name as FM_BLOCK_FIT_LOOP, float64 1 x 2 ([-1, -1]: not
+#: asked, or an imported state). Family-local flag; off, a fit asks nothing (every older caller).
+comptime FM_FLAG_FIT_LOOP = 1048576
+comptime FM_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 7
+#: ONE CLASS (lane typed-core-L3, wave 4d): an ExtraTrees classifier FIT whose `call.flags` has `FM_FLAG_ONE_CLASS`
+#: takes any class count, as the ExtraTrees classifier's own fit door (`et_fit` checks no class count; the image
+#: fits the codes it is given). Family-local flag; off (every older caller), a fit refuses fewer than 2 classes
+#: as before. The RF layout ignores it (its door refuses fewer than 2 classes itself).
+comptime FM_FLAG_ONE_CLASS = 2097152
+#: THE CALLER'S FIT OUTPUTS (lane typed-core-L3, wave 4e): a FIT whose `call.flags` has `FM_FLAG_FIT_DST` gives
+#: the destinations the fit writes its feature importances and out-of-bag outputs into, as the estimator's own
+#: fit door handed the image its fresh output Arrays (no copy after the fit): `call.dst` is MEMBER_I64 1 x 2,
+#: word 0 the importance destination (float32 x features, zero-filled by the caller; 0: none asked), word 1 the
+#: out-of-bag destination (float64 rows x classes, or rows for a regressor, zero-filled; 0: none asked). The
+#: state then keeps no copy of either (MEMBER_BLOCK_FEATURE_IMPORTANCES and FM_BLOCK_OOB are not exported);
+#: `oob_score_` stays FM_BLOCK_OOB_SCORE. Family-local flag; off (every older caller), nothing changes.
+comptime FM_FLAG_FIT_DST = 137438953472
+#: THE TREE START (lane typed-core-L3, wave 4h): a FIT whose `call.flags` has `FM_FLAG_TREE_START` is a tree-ID
+#: shard (`_fit_with_tree_start`): `call.value` holds the first global tree ID, an integer, passed to the image
+#: as the shard door's ForestFit `tree_start` (the trees' seeds and ids start there). Family-local flag; off (every
+#: older caller), a fit starts at tree 0 as before.
+comptime FM_FLAG_TREE_START = 274877906944
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -234,6 +264,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: FIT NOTICES (core/member_notices.mojo): the RF layout's notice mask of
     #: the last fit (the third metadata word); empty after an import.
     var notices: List[Float64]
+    #: the fit loop words of the last fit (FM_BLOCK_FIT_LOOP), [-1, -1] when not asked
+    var fit_loop: List[Float64]
     #: the image the snapshot lives in, and the predict route words
     var key: EntryRef
     var route: Int
@@ -250,6 +282,12 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: state's admission (MEMBER_OP_NEW; lane vdf-scope-trees3); -1 when that
     #: entry call failed (then each use asks the image, as before)
     var caps: Int
+    # THE SAVED-MODEL HOST ROUTE (wave 4h, HostForest's own predicts): a predict-only state imported with
+    # `route.has_fourth` votes on the forest host entry `route.fourth` (the host tree door's `host_tree_key`)
+    # with the door's kernels (fh_vote, or the grove engine over the snapshot `host_groves`, owned here).
+    var host: EntryRef
+    var has_host: Bool
+    var host_groves: Int
 
     def __init__(out self):
         self.generation = 0
@@ -288,6 +326,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.oob_rows = 0
         self.oob_cols = 0
         self.notices = List[Float64]()
+        self.fit_loop = [-1.0, -1.0]
         self.key = entry_ref_unresolved()
         self.route = FOREST_ROUTE_SEQUENTIAL
         self.labels = False
@@ -296,6 +335,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.prepared = 0
         self.prepare_lock = 0
         self.caps = -1
+        self.host = entry_ref_unresolved()
+        self.has_host = False
+        self.host_groves = 0
 
 
 struct ForestMemberStore(Defaultable, Movable):
@@ -379,9 +421,12 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         slot[].fitted = False
         slot[].imp = List[Float32]()
         _clear_oob(slot)
+        slot[].fit_loop = [-1.0, -1.0]
         slot[].snapshot = 0
         slot[].prepared = 0
         slot[].caps = -1
+        slot[].has_host = False
+        slot[].host_groves = 0
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -416,6 +461,7 @@ def _lookup[name: StaticString](handle: Int, release: Bool) raises -> Int:
             slot[].imp = List[Float32]()
             _clear_oob(slot)
             slot[].notices = List[Float64]()
+            slot[].fit_loop = [-1.0, -1.0]
             store[].free.append(index)
         return address
     finally:
@@ -431,6 +477,14 @@ def _clear_oob(slot: _SlotPtr):
 
 def _release_snapshot(slot: _SlotPtr):
     """The slot's snapshot back to its image (non-raising: free and refit)."""
+    if slot[].host_groves != 0:
+        # The saved-model host route's grove snapshot (wave 4h): dropped as the HostForest finalizer dropped it.
+        var token = slot[].host_groves
+        slot[].host_groves = 0
+        try:
+            fh_groves_release(slot[].host, token, 1 if slot[].et else 0)
+        except:
+            pass
     if slot[].snapshot == 0:
         return
     var handle = slot[].snapshot
@@ -508,22 +562,26 @@ def _largest(src: Int, rows: Int) -> Float64:
     return Float64(best)
 
 
-def _argmax_rows(src: Int, dst: Int, rows: Int, width: Int):
+def _argmax_rows[wide: Bool = False](src: Int, dst: Int, rows: Int, width: Int):
     """The first-max column of each row of the float32 votes at `src` as
-    int32 codes at `dst` (the estimator's `trees_argmax_rows`), split over
-    the host workers."""
+    int32 codes at `dst` (`wide`: int64 codes, the dtype the estimator's
+    `trees_argmax_rows` wrote), split over the host workers."""
     var tasks = host_predict_task_count_work(rows, rows * width)
     var chunk = host_predict_chunk(rows, tasks)
     var votes = _F32P(unsafe_from_address=src)
     var codes = _I32P(unsafe_from_address=dst)
+    var wide_codes = _I64P(unsafe_from_address=dst)
 
-    def task(unit: Int) {imm votes, imm codes, imm chunk, imm rows, imm width}:
+    def task(unit: Int) {imm votes, imm codes, imm wide_codes, imm chunk, imm rows, imm width}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             var best = 0
             for c in range(1, width):  # native data loop (one row's classes)
                 if votes[i * width + c] > votes[i * width + best]:
                     best = c
-            codes[i] = Int32(best)
+            comptime if wide:
+                wide_codes[i] = Int64(best)
+            else:
+                codes[i] = Int32(best)
 
     host_parallelize(task, tasks)
 
@@ -555,7 +613,20 @@ def _count_equal(left: Int, right: Int, rows: Int) -> Int:
 def _prepare(slot: _SlotPtr, key: EntryRef) raises:
     """The predict route of the fitted state on the image `key` (the
     estimator's own `ForestState` rule) and, off the sequential route, its
-    snapshot, owned by the slot."""
+    snapshot, owned by the slot. THE SAVED-MODEL HOST ROUTE (wave 4h): the
+    host tree door's grove snapshot on the forest host entry when the saved
+    engine is parallel_groves (its `host_tree_groves`, moved unchanged:
+    built at the first predict, the same five arrays and words), else
+    nothing (the door's sequential vote prepares nothing)."""
+    if slot[].has_host:
+        slot[].route = FOREST_ROUTE_SEQUENTIAL
+        slot[].labels = False
+        if slot[].groves:
+            var arrays: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+                Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+            slot[].host_groves = fh_groves_prepare(slot[].host, arrays, slot[].trees, slot[].features,
+                slot[].outputs, slot[].nodes, 1 if slot[].et else 0)
+        return
     var caps = _slot_caps(slot, key)
     var state = ForestState(key, 0, caps, slot[].fast, slot[].groves, slot[].features, slot[].trees, slot[].outputs)
     slot[].key = key
@@ -940,7 +1011,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if slot[].classifier:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
         classes = call[].classes
-        if classes < 2:
+        if classes < 2 and not (slot[].et and (call[].flags & FM_FLAG_ONE_CLASS) != 0):
             raise Error("ValueError: y has fewer than 2 classes")
     else:
         _dense(call[].y, MEMBER_F32, "y", estimator)
@@ -1011,7 +1082,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # The fit the estimator's own door picks (module docstring): the RF
     # layout's weighted, importance and out-of-bag fits read X column-major.
     # XF_FIT_ROWS makes its own column-major plane on the device.
-    var column_major = not on_device and not slot[].et and (weighted or slot[].importances or slot[].oob)
+    # A THIN X (one row or one column; lane typed-core-L3, wave 4c): the estimator's door takes the row-major
+    # entry only for a matrix of more than one row and column (`trees_forest_x`), every other X goes as its
+    # column-major copy to the column-major entry; the member now picks the same entry (the copy holds the
+    # same bytes, so only the entry follows the door).
+    var thin = rows <= 1 or cols <= 1
+    var column_major = not on_device and (thin or (not slot[].et and (weighted or slot[].importances or slot[].oob)))
     var x_cols = List[Float32]()
     var x_addr = x_rows_addr
     if column_major:
@@ -1020,8 +1096,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         x_addr = Int(x_cols.unsafe_ptr())
     if on_device:
         x_addr = fold.index  # XF_FIT_ROWS: x = the int64 row ids
+    # THE CALLER'S FIT OUTPUTS (FM_FLAG_FIT_DST): the image writes the caller's destinations, not the slot's
+    # (no slot copy is allocated for them).
+    var to_caller = (call[].flags & FM_FLAG_FIT_DST) != 0
     var imp = List[Float32]()
-    if slot[].importances:
+    if slot[].importances and not to_caller:
         imp = List[Float32](length=cols, fill=0.0)
     # The out-of-bag outputs the estimator's oob fit writes (zero-filled, as
     # its `admitted_array` destinations): rows x classes (classifier) or rows
@@ -1031,15 +1110,33 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var oob_out = List[Float64]()
     var oob_score = List[Float64]()
     if slot[].oob:
-        oob_out = List[Float64](length=rows * oob_cols, fill=0.0)
+        if not to_caller:
+            oob_out = List[Float64](length=rows * oob_cols, fill=0.0)
         oob_score = List[Float64](length=1, fill=0.0)
     var w_max = 0.0
     if weighted and not slot[].classifier and not slot[].et:
         w_max = _largest_rows(call[].weights.data, fold.index, rows) if w_dev else _largest(w_addr, rows)
+    # THE FIT LOOP WORDS (FM_FLAG_FIT_LOOP): the image writes them here, as into the door's frame words.
+    var loop_words = List[Int](length=2, fill=-1)
+    var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
+    var imp_addr = Int(imp.unsafe_ptr()) if slot[].importances else 0
+    var oob_addr = Int(oob_out.unsafe_ptr()) if slot[].oob else 0
+    if to_caller:
+        _dense(call[].dst, MEMBER_I64, "the fit output destinations", estimator)
+        if call[].dst.rows * call[].dst.cols != 2:
+            raise Error("ValueError: mojolearn: the fit output destinations are two words")
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+        imp_addr = Int(words[0]) if slot[].importances else 0
+        oob_addr = Int(words[1]) if slot[].oob else 0
+        if (slot[].importances and imp_addr == 0) or (slot[].oob and oob_addr == 0):
+            raise Error("ValueError: mojolearn: a requested fit output has no destination")
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
-                        oob=Int(oob_out.unsafe_ptr()) if slot[].oob else 0,
+                        oob=oob_addr,
                         score=Int(oob_score.unsafe_ptr()) if slot[].oob else 0,
-                        importance=Int(imp.unsafe_ptr()) if slot[].importances else 0, weight_max=w_max)
+                        importance=imp_addr, weight_max=w_max,
+                        loop=Int(loop_words.unsafe_ptr()) if asks_loop else 0)
+    if (call[].flags & FM_FLAG_TREE_START) != 0:
+        fit.tree_start = Int(call[].value)
     var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
     config.criterion = slot[].criterion
     config.features.form = slot[].form
@@ -1061,6 +1158,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         handle = forest_fit_core(key, slot[].classifier, not column_major, request, device_scan)
     _ = len(codes)
     _ = len(x_cols)
+    _ = len(loop_words)  # written through its address by the fit above
     _ = len(x_fold)
     _ = len(y_fold)
     _ = len(t_fold)
@@ -1090,13 +1188,15 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(sizes.meta[2]))
     finally:
         xf_export_release(key, handle)
-    if slot[].importances:
+    if slot[].importances and not to_caller:
         slot[].imp = imp^
+    slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     if slot[].oob:
-        slot[].oob_out = oob_out^
+        if not to_caller:
+            slot[].oob_out = oob_out^
+            slot[].oob_rows = rows
+            slot[].oob_cols = oob_cols
         slot[].oob_score = oob_score^
-        slot[].oob_rows = rows
-        slot[].oob_cols = oob_cols
     _unprepared(slot, key)
     slot[].fitted = True
 
@@ -1117,6 +1217,9 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
     _ensure_prepared(slot)
     var x = q.x
     var wrote = 0
+    if slot[].has_host:
+        _host_vote(slot, x, dst)
+        return
     if q.store_id >= 0:
         # XF_RESIDENT_ROWS: the fold's rows taken on the device (resident route)
         wrote = xf_resident_rows(slot[].key, 0, slot[].snapshot, q.store_id, q.index, dst, x.rows, x.cols,
@@ -1136,24 +1239,64 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
         raise Error("RuntimeError: forest prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
 
 
-def _codes(slot: _SlotPtr, q: _Query, dst: Int) raises:
+def _host_vote(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
+    """THE SAVED-MODEL HOST ROUTE (wave 4h): the host tree door's `host_tree_vote` RUN, moved unchanged: the
+    grove engine over the slot's snapshot (`parallel_groves`), else the sequential vote of the family's export
+    (FH_ET_PREDICT; FH_RF_PREDICT_PROBA / FH_RF_PREDICT_REG by kind) over [offsets, colid, quesval, left,
+    leaves, x, out]. Rows x outputs float32 at `dst`."""
+    var family = 1 if slot[].et else 0
+    var wrote = 0
+    if slot[].groves:
+        wrote = fh_groves_predict(slot[].host, slot[].host_groves, x.data, dst, x.rows, x.cols, slot[].outputs,
+                                  family)
+    else:
+        var op = FH_ET_PREDICT
+        if family == 0:
+            op = FH_RF_PREDICT_PROBA if slot[].classifier else FH_RF_PREDICT_REG
+        var addresses: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr()),
+            x.data, dst]
+        wrote = fh_vote(slot[].host, op, addresses, x.rows, x.cols, slot[].trees, slot[].outputs, slot[].nodes)
+    if wrote != x.rows:
+        raise Error("RuntimeError: forest prediction did not write every input row")
+
+
+def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
     """A classifier's int32 class codes at `dst`: the resident fused labels
-    where the image serves them, else the first-max argmax of the vote."""
+    where the image serves them, else the first-max argmax of the vote.
+    `wide` (a MEMBER_I64 destination): int64 codes, the argmax written in
+    int64 directly as the estimator's door did (its fused labels route is
+    int32: a caller that asks int64 there gets them widened once)."""
     _ensure_prepared(slot)
     var x = q.x
     if slot[].labels:
+        # The fused labels are int32; a MEMBER_I64 destination gets them widened once (the public adapter asks
+        # int32 on this route, as the door returned).
+        var narrow = List[Int32]()
+        var target = dst
+        if wide:
+            narrow = List[Int32](length=x.rows, fill=0)
+            target = Int(narrow.unsafe_ptr())
         var wrote = 0
         if q.store_id >= 0:
-            wrote = xf_resident_rows(slot[].key, 1, slot[].snapshot, q.store_id, q.index, dst, x.rows, x.cols,
+            wrote = xf_resident_rows(slot[].key, 1, slot[].snapshot, q.store_id, q.index, target, x.rows, x.cols,
                                      slot[].outputs)
         else:
-            wrote = xf_resident_labels(slot[].key, slot[].snapshot, x.data, dst, x.rows, x.cols, slot[].outputs)
+            wrote = xf_resident_labels(slot[].key, slot[].snapshot, x.data, target, x.rows, x.cols, slot[].outputs)
         if wrote != x.rows:
             raise Error("RuntimeError: forest label prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
+        if wide:
+            var codes = _I64P(unsafe_from_address=dst)
+            for i in range(x.rows):  # native data loop (the int32 labels widened once)
+                codes[i] = Int64(narrow[i])
+        _ = len(narrow)
         return
     var votes = List[Float32](length=x.rows * slot[].outputs, fill=0.0)
     _vote(slot, q, Int(votes.unsafe_ptr()))
-    _argmax_rows(Int(votes.unsafe_ptr()), dst, x.rows, slot[].outputs)
+    if wide:
+        _argmax_rows[True](Int(votes.unsafe_ptr()), dst, x.rows, slot[].outputs)
+    else:
+        _argmax_rows(Int(votes.unsafe_ptr()), dst, x.rows, slot[].outputs)
     _ = len(votes)
 
 
@@ -1173,8 +1316,10 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
     elif call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
     elif slot[].classifier:
-        _dense(call[].dst, MEMBER_I32, "the prediction buffer (class codes)", estimator)
-        _codes(slot, q, call[].dst.data)
+        # int32 codes, or int64 (MEMBER_I64: the dtype the estimator's door returned off the fused labels route).
+        var wide = call[].dst.dtype == MEMBER_I64
+        _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the prediction buffer (class codes)", estimator)
+        _codes(slot, q, call[].dst.data, wide)
     else:
         _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
         _vote(slot, q, call[].dst.data)
@@ -1218,7 +1363,7 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
                                 slot[].outputs)
     else:
         codes = List[Int32](length=rows, fill=0)
-        _codes(slot, q, Int(codes.unsafe_ptr()))
+        _codes(slot, q, Int(codes.unsafe_ptr()), False)
         hits = _count_equal(Int(codes.unsafe_ptr()), y_addr, rows)
     _ = len(codes)
     _ = len(q.x_fold)
@@ -1270,6 +1415,8 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].oob_out.unsafe_ptr()), slot[].oob_rows, slot[].oob_cols, MEMBER_F64)
     elif block == FM_BLOCK_OOB_SCORE:
         call[].dst = MemberMatrix(Int(slot[].oob_score.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == FM_BLOCK_FIT_LOOP:
+        call[].dst = MemberMatrix(Int(slot[].fit_loop.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block
@@ -1305,6 +1452,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         # an imported state has no out-of-bag outputs.
         slot[].imp = List[Float32]()
         _clear_oob(slot)
+        slot[].fit_loop = [-1.0, -1.0]
         slot[].offsets = _copy_i32(call[].x, estimator)
     elif block == MEMBER_BLOCK_FAMILY + 1:
         slot[].colid = _copy_i32(call[].x, estimator)
@@ -1353,6 +1501,11 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the forest feature importances block holds one word per feature")
     _unprepared(slot, entry_ref_gil_free(call[].route.entry))
+    # THE SAVED-MODEL HOST ROUTE (wave 4h): only a predict-only state imported by HostForest's own public plan
+    # (`route.has_fourth`); every other import keeps the image route.
+    slot[].has_host = slot[].predict_only and call[].route.has_fourth
+    if slot[].has_host:
+        slot[].host = call[].route.fourth
     slot[].fitted = True
 
 

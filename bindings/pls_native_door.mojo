@@ -4,17 +4,15 @@
 # inverse_transform, predict and score are each one call into pls_c, in
 # three parts:
 #   UNPACK  bindings/pls_boundary_unpack.mojo: the settings snapshot, the
-#           admission of X and the target, the kit operands (resident fitted
-#           operands on a query), the fit's option words;
-#   RUN     bindings/pls_run.mojo over the typed kit (bindings/decomp_kit_run
-#           .mojo): the steps `_PLS` ran (the centering and scaling, the one
-#           `x_decomp_pls_fit` component loop, the rotations through `_pinv`,
-#           the coefficients, the projections), the GIL released, the same
-#           x_decomp entries with the same words in the same order, so the
-#           bits are unchanged. fit_transform projects the X and Y the fit
-#           already holds (one conversion and upload of each);
-#   PACK    bindings/pls_boundary_pack.mojo: the fitted fields, the public
-#           arrays, the fit envelope's instance marks.
+#           admission of X and the target;
+#   RUN     the PLS member (x_decomp/pls_member.mojo) through THE VIEW HOLD
+#           (providers/python/member_pls_boundary_door.mojo `pls_member_fit`,
+#           `pls_member_query`): the same kit operations of bindings/pls_run
+#           .mojo, the GIL released, the same x_decomp entries with the same
+#           words in the same order. fit_transform projects the X and Y the
+#           fit already holds (one conversion and upload of each);
+#   PACK    the fitted fields are views of the held state's blocks; the fit
+#           envelope's instance marks (bindings/pls_boundary_pack.mojo).
 # This file only sequences them. The x_decomp entries are the ESTIMATOR'S
 # (its device route, `decomp_entries_routed`), as is the metrics module of
 # `score`: no call here asks which device the process runs on.
@@ -22,135 +20,63 @@
 # The fitted centering state is kept as float32 vectors (`_x_mean`,
 # `_x_std`, `_y_mean`, `_y_std`, scikit-learn's names), the values the
 # Python shell held as device matrices.
-from core.array_metadata import ArrayMetadata
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import PyObjectPtr, GILReleased
+from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_type, py_get, py_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.parallel_public_result_door import parallel_public_result
-from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_input_unpack import admit_f32
 from bindings.mcls_cluster_door import mcls_score_r2
-from bindings.decomp_kit_native_door import (
-    DecompDoor, decomp_entries_routed, decomp_kit_device_operation, decomp_kit_numeric_mode_used, decomp_kit_unpack,
-)
-from bindings.pls_run import PlsFit, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
+from bindings.decomp_kit_native_door import decomp_kit_device_operation, decomp_kit_numeric_mode_used
 from bindings.pls_keys_unpack import (
     pls_keys,
     PLS_OPN_FIT,
     PLS_OPN_FIT_TRANSFORM,
     PLS_OPN_SCORE,
     PLS_OPN_PREDICT,
-    PLS_OPN_TRANSFORM,
-    PLS_OPN_INVERSE_TRANSFORM,
     PLS_OPN_VENDOR_USED,
 )
 from bindings.py_keys import py_op_code
-from bindings.pls_boundary_unpack import (
-    pls_public_unpack, pls_algorithm_check, pls_store, pls_fit_unpack, pls_transform_unpack, pls_inverse_unpack,
-    pls_predict_unpack, pls_check_fitted, pls_score_binding,
-)
-from bindings.pls_boundary_pack import (
-    pls_fit_pack, pls_pair_pack, pls_predict_pack, pls_fit_enter, pls_fit_leave, pls_fit_annotate, pls_fit_mark,
-)
+from bindings.pls_boundary_unpack import PlsPublicUnpacked, pls_public_unpack, pls_check_fitted, pls_score_binding
+from bindings.pls_boundary_pack import pls_fit_enter, pls_fit_leave, pls_fit_annotate, pls_fit_mark
+from providers.python.member_pls_boundary_door import pls_member_fit, pls_member_query
 from bindings.py_c_entry import c_entry_args
 
 
-def _pls_fit(model: PythonObject, x_source: PythonObject, y_source: PythonObject, transform: Bool,
-             context: PythonObject, fields: PythonObject, state: PythonObject,
-             captured_x: Optional[ArrayMetadata] = None, captured_y: Optional[ArrayMetadata] = None,
-             x_deferred: Bool = False, x_pin: Optional[ArrayPin] = None,
-             y_pin: Optional[ArrayPin] = None) raises -> PythonObject:
-    var nk = pls_keys()
-    # `_PLS.fit` reads the captured settings and publishes into separate
-    # state: one UNPACK, one RUN (bindings/pls_run.mojo), one PACK.
-    var entries = decomp_entries_routed(model, fields, py_item(fields, nk[].k_numeric_mode), context)
-    var door = DecompDoor(entries, py_item(context, nk[].k_output_context))
-    var kit = decomp_kit_unpack(entries)
-    try:
-        var unpacked = pls_fit_unpack(door, kit, x_source, y_source, context, fields, state, captured_x, captured_y,
-                                      x_deferred, x_pin, y_pin)
-        # RUN: the centering, the one component-loop call, the rotations,
-        # the coefficients (and fit_transform's projections), the GIL released.
-        var fit = PlsFit()
-        var py = Python()
-        with GILReleased(py):
-            fit = pls_fit_run(kit, unpacked.x, unpacked.ym, unpacked.words, transform)
-        return pls_fit_pack(model, door, kit, fit, unpacked, transform, fields, state, context)
-    finally:
-        kit.close()
-
-
 def pls_operation(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject,
-                  fields: PythonObject, state: PythonObject, captured_x: Optional[ArrayMetadata] = None,
-                  captured_y: Optional[ArrayMetadata] = None, x_deferred: Bool = False,
-                  x_pin: Optional[ArrayPin] = None, y_pin: Optional[ArrayPin] = None) raises -> PythonObject:
+                  admitted: PlsPublicUnpacked) raises -> PythonObject:
+    """One admitted operation over the PLS member with the view hold
+    (providers/python/member_pls_boundary_door.mojo, lane typed-core-L2
+    wave 4e: the door's own fit, query operands and resident record are
+    gone, recoverable at e13dbe5553)."""
     var nk = pls_keys()
     if operation == PLS_OPN_FIT or operation == PLS_OPN_FIT_TRANSFORM:
-        # args: (X, y, Y); y wins over Y, as PLSRegression.fit chose.
-        var y = args[1] if args[1] is not None else args[2]
-        pls_algorithm_check(fields)
-        pls_store(fields, state, "numeric_mode_", py_item(fields, nk[].k_numeric_mode))
-        return _pls_fit(model, args[0], y, operation == PLS_OPN_FIT_TRANSFORM, context, fields, state, captured_x,
-                        captured_y, x_deferred, x_pin, y_pin)
+        # args: (X, y, Y); y wins over Y, as PLSRegression.fit chose (UNPACK took it).
+        return pls_member_fit(model, context, admitted.fields, admitted.state, admitted.x, admitted.x_deferred,
+                              admitted.y.value(), operation == PLS_OPN_FIT_TRANSFORM)
     if operation == PLS_OPN_SCORE:
         # `RegressorScoreMixin.score`: y as float32 (`as_f32_c(y, ndim=None,
-        # name="y")`), the native predict, then `metrics.r2_score(y, pred,
+        # name="y")`), the member's predict, then `metrics.r2_score(y, pred,
         # sample_weight=..., numeric_mode=...)`'s R^2 on the SCORE binding
         # (`mcls_score_r2`, as the k-NN, radius, KernelRidge and SVGP scores;
         # lane untangle-bridges-2, 2026-12-02: was the metrics owner's
         # `family_mcls_r2` with the whole metrics binding);
         # args: (X, y, sample_weight); binding selection remains native.
-        var binding = pls_score_binding(model, fields, context)
+        var binding = pls_score_binding(model, admitted.fields, context)
         var truth = admit_f32(args[1], -1, "y", context, finite=False)
-        var prediction = pls_operation(model, PLS_OPN_PREDICT, Python.tuple(args[0]), context, fields, state, captured_x,
-                                       None, x_deferred, x_pin)
-        var mode = py_get(fields, nk[].k_numeric_mode)
+        pls_check_fitted(model, admitted.fields)
+        var prediction = pls_member_query(model, PLS_OPN_PREDICT, Python.tuple(args[0]), context, admitted.fields,
+                                          admitted.state, admitted.x, admitted.x_deferred)
+        var mode = py_get(admitted.fields, nk[].k_numeric_mode)
         var r2 = mcls_score_r2(Python.tuple(binding, truth.array, prediction, args[2], PythonObject("uniform_average"),
                                             PythonObject(True), mode), context)
         _ = truth^
         return r2
-    pls_check_fitted(model, fields)
-    var entries = decomp_entries_routed(model, fields, py_get(fields, nk[].k_numeric_mode_), context)
-    var door = DecompDoor(entries, py_item(context, nk[].k_output_context))
-    # A query: the fitted operands stay on the device across calls.
-    door.owner = model
-    var kit = decomp_kit_unpack(entries)
-    try:
-        var py = Python()
-        if operation == PLS_OPN_TRANSFORM:
-            # args: (X, y, Y).
-            var y = args[1] if args[1] is not None else args[2]
-            var o = pls_transform_unpack(door, kit, args, y, captured_x, x_pin, x_deferred, fields, context)
-            var xs = -1
-            var ys = -1
-            with GILReleased(py):
-                xs = pls_project(kit, o.a, o.a_mean, o.a_std, o.a_basis)
-                if o.b >= 0:
-                    ys = pls_project(kit, o.b, o.b_mean, o.b_std, o.b_basis)
-            return pls_pair_pack(door, kit, xs, ys, o.b >= 0)
-        if operation == PLS_OPN_INVERSE_TRANSFORM:
-            var y = args[1] if args[1] is not None else args[2]
-            var o = pls_inverse_unpack(door, kit, args, y, captured_x, x_pin, x_deferred, fields, context)
-            var xr = -1
-            var yr = -1
-            with GILReleased(py):
-                xr = pls_rebuild(kit, o.a, o.a_basis, o.a_std, o.a_mean)
-                if o.b >= 0:
-                    yr = pls_rebuild(kit, o.b, o.b_basis, o.b_std, o.b_mean)
-            return pls_pair_pack(door, kit, xr, yr, o.b >= 0)
-        if operation == PLS_OPN_PREDICT:
-            var o = pls_predict_unpack(door, kit, args, captured_x, x_pin, x_deferred, fields, context)
-            var prediction = -1
-            with GILReleased(py):
-                prediction = pls_predict_run(kit, o.a, o.a_mean, o.a_basis, o.b_mean)
-            return pls_predict_pack(door, kit, prediction, fields)
-        raise Error("unknown native PLS operation")
-    finally:
-        kit.close()
-        door.keep_alive()  # the borrowed owners outlive every RUN read
+    pls_check_fitted(model, admitted.fields)
+    return pls_member_query(model, operation, args, context, admitted.fields, admitted.state, admitted.x,
+                            admitted.x_deferred)
 
 
 def pls_public_operation(model: PythonObject, operation: Int, operation_name: PythonObject, args: PythonObject,
@@ -162,8 +88,7 @@ def pls_public_operation(model: PythonObject, operation: Int, operation_name: Py
     if admitted.fitting:
         var depth = pls_fit_enter(admitted.fields, admitted.state)
         try:
-            result = pls_operation(model, operation, args, context, admitted.fields, admitted.state, admitted.x.copy(),
-                                   admitted.y, admitted.x_deferred, Optional(admitted.x_pin.copy()), admitted.y_pin)
+            result = pls_operation(model, operation, args, context, admitted)
         except error:
             pls_fit_annotate(String(error), admitted.name, admitted.x.shape[0], admitted.x.shape[1])
             raise error^
@@ -173,9 +98,8 @@ def pls_public_operation(model: PythonObject, operation: Int, operation_name: Py
         if operation == PLS_OPN_FIT:
             return result
     else:
-        result = pls_operation(model, operation, args, context, admitted.fields, admitted.state, admitted.x.copy(), None,
-                               admitted.x_deferred, Optional(admitted.x_pin.copy()))
-    _ = admitted^  # the door's pins held X (and the target) through the operation (the kit holds its own owners)
+        result = pls_operation(model, operation, args, context, admitted)
+    _ = admitted^  # the door's pins held X (and the target) through the operation
     return parallel_public_result(result, String(py=operation_name), PythonObject("regressor"), context)
 
 

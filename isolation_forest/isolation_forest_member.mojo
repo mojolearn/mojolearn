@@ -58,6 +58,13 @@ owns; the views stay valid until the state's next fit, import or free.
 IMPORT copies the five arrays in; an imported state scores through
 IF_OP_FOREST_RUN (uploaded once, then resident under its own token): the
 same kernels as a fitted one, so the same bits.
+BY NAME ONLY (never in the index walk, never imported): `MEMBER_BLOCK_FAMILY
++ 5` float64 1 x 5, the FIT WORDS: offset_, max_samples_, n_features_in_ and
+the last fit's two loop words (`fit_loop_`: iterations and nanoseconds the
+image wrote through IF_A_LOOP; -1 -1 when it wrote none, and after an
+import). Read from the slot: NO read-out of the forest (the public fit's
+PACK, which writes `offset_` and `max_samples_` and keeps the forest on the
+device).
 
 The member state lives in a process-wide store of fixed chunks: a slot never
 moves once minted, so a call runs on its slot without the store's lock; the
@@ -114,6 +121,7 @@ comptime _B_FEATURE = MEMBER_BLOCK_FAMILY + 1
 comptime _B_THRESHOLD = MEMBER_BLOCK_FAMILY + 2
 comptime _B_LEFT = MEMBER_BLOCK_FAMILY + 3
 comptime _B_RIGHT = MEMBER_BLOCK_FAMILY + 4
+comptime _B_FIT_WORDS = MEMBER_BLOCK_FAMILY + 5
 
 
 struct IsolationForestMemberForest(Copyable, Defaultable, Movable):
@@ -169,6 +177,11 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     """The fold's training rows of a FIT over a row index (`_fold_op`): the
     state's training view then (the forest is keyed on it and refits from
     it), owned here because the caller's view is the whole X."""
+    var loop: List[Int]
+    """The last fresh run's two loop words (IF_A_LOOP: iterations,
+    nanoseconds; -1 until the image writes them)."""
+    var fit_words: List[Float64]
+    """The FIT WORDS block's storage (`_B_FIT_WORDS`), written at its EXPORT."""
     var fold_store: EntryRef
     var fold_slot: Int
     """The fold slot of a device FIT over a row index (lane vdf-scope-trees4;
@@ -198,6 +211,8 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
         self.forest = IsolationForestMemberForest()
         self.devices = List[Int]()
         self.fold_train = List[Float32]()
+        self.loop = List[Int](length=2, fill=-1)
+        self.fit_words = List[Float64]()
         self.fold_store = entry_ref_unresolved()
         self.fold_slot = -1
 
@@ -454,6 +469,12 @@ def _run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], entry:
     r.info = Int(slot[].info.unsafe_ptr())
     r.resident = slot[].resident
     r.token = 0 if fresh else slot[].token
+    if fresh:
+        # `fit_loop_` (as the estimator's fit door asks it): a fresh run is a
+        # fit; the image writes its tree loop's two words here (IF_A_LOOP).
+        slot[].loop[0] = -1
+        slot[].loop[1] = -1
+        r.loop = Int(slot[].loop.unsafe_ptr())
     _plan_words(slot, r)  # the admit's plan (call.devices at FIT); no thread plan, no environment
     _ = if_entry_run(entry, r)
     slot[].offset = slot[].info[0]
@@ -626,6 +647,13 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own(slot)
         return
+    if call[].block == _B_FIT_WORDS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # THE FIT WORDS, by name: the slot's scalars, no forest read-out.
+        slot[].fit_words = [slot[].offset, Float64(slot[].max_samples), Float64(slot[].n_features),
+                            Float64(slot[].loop[0]), Float64(slot[].loop[1])]
+        call[].dst = MemberMatrix(Int(slot[].fit_words.unsafe_ptr()), 1, 5, MEMBER_F64)
+        call[].out_cols = _BLOCKS
+        return
     if not slot[].imported:
         _read_out(slot)
     var block = call[].block
@@ -671,6 +699,8 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         slot[].train = 0
         slot[].n_train = 0
         slot[].forest = IsolationForestMemberForest()
+        slot[].loop[0] = -1  # an imported state reports no fit loop
+        slot[].loop[1] = -1
     if block == MEMBER_BLOCK_SCALARS:
         var count = _words_in(call[].x, MEMBER_F64, "scalars")
         if count != 3:

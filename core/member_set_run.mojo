@@ -1002,6 +1002,16 @@ def member_set_fit(mut run: MemberSetRun) raises:
     failure every state is released and the first failing member's words
     (in member order) are raised; a member whose rows lack a class raises
     `MEMBER_SET_LACKING` before any fit."""
+    var failed_at = -1
+    member_set_fit_at(run, failed_at)
+
+
+def member_set_fit_at(mut run: MemberSetRun, mut failed_at: Int) raises:
+    """`member_set_fit`, with the first failing member's set index left in
+    `failed_at` before its words are raised (-1: none failed, or the set
+    lacked a class). Lane typed-core-L7, wave 4j: the META member names the
+    nested member that refused (core/ensemble_member.mojo `_fit_set`)."""
+    failed_at = -1
     if len(run.plans) == 0:
         return
     var turns = member_set_prepare(run)
@@ -1015,4 +1025,5 @@ def member_set_fit(mut run: MemberSetRun) raises:
     if first >= 0:
         var words = run.errors[first].copy()
         member_set_run_release(run)
+        failed_at = first
         raise Error(words)

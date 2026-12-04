@@ -3,18 +3,16 @@
 from core.mode_answer import MODE_FAMILY_NMF, answer_mode_word
 from core.device_route import device_mode_word
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
 from core.pca_native_api import pca_vendor_name
 from core.nmf_native_api import (
-    NMF_NATIVE_ABI, NMF_NATIVE_COUNT, NMFNativeDriver, NMFFitRequest, NMFFitResult, NMFInverseRequest,
+    NMF_NATIVE_ABI, NMF_NATIVE_COUNT, NMFNativeDriver,
 )
 from x_decomp.nmf_descriptor_boundary_run import (
     nmf_connection_index, nmf_connection_add, nmf_mode, nmf_vendor, nmf_capabilities, nmf_driver,
 )
 from bindings.py_provider_pins import ProviderPins, provider_word
 from bindings.py_balanced import py_call, py_get, py_type
-from bindings.decomp_owner_common_unpack import decomp_attr
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from bindings.nmf_keys_unpack import nmf_keys
@@ -35,11 +33,6 @@ def _nmf_capability(model: PythonObject, index: Int, capability: Int, legacy_nam
         raise Error("NotImplementedError: mojolearn " + String(py_type(model).__name__) + ": this build of "
                     + "_mojolearn_x_decomp does not export " + legacy_name
                     + "; rebuild it with bindings/build_x_decomp.sh")
-
-
-def nmf_connection(model: PythonObject, fields: PythonObject, context: PythonObject,
-                   capability: Int, legacy_name: String) raises -> Int:
-    return _nmf_route(model, fields, decomp_attr(model, fields, "numeric_mode_"), context, capability, legacy_name)
 
 
 def _nmf_route(model: PythonObject, fields: PythonObject, mode: PythonObject, context: PythonObject,
@@ -121,23 +114,3 @@ def nmf_route_numeric_mode(model: PythonObject, fields: PythonObject, context: P
     read from the route `nmf_route_vendor` reads. Metadata, in no loop."""
     var index = _nmf_route(model, fields, decomp_route_mode(fields, context), context, 0, "x_decomp_nmf_fit")
     return device_mode_word(nmf_mode(index))
-
-
-def nmf_run_fit(connection: Int, request: NMFFitRequest) raises -> NMFFitResult:
-    var pin = NMF_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
-    var driver = nmf_driver(connection)
-    try:
-        with GILReleased(Python()):
-            return driver.fit(request)
-    finally:
-        _ = pin
-
-
-def nmf_run_inverse(connection: Int, request: NMFInverseRequest) raises:
-    var pin = NMF_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
-    var driver = nmf_driver(connection)
-    try:
-        with GILReleased(Python()):
-            driver.inverse(request)
-    finally:
-        _ = pin

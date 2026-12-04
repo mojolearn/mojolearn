@@ -150,19 +150,13 @@ def test_forest_grove_state_hash_properties_and_actual_native_release(tmp_path):
     assert audit_native_call(type(actual).n_trees.fget, actual).assert_native() == 1
     assert audit_native_call(type(actual).inference_engine.fget, actual).assert_native() == "parallel_groves"
     audit_native_call(actual.predict, _queries("float32")).assert_native()
-    handle = vars(actual)["_groves"][0]
+    # Wave 4h: the Forest member's held state owns the grove snapshot (never published in `_groves`).
+    assert vars(actual)["_groves"] is None
     state = audit_native_call(actual.__getstate__).assert_native()
     assert state["_groves"] is None and "_binding" not in state
     restored = object.__new__(type(actual))
     audit_native_call(restored.__setstate__, state).assert_native()
     assert _state(audit_native_call(restored.predict, _queries("float32")).assert_native()) == _state(_as_user_sees(expected, expected.predict(_queries("float32"))))
-    audit_native_call(type(actual).__del__, actual).assert_native()
-    assert vars(actual)["_groves"] is None
-    native = forest._load()
-    x = frombytes(np.zeros((1, 2), dtype="<f4").tobytes(), "<f4", (1, 2))
-    out = frombytes(np.zeros(1, dtype="<f4").tobytes(), "<f4", (1,))
-    with pytest.raises(Exception, match="unknown or released host grove"):
-        native.forest_host_groves_predict(handle, x._addr, out._addr, [1, 2, 1], 1)
 
 
 def test_gbdt_hash_and_properties_are_native():
