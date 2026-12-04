@@ -16,8 +16,9 @@ column (cpu, nvidia, amd, apple) in the repo. git history is the history: no dat
                proving  tools/ops/proving_job.sh: pass/fail/error counts and the failed test names per pytest step
                smoke    tools/ops/gpu_smoke_job.sh (and the CPU wheel smoke): SUMMARY.txt, the failed lanes and
                         tests from each pool's results.tsv
-             plus, in every part, the job's logs (each capped at LOG_CAP_BYTES, its tail kept; the full log's R2
-             location named in the MANIFEST) and any sabotage summary (*sabotage*.json).
+             plus, in every part, the job's logs (each capped at LOG_CAP_BYTES, its tail kept; the full log is not
+             kept anywhere, AGENTS.md "What a run keeps"; the MANIFEST names the job's R2 results bundle) and any
+             sabotage summary (*sabotage*.json).
     install  ON THE MAC, after the results come back: find every staged part under the given directories and
              write them into `verification/latest/<column>/<part>/`. A part of ANOTHER commit than the column's
              MANIFEST replaces the column's directory WHOLE (delete, then write: one vendor's install never touches
@@ -50,7 +51,7 @@ LATEST = Path("verification") / "latest"
 SCHEMA = "mojolearn.verification-evidence.v1"
 COLUMNS = ("cpu", "nvidia", "amd", "apple")
 PARTS = ("record", "verify", "proving", "smoke")
-#: each copied log keeps its last LOG_CAP_BYTES bytes (64 KiB); the MANIFEST names the full log in R2
+#: each copied log keeps its last LOG_CAP_BYTES bytes (64 KiB); the full log is not kept (AGENTS.md "What a run keeps")
 LOG_CAP_BYTES = 64 * 1024
 #: pytest steps of tools/ops/proving_job.sh whose logs carry the proving counts
 PROVING_STEPS = ("proving", "proving_gpu")
@@ -97,7 +98,7 @@ def _cap_log(src, dst):
         tail = fh.read()
     dst.parent.mkdir(parents=True, exist_ok=True)
     head = b"" if size <= LOG_CAP_BYTES else (
-        b"[verification_evidence: the last %d of %d bytes; the full log is in R2, see MANIFEST.json]\n"
+        b"[verification_evidence: the last %d of %d bytes; the full log is not kept]\n"
         % (len(tail), size))
     dst.write_bytes(head + tail)
     return size, len(tail)
@@ -291,7 +292,7 @@ def stage(results, out, column, part, commit=None, root=ROOT):
     for src, rel in logs:
         if rel.suffix == ".log":
             # verification/ takes no new *.log (.gitignore, tools/hooks/check_tree_additions.sh): a capped excerpt is
-            # saved as <name>.log.txt; the full log is in R2
+            # saved as <name>.log.txt; the full log is not kept
             rel = rel.with_name(rel.name + ".txt")
         size, kept = _cap_log(src, out / rel)
         capped.append(dict(file=str(rel), bytes=size, kept=kept,

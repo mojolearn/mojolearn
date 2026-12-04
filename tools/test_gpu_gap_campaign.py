@@ -77,7 +77,6 @@ def test_campaign_records_failures_continues_and_stops_on_retention_failure(
             C.E.write(out / 'board.json', {'preflight': {'verdict': preflight}, 'races': races})
         return returncode
     monkeypatch.setattr(C, 'logged', execute)
-    monkeypatch.setattr(C, 'retain', lambda archive, members: {'sha256': 'fixture', 'status': 'verified'})
     wheel = tmp_path / 'wheel-manifest.json'
     wheel.write_text('{}')
     monkeypatch.setattr(C.B.PYPI, 'verify', lambda path, py: ({'vendor': 'amd', 'version': '0.8.44'}, None))
@@ -105,7 +104,6 @@ def _campaign(tmp_path, monkeypatch, extra, verify):
     monkeypatch.setattr(C, 'prepare_fixtures', lambda *a: {})
     calls = []
     monkeypatch.setattr(C, 'logged', lambda cmd, log: calls.append(cmd) or 1)
-    monkeypatch.setattr(C, 'retain', lambda archive, members: {'sha256': 'fixture', 'status': 'verified'})
     monkeypatch.setattr(C.B.PYPI, 'verify', verify)
     out = tmp_path / 'campaign'
     rc = C.main(['--vendor', 'amd', '--manifest', str(manifest), '--out', str(out),
@@ -143,7 +141,7 @@ def test_command_passes_the_wheel_manifest_to_every_recipe(tmp_path):
 # preflight-smoke lane (2026-10-14): log as we go, --smoke, Apple smoke
 # ---------------------------------------------------------------------------
 
-def _timed(tmp_path, monkeypatch, retain):
+def _timed(tmp_path, monkeypatch):
     ids = ['algos/adam/synthetic/rows=full', 'algos/adamw/synthetic/rows=full']
     manifest = tmp_path / 'manifest.json'
     manifest.write_text(json.dumps({'amd': ids}))
@@ -157,7 +155,6 @@ def _timed(tmp_path, monkeypatch, retain):
         C.Path(log).write_text('bench_board: plan preflight REFUSED\n')
         return 1
     monkeypatch.setattr(C, 'logged', execute)
-    monkeypatch.setattr(C, 'retain', retain)
     monkeypatch.setattr(C.B.PYPI, 'verify', lambda path, py: ({'vendor': 'amd', 'version': '0.8.44'}, None))
     wheel = tmp_path / 'wheel-manifest.json'
     wheel.write_text('{}')
@@ -168,31 +165,15 @@ def _timed(tmp_path, monkeypatch, retain):
     return rc, ids, out
 
 
-def test_every_recipe_uploads_its_evidence_and_campaign_json_as_it_finishes(tmp_path, monkeypatch):
-    uploads = []
-    rc, ids, out = _timed(tmp_path, monkeypatch,
-                          lambda archive, members: uploads.append((C.Path(archive).name, sorted(members)))
-                          or {'sha256': str(len(uploads)), 'status': 'verified'})
+def test_every_recipe_writes_its_row_and_campaign_json_and_archives_nothing(tmp_path, monkeypatch):
+    # AGENTS.md "What a run keeps" (2026-12-04): no recipe archive and no upload; the rows and campaign.json stay in
+    # the results dir, whose bundle leaves the box
+    monkeypatch.setattr(C.E, 'upload', lambda *a: pytest.fail('nothing goes to R2'))
+    rc, ids, out = _timed(tmp_path, monkeypatch)
     assert rc == 0
-    names = [u[0] for u in uploads]
-    # recipe archive, then campaign.json, after EACH recipe (refused recipes included)
-    assert names == [ids[0].replace('/', '.') + '.tar.gz', 'campaign.tar.gz',
-                     ids[1].replace('/', '.') + '.tar.gz', 'campaign.tar.gz']
-    recipe_members = uploads[0][1]
-    assert {'campaign-row.json', 'recipe.log', 'out/board.json', 'out/evidence/preflight.json'} <= set(recipe_members)
-    assert uploads[1][1] == ['campaign.json']
     state = json.loads((out / 'campaign.json').read_text())
-    assert all(state['recipes'][rid]['retention']['status'] == 'verified' for rid in ids)
-
-
-def test_a_failed_recipe_upload_stops_before_the_next_recipe(tmp_path, monkeypatch):
-    def fail(archive, members):
-        raise ValueError('R2 evidence request failed; local bytes retained')
-    rc, ids, out = _timed(tmp_path, monkeypatch, fail)
-    state = json.loads((out / 'campaign.json').read_text())
-    assert rc == 1 and 'upload failed' in state['stop_reason']
-    assert state['recipes'][ids[1]]['status'] == 'pending'
-    assert 'retention_failure' in state['recipes'][ids[0]]
+    assert all(state['recipes'][rid]['retention']['status'] == 'not-archived' for rid in ids)
+    assert not list(out.rglob('*.tar.gz'))
 
 
 def test_apple_is_smoke_only_and_retains_legacy_plan_support():
@@ -230,13 +211,10 @@ def test_smoke_exit_requires_completed_matching_pairings(status, expected):
     assert C.smoke_exit_code(doc) == expected
 
 
-def test_smoke_exit_rejects_missing_rows_checks_and_retention_failure():
+def test_smoke_exit_rejects_missing_rows_and_failed_checks():
     doc = dict(finished=1, expected=1, checks={'data': {'status': 'ok'}}, rows={})
     assert C.smoke_exit_code(doc) == 2
     doc['rows']['recipe'] = {'status': 'MATCHED'}
-    doc['retention_failure'] = 'upload failed'
-    assert C.smoke_exit_code(doc) == 1
-    del doc['retention_failure']
     doc['checks']['data']['status'] = 'failed'
     assert C.smoke_exit_code(doc) == 1
 
@@ -345,7 +323,7 @@ def _fake_smoke(monkeypatch, behave):
     monkeypatch.setattr(C, 'smoke_fixtures', lambda *a, **k: {'status': 'ok', 'problems': []})
 
 
-def test_smoke_writes_rows_text_and_uploads_after_every_recipe(tmp_path, monkeypatch):
+def test_smoke_writes_rows_and_text_after_every_recipe(tmp_path, monkeypatch):
     ids = ['algos/adam/synthetic/rows=full', 'algos/adamw/synthetic/rows=full', 'algos/sgd/synthetic/rows=full',
            'algos/rmsprop/synthetic/rows=full', 'algos/adagrad/synthetic/rows=full']
     manifest = tmp_path / 'manifest.json'
@@ -374,8 +352,7 @@ def test_smoke_writes_rows_text_and_uploads_after_every_recipe(tmp_path, monkeyp
     monkeypatch.setattr(C, 'smoke_checks', lambda args, plans, out, worker=None: (
         {'wheel': {'status': 'ok', 'problems': []}, 'data': {'status': 'failed', 'problems': ['dataset taxi missing']}},
         {}))
-    uploads = []
-    monkeypatch.setattr(C, 'retain', lambda archive, members: uploads.append(sorted(members)) or {'sha256': 'x'})
+    monkeypatch.setattr(C.E, 'upload', lambda *a: pytest.fail('nothing goes to R2'))
     out = tmp_path / 'campaign'
     rc = C.main(['--vendor', 'amd', '--manifest', str(manifest), '--out', str(out), '--cache', str(tmp_path),
                  '--smoke'])
@@ -386,7 +363,7 @@ def test_smoke_writes_rows_text_and_uploads_after_every_recipe(tmp_path, monkeyp
     assert worker.asked == ['warm-box']                            # box facts once, before the loop
     # every algos recipe's inputs staged right before its own timer starts (smoke-fixes r12)
     assert worker.staged == [(rid, i) for i, rid in enumerate(ids)]
-    assert len(uploads) == 6 and 'smoke.json' in uploads[0]        # after every recipe, then the final report
+    assert not list(out.rglob('*.tar.gz'))                          # no smoke archive
     doc = json.loads((out / 'smoke' / 'smoke.json').read_text())
     status = {r['id']: r['status'] for r in doc['rows'].values()}
     assert status == {ids[0]: 'MATCHED', ids[1]: 'REFUSED', ids[2]: 'STARTED', ids[3]: 'FAILED', ids[4]: 'STARTED'}
@@ -417,7 +394,6 @@ def test_smoke_timeout_flag(tmp_path, monkeypatch):
     manifest.write_text(json.dumps({'amd': ['algos/adam/synthetic/rows=full']}))
     _fake_smoke(monkeypatch, lambda argv, log, timeout: (dict(status='timeout', rc=None, seconds=timeout), None))
     monkeypatch.setattr(C, 'smoke_checks', lambda args, plans, out, worker=None: ({}, {}))
-    monkeypatch.setattr(C, 'retain', lambda archive, members: {'sha256': 'x'})
     C.main(['--vendor', 'amd', '--manifest', str(manifest), '--out', str(tmp_path / 'o'), '--cache', str(tmp_path),
             '--smoke', '--smoke-timeout', '12'])
     assert [t for _, _, t in FakeWorker.instances[-1].recipes] == [12.0]
@@ -624,7 +600,6 @@ def test_apple_starts_only_identical_worker(tmp_path, monkeypatch):
     monkeypatch.setattr(C, 'smoke_checks', lambda args, plans, out, worker=None: ({}, {}))
     monkeypatch.setattr(C, 'smoke_stage', lambda *a, **k: {'status': 'ok', 'problems': []})
     monkeypatch.setattr(C, 'smoke_fixtures', lambda *a, **k: {'status': 'ok', 'problems': []})
-    monkeypatch.setattr(C, 'retain', lambda archive, members: {'sha256': 'x'})
     FakeWorker.instances = []
     FakeWorker.behave = staticmethod(lambda argv, log, timeout: ({'status': 'timeout', 'rc': None}, None))
     rid = 'algos/adam/synthetic/rows=full'
@@ -654,18 +629,6 @@ def test_smoke_row_fails_a_recipe_whose_own_arm_did_not_import_or_construct(tmp_
     _write_board(d, race['id'], {'verdict': 'REFUSED', 'problems': ['missing parameter/version probe: sklearn-cpu']})
     row = C.smoke_row(race, 'identical', 0, 1.0, d, tmp_path / 'none.log', 5)
     assert row['status'] == 'REFUSED' and 'own_arm_not_built' not in row
-
-
-def test_smoke_local_evidence_is_explicit_and_never_admitted_before_transfer(tmp_path):
-    args = SimpleNamespace(vendor='amd', python_env='python', cache=str(tmp_path),
-                           wheel_manifest=None, smoke_verify_data=False,
-                           data_root=str(tmp_path), smoke_local_evidence=True)
-    race = C.selected_plan('amd', {}, smoke=True)[0]
-    command = C.smoke_command(args, race, tmp_path, 'identical', {})
-    assert '--evidence-local-only' in command
-    doc = dict(finished=1, expected=1, checks={'data': {'status': 'ok'}},
-               rows={'recipe': {'status': 'MATCHED'}}, retention_pending='transfer pending')
-    assert C.smoke_exit_code(doc) == 2
 
 
 def test_measurement_command_selects_exact_recipe_for_custom_datasets(tmp_path):

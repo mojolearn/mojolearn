@@ -663,6 +663,8 @@ down)
         MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down $k
         for f in "$NVC_HOME"/lanes/*/pod; do [ -f "$f" ] && [ "$(cat "$f")" = $k ] && rm -f "$f"; done
     done
+    # box-job uploads expire after 30 days unless pinned (AGENTS.md "What a run keeps"): once per down, never a watcher
+    python3 "$ROOT/tools/box_persist.py" expire --days 30 --apply || say "WARNING: box_persist.py expire failed; the next down retries"
     ;;
 *) sed -n 2,33p "$0"; exit 2 ;;
 esac

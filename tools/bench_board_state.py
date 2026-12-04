@@ -9,28 +9,6 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from contextlib import contextmanager
-
-
-@contextmanager
-def _export_directory(retain_directory, prefix):
-    """Keep requested evidence; temporary exports remain explicitly hash-only."""
-    if retain_directory is None:
-        with tempfile.TemporaryDirectory(prefix=prefix) as directory:
-            yield Path(directory)
-    else:
-        directory = Path(retain_directory)
-        directory.mkdir(parents=True, exist_ok=False)
-        yield directory
-
-
-def _retained_export(path):
-    digest = hashlib.sha256()
-    with path.open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            digest.update(block)
-    return dict(path=str(path), bytes=path.stat().st_size,
-                sha256=digest.hexdigest(), encoding='original public save file bytes')
 
 
 # Reviewed against the public save/load and fit methods at numerical freeze
@@ -221,11 +199,12 @@ def normalize_public_fitted_state(arrays, estimator, saved_estimator):
     return state
 
 
-def public_fitted_state(model, *, retain_directory=None):
+def public_fitted_state(model):
     """Read a reviewed public export/attributes after clocks stop; never inspect handles.
 
     Returns (typed state, provenance), or (None, explicit unavailable evidence).
-    No existing receipt is upgraded, and incomplete exports remain partial.
+    No existing receipt is upgraded, and incomplete exports remain partial. The export goes to a temporary
+    directory deleted once read: no export bytes are kept (AGENTS.md "What a run keeps", 2026-12-04).
     """
     key = (type(model).__module__, type(model).__name__)
     if key[0] == _PUBLIC_ATTRIBUTE_SOURCE['module'] and key[1] in PUBLIC_ATTRIBUTE_FITTED_STATE_CONTRACTS:
@@ -238,7 +217,7 @@ def public_fitted_state(model, *, retain_directory=None):
             missing = ['retained training mean _x_mean', 'retained training mean _y_mean']
         return None, dict(status='UNAVAILABLE', missing_state=missing,
                           reason='Public export is not a reviewed complete fitted-state contract',
-                          partial_export=model_receipt(model, retain_directory=retain_directory))
+                          partial_export=model_receipt(model))
     contract = PUBLIC_FITTED_STATE_CONTRACTS[estimator]
     metadata = dict(contract=contract['id'], contract_source=contract['source'],
                     contract_paths=public_fitted_state_paths(estimator),
@@ -248,13 +227,11 @@ def public_fitted_state(model, *, retain_directory=None):
                         reason='public host route subclass uses the same versioned fitted-state format')})
     try:
         import numpy as np
-        with _export_directory(retain_directory, 'mojolearn-typed-fitted-state-') as directory:
+        with tempfile.TemporaryDirectory(prefix='mojolearn-typed-fitted-state-') as directory:
             path = Path(directory) / 'model.npz'
             model.save(path)
             with np.load(path, allow_pickle=False) as saved:
                 arrays = {name: saved[name] for name in saved.files}
-            if retain_directory is not None:
-                metadata['retained_export'] = _retained_export(path)
         metadata['complete_export_sha256'] = canonical_hash(arrays)
         state = normalize_public_fitted_state(arrays, estimator, key[1])
         return state, metadata
@@ -363,7 +340,7 @@ def load_typed_state(path):
         return unpack(json.loads(saved["structure"].tobytes()))
 
 
-def _model_receipt(model, *, retain_directory=None):
+def _model_receipt(model):
     """Hash a public snapshot; never fit, predict, or inspect opaque handles."""
     if model is None:
         return {"status": "unavailable", "reason": "runner does not retain an exportable model"}
@@ -372,16 +349,10 @@ def _model_receipt(model, *, retain_directory=None):
         return dict(info, status="unavailable", reason="opponent model export is not normalized")
     if callable(getattr(model, "state_dict", None)):
         state = model.state_dict()
-        result = dict(info, status="ok", source="public state_dict", sha256=canonical_hash(state))
-        if retain_directory is not None:
-            with _export_directory(retain_directory, "mojolearn-scored-state-") as directory:
-                path = directory / "model.npz"
-                save_typed_state(path, state)
-                result['retained_export'] = dict(_retained_export(path), encoding='typed canonical state npz')
-        return result
+        return dict(info, status="ok", source="public state_dict", sha256=canonical_hash(state))
     if callable(getattr(model, "save", None)):
         import numpy as np
-        with _export_directory(retain_directory, "mojolearn-scored-state-") as directory:
+        with tempfile.TemporaryDirectory(prefix="mojolearn-scored-state-") as directory:
             path = Path(directory) / "model.npz"
             model.save(path)
             with np.load(path, allow_pickle=False) as saved:
@@ -392,23 +363,19 @@ def _model_receipt(model, *, retain_directory=None):
                 omitted = [key for key in ("device",) if key in state]
                 for key in omitted:
                     del state[key]
-                result = dict(info, status="ok", source="public save npz", sha256=canonical_hash(state),
-                              complete_export_sha256=full, excluded_metadata=omitted)
-                if retain_directory is not None:
-                    result['retained_export'] = _retained_export(path)
-                return result
+                return dict(info, status="ok", source="public save npz", sha256=canonical_hash(state),
+                            complete_export_sha256=full, excluded_metadata=omitted)
     return dict(info, status="unavailable", reason="no public state_dict or save export")
 
 
-def model_receipt(model, *, retain_directory=None):
+def model_receipt(model):
     try:
-        return _model_receipt(model, retain_directory=retain_directory)
+        return _model_receipt(model)
     except Exception as exc:
         # Keep the scored measurement and its original diagnostic. Failed
         # exports are never an identity claim and can be repaired separately.
         return {"status": "error", "class": type(model).__name__,
-                "error": type(exc).__name__ + ": " + str(exc),
-                "retention_error": retain_directory is not None and isinstance(exc, OSError)}
+                "error": type(exc).__name__ + ": " + str(exc)}
 
 
 def runner_model(runner):

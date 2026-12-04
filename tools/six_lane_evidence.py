@@ -86,8 +86,12 @@ def capture_model(runner, expected_paths=None, *, retain_path=None):
     # fitted-state coverage. Generic prediction-only exports remain partial.
     # Existing receipts are never rewritten or upgraded by this future capture.
     from bench_board_state import public_fitted_state
-    export_directory=Path(retain_path).with_suffix('.export') if retain_path is not None else None
-    state,provenance=public_fitted_state(model,retain_directory=export_directory)
+    # the public save export is read from a temporary directory and hashed, never kept (AGENTS.md "What a run keeps");
+    # a capture already retained at RETAIN_PATH is never overwritten
+    if retain_path is not None and Path(retain_path).with_suffix('').exists():
+        return dict(status='UNAVAILABLE',completeness='incomplete',missing_state=['retained values already exist'],
+                    reason='a retained capture is never overwritten: '+str(retain_path))
+    state,provenance=public_fitted_state(model)
     if state is None:return provenance
     paths=provenance['contract_paths']
     result=capture(state,'complete public fitted state: '+provenance['contract'],expected_paths=paths)

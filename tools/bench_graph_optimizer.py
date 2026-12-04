@@ -14,7 +14,6 @@ import os
 from pathlib import Path
 import shutil
 import sys
-import tarfile
 import time
 import traceback
 
@@ -198,14 +197,6 @@ def check_binary_provenance(path, runtime):
         raise ValueError("sequence native closure unproven")
     return {"source_commit": provenance["source_commit"], "matched_native_closure": checked,
             "scope": "loaded bytes match supplied source/build receipt; compiler/target acceptance remains its recorded responsibility"}
-
-
-def archive_files(path, files):
-    """Stream retained bytes, including large arrays/binaries, without size caps."""
-    with tarfile.open(path, "w:gz", compresslevel=1) as archive:
-        for name, source in sorted(files.items()):
-            archive.add(source, arcname=name, recursive=False)
-    return {**file_record(path), "local_path": str(Path(path).resolve()), "status": "local"}
 
 
 def prepare_control(args):
@@ -428,8 +419,6 @@ def measure(args, report):
                           "cold": "fresh input materialization plus Session creation, checkpoint load and consumed first run",
                           "excluded": "package import, validation, oracle comparison, pass inspection, profiling, artifact writes and transfers",
                           "warmup": "one additional excluded warmup per arm; preflight/audit invocations separately retained"})
-    retained = args.out / "retained"
-    retained.mkdir()
     files = {"workload.json": args.workload, **{"workload/" + k: p for k, p in paths.items()}}
     files.update({"native/" + name + Path(meta["path"]).suffix: Path(meta["path"])
                   for name, meta in report["backend"]["native_extensions"].items()})
@@ -438,13 +427,11 @@ def measure(args, report):
     files["binary-provenance.json"] = args.binary_provenance
     # the commit is the record of the source, no archive (AGENTS.md "What a run keeps", 2026-12-04)
     source, _ = evidence.source_commit(ROOT, drivers=[__file__])
-    # --retain-local (box runs, 2026-10-21): rented boxes carry no R2 credential
-    # (tools/box_evidence_r2.sh presigns from the Mac), so the archives stay
-    # local with status "local" and the Mac's box archive pull retains them.
-    remote = not args.validation_only and not getattr(args, "retain_local", False)
-    payload = archive_files(retained / "inputs-and-native.tar.gz", files)
-    payload = evidence.upload(payload) if remote else payload
-    report["retention"] = {"source": source, "inputs_and_native": payload,
+    # the inputs, native modules and installed Python are recorded by sha256 and size, never copied (AGENTS.md "What
+    # a run keeps", 2026-12-04: no archives, binaries or arrays, locally or in R2)
+    report["retention"] = {"source": source,
+                           "inputs_and_native": dict(evidence.NOT_ARCHIVED,
+                                                     files={name: file_record(path) for name, path in sorted(files.items())}),
                            "binary_provenance": file_record(args.binary_provenance)}
     report["arms"] = {}
     baseline = None
@@ -464,7 +451,6 @@ def measure(args, report):
             value, cold = timed_call(p, inputs, optimize)
             cold["cold_total_ms"] = (time.perf_counter() - cold_start) * 1000
             row["cold"] = cold
-            cold["artifact"] = retain_outputs(args.out / (arm + "-cold.npz"), value)
             require_equal(cold["outputs"], expected, arm + " cold oracle")
             inspection = p.inspect(optimize=optimize)
             row["inspection"] = inspection
@@ -483,8 +469,6 @@ def measure(args, report):
             for index in range(args.rounds):
                 value, sample = timed_call(p, inputs, optimize)
                 row["rounds"].append(sample)
-                # Persist mismatches too; failures must not erase actual bytes.
-                sample["artifact"] = retain_outputs(args.out / (arm + "-" + str(index) + ".npz"), value)
                 require_equal(sample["outputs"], expected, arm + " scored round " + str(index))
                 sample["quality"] = quality(value, arrays, manifest.get("quality"))
             row["status"] = "passed"
@@ -555,8 +539,6 @@ def main(argv=None):
     run.add_argument("--rounds", type=int, default=1)
     run.add_argument("--require-pass", choices=PASSES, action="append", default=[])
     run.add_argument("--validation-only", action="store_true", help="local correctness/controller checks; never performance evidence")
-    run.add_argument("--retain-local", action="store_true",
-                     help="keep the evidence archives local (a rented box has no R2 credential); the box archive pull retains them")
     receipt = sub.add_parser("provenance", help="write the native-file receipt of an installed package directory")
     receipt.add_argument("--package", type=Path, required=True)
     receipt.add_argument("--source-commit", required=True)
@@ -591,20 +573,8 @@ def main(argv=None):
         report.update(status="failed", error=repr(error))
         (args.out / "failure.log").write_text(traceback.format_exc())
     finally:
+        # result.json is the record; the results dir's bundle leaves the box (tools/box_persist_run.sh)
         write(args.out / "result.json", report)
-        if not args.validation_only:
-            try:
-                retained = archive_files(args.out / "results.tar.gz", {
-                    p.name: p for p in args.out.iterdir() if p.is_file() and p.name != "results.tar.gz"})
-                if args.retain_local:
-                    retained["transfer"] = "owed: the Mac pulls this box's output folder (box archive), then R2"
-                    write(args.out / "result-retention.json", retained)
-                else:
-                    write(args.out / "result-retention.json", evidence.upload(retained))
-            except BaseException as error:
-                write(args.out / "retention-failure.json", {"error": repr(error),
-                      "action": "retry archive transfer only; never rerun completed measurements"})
-                status = 1
     print(json.dumps({"status": report["status"], "exit": status, "report": str(args.out / "result.json"),
                       "active_passes": report.get("active_passes", [])}))
     return status

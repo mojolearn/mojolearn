@@ -416,6 +416,8 @@ down)
     grep -q 'do-amd-steward' "$DO_GPU_LOCK/owner" 2>/dev/null && rm -rf "$DO_GPU_LOCK"
     mv "$S" "$S.down-$(date -u +%Y%m%dT%H%M%SZ)"
     say "droplet $DROPLET_ID verified gone (GET 404)"
+    # box-job uploads expire after 30 days unless pinned (AGENTS.md "What a run keeps"): once per down, never a watcher
+    python3 "$ROOT/tools/box_persist.py" expire --days 30 --apply || say "WARNING: box_persist.py expire failed; the next down retries"
     ;;
 *) sed -n 2,25p "$0"; exit 2 ;;
 esac

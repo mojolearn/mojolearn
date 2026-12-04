@@ -352,7 +352,7 @@ job_graphopt() {
     fi
     req=(); [ $name = transformer-forward ] && req=(--require-pass permutation_composition --require-pass dead_intermediates)
     run $G ab-$name 2400 env -u PYTHONPATH MOJOLEARN_NUMERIC_MODE=identical $VPY tools/bench_graph_optimizer.py run \
-      --vendor $be --workload $W/workload.json --binary-provenance $G/provenance.json --out $G/$V-$name --rounds 1 --retain-local "${req[@]}"
+      --vendor $be --workload $W/workload.json --binary-provenance $G/provenance.json --out $G/$V-$name --rounds 1 "${req[@]}"
     $VPY - $G/$V-$name/result.json $name $V >> $G/ab-table.tsv 2>> $G/ab-table.err <<'EOF'
 import json, sys
 r = json.load(open(sys.argv[1])); a = r.get("arms", {})
