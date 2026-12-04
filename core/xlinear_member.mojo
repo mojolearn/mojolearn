@@ -1881,9 +1881,19 @@ def _cls_proba(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: the probability buffer holds " + String(width) + " values per row of X")
     if call[].x.rows == 0:
         return
+    # MEMBER_X_UNTESTED (lane typed-core-L1 wave 4h): the public door
+    # deferred X's finite test to this entry, as `_cls_decision`: one status
+    # word only then, the same refusal after.
+    var status = List[Int32]()
+    var status_at = 0
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        status = List[Int32](length=1, fill=0)
+        status_at = Int(status.unsafe_ptr())
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_ROWS, call[].x.data,
         Int(slot[].block.unsafe_ptr()), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
-        False, 0, 0, ROWS_LRCV_PROBA, 0))
+        False, 0, 0, ROWS_LRCV_PROBA, status_at))
+    xl_run_status_refuse(status_at, _name(slot))
+    _ = len(status)
 
 
 def _cls_score(slot: _SlotP, call: _CallP) raises:

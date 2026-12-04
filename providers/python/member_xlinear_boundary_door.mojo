@@ -503,6 +503,18 @@ def _xl_enetcv_words(model: PythonObject, fields: PythonObject, context: PythonO
     return _xl_enetcv_param_words(fields, elastic, folds, grid, explicit, ratios, values)
 
 
+def _xl_logistic_cv_refuse(fields: PythonObject) raises:
+    """`xl_fit_logistic_cv_unpack`'s first refusals (penalty, scoring,
+    refit, solver), in its order and words."""
+    var nk = x_linear_keys()
+    if not _eq(py_item(fields, nk[].k_penalty), PythonObject("l2")) or _truth(py_item(fields, nk[].k_dual)) or py_item(fields, nk[].k_l1_ratios) is not None:
+        raise Error("mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented")
+    if py_item(fields, nk[].k_scoring) is not None or not _truth(py_item(fields, nk[].k_refit)):
+        raise Error("mojolearn LogisticRegressionCV: scoring and refit=False are not implemented")
+    if not py_contains(Python.tuple("lbfgs", "newton-cg", "newton-cholesky"), py_item(fields, nk[].k_solver)):
+        raise Error("mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)")
+
+
 def _xl_logistic_cv_words(fields: PythonObject, context: PythonObject,
                           mut pins: PythonObject) raises -> List[Float64]:
     """Kind 13: `xl_fit_logistic_cv_unpack`'s refusals (penalty, scoring,
@@ -513,12 +525,7 @@ def _xl_logistic_cv_words(fields: PythonObject, context: PythonObject,
     of our splitters or an index list (lane mf-split5; every cv the door
     splits, lane mf-lin6: `_xl_cv_spec`); `pins` the spec's pins."""
     var nk = x_linear_keys()
-    if not _eq(py_item(fields, nk[].k_penalty), PythonObject("l2")) or _truth(py_item(fields, nk[].k_dual)) or py_item(fields, nk[].k_l1_ratios) is not None:
-        raise Error("mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented")
-    if py_item(fields, nk[].k_scoring) is not None or not _truth(py_item(fields, nk[].k_refit)):
-        raise Error("mojolearn LogisticRegressionCV: scoring and refit=False are not implemented")
-    if not py_contains(Python.tuple("lbfgs", "newton-cg", "newton-cholesky"), py_item(fields, nk[].k_solver)):
-        raise Error("mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)")
+    _xl_logistic_cv_refuse(fields)
     var class_weight = py_item(fields, nk[].k_class_weight)
     var balanced = False
     var keyed = False
@@ -2680,5 +2687,147 @@ def xl_isotonic_public_transform(model: PythonObject, source: PythonObject, entr
     var held = _xl_isotonic_hold(model, fields, entries, context)
     var result = _xl_isotonic_query(model, held, t, context)
     _ = t
+    _ = held.keeper
+    return result
+
+
+# ================================================================ LogisticRegressionCV
+# (lane typed-core-L1 wave 4h): fit and predict_proba on the XLinear member's
+# kind 13 (decision_function / predict / score since wave 4g). The fit keeps
+# the old `xl_fit_logistic_cv_unpack`'s admissions and refusals in its order;
+# a cv that is not None or an integer is split by the door's own
+# `_xl_cv_splits` and passed as MEMBER_SPLITS_GIVEN (the door's fold-id / role
+# RUNs on its helper table, in the member); a class_weight is the door's own
+# table (MEMBER_CW_GIVEN); the codes are the door's (MEMBER_CODES_ADMITTED).
+# coef_ and intercept_ ARE views, so the first query after a fit imports
+# nothing. Old door's `xl_fit_logistic_cv_unpack` / `XlLogCvFit` /
+# `xl_fit_logistic_cv_pack` / `xl_predict_proba_unpack` deleted (code
+# recoverable at this commit's parent).
+
+
+def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """LogisticRegressionCV.fit(X, y, sample_weight): the old door's
+    refusals in its order (penalty, scoring/refit, solver, the route, X, the
+    class codes (lengths, one class), the Cs grid, the cv's splits, the
+    weights, class_weight); the member's FIT with the GIL released (the
+    class-weight step, the stratified-fold check and the fit, one
+    `xl_logcv_fit_run`, the same request); PACK as views in the old order
+    (classes_, coef_, intercept_, Cs_, C_, n_iter_, scores_, n_features_in_,
+    `_link`)."""
+    var nk = x_linear_keys()
+    var fields = py_fields(model)
+    _xl_logistic_cv_refuse(fields)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var n = x.rows
+    var d = x.cols
+    var labels = _xl_class_codes(model, args[1], n, _xl_scope(entries, context))
+    var k = len(labels.classes)
+    var kp = 1 if k == 2 else k
+    var cs = _xl_cs_grid(py_item(fields, nk[].k_Cs), context)
+    var cv = py_item(fields, nk[].k_cv)
+    var splits = PythonObject(None)
+    var folds = 0
+    if cv is None or _xl_is_int_cv(cv, context):
+        folds = 5 if cv is None else _int(cv)
+    else:
+        splits = _xl_cv_splits(cv, args[0], args[1], context)
+        folds = len(splits)
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], n, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    # the codes and their count are the door's own (encoded and refused above)
+    var flags = MEMBER_CODES_ADMITTED
+    var table = PythonObject(None)
+    var class_weight = py_item(fields, nk[].k_class_weight)
+    if class_weight is not None:
+        var weights = xl_class_weights_unpack(class_weight, labels.classes, context)
+        table = weights[0]
+        flags |= MEMBER_CW_GIVEN | (MEMBER_CW_GIVEN_BALANCED if weights[1] else 0)
+    var words: List[Float64] = [Float64(XL_MEMBER_LOGISTIC_CV), _intercept_word(fields),
+        Float64(_int(py_item(fields, nk[].k_max_iter))), _float(py_item(fields, nk[].k_tol)), Float64(folds), 0.0,
+        Float64(len(cs))]
+    for i in range(len(cs)):  # driver-loop: over the Cs grid
+        words.append(cs[i])
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = words^
+    var rows = List[Int64]()
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.address, n, d)
+    call.y = MemberMatrix(labels_address(labels.codes), n, 1, MEMBER_I32)
+    call.classes = k
+    if w_addr != 0:
+        call.weights = MemberMatrix(w_addr, n, 1)
+    if table is not None:
+        call.y_given = MemberMatrix(labels_address(table), k, 1)
+    if splits is not None:
+        rows = _xl_split_rows(splits)
+        flags |= MEMBER_SPLITS_GIVEN
+        call.column_index = MemberMatrix(Int(rows.unsafe_ptr()), len(rows) // 4, 4, MEMBER_I64)
+        call.route.fourth = base_helpers_key(py_item(context, nk[].k_xl_helpers))
+        call.route.has_fourth = True
+    call.flags = flags
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        _xl_refuse_as_model(error^, model)
+    _ = len(rows)  # the RUN read every split's words through the block
+    _ = splits
+    _ = x
+    _ = w_keep
+    _ = table
+    # PACK in the old order: classes_, then coef_ / intercept_ (views), then
+    # Cs_, C_, n_iter_, scores_ (one (folds, Cs) copy per class label, as the
+    # old pack sliced them), n_features_in_, `_link`
+    py_setitem(fields, nk[].k_classes_, labels.classes)
+    var state = call.state
+    _ = _xl_classifier_pack_views(model, fields, context, plan, state, entries.owner, labels.classes, False)
+    var view_call = MemberCall(plan.route, state)
+    _xl_logistic_cv_pack(fields, context, plan, view_call, labels.classes, kp, k, 4)
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
+    py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY))
+    return model
+
+
+def xl_logistic_cv_public_proba(model: PythonObject, source: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """LogisticRegressionCV.predict_proba(X): the old door's checks in its
+    order (fitted, the route, X, the width), then the held state's
+    PREDICT_PROBA (XL_OP_DECISION_ROWS, ROWS_LRCV_PROBA, the same entry), X's
+    finite test deferred to it as the old decision deferred it."""
+    var fields = py_fields(model)
+    _xl_check_fitted(fields, model)
+    xl_ops_require(entries)
+    var x = _xl_matrix(source, _name(model), context)
+    _xl_width(x.view(), fields, model)
+    var held = _xl_classifier_hold(model, fields, entries, context)
+    # the width: the state's decision rows (one export word; the old door read
+    # them from coef_ on every call)
+    var call = MemberCall(held.plan.route, held.state)
+    call.block = MEMBER_BLOCK_COEF
+    _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+    var outputs = call.dst.rows
+    var width = 2 if outputs == 1 else outputs
+    var result = admitted_array(Python.tuple(x.rows, width), "<f4", context)
+    if x.rows > 0:
+        var query = MemberCall(held.plan.route, held.state)
+        query.x = MemberMatrix(x.address, x.rows, x.cols)
+        query.dst = MemberMatrix(labels_address(result), x.rows, width)
+        query.flags = 0 if x.finite else MEMBER_X_UNTESTED
+        var py = Python()
+        try:
+            with GILReleased(py):
+                _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, query)
+        except error:
+            _xl_refuse_as_model(error^, model)
+    _ = x
     _ = held.keeper
     return result

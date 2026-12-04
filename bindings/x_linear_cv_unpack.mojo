@@ -319,33 +319,11 @@ def _is_int_plain(value: PythonObject) raises -> Bool:
 # ---------------------------------------------------- LogisticRegressionCV
 
 
-struct XlLogCvFit(Movable):
-    """One admitted LogisticRegressionCV.fit: the fit call, the class-weight
-    step RUN makes before it (`prep`), the sorted class labels, the objects
-    the step addresses (`pins`: the int32 codes, the class weights, the
-    sample weights), the Cs grid, the fitted problems (`kp`), the folds and
-    whether they are the binding's stratified ones (checked in RUN against
-    the largest class)."""
-    var fit: XlFit
-    var prep: XlClassPrepRequest
-    var classes: PythonObject
-    var pins: PythonObject
-    var cs: List[Float64]
-    var kp: Int
-    var folds: Int
-    var stratified: Bool
-
-    def __init__(out self, var fit: XlFit, var prep: XlClassPrepRequest, var classes: PythonObject,
-                 var pins: PythonObject, var cs: List[Float64], kp: Int, folds: Int, stratified: Bool):
-        self.fit = fit^
-        self.prep = prep^
-        self.classes = classes^
-        self.pins = pins^
-        self.cs = cs^
-        self.kp = kp
-        self.folds = folds
-        self.stratified = stratified
-
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `XlLogCvFit` and
+# `xl_fit_logistic_cv_unpack` are deleted: LogisticRegressionCV.fit runs on
+# its XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# `xl_logistic_cv_public_fit`, the same admissions in the same order). Code
+# recoverable at the parent of this commit.
 
 def _xl_cs_grid(cs: PythonObject, context: PythonObject) raises -> List[Float64]:
     """The Cs grid: `np.logspace(-4, 4, m)` through `_pm.powr` (10 ** y by
@@ -371,103 +349,3 @@ def _xl_cs_grid(cs: PythonObject, context: PythonObject) raises -> List[Float64]
     for i in range(len(floats)):  # driver-loop: over the user Cs grid
         grid.append(Float64(py=floats[i]))
     return grid^
-
-
-def xl_fit_logistic_cv_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                              context: PythonObject) raises -> XlLogCvFit:
-    """LogisticRegressionCV.fit(X, y, sample_weight): the class codes, the
-    Cs grid, the folds, the weights and the typed requests of the
-    class-weight step and of the fit. The class-weight step (its row
-    weights and the largest class count the stratified folds are checked
-    against) is RUN's (`xl_logcv_fit_run`)."""
-    var nk = x_linear_keys()
-    if not _eq(py_item(fields, nk[].k_penalty), PythonObject("l2")) or _truth(py_item(fields, nk[].k_dual)) or py_item(fields, nk[].k_l1_ratios) is not None:
-        raise Error("mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented")
-    if py_item(fields, nk[].k_scoring) is not None or not _truth(py_item(fields, nk[].k_refit)):
-        raise Error("mojolearn LogisticRegressionCV: scoring and refit=False are not implemented")
-    if not py_contains(Python.tuple("lbfgs", "newton-cg", "newton-cholesky"), py_item(fields, nk[].k_solver)):
-        raise Error("mojolearn LogisticRegressionCV: solver must be lbfgs (newton-* run L-BFGS too)")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], _name(model), context)
-    var n = x.rows
-    var d = x.cols
-    var labels = _xl_class_codes(model, args[1], n, _xl_scope(entries, context))
-    var K = len(labels.classes)
-    var kp = 1 if K == 2 else K
-    var Cs = _xl_cs_grid(py_item(fields, nk[].k_Cs), context)
-    var cv = py_item(fields, nk[].k_cv)
-    var explicit = not (cv is None or _xl_is_int_cv(cv, context))
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var roles = Optional[PythonObject]()
-    var fold_ids = PythonObject(None)
-    var folds = 0
-    if explicit:
-        var splits = _xl_cv_splits(cv, args[0], args[1], context)
-        folds = len(splits)
-        var got = _xl_cv_fold_ids_f32(splits, n, "LogisticRegressionCV", context)
-        fold_ids = got[0]
-        roles = py_present(got[1])
-    else:
-        folds = 5 if cv is None else _int(cv)
-    var sample_weight = args[2]
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var raw = Optional[PythonObject]()
-    if sample_weight is not None:
-        raw = _xl_owned(admit_weight_words(sample_weight, n, context), context)
-    var class_weight = py_item(fields, nk[].k_class_weight)
-    var weigh = sample_weight is not None or class_weight is not None or Bool(roles)
-    # `_class_prep(est, class_weight, classes, codes, sample_weight, True,
-    # class_weight is not None)`: its class-weight words here, its call in RUN
-    var weights = xl_class_weights_unpack(class_weight, labels.classes, context)
-    var sw_addr = 0 if not raw else labels_address(raw.value())
-    var codes = admitted_vector(n, "<f4", context)
-    labels_cast(labels_address(labels.codes), "<i4", labels_address(codes), "<f4", n, context)
-    _ = codes  # keep the Python object alive through the native call above
-    var zeros = admitted_vector(n, "<f4", context)
-    var addrs = List[Int]()
-    var counts = List[Int]()
-    addrs.append(labels_address(codes))
-    _ = codes  # keep the Python object alive through the native call above
-    counts.append(n)
-    addrs.append(labels_address(fold_ids) if explicit else labels_address(zeros))
-    _ = zeros  # keep the Python object alive through the native call above
-    _ = fold_ids  # keep the Python object alive through the native call above
-    counts.append(n)
-    var has_sw = 0
-    if weigh:
-        if not raw:
-            raw = labels_full_f32(n, 1.0, context)
-        # The fit weights, then the raw weights. With class_weight the fit
-        # weights are the class-weight step's row weights, which RUN writes
-        # over this part (the third n words); without, they are the raw ones.
-        addrs.append(labels_address(raw.value()))
-        counts.append(n)
-        addrs.append(labels_address(raw.value()))
-        _ = raw  # keep the Python object alive through the native call above
-        counts.append(n)
-        has_sw = 1
-    if Bool(roles):
-        addrs.append(labels_address(roles.value()))
-        _ = roles  # keep the Python object alive through the native call above
-        counts.append(Int(py=roles.value().size))
-    var yy = _xl_parts(addrs, counts, context)
-    _ = codes  # keep the parts' owners alive through the copies above
-    _ = zeros  # keep the parts' owners alive through the copies above
-    _ = fold_ids  # keep the parts' owners alive through the copies above
-    _ = roles  # keep the parts' owners alive through the copies above
-    var rows_addr = labels_address(yy) + 4 * 2 * n if class_weight is not None else 0
-    var prep = XlClassPrepRequest(True, labels_address(labels.codes), sw_addr, labels_address(weights[0]), rows_addr,
-                                  n, K, weights[1], True)
-    var nc = len(Cs)
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, kp, nc, folds, has_sw]
-    if explicit:
-        ip.append(1)
-    var fp = List[Float64]()
-    fp.append(_float(py_item(fields, nk[].k_tol)))
-    for i in range(nc):  # driver-loop: over the Cs grid
-        fp.append(Cs[i])
-    var sz = xl_logcv_sizes(n, d, kp, folds, nc)
-    var fit = xl_fit_build(entries, ALGO_LOGCV, x.address, n * d, n, d, x.array, labels_address(yy), Int(py=yy.size),
-                           yy, ip^, fp^, sz.out, sz.fw, sz.iw, context)
-    return XlLogCvFit(fit^, prep^, labels.classes, Python.tuple(labels.codes, weights[0], py_or_none(raw)), Cs^, kp,
-                      folds, not explicit)

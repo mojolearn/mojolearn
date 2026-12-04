@@ -38,6 +38,7 @@ from providers.python.member_xlinear_boundary_door import (
     xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std, xl_ridge_cv_public_fit,
     xl_ridge_cv_splits_public_fit, xl_enetcv_public_fit, xl_ridge_classifier_public_fit, xl_classifier_public_query,
     xl_sgd_public_fit, xl_one_class_public, xl_sgd_public_proba, xl_isotonic_public_fit, xl_isotonic_public_transform,
+    xl_logistic_cv_public_fit, xl_logistic_cv_public_proba,
 )
 from core.sgd_member import (
     SGD_MEMBER_REGRESSOR, SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PERCEPTRON,
@@ -48,7 +49,7 @@ from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.x_linear_common_unpack import xl_decision_released
 from core.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
-from x_linear.door_run import LINK_IDENTITY, ROWS_LRCV_PROBA
+from x_linear.door_run import LINK_IDENTITY
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
     XlDecision, xl_decision_build, _attr, _int, _name, _xl_check_fitted, _xl_matrix,
@@ -64,14 +65,8 @@ from bindings.admitted_input_unpack import admitted_vector, admitted_array
 from bindings.x_linear_common_unpack import XlDecision, xl_decision_refuse
 from bindings.classical_labels_door import labels_address, labels_cast, classical_decode_labels
 from x_linear.door_run import XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_decision_run, xl_bayes_sigma_run
-from x_linear.door_run import (
-    xl_logcv_fit_run,
-)
 from bindings.x_linear_cv_unpack import (
-    xl_ridge_cv_refuse, _xl_is_int_cv, xl_fit_logistic_cv_unpack,
-)
-from bindings.x_linear_cv_pack import (
-    xl_fit_logistic_cv_pack,
+    xl_ridge_cv_refuse, _xl_is_int_cv,
 )
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_contains
@@ -173,20 +168,10 @@ def xl_classifier_predict_unpack(model: PythonObject, fields: PythonObject, sour
                              context)
 
 
-def xl_predict_proba_unpack(model: PythonObject, source: PythonObject, entries: XLinearOps,
-                            context: PythonObject) raises -> XlDecision:
-    """LogisticRegressionCV.predict_proba (the decision scores): the
-    decision and the row link in one call. (SGDClassifier's is
-    `xl_sgd_public_proba`, on its member, lane typed-core-L1 wave 4g.)"""
-    var nk = x_linear_keys()
-    var fields = py_fields(model)
-    var x = _xl_infer_x(model, fields, source, entries, context)
-    # ne2-g-linear (N362): decision and row link in one call (XL_OP_DECISION_ROWS,
-    # the same two kernels' words). Both x_linear bindings publish it, so the
-    # former two-call path (decision, then `py2mojo_rows`) is deleted.
-    return xl_decision_build(XL_OP_DECISION_ROWS, x.view(), x.array, py_item(fields, nk[].k_coef_),
-                             py_item(fields, nk[].k_intercept_), LINK_IDENTITY, False,
-                             False, 0, 0, ROWS_LRCV_PROBA, entries, context)
+# TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `xl_predict_proba_unpack`
+# is deleted: LogisticRegressionCV.predict_proba runs on its XLinear member's
+# held state (providers/python/member_xlinear_boundary_door.mojo
+# `xl_logistic_cv_public_proba`). Code recoverable at the parent of this commit.
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4g, 2026-12-04): `_xl_offset` and
@@ -477,9 +462,7 @@ def xl_predict_proba(model: PythonObject, source: PythonObject, lrcv: Bool, entr
     (XL_OP_DECISION_ROWS)."""
     if not lrcv:
         return xl_sgd_public_proba(model, source, entries, context)
-    var call = xl_predict_proba_unpack(model, source, entries, context)
-    xl_decision_released(call)
-    return xl_scores_pack(model, call)
+    return xl_logistic_cv_public_proba(model, source, entries, context)
 
 
 def xl_classifier_score(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
@@ -709,14 +692,13 @@ def xl_fit_elastic_net_cv(model: PythonObject, args: PythonObject, entries: XLin
 
 
 def xl_fit_logistic_cv(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """LogisticRegressionCV.fit(X, y, sample_weight): the class-weight step,
-    the stratified fold check and the fit are one RUN (`xl_logcv_fit_run`)."""
-    var fields = py_fields(model)
-    var call = xl_fit_logistic_cv_unpack(model, fields, args, entries, context)
-    var py = Python()
-    with GILReleased(py):
-        xl_logcv_fit_run(call.fit.request, call.prep, call.stratified, call.folds)
-    return xl_fit_logistic_cv_pack(model, fields, call, context)
+    """LogisticRegressionCV.fit(X, y, sample_weight) on its XLinear member
+    (`xl_logistic_cv_public_fit`, lane typed-core-L1 wave 4h): the
+    class-weight step, the stratified fold check and the fit are one RUN.
+    The old `xl_fit_logistic_cv_unpack`, `XlLogCvFit` and
+    `xl_fit_logistic_cv_pack` are deleted; code recoverable at the parent of
+    that commit."""
+    return xl_logistic_cv_public_fit(model, args, entries, context)
 
 
 # ------------------------------------------------------------------ door
