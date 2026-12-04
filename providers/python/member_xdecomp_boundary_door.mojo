@@ -624,18 +624,23 @@ def xdecomp_member_state(model: PythonObject, fields: PythonObject, context: Pyt
 
 
 def _nmf_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    var count = py_get(fields, "n_components_")
-    var features = py_get(fields, "n_features_in_")
+    # The old door took the component count and width from components_'s shape (h.rows / h.cols of its admitted
+    # components_), never from n_components_ / n_features_in_: a model carrying components_ alone (loaded, cloned,
+    # user-assigned) was accepted. Kept the same: the shape decides, so the view is always components_'s own shape.
+    # Import path only (a hold hit never gets here); transform still checks X against n_features_in_ in its door.
+    var components = py_get(fields, "components_")
+    if components is None:
+        raise Error("NotFittedError: this member is not fitted yet")
     var iterations = py_get(fields, "n_iter_")
     var residual = py_get(fields, "reconstruction_err_")
-    if count is None or features is None or py_get(fields, "components_") is None:
-        raise Error("NotFittedError: this member is not fitted yet")
-    var scalars: List[Float64] = [Float64(nmf_int(count, context)), Float64(nmf_int(features, context)),
-        Float64(nmf_int(iterations, context)) if iterations is not None else 0.0,
-        Float64(py=residual) if residual is not None else 0.0]
     var call = member_new(plan)
+    var scalars = List[Float64]()
     try:
+        # components_ admitted first (2-D f32, the old door's refusal), then its shape is the count and width
         _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
+        scalars = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
+            Float64(nmf_int(iterations, context)) if iterations is not None else 0.0,
+            Float64(py=residual) if residual is not None else 0.0]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
