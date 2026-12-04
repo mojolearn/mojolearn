@@ -93,3 +93,11 @@ def training_primitive_call(entries: PythonObject, op: Int, addresses: List[Int]
     var provider = neural_descriptor_connect_factory_once(
         py_item(entries, nk[].k_neural_primitives_api_v1), String(PRIMITIVE_ABI_NAME), TRAINING_PRIMITIVE_COUNT)
     return neural_descriptor_execute(provider, op, addresses, ints, floats)
+
+
+def training_optimizer_call(entries: PythonObject, op: Int, addresses: List[Int], ints: List[Int],
+                            floats: List[Float64]) raises -> Int:
+    """One operation `op` (OPT_NATIVE_*) of the connected training image's optimizer native table with the GIL
+    released (lane typed-core-L8 wave 4f: the device-array layer entries the doors read by name). `entries` is the
+    bridge's admitted cells of one mode: the factory is one dictionary read, its provider connected once."""
+    return neural_descriptor_execute(optimizer_provider_entries(entries), op, addresses, ints, floats)

@@ -59,11 +59,13 @@ def connect(training):
     bindings = {}
     metadata_bindings = {}
     # neural_primitives_api_v1: the host layer doors' typed table (lane typed-core-L8 wave 4e; both images export it)
+    # ce_loss / ce_loss_dev: no longer retained (lane typed-core-L8 wave 4f: cross_entropy calls PRIM_CE_LOSS and
+    # OPT_NATIVE_CE_LOSS_DEV of the typed tables)
     entries = ("optimizer_native_api_v1", "neural_primitives_api_v1", "training_numeric_mode",
-               "linear_forward_dev", "linear_backward_dev", "ce_loss", "ce_loss_dev",
+               "linear_forward_dev", "linear_backward_dev",
                "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train", "mlp_sessions_rows", "mlp_sessions",
                "residual_dropout", "residual_dropout_backward") + _DEVICE_LAYER_ENTRIES
-    optional_entries = ("linear_forward_dev", "linear_backward_dev", "ce_loss_dev", "chunked_lm_head_v2_loss",
+    optional_entries = ("linear_forward_dev", "linear_backward_dev", "chunked_lm_head_v2_loss",
                         "chunked_lm_head_v2_train", "mlp_sessions_rows", "mlp_sessions", "residual_dropout",
                         "residual_dropout_backward") + _DEVICE_LAYER_ENTRIES
     for mode in ("identical", "fast"):  # glue: connect every supported numeric-mode ABI at import

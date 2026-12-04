@@ -51,7 +51,15 @@ def native_primitive_operation(op: Int, a: List[Int], p: List[Int], f: List[Floa
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/SAMBA_LEFTOVERS.patch
     # (operation 7, the fused head loss; its slot is refused as an unknown operation)
     if op == 8:
-        return identical_ce_loss_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), f32_ptr(a[3]),
+        # lane typed-core-L8 wave 4f: the row-buffer word. Address 0 under SUM / MEAN is "no rows" (None: the rows
+        # are not written or downloaded, the by-name `ce_loss` entry's `_ce_row_ptr`); under NONE the rows are the
+        # result and a null address is refused.
+        var rows = Optional[MutPointer[Float32, MutUntrackedOrigin]](None)
+        if a[1] != 0:
+            rows = f32_ptr(a[1])
+        elif p[3] == 0:
+            raise Error("ce_loss: null row address under reduction none")
+        return identical_ce_loss_host(ctx, f32_ptr(a[0]), rows, f32_ptr(a[2]), f32_ptr(a[3]),
             i32_ptr(a[4]), p[0], p[1], p[2], p[3], p[4], p[5], Float32(f[0]))
     if op == 9:
         return parallel_accumulate_host(ctx, f32_ptr(a[0]), f32_ptr(a[1]), p[0], p[1], p[2])
@@ -93,7 +101,8 @@ def native_primitive_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
             raise Error(_prim_name(op) + ": invalid native descriptor arity")
         var a = native_descriptor_words(aa, na)
         for i in range(na):  # small-loop(the admitted primitive's fixed buffer addresses)
-            if a[i] == 0 and op != 22 and op != 23:
+            # op 8 slot 1: the optional row buffer (judged by op 8 itself, lane typed-core-L8 wave 4f).
+            if a[i] == 0 and op != 22 and op != 23 and not (op == 8 and i == 1):
                 raise Error(_prim_name(op) + ": null buffer address at slot " + String(i))
         var p = native_descriptor_words(pp, np)
         var f = List[Float64]()

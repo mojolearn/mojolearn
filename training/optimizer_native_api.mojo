@@ -43,7 +43,14 @@ comptime OPT_NATIVE_MLP_SESSIONS = 22
 # TrainDeviceArray, read in place on the device (GPU training image only; the
 # host image refuses it in the device-array words).
 comptime OPT_NATIVE_NEURAL_RNG_DEV = 23
-comptime OPT_NATIVE_COUNT = 24
+# lane typed-core-L8 wave 4f: the training device-array entries the doors read by name (`ce_loss_dev`, `clip_dev`,
+# `accumulate_dev`, `mlp_sessions_dev`; their bodies, GPU training image only; the host image refuses them in the
+# device-array words). Word layouts in training/optimizer_native_extra.mojo.
+comptime OPT_NATIVE_CE_LOSS_DEV = 24
+comptime OPT_NATIVE_CLIP_DEV = 25
+comptime OPT_NATIVE_ACCUMULATE_DEV = 26
+comptime OPT_NATIVE_MLP_SESSIONS_DEV = 27
+comptime OPT_NATIVE_COUNT = 28
 
 
 struct OptimizerStepCall(Movable):

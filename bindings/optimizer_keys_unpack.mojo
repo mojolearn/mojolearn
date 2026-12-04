@@ -163,8 +163,6 @@ struct OptimizerKeys(Defaultable, Movable):
     var k_bits_at: PythonObject
     var k_buf_initialized: PythonObject
     var k_buffer_types: PythonObject
-    var k_ce_loss: PythonObject
-    var k_ce_loss_dev: PythonObject
     var k_container_types: PythonObject
     var k_cross_entropy: PythonObject
     var k_dampening: PythonObject
@@ -277,8 +275,6 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_bits_at = PythonObject(None)
         self.k_buf_initialized = PythonObject(None)
         self.k_buffer_types = PythonObject(None)
-        self.k_ce_loss = PythonObject(None)
-        self.k_ce_loss_dev = PythonObject(None)
         self.k_container_types = PythonObject(None)
         self.k_cross_entropy = PythonObject(None)
         self.k_dampening = PythonObject(None)
@@ -395,8 +391,6 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     nk[].k_bits_at = py_key("bits_at")
     nk[].k_buf_initialized = py_key("buf_initialized")
     nk[].k_buffer_types = py_key("buffer_types")
-    nk[].k_ce_loss = py_key("ce_loss")
-    nk[].k_ce_loss_dev = py_key("ce_loss_dev")
     nk[].k_container_types = py_key("container_types")
     nk[].k_cross_entropy = py_key("cross_entropy")
     nk[].k_dampening = py_key("dampening")

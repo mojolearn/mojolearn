@@ -99,7 +99,7 @@ from training.estimator import (
 # lane fam2-neural (2026-10-04): device tensors for the training ops
 from training.dev_tensors import (
     IDN_TRAIN_DEV_TENSORS, train_dev_alloc, train_dev_free, train_dev_put, train_dev_get, train_dev_view,
-    train_dev_copy, train_linear_forward_dev, train_linear_backward_dev, train_ce_loss_dev,
+    train_dev_copy, train_linear_forward_dev, train_linear_backward_dev,
 )
 # lane vdf-linalg2 (2026-11-24): the RMS-normalization and embedding layers on device arrays
 from training.dev_tensors_layers import (
@@ -504,39 +504,10 @@ def mlp_sessions_dev_binding(handles: PythonObject, rows: PythonObject, params: 
     return PythonObject(count)
 
 
-def ce_loss_dev_binding(
-    loss_addr: PythonObject,
-    row_addr: PythonObject,
-    targets_addr: PythonObject,
-    handles: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ce_loss` with the logits and their gradient as device arrays.
-    handles = [dlogits (written when want_grad != 0; any open handle
-    otherwise), logits]; `params` is `ce_loss`'s list, word for word (7
-    values); loss, row and targets are host addresses as there. Returns
-    `count`."""
-    if len(params) != 7:
-        raise Error("ce_loss_dev: params must contain 7 values, got " + String(len(params)))
-    var hs = _handles(handles, 2, "ce_loss_dev")
-    var lp = _f32_ptr(Int(py=loss_addr))
-    var reduction = Int(py=params[3])
-    var rp = _ce_row_ptr(row_addr, reduction)
-    var tp = _i32_ptr(Int(py=targets_addr))
-    var n_rows = Int(py=params[0])
-    var vocab = Int(py=params[1])
-    var ignore_index = Int(py=params[2])
-    var num_items = Int(py=params[4])
-    var want_grad = Int(py=params[5])
-    var label_smoothing = Float32(Float64(py=params[6]))
-    var count = 0
-    with GILReleased(Python()):
-        var ctx = neural_ctx[_NEURAL_CTX]()
-        count = train_ce_loss_dev(
-            ctx, lp, rp, hs[0], hs[1], tp, n_rows, vocab, ignore_index, reduction, num_items, want_grad,
-            label_smoothing,
-        )
-    return PythonObject(count)
+# TOMBSTONE: the by-name `ce_loss_dev` entry (made unnecessary: cross_entropy on device logits calls
+# OPT_NATIVE_CE_LOSS_DEV of optimizer_native_api_v1, training/optimizer_native_extra_gpu.mojo) deleted 2026-12-04 by
+# lane typed-core-L8 wave 4f; code recoverable at 555c170c81.
+# Restore: git show 555c170c81:bindings/_mojolearn_training.mojo
 
 
 def ce_loss_binding(
@@ -1023,7 +994,6 @@ def build__mojolearn_training() -> PythonObject:
             m.def_function[train_dev_get_binding]("train_dev_get")
             m.def_function[linear_forward_dev_binding]("linear_forward_dev")
             m.def_function[linear_backward_dev_binding]("linear_backward_dev")
-            m.def_function[ce_loss_dev_binding]("ce_loss_dev")
             m.def_function[rms_norm_forward_dev_binding]("rms_norm_forward_dev")
             m.def_function[rms_norm_backward_dev_binding]("rms_norm_backward_dev")
             m.def_function[embedding_forward_dev_binding]("embedding_forward_dev")
