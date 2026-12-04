@@ -917,15 +917,21 @@ def _fit_tsvd(slot: _Slot, call: _Call) raises:
     slot[].scalars = [Float64(nc), Float64(cols)]
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
+        # the fit's projection of the X it just tested (or the caller found finite): not tested again, as the
+        # door's `_project(..., test=False)` (wave 4f; values unchanged, one redundant test fewer)
+        call[].flags |= MEMBER_X_FINITE
         _query(slot, call, False)
 
 
 def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: Int, nc: Int) raises:
     var estimator = String("TruncatedSVD")
     var route = call[].route
+    # MEMBER_X_FINITE (lane typed-core-L5 wave 4f): the caller's admission found X finite, so the entries do not
+    # test it again (the public door's `test = not admitted.finite` word); 0: tested, as before.
+    var test = (call[].flags & MEMBER_X_FINITE) == 0
     var request = TSVDFitRequest(held.x, Int(slot[].components.unsafe_ptr()),
         Int(slot[].singular.unsafe_ptr()), Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()),
-        rows, cols, nc, 0, 0, False, 0, True, TSVD_GRAM, held.fold())
+        rows, cols, nc, 0, 0, False, 0, test, TSVD_GRAM, held.fold())
     if held.index >= 0:
         request.route = TSVD_FOLD
         var words = TSVDNativeDriver(route.fourth.call).fit(request)
@@ -941,7 +947,8 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
         request.seed = Int(slot[].words[8])
         request.route = TSVD_RANDOMIZED
         var result = TSVDNativeDriver(route.second.call).fit(request)
-        admitted_finite_refuse(result.finite, estimator)
+        if test:
+            admitted_finite_refuse(result.finite, estimator)
     else:
         # RUN, as the door's `_tsqr_connection` (cols >= 2 and nc >= 1 hold here: refused above)
         var tsqr = tsvd_tsqr_route(route.has_second and (flags & (DECOMP_ROUTE_TSQR | DECOMP_ROUTE_TSQR_MISSING)) != 0,
@@ -952,12 +959,14 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
             tsvd_tsqr_refuse((flags & DECOMP_ROUTE_TSQR) != 0)  # RUN
             request.route = TSVD_TSQR
             var result = TSVDNativeDriver(route.second.call).fit(request)
-            admitted_finite_refuse(result.finite, estimator)
+            if test:
+                admitted_finite_refuse(result.finite, estimator)
         else:
             request.route = tsvd_exact_route((flags & DECOMP_ROUTE_FUSED) != 0)  # RUN
             var fused = request.route == TSVD_FUSED
             var result = driver.fit(request)
-            admitted_finite_refuse(result.finite, estimator)
+            if test:
+                admitted_finite_refuse(result.finite, estimator)
             explained = not fused
         if explained:
             request.route = TSVD_EXPLAINED
@@ -1066,11 +1075,13 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
     else:
         # The door's resident route: components_ read from the lease's device
         # copy (uploaded once per fitted state), never uploaded per call.
+        # MEMBER_X_FINITE: the caller found X finite (the door's `not admitted.finite`), no second test.
+        var test = not inverse and (call[].flags & MEMBER_X_FINITE) == 0
         var lease = _lease(slot, call)
         var request = TSVDQueryRequest(x_at, Int(slot[].components.unsafe_ptr()), call[].dst.data,
-            rows, slot[].features, slot[].keep, inverse, not inverse, lease > 0, lease)
+            rows, slot[].features, slot[].keep, inverse, test, lease > 0, lease)
         var status = TSVDNativeDriver(call[].route.entry.call).query(request)
-        if not inverse:
+        if test:
             admitted_finite_refuse(status, estimator)
 
 
