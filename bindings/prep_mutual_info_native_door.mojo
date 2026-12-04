@@ -31,6 +31,7 @@ from bindings.prep_select_run import (
     mi_class_count_stage, mi_int_words, mi_class_check, mi_discrete_check, mi_stage, mi_scatter, MiProgram,
 )
 from bindings.prep_keys_unpack import prep_keys, PREP_OPN_MUTUAL_INFO_CLASSIF
+from bindings.py_scalars import builtin_types
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -130,11 +131,11 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
     `mi_gather_stage`, `mi_stage`) on the encode owner's transport; PACK:
     the float32 scores Array."""
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var discrete_target = op == PREP_OPN_MUTUAL_INFO_CLASSIF
     var x = args[0]
     var y = args[1]
-    var k = Int(py=py_call_typed(b.int, args[3]))
+    var k = Int(py=py_call_typed(b[].t_int, args[3]))
     mi_check_neighbors(k)
     var mode = _default_mode(context)
     var entries = _entries(mode, context)

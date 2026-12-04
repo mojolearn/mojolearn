@@ -91,6 +91,7 @@ from bindings.operation_names_metric import (
     METRIC_OPN_FAMILY_METRIC_RMSLE,
     METRIC_OPN_FAMILY_METRIC_TWEEDIE,
 )
+from bindings.py_scalars import builtin_types
 
 # TOMBSTONE: `_Prog` (the third copy of the metric program builder, with a per-program Python opcode
 # snapshot), the Python-holding `_Reg`, `_reg_run` and the `_arena_*` readers deleted 2026-11-12 by lane
@@ -191,7 +192,7 @@ def _reg_new(args: PythonObject, multioutput: PythonObject, caller: String, vari
     """UNPACK `_Reg(y_true, y_pred, sample_weight, multioutput, caller)` from
     args = (y_true, y_pred, sample_weight, ...): the typed `_Reg`, with the
     admitted y, p (and w) appended to `pins` in the program's input order."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var y = _reg_target(args[0], "y_true", caller, context)
     var p = _reg_target(args[1], "y_pred", caller, context)
     var n = Int(py=y[1])
@@ -203,7 +204,7 @@ def _reg_new(args: PythonObject, multioutput: PythonObject, caller: String, vari
     var w = _reg_weights(args[2], n, caller, context)
     var mo = String("uniform_average")
     var custom = List[Float64]()
-    if family_isinstance(multioutput, b.str):
+    if family_isinstance(multioutput, b[].t_str):
         var allowed = Python.tuple(PythonObject("raw_values"), PythonObject("uniform_average"))
         if variance_ok:
             allowed = Python.tuple(PythonObject("raw_values"), PythonObject("uniform_average"), PythonObject("variance_weighted"))
@@ -240,7 +241,7 @@ def _metric_real(value: PythonObject, context: PythonObject) raises -> Bool:
 
 def _check_alpha(alpha: PythonObject, context: PythonObject) raises -> Float64:
     """`_expansion_metrics._check_alpha`: a real number in [0, 1]."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if not _metric_real(alpha, context):
         raise Error("alpha must be a real number in [0, 1]")
     var value = metric_float(alpha, context)
@@ -298,11 +299,11 @@ def _max_error(args: PythonObject, context: PythonObject) raises -> PythonObject
 
 def _explained_variance(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var pins = List[PythonObject]()
     var r = _reg_new(args, args[3], "explained_variance_score", True, pins, context)
     var out = reg_explained_variance_stages(r, metric_term("sq"), metric_term("diff"),
-                                            Bool(py=py_call(b.bool, args[4])))
+                                            Bool(py=py_call(b[].t_bool, args[4])))
     var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[5], context)
     return _reg_result(r, out, arena, context)
 
@@ -310,7 +311,7 @@ def _explained_variance(args: PythonObject, context: PythonObject) raises -> Pyt
 def _tweedie_power(power: PythonObject, context: PythonObject) raises -> Float64:
     if not _metric_real(power, context):
         raise Error("power must be a real number")
-    return Float64(py=family_call(native_loaded_module("builtins").float, power))
+    return Float64(py=family_call(builtin_types()[].t_float, power))
 
 
 def _tweedie(args: PythonObject, power_obj: PythonObject, caller: String, d2: Bool,
@@ -324,7 +325,7 @@ def _tweedie(args: PythonObject, power_obj: PythonObject, caller: String, d2: Bo
         raise Error("Multioutput not supported in " + caller)
     if d2 and r.n < 2:
         _undefined("D^2 score is not well-defined with less than two samples.", context)
-        return py_call(native_loaded_module("builtins").float, PythonObject("nan"))
+        return py_call(builtin_types()[].t_float, PythonObject("nan"))
     var tw = reg_tweedie_stages(r, metric_term("tweedie"), power, d2, caller)
     var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[3], context)
     if tw.fy != _NONE:
@@ -339,7 +340,7 @@ def _d2_pinball(args: PythonObject, alpha_obj: PythonObject, context: PythonObje
     var r = _reg_new(args, args[3], "d2_pinball_score", False, pins, context)
     if r.n < 2:
         _undefined("D^2 score is not well-defined with less than two samples.", context)
-        return py_call(native_loaded_module("builtins").float, PythonObject("nan"))
+        return py_call(builtin_types()[].t_float, PythonObject("nan"))
     var out = reg_d2_pinball_stages(r, metric_term("pinball"), alpha)
     var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[4], context)
     return _reg_result(r, out, arena, context)
@@ -348,13 +349,13 @@ def _d2_pinball(args: PythonObject, alpha_obj: PythonObject, context: PythonObje
 def _r2_options(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`r2_score_options`: SS_res over SS_tot per output, one program;
     args = (y_true, y_pred, sample_weight, multioutput, force_finite, mode)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var pins = List[PythonObject]()
     var r = _reg_new(args, args[3], "r2_score", True, pins, context)
     if r.n < 2:
         _undefined("R^2 score is not well-defined with less than two samples.", context)
-        return py_call(b.float, PythonObject("nan"))
-    var out = reg_r2_stages(r, metric_term("sq"), Bool(py=py_call(b.bool, args[4])))
+        return py_call(b[].t_float, PythonObject("nan"))
+    var out = reg_r2_stages(r, metric_term("sq"), Bool(py=py_call(b[].t_bool, args[4])))
     var arena = metric_plan_run_from(r.plan, pins, UInt64(0), _reg_src(), args, args[5], context)
     return _reg_result(r, out, arena, context)
 
@@ -362,8 +363,8 @@ def _r2_options(args: PythonObject, context: PythonObject) raises -> PythonObjec
 def _regression_report(args: PythonObject, context: PythonObject) raises -> PythonObject:
     # The existing report's stage order and shared target loads are retained.
     # This is orchestration migration, not a new performance/default decision.
-    var b = native_loaded_module("builtins")
-    if py_type(args[5]) is not b.str or String(args[5]) != "identical":
+    var b = builtin_types()
+    if py_type(args[5]) is not b[].t_str or String(args[5]) != "identical":
         raise Error("regression_report requires numeric_mode='identical'")
     from bindings.host_inference_scalars_door import host_inference_scalar
     host_inference_scalar(args[4], context, True)
@@ -394,7 +395,7 @@ def _regression_report(args: PythonObject, context: PythonObject) raises -> Pyth
     py_setitem(result, nk[].k_mean_absolute_error, _reg_result(r, mae, arena, context))
     if r.n < 2:
         _undefined("R^2 score is not well-defined with less than two samples.", context)
-        py_setitem(result, nk[].k_r2_score, py_call(b.float, PythonObject("nan")))
+        py_setitem(result, nk[].k_r2_score, py_call(b[].t_float, PythonObject("nan")))
     else:
         py_setitem(result, nk[].k_r2_score, _reg_result(r, r2, arena, context))
     return result

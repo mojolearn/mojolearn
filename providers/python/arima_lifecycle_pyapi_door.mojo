@@ -18,6 +18,7 @@ from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item
 from bindings.tsa_arima_route_unpack import arima_device_admit
 from providers.python.device_route_boundary_door import device_route_clear
+from bindings.py_scalars import builtin_types
 
 
 def arima_order(value: PythonObject, width: Int, name: String, context: PythonObject) raises -> PythonObject:
@@ -124,8 +125,8 @@ def arima_initialize(model: PythonObject, args: PythonObject, context: PythonObj
 def arima_parameter(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = tsa_keys()
     var fields = _fields(model)
-    var b = native_loaded_module("builtins")
-    if py_type(args[0]) is not b.str:
+    var b = builtin_types()
+    if py_type(args[0]) is not b[].t_str:
         raise Error("TypeError: ARIMA parameter name must be an exact string")
     var name = String(py=args[0])
     var intercept = _integer(py_item(fields, nk[].k_k_), context)

@@ -85,6 +85,7 @@ from bindings.prep_keys_unpack import (
     PREP_OPN_MUTUAL_INFO_CLASSIF, PREP_OPN_PREDICT, PREP_OPN_PREDICT_PROBA, PREP_OPN_SCORE, PREP_OPN_TRANSFORM,
 )
 from bindings.py_balanced import py_item
+from bindings.py_scalars import builtin_types
 
 
 
@@ -685,7 +686,7 @@ def prep_rfe_call(model: PythonObject, op: Int, operation: String, args: PythonO
         var indices = Bool(py=args[0])
         if not indices:
             # list(mask): one call (p3-prep)
-            return py_call(native_loaded_module("builtins").list, mask)
+            return py_call(builtin_types()[].t_list, mask)
         # The kept indices by a pointer scan of the fitted bool list.
         var keep = _support_columns(mask)
         var result = Python.list()

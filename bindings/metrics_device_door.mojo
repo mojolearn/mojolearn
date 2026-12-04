@@ -27,6 +27,7 @@ from core.device_route import device_cpu_fast
 from core.function_device import FunctionDevice, function_device_default
 from core.mode_answer import MODE_FAMILY_RESOLVER, answer_mode_word
 from providers.python.function_device_boundary_door import function_device_admit
+from bindings.py_scalars import builtin_types
 
 comptime METRICS_HAS_GPU = True
 comptime METRICS_HAS_CPU = True
@@ -51,8 +52,8 @@ def metric_device_identical(mode: PythonObject, context: PythonObject) raises:
     var word = mode
     if word is None:
         word = context["backend_fields"]["_DEFAULT_MODE"]
-    var b = native_loaded_module("builtins")
-    if py_type(word) is not b.str:
+    var b = builtin_types()
+    if py_type(word) is not b[].t_str:
         return
     var selected = String(py=py_call(py_call(word.strip).lower))
     if selected != "identical" and selected != "fast":

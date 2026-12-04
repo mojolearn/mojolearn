@@ -25,8 +25,6 @@ The operation codes belong to this door alone: no existing dispatch chain reads 
 """
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_setitem, py_setattr, py_item, py_contains
@@ -65,6 +63,7 @@ from signal.sig_decide import (
     sig_seg_finish, sig_density_scale, sig_stft_scale, sig_stft_geometry, sig_istft_lengths, sig_istft_tables,
 )
 from core.d64_words import dv
+from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
 
 # The operation codes python/mojolearn/signal.py passes (literals there, in this order).
 comptime SIG_DOOR_LFILTER = 1
@@ -2216,16 +2215,4 @@ def x_signal_finish(var job: SigJob) raises -> PythonObject:
 
 
 def x_signal_python_error(error: Error) -> PyObjectPtr:
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("NotImplementedError:"):
-        return raise_python_exception(error_without_class(error, "NotImplementedError"),
-                                      ExceptionType("PyExc_NotImplementedError"))
-    if message.startswith("IndexError:"):
-        return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_IMPORT | ERR_NOT_IMPLEMENTED | ERR_INDEX)

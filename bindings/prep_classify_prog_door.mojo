@@ -37,6 +37,7 @@ from bindings.scaler_route_unpack import (
     SCALER_CAP_TRANSPORT, SCALER_CAP_RUN_OUT, SCALER_CAP_RUN_SCRATCH, SCALER_CAP_RUN_RANGES,
     SCALER_CAP_DEV_PUT, SCALER_CAP_DEV_FREE, SCALER_CAP_DEV_TAKE,
 )
+from bindings.py_scalars import builtin_types
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -60,7 +61,7 @@ def f32_array(count: Int, context: PythonObject) raises -> PythonObject:
 
 def i32_array(count: Int, context: PythonObject) raises -> PythonObject:
     """A zeroed int32 vector Array of `count` words (at least one)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var n = max(count, 1)
     var store = native_array_zeros("i", n)
     return classical_wrap_array(store, Python.tuple(n), "<i4", "C", context["output_context"])

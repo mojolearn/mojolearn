@@ -21,6 +21,7 @@ from bindings.prophet_keys_unpack import prophet_keys
 from bindings.py_balanced import py_item
 from bindings.forecast_device_door import forecast_device_admit
 from providers.python.device_route_boundary_door import device_route_clear
+from bindings.py_scalars import builtin_types
 
 
 comptime _PROPHET_LAYOUT_SLOT = "xseq_prophet_layout_v1"  # p3-cnn-sequence-tsa class record
@@ -59,7 +60,7 @@ def prophet_fields(model: PythonObject, context: PythonObject) raises -> PythonO
 def prophet_initialize(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = prophet_keys()
     var fields = prophet_fields(model, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # `device` (None, "gpu" or "cpu"), the last argument, is checked first,
     # before any field changes, in the shared refusal words.
     forecast_device_admit(args[13], context)
@@ -68,9 +69,9 @@ def prophet_initialize(model: PythonObject, args: PythonObject, context: PythonO
             classical_admit_value(args[i], py_item(context, nk[].k_xseq_lifecycle_context))
         else:
             prophet_scalar(args[i], context)
-    if not prophet_text(args[0], context) or String(py=py_call(b.str, args[0])) != "linear":
+    if not prophet_text(args[0], context) or String(py=py_call(b[].t_str, args[0])) != "linear":
         raise Error("NotImplementedError: ProphetForecaster: requested growth is not implemented ('linear')")
-    if not prophet_text(args[7], context) or (String(py=py_call(b.str, args[7])) != "additive" and String(py=py_call(b.str, args[7])) != "multiplicative"):
+    if not prophet_text(args[7], context) or (String(py=py_call(b[].t_str, args[7])) != "additive" and String(py=py_call(b[].t_str, args[7])) != "multiplicative"):
         raise Error("ValueError: seasonality_mode must be 'additive' or 'multiplicative'")
     var names = Python.tuple("growth", "changepoints", "n_changepoints", "changepoint_range",
         "yearly_seasonality", "weekly_seasonality", "daily_seasonality", "seasonality_mode",
@@ -79,9 +80,9 @@ def prophet_initialize(model: PythonObject, args: PythonObject, context: PythonO
     for i in range(len(names)):  # driver-loop: native scalar normalization into staged constructor state
         var value = args[i]
         if i == 2 or i == 11:
-            value = py_call(b.int, value)
+            value = py_call(b[].t_int, value)
         elif i == 3 or (i >= 8 and i <= 10):
-            value = py_call(b.float, value)
+            value = py_call(b[].t_float, value)
         py_setitem(updates, names[i], value)
     py_setitem(updates, nk[].k_seasonalities, Python.dict())
     py_setitem(updates, "device", args[13])

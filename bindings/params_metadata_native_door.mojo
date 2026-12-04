@@ -13,6 +13,7 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setit
 from bindings.mode_metadata_native_door import _fields, _class_fields, _truth
 from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
 from bindings.params_keys_unpack import params_keys
+from bindings.py_c_entry import c_entry_args
 
 
 def _resolved(cls: PythonObject, name: PythonObject, missing: PythonObject) raises -> PythonObject:
@@ -309,9 +310,7 @@ def _read(model: PythonObject, deep: Bool, context: PythonObject,
 
 def params_metadata_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 3:
-            raise Error("TypeError: parameter metadata expects model, deep and native context")
+        var args = c_entry_args(args_ptr, 3, "TypeError: parameter metadata expects model, deep and native context")
         var result = _read(args[0], _truth(args[1]), args[2], Python.list())
         return result.steal_data()
     except error:

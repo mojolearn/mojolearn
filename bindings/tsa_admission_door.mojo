@@ -18,6 +18,7 @@ from bindings.tensor_view import TensorView
 from core.cast_in import CAST_KIND_BOOL, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item
+from bindings.py_scalars import builtin_types
 
 
 def tsa_scalar(value: PythonObject, context: PythonObject, integer: Bool = False) raises -> PythonObject:
@@ -217,15 +218,15 @@ def tsa_component_index(value: PythonObject, context: PythonObject) raises -> Py
     var nk = tsa_keys()
     if value is None:
         return value
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.bool or _one_of(py_type(value), py_item(context, nk[].k_integer_types)):
-        return py_call(b.int, value)
+    var b = builtin_types()
+    if py_type(value) is b[].t_bool or _one_of(py_type(value), py_item(context, nk[].k_integer_types)):
+        return py_call(b[].t_int, value)
     if py_type(value) is py_get(context, nk[].k_ndarray):
         var snapshot_pin = AdmittedTypedPin()
         var snapshot = admit_view(value, "component index", context, snapshot_pin)
         _ = snapshot_pin^  # metadata only: no word of the buffer is read
         if len(snapshot.shape) == 0 and admitted_view_kind(snapshot, "component index")[0] != CAST_KIND_FLOAT:
-            return py_call(b.int, tsa_scalar(value, context))
+            return py_call(b[].t_int, tsa_scalar(value, context))
     raise Error("TypeError: Holt-Winters component indices require native integers")
 
 

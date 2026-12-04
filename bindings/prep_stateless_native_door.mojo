@@ -9,11 +9,8 @@
 from std.memory import unsafe_memcpy, bitcast
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.prep_context_native_door import prep_operation_context
-from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, optimizer_python_error
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
@@ -58,6 +55,8 @@ from bindings.prep_normalizer_fit_pack import normalizer_fit
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 # lane sc-prep-1 (2026-11-28): the count-data transformers, kinds "sc_*" (dense and CSR X)
 from bindings.prep_scprep_native_door import scprep_dispatch, scprep_csr_like
+from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
+from bindings.py_scalars import builtin_types
 
 
 
@@ -108,9 +107,9 @@ def _int_like(value: PythonObject, context: PythonObject) raises -> Bool:
 
 
 def _norm_code(fields: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var norm = fields["norm"]
-    if py_type(norm) is b.str:
+    if py_type(norm) is b[].t_str:
         var text = String(norm)
         if text == "l1":
             return 0
@@ -158,7 +157,7 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, context: Pytho
         _ = _norm_code(fields)
     elif kind == "polynomial":
         var order = fields["order"]
-        if py_type(order) is not native_loaded_module("builtins").str or (String(order) != "C" and String(order) != "F"):
+        if py_type(order) is not builtin_types()[].t_str or (String(order) != "C" and String(order) != "F"):
             raise Error("mojolearn: PolynomialFeatures order must be 'C' or 'F'")
         var degrees = _degrees(fields, context)
         var replacement = not Bool(py=fields["interaction_only"])
@@ -197,8 +196,8 @@ def _transform(model: PythonObject, kind: String, values: PythonObject, context:
     var n = Int(py=values[3])
     var d = Int(py=values[4])
     var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not native_loaded_module("builtins").int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(native_loaded_module("builtins").str, fitted)))
+    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
+        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
     var entries = stateless_entries(model, fields["numeric_mode_"], context)
     var caps = stateless_caps(model, entries)
     var inputs = Python.list(Python.tuple(0, values))
@@ -206,7 +205,7 @@ def _transform(model: PythonObject, kind: String, values: PythonObject, context:
     if kind == "binarizer":
         # X, the threshold word, then the output as arena words.
         var threshold = classical_typed(Python.tuple(1), "<f4", context["output_context"])
-        _ptr(threshold)[0] = Float32(Float64(py=py_call(native_loaded_module("builtins").float, fields["threshold"])))
+        _ptr(threshold)[0] = Float32(Float64(py=py_call(builtin_types()[].t_float, fields["threshold"])))
         _ = threshold  # keep the Python object alive through the native call above
         _ = py_call(inputs.append, Python.tuple(n * d, Python.tuple(0, threshold, PythonObject(None), 1, 1)))
         var out = n * d + 1
@@ -290,7 +289,7 @@ def _f64_input(value: PythonObject, context: PythonObject) raises -> PythonObjec
     var words = classical_typed(Python.tuple(2), "<f4", context["output_context"])
     var bits = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(words)))
     _ = words  # keep the Python object alive through the native call above
-    bits[0] = bitcast[DType.uint64](Float64(py=py_call(native_loaded_module("builtins").float, value)))
+    bits[0] = bitcast[DType.uint64](Float64(py=py_call(builtin_types()[].t_float, value)))
     _ = words  # keep the Python object alive through the native call above
     return words
 
@@ -369,8 +368,8 @@ def _select_keep(model: PythonObject, fields: PythonObject, values: PythonObject
         raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
     var d = Int(py=values[4])
     var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not native_loaded_module("builtins").int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(native_loaded_module("builtins").str, fitted)))
+    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
+        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
     var keep = _support_columns(fields["_mask"])
     if len(keep) == 0:
         raise Error("mojolearn: no features were selected")
@@ -458,7 +457,7 @@ def quantile_subsample_rows(subsample: PythonObject) raises -> Int:
     here in its InvalidParameterError words."""
     if subsample is None:
         return -1
-    var rows = Int(py=py_call(native_loaded_module("builtins").int, subsample))
+    var rows = Int(py=py_call(builtin_types()[].t_int, subsample))
     if rows < 1:
         raise Error("ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range "
                     + "[1, inf) or None. Got " + _repr(subsample) + " instead.")
@@ -470,10 +469,10 @@ def _quantile_fit(model: PythonObject, values: PythonObject, context: PythonObje
     p2m_rgather), the reference grid (c2_grid), sort_cols, column statistics,
     quantile and the p2m_transpose of quantiles_: the stages and order of the
     Python program."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var distribution = fields["output_distribution"]
-    if py_type(distribution) is not b.str or (String(distribution) != "uniform" and String(distribution) != "normal"):
+    if py_type(distribution) is not b[].t_str or (String(distribution) != "uniform" and String(distribution) != "normal"):
         raise Error("mojolearn: invalid output_distribution " + _repr(distribution))
     var n_all = Int(py=values[3])
     var d = Int(py=values[4])
@@ -486,9 +485,9 @@ def _quantile_fit(model: PythonObject, values: PythonObject, context: PythonObje
     var seed = PythonObject(None)
     if permute:
         var state = fields["random_state"]
-        seed = PythonObject(0) if state is None else py_call(b.int, state)
+        seed = PythonObject(0) if state is None else py_call(b[].t_int, state)
         n = subsample
-    var nq = max(1, min(Int(py=py_call(b.int, fields["n_quantiles"])), n))
+    var nq = max(1, min(Int(py=py_call(b[].t_int, fields["n_quantiles"])), n))
     var layout = PrepLayout(n_all * d, xprep_r3("work"))
     var inputs = Python.list(Python.tuple(0, values))
     var program = List[Int32]()
@@ -503,9 +502,9 @@ def _quantile_fit(model: PythonObject, values: PythonObject, context: PythonObje
         var words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(seed_words)))
         _ = seed_words  # keep the Python object alive through the native call above
         var mask = PythonObject(0xFFFFFFFF)
-        words[0] = UInt32(Int(py=py_call(b.int.__dict__["__and__"], seed, mask)))
+        words[0] = UInt32(Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask)))
         _ = seed_words  # keep the Python object alive through the native call above
-        words[1] = UInt32(Int(py=py_call(b.int.__dict__["__and__"], py_call(b.int.__dict__["__rshift__"], seed, PythonObject(32)), mask)))
+        words[1] = UInt32(Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed, PythonObject(32)), mask)))
         _ = seed_words  # keep the Python object alive through the native call above
         _ = py_call(inputs.append, Python.tuple(so, Python.tuple(0, seed_words, PythonObject(None), 2, 1)))
         _stage(program, OP_PERM_ROWS, n, so, n_all, rows)
@@ -539,8 +538,8 @@ def _quantile_apply(model: PythonObject, values: PythonObject, inverse: Bool, co
     var n = Int(py=values[3])
     var d = Int(py=values[4])
     var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not native_loaded_module("builtins").int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(native_loaded_module("builtins").str, fitted)))
+    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
+        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
     var entries = stateless_entries(model, fields["numeric_mode_"], context)
     var caps = stateless_caps(model, entries)
     var nq = Int(py=fields["n_quantiles_"])
@@ -593,10 +592,10 @@ def _power_fit(model: PythonObject, values: PythonObject, context: PythonObject)
     golden-section search as stages (staged, or speculated `spec` deep, with
     the blocked folds under IDN_PT_BLOCKED), then the standardization
     statistics: the stages, operands and order of the Python program."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var method_name = fields["method"]
-    if py_type(method_name) is not b.str or (String(method_name) != "yeo-johnson" and String(method_name) != "box-cox"):
+    if py_type(method_name) is not b[].t_str or (String(method_name) != "yeo-johnson" and String(method_name) != "box-cox"):
         raise Error("mojolearn: invalid method " + _repr(method_name))
     var n = Int(py=values[3])
     var d = Int(py=values[4])
@@ -646,8 +645,8 @@ def _power_apply(model: PythonObject, values: PythonObject, inverse: Bool, conte
     var n = Int(py=values[3])
     var d = Int(py=values[4])
     var fitted = fields["n_features_in_"]
-    if py_type(fitted) is not native_loaded_module("builtins").int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(native_loaded_module("builtins").str, fitted)))
+    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
+        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + String(py_call(builtin_types()[].t_str, fitted)))
     var entries = stateless_entries(model, fields["numeric_mode_"], context)
     var caps = stateless_caps(model, entries)
     var standardize = Bool(py=fields["standardize"])
@@ -831,14 +830,4 @@ def prep_stateless_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> Py
         lifecycle_complete(model, operation, args[0], False, context)
         return lifecycle_result(model, operation, result, "", context).steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error^)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME)

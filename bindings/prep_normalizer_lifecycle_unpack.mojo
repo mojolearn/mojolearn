@@ -6,6 +6,7 @@ from bindings.native_loaded_module_door import native_loaded_module, native_name
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _truth
 from bindings.prep_keys_unpack import prep_keys
+from bindings.py_scalars import builtin_types
 
 
 def _fitted(fields: PythonObject) raises -> Bool:
@@ -75,9 +76,9 @@ struct _PinnedEntries(Defaultable, Movable):
 
 
 def _normalizer_norm(norm: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var code = -1
-    if py_type(norm) is b.str:
+    if py_type(norm) is b[].t_str:
         var word = String(norm)
         code = 0 if word == "l1" else (1 if word == "l2" else (2 if word == "max" else -1))
     if code < 0:

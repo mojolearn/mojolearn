@@ -28,6 +28,7 @@ from bindings.prep_keys_unpack import prep_keys
 from bindings.py_keys import py_key
 from core.shared_slot import SharedSlot
 from bindings.py_balanced import py_item
+from bindings.py_scalars import builtin_types
 
 comptime I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -432,7 +433,7 @@ def lda_n_components(nc: PythonObject) raises -> Int:
     The one check of the door (`_lda_fit`) and the member admission."""
     if nc is None:
         return -1
-    var asked = Int(py=py_call(native_loaded_module("builtins").int, nc))
+    var asked = Int(py=py_call(builtin_types()[].t_int, nc))
     if asked < 1:
         raise Error("The 'n_components' parameter of LinearDiscriminantAnalysis must be an int in the range "
                     + "[1, inf) or None. Got " + cls_repr(nc) + " instead.")
