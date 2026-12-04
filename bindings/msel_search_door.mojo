@@ -833,14 +833,18 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
     var random_state = _search_seed(args[7], context)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var base = Optional[PythonObject]()
+    # admission of the helper table the permutation gathers use
+    _ = msel_helpers_key(context)
     if not msel_sabotage():
-        # admission of the helper table the permutation gathers use
-        _ = msel_helpers_key(context)
         base = py_present(_perm_base(y, context))
         if Bool(base) and Int(py=base.value().size) < 2:
             base = Optional[PythonObject]()
     if not base:
-        return _permutation_definition(args, n_permutations, random_state, jobs, context)
+        # The definition's y (label objects `_perm_base` cannot hold, a 2-D or one-row y, the sabotage arm): y
+        # flattened, materialized and cast ONCE by its first value's kind, then permuted by the same native draws
+        # as every other y (lane typed-core-L8 wave 4g; was a Python list rebuilt per permutation through
+        # `map(getattr(y, "__getitem__"), perm)` / `__setitem__` and one materialize-and-cast per permutation).
+        base = _definition_base(y, context)
     var x = msel_materialize(args[1], "X", context)
     var sc = msel_get_scorer(args[9], context)
     var n = Int(py=base.value().size)
@@ -892,59 +896,17 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
                         PythonObject(msel_pvalue(perm_scores, score, n_permutations)))
 
 
-def _permutation_definition(args: PythonObject, n_permutations: Int, random_state: PythonObject,
-                            jobs: Int, context: PythonObject) raises -> PythonObject:
-    """`permutation_test_score`'s definition route (label objects the
-    native permutation cannot hold): y rebuilt from a list per permutation,
-    the permutations by Python's own list operations."""
-    var b = msel_b()
-    var itertools = native_loaded_module("itertools")
-    var operator = native_loaded_module("operator")
-    var estimator = args[0]
-    var groups = args[3]
-    var cv = args[4]
-    var xa = msel_materialize(args[1], "X", context)
-    var yl = msel_flatten(args[2], context)
-    var sc = msel_get_scorer(args[9], context)
-    var score = _definition_mean(estimator, xa, yl, groups, cv, sc, jobs, context)
-    var rng = MselRng(random_state, context)
-    var perm_scores = List[Float64]()
-    # The groups, their sorted values and each group's rows depend on the
-    # groups alone: flattened and selected once per call, not once per
-    # permutation (lane perf-sweep-msel-nbr-svc). The draws are unchanged.
-    var group_rows = Python.list()
-    if groups is not None:
-        var g = msel_flatten(groups, context)
-        var values = family_call(b.sorted, family_call(b.set, g))
-        for gi in range(len(values)):  # driver-loop: over groups
-            _ = py_call(group_rows.append,
-                        py_call(b.list, py_call(itertools.compress, py_call(b.range, PythonObject(len(g))),
-                                                py_call(b.map, operator.eq, g, py_call(itertools.repeat, values[gi])))))
-    for _ in range(n_permutations):  # driver-loop: over permutations
-        var yp = PythonObject(None)
-        if groups is None:
-            var perm = rng.permutation(len(yl), context)
-            yp = py_call(b.list, py_call(b.map, py_call(b.getattr, yl, PythonObject("__getitem__")), perm))
-        else:
-            yp = py_call(b.list, yl)
-            for gi in range(len(group_rows)):  # driver-loop: over groups
-                var rows = group_rows[gi]
-                var perm = rng.permutation(len(rows), context)
-                var src = py_call(b.map, py_call(b.getattr, yl, PythonObject("__getitem__")),
-                                  py_call(b.map, py_call(b.getattr, rows, PythonObject("__getitem__")), perm))
-                _ = py_call(b.list, py_call(b.map, py_call(b.getattr, yp, PythonObject("__setitem__")), rows, src))
-        perm_scores.append(_definition_mean(estimator, xa, yp, groups, cv, sc, jobs, context))
-    return Python.tuple(PythonObject(score), msel_f64_list(perm_scores, context),
-                        PythonObject(msel_pvalue(perm_scores, score, n_permutations)))
+# TOMBSTONE: `_permutation_definition` (permutation_test_score's per-permutation Python list route: y rebuilt by
+# `map(getattr(y, "__getitem__"), perm)` / `__setitem__` per permutation and group) deleted 2026-12-04 by lane
+# typed-core-L8 wave 4g; code recoverable at 2917af4989. Its y now enters the native route once (`_definition_base`).
 
 
-def _definition_mean(estimator: PythonObject, xa: PythonObject, yv: PythonObject, groups: PythonObject, cv: PythonObject,
-                     sc: PythonObject, jobs: Int, context: PythonObject) raises -> Float64:
-    """The definition's `mean_score(yv)`: y as a float32 / int32 Array by
-    `Array.from_list`, then one cross_validate."""
+def _definition_base(y: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The definition's y as the native route's base: flattened, materialized, and cast once to float32 when its
+    first value is a float, else int32 (`Array.from_list`'s kinds, as the definition's `mean_score` cast it per
+    permutation)."""
     var b = msel_b()
+    var yv = msel_flatten(y, context)
     var first = _search_scalar(yv[0], "y", context)
     var dtype = String("<f4") if py_type(first) is b.float else String("<i4")
-    var yarr = _cast(msel_materialize(yv, "y", context), dtype, context["family_msel_resident_context"])
-    var folds = msel_cv_folds(estimator, xa, yarr, cv, groups, False, context)[2]
-    return _mean_test(estimator, xa, yarr, folds, sc, jobs, context)
+    return _cast(msel_materialize(yv, "y", context), dtype, context["family_msel_resident_context"])
