@@ -55,17 +55,6 @@ def test_gbdt_constructor_and_parser_preserve_every_saved_layout(case, estimator
     assert _state(actual.predict(queries)) == _state(expected.predict(queries))
 
 
-@pytest.mark.parametrize("case", GBDT_CASES)
-def test_ctr_helpers_are_one_complete_native_operation(case):
-    text, features, queries, _ = GBDT_CASES[case]
-    options = dict(loss="RMSE", text=text, n_features_in=features, approx_dim=1,
-                   n_classes=None, estimator="GradientBoosting")
-    expected = LegacyHostGBDT(**options)
-    assert audit_native_call(gbdt.gbdt_ctr_model_dim, text).assert_native() == 1
-    got = audit_native_call(gbdt.gbdt_ctr_predict, queries, **options).assert_native()
-    assert _state(got) == _state(expected.predict(queries))
-
-
 @pytest.mark.parametrize("text,features,dim,bias", [
     (FLOAT_TEXT.split("tree 0 depth")[0].replace("trees 1", "trees 0"), 1, 1, 0.),
     (FLOAT_TEXT.replace("losses 0\n", "losses 0\nbias -0.5/bfe0000000000000\n"), 1, 1, -.5),

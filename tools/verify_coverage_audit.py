@@ -1919,7 +1919,7 @@ ANNOTATIONS_BY_SRC.update({
     ("forest_host_gbdt_predict", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostGBDT.predict / predict_proba on the lane's saved GradientBoosting take it in "
-        "host_gbdt_predict"),
+        "the Gbdt member's CPU CTR apply (gbdt/gbdt_member.mojo _apply_host_ctr)"),
     ("forest_host_gbdt_sigmoid_pair", _FOREST): (
         "covered", ["saved-model-host-infer"],
         _HOST_TREE + "HostGBDT.predict_proba on the lane's saved Logloss GradientBoosting takes it"),
@@ -1934,7 +1934,7 @@ ANNOTATIONS_BY_SRC.update({
     ("forest_host_gbdt_expand_ctr", _FOREST): (
         "covered", ["gbdt-categorical-ctr-tables", "gbdt-tensor-ctr-tables"],
         _HOST_TREE + "on a CPU column the lanes predict through HostGBDT of the GPU-saved CTR model "
-        "(identity_break _ctr_saved_or_fit), whose CTR tables make host_gbdt_predict expand the input "
+        "(identity_break _ctr_saved_or_fit), whose CTR tables make the Gbdt member's _apply_host_ctr expand the input "
         "through it"),
     ("host_archive_finalize_call", _TOK): (
         "covered", ["saved-model-host-infer"],

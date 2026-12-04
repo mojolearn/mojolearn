@@ -18,17 +18,16 @@ from bindings.native_torch_admission_door import native_torch_numpy
 # bindings/host_archive_native_door.mojo (the loader of every family's saved model), which this door no longer imports.
 from bindings.host_input_native_door import host_archive_check_layout, host_archive_class_values
 from bindings.host_array_native_pack import host_archive_typed
-from bindings.host_archive_helpers_door import host_archive_allocate, host_archive_gbdt_state, host_archive_category_map
-from bindings.gbdt_category_unpack import gbdt_category_block_list, gbdt_category_admit, gbdt_category_apply
+from bindings.host_archive_helpers_door import host_archive_gbdt_state, host_archive_category_map
 from bindings.host_archive_lifetime_door import host_archive_finalize
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from core.scaler_fit_impl import scaler_cast
 from bindings.admitted_input_run import RESHAPE_HINT
-from core.host_tree_impl import host_label_first_unconverted, host_label_gather_i64, host_label_gather_f64, host_tree_widen, host_tree_argmax, host_tree_column_copy
+from core.host_tree_impl import host_label_first_unconverted, host_label_gather_i64, host_label_gather_f64, host_tree_widen, host_tree_argmax
 from core.sha256 import Sha256
 from core.host_entry_table import HostEntryKey, FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
 from core.entry_table import EntryRef
-from core.host_entry_table_calls import fh_ref, fh_vote, fh_groves_prepare, fh_groves_predict, fh_gbdt_expand_ctr, fh_gbdt_predict
+from core.host_entry_table_calls import fh_ref, fh_vote, fh_groves_prepare, fh_groves_predict
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.py_balanced import py_item
 from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, gbdt_importances_read
@@ -274,127 +273,11 @@ def host_tree_labels(classes: PythonObject, vote: PythonObject, context: PythonO
     return out
 
 
-def host_gbdt_predict(fields: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    """UNPACK of a HostGBDT predict: X admitted, then `_host_gbdt_run`.
-
-    fx-hostgbdt (2026-11-21): a model fitted with cat_features carries its
-    category map (`category_map_`, read from the file by
-    host_archive_category_map, the reader `GradientBoosting.load` uses). Its
-    X is admitted and encoded by the SAME functions GradientBoosting's
-    predict calls (bindings/trees_public_gbdt_door.mojo `_fitted_x`):
-    `gbdt_category_admit` (numbers, lists, object / U / S arrays, pandas,
-    with its refusals in words) and `gbdt_category_apply` (the map searched
-    in place; a value the fit did not see takes the unseen code). The block
-    is column-major, which both the CTR expansion and the column-major
-    predict read directly (no transpose). Before, the map was never read
-    and raw categorical input was predicted on its Float32 words (wrong
-    answers; text was refused). A model without a map: one dict read with
-    the held key more per call, otherwise the old admission unchanged."""
-    var nk = host_tree_archive_keys()
-    var category_map = py_get(fields, nk[].k_category_map_)
-    if category_map is not None:
-        var fitted_width = Int(py=py_item(fields, nk[].k_n_features_in_))
-        var cat_columns = gbdt_category_block_list(category_map, fitted_width, context)
-        var cat_keys = List[UInt64]()
-        var xc = gbdt_category_admit(source, "X", cat_columns, cat_keys, context)
-        if xc.cols != fitted_width:
-            raise Error("mojolearn: model was fitted on " + String(fitted_width) + " features, got " + String(xc.cols))
-        gbdt_category_apply(xc, cat_keys, category_map, fitted_width, context)
-        var encoded = _host_gbdt_run(fields, xc.address, xc.rows, xc.cols, False, context)
-        # Retain the encoded block (and the map) through the last native read.
-        _ = xc^
-        _ = category_map
-        return encoded
-    var x = host_tree_input(source, context)
-    var rows = Int(py=x.shape[0])
-    var features = Int(py=x.shape[1])
-    if features != Int(py=py_item(fields, nk[].k_n_features_in_)):
-        raise Error("X feature count differs from the fitted GBDT model")
-    var out = _host_gbdt_run(fields, Int(py=classical_address(x)), rows, features, True, context)
-    # Retain the prepared input through the last native pointer consumer.
-    _ = x^
-    return out
-
-
-def _host_gbdt_run(fields: PythonObject, x_address: Int, rows: Int, features: Int, row_major_input: Bool,
-                   context: PythonObject) raises -> PythonObject:
-    """RUN of a HostGBDT predict over admitted float32 words at `x_address`
-    (`rows` x `features`, row-major when `row_major_input`, else
-    column-major): the CTR expansion (tree-CTR combination tables and the
-    Ordered CTR records are in the parsed model text's arrays,
-    core/host_archive_gbdt.mojo) when the model has CTR tables, then the
-    predict. The caller keeps the words alive."""
-    var nk = host_tree_archive_keys()
-    var model_owner = fields
-    var a = py_item(fields, nk[].k__arrays)
-    var dim = Int(py=py_item(fields, nk[].k_approx_dim_))
-    var columns = Int(py=py_item(fields, nk[].k_n_model_columns_))
-    var has_ctr = Int(py=py_item(a, nk[].k_n_ctr_tables)) != 0 or Int(py=py_item(a, nk[].k_n_tensor_tables)) != 0
-    var x = x_address
-    var x_features = features
-    var expanded = PythonObject(None)
-    if has_ctr:
-        # The expansion reads raw columns column-major: a row-major input
-        # is transposed once; a column-major one (the category block) is
-        # read where it is.
-        var column = PythonObject(None)
-        var column_address = x_address
-        if row_major_input:
-            column = host_archive_typed(Python.tuple(rows * features), "<f4", py_item(context, nk[].k_output_context))
-            column_address = Int(py=classical_address(column))
-            host_tree_column_copy(x_address, rows, features, column_address)
-        expanded = host_archive_typed(Python.tuple(rows * columns), "<f4", py_item(context, nk[].k_output_context))
-        var addresses = List[Int](capacity=10)
-        addresses.append(column_address)
-        var names = Python.tuple("ctr_ints", "ctr_floats", "tensor_ints", "tensor_floats", "ctr_counts", "border_offsets", "borders", "one_hot")
-        for i in range(len(names)):  # driver-loop: fixed native CTR expansion buffers
-            var array = host_tree_array(a, String(names[i]), "<f4" if i == 1 or i == 3 or i == 6 else "<i4", context)
-            addresses.append(Int(py=classical_address(array)))
-        addresses.append(Int(py=classical_address(expanded)))
-        var params: List[Int] = [rows, features, columns, Int(py=py_item(a, nk[].k_n_ctr_tables)), Int(py=py_item(a, nk[].k_n_ctr_ints)),
-            Int(py=py_item(a, nk[].k_n_ctr_floats)), Int(py=py_item(a, nk[].k_n_tensor_tables)), Int(py=py_item(a, nk[].k_n_tensor_ints)),
-            Int(py=py_item(a, nk[].k_n_tensor_floats)), Int(py=py_item(a, nk[].k_n_ctr_counts)), Int(py=py_item(a, nk[].k_n_borders))]
-        var key = host_tree_key(context)
-        var wrote = 0
-        with GILReleased(Python()):
-            wrote = fh_gbdt_expand_ctr(key, addresses, params)
-        # The address list owns only integers, not this transposed
-        # allocation. Retain the column storage until expansion completes.
-        _ = column^
-        _ = addresses^
-        _ = params^
-        if wrote != columns:
-            raise Error("RuntimeError: GBDT expansion did not write every model column")
-        x = Int(py=classical_address(expanded))
-        x_features = columns
-    var out = host_archive_typed(Python.tuple(rows) if dim == 1 else Python.tuple(rows, dim), "<f4", py_item(context, nk[].k_output_context))
-    var names = Python.tuple("border_offsets", "borders", "fold_counts", "one_hot", "nan_treatment", "tree_offsets",
-        "split_feature", "split_bin", "split_take_bin", "node_left", "node_right", "leaf_offsets", "leaves")
-    var addresses = List[Int](capacity=15)
-    for i in range(len(names)):  # driver-loop: fixed native GBDT prediction buffers
-        var array = host_tree_array(a, String(names[i]), "<f4" if i == 1 or i == 12 else "<i4", context)
-        addresses.append(Int(py=classical_address(array)))
-    addresses.append(x)
-    addresses.append(Int(py=classical_address(out)))
-    var row_major = row_major_input and not has_ctr
-    var params: List[Int] = [rows, x_features, Int(py=py_item(a, nk[].k_n_trees)), dim, 1 if Bool(py=py_item(a, nk[].k_non_symmetric)) else 0,
-        Int(py=py_item(a, nk[].k_n_splits)), Int(py=py_item(a, nk[].k_n_leaf_values)), Int(py=py_item(a, nk[].k_n_borders)), 1 if row_major else 0]
-    var bias = Float64(py=py_item(fields, nk[].k_bias_))
-    var key = host_tree_key(context)
-    var wrote = 0
-    with GILReleased(Python()):
-        wrote = fh_gbdt_predict(key, addresses, params, bias)
-    _ = addresses^
-    _ = params^
-    # Retain the expanded input and the parsed model arrays through the
-    # last native pointer consumer, including helper-created models that
-    # have no reference held by the Python caller.
-    _ = expanded^
-    _ = a^
-    _ = model_owner^
-    if wrote != rows:
-        raise Error("RuntimeError: GBDT prediction did not write every input row")
-    return out
+# TOMBSTONE (wave 4g, lane typed-core-L3): `host_gbdt_predict` and `_host_gbdt_run` (HostGBDT's predict UNPACK
+# and RUN, and the `host_tree_ctr_predict` operation GradientBoosting's CPU CTR route called) are deleted: both
+# callers run the Gbdt member's CPU CTR apply (gbdt/gbdt_member.mojo `_apply_host_ctr`, moved unchanged in wave
+# 4f) through providers/python/member_gbdt_host_public_door.mojo and member_gbdt_public_door.mojo. Code
+# recoverable at the parent of the commit that removed it.
 
 
 def host_tree_initialize_forest(model: PythonObject, args: PythonObject, context: PythonObject) raises:
@@ -561,23 +444,12 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
     if operation == "host_tree_init_gbdt":
         host_tree_initialize_gbdt(model, args, context)
         return PythonObject(None)
-    if operation == "host_tree_parse" or operation == "host_tree_ctr_dim":
+    if operation == "host_tree_parse":
         host_tree_scalar(args[0], context)
         var text = py_call(builtin_types()[].t_str, args[0])
-        var state = host_archive_gbdt_state(text, py_item(context, nk[].k_output_context))
-        return py_item(state, nk[].k_dim) if operation == "host_tree_ctr_dim" else state
-    if operation == "host_tree_ctr_predict":
-        var restored = host_archive_allocate(py_item(context, nk[].k_host_tree_classes)[1], context)
-        host_tree_initialize_gbdt(restored, Python.tuple(args[1], args[2], args[3], args[4], args[5], PythonObject(None), PythonObject(None), args[6]), context)
-        var restored_fields = sequential_fields(restored)
-        # fx-hostgbdt: args[7] is the GradientBoosting model's own
-        # `category_map_` (None without cat_features), already admitted at
-        # its fit or load: held as it is (no second admission), so this CPU
-        # apply encodes raw categorical input exactly as the model does.
-        # Before, the map was not passed and raw input was read as numbers.
-        if len(args) > 7 and args[7] is not None:
-            py_setitem(restored_fields, nk[].k_category_map_, args[7])
-        return host_gbdt_predict(restored_fields, args[0], context)
+        return host_archive_gbdt_state(text, py_item(context, nk[].k_output_context))
+    # TOMBSTONE (wave 4g): `host_tree_ctr_predict` and `host_tree_ctr_dim` (the `_gbdt_host` Python entries
+    # `gbdt_ctr_predict` / `gbdt_ctr_model_dim`) are deleted: no public method reaches them since wave 4f.
     if operation == "host_tree_setstate":
         host_archive_check_layout(py_type(model), context)
         if py_type(args[0]) is not builtin_types()[].t_dict:
