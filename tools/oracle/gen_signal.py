@@ -626,7 +626,8 @@ def gen_istft():
     rows = [("roundtrip_hann", (2, 256), 1.0, "hann", 64, None, None, True, "spectrum"),
             ("psd_hamming_nfft", (1, 200), 10.0, "hamming", 40, 30, 64, True, "psd"),
             ("no_boundary", (1, 160), 1.0, "hann", 32, None, None, False, "spectrum"),
-            ("random_spectrum", None, 1.0, "hann", 16, None, None, True, "spectrum")]
+            ("random_spectrum", None, 1.0, "hann", 16, None, None, True, "spectrum"),
+            ("nfft_default_from_bins", (1, 200), 1.0, "hann", 40, None, 64, True, "spectrum")]
     for name, shape, fs, window, nperseg, noverlap, nfft, boundary, scaling in rows:
         if shape is None:
             z = r.normal(size=(1, 9, 12)) + 1j * r.normal(size=(1, 9, 12))
@@ -640,9 +641,12 @@ def gen_istft():
         z32 = zz[..., 0] + 1j * zz[..., 1]
         c = fix.case(name).op("SIG_ISTFT").word("OUTER", z32.shape[0]).word("NFREQ", z32.shape[-2])
         c.word("NSEG", z32.shape[-1]).input(zz, 0)
-        seg_words(c, window, nperseg, noverlap, nfft, False, True, scaling == "psd", fs)
+        # nfft_default_from_bins: the STFT was made with nfft 64 > nperseg 40; istft is called without nfft and must
+        # take scipy's default, 2 (nfreq - 1) = 64, not nperseg (the bug fixed in signal/sig_decide.mojo)
+        inv_nfft = None if name == "nfft_default_from_bins" else nfft
+        seg_words(c, window, nperseg, noverlap, inv_nfft, False, True, scaling == "psd", fs)
         c.word("BOUNDARY", int(boundary))
-        t, xr = ss.istft(z32, fs=fs, window=window, nperseg=nperseg, noverlap=noverlap, nfft=nfft,
+        t, xr = ss.istft(z32, fs=fs, window=window, nperseg=nperseg, noverlap=noverlap, nfft=inv_nfft,
                          input_onesided=True, boundary=boundary, scaling=scaling)
         c.output(xr, 1, 1e-4, spec_tol(xr, nfft or nperseg)).why(SPEC_WHY + " (the inverse: an irfft per segment,"
                                                                    " overlap-add, divided by the summed squared window)")
@@ -784,9 +788,9 @@ def gen_cwt():
             ("mexh_short_signal", "mexh", [6.0], 1.0, (1, 10), -1)]
     for name, wavelet, scales, period, shape, axis in rows:
         x = f32(r.normal(size=shape))
-        c = fix.case(name).op("SIG_CWT").word("KIND", 1 if wavelet == "morl" else 2).input64(scales, 0)
-        c.float("PERIOD", period)
+        c = fix.case(name).op("SIG_CWT").word("KIND", 1 if wavelet == "morl" else 2).float("PERIOD", period)
         signal_words(c, x, axis)
+        c.input64(scales, 0)
         coefs, freqs = pywt.cwt(x, scales, wavelet, sampling_period=period, method="conv", axis=axis)
         int_psi, _ = pywt.integrate_wavelet(wavelet, precision=10)
         smax = max(scales)
