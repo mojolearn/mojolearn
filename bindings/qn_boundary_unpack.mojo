@@ -16,7 +16,7 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.device_route import DeviceRoute, device_mode_code, device_route_plan, device_route_admit
 from providers.python.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_route_value, device_request,
-    device_route_refuse, device_cpu_connect_late,
+    device_cpu_connect_late,
 )
 from core.logistic_native_api import QN_NATIVE_COUNT, QN_FOLD_COUNT
 from bindings.qn_keys_unpack import qn_keys

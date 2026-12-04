@@ -30,7 +30,7 @@ from bindings.classical_labels_door import labels_address, labels_shape_of
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_native_array_pack import member_view_native_array
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.py_balanced import py_call, py_type, py_contains, py_fields
 from bindings.x_linear_common_unpack import _b, _name
 from bindings.x_linear_cd_unpack import _CD_SPARSE
@@ -50,7 +50,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE, MEMBER_F64,
 )
-from core.cd_member import CD_MEMBER_ELASTIC_NET, CD_MEMBER_LASSO
+from core.cd_member import CD_MEMBER_ELASTIC_NET, CD_MEMBER_LASSO, CD_MEMBER_PARAMS
 from providers.python.metrics_route_boundary_door import member_metrics_program_fifth
 from providers.python.device_route_boundary_door import device_route_value
 
@@ -172,11 +172,15 @@ def cd_member_state(model: PythonObject, fields: PythonObject, context: PythonOb
 
 
 def _cd_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObject,
-    fields: PythonObject) raises -> MemberPlan:
+    fields: PythonObject, fit: Bool) raises -> MemberPlan:
     """The member plan of this estimator's route: the one its held state was
     made with (a refit resolves nothing), else resolved ONCE here (the kind
     from the class's `_mojolearn_member`; an explicit host class that only
-    predicts inherits its parent's)."""
+    predicts inherits its parent's). `fit` False (the hold's import of a
+    fitted model): only the kind word is read; the old predict read no fit
+    parameter (a selection, alpha or max_iter changed after fit never
+    refused a predict), and the member reads only word 0 outside FIT (lane
+    typed-core-L1 audit, 2026-12-04)."""
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, entries.owner, context)
     var kind = CD_MEMBER_ELASTIC_NET
@@ -193,7 +197,11 @@ def _cd_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
         plan.kind = kind
         plan.route = device_route_value(entries.owner)
         plan.member = member_resolve_family(MEMBER_FAMILY_CD, plan.route)
-    plan.params = cd_member_words(fields, context, kind)
+    if fit:
+        plan.params = cd_member_words(fields, context, kind)
+    else:
+        plan.params = List[Float64](length=CD_MEMBER_PARAMS, fill=0.0)
+        plan.params[0] = Float64(kind)
     return plan^
 
 
@@ -284,7 +292,7 @@ def xl_cd_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOp
         sw_addr = w.address
         _ = w^
     xl_ops_require(entries)
-    var plan = _cd_public_plan(model, entries, context, fields)
+    var plan = _cd_public_plan(model, entries, context, fields, True)
     var call = member_new(plan)
     call.x = MemberMatrix(x.address, n_rows, n_cols)
     call.y = MemberMatrix(target.address, n_rows, 1)
@@ -325,7 +333,7 @@ def _cd_hold(model: PythonObject, fields: PythonObject, entries: XLinearOps,
     # THE FALLBACK: the old door read coef_ and intercept_ on every call; the
     # imported state holds the same values, and the re-pointed coef_ is its
     # view, so later in-place writes through the model reach predict.
-    var plan = _cd_public_plan(model, entries, context, fields)
+    var plan = _cd_public_plan(model, entries, context, fields, False)
     var state = cd_member_state(model, fields, context, PythonObject(None), plan)
     var owner = _cd_pack_views(model, fields, context, plan, state, entries.owner, False, False)
     held.plan = plan^

@@ -44,7 +44,7 @@ from bindings.logistic_config_boundary_unpack import (
 from bindings.logistic_keys_unpack import logistic_keys
 from bindings.logistic_state_boundary_unpack import logistic_fit_pack
 from bindings.member_owner_unpack import MemberOwner
-from bindings.member_class_weight_unpack import member_cw_kind, member_cw_invalid_message, member_cw_kind_accepted
+from bindings.member_class_weight_unpack import member_cw_kind_accepted
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_class_weight import (
     MEMBER_CW_BALANCED, MEMBER_CW_DICT, MEMBER_CW_INVALID, member_cw_balanced_words, member_cw_pending_words,
@@ -63,7 +63,7 @@ from core.member_abi import (
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_native_array_pack import member_view_native_array
+from bindings.member_view_array_pack import member_view_native_array
 from providers.python.device_route_boundary_door import device_route_value
 from providers.python.member_qn_regressor_boundary_door import (
     qn_regressor_member_admit, qn_regressor_member_pack, qn_regressor_member_state,

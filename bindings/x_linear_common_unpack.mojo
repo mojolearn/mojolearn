@@ -10,20 +10,15 @@
 # x_linear/door_run.mojo's.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from core.linear_entry_table_ext import XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
 from core.class_weight_plan import class_weight_dict_refused
 from bindings.class_weight_absent_unpack import class_weight_absent_message
-from x_linear.door_run import (
-    XlDecisionRequest, xl_decision_run, XlFitRequest, xl_fit_run, xl_fit_fold_held, xl_run_status_refuse,
-    xl_run_word, xl_run_copy, xl_run_join, xl_block_dims, xl_run_block,
-)
+from x_linear.door_run import XlFitRequest, xl_fit_fold_held, xl_run_word, xl_run_copy, xl_run_join
 from bindings.x_linear_route_unpack import XLinearOps
 from bindings.py_balanced import py_call, py_type, py_contains
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_lists import py_list_f64
 from bindings.classical_arrays_door import classical_wrap_array
-from bindings.device_rows_door import door_is_device_rows, door_rows_refuse
+from bindings.device_rows_door import door_is_device_rows
 from bindings.admitted_input_unpack import (
     AdmittedX, admit_x_unrecorded, admit_f32, admit_weight_words, admitted_words, admitted_array, admitted_vector,
     admitted_storage_native, classical_view,
@@ -244,28 +239,13 @@ def _xl_words(value: PythonObject, name: String, context: PythonObject) raises -
 
 
 def xl_intercept_words(intercept: PythonObject) raises -> Int:
-    """k of `_xl_block` (`xl_block_dims`: one class row per intercept word)
+    """k of the decision block (one class row per intercept word)
     read from the fitted `intercept_` alone, before any admission: a Python
     number is one word, an array its `size`. A regressor's score refuses
     k != 1 with this before it predicts (lane fx-audit)."""
     if py_type(intercept) is _b().float or py_type(intercept) is _b().int:
         return 1
     return Int(py=intercept.size)
-
-
-def _xl_block(coef: PythonObject, intercept: PythonObject, context: PythonObject) raises -> Tuple[PythonObject, Int]:
-    """`_coef_block(coef, intercept)`: [coef row | intercept] per class as
-    one float32 vector of k rows of d + 1 words (byte copies)."""
-    var c = _xl_words(coef, "coef_", context)
-    var b = _xl_words(intercept, "intercept_", context)
-    var dims = xl_block_dims(c.rows * c.cols, b.rows * b.cols)
-    var k = dims[0]
-    var d = dims[1]
-    var out = admitted_vector(k * (d + 1), "<f4", context)
-    xl_run_block(labels_address(out), c.address, b.address, k, d)
-    _ = c^
-    _ = b^
-    return (out, k)
 
 
 def _xl_width(x: AdmittedXView, fields: PythonObject, model: PythonObject) raises:

@@ -24,7 +24,7 @@ from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.device_route import device_mode_code, device_vendor_code
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
-from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
+from bindings.x_linear_route_unpack import XLinearOps
 from bindings.x_linear_common_unpack import (
     _b, _truth, _int, _isinstance, _is_int, _xl_scope,
 )
@@ -35,7 +35,6 @@ from bindings.classical_warnings_unpack import classical_warning
 from bindings.prep_native_estimator_door import prep_native_context, prep_native_split
 from bindings.msel_split_unpack import msel_split_route, msel_split_finish
 from bindings.msel_split_plan_run import MselSplitPlan, MselSeed, msel_plan_kfold
-from x_linear.cv_fold_ids_run import xl_kfold_ids_f32_run
 from bindings.msel_inputs_unpack import msel_admit
 from bindings.admitted_input_unpack import admit_ids
 from bindings.x_linear_keys_unpack import x_linear_keys

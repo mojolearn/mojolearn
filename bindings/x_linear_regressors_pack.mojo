@@ -7,9 +7,6 @@
 from std.ffi import c_int, c_long
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from bindings.x_linear_common_unpack import _xl_float, _xl_slice
-from bindings.py_balanced import py_setitem
-from bindings.x_linear_keys_unpack import x_linear_keys
 
 
 # TOMBSTONE (lane typed-core-L1, wave 4h, 2026-12-04): `_xl_set_linear` deleted (no public method reaches it
