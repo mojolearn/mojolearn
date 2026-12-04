@@ -27,7 +27,7 @@ from std.math import isnan
 from std.memory import bitcast
 from core.preprocessing_program import prep_program_stage
 from x_prep.host.program import run_program_host
-from x_prep.robust_native_run import _robust_fit_program
+from x_prep.robust_native_run import robust_fit_plan, robust_fit_program, robust_fill_fractions
 from x_prep.maxabs_native_run import maxabs_fit_plan, maxabs_fit_program
 from checks.native_tests.py2mojo_fixture_words import PREP_SANITY_DIR, fixture_f64
 from std.testing import TestSuite
@@ -66,27 +66,17 @@ def robust_case(unit: Int) raises:
     var n = SCALER_N
     var d = SCALER_D
     var x = fixture_f32(PREP_SANITY_DIR + "scalers-x0.f32", n * d)
-    var blocks = (n + 2047) // 2048
-    var part_words = 5 * blocks * d
-    var sorted = n * d
-    var stats = n * d + n * d
-    var fractions = stats + 6 * d
-    var q = fractions + 3
-    var center = q + 3 * d
-    var scale = center + d
-    var host = scale + d + part_words
-    var dest = host
-    host += n * d
-    var part = scale + d
-    var arena = List[Float32](length=host, fill=0)
+    # The door's fit plan (x_prep/robust_native_run.mojo; no work region, no radix select, fit_transform fused).
+    var plan = robust_fit_plan(n, d, False, False, True, False)
+    var center = plan.center
+    var scale = plan.scale
+    var dest = plan.dest
+    var arena = List[Float32](length=plan.arena, fill=0)
     for i in range(n * d):  # small-loop(fixture: the input rows into the arena)
         arena[i] = x[i]
-    arena[fractions] = Float32(lows[k] / 100.0)
-    arena[fractions + 1] = Float32(0.5)
-    arena[fractions + 2] = Float32(highs[k] / 100.0)
+    robust_fill_fractions(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(arena.unsafe_ptr() + plan.fractions)), lows[k], highs[k])
     var program = List[Int32]()
-    _robust_fit_program(program, False, unit_variance, True, centering, True, n, d, blocks,
-        sorted, part, stats, fractions, q, center, scale, dest)
+    robust_fit_program(program, plan, unit_variance, centering, True)
     run(arena, program)
     var want_center = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-center.f64", d)
     var want_scale = fixture_f64(PREP_SANITY_DIR + "robust-" + String(k) + "-scale.f64", d)

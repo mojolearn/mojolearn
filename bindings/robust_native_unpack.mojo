@@ -1,82 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
-# RobustScaler owns its existing x_prep stage sequence and public lifecycle.
-from std.os import getenv
+# RobustScaler's quantile_range and option admission (UNPACK of bindings/robust_native_pack.mojo); its keys are
+# bindings/robust_keys_unpack.mojo, generated from tools/keys_tables/robust.keys.
 from std.python import Python, PythonObject
-from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
+from bindings.py_balanced import py_call, py_type, py_get, py_fields
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
 # Restore: experiments/removed/P1_NATIVE_SKLEARN_TAGS.patch.
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.classical_warnings_unpack import classical_warning, _warning_fields
-from bindings.sequential_admission_door import _one_of, sequential_admit_value
-from core.shared_slot import SharedSlot
-from bindings.py_keys import py_key, py_op_add
+from bindings.sequential_admission_door import _one_of
+from bindings.robust_keys_unpack import robust_keys
 from bindings.py_balanced import py_item
 
-
-# ---- from bindings/robust_keys_unpack.mojo (inlined: its one importer is this file) ----
-# SPDX-License-Identifier: Apache-2.0
-# The robust family's held name keys and operation codes (bindings/py_keys.mojo
-# has the form and its cost rule). Written by the boundary codemod of lane
-# fx-boundary-core; a name the family starts to read is added in the three
-# places below (field, None, fill), and the slot name keeps its V<n> until a
-# wheel that holds the old layout could meet this one in a process (bump
-# `V<n>` and the version together then: core/shared_slot.mojo).
-
-
-
-struct RobustKeys(Defaultable, Movable):
-    # Immutable interface names only: no model, state or user data.
-    var ready: Bool
-    var ops: PythonObject
-    var k_ComplexWarning: PythonObject
-    var k___dict__: PythonObject
-    var k___mro__: PythonObject
-    var k_modules: PythonObject
-    var k_ndarray: PythonObject
-    var k_numpy: PythonObject
-    var k_scalar_types: PythonObject
-
-    def __init__(out self):
-        self.ready = False
-        self.ops = PythonObject(None)
-        self.k_ComplexWarning = PythonObject(None)
-        self.k___dict__ = PythonObject(None)
-        self.k___mro__ = PythonObject(None)
-        self.k_modules = PythonObject(None)
-        self.k_ndarray = PythonObject(None)
-        self.k_numpy = PythonObject(None)
-        self.k_scalar_types = PythonObject(None)
-
-
-comptime _ROBUST_KEYS = SharedSlot[RobustKeys, "MojolearnRobustKeysV1"]
-
-
-def _robust_keys_fill(nk: UnsafePointer[RobustKeys, MutUntrackedOrigin]) raises:
-    # Once per process. `ready` is set last, so a fill that raised is run
-    # again whole by the next call.
-    nk[].k_ComplexWarning = py_key("ComplexWarning")
-    nk[].k___dict__ = py_key("__dict__")
-    nk[].k___mro__ = py_key("__mro__")
-    nk[].k_modules = py_key("modules")
-    nk[].k_ndarray = py_key("ndarray")
-    nk[].k_numpy = py_key("numpy")
-    nk[].k_scalar_types = py_key("scalar_types")
-    var ops = Python.dict()
-    nk[].ops = ops
-    nk[].ready = True
-
-
-@always_inline
-def robust_keys() raises -> UnsafePointer[RobustKeys, MutUntrackedOrigin]:
-    """The family's keys: one slot fetch and one flag test. Fetch once per
-    function, outside loops."""
-    var nk = _ROBUST_KEYS.get_or_create_ptr()
-    if not nk[].ready:
-        _robust_keys_fill(nk)
-    return nk
 
 def _truth(value: PythonObject, context: PythonObject) raises -> Bool:
     var nk = robust_keys()
