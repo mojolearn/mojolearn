@@ -62,6 +62,7 @@ from bindings.family_common_pack import family_array
 from bindings.family_common_unpack import family_repr, family_is_str, family_str, family_isinstance
 from bindings.kmeans_variants_boundary_door import variants_connection
 from bindings.member_owner_unpack import MemberOwner
+from bindings.member_held_view_door import member_route_keep, member_route_plan
 from bindings.native_buffer_address_unpack import native_buffer_address
 from bindings.py_balanced import py_call, py_get
 from cluster.cluster_fit_door_run import (
@@ -227,8 +228,10 @@ def _optics_size_words(value: PythonObject, name: String, n: Int, mut words: Lis
     (mode, value, float word) for the fit. `n` < 0 (a member caller that
     hands X over only at FIT): the count's range against the rows is checked
     at fit, in the same words. `n` >= 0 (the public `OPTICS.fit`, X already
-    admitted): the range refusal runs here, where the public method made it;
-    the member's fit then finds the count in range."""
+    admitted): the range refusal runs here, where the public method made it,
+    and the mode word says so (2 a checked count, 3 a fraction with X
+    admitted), so the member's fit does not repeat the row-count refusals or
+    the precomputed square check (x_cluster/xcluster_member.mojo `_optics_fit`)."""
     var b = builtin_types()
     var op = native_loaded_module("operator")
     if family_isinstance(value, b[].t_bool) or value is None:
@@ -241,13 +244,13 @@ def _optics_size_words(value: PythonObject, name: String, n: Int, mut words: Lis
                 raise Error(name + " must be no greater than the number of samples (" + String(n)
                             + ") and >= 2, got " + family_str(value))
         # A count: (with n < 0) its range against n is checked at fit, in these words.
-        words.append(0.0)
+        words.append(0.0 if n < 0 else 2.0)
         words.append(Float64(py=_float(value)))
         words.append(1.0 if is_float else 0.0)
         return
     if not (_truthy(py_call(op.lt, PythonObject(0), value)) and _truthy(py_call(op.le, value, PythonObject(1)))):
         raise Error(name + " must be in (0, 1], got " + family_str(value))
-    words.append(1.0)
+    words.append(1.0 if n < 0 else 3.0)
     words.append(Float64(py=_float(value)))
     words.append(1.0)
 
@@ -257,7 +260,7 @@ def _optics_admit(model: PythonObject, context: PythonObject, mut owner: MemberO
     X over only at FIT): `_optics_settings` with no X, the row-count refusals
     and the precomputed square check run at fit; the estimator's binding
     route, resolved after every refusal."""
-    _ = _optics_settings(model, PythonObject(None), PythonObject(None), context, owner)
+    _ = _optics_settings(model, PythonObject(None), PythonObject(None), context, owner, True)
     return True
 
 
@@ -275,21 +278,34 @@ def optics_member_admit_x(model: PythonObject, binding: PythonObject, source: Py
     through its FIT."""
     owner.plan.family = MEMBER_FAMILY_XCLUSTER
     owner.plan.kind = _KIND_OPTICS
-    var x = _optics_settings(model, binding, source, context, owner)
-    owner.plan.member = member_resolve_family(owner.plan.family, owner.plan.route)
+    # The route ONCE per estimator (lane typed-core-L8 wave 4; as
+    # `linear_public_fit`): the variants connection, the vendor call, the
+    # OPTICS connection and the member table lookup with its capability call
+    # run on the first fit with this binding only; a refit reads the record.
+    var prior = member_route_plan(model, binding, context)
+    var x = _optics_settings(model, binding, source, context, owner, not prior.published)
+    if prior.published:
+        owner.plan.route = prior.plan.route
+        owner.plan.member = prior.plan.member
+        owner.pins = prior.keeper
+    else:
+        owner.plan.member = member_resolve_family(owner.plan.family, owner.plan.route)
+        member_route_keep(model, binding, context, owner.pins, owner.plan)
     owner.published = True
     return x
 
 
 def _optics_settings(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
-    mut owner: MemberOwner) raises -> PythonObject:
+    mut owner: MemberOwner, resolve: Bool) raises -> PythonObject:
     """The one body of the OPTICS admission (`optics_fit_stage`'s reads, in
     its order). `source` None: no X here (the sizes' range checks and the
     precomputed square check run at the member's fit); else X is admitted
     after cluster_method, exactly where the public fit admitted it, and those
     checks run here. `binding` None: the estimator's own x_cluster binding,
     resolved after every refusal. The binding's OPTICS entry is
-    `route.third`. Returns the admitted X (None without a source)."""
+    `route.third`; `resolve` False: the caller holds the route already
+    (no connection is made here). Returns the admitted X (None without a
+    source)."""
     var code = _optics_metric(model, context)
     var method = _attr(model, "cluster_method")
     if not _one_of(method, "xi", "dbscan"):
@@ -328,6 +344,9 @@ def _optics_settings(model: PythonObject, binding: PythonObject, source: PythonO
     words.append(Float64(py=max_eps))
     words.append(repeated_xi)
     words.append(Float64(py=eps))
+    owner.plan.params = words^
+    if not resolve:
+        return x
     if binding is None:
         _variants_route(model, context, owner)
     else:
@@ -338,7 +357,6 @@ def _optics_settings(model: PythonObject, binding: PythonObject, source: PythonO
         owner.plan.route.vendor, OPTICS_FIT_COUNT))
     owner.plan.route.has_third = True
     owner.pins = Python.tuple(owner.pins[0], owner.pins[1], optics.provider)
-    owner.plan.params = words^
     return x
 
 

@@ -150,3 +150,48 @@ def member_held_drop(model: PythonObject) raises:
     its fitted attributes): drop the record. The state lives on while a
     public view of it does."""
     records_drop(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+
+
+# ------------------------------------------------------------ THE ROUTE RECORD
+# (lane typed-core-L8, wave 4, 2026-12-04.) A FIT-ONLY public estimator (no
+# query, so no fitted state is held: OPTICS) still resolves its member route
+# (entries, vendor, the member table and its capabilities) once, on its first
+# fit, as `linear_public_fit` does through `member_held_route_plan`. The record
+# is a `MemberHeldOwner` with no state (its `__del__` frees nothing), kept under
+# its own slot so it never meets a view or generation hold.
+
+#: The record name of a fit-only estimator's resolved route (one per estimator).
+comptime MEMBER_ROUTE_SLOT = "member_route_v1"
+
+
+def member_route_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    plan: MemberPlan) raises:
+    """Keep `plan`'s resolved route and member entry for `model`, made for
+    `plan_key` (the binding the route was resolved from) and `context`, with
+    the `pins` that keep its images loaded. Without the owner type (the
+    registering image not loaded) nothing is kept: the next fit resolves
+    again, as before this record existed."""
+    if not member_held_type_ready():
+        return
+    var record = PythonObject(alloc=MemberHeldOwner(plan.copy(), 0, plan_key, context, pins, List[Int](),
+        List[Float64]()))
+    _ = records_put(RECORDS_PREPARED, model, MEMBER_ROUTE_SLOT, record)
+
+
+def member_route_plan(model: PythonObject, plan_key: PythonObject, context: PythonObject) raises -> MemberHeldView:
+    """The plan `member_route_keep` kept for `model` when it was made for the
+    same `plan_key` and `context` (one record read and two identity
+    compares); `published` False: none (the caller resolves once and keeps
+    it). `keeper` is the record: keep it named past the RUN (it pins the
+    route's images)."""
+    var held = MemberHeldView()
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_ROUTE_SLOT)
+    if record is None:
+        return held^
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    if native[].plan_key is not plan_key or native[].context is not context:
+        return held^
+    held.plan = native[].plan.copy()
+    held.keeper = record
+    held.published = True
+    return held^

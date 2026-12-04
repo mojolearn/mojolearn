@@ -737,7 +737,12 @@ def _optics_size(mode: Int, value: Float64, is_float: Bool, n: Int, name: String
     """`OPTICS._size` (bindings/cluster_fit_public_native_unpack.mojo
     `_optics_size`) over the admitted words: a count in [2, n] (an int, or an
     integral float above 1), or a fraction in (0, 1] of n (at least 2). The
-    refusals that need no row count were raised at admission, in its words."""
+    refusals that need no row count were raised at admission, in its words.
+    Mode 2: a count the caller already refused against THIS X's rows (the
+    public `OPTICS.fit`, which admits X first): no second check. Mode 3: a
+    fraction from that same caller (as mode 1)."""
+    if mode == 2:
+        return Int(value)
     if mode == 0:
         if Float64(Int(value)) != value or value < 2.0 or value > Float64(n):
             raise Error(name + " must be no greater than the number of samples (" + String(n) + ") and >= 2, got "
@@ -766,7 +771,11 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     if Int(w[4]) >= 0:
         min_cluster_size = _optics_size(Int(w[4]), w[5], w[6] != 0.0, rows, "min_cluster_size")
     var metric = OpticsMetric(Int(w[9]), w[10])
-    optics_precomputed_square(metric.code, rows, cols)
+    # Size modes 2 / 3: the caller admitted X and ran the row-count refusals
+    # and this square check in the public method's order (lane typed-core-L8
+    # wave 4: once per fit, as the old door): not repeated here.
+    if Int(w[1]) < 2:
+        optics_precomputed_square(metric.code, rows, cols)
     var is_xi = w[7] == 0.0
     slot[].clear()
     var request = optics_fit_request(VariantsSpan(call[].x.data, rows * cols), rows, cols, min_samples,

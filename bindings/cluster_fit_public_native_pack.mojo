@@ -36,7 +36,6 @@ from bindings.kmeans_variants_boundary_door import VariantsPackedResult, variant
 from core.cluster_centroid_fit_api import CentroidFitResultSlot
 from bindings.cluster_centroid_fit_boundary_door import CentroidPackedResult
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_fields
 from bindings.classical_arrays_door import classical_address
 from bindings.member_owner_unpack import MemberOwner
 from providers.python.member_xcluster_boundary_door import optics_member_admit_x, xcluster_member_pack
@@ -93,9 +92,10 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
         with GILReleased(Python()):
             _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
         _ = x  # the borrowed X stays alive through the fit above
-        # The OPTICS pack reads no builtins module (its `b` is for the kinds that
-        # read one): no lookup of it here.
-        xcluster_member_pack(model, py_fields(model), context, PythonObject(None), owner.plan, call.state)
+        # The OPTICS pack reads neither the fields table nor a builtins module
+        # (both are for the kinds that read one): no lookup of either here
+        # (lane typed-core-L8 wave 4: the fields read was added per fit).
+        xcluster_member_pack(model, PythonObject(None), context, PythonObject(None), owner.plan, call.state)
     finally:
         member_free(owner.plan, call)
     _ = x
