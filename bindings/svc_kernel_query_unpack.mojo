@@ -7,9 +7,9 @@
 # the fitted state is read here, once; RUN sees addresses and plain words.
 # The door is bindings/svc_kernel_native_door.mojo.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_item
 from bindings.boundary_read_door import buffer_view
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.classical_arrays_door import classical_is_array
@@ -280,12 +280,12 @@ def _coef_snapshot(value: PythonObject, name: String, context: PythonObject, mut
 def svc_coef_unpack(fields: PythonObject, classifier: Bool, context: PythonObject) raises -> SvcCoefUnpacked:
     """Public coef_ and composed RFE: the fitted buffers of every machine,
     each captured exactly once before RUN, with the checks in their order."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var name = String("SVC" if classifier else "SVR")
     var nk = svm_keys()
     if not svc_has(fields, nk[].k_dual_coef_):
         raise Error("AttributeError: mojolearn " + name + ": call fit() first")
-    if py_type(py_item(fields, nk[].k__hp_kernel)) is not b.str:
+    if py_type(py_item(fields, nk[].k__hp_kernel)) is not b[].t_str:
         raise Error("TypeError: fitted SVM kernel requires an exact native string")
     if String(py_item(fields, nk[].k__hp_kernel)) != "linear":
         raise Error("AttributeError: mojolearn " + name + ": coef_ is only available for kernel='linear'")
@@ -294,18 +294,18 @@ def svc_coef_unpack(fields: PythonObject, classifier: Bool, context: PythonObjec
     if d < 0:
         raise Error("ValueError: SVM feature count cannot be negative")
     var pairs = py_get(fields, nk[].k__pairs) if classifier else PythonObject(None)
-    if pairs is not None and py_type(pairs) is not b.list and py_type(pairs) is not b.tuple:
+    if pairs is not None and py_type(pairs) is not b[].t_list and py_type(pairs) is not b[].t_tuple:
         raise Error("TypeError: SVM pair state requires an exact list or tuple")
     var count = len(pairs) if pairs is not None else 1
     var rows = List[SvcCoefRow]()
     var pins = List[ArrayPin]()  # the door's pins of every captured buffer, held through the GEMVs
     for row in range(count):  # driver-loop: capture each fitted buffer exactly once before execution
         var pair = pairs[row] if pairs is not None else fields
-        if py_type(pair) is not b.dict:
+        if py_type(pair) is not b[].t_dict:
             raise Error("TypeError: SVM pair state requires an exact dictionary")
-        var keys = py_call(b.list, pair)
+        var keys = py_call(b[].t_list, pair)
         for i in range(len(keys)):  # driver-loop: reject key equality/hash hooks before field lookups
-            if py_type(keys[i]) is not b.str:
+            if py_type(keys[i]) is not b[].t_str:
                 raise Error("TypeError: SVM fitted state requires exact string keys")
         var dual_pin = ArrayPin()
         var sv_pin = ArrayPin()

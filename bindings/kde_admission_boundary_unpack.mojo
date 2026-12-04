@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native admission records; Python owners here are boundary lifetime pins."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_get, py_contains, py_fields, py_call
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.py_model_records import (
@@ -37,12 +37,12 @@ def _kde_metadata(mut words: List[Int], mut pins: List[PythonObject], value: Pyt
     # exact ndarray metadata is supplied by native NumPy descriptors.
     words.append(Int(py=classical_address(value)))
     var shape = value.shape
-    var b = native_loaded_module("builtins")
-    if py_type(shape) is not b.tuple:
+    var b = builtin_types()
+    if py_type(shape) is not b[].t_tuple:
         raise Error("TypeError: KDE fitted shapes require an exact tuple")
     words.append(len(shape))
     for axis in range(len(shape)):  # driver-loop: array metadata, never elements
-        if py_type(shape[axis]) is not b.int:
+        if py_type(shape[axis]) is not b[].t_int:
             raise Error("TypeError: KDE fitted shape dimensions require exact integers")
         words.append(Int(py=shape[axis]))
     pins.append(value)
@@ -79,8 +79,8 @@ def _kde_words(model: PythonObject, names: List[String], context: PythonObject,
     for i in range(len(names)):  # driver-loop: selected model metadata only
         var value = py_get(fields, names[i])
         _kde_metadata(words, pins, value, context)
-        if names[i] == "metric_params" and py_type(value) is native_loaded_module("builtins").dict:
-            var items = py_call(native_loaded_module("builtins").tuple, value.items())
+        if names[i] == "metric_params" and py_type(value) is builtin_types()[].t_dict:
+            var items = py_call(builtin_types()[].t_tuple, value.items())
             for j in range(len(items)):  # driver-loop: metric-parameter owner metadata, never numerical data
                 _kde_metadata(words, pins, items[j][0], context)
                 _kde_metadata(words, pins, items[j][1], context)

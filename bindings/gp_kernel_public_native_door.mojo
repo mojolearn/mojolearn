@@ -41,9 +41,9 @@ def _kernel_scalar(value: PythonObject) raises -> Float64:
 
 
 def _kernel_sequence(value: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is not b.list and cls is not b.tuple:
+    if cls is not b[].t_list and cls is not b[].t_tuple:
         raise Error("TypeError: GP kernel state requires exact lists or tuples without Python sequence hooks")
 
 
@@ -75,9 +75,9 @@ def _kernel_state(kernel: PythonObject, mut snapshot: GPKernelSnapshot) raises -
 
 def _kernel_read(kernel: PythonObject, fields: PythonObject, name: PythonObject,
                  optional: Bool = False) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = gp_keys()
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(kernel))
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(kernel))
     for i in range(len(ancestry)):  # driver-loop: reject replaced field descriptors without invoking them
         if py_contains(_class_fields(ancestry[i]), name):
             raise Error("TypeError: native GP kernel state must use instance fields, not class fields or descriptors")
@@ -233,9 +233,9 @@ def _kernel_input(value: PythonObject, context: PythonObject, depth: Int = 0) ra
     if depth > 64:
         raise Error("TypeError: GP kernel numeric input exceeds native container nesting")
     var result = GPKernelInput()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         result.shape.append(len(value))
         for i in range(len(value)):  # driver-loop: recursively capture ordinary input containers once
             var child = _kernel_input(value[i], context, depth + 1)
@@ -251,8 +251,8 @@ def _kernel_input(value: PythonObject, context: PythonObject, depth: Int = 0) ra
             for j in range(len(child.values)):  # driver-loop: append captured scalar words in logical order
                 result.values.append(child.values[j])
         return result^
-    if cls is b.float or cls is b.int or cls is b.bool or cls is b.str or cls is b.bytes or cls is b.bytearray:
-        result.values.append(Float64(py=py_call(b.float, value)))
+    if cls is b[].t_float or cls is b[].t_int or cls is b[].t_bool or cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_bytearray:
+        result.values.append(Float64(py=py_call(b[].t_float, value)))
         return result^
     var nk = gp_keys()
     if py_get(context, nk[].k_ndarray) is not None:
@@ -260,7 +260,7 @@ def _kernel_input(value: PythonObject, context: PythonObject, depth: Int = 0) ra
         for code in ["q", "Q", "g", "U", "S"]:  # driver-loop: native long-long/long-double and text scalar aliases
             if cls is py_call(dtype, code).type:
                 if code == "U" or code == "S":
-                    result.values.append(Float64(py=py_call(b.float, value)))
+                    result.values.append(Float64(py=py_call(b[].t_float, value)))
                 else:
                     result.values.append(bitcast[DType.float64](native_scalar_buffer(value).real.float64_bits()))
                 return result^
@@ -293,7 +293,7 @@ def _kernel_input(value: PythonObject, context: PythonObject, depth: Int = 0) ra
         var item = array_slot_once(value, "itemsize", context)
         var addr = array_slot_once(value, "_addr", context)
         owner = array_owner_once(value, context)
-        if py_type(dtype) is not b.str or py_type(item) is not b.int or py_type(addr) is not b.int:
+        if py_type(dtype) is not b[].t_str or py_type(item) is not b[].t_int or py_type(addr) is not b[].t_int:
             raise Error("TypeError: GP kernel Array metadata must use native scalar fields")
         width = Int(py=item)
         address = Int(py=addr)
@@ -328,7 +328,7 @@ def _kernel_input(value: PythonObject, context: PythonObject, depth: Int = 0) ra
         acquired = True
         address = exported[0]
     try:
-        if py_type(shape) is not b.tuple or py_type(strides) is not b.tuple or len(shape) != len(strides):
+        if py_type(shape) is not b[].t_tuple or py_type(strides) is not b[].t_tuple or len(shape) != len(strides):
             raise Error("TypeError: GP kernel input requires native shape and stride tuples")
         var count = 1
         # The strides are read once into native words here; the element walk
@@ -336,7 +336,7 @@ def _kernel_input(value: PythonObject, context: PythonObject, depth: Int = 0) ra
         # element.
         var steps = List[Int]()
         for i in range(len(shape)):  # driver-loop: one immutable shape/stride snapshot per input buffer
-            if py_type(shape[i]) is not b.int or py_type(strides[i]) is not b.int or Int(py=shape[i]) < 0:
+            if py_type(shape[i]) is not b[].t_int or py_type(strides[i]) is not b[].t_int or Int(py=shape[i]) < 0:
                 raise Error("TypeError: GP kernel input dimensions must be nonnegative native integers")
             var dimension = Int(py=shape[i])
             if dimension != 0 and count > ((1 << 40) // dimension):
@@ -406,7 +406,7 @@ def _kernel_release(value: PythonObject, context: PythonObject, mut active: List
         if value is active[i]:
             raise Error("TypeError: native kernel replacement cannot release a cyclic owner graph")
     native_release_weakrefs(value, context)
-    var ancestry = py_call(py_item(native_loaded_module("builtins").type.__dict__, nk[].k___mro__).__get__, py_type(value))
+    var ancestry = py_call(py_item(builtin_types()[].t_type.__dict__, nk[].k___mro__).__get__, py_type(value))
     for i in range(len(ancestry)):  # driver-loop: destruction cannot invoke a Python finalizer
         if py_contains(_class_fields(ancestry[i]), nk[].k___del__):
             raise Error("TypeError: native kernel replacement cannot release Python finalizers")
@@ -528,11 +528,11 @@ def _kernel_name(kernel: PythonObject, context: PythonObject, snapshot: GPKernel
 
 
 def _kernel_allocation_class(cls: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native GP kernel allocation refuses Python metaclass protocols")
     var nk = gp_keys()
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     for i in range(len(ancestry)):  # driver-loop: an owned construction failure must not invoke a finalizer
         if py_contains(_class_fields(ancestry[i]), nk[].k___del__):
             raise Error("TypeError: native GP kernel allocation refuses Python finalizers")

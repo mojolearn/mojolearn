@@ -34,11 +34,9 @@ built by from_nmtran also packs its NONMEM-order outputs (one dictionary lookup 
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise_ctx, ERR_NOT_FITTED_CTX, ERR_TYPE, ERR_RUNTIME
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from bindings.native_error_class import error_without_class
-from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from bindings.py_balanced import py_call, py_setattr, py_item, py_type, py_contains
 from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
@@ -930,16 +928,6 @@ def nlme_door[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](args_ptr: PyObjectPtr
             return nmtran_to(model).steal_data()
         raise Error("RuntimeError: unknown NonlinearMixedEffects operation " + String(operation))
     except error:
-        var text = String(error)
-        if text.startswith("NotFittedError:"):
-            try:
-                ref cpy = Python().cpython()
-                var cls = causal_borrowed_item(cpy.PyTuple_GetItem(args_ptr, 3), "active_not_fitted_class")
-                return causal_set_exception(error_without_class(error, "NotFittedError"), cls)
-            except nested:
-                return raise_python_exception(nested)
-        if text.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if text.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # B3 (typed-core-L4 wave 2): NotFittedError from the context's active_not_fitted_class (args item 3), then
+        # TypeError, RuntimeError, else ValueError without its prefix: the rungs of the hand ladder this replaced.
+        return native_error_raise_ctx(error, ERR_NOT_FITTED_CTX | ERR_TYPE | ERR_RUNTIME, args_ptr, 3)

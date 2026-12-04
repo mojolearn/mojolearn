@@ -5,7 +5,8 @@
 # bindings/gp_svm_records.mojo (identity keys in the weak-keyed prepared-owner
 # registry, class-state records through CPython type watchers).
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import NativeModules, native_loaded_module
+from bindings.py_scalars import builtin_types
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.gp_svm_records_door import gpsvm_side_get, gpsvm_side_put, gpsvm_side_drop
 from bindings.py_model_records import (
@@ -93,8 +94,8 @@ def _gp_state_stamp(model: PythonObject, fields: PythonObject,
     var nk = gp_keys()
     var fits = py_get(fields, nk[].k_estimators_)
     if fits is not None:
-        var b = native_loaded_module("builtins")
-        if py_type(fits) is b.list or py_type(fits) is b.tuple:
+        var b = builtin_types()
+        if py_type(fits) is b[].t_list or py_type(fits) is b[].t_tuple:
             for i in range(len(fits)):  # driver-loop: retained one-vs-rest content words
                 if py_type(fits[i]) is py_item(context, nk[].k_family_gp_binary_laplace):
                     content_object(content, fits[i], 4)

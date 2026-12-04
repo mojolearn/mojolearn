@@ -7,7 +7,6 @@ from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import NativeModules
 from bindings.trees_side_records_unpack import trees_side_get, trees_side_put, trees_key_value, trees_key_same
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.sequential_description_unpack import sequential_fields
 from bindings.sequential_admission_door import _ordinary_torch, _one_of
@@ -66,15 +65,15 @@ comptime _HOST_TREE_FIELDS_SLOT = "host_tree_fields_v1"
 def host_tree_fields(model: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     host_archive_check_layout(py_type(model), context)
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(model))
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(model))
     var known = False
     for i in range(len(mro)):  # driver-loop: connected CPU tree class ancestry
         known = known or mro[i] is py_item(context, nk[].k_host_tree_classes)[0] or mro[i] is py_item(context, nk[].k_host_tree_classes)[1]
     if not known:
         raise Error("TypeError: this operation requires a connected CPU tree model")
     var fields = sequential_fields(model)
-    var keys = py_call(b.list, fields.keys())
+    var keys = py_call(b[].t_list, fields.keys())
     # p3-trees: the stored values are admitted once per stored state. The
     # identities an admission reads (exact scalars, exact containers item by
     # item) are recorded in the native side table; while they match, only
@@ -87,7 +86,7 @@ def host_tree_fields(model: PythonObject, context: PythonObject) raises -> Pytho
     var residual = Python.list()
     var recordable = True
     for i in range(len(keys)):  # driver-loop: stored native tree state names
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: tree state names must be native strings")
         var key = String(keys[i])
         _ = py_call(record.append, keys[i])
@@ -112,10 +111,10 @@ def host_tree_fields(model: PythonObject, context: PythonObject) raises -> Pytho
 
 def host_tree_groves(fields: PythonObject, addresses: List[Int], context: PythonObject) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cached = py_item(fields, nk[].k__groves)
     if cached is not None:
-        if py_type(cached) is not b.tuple or len(cached) != 2 or py_type(cached[0]) is not b.int or cached[1] is not None:
+        if py_type(cached) is not b[].t_tuple or len(cached) != 2 or py_type(cached[0]) is not b[].t_int or cached[1] is not None:
             raise Error("TypeError: CPU groves require a native lifetime handle")
         return cached[0]
     var family = 0 if String(py_item(fields, nk[].k_family)) == "rf" else 1
@@ -542,7 +541,7 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
             var cls = py_call(dtype_class, codes[i]).type
             if not _one_of(cls, py_item(context, nk[].k_scalar_types)):
                 _ = py_call(scalars.append, cls)
-        var connected_types = py_call(native_loaded_module("builtins").tuple, scalars)
+        var connected_types = py_call(builtin_types()[].t_tuple, scalars)
         py_setitem(context, nk[].k_scalar_types, connected_types)
         py_setitem(context, nk[].k__host_tree_scalar_types, connected_types)
     classical_admit_value(args, context)
@@ -571,7 +570,7 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
         return host_gbdt_predict(restored_fields, args[0], context)
     if operation == "host_tree_setstate":
         host_archive_check_layout(py_type(model), context)
-        if py_type(args[0]) is not native_loaded_module("builtins").dict:
+        if py_type(args[0]) is not builtin_types()[].t_dict:
             raise Error("TypeError: saved tree state must be a native dictionary")
         var restored = sequential_fields(model)
         _ = py_call(restored.update, args[0])
@@ -581,7 +580,7 @@ def host_tree_operation(model: PythonObject, operation: String, args: PythonObje
     var fields = host_tree_fields(model, context)
     var gbdt = py_contains(fields, nk[].k__arrays)
     if operation == "host_tree_getstate":
-        var state = py_call(native_loaded_module("builtins").dict, fields)
+        var state = py_call(builtin_types()[].t_dict, fields)
         py_setitem(state, nk[].k__groves, PythonObject(None))
         _ = py_call(state.pop, "_binding", PythonObject(None))
         return state

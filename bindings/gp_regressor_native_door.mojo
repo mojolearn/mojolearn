@@ -257,8 +257,8 @@ def _gpr_optimize(model: PythonObject, binding: PythonObject, x: PythonObject, t
     var n_runs = 1 + Int(py=py_item(fields, nk[].k__n_restarts_optimizer))
     var scratch = GPOptimizerScratch(n_theta, n_runs)
     var seed = PythonObject(0) if py_item(fields, nk[].k__random_state) is None else py_item(fields, nk[].k__random_state)
-    var b = native_loaded_module("builtins")
-    var bits = gp_seed_word(family_call(b.int, seed))
+    var b = builtin_types()
+    var bits = gp_seed_word(family_call(b[].t_int, seed))
     var ext = _gpr_ext(model, binding, context)
     var connection = GPConnection(ext)
     gp_require(connection.native, GP_CAP_OPTIMIZE, "gpr_optimize")
@@ -274,10 +274,10 @@ def _gpr_optimize(model: PythonObject, binding: PythonObject, x: PythonObject, t
     _ = x
     _ = targets
     var runs = py_item(fields, nk[].k_optimizer_runs_)
-    if py_type(runs) is not b.list:
+    if py_type(runs) is not b[].t_list:
         raise Error("TypeError: native GP optimizer history requires an exact list")
     var stops = py_item(context, nk[].k_family_gp_opt_stops)
-    if py_type(stops) is not b.tuple and py_type(stops) is not b.list:
+    if py_type(stops) is not b[].t_tuple and py_type(stops) is not b[].t_list:
         raise Error("TypeError: native GP optimizer stop metadata requires an exact sequence")
     for run in range(n_runs):  # driver-loop: pack public optimizer restart records
         _ = py_call(runs.append, Python.tuple(PythonObject(Int(scratch.runs[run * 4])),

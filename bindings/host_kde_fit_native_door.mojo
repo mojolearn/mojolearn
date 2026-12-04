@@ -90,11 +90,11 @@ def _kde_prepare(source: PythonObject, context: PythonObject, name: String) rais
     classical_admit_value(source, context)
     if native_pandas_exact(source):
         return _kde_pandas(source, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var prepared = native_torch_numpy(source) if _ordinary_torch(py_type(source), context) else source
     var value = classical_input(prepared, context, name)
-    var copied = py_type(source) is b.list or py_type(source) is b.tuple or py_type(source) is b.range
-    if py_type(source) is b.memoryview:
+    var copied = py_type(source) is b[].t_list or py_type(source) is b[].t_tuple or py_type(source) is b[].t_range
+    if py_type(source) is b[].t_memoryview:
         copied = copied or not Bool(py=source.contiguous)
     return Python.tuple(value, copied)
 
@@ -164,13 +164,13 @@ def _kde_y(source: PythonObject, rows: Int, est: String, context: PythonObject) 
     var nk = host_rest_keys()
     if source is None:
         return
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var sparse = host_sparse_format(source)
     if sparse.byte_length() > 0:
         # y is ignored by this estimator. Read only admitted sparse shape;
         # never call a sparse method or inspect unused element protocols.
         var shape = py_item(_sparse_fields(source), nk[].k__shape)
-        if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int or py_type(shape[1]) is not b.int:
+        if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int or py_type(shape[1]) is not b[].t_int:
             raise Error("TypeError: sparse target shape requires native integers")
         if rows >= 0 and Int(py=shape[0]) != rows:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(Int(py=shape[0])) + "]")
@@ -178,18 +178,18 @@ def _kde_y(source: PythonObject, rows: Int, est: String, context: PythonObject) 
     classical_admit_value(source, context)
     # The legacy validator ignores scalar strings, scalar numbers and
     # string/object label vectors apart from a described leading dimension.
-    var sequence = py_type(source) is b.list or py_type(source) is b.tuple
+    var sequence = py_type(source) is b[].t_list or py_type(source) is b[].t_tuple
     var first = source
-    while py_type(first) is b.list or py_type(first) is b.tuple:  # driver-loop: target rank metadata
+    while py_type(first) is b[].t_list or py_type(first) is b[].t_tuple:  # driver-loop: target rank metadata
         if len(first) == 0:
             break
         first = first[0]
-    var labels = py_type(first) is b.str or py_type(first) is b.bytes or first is None
+    var labels = py_type(first) is b[].t_str or py_type(first) is b[].t_bytes or first is None
     if labels and sequence:
         if rows >= 0 and len(source) != rows:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(len(source)) + "]")
         return
-    if py_type(source) is b.str or py_type(source) is b.bytes or py_type(source) is b.dict:
+    if py_type(source) is b[].t_str or py_type(source) is b[].t_bytes or py_type(source) is b[].t_dict:
         return
     var pair = _kde_prepare(source, context, "y")
     var value = pair[0]
@@ -197,7 +197,7 @@ def _kde_y(source: PythonObject, rows: Int, est: String, context: PythonObject) 
     var kind = classical_kind(value, context)
     if kind == "c":
         raise Error("Complex data not supported: " + est + " got a complex y.")
-    if rank == 2 and Int(py=value.shape[1]) == 1 and not sequence and py_type(source) is not b.memoryview:
+    if rank == 2 and Int(py=value.shape[1]) == 1 and not sequence and py_type(source) is not b[].t_memoryview:
         var location = PythonObject(None)
         classical_warning(COLUMN_WARNING, _warning_category(context), context, location, "HostInferenceWarning")
     var width = Int(py=value.itemsize)

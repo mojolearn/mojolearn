@@ -29,7 +29,6 @@
 # not move.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get, py_fields, py_item
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.gp_svm_records_door import gpsvm_no_fit_callbacks
@@ -212,8 +211,8 @@ def svc_kernel_operation(model: PythonObject, operation: Int, args: PythonObject
     provider, and NumPy results for callers outside the package.
     `operation` is the leaf code of bindings/operation_names_svc.mojo."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
-    if py_type(args) is not b.tuple:
+    var b = builtin_types()
+    if py_type(args) is not b[].t_tuple:
         raise Error("TypeError: SVM public arguments require an exact tuple")
     var fields = py_fields(model)
     var classifier = operation >= SVC_OPN_FAMILY_SVC_SVC_COEF and operation <= SVC_OPN_FAMILY_SVC_SVC_VALIDATE

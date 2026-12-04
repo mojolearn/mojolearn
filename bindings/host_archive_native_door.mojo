@@ -95,10 +95,10 @@ def host_archive_shape(arrays: PythonObject, name: String, dtype: String, shape:
 
 def host_archive_object(cls: PythonObject, arrays: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native archive classes require an ordinary native class layout")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var saved = _archive_string(arrays, "estimator", context)
     var known = False
     for i in range(len(mro)):  # driver-loop: connected class ancestry metadata
@@ -283,9 +283,9 @@ def host_archive_tuple_shape(arrays: PythonObject, name: String, dtype: String, 
                              path: PythonObject, context: PythonObject) raises -> PythonObject:
     """A member whose shape is exactly `shape` (a tuple), refused as
     `{path!r} {name} shape {shape} is not {want}`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var value = _archive_exact(arrays, name, dtype, context)
-    var got = py_call(b.tuple, value.shape)
+    var got = py_call(b[].t_tuple, value.shape)
     if not Bool(py=got == shape):
         raise Error(host_archive_where(path, context) + " " + name + " shape " + _archive_builtin_repr(got)
                     + " is not " + _archive_builtin_repr(shape))
@@ -832,7 +832,7 @@ def host_archive_series_shape(arrays: PythonObject, name: String, dtype: String,
     """An exact-dtype member of `shape`, refused as the series loaders
     refused it: `{path!r} {name} has shape {shape}, not {expected}`."""
     var value = _archive_exact(arrays, name, dtype, context)
-    var got = py_call(native_loaded_module("builtins").tuple, value.shape)
+    var got = py_call(builtin_types()[].t_tuple, value.shape)
     if not Bool(py=got == shape):
         raise Error(host_archive_where(path, context) + " " + name + " has shape " + _archive_builtin_repr(got)
                     + ", not " + _archive_builtin_repr(shape))
@@ -1268,7 +1268,7 @@ def host_archive_public_iforest(cls: PythonObject, arrays: PythonObject, path: P
     mode, the training matrix (`mojolearn-iforest-1`) or the fitted forest
     (`forest`, `mojolearn-iforest-2`) and the fitted scalars."""
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var where = host_archive_where(path, context)
     var ints = _archive_exact(arrays, "ints", "<i8", context)
     var reals = _archive_exact(arrays, "reals", "<f8", context)
@@ -1333,11 +1333,11 @@ def host_archive_public_iforest(cls: PythonObject, arrays: PythonObject, path: P
             if Int(py=parts[i].size) != total:
                 raise Error(where + " " + String(members[i]) + " holds " + String(Int(py=parts[i].size))
                             + " nodes, node_feature " + String(total))
-        py_setitem(fields, nk[].k__if_forest, py_call(b.tuple, parts))
+        py_setitem(fields, nk[].k__if_forest, py_call(b[].t_tuple, parts))
     else:
         var x = _archive_exact(arrays, "x", "<f4", context)
         if Int(py=x.ndim) != 2 or Int(py=x.shape[1]) != nf or Int(py=x.shape[0]) < 1:
-            raise Error(where + " x has shape " + _archive_builtin_repr(py_call(b.tuple, x.shape)) + ", meta says "
+            raise Error(where + " x has shape " + _archive_builtin_repr(py_call(b[].t_tuple, x.shape)) + ", meta says "
                         + String(nf) + " features")
         py_setitem(fields, nk[].k__x, x)
     py_setitem(fields, nk[].k_n_features_in_, nf)
@@ -2454,7 +2454,7 @@ def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonOb
     if Int(py=bias.size) < 1:
         raise Error("saved gradient boosting bias is empty")
     var stored = _archive_exact(arrays, "model", "<u1", context)
-    var raw = py_call(native_loaded_module("builtins").bytes, stored._mv)
+    var raw = py_call(builtin_types()[].t_bytes, stored._mv)
     var text = py_call(raw.decode, "utf-8")
     var state = host_archive_gbdt_state(text, context)
     if classical_i64(meta, 0) != Int(py=py_item(state, nk[].k_n_input_features)) or classical_i64(meta, 1) != Int(py=py_item(state, nk[].k_dim)):
@@ -2505,13 +2505,13 @@ def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonOb
 def _archive_one_string(value: PythonObject) raises -> PythonObject:
     """`ensemble._one_string`: the single str a loaded member holds, or
     None."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var item = value
-    while py_type(item) is b.list or py_type(item) is b.tuple:  # driver-loop: over the nesting depth of a stored string field
+    while py_type(item) is b[].t_list or py_type(item) is b[].t_tuple:  # driver-loop: over the nesting depth of a stored string field
         if len(item) != 1:
             return PythonObject(None)
         item = item[0]
-    if py_type(item) is b.str:
+    if py_type(item) is b[].t_str:
         return item
     return PythonObject(None)
 
@@ -2525,7 +2525,7 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
     `gbdt_model_dim` (or, for a CTR text on the CPU binding, the native
     text reader), as the loader read it."""
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var saved = _archive_string(arrays, "estimator", context)
     if String(py=saved) != String(py=cls.__name__):
         raise Error(host_archive_where(path, context) + " was saved by " + String(saved) + ", not " + String(cls.__name__))
@@ -2541,7 +2541,7 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
         py_setitem(fields, nk[].k_numeric_mode, mode)
     py_setitem(fields, nk[].k_loss, _archive_string(arrays, "loss", context))
     var stored = _archive_exact(arrays, "model", "<u1", context)
-    var text = py_call(py_call(b.bytes, stored._mv).decode, "utf-8")
+    var text = py_call(py_call(b[].t_bytes, stored._mv).decode, "utf-8")
     py_setitem(fields, nk[].k_model_, text)
     var meta = _archive_exact(arrays, "meta", "<i8", context)
     py_setitem(fields, nk[].k_n_features_in_, host_archive_meta_word(meta, 0))
@@ -2561,7 +2561,7 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
     var table = py_get(tables, PythonObject(word))
     if table is None:
         raise Error("numeric_mode must be fast, identical or None")
-    if py_type(table) is b.str:
+    if py_type(table) is b[].t_str:
         raise Error(String(table))
     var t = String(text)
     var ctr = ("\nctr_columns " in t or t.startswith("ctr_columns ") or "\nctr_table " in t or t.startswith("ctr_table ")
@@ -2571,7 +2571,7 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
     # calltable-gbdt-forest-dart (core/gbdt_entry_table.mojo, which publishes
     # the model dimension), not on this base. Convert both sites after merge.
     var vendor = py_get(table, nk[].k_gbdt_vendor)
-    var cpu = vendor is not None and String(py_call(b.str, py_call(vendor))) == "cpu"
+    var cpu = vendor is not None and String(py_call(b[].t_str, py_call(vendor))) == "cpu"
     var dim = 0
     if ctr and cpu:
         dim = Int(py=py_item(host_archive_gbdt_state(text, context), nk[].k_dim))
@@ -2611,10 +2611,10 @@ def host_archive_public_owner(path: PythonObject, members: List[NativeArchiveDec
     `linear_model._check_saved_by` gave, and the nearest connected ancestor
     (the class whose schema the file holds) is returned."""
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native archive loading requires an ordinary class")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var connected = py_item(context, nk[].k_archive_class_formats)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var format_owner = Optional[PythonObject]()
@@ -2632,7 +2632,7 @@ def host_archive_public_owner(path: PythonObject, members: List[NativeArchiveDec
         var admitted = native_hooks[owner]
         var current = admitted[1]
         for i in range(len(mro)):  # driver-loop: resolve the native loader's connected hook without descriptors
-            var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[i])
+            var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[i])
             if py_contains(fields, nk[].k__mojolearn_after_fit):
                 current = py_item(fields, nk[].k__mojolearn_after_fit)
                 break

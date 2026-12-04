@@ -3,13 +3,13 @@
 from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_NEURAL
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_KEY
 from std.time import perf_counter_ns
 from core.borrowed_buffer import BorrowedBufferLayout
 from core.sha256 import Sha256
 from autograd.model_verify import verify_file_sha256
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_instance_item_pack import native_instance_item
 from bindings.native_json_door import native_json_read, native_path, native_path_exists
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
@@ -49,7 +49,7 @@ def _catalog_connect(context: PythonObject) raises -> PythonObject:
         model_dict(context[name])
         py_setitem(retained, name, context[name])
     var cls = context["array_class"]
-    if py_type(cls) is not native_loaded_module("builtins").type:
+    if py_type(cls) is not builtin_types()[].t_type:
         raise Error("TypeError: catalog input requires its native Array class")
     py_setitem(retained, "array_class", cls)
     var state = CATALOG_CONNECTION.get_or_create_ptr()
@@ -116,16 +116,16 @@ def _catalog_capture(value: PythonObject, context: PythonObject, mut digest: Sha
     # once. The native importer receives a detached owned copy; hashing and
     # execution consume the same bytes even if caller-owned storage changes.
     if py_type(value) is context["array_class"]:
-        var bi = native_loaded_module("builtins")
+        var bi = builtin_types()
         var cls = context["array_class"]
         var slots = neural_array_slots(context)
         var fields = Python.dict()
-        var names = py_call(bi.list, slots.keys())
+        var names = py_call(bi[].t_list, slots.keys())
         for i in range(len(names)):  # small-loop(capture Array native slots once, including int64 storage)
             py_setitem(fields, names[i], py_call(slots[names[i]].__get__, value, cls))
         var shape_value = fields["shape"]
         var stride_value = fields["strides"]
-        if py_type(shape_value) is not bi.tuple or py_type(stride_value) is not bi.tuple or py_type(fields["_readonly"]) is not bi.bool:
+        if py_type(shape_value) is not bi[].t_tuple or py_type(stride_value) is not bi[].t_tuple or py_type(fields["_readonly"]) is not bi[].t_bool:
             raise Error("TypeError: catalog Array shape/strides/readonly metadata changed")
         var shape = List[Int]()
         var strides = List[Int]()
@@ -161,7 +161,7 @@ def _catalog_capture(value: PythonObject, context: PythonObject, mut digest: Sha
         var store = fields["_store"]
         if store is None:
             store = fields["_mv"]
-            if py_type(store) is not bi.memoryview or store.obj is None:
+            if py_type(store) is not bi[].t_memoryview or store.obj is None:
                 raise Error("TypeError: catalog Array needs retained native storage")
         admit_native_buffer_exporter(store)
         var pin = AdmittedBorrowedBuffer(store)
@@ -237,8 +237,8 @@ def _catalog_verify(args: PythonObject, context: PythonObject) raises -> PythonO
         raise Error("TypeError: verify_catalog_entry requires source=an already exported ONNX artifact or native GraphIR and inputs=the native catalog check arrays; export and seeded input generation belong in application/test setup")
     if args[4] is not None:
         _ = native_path(args[4])
-    var bi = native_loaded_module("builtins")
-    var input_values = supplied if py_type(supplied) is bi.list or py_type(supplied) is bi.tuple else Python.tuple(supplied)
+    var bi = builtin_types()
+    var input_values = supplied if py_type(supplied) is bi[].t_list or py_type(supplied) is bi[].t_tuple else Python.tuple(supplied)
     var inputs = Python.list()
     var input_hash = Sha256()
     for i in range(len(input_values)):  # driver-loop: capture and retain every explicit native model input
@@ -278,7 +278,7 @@ def _catalog_verify(args: PythonObject, context: PythonObject) raises -> PythonO
     var started = perf_counter_ns()
     var outputs = ops_imported_run_py(program, inputs, Python.dict())
     var elapsed = Float64(perf_counter_ns() - started) / 1000000.0
-    var values = outputs if py_type(outputs) is bi.tuple or py_type(outputs) is bi.list else Python.tuple(outputs)
+    var values = outputs if py_type(outputs) is bi[].t_tuple or py_type(outputs) is bi[].t_list else Python.tuple(outputs)
     var output_hash = Sha256()
     for i in range(len(values)):  # driver-loop: hash completed native outputs in declared order
         _ = _catalog_capture(values[i], context, output_hash)
@@ -302,7 +302,7 @@ def _catalog_verify(args: PythonObject, context: PythonObject) raises -> PythonO
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var expected = Optional[PythonObject]()
     if len(digests):
-        expected = PythonObject(model_string(py_call(bi.list, digests.values())[0]))
+        expected = PythonObject(model_string(py_call(bi[].t_list, digests.values())[0]))
     var matched = PythonObject(None) if not expected else PythonObject(Bool(py=digest == expected.value()))
     # _import has admitted the exact device string and selected that session's provider.
     var vendor = PythonObject("cpu") if device is not None and String(device) == "cpu" else context["vendor"]

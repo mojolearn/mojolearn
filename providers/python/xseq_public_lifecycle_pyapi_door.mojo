@@ -195,16 +195,16 @@ def xseq_private_input(source: PythonObject, context: PythonObject, name: String
 def _private_argument(source: PythonObject, context: PythonObject, depth: Int = 0) raises -> PythonObject:
     if depth > 64:
         raise Error("TypeError: native sequence input nesting exceeds the supported depth")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = xseq_keys()
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     var cls = py_type(source)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         var items = Python.list()
         for i in range(len(source)):  # driver-loop: snapshot admitted argument container metadata once
             _ = py_call(items.append, _private_argument(source[i], context, depth + 1))
-        return items if cls is b.list else py_call(b.tuple, items)
-    if (cls is py_item(lifecycle, nk[].k_ndarray) or cls is b.memoryview or cls is b.bytearray
+        return items if cls is b[].t_list else py_call(b[].t_tuple, items)
+    if (cls is py_item(lifecycle, nk[].k_ndarray) or cls is b[].t_memoryview or cls is b[].t_bytearray
             or cls is py_item(lifecycle, nk[].k_array_type) or cls is py_item(lifecycle, nk[].k_array_class)):
         return xseq_private_input(source, context, "argument")
     return source

@@ -9,8 +9,8 @@
 # bindings/kde_public_native_pack.mojo. (This file and that one were the
 # single door bindings/neighbors_kde_native_door.mojo.)
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family, admit_family_weights
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.kde_admission_boundary_unpack import kde_admission_hit, kde_admission_remember, kde_admission_drop
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from bindings.decomp_scalar_compare_unpack import decomp_equal_admitted, decomp_name_admitted
@@ -61,10 +61,10 @@ def _kde_admit_state(model: PythonObject, context: PythonObject, fitting: Bool =
                 host_inference_scalar(value, context, True)
         var params = py_get(fields, "metric_params")
         if params is not None:
-            if py_type(params) is not native_loaded_module("builtins").dict:
+            if py_type(params) is not builtin_types()[].t_dict:
                 raise Error("TypeError: KernelDensity metric_params must be an exact native dictionary")
             classical_admit_value(params, context)
-            var values = py_call(native_loaded_module("builtins").tuple, params.values())
+            var values = py_call(builtin_types()[].t_tuple, params.values())
             for i in range(len(values)):  # driver-loop: admitted metric-parameter scalar values
                 host_inference_scalar(values[i], context)
         for i in range(len(arrays)):  # small-loop(fitted KDE buffer owners)
@@ -90,8 +90,8 @@ def _kde_borrowed(source: PythonObject, x: PythonObject, context: PythonObject) 
     """`_materialize` borrowed `source` and the cast kept it: the converted
     array reads the source's own memory (an Array, or a contiguous buffer
     export); a list, a strided export or a cast is a copy."""
-    var b = native_loaded_module("builtins")
-    if py_type(source) is b.list or py_type(source) is b.tuple:
+    var b = builtin_types()
+    if py_type(source) is b[].t_list or py_type(source) is b[].t_tuple:
         return False
     var address = Int(py=classical_address(x))
     if py_type(source) is context["array_class"]:
@@ -135,7 +135,7 @@ def _kde_dense(source: PythonObject, context: PythonObject) raises -> KDEDense:
 def _kde_validate(fields: PythonObject, context: PythonObject) raises:
     """`KernelDensity._validate_params`: the constructor checks, in the
     Python method's order and wording."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var bandwidth = family_field(fields, "bandwidth")
     var algorithm = family_field(fields, "algorithm")
     var kernel = family_field(fields, "kernel")
@@ -147,7 +147,7 @@ def _kde_validate(fields: PythonObject, context: PythonObject) raises:
     var metric_params = family_field(fields, "metric_params")
     if family_is_str(bandwidth):
         kde_refuse_bandwidth_name(family_str(bandwidth))
-    var width = family_call(b.float, bandwidth)
+    var width = family_call(b[].t_float, bandwidth)
     if not kde_bandwidth_positive(Float64(py=width)):
         kde_refuse_bandwidth(family_repr(width))
     if algorithm is not None and not decomp_name_admitted(algorithm, "auto"):
@@ -165,8 +165,8 @@ def _kde_validate(fields: PythonObject, context: PythonObject) raises:
         kde_refuse_names()
     if decomp_truth(metric_params, context):
         kde_check_metric_params_count(len(metric_params))
-        var values = py_call(b.tuple, metric_params.values())
-        var p = family_call(b.float, values[0])
+        var values = py_call(b[].t_tuple, metric_params.values())
+        var p = family_call(b[].t_float, values[0])
         if not kde_minkowski_supported(Float64(py=p)):
             kde_refuse_minkowski(_kde_params_repr(metric_params, context), family_repr(p))
 
@@ -174,7 +174,7 @@ def _kde_validate(fields: PythonObject, context: PythonObject) raises:
 def _kde_params_repr(params: PythonObject, context: PythonObject) raises -> String:
     # Do not enter NumPy arrayprint through a dict's element repr. Exact
     # primitive scalar diagnostics retain their usual representation.
-    var pairs = py_call(native_loaded_module("builtins").tuple, params.items())
+    var pairs = py_call(builtin_types()[].t_tuple, params.items())
     var result = String("{")
     for i in range(len(pairs)):  # driver-loop: diagnostic parameter metadata only
         if i:

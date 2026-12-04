@@ -3,7 +3,6 @@
 # established numerical entries; every surrounding operation is native.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get
 from core.logistic_native_api import QnQueryRequest, QN_NATIVE_BINARY, QN_NATIVE_DECISION, QN_NATIVE_PROBA
 from core.logistic_query_state import logistic_query_integer_width
@@ -52,13 +51,13 @@ def _logistic_label_kind(value: PythonObject, context: PythonObject, mut alias_t
     var nk = host_rest_keys()
     # 1=integer, 2=real, 0=object labels. Only exact native scalar slots can
     # enter a numeric conversion; object labels are returned by reference.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.int:
+    if cls is b[].t_int:
         return 1
-    if cls is b.float:
+    if cls is b[].t_float:
         return 2
-    if _one_of(cls, Python.tuple(b.bool, b.str, b.bytes, b.complex, py_type(PythonObject(None)))):
+    if _one_of(cls, Python.tuple(b[].t_bool, b[].t_str, b[].t_bytes, b[].t_complex, py_type(PythonObject(None)))):
         return 0
     if _one_of(cls, py_item(context, nk[].k_scalar_types)):
         var kind = String(value.dtype.kind)
@@ -89,19 +88,19 @@ def _logistic_label_dtype(dtype: PythonObject, context: PythonObject) raises:
 
 def host_logistic_classes(source: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
     var labels = Python.list()
     if cls is py_get(context, nk[].k_host_inference_class_labels):
         # Fit's ClassLabels has Python indexing helpers. Copy its native list
         # payload through list's C descriptor, never those helpers or iterators.
-        var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+        var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
         for i in range(len(mro)):  # driver-loop: connected class-label lifetime admission
             if py_get(_pd_type_fields(mro[i]), nk[].k___del__) is not None:
                 raise Error("TypeError: class-label storage cannot use Python finalizers")
-        labels = py_call(py_item(b.list.__dict__, nk[].k_copy), source)
-    elif cls is b.list or cls is b.tuple:
-        labels = py_call(b.list, source)
+        labels = py_call(py_item(b[].t_list.__dict__, nk[].k_copy), source)
+    elif cls is b[].t_list or cls is b[].t_tuple:
+        labels = py_call(b[].t_list, source)
     elif cls is py_item(context, nk[].k_array_class):
         if Int(py=source.ndim) != 1:
             raise Error("class labels require one-dimensional native storage")

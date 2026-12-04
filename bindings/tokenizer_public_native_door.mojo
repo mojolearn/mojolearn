@@ -30,7 +30,7 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_c_entry import c_entry_args
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_TYPE, ERR_RUNTIME, ERR_FILE_NOT_FOUND
 from std.ffi import c_int
 from std.memory import unsafe_memcpy
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
@@ -40,9 +40,8 @@ from bindings.cpython_utf8_unpack import cpython_utf8
 from bindings.native_instance_item_pack import native_instance_item
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.native_json_door import native_json_read, native_json_parse, native_path, native_path_exists
-from bindings.native_error_class import error_without_class
 from bindings.neural_block_admission_door import neural_array_snapshot
-from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
+from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_cpu_fast, device_gpu_absent
 from providers.python.device_route_boundary_door import device_unpack
@@ -189,7 +188,7 @@ def _owner_names() raises -> PythonObject:
         var names = Python.list()
         for name in [String("_handle"), String("_m"), String("_source"), String("_n_vocab"), String("_n_ranks"), String("_identity"), String("_max_token_bytes"), String("_fast"), String("_gpu"), String("_device"), String("device"), String("tokens"), String("merges"), String("stats"), String("vocab_size"), String("min_frequency"), String("backend"), String("pattern"), String("normalizer"), String("source"), String("added"), String("_added_by_id"), String("bos_ids"), String("eos_ids"), String("bos_token_id"), String("eos_token_id")]:  # driver-loop: over the fixed tokenizer state field names, once per process
             _ = py_call(names.append, PythonObject(name))
-        state[].owner_names = py_call(native_loaded_module("builtins").tuple, names)
+        state[].owner_names = py_call(builtin_types()[].t_tuple, names)
     return state[].owner_names
 
 
@@ -212,25 +211,25 @@ def _str(value: PythonObject, name: String) raises -> String:
 
 
 def _type_name(value: PythonObject) raises -> String:
-    var bi = native_loaded_module("builtins")
-    return String(py_call(bi.type.__dict__["__name__"].__get__, py_type(value)))
+    var bi = builtin_types()
+    return String(py_call(bi[].t_type.__dict__["__name__"].__get__, py_type(value)))
 
 
 def _sequence(value: PythonObject, name: String) raises:
-    var bi = native_loaded_module("builtins")
-    if py_type(value) is not bi.list and py_type(value) is not bi.tuple:
+    var bi = builtin_types()
+    if py_type(value) is not bi[].t_list and py_type(value) is not bi[].t_tuple:
         raise Error("TypeError: tokenizer " + name + " requires a list or tuple; materialize Python iterators before the call")
 
 
 def _documents(value: PythonObject, name: String) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var kind = py_type(value)
-    if kind is bi.list or kind is bi.tuple:
+    if kind is bi[].t_list or kind is bi[].t_tuple:
         return value
     # Exact builtin iterators walk native container storage; a user iterator,
     # generator, list subclass or __length_hint__ override is never admitted.
     if _builtin_iterator(kind, True):
-        return py_call(bi.list, value)
+        return py_call(bi[].t_list, value)
     if name == "encode_batch":
         raise Error("TypeError: encode_batch takes a sequence of documents, got " + _type_name(value) + "; use native containers")
     if name == "decode_bytes_batch":
@@ -241,10 +240,10 @@ def _documents(value: PythonObject, name: String) raises -> PythonObject:
 
 
 def _dictionary(value: PythonObject) raises:
-    var bi = native_loaded_module("builtins")
-    if py_type(value) is not bi.dict:
+    var bi = builtin_types()
+    if py_type(value) is not bi[].t_dict:
         raise Error("TypeError: tokenizer metadata requires an exact dictionary")
-    var keys = py_call(bi.list, value.keys())
+    var keys = py_call(bi[].t_list, value.keys())
     for i in range(len(keys)):  # driver-loop: over admitted metadata dictionary key names
         _ = _str(keys[i], "dictionary key")
 
@@ -254,13 +253,13 @@ def _plain(value: PythonObject, depth: Int = 0) raises:
     # formatting, truth conversion or equality can invoke caller code.
     if depth > 1000:
         raise Error("ValueError: tokenizer metadata nesting limit exceeded")
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var kind = py_type(value)
-    if value is None or kind is bi.str or kind is bi.int or kind is bi.float or kind is bi.bool:
+    if value is None or kind is bi[].t_str or kind is bi[].t_int or kind is bi[].t_float or kind is bi[].t_bool:
         return
-    if kind is bi.dict:
+    if kind is bi[].t_dict:
         _dictionary(value)
-        var values = py_call(bi.list, value.values())
+        var values = py_call(bi[].t_list, value.values())
         for i in range(len(values)):  # driver-loop: over native JSON configuration members before conversion
             _plain(values[i], depth + 1)
         return
@@ -444,16 +443,16 @@ def _py_int_list(values: List[Int]) raises -> PythonObject:
 
 
 def _ids(var value: PythonObject) raises -> List[Int]:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var result = List[Int]()
     var kind = py_type(value)
     if _builtin_iterator(kind, False):
-        value = py_call(bi.list, value)
-    var list_type = bi.list
-    var tuple_type = bi.tuple
+        value = py_call(bi[].t_list, value)
+    var list_type = bi[].t_list
+    var tuple_type = bi[].t_tuple
     if py_type(value) is list_type or py_type(value) is tuple_type:
-        var int_type = bi.int
-        var bool_type = bi.bool
+        var int_type = bi[].t_int
+        var bool_type = bi[].t_bool
         var n = len(value)
         result.reserve(n)
         # Items are read straight from the exact list/tuple storage through
@@ -485,7 +484,7 @@ def _ids(var value: PythonObject) raises -> List[Int]:
         return result^
     # Ordinary integer array/memoryview/ndarray inputs retain their native
     # buffer semantics. Metadata and owner are captured once, before reading.
-    if py_type(value) is bi.str or py_type(value) is bi.bytes or py_type(value) is bi.bytearray:
+    if py_type(value) is bi[].t_str or py_type(value) is bi[].t_bytes or py_type(value) is bi[].t_bytearray:
         raise Error("TypeError: ids must be a sequence of int, got " + _type_name(value))
     try:
         admit_native_buffer_exporter(value)
@@ -572,8 +571,8 @@ struct TokenizerUtf8Policy(Movable):
 
 
 def tokenizer_decode_utf8(raw: PythonObject, errors: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    if py_type(raw) is not bi.bytes and py_type(raw) is not bi.bytearray:
+    var bi = builtin_types()
+    if py_type(raw) is not bi[].t_bytes and py_type(raw) is not bi[].t_bytearray:
         raise Error("TypeError: tokenizer UTF-8 decoding requires exact native bytes")
     var policy = TokenizerUtf8Policy(errors)
     # Preserve bytearray export pinning across native decoding and exception
@@ -1003,7 +1002,7 @@ def _trained_init(value: PythonObject, tokens: PythonObject, merges: PythonObjec
     _plain(stats)
     py_setitem(fields, "tokens", tokens)
     py_setitem(fields, "merges", merges)
-    py_setitem(fields, "stats", py_call(native_loaded_module("builtins").dict, stats))
+    py_setitem(fields, "stats", py_call(builtin_types()[].t_dict, stats))
     return PythonObject(None)
 
 
@@ -1342,7 +1341,7 @@ def _vocab_settle(tokenizer: PythonObject, options: PythonObject, context: Pytho
     var added = Python.dict()
     if options[1] is not None:
         _dictionary(options[1])
-        added = py_call(native_loaded_module("builtins").dict, options[1])
+        added = py_call(builtin_types()[].t_dict, options[1])
     var by_id = Python.dict()
     var keys = py_call(builtin_types()[].t_list, added.keys())
     for i in range(len(keys)):  # driver-loop: over admitted added-token configuration entries
@@ -1359,8 +1358,8 @@ def _vocab_settle(tokenizer: PythonObject, options: PythonObject, context: Pytho
     py_setitem(fields, "source", options[6])
     py_setitem(fields, "added", added)
     py_setitem(fields, "_added_by_id", by_id)
-    py_setitem(fields, "bos_ids", py_call(native_loaded_module("builtins").tuple, _py_int_list(bos)))
-    py_setitem(fields, "eos_ids", py_call(native_loaded_module("builtins").tuple, _py_int_list(eos)))
+    py_setitem(fields, "bos_ids", py_call(builtin_types()[].t_tuple, _py_int_list(bos)))
+    py_setitem(fields, "eos_ids", py_call(builtin_types()[].t_tuple, _py_int_list(eos)))
     py_setitem(fields, "_m", context[1])
     py_setitem(fields, "device", options[7])
     return fields
@@ -1660,7 +1659,7 @@ def tokenizer_vocab_fingerprint(tokenizer: PythonObject) raises -> PythonObject:
 
 
 def _vocab_config_pattern(pre: PythonObject, patterns: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     if pre is None:
         raise Error("tokenizer: pre_tokenizer is null; byte-level BPE requires a cut")
     var kind = String(py_get(pre, "type"))
@@ -1674,13 +1673,13 @@ def _vocab_config_pattern(pre: PythonObject, patterns: PythonObject) raises -> P
         raise Error("tokenizer: pre_tokenizer type " + kind + " is not a known cut")
     # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
     var found = Optional[PythonObject]()
-    var steps = py_get(pre, "pretokenizers", bi.list())
+    var steps = py_get(pre, "pretokenizers", bi[].t_list())
     for i in range(len(steps)):  # driver-loop: over pre_tokenizer steps: configuration structure
         var step = steps[i]
         var t = String(py_get(step, "type"))
         if t == "Split":
-            var pat = py_get(step, "pattern", bi.dict())
-            if py_type(pat) is not bi.dict or py_get(pat, "Regex") is None:
+            var pat = py_get(step, "pattern", bi[].t_dict())
+            if py_type(pat) is not bi[].t_dict or py_get(pat, "Regex") is None:
                 raise Error("tokenizer: Split pattern requires a Regex")
             var behavior = py_get(step, "behavior")
             if (behavior is not None and String(behavior) != "Isolated") or Bool(py=py_get(step, "invert", PythonObject(False))):
@@ -1708,17 +1707,17 @@ def _vocab_config_pattern(pre: PythonObject, patterns: PythonObject) raises -> P
 def vocab_json_public_binding(cls: PythonObject, data: PythonObject, path: PythonObject,
                              cfg: PythonObject, module: PythonObject, patterns: PythonObject,
                              device: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     # `device=` refused before the configuration is read (stored by `_vocab_settle`).
     _ = _vocab_device(device, module)
     _plain(data)
     _plain(cfg)
     _plain(patterns)
-    if py_type(data) is not bi.dict:
+    if py_type(data) is not bi[].t_dict:
         raise Error("tokenizer: not a JSON object")
     var model = py_get(data, "model")
     if model is None:
-        model = bi.dict()
+        model = bi[].t_dict()
     if String(py_get(model, "type")) != "BPE":
         raise Error("tokenizer: model.type must be BPE; SentencePiece Unigram is unsupported")
     if Bool(py=py_get(model, "byte_fallback", PythonObject(False))):
@@ -1735,7 +1734,7 @@ def vocab_json_public_binding(cls: PythonObject, data: PythonObject, path: Pytho
         if kind == "NFC":
             normalizer = PythonObject("NFC")
         elif kind == "Sequence":
-            var steps = py_get(norm, "normalizers", bi.list())
+            var steps = py_get(norm, "normalizers", bi[].t_list())
             if len(steps) == 0:
                 raise Error("tokenizer: empty normalizer Sequence")
             for i in range(len(steps)):  # small-loop(normalizer steps: configuration structure)
@@ -1745,35 +1744,35 @@ def vocab_json_public_binding(cls: PythonObject, data: PythonObject, path: Pytho
         else:
             raise Error("tokenizer: normalizer '" + kind + "' must be null or NFC")
     var pattern = _vocab_config_pattern(py_get(data, "pre_tokenizer"), patterns)
-    var added = bi.dict()
+    var added = bi[].t_dict()
     var entries = py_get(data, "added_tokens")
     if entries is not None:
         for i in range(len(entries)):  # small-loop(added_tokens: configuration entries, not input data)
             var content = py_get(entries[i], "content")
             var id = py_get(entries[i], "id")
-            if py_type(content) is not bi.str or py_type(id) is not bi.int:
+            if py_type(content) is not bi[].t_str or py_type(id) is not bi[].t_int:
                 raise Error("tokenizer: added token lacks string content or int id")
             py_setitem(added, content, id)
     var vocab = py_get(model, "vocab")
-    if py_type(vocab) is not bi.dict:
+    if py_type(vocab) is not bi[].t_dict:
         raise Error("tokenizer: model.vocab is not an object")
-    var base = py_call(bi.dict, vocab)
-    var keys = py_call(bi.list, added)
+    var base = py_call(bi[].t_dict, vocab)
+    var keys = py_call(bi[].t_list, added)
     for i in range(len(keys)):  # driver-loop: over added tokens: configuration entries
         _ = py_call(base.pop, keys[i], PythonObject(None))
     var merges = py_get(model, "merges")
     if merges is None:
-        merges = bi.list()
-    if py_type(merges) is not bi.list:
+        merges = bi[].t_list()
+    if py_type(merges) is not bi[].t_list:
         raise Error("tokenizer: model.merges is not a list")
-    var bos = bi.list()
-    var eos = bi.list()
+    var bos = bi[].t_list()
+    var eos = bi[].t_list()
     var post = py_get(data, "post_processor")
     if post is not None:
         var kind = String(py_get(post, "type"))
         if kind == "TemplateProcessing":
-            var single = py_get(post, "single", bi.list())
-            var specials = py_get(post, "special_tokens", bi.dict())
+            var single = py_get(post, "single", bi[].t_list())
+            var specials = py_get(post, "special_tokens", bi[].t_dict())
             var seen = False
             for i in range(len(single)):  # driver-loop: over post_processor template items: configuration structure
                 var item = single[i]
@@ -1781,26 +1780,26 @@ def vocab_json_public_binding(cls: PythonObject, data: PythonObject, path: Pytho
                     seen = True
                 elif py_contains(item, "SpecialToken"):
                     var name = py_get(item["SpecialToken"], "id")
-                    var ids = py_get(py_get(specials, name, bi.dict()), "ids")
+                    var ids = py_get(py_get(specials, name, bi[].t_dict()), "ids")
                     if ids is None or len(ids) == 0:
                         raise Error("tokenizer: post_processor special token has no ids")
                     for j in range(len(ids)):  # driver-loop: over special token ids: configuration words
                         if seen:
-                            _ = py_call(eos.append, py_call(bi.int, ids[j]))
+                            _ = py_call(eos.append, py_call(bi[].t_int, ids[j]))
                         else:
-                            _ = py_call(bos.append, py_call(bi.int, ids[j]))
+                            _ = py_call(bos.append, py_call(bi[].t_int, ids[j]))
                 else:
                     raise Error("tokenizer: post_processor template must contain Sequence or SpecialToken")
         elif kind != "ByteLevel":
             raise Error("tokenizer: post_processor type " + kind + " is not honored")
-    if cfg is not None and py_type(cfg) is bi.dict:
+    if cfg is not None and py_type(cfg) is bi[].t_dict:
         var flag = py_get(cfg, "add_bos_token")
-        if py_type(flag) is bi.bool and not Bool(py=flag):
+        if py_type(flag) is bi[].t_bool and not Bool(py=flag):
             bos.clear()
         flag = py_get(cfg, "add_eos_token")
-        if py_type(flag) is bi.bool and not Bool(py=flag):
+        if py_type(flag) is bi[].t_bool and not Bool(py=flag):
             eos.clear()
-    var options = bi.list()
+    var options = bi[].t_list()
     _ = py_call(options.append, pattern)
     _ = py_call(options.append, added)
     _ = py_call(options.append, normalizer)
@@ -1814,12 +1813,12 @@ def vocab_json_public_binding(cls: PythonObject, data: PythonObject, path: Pytho
     var fields = _owner(tokenizer, module[0])
     py_setitem(fields, "bos_token_id", bos[0] if len(bos) != 0 else PythonObject(None))
     py_setitem(fields, "eos_token_id", eos[len(eos) - 1] if len(eos) != 0 else PythonObject(None))
-    if cfg is not None and py_type(cfg) is bi.dict:
+    if cfg is not None and py_type(cfg) is bi[].t_dict:
         for key in [String("bos_token"), String("eos_token")]:  # driver-loop: over the two special-token names
             var value = py_get(cfg, key)
-            if py_type(value) is bi.dict:
+            if py_type(value) is bi[].t_dict:
                 value = py_get(value, "content")
-            if py_type(value) is bi.str and py_contains(added, value):
+            if py_type(value) is bi[].t_str and py_contains(added, value):
                 py_setitem(fields, PythonObject(key + "_id"), added[value])
     return tokenizer
 
@@ -1885,8 +1884,8 @@ def tokenizer_bpe_for(vocabulary: PythonObject) raises -> PythonObject:
     if cls is context[1]:
         var fields = _owner(vocabulary, context[1])
         return _bpe_tokens(context[0], native_instance_item(fields, PythonObject("tokens")), context, DEVICE_INSTALL)
-    var b = native_loaded_module("builtins")
-    if cls is b.list or cls is b.tuple:
+    var b = builtin_types()
+    if cls is b[].t_list or cls is b[].t_tuple:
         if len(vocabulary) != 2:
             raise Error("TypeError: vocabulary file pair requires encoder_json and vocab_bpe")
         return _bpe_files(context[0], vocabulary[0], vocabulary[1], context, DEVICE_INSTALL)
@@ -1967,7 +1966,7 @@ def tokenizer_public_call(operation: String, args: PythonObject, context: Python
     if operation == "gather_rows":
         return tokenizer_gather_rows(args[0], args[1], args[2], args[3], args[4], args[5], args[6])
     if operation == "connect_vocab":
-        if len(context) != 7 or py_type(context[0]) is not native_loaded_module("builtins").type:
+        if len(context) != 7 or py_type(context[0]) is not builtin_types()[].t_type:
             raise Error("TypeError: tokenizer connection requires its exact class and seven metadata entries")
         _dictionary(context[2])
         _plain(context[2])
@@ -2017,7 +2016,7 @@ def tokenizer_public_call(operation: String, args: PythonObject, context: Python
             var value = native_instance_item(fields, PythonObject("_identity"))
             _dictionary(value)
             _plain(value)
-            return py_call(native_loaded_module("builtins").dict, value)
+            return py_call(builtin_types()[].t_dict, value)
         var count = _int(native_instance_item(fields, PythonObject("_n_vocab")), "n_vocab")
         var source = _str(native_instance_item(fields, PythonObject("_source")), "source")
         return PythonObject("BpeTokenizer(n_vocab=" + String(count) + ", vocabulary=" + _py_repr(PythonObject(source)) + ")")
@@ -2113,13 +2112,6 @@ def tokenizer_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         var result = tokenizer_public_call(_str(args[0], "operation"), args[1], args[2])
         return result.steal_data()
     except error:
-        var message = String(error)
-        if message == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if message.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if message.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if message.startswith("FileNotFoundError:"):
-            return raise_python_exception(error_without_class(error, "FileNotFoundError"), ExceptionType("PyExc_FileNotFoundError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        # B3 (typed-core-L4 wave 2): pending, TypeError, RuntimeError, FileNotFoundError, else ValueError without its
+        # prefix: the rungs of the hand ladder this replaced.
+        return native_error_raise(error, ERR_PENDING | ERR_TYPE | ERR_RUNTIME | ERR_FILE_NOT_FOUND)

@@ -3,7 +3,7 @@
 # kernels remain unchanged; this owner prepares all dense/sparse inputs,
 # retains buffers through their consumers and publishes the completed result.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_is_f32, classical_c_order, classical_kind
 from bindings.classical_pandas_door import classical_admit_value, native_pandas_exact
@@ -41,11 +41,11 @@ def _kernel_entry(name: String, context: PythonObject) raises -> PythonObject:
 
 def host_kernel_admit_state(fields: PythonObject, kind: String, context: PythonObject) raises:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var name = "_params" if kind == "rbf_sampler" else "_kernel_params"
     if py_contains(fields, name):
         var params = fields[name]
-        if py_type(params) is not b.tuple or len(params) != (2 if kind == "rbf_sampler" else 5):
+        if py_type(params) is not b[].t_tuple or len(params) != (2 if kind == "rbf_sampler" else 5):
             raise Error("TypeError: stored kernel parameters require their fixed native tuple")
         for i in range(len(params)):  # driver-loop: declared scalar fields of the kernel ABI
             host_inference_scalar(params[i], context)
@@ -59,7 +59,7 @@ def host_kernel_admit_state(fields: PythonObject, kind: String, context: PythonO
 
 def host_kernel_inference(model: PythonObject, fields: PythonObject, kind: String, source: PythonObject, context: PythonObject, public: Bool) raises -> PythonObject:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fitting = Bool(py=py_get(fields, nk[].k__mojolearn_fitting, False))
     var format = host_sparse_format(source)
     var x = PythonObject(None)
@@ -111,7 +111,7 @@ def host_kernel_inference(model: PythonObject, fields: PythonObject, kind: Strin
         train = _kernel_buffer(train, count * features, "<f4", context)
         var dual = _kernel_buffer(py_item(fields, nk[].k_dual_coef_), count * targets, "<f4", context)
         var params = py_item(fields, nk[].k__kernel_params)
-        if py_type(params) is not b.tuple or len(params) != 5:
+        if py_type(params) is not b[].t_tuple or len(params) != 5:
             raise Error("stored KernelRidge parameters must contain five native values")
         out = host_archive_typed(Python.tuple(rows) if Bool(py=py_item(fields, nk[].k__squeeze)) else Python.tuple(rows, targets), "<f4", py_item(context, nk[].k_output_context))
         if Int(py=out.size) != rows * targets:
@@ -135,7 +135,7 @@ def host_kernel_inference(model: PythonObject, fields: PythonObject, kind: Strin
         var eigenvalues = _kernel_buffer(py_item(fields, nk[].k_eigenvalues_), count, "<f4", context)
         var eigenvectors = _kernel_buffer(py_item(fields, nk[].k_eigenvectors_), count * count, "<f4", context)
         var params = py_item(fields, nk[].k__kernel_params)
-        if py_type(params) is not b.tuple or len(params) != 5:
+        if py_type(params) is not b[].t_tuple or len(params) != 5:
             raise Error("stored Nystroem parameters must contain five native values")
         out = host_archive_typed(Python.tuple(rows, count), "<f4", py_item(context, nk[].k_output_context))
         _ = py_call(_kernel_entry("nystroem_transform", context),
@@ -158,7 +158,7 @@ def host_kernel_inference(model: PythonObject, fields: PythonObject, kind: Strin
         weights = _kernel_buffer(weights, features * count, "<f4", context)
         var offset = _kernel_buffer(py_item(fields, nk[].k_random_offset_), count, "<f4", context)
         var params = py_item(fields, nk[].k__params)
-        if py_type(params) is not b.tuple or len(params) != 2:
+        if py_type(params) is not b[].t_tuple or len(params) != 2:
             raise Error("stored RBF parameters must contain two native values")
         out = host_archive_typed(Python.tuple(rows, count), "<f4", py_item(context, nk[].k_output_context))
         _ = py_call(_kernel_entry("rbf_sampler_transform", context),

@@ -3,7 +3,6 @@
 # Preparation, resolved controls, state readback and output publication stay native.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
 from bindings.sequential_admission_door import _one_of
 from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_is_f32, classical_c_order, classical_kind, classical_f64
@@ -61,7 +60,7 @@ def host_iforest_alias_types(context: PythonObject) raises -> PythonObject:
     var types = Python.list(constructor)
     for i in range(len(aliases)):  # driver-loop: exact original native option aliases
         _ = py_call(types.append, py_call(constructor, aliases[i]).type)
-    var record = py_call(native_loaded_module("builtins").tuple, types)
+    var record = py_call(builtin_types()[].t_tuple, types)
     py_setitem(context, nk[].k__host_iforest_alias_types, record)
     return record
 
@@ -252,8 +251,8 @@ def _host_forest_words(forest: PythonObject, context: PythonObject) raises -> Py
     left int32, right int32, equal node counts), their addresses, the tree
     and node counts; the views keep the buffers alive through the call. The
     node-level checks run in the binding (`if_forest_check`)."""
-    var b = native_loaded_module("builtins")
-    if py_type(forest) is not b.tuple or len(forest) != 5:
+    var b = builtin_types()
+    if py_type(forest) is not b[].t_tuple or len(forest) != 5:
         raise Error("IsolationForest saved forest must be a tuple of five arrays")
     var kinds = Python.tuple("i", "i", "f", "i", "i")
     var words = Python.list()
@@ -338,8 +337,8 @@ def _host_forest_inference(model: PythonObject, fields: PythonObject, query: Pyt
 def host_iforest_inference(model: PythonObject, fields: PythonObject, source: PythonObject, want: Int,
                            context: PythonObject, public: Bool) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
-    var name = py_call(py_item(b.type.__dict__, nk[].k___name__).__get__, py_type(model))
+    var b = builtin_types()
+    var name = py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, py_type(model))
     if host_sparse_format(source).byte_length() > 0:
         raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to a dense numpy array. (" + String(name) + " takes dense X only.)")
     var forest_only = not py_contains(fields, nk[].k__x) and py_contains(fields, nk[].k__if_forest)

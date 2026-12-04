@@ -423,12 +423,12 @@ struct XseqStream(Movable):
     var offset: Int
 
     def __init__(out self, random_state: PythonObject, context: PythonObject) raises:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         ref cpy = Python().cpython()
         if random_state is None:
             # Native OS entropy entry, with byte ownership held through decoding.
             var raw = py_call(native_loaded_module("os").urandom, 8)
-            if py_type(raw) is not b.bytes or len(raw) != 8:
+            if py_type(raw) is not b[].t_bytes or len(raw) != 8:
                 raise Error("RuntimeError: OS entropy must return eight bytes")
             var address = cpy.lib.get_function[Int]("PyBytes_AsString")(raw._obj_ptr)
             if address == 0:
@@ -443,11 +443,11 @@ struct XseqStream(Movable):
             # user __int__/bitwise methods never participate in this operation.
             var cls = py_type(random_state)
             var nk = xseq_keys()
-            if (cls is not b.int and cls is not b.float and cls is not b.bool
-                    and cls is not b.str and cls is not b.bytes and cls is not b.bytearray
+            if (cls is not b[].t_int and cls is not b[].t_float and cls is not b[].t_bool
+                    and cls is not b[].t_str and cls is not b[].t_bytes and cls is not b[].t_bytearray
                     and not _one_of(cls, py_item(context, nk[].k_scalar_types))):
                 raise Error("TypeError: random_state requires a native scalar, without conversion hooks")
-            var word = py_call_typed(b.int, random_state)
+            var word = py_call_typed(b[].t_int, random_state)
             self.seed = cpy.lib.get_function[UInt64]("PyLong_AsUnsignedLongLongMask")(word._obj_ptr)
             if cpy.PyErr_Occurred():
                 raise cpy.unsafe_get_error()

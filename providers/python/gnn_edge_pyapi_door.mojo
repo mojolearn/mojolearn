@@ -7,7 +7,6 @@
 # that cannot be honoured are refused by name. Reached only on the ops door's no-match path.
 from std.python import PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
 from providers.python.autograd_program_pyapi_door import _integer
 from providers.python.autograd_program_arrays_pyapi_door import (
@@ -110,9 +109,9 @@ def gnn_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
     if op == _SOP_GNN_NN_CONV:
         # (x, src, dst, weight, aggr, root_weight, bias): PyG NNConv's aggr names; x one handle or PyG's bipartite
         # (x_src, x_dst) pair
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var kind_x = py_type(args[0])
-        var pair = kind_x is b.tuple or kind_x is b.list
+        var pair = kind_x is b[].t_tuple or kind_x is b[].t_list
         var x_dst = -1
         if pair:
             if len(args[0]) != 2:

@@ -4,7 +4,6 @@ from std.memory import bitcast
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type
 from bindings.py_cpython_table import cpython_table
 from bindings.p3_labels_metrics_native_door import p3_item, p3_type_word
@@ -13,10 +12,10 @@ from core.gp_native_label_input import GPLabelInput
 
 
 def gp_label_input(value: PythonObject, kind: Int) raises -> Optional[GPLabelInput]:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    var tuple_input = cls is b.tuple
-    if cls is not b.list and not tuple_input:
+    var tuple_input = cls is b[].t_tuple
+    if cls is not b[].t_list and not tuple_input:
         return None
     var pins = List[PythonObject]()
     return _gp_label_input[False](value, pins, tuple_input, kind)
