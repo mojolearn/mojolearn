@@ -72,7 +72,7 @@ int64 as `dst` says. PREDICT_PROBA writes rows x classes, float64 on a
 route with NB_ROUTE_PROBA64, else float32 (`MEMBER_OP_OUTPUTS` answers
 which). PREDICT with MEMBER_FAMILY_QUERY: block NB_QUERY_LOG_PROBA /
 NB_QUERY_JOINT, rows x classes float32. PARTIAL_FIT: GaussianNB and the
-discrete kinds (see NB_PARTIAL_CODES). No score, no decision function, no column index, no
+discrete kinds and CategoricalNB (see NB_PARTIAL_CODES). No score, no decision function, no column index, no
 device-home view, no sparse X (the estimator's CSR route stays its door's).
 
 `call.row_index` (`MEMBER_CAN_ROW_INDEX`, answered only on a route that can
@@ -184,7 +184,7 @@ comptime NB_ROUTE_CLASS_ONEPASS = 64
 comptime NB_ROUTE_NB_ONEPASS = 128
 
 # MEMBER_OP_PARTIAL_FIT (GaussianNB, wave 4g; MultinomialNB / BernoulliNB /
-# ComplementNB, wave 4i; default off: no MEMBER_CAN_PARTIAL_FIT bit, the public
+# ComplementNB / CategoricalNB, wave 4i; default off: no MEMBER_CAN_PARTIAL_FIT bit, the public
 # doors call it; lane typed-core-L2), family-local
 # `call.block`: NB_PARTIAL_CODES, y is the door's walk's int32 class codes;
 # 1 + k, y is the raw label words of lab_load kind k (int32 words) and `dst`
@@ -985,6 +985,127 @@ def _fit_categorical(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+def _partial_categorical(slot: _Slot, call: _Call) raises:
+    """CategoricalNB.partial_fit: the door's two programs
+    (`_cat_fit_programs`; `merge` once the state is fitted) over the caller's
+    views: the column range of X and the class counts added to the state's
+    own class_count_; each feature's category count raised to
+    `min_categories` and to the state's n_categories_ (`cls_cat_bounds`);
+    then the category counts added to the state's `_cc` (its old cmax) and
+    the feature log probabilities. An unknown label of a device-coded batch
+    (either program's count): call.value = their count and the state is left
+    as it was (the door names them). The blocks are copied over the state's
+    words when their size is unchanged (`_keep_into`), else one new block
+    (the first call, or a grown cmax: the caller re-points its views)."""
+    var estimator = String("CategoricalNB")
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member's partial_fit takes no row index")
+    var rows = _rows(call, estimator)
+    var n = rows.n
+    var d = rows.d
+    if n < 1 or d < 1:
+        raise Error("ValueError: a " + estimator + " member fits at least one row and one feature")
+    var merge = slot[].fitted
+    var K = call[].classes if not merge else slot[].classes
+    if K < 1 or (call[].classes != 0 and call[].classes != K):
+        raise Error("ValueError: a " + estimator + " member's partial_fit keeps the classes of its first call")
+    if merge and d != slot[].features:
+        raise Error("mojolearn: X has " + String(d) + " features, but " + estimator + " was fitted with "
+                    + String(slot[].features))
+    var weighted = call[].weights.rows > 0
+    if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
+                     or call[].weights.rows != n):
+        raise Error("TypeError: a " + estimator + " member reads sample weights as one host float32 column, "
+                    + "one per row of X")
+    var labels = _partial_labels(call, n, estimator)
+    var p = slot[].words.unsafe_ptr()
+    var priors = _priors(slot, NB_DISCRETE_PARAM_HEAD, K, estimator)
+    var prior = CLS_PRIOR_UNIFORM
+    if len(priors) != 0:
+        prior = CLS_PRIOR_GIVEN
+    elif p[5] != 0.0:
+        prior = CLS_PRIOR_FIT
+    var first = ClsProgram(p[3] != 0.0)
+    var o = cls_cat_count_program(first, n, d, K, labels, weighted, K if merge else 0, merge, prior, priors)
+    # record order: X, the labels (the codes; or the label words, then the
+    # class words), the weights, then the previous class_count_
+    var sources = List[ClsBorrowed](capacity=5)
+    sources.append(_x_source(call, rows))
+    if labels.dev:
+        sources.append(_plain(call[].y.data, labels.label_words))
+        sources.append(_plain(call[].dst.data, labels.K))
+    else:
+        sources.append(_plain(call[].y.data, n))
+    if weighted:
+        sources.append(_plain(call[].weights.data, n))
+    if merge:
+        sources.append(_plain(Int(slot[].class_count.unsafe_ptr()), K))
+    var done = cls_borrowed_run(_run_plan(call), first, sources, call[].scope, call[].pin_kept)
+    call[].value = 0.0
+    if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
+        call[].value = Float64(done.arena.f32(o.neg)[0])
+        _ = done^
+        return
+    var ncat = cls_cat_categories(done.arena.address, o.st, d)
+    var has_min = p[6] != 0.0
+    var mins = List[Int]()
+    if p[6] == 1.0:
+        mins = List[Int](length=d, fill=Int(p[7]))
+    elif p[6] == 2.0:
+        var listed = Int(p[8])
+        var at = NB_DISCRETE_PARAM_HEAD + Int(p[4])
+        for j in range(listed):  # driver-loop: over the user min_categories list (feature-count sized)
+            mins.append(Int(p[at + j]))
+    var prev_ncat = List[Int]()
+    var prev_cmax = 0
+    if merge:
+        prev_ncat = List[Int](capacity=d)
+        for j in range(d):  # driver-loop: over the feature columns (model structure)
+            prev_ncat.append(Int(slot[].categories[j]))
+        prev_cmax = Int(slot[].scalars[2])
+    var cmax = cls_cat_bounds(ncat, has_min, mins, prev_ncat)
+    var prev_words = d * K * prev_cmax if prev_cmax > 0 else 0
+    var second = ClsProgram(p[3] != 0.0)
+    var t = cls_cat_table_program(second, n, d, K, labels, ncat, cmax, p[1], weighted, merge, prev_cmax,
+                                  prev_words)
+    # record order: X, the labels, the first program's class_count_, the
+    # weights, then the previous `_cc` (a fitted cmax above zero)
+    var table_sources = List[ClsBorrowed](capacity=6)
+    table_sources.append(_x_source(call, rows))
+    if labels.dev:
+        table_sources.append(_plain(call[].y.data, labels.label_words))
+        table_sources.append(_plain(call[].dst.data, labels.K))
+    else:
+        table_sources.append(_plain(call[].y.data, n))
+    table_sources.append(_plain(Int(done.arena.f32(o.cnt)), K))
+    if weighted:
+        table_sources.append(_plain(call[].weights.data, n))
+    if prev_words > 0:
+        table_sources.append(_plain(Int(slot[].feature_count.unsafe_ptr()), prev_words))
+    var table = cls_borrowed_run(_run_plan(call), second, table_sources, call[].scope, call[].pin_kept)
+    if t.neg != CLS_NONE and table.arena.f32(t.neg)[0] > 0:
+        call[].value = Float64(table.arena.f32(t.neg)[0])
+        _ = table^
+        _ = done^
+        return
+    var words = d * K * cmax
+    _keep_into(slot[].class_count, done.arena.f32(o.cnt), K)
+    _keep_into(slot[].log_prior, done.arena.f32(o.clp), K)
+    _ = done^  # the first arena is read by the second run and the copies above
+    _keep_into(slot[].feature_count, table.arena.f32(t.cc), words)
+    _keep_into(slot[].log_prob, table.arena.f32(t.flp), words)
+    _ = table^
+    var categories = List[Float64](capacity=d)
+    for j in range(d):  # driver-loop: over the feature columns (model structure)
+        categories.append(Float64(ncat[j]))
+    slot[].categories = categories^
+    slot[].scalars = [Float64(d), Float64(K), Float64(cmax)]
+    slot[].features = d
+    slot[].classes = K
+    slot[].label_dtype = MEMBER_I32 if not merge else slot[].label_dtype
+    slot[].fitted = True
+
+
 def _cat_refusals(arena: Int, chk: Int, d: Int, categories: List[Float64]) raises:
     """The door's `_score_refusals` of CategoricalNB over the scoring run's
     column statistics at `chk` (row 3 the minimum, row 4 the maximum): a
@@ -1376,7 +1497,9 @@ def _naive_bayes_member(operation: Int, address: Int) raises -> Int:
                 _fit_discrete(slot, call)
         elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind() == NB_KIND_GAUSSIAN:
             _partial_gaussian(slot, call)
-        elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind() != NB_KIND_CATEGORICAL:
+        elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind() == NB_KIND_CATEGORICAL:
+            _partial_categorical(slot, call)
+        elif operation == MEMBER_OP_PARTIAL_FIT:
             _partial_discrete(slot, call)
         elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:
             _score(slot, call, operation)
