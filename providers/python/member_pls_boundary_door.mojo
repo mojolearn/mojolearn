@@ -23,17 +23,33 @@ SERIAL BY NATURE: one member's admission or publication (record reads and
 one copy per fitted block); a caller runs its members in parallel.
 """
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import admit_f32
+from bindings.classical_arrays_door import classical_address, classical_wrap_layout
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_route_plan, member_held_view, member_held_view_keep,
+)
+from bindings.member_view_array_pack import member_view_array
+from bindings.native_array_storage_door import native_array_unfilled
+from core.array_metadata import ArrayMetadata
+from core.member_families import MEMBER_FAMILY_PLS
+from core.member_notices import member_notices_take, MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_WORDS
+from core.native_array_layout import NativeArrayLayout
+from providers.python.array_layout_boundary_unpack import native_shape_unpack
+from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.decomp_kit_native_door import DecompDoor, decomp_entries_routed, decomp_kit_unpack, decomp_kit_publish, decomp_kit_out_shape
 from bindings.member_owner_unpack import MemberOwner
-from bindings.pls_boundary_pack import pls_fit_mark
-from bindings.pls_boundary_unpack import _pls_settings, pls_algorithm_check, pls_store
-from bindings.pls_keys_unpack import pls_keys, PLS_OPN_FIT
-from bindings.py_balanced import py_get, py_item, py_call
+from bindings.pls_boundary_pack import pls_fit_mark, pls_fit_warn
+from bindings.pls_boundary_unpack import _pls_settings, _pls_input, pls_algorithm_check, pls_store
+from bindings.pls_keys_unpack import (
+    pls_keys, PLS_OPN_FIT, PLS_OPN_PREDICT, PLS_OPN_TRANSFORM, PLS_OPN_INVERSE_TRANSFORM,
+)
+from bindings.py_balanced import py_get, py_item, py_call, py_setattr, py_setitem
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_X_UNTESTED,
+    MEMBER_PAIRED, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_F64,
 )
 from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
@@ -68,15 +84,10 @@ def _family_field(j: Int) -> String:
     return "_y_scores"
 
 
-def pls_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    b: PythonObject, mut owner: MemberOwner) raises -> Bool:
-    """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
-    from the unfitted estimator."""
-    var nk = pls_keys()
-    var state = classical_family_admit(model)
-    var settings = _pls_settings(model, state, PLS_OPN_FIT, PythonObject("fit"), context)
-    pls_algorithm_check(settings)
-    var entries = decomp_entries_routed(model, settings, py_item(settings, nk[].k_numeric_mode), context)
+def _pls_route(entries: PythonObject) raises -> DeviceRoute:
+    """The member route of the estimator's x_decomp entries (once per member
+    or per held plan): the kit words of that image, and on a GPU image its
+    device pool as the scope transport (module note)."""
     var kit = decomp_kit_unpack(entries)
     var route = DeviceRoute(DEVICE_CPU)
     var key = py_get(entries, "x_decomp_native_key")
@@ -89,9 +100,16 @@ def pls_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
     var resident = kit.resident and kit.keyed
     kit.close()
     if resident:
-        # Once per member (UNPACK): the same pool the kit's operations use.
+        # The same pool the kit's operations use.
         xdecomp_store_route(entries, route)
-    owner.plan.route = route
+    return route
+
+
+def _pls_words(settings: PythonObject, kind: Int) raises -> List[Float64]:
+    """The eight NEW words of x_decomp/pls_member.mojo from a fit's settings
+    snapshot (`_pls_settings` with PLS_OPN_FIT: the class constants and the
+    admitted scalars)."""
+    var nk = pls_keys()
     var deflation = String(py=py_item(settings, nk[].k__deflation))
     var pmode = String(py=py_item(settings, nk[].k__pmode))
     var svd = String(py=py_get(settings, nk[].k_algorithm, PythonObject("nipals"))) == "svd"
@@ -101,7 +119,20 @@ def pls_member_admit(model: PythonObject, fields: PythonObject, kind: Int, conte
         1.0 if deflation == "canonical" else 0.0, 1.0 if svd else 0.0,
         1.0 if Bool(py=py_item(settings, nk[].k_scale)) else 0.0, Float64(py=py_item(settings, nk[].k_tol)),
     ]
-    owner.plan.params = words^
+    return words^
+
+
+def pls_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
+    b: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
+    from the unfitted estimator."""
+    var nk = pls_keys()
+    var state = classical_family_admit(model)
+    var settings = _pls_settings(model, state, PLS_OPN_FIT, PythonObject("fit"), context)
+    pls_algorithm_check(settings)
+    var entries = decomp_entries_routed(model, settings, py_item(settings, nk[].k_numeric_mode), context)
+    owner.plan.route = _pls_route(entries)
+    owner.plan.params = _pls_words(settings, kind)
     owner.pins = Python.tuple(entries, state)
     return True
 
@@ -208,3 +239,332 @@ def pls_member_state(model: PythonObject, fields: PythonObject, context: PythonO
         member_free(plan, call)
         raise error
     return call.state
+
+
+# ---------------------------------------------------------------- the public door (THE VIEW HOLD)
+# (lane typed-core-L2, wave 4e.) PLSRegression, PLSCanonical and CCA's public
+# fit, fit_transform, predict, transform, inverse_transform (and score's
+# predict) are adapter only over this member, held from fit to query by THE
+# VIEW HOLD (bindings/member_held_view_door.mojo): the fitted arrays are views
+# of the state's blocks (no copy at fit: the member keeps each block once, as
+# the old PACK published each once), a query compares the nine field
+# addresses it reads and runs the held state with the GIL released. UNPACK
+# (`pls_public_unpack`) is unchanged: same refusals, same order. Same kit
+# operations in the same order, same words: x_decomp/pls_member.mojo moved
+# the door's forms in (wave 4d).
+# Old door code deleted (recoverable at e13dbe5553): bindings/pls_native_door.mojo
+# `_pls_fit` and the query half of `pls_operation`; bindings/pls_boundary_unpack.mojo
+# `pls_fit_unpack`, `pls_transform_unpack`, `pls_inverse_unpack`,
+# `pls_predict_unpack`, `PlsFitUnpacked`, `PlsOperands`, `_fitted_matrix`,
+# `_fitted_row`, `_target`, `_x`, `_captured`, `_matrix`;
+# bindings/pls_boundary_pack.mojo `pls_fit_pack`, `pls_pair_pack`,
+# `pls_predict_pack`; the door's resident record (`door.owner`).
+
+# plan.params past the eight NEW words: what a query reads of the fit.
+comptime _P_FEATURES = 8
+comptime _P_TARGETS = 9
+comptime _P_COMPONENTS = 10
+comptime _P_ONE_D = 11
+# The member's published blocks, j: 0 coef_, 1 _y_mean (and intercept_),
+# 2 .. 12 `_family_field(j - 2)`, 13 the iteration counts (n_iter_).
+comptime _ALL_BLOCKS = 14
+# The fields a query reads (predict, transform, inverse_transform), compared
+# by address on every query: j of the blocks above.
+comptime _VIEW_COUNT = 9
+
+
+def _block_name(j: Int) -> Int:
+    if j == 0:
+        return MEMBER_BLOCK_COEF
+    if j == 1:
+        return MEMBER_BLOCK_INTERCEPT
+    return MEMBER_BLOCK_FAMILY + j - 2
+
+
+def _block_field(j: Int) -> String:
+    if j == 0:
+        return "coef_"
+    if j == 1:
+        return "_y_mean"
+    return _family_field(j - 2)
+
+
+def _view_block(k: Int) -> Int:
+    """The k-th compared field's block j: coef_, _y_mean, _x_mean, _x_std,
+    _y_std, x_loadings_, y_loadings_, x_rotations_, y_rotations_."""
+    if k < 5:
+        return k
+    return k + 2
+
+
+def _field_address(value: PythonObject) -> Int:
+    """The data address of a fitted array field, -1 for anything without
+    one: a miss, never a refusal here."""
+    try:
+        return Int(py=classical_address(value))
+    except:
+        return -1
+
+
+def _pls_kind(fields: PythonObject) raises -> Int:
+    """The member kind of the settings snapshot's class (its `_mojolearn_member`
+    kind): 0 PLSRegression, 1 PLSCanonical, 2 CCA."""
+    var nk = pls_keys()
+    if Bool(py=py_item(fields, nk[].k__pls_regression)):
+        return 0
+    if Bool(py=py_item(fields, nk[].k__pls_canonical)):
+        return 1
+    return 2
+
+
+def _pls_route_plan(model: PythonObject, entries: PythonObject, context: PythonObject,
+    var words: List[Float64]) raises -> MemberPlan:
+    """The member plan of the estimator's entries (its route owner): the plan
+    its held state was made with (a refit resolves nothing), else resolved
+    ONCE here; `words` are this NEW's."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, entries, context)
+    if prior.published:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_PLS
+        plan.route = _pls_route(entries)
+        plan.member = member_resolve_family(MEMBER_FAMILY_PLS, plan.route)
+    plan.kind = Int(words[0])
+    plan.params = words^
+    return plan^
+
+
+def _pls_export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
+    call.block = block
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
+def _pls_out(context: PythonObject, rows: Int, cols: Int, one_d: Bool) raises -> Tuple[PythonObject, Int]:
+    """A fresh public float32 Array of `rows` x `cols` (1-D of `rows` with
+    `one_d`), as the old PACK's `decomp_kit_out_shape` made it (the output
+    context, unfilled: the member writes every word), and its address."""
+    var nk = pls_keys()
+    var n = rows * cols
+    var shape = Python.tuple(rows) if one_d else Python.tuple(rows, cols)
+    var result = classical_wrap_layout(native_array_unfilled(String("f"), n),
+        NativeArrayLayout(native_shape_unpack(shape), 4), "<f4", py_item(context, nk[].k_output_context))
+    var address = Int(py=classical_address(result)) if n else 0
+    return (result, address)
+
+
+def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObject, context: PythonObject,
+    entries: PythonObject, mut plan: MemberPlan, member_state: Int, fit: Bool, one_d: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one
+    record write, pinning the entries) and point the fitted fields at its
+    blocks: on a fit every field `pls_fit_pack` published (same names, same
+    order, into the snapshot and the instance state), else the nine a query
+    reads. Appends the query words (features, targets, components, 1-D
+    predict) to `plan`. Returns the owner."""
+    var nk = pls_keys()
+    var call = MemberCall(plan.route, member_state)
+    var addresses = List[Int]()
+    var rows = List[Int]()
+    var cols = List[Int]()
+    var p = 0
+    var q = 0
+    try:
+        var s = MutPointer[Float64, MutUntrackedOrigin](
+            unsafe_from_address=_pls_export(plan, call, MEMBER_BLOCK_SCALARS).data)
+        p = Int(s[1])
+        q = Int(s[2])
+        for j in range(_ALL_BLOCKS):  # driver-loop: over the fitted blocks
+            var m = _pls_export(plan, call, _block_name(j))
+            addresses.append(m.data)
+            rows.append(m.rows)
+            cols.append(m.cols)
+    except error:
+        member_free(plan, call)
+        raise error^
+    plan.params.append(Float64(p))
+    plan.params.append(Float64(q))
+    plan.params.append(Float64(cols[9]))
+    plan.params.append(1.0 if one_d else 0.0)
+    var views = List[Int]()
+    for k in range(_VIEW_COUNT):  # small-loop(the nine compared blocks)
+        views.append(addresses[_view_block(k)])
+    var owner = member_held_view_keep(model, entries, context, Python.tuple(entries), plan, member_state, views^,
+        List[Float64]())
+    var output = py_item(context, nk[].k_output_context)
+    # On a resident GPU image the member keeps a device copy of each block it
+    # reads at its first query: an in-place write then raises instead of
+    # leaving that copy stale (the old door froze its resident operands).
+    var frozen = (plan.route.flags & 3) == 3
+    var published = Python.dict()
+    for j in range(_ALL_BLOCKS - 1):  # driver-loop: over the published blocks
+        var vector = j >= 1 and j <= 4
+        var view = member_view_array(owner, addresses[j], rows[j] * cols[j] if vector else rows[j],
+            0 if vector else cols[j], "<f4", output)
+        if frozen:
+            py_setattr(view, "_readonly", PythonObject(True))
+        py_setitem(published, _block_field(j), view)
+    if not fit:
+        for k in range(_VIEW_COUNT):  # small-loop(the nine compared fields)
+            var name = _block_field(_view_block(k))
+            pls_store(fields, state, name, py_item(published, name))
+        return owner
+    # The old `pls_fit_pack` order.
+    var counts = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addresses[_ALL_BLOCKS - 1])
+    var all_iterations = Python.list()
+    for k in range(cols[_ALL_BLOCKS - 1]):  # driver-loop: publish completed component iteration counts
+        _ = py_call(all_iterations.append, PythonObject(Int(counts[k])))
+    pls_store(fields, state, "n_iter_", all_iterations)
+    for name in ["x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_",
+                 "coef_"]:  # small-loop(fixed fitted names)
+        pls_store(fields, state, name, py_item(published, name))
+    var intercept = member_view_array(owner, addresses[1], rows[1] * cols[1], 0, "<f4", output)
+    if frozen:
+        py_setattr(intercept, "_readonly", PythonObject(True))
+    pls_store(fields, state, "intercept_", intercept)
+    for name in ["_x_scores", "_y_scores", "_x_mean", "_x_std", "_y_mean", "_y_std"]:  # small-loop(fixed names)
+        pls_store(fields, state, name, py_item(published, name))
+    pls_store(fields, state, "n_features_in_", PythonObject(p))
+    pls_store(fields, state, "_predict_1d", PythonObject(one_d))
+    if Bool(py=py_item(fields, nk[].k__pls_regression)):
+        pls_store(fields, state, "x_scores_", py_item(published, "_x_scores"))
+        pls_store(fields, state, "y_scores_", py_item(published, "_y_scores"))
+    return owner
+
+
+def pls_member_fit(model: PythonObject, context: PythonObject, fields: PythonObject, state: PythonObject,
+    x: ArrayMetadata, x_deferred: Bool, y: ArrayMetadata, transform: Bool) raises -> PythonObject:
+    """`_PLS.fit(X, y)` / `fit_transform`: X and the target admitted by
+    `pls_public_unpack` (a vector target as one column: the old row and its
+    transpose, the same words), a NEW member state fitted with the GIL
+    released (X tested on its upload where UNPACK deferred it), the
+    warning, then PACK as views. Returns the model, or fit_transform's
+    (x scores, y scores) of the X and y the fit held."""
+    var nk = pls_keys()
+    pls_algorithm_check(fields)
+    pls_store(fields, state, "numeric_mode_", py_item(fields, nk[].k_numeric_mode))
+    var entries = decomp_entries_routed(model, fields, py_item(fields, nk[].k_numeric_mode), context)
+    var plan = _pls_route_plan(model, entries, context, _pls_words(fields, _pls_kind(fields)))
+    var n = x.shape[0]
+    var one_d = len(y.shape) == 1
+    var q = 1 if one_d else y.shape[1]
+    var components = Int(plan.params[1])
+    var tx: Tuple[PythonObject, Int] = (PythonObject(None), 0)
+    var ty: Tuple[PythonObject, Int] = (PythonObject(None), 0)
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.source.addr, n, x.shape[1])
+    call.y = MemberMatrix(y.source.addr, n, q)
+    call.flags = MEMBER_X_UNTESTED if x_deferred else 0
+    var notices = List[Float64]()
+    try:
+        if transform:
+            tx = _pls_out(context, n, components, False)
+            ty = _pls_out(context, n, components, False)
+            call.fit_output = MEMBER_OP_TRANSFORM
+            call.flags |= MEMBER_PAIRED
+            call.dst = MemberMatrix(tx[1], n, components)
+            call.weights = MemberMatrix(ty[1], n, components)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        # The old PACK warned before it published anything.
+        member_notices_take(plan, call.state, notices)
+        for k in range(0, len(notices), MEMBER_NOTICE_WORDS):  # small-loop(the fit's notices: one at most)
+            if Int(notices[k]) == MEMBER_NOTICE_PLS_RESIDUAL:
+                pls_fit_warn(Int(notices[k + 1]), context)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = _pls_pack_views(model, fields, state, context, entries, plan, call.state, True, one_d)
+    if not transform:
+        return model
+    return Python.tuple(tx[0], ty[0])
+
+
+def _pls_hold(model: PythonObject, fields: PythonObject, state: PythonObject, context: PythonObject,
+    entries: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state while the nine fields a query
+    reads are still its blocks; else (unpickle, clone, an assigned array) the
+    fitted fields imported ONCE (`pls_member_state`), kept, and those nine
+    re-pointed to the new state's views."""
+    var views = List[Int]()
+    for k in range(_VIEW_COUNT):  # small-loop(the nine compared fields)
+        views.append(_field_address(py_get(fields, _block_field(_view_block(k)))))
+    var held = member_held_view(model, entries, context, views, List[Float64]())
+    if held.published:
+        return held^
+    # A query reads no fit setting: the kind is the only NEW word it uses.
+    var words = List[Float64](length=8, fill=0.0)
+    words[0] = Float64(_pls_kind(fields))
+    var plan = _pls_route_plan(model, entries, context, words^)
+    var member_state = pls_member_state(model, fields, context, PythonObject(None), plan)
+    var one_d = Bool(py=py_get(fields, "_predict_1d", PythonObject(False)))
+    var owner = _pls_pack_views(model, fields, state, context, entries, plan, member_state, False, one_d)
+    held.plan = plan^
+    held.state = member_state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def pls_member_query(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject,
+    fields: PythonObject, state: PythonObject, x: ArrayMetadata, x_deferred: Bool) raises -> PythonObject:
+    """predict(X), transform(X, Y) and inverse_transform(X, Y) of a fitted
+    estimator: X admitted by `pls_public_unpack`, the second operand (args
+    (X, y, Y): y wins over Y) admitted here first as the old door did, then
+    the held state RUN with the GIL released into new float32 arrays (a
+    pair when the call carried the second operand; predict 1-D when the
+    fit's target was)."""
+    var nk = pls_keys()
+    var second_source = PythonObject(None)
+    if operation != PLS_OPN_PREDICT:
+        second_source = args[1] if args[1] is not None else args[2]
+    var y_pin = ArrayPin()
+    var y_rows = 0
+    var y_cols = 0
+    var y_address = 0
+    if second_source is not None:
+        # transform: Y 1-D or 2-D (a vector as one column, the old row and
+        # its transpose); inverse_transform: the Y scores, 2-D.
+        var ym = _pls_input(second_source, "Y", context, y_pin, -1 if operation == PLS_OPN_TRANSFORM else 2)
+        y_rows = ym.shape[0]
+        y_cols = 1 if len(ym.shape) == 1 else ym.shape[1]
+        y_address = ym.source.addr
+    var entries = decomp_entries_routed(model, fields, py_get(fields, nk[].k_numeric_mode_), context)
+    var held = _pls_hold(model, fields, state, context, entries)
+    var p = Int(held.plan.params[_P_FEATURES])
+    var q = Int(held.plan.params[_P_TARGETS])
+    var components = Int(held.plan.params[_P_COMPONENTS])
+    var n = x.shape[0]
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.source.addr, n, x.shape[1])
+    call.flags = MEMBER_X_UNTESTED if x_deferred else 0
+    var member_op = MEMBER_OP_PREDICT
+    var first: Tuple[PythonObject, Int] = (PythonObject(None), 0)
+    var second: Tuple[PythonObject, Int] = (PythonObject(None), 0)
+    if operation == PLS_OPN_PREDICT:
+        first = _pls_out(context, n, q, held.plan.params[_P_ONE_D] != 0.0)
+        call.dst = MemberMatrix(first[1], n, q)
+    elif operation == PLS_OPN_TRANSFORM or operation == PLS_OPN_INVERSE_TRANSFORM:
+        var inverse = operation == PLS_OPN_INVERSE_TRANSFORM
+        member_op = MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM
+        var width = p if inverse else components
+        first = _pls_out(context, n, width, False)
+        call.dst = MemberMatrix(first[1], n, width)
+        if second_source is not None:
+            var second_width = q if inverse else components
+            second = _pls_out(context, y_rows, second_width, False)
+            call.y = MemberMatrix(y_address, y_rows, y_cols)
+            call.weights = MemberMatrix(second[1], y_rows, second_width)
+            call.flags |= MEMBER_PAIRED
+    else:
+        raise Error("unknown native PLS operation")
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, member_op, call)
+    # The held state, X and Y outlive RUN.
+    _ = held.keeper
+    _ = x
+    _ = y_pin^
+    if second_source is None:
+        return first[0]
+    return Python.tuple(first[0], second[0])

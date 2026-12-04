@@ -74,8 +74,8 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks
 (lock only for mint, free and lookup). RESIDENT OPERANDS (lane fx-audit 8): on
 a GPU image a query operand's device copy (x mean, x std, y mean, coef,
 x rotations, x loadings) is uploaded at the first query that reads it and kept
-in the slot, as the door's resident record keeps it
-(bindings/pls_boundary_unpack.mojo `_fitted_matrix`), and freed at the next
+in the slot, as the old door's resident record kept it (`_fitted_matrix`,
+deleted in wave 4e when the public door moved onto this member), and freed at the next
 fit, import or free; it is added to each query's kit as the door adds it
 (`add_resident`: same routes, same words). After the first query: one
 acquire load per operand. SERIAL BY NATURE: the store's
@@ -334,13 +334,26 @@ def _kit_x(mut kit: DKit, rows: SeqRows, call: _CallP, estimator: String) raises
     return kit.borrow_device(-(rows.x + 1), rows.n, rows.d)
 
 
-def _keep(mut kit: DKit, slot: _SlotP, index: Int, a: Int) raises:
-    """Copy kit matrix `a` into the slot's block `index` (host words)."""
+def _take(mut kit: DKit, a: Int, dst: Int, count: Int) raises:
+    """Kit matrix `a`'s `count` words into `dst`, once: a device-only matrix
+    comes down straight into them (the door's `decomp_kit_out_shape`, lane
+    fb2-neighbors: no kit store and no second pass), else one copy of its
+    host words. A read only: the matrix keeps its device / host state."""
+    if count == 0:
+        return
+    if kit.matrices[a].device >= 0 and not kit._has_host(a):
+        kit.dev_download(kit.matrices[a].device, dst, count)
+        return
     kit.host(a)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=kit.ptr(a), count=count)
+
+
+def _keep(mut kit: DKit, slot: _SlotP, index: Int, a: Int) raises:
+    """Copy kit matrix `a` into the slot's block `index` (host words; a
+    device-only result comes down into them directly, `_take`)."""
     var count = kit.size(a)
-    var words = List[Float32](length=count, fill=0.0)
-    if count:
-        unsafe_memcpy(dest=words.unsafe_ptr(), src=kit.ptr(a), count=count)
+    var words = List[Float32](unsafe_uninit_length=count)
+    _take(kit, a, Int(words.unsafe_ptr()), count)
     slot[].blocks[index] = words^
     slot[].rows[index] = kit.nrows(a)
     slot[].cols[index] = kit.ncols(a)
@@ -386,10 +399,7 @@ def _write(mut kit: DKit, a: Int, dst: MemberMatrix, estimator: String) raises:
     if dst.rows != kit.nrows(a) or dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer of a " + estimator + " member holds " + String(kit.nrows(a))
             + " x " + String(kit.ncols(a)) + " values")
-    kit.host(a)
-    var count = kit.size(a)
-    if count:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst.data), src=kit.ptr(a), count=count)
+    _take(kit, a, dst.data, kit.size(a))
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
