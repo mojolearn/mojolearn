@@ -1,2 +1,7 @@
+OrdinaryKriging.oracle
+OrdinaryKriging3D.oracle
+SimpleKriging.oracle
+UniversalKriging.oracle
 VariogramModel.oracle
+standard_bins.oracle
 vario_estimate.oracle

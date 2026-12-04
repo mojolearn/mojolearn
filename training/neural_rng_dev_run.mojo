@@ -25,6 +25,7 @@ from core.philox_neural import (
     neural_rng_admit, neural_rng_kernel, NRNG_TPB, NRNG_DROPOUT_FORWARD, NRNG_DROPOUT_BACKWARD,
 )
 from core.train_dev_pool import train_dev_view
+from core.generator_draw_run import generator_index_check
 
 # The training binding's context (bindings/_mojolearn_training.mojo
 # _NEURAL_CTX): the train_dev handles live on it (as residual_dropout_dev_run's).
@@ -40,6 +41,7 @@ def neural_rng_dev_run(n: Int, offset: Int, seed_lo: Int, seed_hi: Int, stream_i
         raise Error("mojolearn neural rng: device arrays are read by the dropout arms only, got kind " + String(kind))
     if output_handle == input_handle:
         raise Error("mojolearn neural rng: the dropout output must be disjoint from its input")
+    generator_index_check(offset, n)
     _ = neural_rng_admit(n, offset, seed_lo, seed_hi, stream_id, kind, p, scale)
     var ctx = neural_ctx[_NRNG_DEV_CTX]()
     var dst = train_dev_view(ctx, output_handle, n, "Generator dropout output")

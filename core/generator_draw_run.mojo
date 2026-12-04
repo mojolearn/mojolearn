@@ -66,11 +66,20 @@ struct GeneratorDrawRequest(Copyable, Movable):
 
 def generator_draw_run(request: GeneratorDrawRequest) raises -> Int:
     """The draw. The caller keeps both buffers alive past the call."""
+    generator_index_check(request.offset, request.count)
     var addresses: Array[Int, 2] = [request.target, request.source]
     var ints: Array[Int, 6] = [request.count, request.offset, request.seed_low, request.seed_high,
                                request.stream, request.kind]
     var floats: Array[Float64, 2] = [request.a, request.b]
     return entry_ref_call(request.entry, SAMBA_PRIM_NEURAL_RNG, addresses, ints, floats)
+
+
+def generator_index_check(offset: Int, count: Int) raises:
+    """The draw kernels (core/philox_neural.mojo) carry n and the element index offset + i as Int32 words; an
+    offset past them wrapped to a negative index and drew other elements of the stream without a word (lane
+    oracle-G2b, 2026-12-04). Refused here, before the draw, on every image."""
+    if offset + count > 2147483647:
+        raise Error("mojolearn neural rng: offset + n must be at most 2^31 - 1, got " + String(offset + count))
 
 
 def generator_stream_next(counter: Int) raises -> Int:

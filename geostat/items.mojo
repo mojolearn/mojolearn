@@ -613,8 +613,9 @@ def bins_chunk_item(c: Int, pos: FP, n: Int, d: Int, lo: FP, hi: FP):
 @always_inline
 def bins_finish_item(lo: FP, hi: FP, chunks: Int, d: Int, nb: Int, max_dist: Float32, edges: FP):
     """GSTools' `standard_bins`: nb + 1 edges from 0 to max_dist evenly (the last edge is max_dist itself);
-    max_dist < 0 is half the diagonal of the bounding box (the chunks' extremes folded per axis, the squared widths
-    summed over the axes ascending)."""
+    max_dist < 0 is a third of the diagonal of the bounding box (GSTools 1.5 `diam / 3`; the chunks' extremes folded
+    per axis, the squared widths summed over the axes ascending, one correctly rounded division). Lane oracle-G2b,
+    2026-12-04: was half the diagonal, which is not GSTools' rule (the oracle fixture found it)."""
     var md = max_dist
     if md < Float32(0.0):
         var diag2 = Float32(0.0)
@@ -628,7 +629,7 @@ def bins_finish_item(lo: FP, hi: FP, chunks: Int, d: Int, nb: Int, max_dist: Flo
                     mx = hi.unsafe_load(c * d + f)
             var w = gsub(mx, mn)
             diag2 = gfma(w, w, diag2)
-        md = gmul(Float32(0.5), gsqrt(diag2))
+        md = gdiv(gsqrt(diag2), Float32(3.0))
     var step = gdiv(md, Float32(nb))
     for k in range(nb):
         edges.unsafe_store(k, gmul(step, Float32(k)))

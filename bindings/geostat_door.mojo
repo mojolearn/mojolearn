@@ -38,7 +38,7 @@ from geostat.fit import (
 )
 from geostat.run import (
     Words, ModelWords, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest,
-    EvalRequest, FitRequest, ExpFitRequest, PrepRequest, run_host,
+    EvalRequest, FitRequest, ExpFitRequest, PrepRequest, run_host, standard_bin_count,
 )
 
 #: The operation words of `x_geostat_call(op, args, context)`; python/mojolearn/_geostat_door.py spells the same.
@@ -260,15 +260,13 @@ def _f32_array(rows: List[Float32], r: Int, c: Int, context: PythonObject) raise
 
 def _bins(image: PythonObject, rows: List[Float32], n: Int, d: Int, bin_no: Int, max_dist: Float32) raises -> List[Float32]:
     """GSTools' `standard_bins` as a request (BinsRequest; geostat/items.mojo `bins_chunk_item`,
-    `bins_finish_item`) on the image of the call: bin_no + 1 edges from 0 to max_dist evenly; max_dist < 0 is half
-    the diagonal of the points' bounding box (computed by the request), bin_no < 1 Sturges' rule ceil(log2 n) + 1
-    (exact in integers, decided here from the count only)."""
+    `bins_finish_item`) on the image of the call: bin_no + 1 edges from 0 to max_dist evenly; max_dist < 0 is a third of
+    the diagonal of the points' bounding box (computed by the request), bin_no < 1 GSTools' Sturges rule over the
+    pairs, ceil(2 log2 n + 1) (geostat/run.mojo `standard_bin_count`, exact in integers, from the count only).
+    Lane oracle-G2b, 2026-12-04: was ceil(log2 n) + 1, which is not GSTools 1.5's `_sturges`."""
     var nb = bin_no
     if nb < 1:
-        var c = 0
-        while (1 << c) < n:
-            c += 1
-        nb = c + 1
+        nb = standard_bin_count(n)
     var edges = List[Float32](length=nb + 1, fill=Float32(0.0))
     var req = BinsRequest(n if max_dist < Float32(0.0) else 0, d, Int(rows.unsafe_ptr()), nb, max_dist,
                           Int(edges.unsafe_ptr()))
