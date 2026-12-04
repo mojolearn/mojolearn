@@ -1,0 +1,55 @@
+# Invariant checks that exist, one row per public name (tools/oracle/build_endpoint_map.py reads it: `invariant-done`).
+# name<TAB>check file(s), ';'-separated (each must exist)<TAB>the invariant. Lane oracle-G7, 2026-12-04.
+mojolearn.model_selection	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.metrics	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.image	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.mcrisk	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.optimize	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.portfolio	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.pde	tools/oracle/endpoint_map.tsv	a module: no behaviour of its own; its public names are rows of their own
+mojolearn.mcrisk.simulate_gbm	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	exact-scheme mean of S_T within 4 standard errors of S0 e^{mu T}; Milstein closer than Euler to the exact path (strong order); same random_state same words
+mojolearn.mcrisk.simulate_ou	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	exact-scheme mean and variance of X_T within 4 standard errors of theta + (x0 - theta) e^{-kappa T} and sigma^2 (1 - e^{-2 kappa T}) / (2 kappa)
+mojolearn.mcrisk.simulate_heston	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	S_T's mean within 4 standard errors of S0 e^{mu T} (Euler and Milstein)
+mojolearn.mcrisk.mc_european	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	call and put (plain and antithetic) within 4 standard errors of the Black-Scholes closed form
+mojolearn.mcrisk.mc_asian	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	discrete geometric Asian call within 4 standard errors of its closed form; arithmetic >= geometric on the same paths
+mojolearn.mcrisk.mc_barrier	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	up-and-out plus up-and-in equal the vanilla on the same paths (in-out parity) within 1e-4
+mojolearn.mcrisk.mc_american	checks/native_tests/mcrisk_paths.mojo;mcrisk/checks/paths_check.mojo	Longstaff-Schwartz's American put (S 36, K 40, r 0.06, sigma 0.2, T 1: 4.478) within 0.08 and not below the European put
+mojolearn.mcrisk.monte_carlo_var	checks/native_tests/mcrisk_risk.mojo;mcrisk/checks/risk_check.mojo	normal VaR and ES of a linear portfolio within 2% of -(w.mu) + z_c s and -(w.mu) + s phi(z_c) / (1 - c); a non positive definite covariance refused; Student t VaR above the normal one
+mojolearn.pde.heat	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	explicit: a periodic sine decays by the FTCS factor; CG and Jacobi: a 2-D periodic mode decays by the backward-Euler factor, Neumann mass conserved, Dirichlet edges hold
+mojolearn.pde.advection	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	upwind at Courant number 1 is an exact shift; Lax-Wendroff multiplies a 2-D mode by its amplification factor
+mojolearn.pde.wave	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	a standing mode at rest is cos(n theta) sin(k x), cos(theta) = 1 - 2 s sin^2(k h / 2)
+mojolearn.pde.shallow_water	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	the lake at rest is exact; periodic mass is conserved; the fixed step's time is steps x dt
+mojolearn.pde.spectral_poisson	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	Poisson of -sin x - 4 cos 2x is sin x + cos 2x
+mojolearn.pde.spectral_heat	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	each Fourier mode decays by exp(-D k^2 t)
+mojolearn.pde.spectral_burgers	checks/native_tests/pde_check.mojo;pde/checks/pde_suite.mojo	Burgers' equation against the Cole-Hopf solution
+mojolearn.portfolio.min_variance	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	closed form w proportional to cov^-1 1 (long only), a binding upper bound, bound pair lo > hi refused
+mojolearn.portfolio.mean_variance	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	quadratic utility closed form w = mu + lambda 1; a binding target return
+mojolearn.portfolio.max_sharpe	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	w proportional to cov^-1 mu; every excess return negative (long only) is not solved (NaN)
+mojolearn.portfolio.risk_parity	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	equal risk shares x_i^2 cov_ii; budgets (1, 3) give shares (0.25, 0.75); a zero variance refused
+mojolearn.portfolio.PortfolioResult	checks/native_tests/portfolio_check.mojo;portfolio/checks/portfolio_suite.mojo	the result words (status, return, variance, Sharpe, risk shares) of the four solvers' closed forms
+mojolearn.optimize.solve_qp	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	osqp's documentation QP x = (0.3, 0.7); unconstrained x = -P^-1 q; box projection; non-convex, primal and dual infeasible and max-iteration status words; batch invariance
+mojolearn.optimize.QPResult	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	the QP result words (x, status, iterations, objective) of solve_qp's hand-solved cases
+mojolearn.optimize.QPInfo	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	the QP info words (QI_STATUS, QI_ITER, QI_OBJ) of solve_qp's hand-solved cases
+mojolearn.optimize.UserObjective	checks/native_tests/usermodel_check.mojo;optimize/checks/usermodel_checks.mojo	a user objective is minimized to the built-in family's answer
+mojolearn.model_selection.RepeatedKFold	checks/native_tests/oracle_model_selection.mojo	each repeat's test sides partition the rows, train the complement, scikit-learn's fold sizes (rows from Mojolearn's counter-based stream, documented)
+mojolearn.model_selection.RepeatedStratifiedKFold	checks/native_tests/oracle_model_selection.mojo	each repeat a partition with every class spread over the folds within one row (Mojolearn's stream, documented)
+mojolearn.optimize.OptimizeResult	checks/native_tests/oracle_optimize.mojo;checks/native_tests/optimize_check.mojo	its fields x, status and fun: linprog's against scipy.optimize.linprog (HiGHS) fixtures; minimize's against closed-form minima (Rosenbrock (1, 1), A^-1 b)
+mojolearn.optimize.minimize	checks/native_tests/optimize_check.mojo;optimize/checks/optimize_suite.mojo	the exact minima of Rosenbrock (1, 1) from (-1.2, 1) by L-BFGS and Nelder-Mead and of a quadratic (A^-1 b), SLSQP's constrained case, Nelder-Mead's stable order (no same-iterate reference: scipy's iterates differ by design)
+mojolearn.tanimoto_similarity	checks/native_tests/x_neighbors_fingerprint_check.mojo	Tanimoto against a brute force over single bits on rows of 40, 36 and 37 bytes: every cell equal bit for bit to one float32 division of the exact counts; hand values (0xF0 vs 0xCC: 1/3), empty rows 1
+mojolearn.minmax_similarity	checks/native_tests/x_neighbors_fingerprint_check.mojo	MinMax hand value ([1, 2, 0] vs [2, 1, 1]: 2/5); a negative count refused
+mojolearn.fingerprint_distances	checks/native_tests/x_neighbors_fingerprint_check.mojo	1 - Tanimoto / MinMax of the brute-force counts; X against itself has a unit diagonal
+mojolearn.fingerprint_kneighbors	checks/native_tests/x_neighbors_fingerprint_check.mojo	k-nearest equals a brute-force sort of the distance matrix by (distance, index), ties planted, self left out
+mojolearn.fingerprint_radius_neighbors_graph	checks/native_tests/x_neighbors_fingerprint_check.mojo	the CSR equals the distance matrix filtered at the radius, columns ascending, self left out
+mojolearn.KernelDensity	checks/native_tests/kde_native.mojo	48 kernel x metric x weight profiles against independent float64 mathematical references of the density
+mojolearn.LocalOutlierFactor	checks/native_tests/lof_native.mojo	LOF scores against saved float64 full-sort references of the density/LOF definitions and three hand-derived rational 4x2 cases
+mojolearn.IVFIndex	checks/native_tests/ivf_host_brute_force.mojo	probing every list equals brute force; the euclidean metric is the root of the squared one
+mojolearn.knn_graph	checks/native_tests/x_ann_knn_graph_check.mojo;x_ann/checks/knn_graph_check.mojo	the exact graph equals the one-thread cell word for word; IVF with n_probes == n_lists equals the exact graph; no self, no repeat, recall against exact
+mojolearn.IVFPQIndex	checks/native_tests/x_ann_ivf_pq_check.mojo;x_ann/checks/ivf_pq_oracle.mojo	the build and search seams against their restated float64 oracle (codebooks, encoding ties, LUT search)
+mojolearn.CagraIndex	checks/native_tests/x_ann_cagra_check.mojo;x_ann/checks/cagra_oracle.mojo	the graph build and search seams against their restated oracle
+mojolearn.IVFSQIndex	checks/native_tests/x_ann_ivf_quant_check.mojo;x_ann/checks/ivf_quant_oracle.mojo	SQ range, rounding and decode seams against their restated oracle
+mojolearn.IVFRaBitQIndex	checks/native_tests/x_ann_ivf_quant_check.mojo;x_ann/checks/ivf_quant_oracle.mojo	RaBitQ rotation, encoding and search seams against their restated oracle
+mojolearn.refine	checks/native_tests/x_ann_ivf_quant_check.mojo;x_ann/checks/ivf_quant_oracle.mojo	refine re-ranks candidates by exact distance (restated oracle)
+mojolearn.model_selection.default_folds	checks/native_tests/msel_split_plan.mojo	without labels the default folds are KFold's contiguous folds (10 rows in 3: 4, 3, 3), train the complement
+mojolearn.image.resize	checks/native_tests/image_resample.mojo	scikit-image and Pillow are not in the oracle environment: analytic cases (a constant image stays constant through the Gaussian and clip; [0, 4] -> 4 samples is [1, 1, 3, 3] under reflect and [0, 1, 3, 4] under edge; Pillow bilinear and box on [0..3]; area windows; Pillow's reduce block means)
+mojolearn.image.rescale	checks/native_tests/image_resample.mojo	rescale is resize at round(n * scale) samples: the same analytic cases (scikit-image not in the oracle environment)
+mojolearn.image.resample_to_spacing	checks/native_tests/image_resample.mojo	nnU-Net's label resampling: a two-label volume keeps only its labels, the label splines at orders 2..5, a constant map stays its label, the >= 0.5 / > 0.5 thresholds

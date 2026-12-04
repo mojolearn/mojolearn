@@ -286,6 +286,26 @@ def fixture_refs():
 INVARIANT_MARK = "# oracle-invariant: "
 
 
+INVARIANTS = ROOT / "tools" / "oracle" / "invariant_checks.tsv"
+
+
+def invariant_checks():
+    """public name -> (check paths, invariant text) from tools/oracle/invariant_checks.tsv (lane oracle-G7): an
+    invariant checked by an existing check or module that carries no `# oracle-invariant:` line."""
+    out = {}
+    if not INVARIANTS.exists():
+        return out
+    for line in INVARIANTS.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, paths, text = line.split("\t")
+        for path in paths.split(";"):
+            if not (ROOT / path).exists():
+                sys.exit(f"build_endpoint_map: {INVARIANTS.name}: {name}: {path} does not exist")
+        out[name] = (paths, text)
+    return out
+
+
 def invariant_marks():
     """public name -> the check file that names it on a `# oracle-invariant:` line."""
     out = {}
@@ -395,6 +415,7 @@ def build(n_groups, jobs):
     fixtures = fixture_refs()
     census = census_entries()
     marks = invariant_marks()
+    invariants = invariant_checks()
     rows = []
     for e in snap["names"]:
         name, sub = e["name"], e.get("submodule")
@@ -453,6 +474,10 @@ def build(n_groups, jobs):
             if public in marks:
                 oracle = "invariant-done"
                 native += f" [invariant: {marks[public]}]"
+            elif public in invariants:
+                paths, text = invariants[public]
+                oracle, invariant = "invariant-done", text
+                native += f" [invariant: {paths}]"
         rows.append({"name": f"{sub}.{name}" if sub else name, "public": public, "kind": kind,
                      "family": group or "unassigned", "defined_at": defined or "unresolved",
                      "reference": reference, "reference_found_by": how or "-", "native_entry": native,

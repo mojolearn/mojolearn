@@ -60,6 +60,10 @@ from signal.design import (
     BT_LOWPASS, BT_HIGHPASS, BT_BANDPASS, BT_BANDSTOP,
 )
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
+from signal.sig_decide import (
+    sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
+    sig_seg_finish, sig_density_scale, sig_stft_scale, sig_stft_geometry, sig_istft_lengths, sig_istft_tables,
+)
 from core.d64_words import dv
 
 # The operation codes python/mojolearn/signal.py passes (literals there, in this order).
@@ -516,18 +520,11 @@ def _padtype(value: PythonObject) raises -> Int:
 
 
 def _edge(padtype: Int, padlen: PythonObject, ntaps: Int, n: Int, fname: String) raises -> Int:
-    """scipy's _validate_pad: no padding for padtype None, else padlen (default 3 ntaps), below the length."""
-    if padtype == PAD_NONE:
-        return 0
-    var edge = 3 * ntaps
-    if padlen is not None:
-        edge = _index(padlen, "padlen", fname)
-        if edge < 0:
-            raise Error("ValueError: mojolearn.signal." + fname + ": padlen must be non-negative, got " + String(edge))
-    if n <= edge:
-        raise Error("ValueError: The length of the input vector x must be greater than padlen, which is "
-                    + String(edge) + ".")
-    return edge
+    """UNPACK of padlen (read only when padtype is not None, as scipy's _validate_pad); the decision is
+    signal/sig_decide.mojo `sig_pad_edge` (lane oracle-G4: moved there from here, unchanged)."""
+    var has_padlen = padtype != PAD_NONE and padlen is not None
+    var given = _index(padlen, "padlen", fname) if has_padlen else 0
+    return sig_pad_edge(padtype, has_padlen, given, ntaps, n, fname)
 
 
 def _filtfilt(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -573,15 +570,7 @@ def _sosfiltfilt(args: PythonObject, context: PythonObject) raises -> SigJob:
     var sos = _sos(args[0], fname, context, nsec)
     var padtype = _padtype(args[3])
     var sig = _signal(args[1], args[2], fname, context)
-    var zb = 0
-    var za = 0
-    for s in range(nsec):  # driver-loop: over the sections
-        if sos[6 * s + 2] == Float64(0):
-            zb += 1
-        if sos[6 * s + 5] == Float64(0):
-            za += 1
-    var ntaps = 2 * nsec + 1 - min(zb, za)
-    var edge = _edge(padtype, args[4], ntaps, sig.n, fname)
+    var edge = _edge(padtype, args[4], sig_sos_ntaps(sos, nsec), sig.n, fname)
     var zi = sosfilt_zi_design(sos, nsec)
     var n = sig.n
     var job = _filter_job(SIG_OP_SOSFILTFILT, route, sig^, n, nsec, context)
@@ -589,17 +578,6 @@ def _sosfiltfilt(args: PythonObject, context: PythonObject) raises -> SigJob:
     job.words[13] = Int64(padtype)
     _set_tables(job, _f32(sos), List[Float32](), _f32(zi))
     return job^
-
-
-def _output_len(len_h: Int, in_len: Int, up: Int, down: Int) -> Int:
-    """scipy.signal._upfirdn._output_len."""
-    var pad = (up - len_h % up) % up
-    var in_len_copy = in_len + (len_h + pad) // up - 1
-    var nt = in_len_copy * up
-    var need = nt // down
-    if nt % down > 0:
-        need += 1
-    return need
 
 
 def _constant_mode(mode: PythonObject, cval: PythonObject, fname: String) raises:
@@ -628,22 +606,12 @@ def _upfirdn(args: PythonObject, context: PythonObject) raises -> SigJob:
         raise Error("ValueError: Both up and down must be >= 1")
     _constant_mode(args[5], args[6], fname)
     var sig = _signal(args[1], args[4], fname, context)
-    var n_out = _output_len(len(h), sig.n, up, down)
+    var n_out = sig_output_len(len(h), sig.n, up, down)
     var job = _filter_job(SIG_OP_UPFIRDN, route, sig^, n_out, len(h), context)
     job.words[12] = Int64(up)
     job.words[13] = Int64(down)
     _set_tables(job, _f32(h), List[Float32](), List[Float32]())
     return job^
-
-
-def _gcd(a: Int, b: Int) -> Int:
-    var x = a
-    var y = b
-    while y != 0:  # driver-loop: Euclid's steps
-        var t = x % y
-        x = y
-        y = t
-    return x
 
 
 def _resample_poly(args: PythonObject, context: PythonObject) raises -> SigJob:
@@ -662,51 +630,28 @@ def _resample_poly(args: PythonObject, context: PythonObject) raises -> SigJob:
         raise Error("ValueError: up and down must be >= 1")
     _constant_mode(args[5], args[6], fname)
     var sig = _signal(args[0], args[3], fname, context)
-    var g = _gcd(up, down)
-    up = up // g
-    down = down // g
-    var n_in = sig.n
-    var n_out = n_in * up
-    n_out = n_out // down + (1 if n_out % down != 0 else 0)
-    var h = List[Float64]()
-    var half_len: Int
     var b = _b()
-    # scipy: a list or an array (of at least one axis) is the FIR itself; anything else is a window for firwin
+    # scipy: a list or an array (of at least one axis) is the FIR itself; anything else is a window for firwin.
+    # The window is read only when the rates do not reduce to 1 / 1 (scipy returns a copy before reading it).
     var given_fir = py_type(args[4]) is b.list
     if not given_fir and py_type(args[4]) is not b.str and py_type(args[4]) is not b.tuple:
         if Bool(py=py_call(b.hasattr, args[4], PythonObject("shape"))):
             given_fir = len(py_attr(args[4], "shape")) > 0
-    if up == 1 and down == 1:
-        # scipy returns a copy of x: the one-tap filter [1] (a flushed copy)
-        h.append(Float64(1))
-        half_len = 0
-    elif given_fir:
-        # the FIR coefficients themselves (scipy: a list or an array)
-        h = _floats(args[4], "window", fname, context)
-        if len(h) == 0:
-            raise Error("ValueError: mojolearn.signal.resample_poly: window must not be empty")
-        half_len = (len(h) - 1) // 2
-        for i in range(len(h)):  # driver-loop: over the taps
-            h[i] = h[i] * Float64(up)
-    else:
-        var max_rate = max(up, down)
-        half_len = 10 * max_rate
-        var cut = List[Float64]()
-        cut.append(Float64(1) / Float64(max_rate))
-        h = firwin_design(2 * half_len + 1, cut, _window_spec(args[4], fname, context), True, True)
-        for i in range(len(h)):  # driver-loop: over the taps
-            h[i] = h[i] * Float64(up)
-    var pre = 0
-    var r = 0
-    if not (up == 1 and down == 1):
-        pre = down - half_len % down
-        r = (half_len + pre) // down
-    var job = _filter_job(SIG_OP_UPFIRDN, route, sig^, n_out, len(h), context)
-    job.words[12] = Int64(up)
-    job.words[13] = Int64(down)
-    job.words[14] = Int64(r)
-    job.words[15] = Int64(pre)
-    _set_tables(job, _f32(h), List[Float32](), List[Float32]())
+    var fir = List[Float64]()
+    var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)
+    if not sig_resample_identity(up, down):
+        if given_fir:
+            fir = _floats(args[4], "window", fname, context)
+        else:
+            spec = _window_spec(args[4], fname, context)
+    # the plan (lane oracle-G4: signal/sig_decide.mojo `sig_resample_plan`, moved there from here, unchanged)
+    var plan = sig_resample_plan(up, down, sig.n, given_fir, fir, spec, fname)
+    var job = _filter_job(SIG_OP_UPFIRDN, route, sig^, plan.n_out, len(plan.h), context)
+    job.words[12] = Int64(plan.up)
+    job.words[13] = Int64(plan.down)
+    job.words[14] = Int64(plan.r)
+    job.words[15] = Int64(plan.pre)
+    _set_tables(job, _f32(plan.h), List[Float32](), List[Float32]())
     return job^
 
 
@@ -1093,13 +1038,8 @@ def _welch_job(route: _Route, var sig: _Signal, fs: Float64, win: List[Float64],
     at 1 / fs (float64), Pxx float32 of x's shape with the axis of the kept frequencies."""
     var nperseg = len(win)
     var keep = nfft // 2 + 1 if onesided else nfft
-    # the scale, float64 sums ascending with pinned products, rounded once
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    for i in range(nperseg):  # driver-loop: over the window's words (a design table)
-        s1 = s1 + win[i]
-        s2 = s2 + m64(win[i], win[i])
-    var scale = Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
+    # the scale, float64 sums ascending with pinned products, rounded once (signal/sig_decide.mojo)
+    var scale = sig_density_scale(win, fs, density)
     var f = _freq_array(nfft, keep, onesided, fs, context)
     var job = _filter_job(SIG_OP_WELCH, route, sig^, keep, nseg, context)
     job.words[12] = Int64(nperseg)
@@ -1156,20 +1096,16 @@ def _seg_params(window: PythonObject, nperseg_word: PythonObject, noverlap_word:
             raise Error("ValueError: window is longer than input signal")
         out.nperseg = len(out.win)
     else:
-        out.nperseg = 256 if nperseg_word is None else _index(nperseg_word, "nperseg", fname)
-        if out.nperseg < 1:
-            raise Error("ValueError: nperseg must be a positive integer")
-        if out.nperseg > n:
-            out.nperseg = n
+        var has_nperseg = nperseg_word is not None
+        out.nperseg = sig_seg_nperseg(has_nperseg, _index(nperseg_word, "nperseg", fname) if has_nperseg else 0, n)
         out.win = window_values(_window_spec(window, fname, context), out.nperseg, False)
-    out.noverlap = out.nperseg // overlap_div if noverlap_word is None else _index(noverlap_word, "noverlap", fname)
-    if out.noverlap >= out.nperseg:
-        raise Error("ValueError: noverlap must be less than nperseg.")
-    if out.noverlap < 0:
-        raise Error("ValueError: mojolearn.signal." + fname + ": noverlap must be non-negative")
-    out.nfft = out.nperseg if nfft_word is None else _index(nfft_word, "nfft", fname)
-    if out.nfft < out.nperseg:
-        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
+    # the defaults and refusals (lane oracle-G4: signal/sig_decide.mojo `sig_seg_finish`, moved there, unchanged)
+    var has_noverlap = noverlap_word is not None
+    var has_nfft = nfft_word is not None
+    var seg = sig_seg_finish(out.nperseg, has_noverlap, _index(noverlap_word, "noverlap", fname) if has_noverlap else 0,
+                             has_nfft, _index(nfft_word, "nfft", fname) if has_nfft else 0, overlap_div, fname)
+    out.noverlap = seg.noverlap
+    out.nfft = seg.nfft
     return out^
 
 
@@ -1234,15 +1170,6 @@ def _periodogram(args: PythonObject, context: PythonObject) raises -> SigJob:
             spec = _window_spec(args[2], fname, context)
         win = window_values(spec, nperseg, False)
     return _welch_job(route, sig^, fs, win, 1, nperseg, nfft, detrend, onesided, density, context)
-
-
-def _scale_sums(win: List[Float64], mut s1: Float64, mut s2: Float64):
-    """sum(w) and sum(w^2), ascending, pinned products."""
-    s1 = Float64(0)
-    s2 = Float64(0)
-    for i in range(len(win)):  # driver-loop: over the window's words
-        s1 = s1 + win[i]
-        s2 = s2 + m64(win[i], win[i])
 
 
 def _boundary(value: PythonObject) raises -> Int:
@@ -1319,18 +1246,11 @@ def _stft(args: PythonObject, context: PythonObject) raises -> SigJob:
     if detrend != SIG_DETREND_NONE and padtype != PAD_NONE:
         raise Error("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only")
     var step = sp.nperseg - sp.noverlap
-    var edge = sp.nperseg // 2 if padtype != PAD_NONE else 0
-    var n_tot = sig.n + 2 * edge
-    if padded:
-        var r = (sp.nperseg - n_tot) % step
-        if r < 0:
-            r += step
-        n_tot += r % sp.nperseg
-    var nseg = (n_tot - sp.noverlap) // step
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    _scale_sums(sp.win, s1, s2)
-    var scale = Float64(1) / sqrt64(m64(fs, s2)) if psd else Float64(1) / s1
+    var geo = sig_stft_geometry(sig.n, sp.nperseg, sp.noverlap, padtype, padded)
+    var edge = geo.edge
+    var n_tot = geo.n_tot
+    var nseg = geo.nseg
+    var scale = sig_stft_scale(sp.win, fs, psd)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     var f = _freq_array(sp.nfft, keep, onesided, fs, context)
     var half = Float64(sp.nperseg) * Float64(0.5)
@@ -1364,10 +1284,7 @@ def _spectrogram(args: PythonObject, context: PythonObject) raises -> SigJob:
     var sp = _seg_params(args[2], args[3], args[4], args[5], sig.n, 8, fname, context)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    _scale_sums(sp.win, s1, s2)
-    var scale = Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
+    var scale = sig_density_scale(sp.win, fs, density)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     var f = _freq_array(sp.nfft, keep, onesided, fs, context)
     var t = _times(nseg, Float64(sp.nperseg) * Float64(0.5), step, Float64(0), fs, context)
@@ -1404,10 +1321,7 @@ def _csd(args: PythonObject, context: PythonObject) raises -> SigJob:
     var sp = _seg_params(args[3], args[4], args[5], args[6], sig.n, 2, fname, context)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    _scale_sums(sp.win, s1, s2)
-    var scale = Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
+    var scale = sig_density_scale(sp.win, fs, density)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     var f = _freq_array(sp.nfft, keep, onesided, fs, context)
     var shape = sig.with_axis(keep)
@@ -1473,16 +1387,16 @@ def _istft(args: PythonObject, context: PythonObject) raises -> SigJob:
     for i in range(rank - 2):  # driver-loop: over the leading axes
         lines *= z.dims[i]
         lead.append(z.dims[i])
-    var nperseg = 2 * (nfreq - 1) if args[3] is None else _index(args[3], "nperseg", fname)
-    if nperseg < 1:
-        raise Error("ValueError: nperseg must be a positive integer")
-    var nfft = nperseg if args[5] is None else _index(args[5], "nfft", fname)
-    if nfft < nperseg:
-        raise Error("ValueError: nfft must be greater than or equal to nperseg.")
-    var noverlap = nperseg // 2 if args[4] is None else _index(args[4], "noverlap", fname)
-    if noverlap >= nperseg or noverlap < 0:
-        raise Error("ValueError: noverlap must be less than nperseg.")
-    var step = nperseg - noverlap
+    var has_nperseg = args[3] is not None
+    var has_nfft = args[5] is not None
+    var has_noverlap = args[4] is not None
+    # the lengths (lane oracle-G4: signal/sig_decide.mojo `sig_istft_lengths`, moved there, unchanged)
+    var lens = sig_istft_lengths(nfreq, has_nperseg, _index(args[3], "nperseg", fname) if has_nperseg else 0,
+                                 has_nfft, _index(args[5], "nfft", fname) if has_nfft else 0,
+                                 has_noverlap, _index(args[4], "noverlap", fname) if has_noverlap else 0)
+    var nperseg = lens.nperseg
+    var nfft = lens.nfft
+    var step = nperseg - lens.noverlap
     var win: List[Float64]
     if _is_array_like(args[2]):
         win = _floats(args[2], "window", fname, context)
@@ -1490,27 +1404,9 @@ def _istft(args: PythonObject, context: PythonObject) raises -> SigJob:
             raise Error("ValueError: window must have length of nperseg")
     else:
         win = window_values(_window_spec(args[2], fname, context), nperseg, False)
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    _scale_sums(win, s1, s2)
-    var sc = sqrt64(m64(fs, s2)) if psd else s1
-    var fac = List[Float64]()
-    for i in range(nperseg):  # driver-loop: over the window's words
-        fac.append(m64(win[i], sc))
-    var full = nperseg + (nseg - 1) * step
-    var crop = nperseg // 2 if boundary else 0
-    var n_out = full - 2 * crop
-    if n_out < 1:
-        raise Error("ValueError: mojolearn.signal.istft: the inverse is empty after the boundary crop")
-    var norm = List[Float64]()
-    for j in range(n_out):  # driver-loop: over the output's positions (the norm table, host float64)
-        var p = j + crop
-        var acc = Float64(0)
-        for s in range(nseg):  # the segments ascending
-            var i = p - s * step
-            if i >= 0 and i < nperseg:
-                acc = acc + m64(win[i], win[i])
-        norm.append(acc if acc > 1e-10 else Float64(1))
+    var tables = sig_istft_tables(win, nperseg, nseg, step, boundary, fs, psd)
+    var n_out = tables.n_out
+    var crop = tables.crop
     var shape = lead.copy()
     shape.append(n_out)
     var y = admitted_unfilled(shape, "<f4", context)
@@ -1530,7 +1426,7 @@ def _istft(args: PythonObject, context: PythonObject) raises -> SigJob:
     job.words[13] = Int64(step)
     job.words[14] = Int64(nfft)
     job.words[20] = Int64(crop)
-    _set_tables(job, _f32(fac), List[Float32](), _f32(norm))
+    _set_tables(job, _f32(tables.fac), List[Float32](), _f32(tables.norm))
     var tlen = shape[0]
     var tv = List[Float64]()
     for i in range(tlen):  # driver-loop: scipy's time axis, arange(x.shape[0]) / fs

@@ -130,7 +130,13 @@ def ce_divisor(reduction: Int, count: Int, num_items: Int) raises -> Float32:
             String("ce: REDUCTION_NONE has no divisor and no backward")
             + " (contract section 11)"
         )
-    if reduction == REDUCTION_SUM:
+    # ORACLE FIX (lane oracle-G2, 2026-12-04): `mojolearn.cross_entropy` documents `num_items` as "Divisor of the
+    # mean, as Hugging Face's num_items_in_batch", but the MEAN arm divided by the unignored count and dropped a
+    # supplied num_items without a word. A supplied num_items now divides the sum under MEAN as under SUM (Hugging
+    # Face's fixed_cross_entropy), and a batch with every row ignored gives 0 / num_items instead of the MEAN
+    # refusal. checks/oracle_fixtures/training/cross_entropy.oracle `num_items_mean`, `all_ignored_num_items`.
+    # Bits change for reduction='mean' with num_items only, on every column (this is the one producer).
+    if reduction == REDUCTION_SUM or (reduction == REDUCTION_MEAN and num_items != 0):
         if num_items > 0:
             if num_items > CE_MAX_EXACT_COUNT:
                 raise Error(
