@@ -35,7 +35,7 @@ from bindings.cluster_public_native_unpack import (
 from bindings.family_common_unpack import family_isinstance
 from bindings.cluster_keys_unpack import cluster_keys
 from bindings.py_balanced import py_item
-from providers.python.member_bisect_boundary_door import (
+from providers.python.member_xcluster_public_door import (
     bisect_public_query, BISECT_PUBLIC_PREDICT, BISECT_PUBLIC_TRANSFORM, BISECT_PUBLIC_SCORE,
 )
 from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM

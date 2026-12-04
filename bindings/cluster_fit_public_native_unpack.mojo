@@ -248,7 +248,7 @@ def _optics_metric(model: PythonObject, context: PythonObject) raises -> OpticsM
 
 # ---------------------------------------------------------------- BisectingKMeans
 # TOMBSTONE: BisectFit, bisect_fit_stage, bisect_fit_call (the BisectingKMeans door's fit UNPACK and typed call) deleted by
-# lane typed-core-L4 wave 4e: providers/python/member_bisect_boundary_door.mojo `bisect_public_fit` reads in this
+# lane typed-core-L4 wave 4e: providers.python.member_xcluster_public_door.mojo `bisect_public_fit` reads in this
 # order and fits through the x_cluster member; recoverable at its parent commit.
 
 

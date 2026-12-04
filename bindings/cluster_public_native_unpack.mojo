@@ -206,5 +206,5 @@ def centers_query_call(binding: PythonObject, stage: CentersQuery, context: Pyth
 
 # ------------------------------------------------------- bisection descent
 # TOMBSTONE: BisectQuery, bisect_query_stage, bisect_query_call (BisectingKMeans predict's per-call tree reads and
-# typed call) deleted by lane typed-core-L4 wave 4e: providers/python/member_bisect_boundary_door.mojo
+# typed call) deleted by lane typed-core-L4 wave 4e: providers.python.member_xcluster_public_door.mojo
 # `bisect_public_query` (the held x_cluster member state); recoverable at its parent commit.

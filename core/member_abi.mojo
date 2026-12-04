@@ -303,7 +303,7 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
-#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912: other
+#: (Lane typed-core-L4's flags take 65536, 131072, 262144, 524288, 536870912, 274877906944: other
 #: lanes took 8 and 16. `MemberCall.flags` is an Int, 64 bits.)
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE /
 #: MEMBER_OP_TRANSFORM to a `MEMBER_CAN_TEST_ROWS` kind: the caller already
@@ -343,6 +343,15 @@ comptime MEMBER_CONN_BORROWED = 524288
 #: the state copies nothing. 0 (the default): the state copies the borrowed
 #: rows once into words it owns (`_fit_copy` of a caller-owned X).
 comptime MEMBER_REFS_LENT = 536870912
+#: `call.flags` of MEMBER_OP_FIT to a MeanShift member (x_cluster kind 2)
+#: whose NEW words carry no seeds block: the caller's UNPACK admitted the
+#: explicit seeds as the estimator's public door does (float32 C order,
+#: refused by name when not finite, X's feature count) and lends them in
+#: `call.y` (n_seeds x features, dense host F32), borrowed for the fit only,
+#: passed by pointer as that door passed them: the member neither copies nor
+#: rescans them. 0 (the default): the seeds are the NEW data words.
+#: (Bits 2^30 .. 2^37 are left to other lanes; this lane's next is 2^38.)
+comptime MEMBER_SEEDS_LENT = 274877906944
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0

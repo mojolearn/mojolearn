@@ -42,7 +42,7 @@ from bindings.member_owner_unpack import MemberOwner
 from providers.python.member_xcluster_boundary_door import optics_member_admit_x, xcluster_member_pack
 from core.member_abi import MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT
 from cluster.cluster_fit_door_run import cluster_fit_unknown_code
-from providers.python.member_bisect_boundary_door import (
+from providers.python.member_xcluster_public_door import (
     bisect_public_fit, BISECT_PUBLIC_FIT, BISECT_PUBLIC_FIT_PREDICT, BISECT_PUBLIC_FIT_TRANSFORM,
 )
 from bindings.cluster_public_native_pack import cluster_operation
@@ -106,7 +106,7 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
 
 # ---------------------------------------------------------------- BisectingKMeans
 # BisectingKMeans.fit, fit_predict and fit_transform are the member adapter
-# (providers/python/member_bisect_boundary_door.mojo `bisect_public_fit`, lane typed-core-L4 wave 4e).
+# (providers.python.member_xcluster_public_door.mojo `bisect_public_fit`, lane typed-core-L4 wave 4e).
 # TOMBSTONE: bisect_fit (the door's own fit: bisect_fit_stage, bisect_fit_call, the packed copies) deleted
 # by lane typed-core-L4 wave 4e; code recoverable at its parent commit.
 
