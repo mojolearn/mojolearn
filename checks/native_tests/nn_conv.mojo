@@ -25,6 +25,10 @@ Columns: the CPU column runs everything on HostExec, the independent units acros
 device column runs every unit on DeviceExec AND on HostExec and requires the same words (values,
 gradients, fitted parameters, predictions).
 """
+# Oracle rows (lane oracle-G6): ConvTranspose2d and Upsample by the float64 oracles of PyTorch's definitions and central differences.
+# oracle-invariant: mojolearn.ConvTranspose2d
+# oracle-invariant: mojolearn.Upsample
+
 from std.math import sin, exp
 from std.memory import bitcast
 from std.testing import TestSuite

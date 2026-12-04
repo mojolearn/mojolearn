@@ -31,6 +31,10 @@ RUNs; the check no longer repeats the door's composition). The arithmetic under 
 The cached-graph bit tests, the torch oracle of the max reference and the public layer objects stay in Python. The
 units are independent and run across the native host worker pool.
 """
+# Oracle rows (lane oracle-G6): GCNConv and SAGEConv by the float64 references of PyG's semantics above.
+# oracle-invariant: mojolearn.GCNConv
+# oracle-invariant: mojolearn.SAGEConv
+
 from std.math import isnan
 from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from x_cnn.graph_layer_run import (

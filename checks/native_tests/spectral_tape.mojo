@@ -23,6 +23,9 @@ One test, test_spectral_tape, runs three independent units across host cores (ea
 Columns: the CPU column runs on HostExec. The device column runs each unit on DeviceExec AND HostExec and requires
 the same words.
 """
+# Oracle row (lane oracle-G6): AFNO2D by the float64 oracle of FourCastNet's forward and central differences (unit 2).
+# oracle-invariant: mojolearn.AFNO2D
+
 from std.math import cos, sin, sqrt
 from std.memory import bitcast
 from std.testing import TestSuite

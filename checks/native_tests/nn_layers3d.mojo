@@ -16,6 +16,9 @@ runs every case on DeviceExec AND HostExec and requires the same words.
 Sabotage arms (autograd/nn_conv_ops.mojo): MOJOLEARN_NN_LAYERS3D_SABOTAGE_CT3 (a biased case fails) and
 MOJOLEARN_NN_LAYERS3D_SABOTAGE_UP3 (a trilinear case with unequal depth weights fails).
 """
+# Oracle row (lane oracle-G6): ConvTranspose3d by the float64 scatter oracle and central differences.
+# oracle-invariant: mojolearn.ConvTranspose3d
+
 from std.memory import bitcast
 from std.testing import TestSuite
 from autograd.tape import Tape, Tensor

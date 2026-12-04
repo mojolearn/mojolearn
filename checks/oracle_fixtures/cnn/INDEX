@@ -1,5 +1,9 @@
+AdaptiveAvgPool2d.oracle
+AdaptiveMaxPool2d.oracle
 AvgPool1d.oracle
 AvgPool2d.oracle
+BatchNorm1d.oracle
+BatchNorm2d.oracle
 Conv1d.oracle
 Conv2d.oracle
 MaxPool1d.oracle

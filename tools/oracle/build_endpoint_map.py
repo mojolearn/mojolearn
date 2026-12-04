@@ -24,8 +24,9 @@ How a row is filled (static: the package is read with `ast`, never imported):
   torch.nn / torch.optim class; else none, with the group's reason and invariant.
 - oracle: `done` (a fixture file and a Mojo oracle check exist), `owed` (a reference exists, no fixture yet),
   `invariant` (no reference: the invariant column says what to check instead), `invariant-done` (a check names the
-  endpoint on a `# oracle-invariant: mojolearn.<name>` line: a native check checks/native_tests/*.mojo or
-  tools/oracle/check_*.py; a submodule row once every name of the submodule is done or invariant-done).
+  endpoint on a `# oracle-invariant: mojolearn.<name>` line: a native check checks/native_tests/*.mojo,
+  tools/oracle/check_*.py or a boundary test python/mojolearn/tests/test_*.py; a submodule row once every name of
+  the submodule is done or invariant-done).
 - lane_group: the follow-up lanes' split, families packed into N groups (default 7) balanced by owed names; once the
   lanes are running (LANE_GROUPS, frozen 2026-12-04) a family keeps its group as its rows get done.
 
@@ -291,6 +292,8 @@ def invariant_marks():
     out = {}
     files = sorted((ROOT / "checks" / "native_tests").glob("*.mojo"))
     files += sorted((ROOT / "tools" / "oracle").glob("check_*.py"))
+    # a public boundary test (a constructor's structure, the API of a builder function)
+    files += sorted((ROOT / "python" / "mojolearn" / "tests").glob("test_*.py"))
     for path in files:
         for line in path.read_text().splitlines():
             line = line.strip()
