@@ -282,7 +282,7 @@ from bindings.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from bindings.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
-    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY,
+    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
 )
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -344,6 +344,12 @@ comptime XDECOMP_MDS_PARAM_COUNT = 14
 #: mds_fit_run's start snapshot exactly as the door passed it (MDS_INIT_ARRAY, ndim 2): no copy into the words;
 #: NEW word [9] is then not read. 0 (the default): the start is NEW word [9] (classical_mds or random).
 comptime XDECOMP_MDS_INIT_LENT = 8589934592
+#: `call.flags` of an Isomap MEMBER_OP_TRANSFORM (lane typed-core-L5, wave 4i; family-local, noted in
+#: core/member_abi.mojo), default off: `Isomap.reconstruction_error()` (bindings/mani_decomp_native_door.mojo
+#: `_iso_reconstruction_error`, recoverable at the parent of the switch commit): the same
+#: `iso_reconstruction_error_run` over the state's _Kc and eigenvalues_m_ blocks on the same image, X unread, the
+#: error written as one Float64 at `call.dst.data`. Without it a transform is a transform, as before.
+comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
 
 comptime XDECOMP_BLOCK_COMPONENTS = MEMBER_BLOCK_FAMILY
 comptime XDECOMP_BLOCK_SINGULAR = MEMBER_BLOCK_FAMILY + 1
@@ -2567,13 +2573,28 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
 def _query_iso(slot: _Slot, call: _Call) raises:
     """`_iso_transform`: the embedding of the caller's rows (n_neighbors
     models; a radius model reads its radius and the radius text its
-    refusal names, lane mf-nbr6)."""
+    refusal names, lane mf-nbr6). Wave 4i: a caller's `call.params` (the
+    kind's words, any radius text) gives `_knn` [4], `_kind` [5], `_pw` [6]
+    and the radius words [9 .. 11] read now, as the public door read them per
+    call (a set_params of radius takes effect with no import); 0: the NEW
+    words, every existing caller unchanged. XDECOMP_ISO_RECON: the
+    reconstruction error instead (`_query_iso_recon`)."""
     var estimator = String("Isomap")
     if not slot[].fitted:
         raise Error("NotFittedError: this Isomap member is not fitted yet")
+    if (call[].flags & XDECOMP_ISO_RECON) != 0:
+        _query_iso_recon(slot, call)
+        return
     _mani_whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _mani_ready(slot)
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    if call[].param_count != 0:
+        if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or not call[].params
+                or call[].param_count != XDECOMP_ISOMAP_PARAM_COUNT
+                + member_words_byte_slots(Int(_F64P(unsafe_from_address=call[].params)[11]))):
+            raise Error("member ABI: an Isomap query takes the kind's words and its radius text")
+        w = _F64P(unsafe_from_address=call[].params)
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
@@ -2583,14 +2604,13 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         st.d = _mani_fitted(slot, call, run, _ISO_D)
         st.col = _mani_fitted(slot, call, run, _ISO_COL)
         st.allm = _mani_fitted(slot, call, run, _ISO_ALL)
-        if slot[].words[9] != 0.0:
-            st.radius = slot[].words[10]
-            st.radius_text = member_words_take_text(Int(slot[].words.unsafe_ptr()), XDECOMP_ISOMAP_PARAM_COUNT,
-                                                    Int(slot[].words[11]))
+        if w[9] != 0.0:
+            st.radius = w[10]
+            st.radius_text = member_words_take_text(Int(w), XDECOMP_ISOMAP_PARAM_COUNT, Int(w[11]))
         else:
-            st.knn = Int(slot[].words[4])
-        st.kind = Int(slot[].words[5])
-        st.pw = slot[].words[6]
+            st.knn = Int(w[4])
+        st.kind = Int(w[5])
+        st.pw = w[6]
         st.iv = _mani_fitted(slot, call, run, _ISO_IV)
         var out = iso_transform_run(run, k, q, st)
         _mani_out(call, run, out, estimator)
@@ -2600,6 +2620,26 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         _mani_keep(slot, call, run, st.allm, _ISO_ALL)
         _mani_keep(slot, call, run, st.iv, _ISO_IV)
         _mani_keep_one(slot, call, run)
+    finally:
+        run.close()
+
+
+def _query_iso_recon(slot: _Slot, call: _Call) raises:
+    """XDECOMP_ISO_RECON: `_iso_reconstruction_error`'s RUN over the state's _Kc and eigenvalues_m_ (the copies
+    the RUN makes for the other side kept, as `mk_keep`); one Float64 to `call.dst.data`."""
+    _mani_ready(slot)
+    if call[].dst.data == 0:
+        raise Error("member ABI: an Isomap reconstruction error is written to call.dst")
+    var run = MRun()
+    try:
+        var k = run.image(_mani_image(slot, call))
+        var kc = _mani_fitted(slot, call, run, _ISO_KC)
+        var values = _mani_fitted(slot, call, run, _ISO_W)
+        var error = iso_reconstruction_error_run(run, k, kc, values)
+        _mani_keep(slot, call, run, kc, _ISO_KC)
+        _mani_keep(slot, call, run, values, _ISO_W)
+        _mani_keep_one(slot, call, run)
+        _F64P(unsafe_from_address=call[].dst.data)[0] = error
     finally:
         run.close()
 
