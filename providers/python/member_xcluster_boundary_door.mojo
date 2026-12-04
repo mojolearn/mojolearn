@@ -1181,11 +1181,15 @@ def _optics_state(fields: PythonObject, context: PythonObject, plan: MemberPlan)
 
 
 def xcluster_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, finite: Bool = True) raises -> Int:
     """UNPACK: a new member state holding the fitted leaf centers, tree and
     inertia of `model` (labels_ are not needed to predict and are not
     imported). A MiniBatchKMeans state holds its centers and
-    [inertia_, n_steps_, n_iter_]. The caller frees it (`member_free`)."""
+    [inertia_, n_steps_, n_iter_]. The caller frees it (`member_free`).
+    `finite`: cluster_centers_ / _tree_centers are refused when not finite
+    (a meta-estimator's held estimator, as before); False for the public
+    centers queries, whose old door passed the fitted fields to the entry
+    unscanned (lane typed-core-L4 wave 4g: no scan, no refusal added)."""
     var kind = Int(plan.params[0])
     if (kind != _KIND_BISECT and kind != _KIND_MINIBATCH and kind != _KIND_MEANSHIFT and kind != _KIND_AFFINITY
             and kind != _KIND_BGMM and kind != _KIND_OPTICS):
@@ -1204,7 +1208,7 @@ def xcluster_member_state(model: PythonObject, fields: PythonObject, context: Py
     var source = py_get(fields, PythonObject("cluster_centers_"), PythonObject(None))
     if source is None:
         raise Error("NotFittedError: this member is not fitted yet")
-    var centers = admit_family(source, 2, "cluster_centers_", context, finite=True).array
+    var centers = admit_family(source, 2, "cluster_centers_", context, finite=finite).array
     if kind == _KIND_MINIBATCH:
         var mb_names: List[String] = ["inertia_", "n_steps_", "n_iter_"]
         return _centers_state(fields, plan, centers, mb_names)
@@ -1218,7 +1222,7 @@ def xcluster_member_state(model: PythonObject, fields: PythonObject, context: Py
     var node_source = py_get(fields, PythonObject("tree_nodes_"), PythonObject(None))
     if tree_source is None or node_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
-    var tree = admit_family(tree_source, 2, "_tree_centers", context, finite=True).array
+    var tree = admit_family(tree_source, 2, "_tree_centers", context, finite=finite).array
     # The tree's raw C-order int32 words, read as the estimator's own predict reads them.
     var nodes = classical_c_bytes(node_source, "tree_nodes_", context)
     var words = cluster_node_words(len(nodes))

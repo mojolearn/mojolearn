@@ -293,7 +293,7 @@ def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObj
         var params: List[Float64] = [Float64(_KIND_MINIBATCH), Float64(clusters), 0.0, 1.0, 1.0, 0.0, 0.0, 1.0,
             -1.0, 0.0, 0.0]
         plan.params = params^
-    var state = xcluster_member_state(model, fields, context, PythonObject(None), plan)
+    var state = xcluster_member_state(model, fields, context, PythonObject(None), plan, False)
     var owner: PythonObject
     if kind == _KIND_BISECT:
         owner = _bisect_pack_views(model, context, plan, state, binding, pins, False)
@@ -767,7 +767,7 @@ def meanshift_public_predict(model: PythonObject, binding: PythonObject, source:
         # A query reads the centers only; the words are NEW's admissible defaults.
         var params: List[Float64] = [Float64(_KIND_MEANSHIFT), 0.0, 1.0, 1.0, 0.0, 1.0]
         plan.params = params^
-        var state = xcluster_member_state(model, fields, context, PythonObject(None), plan)
+        var state = xcluster_member_state(model, fields, context, PythonObject(None), plan, False)
         held.keeper = _meanshift_pack_views(model, context, plan, state, binding, pins, False)
         held.plan = plan^
         held.state = state
@@ -948,7 +948,7 @@ def affinity_public_predict(model: PythonObject, binding: PythonObject, source: 
         var params: List[Float64] = [Float64(_KIND_AFFINITY), 0.5, 1.0, 1.0, 0.0, 0.0, 0.0]
         plan.params = params^
         var fields = py_fields(model)
-        var state = xcluster_member_state(model, fields, context, PythonObject(None), plan)
+        var state = xcluster_member_state(model, fields, context, PythonObject(None), plan, False)
         held.keeper = _affinity_pack_views(model, context, plan, state, binding, pins, False, False)
         held.plan = plan^
         held.state = state
