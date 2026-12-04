@@ -392,8 +392,8 @@ def scaler_minmax_fill_slot[C: ScalerCalls](calls: C, n: Int, d: Int, x_slot: In
 def scaler_minmax_partial_fit_run[C: ScalerCalls](calls: C, old_min: F32P, old_max: F32P, fitted_d: Int, x: F32P,
                                                   n: Int, d: Int, lower: Float32, upper: Float32) raises -> List[Float32]:
     """MinMaxScaler.partial_fit of a fitted state on typed values (lane
-    bm-trees, 2026-11-22; the composition bindings/minmax_native_door.mojo
-    `minmax_partial_fit` ran over Python objects): the batch (C-ordered
+    bm-trees, 2026-11-22; the composition the old door `minmax_partial_fit` ran over
+    Python objects; since lane pyout-w4-L6 the Scaler member's `_partial_fit` calls it): the batch (C-ordered
     (n, d) Float32 at `x`) fitted by `scaler_minmax_fit_core`, the width
     refusal against the fitted `fitted_d`, then the merge: stage 268 over
     the old and the batch's extrema (NaN-aware min / max and the per-column

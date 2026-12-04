@@ -1,37 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0
-# MinMaxScaler owns preparation, launches, running extrema, outputs and state
-# here. The preprocessing and x_prep kernels and their order are unchanged.
+# MinMaxScaler's door: parameters, archives and the lifecycle. Its data operations (fit, fit_transform,
+# partial_fit, transform, inverse_transform) are UNPACK -> member_call -> PACK over the Scaler member
+# (providers/python/scaler_minmax_public_door.mojo, lane pyout-w4-L6 wave 4b); the explicit host class's
+# transform stays here (`minmax_transform`: its kernel is a compiled Python entry, no scaler table). The
+# configuration and selection helpers live in bindings/minmax_configuration_unpack.mojo.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import raise_python_exception
 from bindings.py_scalars import builtin_types, read_int
 from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_TYPE, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME
-from bindings.scaler_native_run import (
-    scaler_host_refuse, scaler_check_features, scaler_direct_overflow, minmax_range_plan, SCALER_MODE_FAST,
-    SCALER_MODE_IDENTICAL,
-)
+from bindings.scaler_native_run import scaler_check_features
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_setattr
 from bindings.native_loaded_module_door import NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
 from bindings.mode_metadata_native_door import _fields
 from bindings.classical_attributes_door import classical_connect_numpy, classical_check_layout
-from bindings.classical_arrays_door import classical_address, classical_typed, classical_is_array, classical_c_order
-from bindings.classical_pandas_door import classical_admit_value
+from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.causal_exception_unpack import causal_borrowed_item, causal_set_exception
 from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input
-from bindings.scaler_native_door import (
-    _ptr, _copy_row, scaler_door_calls, scaler_transform_calls, ScalerDoorCalls, scaler_answered_mode,
-    scaler_forget_fitted,
+from bindings.scaler_native_door import _ptr, scaler_transform_calls, ScalerDoorCalls
+from core.scaler_core import ScalerTransformSpec, scaler_transform_rows, scaler_transform_rows_valid, scaler_transform_core
+from bindings.scaler_lifecycle_native_door import _fitted, _write_back, _public_result
+from bindings.minmax_configuration_unpack import _configuration, _features, _minmax_entries, _statistic
+from providers.python.scaler_minmax_public_door import (
+    minmax_public_fit, minmax_public_partial_fit, minmax_public_transform,
 )
-from core.scaler_core import (
-    ScalerTransformSpec, scaler_minmax_fit_core, scaler_minmax_keep_extrema, scaler_transform_rows,
-    scaler_minmax_partial_fit_run,
-    scaler_transform_rows_valid, scaler_transform_core,
-)
-from bindings.scaler_lifecycle_native_door import _direct, _entries, _fitted, _write_back, _public_result
 from bindings.minmax_metadata_unpack import _flag
 from bindings.minmax_metadata_pack import minmax_range_pair
 from bindings.minmax_archive_native_unpack import minmax_archive_load, minmax_archive_save
@@ -43,8 +39,8 @@ from bindings.minmax_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.scaler_route_unpack import (
-    scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used, scaler_selection_held,
-    scaler_selection_keep, scaler_route_refuse_fast, scaler_route_numeric_mode_used,
+    scaler_route_context, scaler_route_clear, scaler_device_admit, scaler_route_vendor_used,
+    scaler_route_numeric_mode_used,
 )
 from bindings.py_balanced import py_item
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
@@ -54,41 +50,6 @@ comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 #: The classes MinMaxScaler's lifecycle raises after its NotFittedError (its ladder before the conversion: these,
 #: else ValueError).
 comptime _MINMAX_ERRORS = ERR_PENDING | ERR_TYPE | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
-
-
-def _configuration_mode(var mode: PythonObject, context: PythonObject) raises -> PythonObject:
-    if mode is None:
-        var nk = minmax_keys()
-        mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    return scaler_answered_mode(mode, builtin_types())
-
-
-def _configuration(fields: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = minmax_keys()
-    var copy = _flag(py_item(fields, nk[].k_copy),"copy",context)
-    var clip = _flag(py_item(fields, nk[].k_clip),"clip",context)
-    var mode = _configuration_mode(py_item(fields, nk[].k_numeric_mode),context)
-    var pair = minmax_range_pair(py_item(fields, nk[].k_feature_range),context)
-    # RUN: the Float32 bounds and their refusals (bindings/scaler_native_run.mojo).
-    var bounds = minmax_range_plan(Float64(py=pair[0]), Float64(py=pair[1]))
-    # Own completed native scalars for the whole operation. Neither publication
-    # nor a combined-fit fallback may reread mutable constructor settings.
-    return Python.tuple(mode,Float64(bounds.lower),Float64(bounds.upper),copy,clip)
-
-
-def _features(fields: PythonObject) raises -> Int:
-    var nk = minmax_keys()
-    return read_int(py_item(fields, nk[].k_n_features_in_), builtin_types(),
-                    "TypeError: MinMaxScaler n_features_in_ must remain a native integer")
-
-
-def _statistic(value: PythonObject, d: Int, name: String, context: PythonObject) raises -> PythonObject:
-    classical_admit_value(value,context)
-    if not classical_is_array(value,context):
-        raise Error("MinMaxScaler " + name + " must remain a finite contiguous Float32 feature vector")
-    if String(value.dtype) != "<f4" or Int(py=value.ndim) != 1 or Int(py=value.size) != d or not classical_c_order(value,context):
-        raise Error("MinMaxScaler " + name + " must remain a finite contiguous Float32 feature vector")
-    return value
 
 
 comptime _ROWS_SLOT = "minmax_transform_rows_v1"
@@ -106,45 +67,6 @@ def minmax_rows(calls: ScalerDoorCalls, min_value: PythonObject, scale_value: Py
     return rows^
 
 
-def minmax_fit_publish(fields: PythonObject, rows: List[Float32], n: Int, d: Int, configuration: PythonObject,
-                       context: PythonObject) raises:
-    """PACK: a MinMaxScaler fit's fitted fields; shared by the public fit and
-    the shard worker."""
-    _publish_extrema(fields, rows, d, context)
-    var nk = minmax_keys()
-    py_setitem(fields,nk[].k_n_features_in_,d)
-    py_setitem(fields,nk[].k_n_samples_seen_,n)
-    py_setitem(fields,nk[].k_numeric_mode_,configuration[0])
-    py_setitem(fields,nk[].k_feature_range_,Python.tuple(configuration[1],configuration[2]))
-    py_setitem(fields,nk[].k_clip_,configuration[4])
-
-
-def _minmax_entries(mode: PythonObject, context: PythonObject) raises -> PythonObject:
-    if py_type(mode) is not builtin_types()[].t_str:
-        raise Error("TypeError: MinMaxScaler numeric_mode_ must remain a native string")
-    var nk = minmax_keys()
-    # RUN: the explicit host's refusal (the word is not yet validated here: `_entries` refuses any other).
-    scaler_host_refuse(Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)),
-                       SCALER_MODE_IDENTICAL if String(mode) == "identical" else SCALER_MODE_FAST,
-                       "HostMinMaxScaler runs identical only on the host")
-    return _entries(mode,context)
-
-
-def _minmax_entries(model: PythonObject, mode: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_minmax_entries` of an estimator's operation: the selection its device
-    route holds for `mode` (one record read and pointer compares), or the
-    selection made here by the same checks, in their order and words, and
-    kept in the route. A scratch model without a route (partial_fit's batch)
-    selects as before."""
-    var held = scaler_selection_held(model, mode, context)
-    if held is not None:
-        return held
-    scaler_route_refuse_fast(model, mode, context)
-    var entries = _minmax_entries(mode, context)
-    scaler_selection_keep(model, mode, entries, context)
-    return entries
-
-
 def minmax_initialize(model: PythonObject, args: PythonObject) raises -> PythonObject:
     var fields = _fields(model)
     var names = Python.tuple("feature_range","copy","clip","numeric_mode")
@@ -155,162 +77,6 @@ def minmax_initialize(model: PythonObject, args: PythonObject) raises -> PythonO
 
 # TOMBSTONE: `_fit_fill` moved to core/scaler_core.mojo `scaler_minmax_fit_core` (lane
 # scaler-typed-core, 2026-11-12); the NaN fill runs once there for the door and the shard worker.
-
-
-def _publish_extrema(fields: PythonObject, rows: List[Float32], d: Int, context: PythonObject) raises:
-    """PACK: the five published MinMax rows (core `scaler_minmax_keep_extrema`)."""
-    var rp = F32P(unsafe_from_address=Int(rows.unsafe_ptr()))
-    var names = Python.tuple("data_min_","data_max_","data_range_","scale_","min_")
-    for k in range(5):  # small-loop(stats: five native statistic row publications)
-        py_setitem(fields,names[k],_copy_row(rp+k*d,d,context))
-    _ = rows
-
-
-def _keep_extrema(fields: PythonObject, output: PythonObject, colnan: PythonObject, entries: PythonObject, context: PythonObject) raises:
-    var d = Int(py=output.shape[1])
-    var calls = ScalerDoorCalls(entries, False)  # the x_prep program only
-    var rows = scaler_minmax_keep_extrema(calls, _ptr(output), 0 if colnan is None else Int(py=classical_address(colnan)), d)
-    _ = output  # keep the Python objects alive through the native call above
-    _ = colnan
-    _publish_extrema(fields, rows, d, context)
-
-
-def minmax_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    return minmax_fit(model, source, context, PythonObject(None), PythonObject(None))
-
-
-def minmax_fit(model: PythonObject, source: PythonObject, context: PythonObject,
-               input_cache: PythonObject) raises -> PythonObject:
-    return minmax_fit(model, source, context, input_cache, PythonObject(None))
-
-
-def minmax_fit(model: PythonObject, source: PythonObject, context: PythonObject,
-                  input_cache: PythonObject,
-                  var configuration: PythonObject) raises -> PythonObject:
-    var fields = _fields(model)
-    if configuration is None:
-        configuration = _configuration(fields,context)
-    var mode = configuration[0]
-    scaler_forget_fitted(fields, builtin_types())
-    var entries = _minmax_entries(model,mode,context)
-    var nk = minmax_keys()
-    if py_get(entries,nk[].k_minmax_fit) is None:
-        raise Error("ImportError: HostMinMaxScaler training requires _mojolearn_preprocessing_host: " + String(py_get(entries,nk[].k_scaler_training_error,"minmax_fit is unavailable")))
-    var calls = scaler_door_calls(model, entries, context)
-    var snapshot = scaler_operation_input(source, context, input_cache)
-    var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
-    var values = captured[].values
-    var n = captured[].metadata.source.rows
-    var d = captured[].metadata.source.cols
-    # RUN: the typed core (kernel, NaN fill, extrema publication program).
-    var rows = scaler_minmax_fit_core(calls, _ptr(values), n, d, Float32(Float64(py=configuration[1])),
-                                      Float32(Float64(py=configuration[2])))
-    _ = values  # keep the Python object alive through the native call above
-    # PACK
-    minmax_fit_publish(fields, rows, n, d, configuration, context)
-    _ = values^
-    return model
-
-
-def minmax_fit_transform(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    return minmax_fit_transform(model, source, context, PythonObject(None), PythonObject(None))
-
-
-def minmax_fit_transform(model: PythonObject, source: PythonObject, context: PythonObject,
-                         input_cache: PythonObject) raises -> PythonObject:
-    return minmax_fit_transform(model, source, context, input_cache, PythonObject(None))
-
-
-def minmax_fit_transform(model: PythonObject, source: PythonObject, context: PythonObject,
-                  input_cache: PythonObject,
-                  var configuration: PythonObject) raises -> PythonObject:
-    """fit_transform on one upload of X: the combined `minmax_fit_transform`
-    export runs `minmax_fit_direct` then `minmax_transform_direct` on the
-    resident X (the same kernels on the same words) and the fitted rows are
-    published by the same c2_mm_keep program as `minmax_fit`. None when this
-    route cannot run (no combined export: the host column; or X holds a NaN or an infinity: the two-step
-    NaN route), and the caller runs fit then transform."""
-    var fields = _fields(model)
-    if configuration is None:
-        configuration = _configuration(fields,context)
-    var mode = configuration[0]
-    var entries = _minmax_entries(model,mode,context)
-    var entry = _direct(entries,"minmax_fit_transform")
-    var nk = minmax_keys()
-    if entry is None or py_get(entries,nk[].k_minmax_fit) is None:
-        return PythonObject(None)
-    # minmax_fit's refit invalidation comes before X is read.
-    scaler_forget_fitted(fields, builtin_types())
-    var clip = Bool(py=configuration[4])
-    var snapshot = scaler_operation_input(source, context, input_cache)
-    var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
-    var values = captured[].values
-    var n = captured[].metadata.source.rows
-    var d = captured[].metadata.source.cols
-    var stats = classical_typed(Python.tuple(5,d),"<f4",py_item(context, nk[].k_output_context))
-    var output = classical_typed(Python.tuple(n,d),"<f4",py_item(context, nk[].k_output_context))
-    var got = Int(py=py_call(entry,classical_address(values),classical_address(stats),classical_address(output),
-                             Python.list(n,d,configuration[1],configuration[2],Int(clip))))
-    _ = output  # keep the Python object alive through the native call above
-    _ = stats  # keep the Python object alive through the native call above
-    _ = values  # keep the Python object alive through the native call above
-    if got == 0:
-        _ = values^
-        return PythonObject(None)
-    _ = output  # keep the Python object alive through the native calls above
-    _ = stats  # keep the Python object alive through the native calls above
-    _ = values  # keep the Python object alive through the native calls above
-    _keep_extrema(fields,stats,PythonObject(None),entries,context)
-    py_setitem(fields,nk[].k_n_features_in_,d)
-    py_setitem(fields,nk[].k_n_samples_seen_,n)
-    py_setitem(fields,nk[].k_numeric_mode_,mode)
-    py_setitem(fields,nk[].k_feature_range_,Python.tuple(configuration[1],configuration[2]))
-    py_setitem(fields,nk[].k_clip_,clip)
-    _ = stats^
-    scaler_direct_overflow(got, "MinMaxScaler transform overflowed in Float32")  # RUN
-    _ = output  # keep the Python object alive through the native calls above
-    return _write_back(source,values,output,Bool(py=configuration[3]),context,snapshot)
-
-
-def minmax_partial_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = _fields(model)
-    if not _fitted(fields):
-        return minmax_fit(model,source,context)
-    var configuration = _configuration(fields,context)
-    var nk = minmax_keys()
-    var old_range = minmax_range_pair(py_item(fields, nk[].k_feature_range_),context)
-    if old_range != Python.tuple(configuration[1],configuration[2]):
-        raise Error("MinMaxScaler partial_fit: feature_range changed since the first batch")
-    var fitted_mode = py_item(fields, nk[].k_numeric_mode_)
-    if py_type(py_item(fields, nk[].k_n_samples_seen_)) is not builtin_types()[].t_int:
-        raise Error("TypeError: MinMaxScaler n_samples_seen_ must remain a native integer")
-    # UNPACK (lane bm-trees, 2026-11-22): the fitted extrema rows, the batch
-    # and the calls of the fitted mode; no batch estimator object is built.
-    var d = _features(fields)
-    var old_min = _statistic(py_item(fields, nk[].k_data_min_), d, "extrema", context)
-    var old_max = _statistic(py_item(fields, nk[].k_data_max_), d, "extrema", context)
-    var entries = _minmax_entries(model, fitted_mode, context)
-    if py_get(entries,nk[].k_minmax_fit) is None:
-        raise Error("ImportError: HostMinMaxScaler training requires _mojolearn_preprocessing_host: " + String(py_get(entries,nk[].k_scaler_training_error,"minmax_fit is unavailable")))
-    var calls = scaler_door_calls(model, entries, context)
-    var snapshot = scaler_operation_input(source, context, PythonObject(None))
-    var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
-    var values = captured[].values
-    var n = captured[].metadata.source.rows
-    var batch_d = captured[].metadata.source.cols
-    # RUN: the batch fit core, the width refusal and the merge (core/scaler_core.mojo).
-    var rows = scaler_minmax_partial_fit_run(calls, _ptr(old_min), _ptr(old_max), d, _ptr(values), n, batch_d,
-                                             Float32(Float64(py=configuration[1])),
-                                             Float32(Float64(py=configuration[2])))
-    _ = values  # keep the Python objects alive through the native call above
-    _ = old_min
-    _ = old_max
-    # PACK
-    _publish_extrema(fields, rows, d, context)
-    py_setitem(fields,nk[].k_n_samples_seen_,py_item(fields, nk[].k_n_samples_seen_) + PythonObject(n))
-    py_setitem(fields,nk[].k_clip_,configuration[4])
-    _ = values^
-    return model
 
 
 def minmax_transform(model: PythonObject, source: PythonObject, inverse: Bool, context: PythonObject) raises -> PythonObject:
@@ -333,7 +99,7 @@ def minmax_transform(model: PythonObject, source: PythonObject, inverse: Bool, c
         raise Error("NotFittedError: MinMaxScaler is not fitted")
     var mode = py_item(fields, nk[].k_numeric_mode_) if configuration is None else configuration[0]
     var entries = _minmax_entries(model, mode, context)
-    var calls = scaler_transform_calls(model, entries, context)
+    var calls = scaler_transform_calls(model, entries, context)  # the explicit host's transform entry
     var snapshot = scaler_operation_input(source, context, input_cache)
     var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
     var values = captured[].values
@@ -455,22 +221,30 @@ def minmax_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         elif operation == MINMAX_OPN_IS_FITTED:
             result = PythonObject(_fitted(_fields(model)))
         elif operation == MINMAX_OPN_FIT:
-            result = py_present(minmax_fit(model,args[0],context))
+            result = py_present(minmax_public_fit(model,args[0],context,PythonObject(None),
+                                                  _configuration(_fields(model),context),False))
         elif operation == MINMAX_OPN_PARTIAL_FIT:
-            result = py_present(minmax_partial_fit(model,args[0],context))
+            result = py_present(minmax_public_partial_fit(model,args[0],context))
         elif operation == MINMAX_OPN_FIT_TRANSFORM:
             if len(args[2]):
                 raise Error("TypeError: MinMaxScaler.fit got an unexpected keyword argument")
             var input_cache = Python.list()
             var configuration = _configuration(_fields(model),context)
-            result = py_present(minmax_fit_transform(model,args[0],context,input_cache,configuration))
-            if not result:
-                _ = minmax_fit(model,args[0],context,input_cache,configuration)
+            if Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)):
+                # The explicit host class: the member's fit, then its own transform (no combined entry).
+                _ = minmax_public_fit(model,args[0],context,input_cache,configuration,False)
                 result = py_present(minmax_transform(model,args[0],False,context,input_cache,configuration))
+            else:
+                result = py_present(minmax_public_fit(model,args[0],context,input_cache,configuration,True))
             result = py_present(_public_result(py_or_none(result),context,input_cache))
         elif operation == MINMAX_OPN_TRANSFORM:
             var input_cache = Python.list()
-            result = py_present(_public_result(minmax_transform(model,args[0],Bool(py=args[1]),context,input_cache),context,input_cache))
+            if Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)):
+                result = py_present(minmax_transform(model,args[0],Bool(py=args[1]),context,input_cache))
+            else:
+                result = py_present(minmax_public_transform(model,args[0],Bool(py=args[1]),context,input_cache,
+                                                            PythonObject(None)))
+            result = py_present(_public_result(py_or_none(result),context,input_cache))
         elif operation == MINMAX_OPN_SAVE:
             result = py_present(minmax_archive_save(model,args[0],context))
         elif operation == MINMAX_OPN_LOAD:

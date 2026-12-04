@@ -30,7 +30,7 @@ from bindings.scaler_native_door import (
     _bool as scaler_bool, scaler_fit_entries, scaler_door_calls, scaler_standard_publish, scaler_answered_mode,
 )
 from bindings.py_scalars import builtin_types
-from bindings.minmax_native_door import (
+from bindings.minmax_configuration_unpack import (
     _configuration as minmax_configuration, _minmax_entries as minmax_entries, minmax_fit_publish,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
@@ -52,6 +52,34 @@ def _standard_mode(fields: PythonObject, context: PythonObject) raises -> Python
     if mode is None:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
     return scaler_answered_mode(mode, builtin_types())
+
+
+def scaler_member_route(model: PythonObject, entries: PythonObject, context: PythonObject) raises -> DeviceRoute:
+    """UNPACK: the member's `DeviceRoute` of the image selection `entries` (the calls the estimator's route holds:
+    the scaler kernel entry, the x_prep transport entry, the direct answer, the GPU image's member store). Shared
+    by `scaler_member_admit` and the public MinMaxScaler adapter (providers/python/scaler_minmax_public_door.mojo)."""
+    var calls = scaler_door_calls(model, entries, context)
+    if not calls.has_table:
+        raise Error("ImportError: mojolearn: this scaler image publishes no scaler kernel table entry")
+    var vendor = entry_ref_vendor(calls.table.scaler)
+    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+    route.mode = entry_ref_mode(calls.table.scaler)
+    route.vendor = vendor
+    route.entry = calls.table.scaler
+    route.second = calls.table.xprep
+    route.has_second = True
+    route.flags = SCALER_ROUTE_DIRECT if calls.table.use_direct else 0
+    # Lane vdf-scope-neural2: the GPU image's preprocessing member store
+    # (core/prep_entry_table.mojo `prep_store_ref`), resolved once here; an
+    # image without one (the host image) answers no row index.
+    if vendor > 0:
+        try:
+            route.fifth = prep_store_ref(PrepEntryKey(route.mode, vendor))
+            route.has_fifth = True
+            route.flags |= SCALER_ROUTE_STORE
+        except:
+            pass
+    return route^
 
 
 def scaler_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -86,27 +114,7 @@ def scaler_member_admit(model: PythonObject, fields: PythonObject, kind: Int, co
     else:
         raise Error("ValueError: mojolearn: unknown scaler member kind " + String(kind))
     words[5] = 1.0 if String(mode) == "identical" else 0.0
-    var calls = scaler_door_calls(model, entries, context)
-    if not calls.has_table:
-        raise Error("ImportError: mojolearn: this scaler image publishes no scaler kernel table entry")
-    var vendor = entry_ref_vendor(calls.table.scaler)
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = entry_ref_mode(calls.table.scaler)
-    route.vendor = vendor
-    route.entry = calls.table.scaler
-    route.second = calls.table.xprep
-    route.has_second = True
-    route.flags = SCALER_ROUTE_DIRECT if calls.table.use_direct else 0
-    # Lane vdf-scope-neural2: the GPU image's preprocessing member store
-    # (core/prep_entry_table.mojo `prep_store_ref`), resolved once here; an
-    # image without one (the host image) answers no row index.
-    if vendor > 0:
-        try:
-            route.fifth = prep_store_ref(PrepEntryKey(route.mode, vendor))
-            route.has_fifth = True
-            route.flags |= SCALER_ROUTE_STORE
-        except:
-            pass
+    var route = scaler_member_route(model, entries, context)
     owner.plan.route = route
     owner.plan.params = words^
     # The image entries the fit door selected pin the images for the member's life.
