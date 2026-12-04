@@ -57,7 +57,7 @@ from bindings.admitted_input_unpack import classical_view, admitted_dtype, admit
 from bindings.classical_arrays_door import classical_address
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.trees_route_boundary_door import trees_route_context
@@ -505,6 +505,14 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
     released: the member is MEMBER_GIL_FREE), PACK and HOLD."""
     var xt = _xt(fields, context)
     var words = dart_words(fields, context)
+    # The door refused a target in `dart_starts` BEFORE it cleared the fitted fields (a refit refused for its y
+    # left the previous fit predicting); the member runs the starts inside FIT, after the clear below, so the
+    # previous fields are kept here and put back on exactly those two refusals (wave 5 audit A3). Five reads.
+    var names = Python.tuple("trees_", "tree_values_", "tree_coefs_", "tree_weights_", "_bag_at")
+    var previous = Python.list()
+    var missing = Python.list()  # a fresh object: the "field absent" mark
+    for i in range(5):  # driver-loop: over the five cleared fields
+        _ = py_call(previous.append, py_get(fields, names[i], missing))
     # A failed fit leaves no previous fit's trees behind (as before).
     py_setitem(fields, "trees_", Python.list())
     py_setitem(fields, "tree_values_", Python.list())
@@ -524,6 +532,10 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
     var plan = _dart_public_plan(model, xt, context, classifier)
     plan.params = _dart_params(fields, 0 if classifier else 1, words, built, plan.route)
     plan.classes = classes
+    # The previous fit's state (its kept device forest included) goes before the new one is made, as the door
+    # dropped its side record and resident forest at the start of a refit (wave 5 audit A3: it was kept until
+    # the new owner replaced it, two forests alive through the fit). The plan above was read first.
+    member_held_drop(model)
     var call = member_new(plan)
     call.x = MemberMatrix(x, n, d, MEMBER_F32)
     call.y = MemberMatrix(y, n, 1, MEMBER_I32 if classifier else MEMBER_F32)
@@ -533,6 +545,14 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
+        var text = String(error)
+        if text == "Input y contains NaN or infinity." or text == "y must hold both classes":
+            # `dart_starts`' refusals: the door raised them before the clear.
+            for i in range(5):  # driver-loop: over the five cleared fields
+                if previous[i] is missing:
+                    _ = py_call(fields.pop, names[i], PythonObject(None))
+                else:
+                    py_setitem(fields, names[i], previous[i])
         raise error^
     var state = call.state
     try:
