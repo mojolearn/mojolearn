@@ -543,16 +543,12 @@ DEBT = {
     'providers/python/member_rnn_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
-<<<<<<< HEAD
     # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
     # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
     # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
     # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
     'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
-    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 5},
-=======
     'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 7},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h)
->>>>>>> origin/lane/typed-core-L5
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/neighbors_public_lifecycle_pyapi_door.mojo': {'native_loaded_module': 1},

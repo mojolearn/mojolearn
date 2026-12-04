@@ -69,7 +69,7 @@ By name only (not counted, not saved): `MEMBER_BLOCK_FAMILY + 2` float64
 after an import).
 
 Public adapter flags (wave 4, providers/python/member_kmeans_boundary_door.mojo
-`kmeans_public_*`): MEMBER_X_TESTED (a cast X the admission tested: the kernel
+`kmeans_public_*`): MEMBER_X_ROWS_TESTED (a cast X the admission tested: the kernel
 does not test it again, as the door's `not x.finite`) and MEMBER_WEIGHTS_TESTED
 (the door's weight admission scanned them). A device fold may also take its
 weights as the fold's own host rows (the door's weighted fold, `host_weights`).
@@ -96,7 +96,7 @@ from core.member_abi import (
     MEMBER_CAN_SCORE, MEMBER_CAN_WEIGHTED_SCORE,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_TEST_ROWS,
     MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_X_TESTED, MEMBER_WEIGHTS_TESTED,
+    MEMBER_X_ROWS_TESTED, MEMBER_WEIGHTS_TESTED,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_KMEANS
@@ -394,9 +394,9 @@ def _fit(slot: _Slot, call: _Call) raises:
 
 def _test_x(call: _Call, fold: KMeansFoldStore) -> Bool:
     """The kernel tests X's words over its own upload, unless the caller's
-    admission already tested a cast X (MEMBER_X_TESTED: the public door's
+    admission already tested a cast X (MEMBER_X_ROWS_TESTED: the public door's
     `not x.finite`); a fold is always tested on the device."""
-    return fold.active() or (call[].flags & MEMBER_X_TESTED) == 0
+    return fold.active() or (call[].flags & MEMBER_X_ROWS_TESTED) == 0
 
 
 def _start_check(slot: _Slot, k: Int, cols: Int) raises:

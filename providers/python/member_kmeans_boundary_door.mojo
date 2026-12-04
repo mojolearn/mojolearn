@@ -45,7 +45,7 @@ from bindings.py_balanced import py_fields
 from core.kmeans_native_api import KMEANS_CAP_FOLD
 from core.member_abi import (
     member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE,
-    MEMBER_X_TESTED, MEMBER_WEIGHTS_TESTED, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
+    MEMBER_X_ROWS_TESTED, MEMBER_WEIGHTS_TESTED, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,
 )
 from core.member_families import MEMBER_FAMILY_KMEANS
 from providers.python.array_metadata_pyapi_door import array_python_shape
@@ -277,7 +277,7 @@ def _kmeans_x_view(x: AdmittedX, cols: Int, mut call: MemberCall) raises:
         call.x = MemberMatrix(x.address, x.rows, cols)
     # A cast X was tested in the cast (the old door's `not x.finite`).
     if x.finite and not x.store.active():
-        call.flags |= MEMBER_X_TESTED
+        call.flags |= MEMBER_X_ROWS_TESTED
 
 
 def _kmeans_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,

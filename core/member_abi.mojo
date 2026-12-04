@@ -424,7 +424,7 @@ comptime MEMBER_FAMILY_QUERY = 34359738368
 #: tests X as before. A DBSCAN fit (density member kind 1): the caller made
 #: the whole X check (finite scan, precomputed square and sign) in its door's
 #: place and order, so the member skips its own.
-comptime MEMBER_X_TESTED = 65536
+comptime MEMBER_X_ROWS_TESTED = 65536
 #: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_SCORE to a `MEMBER_CAN_TEST_ROWS`
 #: kind: the caller's admission already tested the host sample weights'
 #: words (the estimator's public door's weight admission), so the kind
