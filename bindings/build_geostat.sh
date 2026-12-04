@@ -68,7 +68,7 @@ spec = importlib.util.spec_from_file_location('_mojolearn_geostat', sys.argv[1])
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.geostat_numeric_mode() == int(sys.argv[2])
-assert callable(b.x_geostat_run)
+assert callable(b.x_geostat_native_api_v1)  # lane typed-core-L8 wave 4g: the typed table (was x_geostat_run)
 print('PASS x_geostat native ABI', b.geostat_numeric_mode(), b.geostat_vendor())
 PY
 mkdir -p "$outdir"

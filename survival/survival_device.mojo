@@ -1946,7 +1946,7 @@ def logrank_zv_device(r: LogrankRequest) raises:
 
 
 def run_device(address: Int, count: Int) raises:
-    """RUN of a request on the device column (the GPU binding's `x_survival_run`)."""
+    """RUN of a request on the device column (operation 0 of the GPU image's typed table, survival/native_entry.mojo)."""
     var reader = WordReader(address, count)
     var op = reader.op()
     if op == RUN_COX_FIT:
