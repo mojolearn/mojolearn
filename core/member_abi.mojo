@@ -301,6 +301,12 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT of a MEMBER_CAN_FORECAST
+#: kind (lane typed-core-L7, wave 4): SERIES-MAJOR views. FIT: `y` is
+#: series x observations, kept BORROWED (the caller pins it for the state's
+#: life, as its public `_y`); PREDICT: `dst` is series x horizon. 0 (the
+#: default): observations x series, copied at FIT, as before.
+comptime MEMBER_SERIES_MAJOR = 8
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
