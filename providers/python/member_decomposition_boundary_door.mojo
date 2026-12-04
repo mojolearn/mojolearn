@@ -539,8 +539,14 @@ def _pca_csr_route(mut call: MemberCall, csr_connection: Int):
     call.route.has_second = True
 
 
-def _pca_view_addresses(fields: PythonObject) -> List[Int]:
-    """The compared blocks' public addresses, in the block-list order (-1: no such array, a miss)."""
+def _pca_view_addresses(fields: PythonObject, count: Int) -> List[Int]:
+    """The compared blocks' public addresses, in the block-list order (-1: no such array, a miss).
+    With no components (`count` = n_components_ = 0, 'mle' empty) the three component-sized blocks have no words
+    and NumPy gives an empty array an address of its own, so they are keyed as 0 here and in `_pca_pack_views`:
+    the hold rests on mean_ (n_features_in_ words, always present) and the words, and a call reads no word of an
+    empty block (the old door read count = 0 rows of them), so the value cannot differ. Imports once, not per call."""
+    if count == 0:
+        return [0, _pca_field_address(py_get(fields, "mean_")), 0, 0]
     return [_pca_field_address(py_get(fields, "components_")), _pca_field_address(py_get(fields, "mean_")),
             _pca_field_address(py_get(fields, "explained_variance_")),
             _pca_field_address(py_get(fields, "singular_values_"))]
@@ -583,7 +589,10 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [blocks[0], blocks[1], blocks[2], blocks[4]]
+    # keep = 0: the empty blocks keyed as 0 (see `_pca_view_addresses`), so the next call hits the hold
+    var has_components = keep > 0
+    var views: List[Int] = [blocks[0] if has_components else 0, blocks[1], blocks[2] if has_components else 0,
+                            blocks[4] if has_components else 0]
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(rows), Float64(cols), Float64(keep)]
     var owner = member_held_view_keep(model, provider, context, provider, plan, member_state, views^, words^)
     if fit:
@@ -872,7 +881,7 @@ def _pca_hold(model: PythonObject, fields: PythonObject, connection: Int, whiten
     var nk = pca_keys()
     var provider = PCA_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(fit_rows), Float64(features), Float64(count)]
-    var held = member_held_view(model, provider, context, _pca_view_addresses(fields), words)
+    var held = member_held_view(model, provider, context, _pca_view_addresses(fields, count), words)
     if held.published:
         return held^
     var plan: MemberPlan
@@ -962,8 +971,10 @@ def pca_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
         call.x = MemberMatrix(x.address, rows, x.cols)
     call.dst = MemberMatrix(Int(py=sequential_address(output)), rows, features if inverse else count)
     if whiten:
-        pca_whiten_capability(connection)
-        # the old door's per-call scan of the four fitted buffers, now views of the state's blocks
+        # the old door's per-call scan of the four fitted buffers, now views of the state's blocks, with its
+        # whiten capability refusal in the old order (components_, mean_, capability, fit rows, singular_values_,
+        # explained_variance_): the member tests the plan route's PCA_CAP_* word (wave 4f; the old order costs
+        # the same on the success path: one capability word test either way)
         call.flags = MEMBER_STATE_UNTESTED
     with GILReleased(py):
         _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)

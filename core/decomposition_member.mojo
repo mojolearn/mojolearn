@@ -69,7 +69,7 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse
 from core.pca_native_api import (
-    PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver,
+    PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, PCAFoldStore, PCANativeDriver, PCA_CAP_WHITEN,
 )
 from core.tsvd_native_api import (
     TSVDFitRequest, TSVDQueryRequest, TSVDNativeDriver, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
@@ -960,6 +960,11 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
             # the state's blocks are the public arrays (views), so a value written in place is still refused.
             pca_check_state(_f32p(slot[].components), len(slot[].components), "components_", True, False)
             pca_check_state(_f32p(slot[].mean), len(slot[].mean), "mean_", True, False)
+            # The public door's whiten capability refusal, in its old place (after the components_ / mean_ scans,
+            # before the fit-rows refusal; x_decomp/pca_descriptor_boundary_run.mojo pca_whiten_capability, same
+            # words): route.flags is the connection's PCA_CAP_* word, one word test, no table read.
+            if (call[].route.flags & PCA_CAP_WHITEN) == 0:
+                raise Error("NotImplementedError: PCA whiten=True requires the compiled whitened transform pair")
         if whiten:
             if slot[].fit_rows < 2:
                 raise Error("PCA whitening requires fit rows >=2")
