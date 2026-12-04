@@ -9,6 +9,11 @@ UNPACK: the estimator's fields and the call's arguments, once, before any work: 
 the `device` rule (bindings/survx_run_door.mojo: the host cores, or the survx GPU image for a GPU call; lane
 cov-nf-b, GPU-gap round, 2026-12-01). RUN: survx/aj.mojo `aj_fit` with the GIL released, or its bodies on the
 device (survx/survx_device.mojo `aj_fit_device`). PACK: the fitted attributes as float64 Arrays on the estimator. No module state.
+
+Typed core (lane typed-core-L2, wave 2, 2026-12-04; docs/plans/TYPED_CORE.md): UNPACK reads and type-checks only;
+every refusal on the words read (counts, codes, cause, entry, jitter), the timeline's sort, the GPU request's room
+and words, the published row count and the cause's integer are RUN functions of survx/cr_run.mojo, the same
+expressions at the same points (the native checks build the read request with the same `aj_read_words`).
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -16,17 +21,14 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _alpha, _weights
-from survival.common import F64P, any_after
-from survival.km import km_sorted
-from survx.common import codes_admissible, distinct_causes
-from std.memory import bitcast
-from survx.aj import (
-    AjFit, aj_fit, aj_table_rows, aj_band_rows, aj_read_back, AJ_TABLE_COLUMNS, RUN_AJ_FIT, AJW_LEN, AJW_OP, AJW_N,
-    AJW_HAS_ENTRY, AJW_DUR, AJW_CODES, AJW_WT, AJW_ENTRY, AJW_CAUSE, AJW_TIMELINE, AJW_NT, AJW_ALPHA, AJW_TIMES,
-    AJW_OSCALARS,
-)
+from survival.common import F64P
+from survx.common import distinct_causes
+from survx.aj import AjFit, aj_fit, aj_table_rows, aj_band_rows, aj_read_back, AJ_TABLE_COLUMNS, AJW_LEN
 from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_image_run
-from survx.reads import ReadWords, READ_AJ, R_M, R_NB, R_BASE, R_CURVE, R_TIMES, R_DST, R_NDST
+from survx.cr_run import (
+    survx_check_codes, survx_check_cause, survx_cause_code, survx_sorted_times, aj_check_jitter, aj_check_count,
+    aj_check_entry, aj_fit_plan, aj_fit_columns, aj_fit_words, aj_out_rows, aj_at_empty, aj_read_words,
+)
 
 
 def survx_codes(source: PythonObject, n: Int, who: String, context: PythonObject) raises -> _Vec:
@@ -35,12 +37,7 @@ def survx_codes(source: PythonObject, n: Int, who: String, context: PythonObject
         raise Error("ValueError: " + who + ": event_observed is required (0 for censored, k > 0 for an event of "
                     + "cause k)")
     var ev = _vec(source, who, "event_observed", context)
-    if ev.n != n:
-        raise Error("ValueError: " + who + ": event_observed has " + String(ev.n) + " values for " + String(n)
-                    + " durations")
-    if not codes_admissible(ev.ptr(), n):
-        raise Error("ValueError: " + who + ": event_observed must hold whole numbers >= 0 (0 for censored, k > 0 "
-                    + "for an event of cause k)")
+    survx_check_codes(ev.ptr(), ev.n, n, who)  # RUN
     return ev^
 
 
@@ -48,14 +45,7 @@ def survx_cause(word: PythonObject, causes: List[Float64], who: String, b: Pytho
     """The cause of interest: a whole number > 0 among the event codes."""
     if word is None:
         raise Error("ValueError: " + who + ": event_of_interest is required")
-    var cause = Float64(py=py_call(b.float, word))
-    var found = False
-    for c in range(len(causes)):  # small-loop(the distinct causes: a handful)
-        if causes[c] == cause:
-            found = True
-    if not found:
-        raise Error("ValueError: " + who + ": event_of_interest " + String(cause) + " is not among the event codes")
-    return cause
+    return survx_check_cause(Float64(py=py_call(b.float, word)), causes, who)  # RUN
 
 
 def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -68,15 +58,11 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var model = args[0]
     var device = survx_device(family_raw_get(model, "device"), "mojolearn.AalenJohansenFitter", context, b)
     var image = survx_image(device, context, who, b)
-    # jitter_level and seed: accepted and fixed (ties are handled exactly, nothing is drawn: survx/aj.mojo)
-    var jitter = Float64(py=py_call(b.float, family_raw_get(model, "jitter_level")))
-    if not (jitter >= 0.0):
-        raise Error("ValueError: AalenJohansenFitter: jitter_level must be non-negative")
+    aj_check_jitter(Float64(py=py_call(b.float, family_raw_get(model, "jitter_level"))))  # RUN
     var calc_var = Bool(py=py_call(b.bool, family_raw_get(model, "calculate_variance")))
     var dur = _vec(args[1], who, "durations", context)
     var n = dur.n
-    if n < 1:
-        raise Error("ValueError: AalenJohansenFitter: durations must hold at least one subject")
+    aj_check_count(n)  # RUN
     var ev = survx_codes(args[2], n, who, context)
     var causes = distinct_causes(ev.ptr(), n)
     var cause = survx_cause(args[3], causes, who, b)
@@ -89,19 +75,13 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var entry = _Vec(PythonObject(None), 0, 0, False)
     if has_entry:
         entry = _vec(args[5], who, "entry", context)
-        if entry.n != n:
-            raise Error("ValueError: AalenJohansenFitter: entry has " + String(entry.n) + " values for " + String(n)
-                        + " durations")
-        if any_after(entry.ptr(), dur.ptr(), n):
-            raise Error("ValueError: AalenJohansenFitter: an entry time is after its duration")
+        aj_check_entry(entry.ptr(), entry.n, dur.ptr(), n)  # RUN
     var timeline = List[Float64]()
     var n_timeline = 0
     if args[4] is not None:
         var given = _vec(args[4], who, "timeline", context)
-        if given.n < 1:
-            raise Error("ValueError: AalenJohansenFitter: timeline must hold at least one time")
+        timeline = survx_sorted_times(given.ptr(), given.n, who, "timeline")  # RUN
         n_timeline = given.n
-        timeline = km_sorted(given.ptr(), n_timeline)
         _ = given^
     var dummy = List[Float64](length=1, fill=0.0)
     var tl_ptr = F64P(unsafe_from_address=Int(dummy.unsafe_ptr()))
@@ -125,32 +105,15 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
         with GILReleased(Python()):
             fit = aj_fit(dur_ptr, ev_ptr, wt_ptr, en_ptr, n, has_entry, cause, tl_ptr, n_timeline, alpha)
     else:
-        # the most table rows there can be (every duration and entry key distinct), and the output timeline's
-        var cap = n + (n if has_entry else 1)
-        var m_cap = n_timeline if n_timeline > 0 else cap
-        var cols = List[List[Float64]]()
-        for c in range(12):  # driver-loop: the seven table columns, then the five output columns
-            cols.append(List[Float64](length=max(cap if c < 7 else m_cap, 1), fill=0.0))
+        var plan = aj_fit_plan(n, has_entry, n_timeline)
+        var cols = aj_fit_columns(plan)
         var t_word = List[Int](length=1, fill=0)
-        var words = List[Int](length=AJW_LEN, fill=0)
-        words[AJW_OP] = RUN_AJ_FIT
-        words[AJW_N] = n
-        words[AJW_HAS_ENTRY] = 1 if has_entry else 0
-        words[AJW_DUR] = Int(dur_ptr)
-        words[AJW_CODES] = Int(ev_ptr)
-        words[AJW_WT] = Int(wt_ptr)
-        words[AJW_ENTRY] = Int(en_ptr)
-        words[AJW_CAUSE] = Int(bitcast[DType.int64](cause))
-        words[AJW_TIMELINE] = Int(tl_ptr)
-        words[AJW_NT] = n_timeline
-        words[AJW_ALPHA] = Int(bitcast[DType.int64](alpha))
-        for c in range(12):  # driver-loop: the twelve output columns' addresses
-            words[AJW_TIMES + c] = Int(cols[c].unsafe_ptr())
-        words[AJW_OSCALARS] = Int(t_word.unsafe_ptr())
+        var words = aj_fit_words(plan, dur_ptr, ev_ptr, wt_ptr, en_ptr, cause, tl_ptr, alpha, cols,
+                                 Int(t_word.unsafe_ptr()))
         survx_image_run(image, Int(words.unsafe_ptr()), AJW_LEN)
         _ = len(words)
         var t_count = t_word[0]
-        fit = aj_read_back(cols, t_count, t_count if n_timeline == 0 else n_timeline)
+        fit = aj_read_back(cols, t_count, aj_out_rows(t_count, n_timeline))
     _ = dur^  # the admitted inputs stay alive through the run above
     _ = ev^
     _ = wt^
@@ -161,8 +124,8 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     # PACK
     mods.released()  # the GIL window above ended: the next request re-checks
     var am = mods.module("array")
-    var m = fit.table.count() if n_timeline == 0 else n_timeline
     var t_count = fit.table.count()
+    var m = aj_out_rows(t_count, n_timeline)
     # every fitted list holds exactly m (or t_count) words: n >= 1 gives at least one table row
     var timeline_out = _f64_out(fit.timeline, Python.tuple(m), am, context)
     py_setattr(model, "timeline_", timeline_out)
@@ -174,7 +137,7 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var table_out = _f64_out(aj_table_rows(fit), Python.tuple(t_count, AJ_TABLE_COLUMNS), am, context)
     py_setattr(model, "event_table_", table_out)
     py_setattr(model, "event_table", table_out)  # lifelines' name
-    py_setattr(model, "event_of_interest_", PythonObject(Int(cause)))
+    py_setattr(model, "event_of_interest_", PythonObject(survx_cause_code(cause)))
     py_setattr(model, "alpha_", PythonObject(alpha))
     py_setattr(model, "label_", label)
     py_setattr(model, "ci_labels_", args[8])
@@ -196,21 +159,14 @@ def survx_aj_at(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var times = _vec(fitted, who, "timeline_", context)
     var curve = _vec(family_raw_get(model, "cumulative_density_"), who, "cumulative_density_", context)
     var xs = _vec(args[1], who, "times", context, True)
-    if xs.n < 1 and not xs.scalar:
+    if aj_at_empty(xs.n, xs.scalar):
         return _f64_out(List[Float64](), Python.tuple(0), mods.module("array"), context)
     var out_values = List[Float64](length=max(xs.n, 1), fill=0.0)
     var n_x = xs.n
     var device = survx_device(family_raw_get(model, "device"), "mojolearn.AalenJohansenFitter", context, b)
     var image = survx_image(device, context, who, b)
     # RUN: survx/reads.mojo `aj_read_body` on the host or the survx GPU image
-    var words = ReadWords(READ_AJ)
-    words.set(R_M, n_x)
-    words.set(R_NB, times.n)
-    words.set(R_BASE, times.address)
-    words.set(R_CURVE, curve.address)
-    words.set(R_TIMES, xs.address)
-    words.set(R_DST, Int(out_values.unsafe_ptr()))
-    words.set(R_NDST, n_x)
+    var words = aj_read_words(times.address, times.n, curve.address, xs.address, n_x, Int(out_values.unsafe_ptr()))
     survx_read_run(image, words)
     _ = words^
     _ = times^

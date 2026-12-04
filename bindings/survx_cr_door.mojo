@@ -28,8 +28,13 @@ censored; each fitted model is a fresh object of the class the Python method pas
 (a handful), each call using every core. predict_cumulative_incidence: survx/reads.mojo `csh_read_body` on the
 host or the survx GPU image.
 No module state.
+
+Typed core (lane typed-core-L2, wave 2, 2026-12-04; docs/plans/TYPED_CORE.md): UNPACK reads and type-checks only;
+every refusal on the words read (subjects, counts, durations, codes, causes, entry, columns, the shared baseline
+grid), the times' sort or copy, the GPU rows request and its room, the read requests, the cause index and blocks,
+the per-cause copies and the cause integers are RUN functions of survx/cr_run.mojo, the same expressions at the same
+points (the native checks build the read requests with the same `fg_read_words` / `csh_read_words`).
 """
-from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules
@@ -38,18 +43,16 @@ from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.survival_unpack import _Vec, _vec, _ones, _f64_out, _weights
 from bindings.survival_cox_door import _Mat, _mat, survival_cox_fit
 from bindings.survx_aj_door import survx_codes, survx_cause
-from survival.common import F64P, I32P, any_not_positive, any_at_or_after
-from survival.km import km_sorted
+from survival.common import F64P, I32P
 from survx.common import distinct_causes, indicator_eq
-from std.memory import bitcast
-from survx.finegray import (
-    FgRows, fg_expand, RUN_FG_ROWS, FGW_LEN, FGW_OP, FGW_N, FGW_P, FGW_DUR, FGW_CODES, FGW_WT, FGW_X, FGW_CAUSE,
-    FGW_CAP, FGW_OX, FGW_OSTART, FGW_OSTOP, FGW_OSTATUS, FGW_OWEIGHT, FGW_OSUBJECT, FGW_OSCALARS,
-)
+from survx.finegray import FgRows, fg_expand, FGW_LEN
 from bindings.survx_run_door import survx_device, survx_image, survx_read_run, survx_cox_device, survx_image_run
-from survx.reads import (
-    ReadWords, READ_CSH, READ_FG, R_M, R_P, R_NT, R_K, R_WHICH, R_NB, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE,
-    R_DST, R_NPARAMS, R_NDST, CSH_ALL_CAUSES,
+from survx.reads import CSH_ALL_CAUSES
+from survx.cr_run import (
+    survx_check_count, survx_check_cause, survx_cause_code, survx_cause_list, survx_check_subjects,
+    survx_check_columns, survx_sorted_times, survx_words_copy, survx_read_result, fg_check_durations, fg_rows_words,
+    fg_rows_take, fg_read_words, cs_check_causes, cs_check_entry, cs_take_cause, csh_which, csh_blocks,
+    csh_take_cause, csh_read_words,
 )
 
 
@@ -70,10 +73,7 @@ def _cox_args(model: PythonObject, x: PythonObject, durations: PythonObject, eve
 
 def _subjects(args: PythonObject, at_x: Int, who: String, context: PythonObject) raises -> _Mat:
     var xm = _mat(args[at_x], who, "X", context)
-    if xm.cols < 1:
-        raise Error("ValueError: " + who + ": X must hold at least one covariate (column)")
-    if xm.rows < 2:
-        raise Error("ValueError: " + who + ": X must hold at least two subjects")
+    survx_check_subjects(xm.rows, xm.cols, who)  # RUN
     return xm^
 
 
@@ -89,32 +89,13 @@ def _fg_rows_on_image(image: PythonObject, dur: F64P, codes: F64P, wt: F64P, x: 
     var scalars = List[Float64](length=3, fill=0.0)
     for _ in range(2):  # driver-loop: the first room, then (only when it was short) the exact room
         rows.allocate(cap, p)
-        var words = List[Int](length=FGW_LEN, fill=0)
-        words[FGW_OP] = RUN_FG_ROWS
-        words[FGW_N] = n
-        words[FGW_P] = p
-        words[FGW_DUR] = Int(dur)
-        words[FGW_CODES] = Int(codes)
-        words[FGW_WT] = Int(wt)
-        words[FGW_X] = Int(x)
-        words[FGW_CAUSE] = Int(bitcast[DType.int64](cause))
-        words[FGW_CAP] = cap
-        words[FGW_OX] = Int(rows.x.unsafe_ptr())
-        words[FGW_OSTART] = Int(rows.start.unsafe_ptr())
-        words[FGW_OSTOP] = Int(rows.stop.unsafe_ptr())
-        words[FGW_OSTATUS] = Int(rows.status.unsafe_ptr())
-        words[FGW_OWEIGHT] = Int(rows.weight.unsafe_ptr())
-        words[FGW_OSUBJECT] = Int(rows.subject.unsafe_ptr())
-        words[FGW_OSCALARS] = Int(scalars.unsafe_ptr())
+        var words = fg_rows_words(n, p, dur, codes, wt, x, cause, cap, rows, Int(scalars.unsafe_ptr()))  # RUN
         survx_image_run(image, Int(words.unsafe_ptr()), FGW_LEN)
         _ = len(words)
-        var count = Int(scalars[0])
-        if count <= cap:
-            rows.count = count
-            rows.t_max = scalars[1]
-            rows.jumps = Int(scalars[2])
+        var need = fg_rows_take(rows, scalars, cap)  # RUN: 0 when the rows fitted their room
+        if need == 0:
             return rows^
-        cap = count
+        cap = need
     raise Error("RuntimeError: FineGrayFitter: the row expansion did not fit its exact room (internal)")
 
 
@@ -134,10 +115,7 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var n = xm.rows
     var p = xm.cols
     var dur = _vec(args[2], who, "durations", context)
-    if dur.n != n:
-        raise Error("ValueError: FineGrayFitter: durations has " + String(dur.n) + " values for " + String(n) + " rows")
-    if any_not_positive(dur.ptr(), n):
-        raise Error("ValueError: FineGrayFitter: durations must be positive")
+    fg_check_durations(dur.ptr(), dur.n, n)  # RUN
     var ev = survx_codes(args[3], n, who, context)
     var causes = distinct_causes(ev.ptr(), n)
     var cause = survx_cause(args[4], causes, who, b)
@@ -188,10 +166,8 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     _ = py_call(b.delattr, model, PythonObject("concordance_index_"))
     py_setattr(model, "n_samples_", PythonObject(n))
     py_setattr(model, "n_rows_", PythonObject(r_count))
-    py_setattr(model, "event_of_interest_", PythonObject(Int(cause)))
-    var cause_list = List[Float64](length=len(causes), fill=0.0)
-    for c in range(len(causes)):  # small-loop(the distinct causes: a handful)
-        cause_list[c] = causes[c]
+    py_setattr(model, "event_of_interest_", PythonObject(survx_cause_code(cause)))
+    var cause_list = survx_cause_list(causes)  # RUN
     py_setattr(model, "causes_", _f64_out(cause_list, Python.tuple(len(causes)), am, context))
     py_setattr(model, "censoring_jumps_", PythonObject(rows.jumps))
     _ = dur^
@@ -207,15 +183,9 @@ def _times_or(word: PythonObject, fallback: PythonObject, who: String, context: 
     """The caller's times sorted ascending, or the fitted timeline `fallback` (already ascending)."""
     if word is not None:
         var given = _vec(word, who, "times", context, True)
-        if given.n < 1:
-            raise Error("ValueError: " + who + ": times must hold at least one time")
-        return km_sorted(given.ptr(), given.n)
+        return survx_sorted_times(given.ptr(), given.n, who, "times")  # RUN
     var fitted = _vec(fallback, who, "timeline_", context)
-    var out = List[Float64](length=max(fitted.n, 1), fill=0.0)
-    unsafe_memcpy(dest=out.unsafe_ptr(), src=fitted.ptr(), count=fitted.n)  # one copy of the fitted timeline
-    if fitted.n < 1:
-        return List[Float64]()
-    return out^
+    return survx_words_copy(fitted.ptr(), fitted.n)  # RUN: one copy of the fitted timeline
 
 
 def survx_fg_predict(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -234,9 +204,7 @@ def survx_fg_predict(args: PythonObject, context: PythonObject) raises -> Python
     var base_t = _vec(family_raw_get(model, "baseline_timeline_"), who, "baseline_timeline_", context)
     var cum = _vec(family_raw_get(model, "baseline_cumulative_hazard_"), who, "baseline_cumulative_hazard_", context)
     var xm = _mat(args[1], who, "X", context)
-    if xm.cols != p:
-        raise Error("ValueError: FineGrayFitter: X has " + String(xm.cols) + " columns; the model was fitted on "
-                    + String(p))
+    survx_check_columns(xm.cols, p, who)  # RUN
     var m = xm.rows
     var times = _times_or(args[2], family_raw_get(model, "timeline_"), who, context)
     var nt = len(times)
@@ -245,20 +213,8 @@ def survx_fg_predict(args: PythonObject, context: PythonObject) raises -> Python
     var out_values = List[Float64](length=max(nt * m, 1), fill=0.0)
     var count = nt * m
     # RUN: survx/reads.mojo `fg_read_body` (the survival curve body, then 1 - S) on the host or the GPU image
-    var words = ReadWords(READ_FG)
-    words.set(R_M, m)
-    words.set(R_P, p)
-    words.set(R_NT, nt)
-    words.set(R_NB, base_t.n)
-    words.set(R_X, xm.address)
-    words.set(R_PARAMS, params.address)
-    words.set(R_NPARAMS, p)
-    words.set(R_MEAN, mean.address)
-    words.set(R_TIMES, Int(times.unsafe_ptr()))
-    words.set(R_BASE, base_t.address)
-    words.set(R_CURVE, cum.address)
-    words.set(R_DST, Int(out_values.unsafe_ptr()))
-    words.set(R_NDST, count)
+    var words = fg_read_words(m, p, nt, base_t.n, xm.address, params.address, mean.address, Int(times.unsafe_ptr()),
+                              base_t.address, cum.address, Int(out_values.unsafe_ptr()))  # RUN
     survx_read_run(image, words)
     _ = words^
     _ = params^
@@ -268,9 +224,7 @@ def survx_fg_predict(args: PythonObject, context: PythonObject) raises -> Python
     _ = xm^
     _ = len(times)
     mods.released()
-    if count < 1:
-        return _f64_out(List[Float64](), Python.tuple(nt, m), mods.module("array"), context)
-    return _f64_out(out_values, Python.tuple(nt, m), mods.module("array"), context)
+    return _f64_out(survx_read_result(out_values^, count), Python.tuple(nt, m), mods.module("array"), context)
 
 
 # ---------------------------------------------------------------- cause-specific Cox
@@ -290,20 +244,13 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     var n = xm.rows
     var p = xm.cols
     var dur = _vec(args[2], who, "durations", context)
-    if dur.n != n:
-        raise Error("ValueError: CauseSpecificCoxFitter: durations has " + String(dur.n) + " values for " + String(n)
-                    + " rows")
+    survx_check_count(dur.n, n, who, "durations", "rows")  # RUN
     var ev = survx_codes(args[3], n, who, context)
     var causes = distinct_causes(ev.ptr(), n)
-    if len(causes) < 1:
-        raise Error("ValueError: CauseSpecificCoxFitter: event_observed holds no event (every code is 0)")
+    cs_check_causes(len(causes))  # RUN
     if args[5] is not None:
         var ent = _vec(args[5], who, "entry", context)
-        if ent.n != n:
-            raise Error("ValueError: CauseSpecificCoxFitter: entry has " + String(ent.n) + " values for " + String(n)
-                        + " rows")
-        if any_at_or_after(ent.ptr(), dur.ptr(), n):
-            raise Error("ValueError: CauseSpecificCoxFitter: every entry time must be before its duration")
+        cs_check_entry(ent.ptr(), ent.n, dur.ptr(), n)  # RUN
     var robust = Bool(py=py_call(b.bool, args[6]))
     var fit_options = args[7]
     var cause_class = args[8]
@@ -334,22 +281,16 @@ def survx_cs_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
             _ = survival_cox_fit(_cox_args(fitted, xm.array, args[2], flags_out, args[4], PythonObject(None), robust,
                                            args[5], fit_options), context)
         except error:
-            raise _renamed(error, who + " (cause " + String(Int(causes[c])) + ")")
-        py_setattr(fitted, "event_of_interest_", PythonObject(Int(causes[c])))
+            raise _renamed(error, who + " (cause " + String(survx_cause_code(causes[c])) + ")")
+        py_setattr(fitted, "event_of_interest_", PythonObject(survx_cause_code(causes[c])))
         var got = _vec(family_raw_get(fitted, "params_"), who, "params_", context)
         var se = _vec(family_raw_get(fitted, "standard_errors_"), who, "standard_errors_", context)
-        var gp = got.ptr()
-        var sp = se.ptr()
-        for j in range(p):  # small-loop(p: the cause's coefficients)
-            params[c * p + j] = gp[j]
-            errors[c * p + j] = sp[j]
-        _ = got^  # gp and sp read them through the loop above
+        cs_take_cause(params, errors, c, p, got.ptr(), se.ptr())  # RUN
+        _ = got^  # the copy above read them
         _ = se^
-        py_setitem(fitters, PythonObject(Int(causes[c])), fitted)
+        py_setitem(fitters, PythonObject(survx_cause_code(causes[c])), fitted)
         _ = py_call(listed.append, fitted)
-    var cause_list = List[Float64](length=k_count, fill=0.0)
-    for c in range(k_count):  # small-loop(the distinct causes: a handful)
-        cause_list[c] = causes[c]
+    var cause_list = survx_cause_list(causes)  # RUN
     py_setattr(model, "fitters_", fitters)
     py_setattr(model, "_fitters", listed)
     py_setattr(model, "causes_", _f64_out(cause_list, Python.tuple(k_count), am, context))
@@ -377,21 +318,14 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
         raise Error("ValueError: This CauseSpecificCoxFitter instance is not fitted yet. Call 'fit' first.")
     var causes_v = _vec(family_raw_get(model, "causes_"), who, "causes_", context)
     var k_count = causes_v.n
-    var causes = List[Float64](length=k_count, fill=0.0)
-    var cvp = causes_v.ptr()
-    for c in range(k_count):  # small-loop(the distinct causes: a handful)
-        causes[c] = cvp[c]
-    _ = causes_v^  # cvp reads it through the loop above
+    var causes = survx_words_copy(causes_v.ptr(), k_count)  # RUN: the fitted causes, one copy
+    _ = causes_v^  # the copy above read it
     # None: every cause, one read over the (K, nt, m) block
     var all_causes = args[3] is None
     var which: Int = CSH_ALL_CAUSES
     if not all_causes:
-        var cause = survx_cause(args[3], causes, who, b)
-        which = 0
-        for c in range(k_count):  # small-loop(the distinct causes: a handful)
-            if causes[c] == cause:
-                which = c
-    var first = py_get(fitters, PythonObject(Int(causes[0])))
+        which = csh_which(causes, survx_cause(args[3], causes, who, b))  # RUN
+    var first = py_get(fitters, PythonObject(survx_cause_code(causes[0])))
     var mean = _vec(family_raw_get(first, "norm_mean_"), who, "norm_mean_", context)
     var base_t = _vec(family_raw_get(first, "baseline_timeline_"), who, "baseline_timeline_", context)
     var p = mean.n
@@ -399,47 +333,25 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     var params = List[Float64](length=max(k_count * p, 1), fill=0.0)
     var hazard = List[Float64](length=max(k_count * u_count, 1), fill=0.0)
     for c in range(k_count):  # driver-loop: over the causes (a handful): their fitted words, copied once per call
-        var fitted = py_get(fitters, PythonObject(Int(causes[c])))
+        var fitted = py_get(fitters, PythonObject(survx_cause_code(causes[c])))
         var got = _vec(family_raw_get(fitted, "params_"), who, "params_", context)
         var hz = _vec(family_raw_get(fitted, "baseline_hazard_"), who, "baseline_hazard_", context)
-        if got.n != p or hz.n != u_count:
-            raise Error("ValueError: CauseSpecificCoxFitter: the fitted models do not share one baseline grid")
-        var gp = got.ptr()
-        var hp = hz.ptr()
-        for j in range(p):  # small-loop(p: the cause's coefficients)
-            params[c * p + j] = gp[j]
-        for u in range(u_count):  # small-loop(the cause's baseline hazard: a copy into the K x U table)
-            hazard[c * u_count + u] = hp[u]
-        _ = got^  # gp and hp read them through the loops above
+        csh_take_cause(params, hazard, c, p, u_count, got.ptr(), got.n, hz.ptr(), hz.n)  # RUN
+        _ = got^  # the copy above read them
         _ = hz^
     var xm = _mat(args[1], who, "X", context)
-    if xm.cols != p:
-        raise Error("ValueError: CauseSpecificCoxFitter: X has " + String(xm.cols) + " columns; the model was fitted "
-                    + "on " + String(p))
+    survx_check_columns(xm.cols, p, who)  # RUN
     var m = xm.rows
     var times = _times_or(args[2], family_raw_get(first, "baseline_timeline_"), who, context)
     var nt = len(times)
-    var blocks = k_count if all_causes else 1
+    var blocks = csh_blocks(k_count, which)  # RUN
     var out_values = List[Float64](length=max(blocks * nt * m, 1), fill=0.0)
     var device = survx_device(family_raw_get(model, "device"), "mojolearn.CauseSpecificCoxFitter", context, b)
     var image = survx_image(device, context, who, b)
     # RUN: survx/reads.mojo `csh_read_body` on the host or the GPU image
-    var words = ReadWords(READ_CSH)
-    words.set(R_M, m)
-    words.set(R_P, p)
-    words.set(R_NT, nt)
-    words.set(R_K, k_count)
-    words.set(R_WHICH, which)
-    words.set(R_NB, u_count)
-    words.set(R_X, xm.address)
-    words.set(R_MEAN, mean.address)
-    words.set(R_PARAMS, Int(params.unsafe_ptr()))
-    words.set(R_NPARAMS, k_count * p)
-    words.set(R_BASE, base_t.address)
-    words.set(R_CURVE, Int(hazard.unsafe_ptr()))
-    words.set(R_TIMES, Int(times.unsafe_ptr()))
-    words.set(R_DST, Int(out_values.unsafe_ptr()))
-    words.set(R_NDST, blocks * nt * m)
+    var words = csh_read_words(m, p, nt, k_count, which, u_count, xm.address, mean.address, Int(params.unsafe_ptr()),
+                               base_t.address, Int(hazard.unsafe_ptr()), Int(times.unsafe_ptr()),
+                               Int(out_values.unsafe_ptr()))  # RUN
     survx_read_run(image, words)
     _ = words^
     _ = xm^
@@ -450,9 +362,6 @@ def survx_cs_predict(args: PythonObject, context: PythonObject) raises -> Python
     _ = len(times)
     mods.released()
     if all_causes:
-        if blocks * nt * m < 1:
-            return _f64_out(List[Float64](), Python.tuple(blocks, nt, m), mods.module("array"), context)
-        return _f64_out(out_values, Python.tuple(blocks, nt, m), mods.module("array"), context)
-    if nt * m < 1:
-        return _f64_out(List[Float64](), Python.tuple(nt, m), mods.module("array"), context)
-    return _f64_out(out_values, Python.tuple(nt, m), mods.module("array"), context)
+        return _f64_out(survx_read_result(out_values^, blocks * nt * m), Python.tuple(blocks, nt, m),
+                        mods.module("array"), context)
+    return _f64_out(survx_read_result(out_values^, nt * m), Python.tuple(nt, m), mods.module("array"), context)

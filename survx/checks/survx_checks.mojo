@@ -28,12 +28,11 @@ from survx.aj import aj_fit
 from survx.finegray import fg_expand
 from survx.dmath import d_log_q
 from survx.aft_body import d_mills
-from survx.reads import (
-    ReadWords, READ_AFT, READ_CSH, READ_AJ, R_M, R_P, R_NT, R_KIND, R_READ, R_K, R_WHICH, R_NB, R_EPS, R_LOGS, R_X,
-    R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE, R_DST, R_NPARAMS, R_NDST, survx_reads_host,
-)
+from survx.reads import survx_reads_host
+from survx.cr_run import aj_read_words, csh_read_words
+from survx.aft_run import aft_read_words
 from survx.aft import (
-    aft_fit, aft_quantile_eps, AFT_WEIBULL, AFT_EXPONENTIAL, AFT_LOGNORMAL, AFT_LOGLOGISTIC, AFT_SURVIVAL,
+    aft_fit, aft_param_count, AFT_WEIBULL, AFT_EXPONENTIAL, AFT_LOGNORMAL, AFT_LOGLOGISTIC, AFT_SURVIVAL,
     AFT_PERCENTILE,
 )
 
@@ -57,59 +56,28 @@ def mills(w: Float64) -> Float64:
 
 
 def aj_read(times: F64P, cif: F64P, count: Int, xs: F64P, n_x: Int, dst: F64P) raises:
-    """The AJ read request (survx/reads.mojo READ_AJ) on the host column."""
-    var w = ReadWords(READ_AJ)
-    w.set(R_M, n_x)
-    w.set(R_NB, count)
-    w.set(R_BASE, Int(times))
-    w.set(R_CURVE, Int(cif))
-    w.set(R_TIMES, Int(xs))
-    w.set(R_DST, Int(dst))
-    w.set(R_NDST, n_x)
+    """The AJ read request on the host column: the door's request (survx/cr_run.mojo `aj_read_words`)."""
+    var w = aj_read_words(Int(times), count, Int(cif), Int(xs), n_x, Int(dst))
     survx_reads_host(w.address(), w.count())
     _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
 
 def aft_predict(kind: Int, read_kind: Int, q: Float64, x: F64P, m: Int, p: Int, params: F64P, log_scale: Float64,
                 times: F64P, nt: Int, dst: F64P) raises:
-    """The AFT read request (survx/reads.mojo READ_AFT) on the host column, with the door's percentile eps."""
-    var w = ReadWords(READ_AFT)
-    w.set(R_M, m)
-    w.set(R_P, p)
-    w.set(R_NT, nt)
-    w.set(R_KIND, kind)
-    w.set(R_READ, read_kind)
-    w.set_word(R_EPS, aft_quantile_eps(kind, q) if read_kind == AFT_PERCENTILE else 0.0)
-    w.set_word(R_LOGS, log_scale)
-    w.set(R_X, Int(x))
-    w.set(R_PARAMS, Int(params))
-    w.set(R_NPARAMS, p + 2)
-    w.set(R_TIMES, Int(times))
-    w.set(R_DST, Int(dst))
-    w.set(R_NDST, m * max(nt, 1))
+    """The AFT read request on the host column: the door's request (survx/aft_run.mojo `aft_read_words`, with the
+    door's percentile eps and parameter count)."""
+    var w = aft_read_words(kind, read_kind, q, m, p, nt, log_scale, Int(x), Int(params), aft_param_count(kind, p),
+                           Int(times), Int(dst))
     survx_reads_host(w.address(), w.count())
     _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
 
 def csh_predict(x: F64P, m: Int, p: Int, mean: F64P, params: F64P, k_count: Int, which: Int, base_t: F64P,
                 u_count: Int, hazard: F64P, times: F64P, nt: Int, dst: F64P) raises:
-    """The cause-specific read request (survx/reads.mojo READ_CSH) on the host column."""
-    var w = ReadWords(READ_CSH)
-    w.set(R_M, m)
-    w.set(R_P, p)
-    w.set(R_NT, nt)
-    w.set(R_K, k_count)
-    w.set(R_WHICH, which)
-    w.set(R_NB, u_count)
-    w.set(R_X, Int(x))
-    w.set(R_MEAN, Int(mean))
-    w.set(R_PARAMS, Int(params))
-    w.set(R_NPARAMS, k_count * p)
-    w.set(R_BASE, Int(base_t))
-    w.set(R_CURVE, Int(hazard))
-    w.set(R_TIMES, Int(times))
-    w.set(R_DST, Int(dst))
-    w.set(R_NDST, m * nt)
+    """The cause-specific read request on the host column: the door's request (survx/cr_run.mojo `csh_read_words`;
+    one cause, so nt x m words)."""
+    var w = csh_read_words(m, p, nt, k_count, which, u_count, Int(x), Int(mean), Int(params), Int(base_t), Int(hazard),
+                           Int(times), Int(dst))
     survx_reads_host(w.address(), w.count())
     _ = w^  # the request words outlive the call (Mojo frees a local at its last named use)
 
