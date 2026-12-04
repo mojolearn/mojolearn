@@ -183,7 +183,7 @@ from x_linear.door_run import (
     xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_r2_run, xl_lbfgs_work,
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
 )
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
 from x_linear.door_run import (
     XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, XlRidgeSplitsOut, xl_ridge_cv_splits_run,
     xl_ridge_cv_choose_run, XL_RIDGE_SPLITS_EMPTY, XL_RIDGE_SPLITS_SINGULAR, XL_RIDGE_SPLITS_ERROR,
@@ -560,7 +560,10 @@ def _dense(view: MemberMatrix, what: String, estimator: String) raises:
 
 
 def _whole(call: _CallP, estimator: String) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+    # MEMBER_SPLITS_GIVEN (lane typed-core-L1 wave 4e): column_index then
+    # carries the caller's cv splits, not a column selection.
+    var columns = call[].column_index.rows > 0 and (call[].flags & MEMBER_SPLITS_GIVEN) == 0
+    if call[].row_index.rows > 0 or columns:
         raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
 
 
@@ -676,6 +679,11 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         alphas[i] = p[5 + i]
     var store = p[2] != 0.0
     var none = entry_ref_unresolved()
+    if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
+        # THE DOOR'S SPLIT ROUTE (lane typed-core-L1 wave 4e): the public
+        # door's own splits, helper table and R^2 entry; word 3 is not read.
+        _ridge_cv_given(slot, call, alphas^, intercept, n, d, y, has_sw)
+        return
     if p[3] == 0.0:
         var result = List[Float32](length=xl_ridge_out(d, grid), fill=0.0)
         var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
@@ -798,6 +806,76 @@ def _ridge_cv_splits(slot: _SlotP, call: _CallP, spec: MselSplitSpec, var alphas
     for s in range(len(ran.undefined)):  # driver-loop: over the cv splits reached (one notice per undefined R^2)
         if ran.undefined[s]:
             member_notice_add(slot[].notices, MEMBER_NOTICE_R2_FEW)
+    slot[].cv_folds = k
+    slot[].trained = True
+    slot[].fitted = True
+
+
+def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], intercept: Int, n: Int, d: Int,
+    y: Int, has_sw: Int) raises:
+    """RidgeCV's split path over THE CALLER'S SPLITS (MEMBER_SPLITS_GIVEN,
+    lane typed-core-L1 wave 4e): the public door's split route moved here
+    unchanged (bindings/x_linear_native_door.mojo `xl_fit_ridge_cv` and
+    bindings/x_linear_cv_unpack.mojo `xl_fit_ridge_cv_splits_unpack`, code
+    recoverable at 0ae4b69032): the door's own index lists (`_xl_default_folds`
+    / `_xl_cv_splits`, admitted by its UNPACK), its base helper table
+    (`route.fourth`) and R^2 entry (`route.fifth`), the same request, ONE RUN
+    `xl_ridge_cv_splits_run`, the choice and refit `xl_ridge_cv_choose_run`.
+    So the values are the door's by construction. Every undefined split R^2
+    is written as a notice (MEMBER_NOTICE_R2_FEW, word a: the split index)
+    BEFORE a stop is refused, so the caller's PACK raises the warnings in
+    split order and then the refusal, as the door's
+    `xl_ridge_cv_splits_finish` did."""
+    var estimator = _name(slot)
+    var given = call[].column_index
+    if (given.dtype != MEMBER_I64 or given.cols != 4 or given.home != MEMBER_HOME_HOST or given.rows == 0
+            or not call[].route.has_fourth or not call[].route.has_fifth):
+        raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words, the route's helper "
+            + "table (fourth) and R^2 entry (fifth)")
+    var k = given.rows
+    var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.data)
+    var words = XlSplitWords(List[Int](), List[Int](), List[Int](), List[Int]())
+    for s in range(k):  # driver-loop: over the cv splits (their words, once; the door's `_xl_split_words`)
+        words.train.append(Int(at[4 * s]))
+        words.train_sizes.append(Int(at[4 * s + 1]))
+        words.test.append(Int(at[4 * s + 2]))
+        words.test_sizes.append(Int(at[4 * s + 3]))
+    var grid = len(alphas)
+    var table = List[Float64](length=max(grid * k, 1), fill=0.0)
+    var means = List[Float64](length=max(grid, 1), fill=0.0)
+    var result = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
+    var fit_words = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
+    var status_word = List[Int32](length=1, fill=Int32(0))
+    var chosen = alphas.copy()
+    var request = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
+        alphas^, Int(result.unsafe_ptr()), 0, Int(table.unsafe_ptr()), Int(means.unsafe_ptr()), k,
+        call[].route.fifth.call, call[].route.fourth)
+    var ran = xl_ridge_cv_splits_run(request, words, Int(fit_words.unsafe_ptr()), Int(status_word.unsafe_ptr()),
+        estimator)
+    var undefined = False
+    for s in range(len(ran.undefined)):  # driver-loop: over the cv splits reached (one notice per undefined R^2)
+        if ran.undefined[s]:
+            undefined = True
+            member_notice_add(slot[].notices, MEMBER_NOTICE_R2_FEW, Float64(s))
+    if ran.stop_kind == XL_RIDGE_SPLITS_EMPTY:
+        raise Error("mojolearn RidgeCV: every cv split needs training and test rows")
+    if ran.stop_kind == XL_RIDGE_SPLITS_SINGULAR:
+        raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
+            + String(Float64(fit_words[d + 1])) + "); rescale X or use a larger alpha")
+    if ran.stop_kind == XL_RIDGE_SPLITS_ERROR:
+        raise Error(ran.error)
+    var best = xl_ridge_cv_choose_run(request, undefined)
+    _ = len(table)  # the RUN wrote the score table and the means through their addresses
+    _ = len(status_word)
+    _ = len(words.train)
+    if xl_ridge_singular(Int(result.unsafe_ptr()), d, 1):
+        raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
+            + String(Float64(result[d + 1])) + "); rescale X or use a larger alpha")
+    _keep_block(slot, result, d)
+    # alpha_ the user's own value; best_score_ its mean R^2 (NaN when a split's R^2 was undefined)
+    var nan = Float64(0.0) / Float64(0.0)
+    slot[].scalars = [Float64(result[d]), chosen[best], nan if undefined else means[best]]
+    _ = len(means)
     slot[].cv_folds = k
     slot[].trained = True
     slot[].fitted = True

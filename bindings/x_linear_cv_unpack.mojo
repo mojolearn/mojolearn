@@ -14,16 +14,10 @@
 # user's own splitter object is refused before it is called (AGENTS.md "No
 # calls back into Python"; `_xl_cv_splits`).
 #
-# RidgeCV's split path (lane mf-split4b): UNPACK reads every split's index
-# words once (`xl_ridge_cv_split_words`); ONE RUN (x_linear/door_run.mojo
-# `xl_ridge_cv_splits_run`) gathers each split's rows through the base helper
-# table's typed `gather_rows_bytes` (core/base_entry_table.mojo
-# BH_GATHER_ROWS_BYTES: the device gather on a GPU installation, as the
-# Python-callable entry the door called per split and side before) and runs
-# its alpha grid; PACK raises the undefined-R^2 warnings and the stop's
-# refusal in split order (`xl_ridge_cv_splits_finish`). REMOVED:
-# `xl_ridge_cv_fold_unpack`, `XlRidgeFold`, `_xl_gather_into` and the
-# `gather_rows_bytes` connection the door held per fit.
+# RidgeCV fits on the XLinear member on every path (wave 4d/4e); this file
+# keeps its first refusals (`xl_ridge_cv_refuse`) and the split helpers the
+# member boundary's door split route reads (`_xl_default_folds`,
+# `_xl_cv_splits`, `_xl_r2_entry`, `_xl_undefined_warning`).
 from std.math import isinf
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -33,8 +27,7 @@ from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from x_linear.door_run import (
     ALGO_ENETCV, ALGO_LOGCV, xl_enetcv_sizes, xl_logcv_sizes, xl_run_parts, xl_parts_total, XlSplitWords,
     xl_cv_fold_ids_run,
-    xl_cv_roles_limit, xl_cv_roles_run, XlClassPrepRequest, XlRidgeCvRequest, xl_ridge_out,
-    XlRidgeSplitsOut,
+    xl_cv_roles_limit, xl_cv_roles_run, XlClassPrepRequest,
 )
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
@@ -60,12 +53,6 @@ from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.classical_labels_door import (
     labels_full_f32, labels_address, labels_cast, labels_real_type, labels_integral_type, labels_table,
 )
-
-# The three paths of RidgeCV.fit (`XlRidgeCv.path`).
-# cv=None (0) and `_fit_kfold` (1) fit on the XLinear member (wave 4d); the
-# split path is the only one this door still runs.
-comptime XL_RIDGE_CV_SPLITS = 2
-
 
 # ------------------------------------------------------------ cv helpers
 
@@ -268,44 +255,6 @@ def _xl_undefined_warning(message: String, context: PythonObject) raises:
 # ------------------------------------------------------------------ RidgeCV
 
 
-struct XlRidgeCv(Movable):
-    """One admitted RidgeCV.fit: its path, the typed request RUN reads and
-    the objects whose words it addresses, kept alive until PACK returns: X,
-    the targets (then the checked weights), the final fit's result words;
-    the k-fold scores or the split path's (alpha, split) score table and
-    its per-alpha means; and, for the split path, the (train, test) index
-    Arrays and the scratch words every split's fits share (`fit_words`: one
-    fit's result; `status_word`: the prediction's finite status). `store`:
-    `store_cv_results` (cv=None)."""
-    var path: Int
-    var request: XlRidgeCvRequest
-    var x: PythonObject
-    var y: PythonObject
-    var result: PythonObject
-    var scores: PythonObject
-    var means: PythonObject
-    var splits: PythonObject
-    var fit_words: PythonObject
-    var status_word: PythonObject
-    var store: Bool
-
-    def __init__(out self, path: Int, var request: XlRidgeCvRequest, var x: PythonObject, var y: PythonObject,
-                 var result: PythonObject, var scores: PythonObject, var means: PythonObject,
-                 var splits: PythonObject, var fit_words: PythonObject,
-                 var status_word: PythonObject, store: Bool):
-        self.path = path
-        self.request = request^
-        self.x = x^
-        self.y = y^
-        self.result = result^
-        self.scores = scores^
-        self.means = means^
-        self.splits = splits^
-        self.fit_words = fit_words^
-        self.status_word = status_word^
-        self.store = store
-
-
 def _xl_r2_entry(entries: XLinearOps, context: PythonObject) raises -> NativeDescriptorCall:
     """The typed R^2 entry of the metrics image the fold scores run on
     (core/metrics_entry_table.mojo): the `_mojolearn_score` image (the
@@ -358,54 +307,13 @@ def xl_ridge_cv_refuse(fields: PythonObject) raises -> List[Float64]:
 # core/xlinear_member.mojo `_ridge_cv_fit`). Code recoverable at 419a8874a2.
 
 
-def xl_fit_ridge_cv_splits_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, x: AdmittedX,
-                                  y: AdmittedX, var alphas: List[Float64], cv: PythonObject, int_cv: Bool,
-                                  entries: XLinearOps, context: PythonObject) raises -> XlRidgeCv:
-    """RidgeCV.fit, `_fit_splits` (any cv the k-fold rule does not take: a
-    fit, a prediction and an R^2 per split and alpha), after the caller's
-    refusals and admissions of X and y."""
-    var nk = x_linear_keys()
-    var n = x.rows
-    var d = x.cols
-    var sample_weight = args[2]
-    var A = len(alphas)
-    # `_fit_splits`: a native fit, predict and r2_score per split and alpha
-    if _truth(py_item(fields, nk[].k_store_cv_results)):
-        raise Error("cv!=None and store_cv_results=True are incompatible")
-    var splits = PythonObject(None)
-    if int_cv:
-        var folds = _int(cv)
-        if not (2 <= folds and folds <= n):
-            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-        splits = _xl_default_folds(n, folds, context)
-    else:
-        splits = _xl_cv_splits(cv, args[0], args[1], context)
-    # The targets, then the checked weights, in one vector: the final fit
-    # reads it as it is, and each split gathers its target rows from the
-    # first n words and its weight rows from the second n.
-    var has_sw = 0
-    var yy = _xl_with_weights(y, sample_weight, n, has_sw, context)
-    var fit_intercept = _truth(py_item(fields, nk[].k_fit_intercept))
-    var r2 = _xl_r2_entry(entries, context)
-    var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
-    var k = len(splits)
-    var table = admitted_vector(max(A * k, 1), "<f8", context)
-    var means = admitted_vector(max(A, 1), "<f8", context)
-    var result = admitted_vector(xl_ridge_out(d, 1), "<f4", context)
-    var fit_words = admitted_vector(xl_ridge_out(d, 1), "<f4", context)
-    var status_word = admitted_vector(1, "<i4", context)
-    var request = XlRidgeCvRequest(entries.entry, x.address, n, d, yy.address, has_sw == 1, fit_intercept, alphas^,
-                                   labels_address(result), 0, labels_address(table), labels_address(means), k, r2,
-                                   helpers)
-    return XlRidgeCv(XL_RIDGE_CV_SPLITS, request^, x.array, yy.array, result, table, means, splits, fit_words,
-                     status_word, False)
-
-
-def xl_ridge_cv_split_words(call: XlRidgeCv) raises -> XlSplitWords:
-    """UNPACK of the split path's splits (GIL held): each side's int64 index
-    address and count, read once for the one RUN. `call.splits` keeps the
-    Arrays alive through it."""
-    return _xl_split_words(call.splits)
+# TOMBSTONE (lane typed-core-L1, wave 4e, 2026-12-04): RidgeCV's split path
+# (`XlRidgeCv`, `XL_RIDGE_CV_SPLITS`, `xl_fit_ridge_cv_splits_unpack`,
+# `xl_ridge_cv_split_words`) is deleted: its UNPACK moved unchanged into
+# providers/python/member_xlinear_boundary_door.mojo
+# `xl_ridge_cv_splits_public_fit` and its RUN into the XLinear member's door
+# split route (core/xlinear_member.mojo `_ridge_cv_given`, MEMBER_SPLITS_GIVEN).
+# Code recoverable at 0ae4b69032.
 
 
 # ------------------------------------------------------ LassoCV / ElasticNetCV

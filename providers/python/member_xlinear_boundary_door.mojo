@@ -47,7 +47,10 @@ from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.x_linear_regressors_unpack import _xl_tweedie_link
 from bindings.x_linear_cv_unpack import (
     _xl_is_int_cv, _is_int_plain, _xl_cs_grid, xl_cv_is_callback, XL_CV_CALLBACK_WORDS, _xl_index_i64,
+    _xl_default_folds, _xl_cv_splits, _xl_r2_entry, _xl_undefined_warning,
 )
+from core.member_abi import MEMBER_SPLITS_GIVEN, MEMBER_I64, MEMBER_BLOCK_NOTICES
+from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_R2_FEW
 from bindings.prep_native_estimator_door import prep_native_context
 from bindings.base_helpers_key_unpack import base_helpers_key
 from bindings.classical_labels_door import labels_address
@@ -1488,6 +1491,118 @@ def xl_ridge_cv_public_fit(model: PythonObject, fields: PythonObject, args: Pyth
     plan.params = words^
     _xl_member_fit(model, fields, plan, x, y, w_addr, entries, context)
     _ = w_keep
+    return model
+
+
+def _xl_split_rows(splits: PythonObject) raises -> List[Int64]:
+    """UNPACK of the door's cv splits (GIL held), once: each split's four
+    int64 words for MEMBER_SPLITS_GIVEN (train address, train count, test
+    address, test count; address 0 when a side is empty), the words the
+    door's `_xl_split_words` read. `splits` keeps the Arrays alive."""
+    var rows = List[Int64](capacity=4 * len(splits))
+    for k in range(len(splits)):  # driver-loop: over the cv splits
+        var tr = splits[k][0]
+        var te = splits[k][1]
+        var tr_size = Int(py=tr.size)
+        var te_size = Int(py=te.size)
+        rows.append(Int64(labels_address(tr) if tr_size > 0 else 0))
+        rows.append(Int64(tr_size))
+        rows.append(Int64(labels_address(te) if te_size > 0 else 0))
+        rows.append(Int64(te_size))
+    return rows^
+
+
+def _xl_split_warnings(plan: MemberPlan, state: Int, context: PythonObject) raises:
+    """PACK of the split route's notices, in split order: scikit-learn's
+    undefined-R^2 warning once per split the member marked (the door's
+    `xl_ridge_cv_splits_finish` -> `_xl_undefined_warning`, same words, same
+    category, same frame). Read from the state's NOTICES block (a view)."""
+    var call = MemberCall(plan.route, state)
+    call.block = MEMBER_BLOCK_NOTICES
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    for i in range(call.dst.rows):  # driver-loop: over the splits whose R^2 was undefined
+        if Int(words[i * MEMBER_NOTICE_WORDS]) == MEMBER_NOTICE_R2_FEW:
+            _xl_undefined_warning("R^2 score is not well-defined with less than two samples.", context)
+
+
+def xl_ridge_cv_splits_public_fit(model: PythonObject, fields: PythonObject, args: PythonObject, x: AdmittedX,
+    y: AdmittedX, var alphas: List[Float64], cv: PythonObject, int_cv: Bool, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """RidgeCV.fit, `_fit_splits` (any cv the k-fold rule does not take), on
+    the XLinear member's DOOR SPLIT ROUTE (MEMBER_SPLITS_GIVEN, lane
+    typed-core-L1 wave 4e): the door's UNPACK unchanged and in its order (the
+    store_cv_results refusal, the cv range, the door's own splits
+    `_xl_default_folds` / `_xl_cv_splits`, the weights, the R^2 entry, the
+    base helper table), then the member runs the door's ONE RUN over exactly
+    those splits (core/xlinear_member.mojo `_ridge_cv_given`), so the values
+    are the door's by construction. PACK: the undefined-R^2 warnings in split
+    order, THEN a stop's refusal (the member wrote the notices before it
+    refused) or the views. Replaces `xl_fit_ridge_cv_splits_unpack`,
+    `xl_ridge_cv_splits_finish` and `xl_fit_ridge_cv_splits_pack` (code
+    recoverable at 0ae4b69032)."""
+    var nk = x_linear_keys()
+    var n = x.rows
+    if _truth(py_item(fields, nk[].k_store_cv_results)):
+        raise Error("cv!=None and store_cv_results=True are incompatible")
+    var splits = PythonObject(None)
+    if int_cv:
+        var folds = _int(cv)
+        if not (2 <= folds and folds <= n):
+            raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
+        splits = _xl_default_folds(n, folds, context)
+    else:
+        splits = _xl_cv_splits(cv, args[0], args[1], context)
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], n, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var r2 = _xl_r2_entry(entries, context)
+    var helpers = base_helpers_key(py_item(context, nk[].k_xl_helpers))
+    var rows = _xl_split_rows(splits)
+    var plan = _xl_public_plan(model, entries, context)
+    var grid = len(alphas)
+    var words: List[Float64] = [Float64(XL_MEMBER_RIDGE_CV), _intercept_word(fields), 0.0, 0.0, Float64(grid)]
+    for i in range(grid):  # driver-loop: over the alpha grid
+        words.append(alphas[i])
+    plan.params = words^
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.address, n, x.cols)
+    call.y = MemberMatrix(y.address, n, 1)
+    if w_addr != 0:
+        call.weights = MemberMatrix(w_addr, n, 1)
+    call.flags = MEMBER_SPLITS_GIVEN
+    call.column_index = MemberMatrix(Int(rows.unsafe_ptr()), len(rows) // 4, 4, MEMBER_I64)
+    call.route.fourth = helpers
+    call.route.has_fourth = True
+    call.route.fifth = EntryRef(r2, 0)  # the request reads the call only (the door's `_xl_r2_entry`)
+    call.route.has_fifth = True
+    var py = Python()
+    var failed = False
+    var failure = Error("")
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        failed = True
+        failure = error^
+    _ = len(rows)  # the RUN read every split's words through the block
+    _ = splits  # and the index Arrays through their addresses
+    _ = w_keep
+    try:
+        _xl_split_warnings(plan, call.state, context)
+    except error:
+        member_free(plan, call)
+        raise error^
+    if failed:
+        member_free(plan, call)
+        _xl_refuse_as_model(failure^, model)
+    _ = _xl_regressor_pack_views(model, fields, context, plan, call.state, entries.owner, True)
+    _ = x
+    _ = y
     return model
 
 
