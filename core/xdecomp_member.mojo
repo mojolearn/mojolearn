@@ -213,8 +213,8 @@ MDS (kind 18, lane mf-member8; fit, export and import: the class has no
 transform) runs the same kit: words [1 .. 3] as above, then
 [4] metric code, [5] Minkowski power, [6] metric_mds (0 / 1), [7] the
 normalized-stress word (the door's `_norm`), [8] n_components, [9] init
-(MDS_INIT_CLASSICAL / MDS_INIT_RANDOM; an array init is a fit argument the
-member does not take), [10] n_init, [11] the Philox seed word, [12] max_iter,
+(MDS_INIT_CLASSICAL / MDS_INIT_RANDOM; an array init is a fit argument lent
+in `call.y` with XDECOMP_MDS_INIT_LENT, wave 4h), [10] n_init, [11] the Philox seed word, [12] max_iter,
 [13] eps (bindings/mani_decomp_native_door.mojo `_mds_fit`'s plan). Its
 matrices: dissimilarity_matrix_, embedding_; scalars [n, n_features_in_,
 n_components, stress_, then (rows, cols) per matrix, then n_iter_].
@@ -282,7 +282,7 @@ from bindings.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from bindings.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
-    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run,
+    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY,
 )
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -337,6 +337,13 @@ comptime XDECOMP_LLE_PARAM_COUNT = 15    # [12 .. 14] the helper image (lane mf-
 comptime XDECOMP_LLE_HELPER_WORD = 12
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
 comptime XDECOMP_MDS_PARAM_COUNT = 14
+#: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
+#: family-local, noted in core/member_abi.mojo): the caller's UNPACK admitted the `init` array of `MDS.fit(X,
+#: init=...)` as the public door does (`admit_family_meta(init, 2, "init")`, float32 C order, its pin held through
+#: the call) and lends it in `call.y` (rows x cols, dense host F32), borrowed for the fit only and read by
+#: mds_fit_run's start snapshot exactly as the door passed it (MDS_INIT_ARRAY, ndim 2): no copy into the words;
+#: NEW word [9] is then not read. 0 (the default): the start is NEW word [9] (classical_mds or random).
+comptime XDECOMP_MDS_INIT_LENT = 8589934592
 
 comptime XDECOMP_BLOCK_COMPONENTS = MEMBER_BLOCK_FAMILY
 comptime XDECOMP_BLOCK_SINGULAR = MEMBER_BLOCK_FAMILY + 1
@@ -2689,6 +2696,13 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
     plan.norm = slot[].words[7] != 0.0
     plan.nc = Int(slot[].words[8])
     plan.init = Int(slot[].words[9])
+    if (call[].flags & XDECOMP_MDS_INIT_LENT) != 0:
+        _dense(call[].y, "the lent init", estimator)
+        plan.init = MDS_INIT_ARRAY
+        plan.init_address = call[].y.data
+        plan.init_rows = call[].y.rows
+        plan.init_cols = call[].y.cols
+        plan.init_ndim = 2
     plan.restarts = Int(slot[].words[10])
     plan.seed = Int(slot[].words[11])
     plan.max_iter = Int(slot[].words[12])

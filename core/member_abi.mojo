@@ -338,7 +338,8 @@ comptime MEMBER_X_CSR = 4194304
 #: existing caller): the state is trusted as fitted or imported.
 comptime MEMBER_STATE_UNTESTED = 8388608
 #: Flag bit 2^32 (4294967296) is taken, family-local: core/xdecomp_member.mojo `XDECOMP_CODER_LENT` (SparseCoder's
-#: lent dictionary, lane typed-core-L5 wave 4h). Do not reuse it.
+#: lent dictionary, lane typed-core-L5 wave 4h). Do not reuse it. Bit 2^33 (8589934592) likewise:
+#: core/xdecomp_member.mojo `XDECOMP_MDS_INIT_LENT` (MDS's lent init array, wave 4h).
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
