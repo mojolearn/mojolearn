@@ -8,10 +8,10 @@ A native driver door (bindings/parallel_plan_door.mojo) calls them around
 the plain owner: the plan lives in the binding's own DSO, where its owner
 loops read it (core/device_plan.mojo), bound to the calling thread."""
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 
 from std.python import Python
 from bindings.py_balanced import py_call
-from bindings.native_loaded_module_door import native_loaded_module
 from core.device_plan import device_plan_enter, device_plan_exit, device_plan_log_take, device_plan_ranks_take
 
 
@@ -50,7 +50,7 @@ def device_plan_log_binding() raises -> PythonObject:
     # Empty logs need no module connection. Retain the constructor across plans.
     var tuple_type = PythonObject(None)
     if len(plans) != 0:
-        tuple_type = native_loaded_module("builtins").tuple
+        tuple_type = builtin_types()[].t_tuple
     for i in range(len(plans)):  # driver-loop: over the logged plans
         var ids = Python.list()
         for r in range(len(plans[i])):  # driver-loop: over a logged plan's ranks

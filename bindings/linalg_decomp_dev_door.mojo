@@ -27,6 +27,7 @@ PACK writes every array result into a new TrainDeviceArray (one training pool ha
 device="cpu" with a device array is refused (it lives on the GPU).
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_item, py_type, py_setattr, py_contains
@@ -278,8 +279,8 @@ def _lu_pair(lu: PythonObject, piv: PythonObject, qfix_a: PythonObject, dev: Pyt
              context: PythonObject) raises -> PythonObject:
     var nk = linalg_keys()
     # `_LUPair((lu, piv), qfix_a, dev=dev)`, assembled from its slots.
-    var bi = native_loaded_module("builtins")
-    var pair = py_call(bi.tuple.__new__, py_item(context, nk[].k_lu_pair_class), Python.tuple(lu, piv))
+    var bi = builtin_types()
+    var pair = py_call(bi[].t_tuple.__new__, py_item(context, nk[].k_lu_pair_class), Python.tuple(lu, piv))
     py_setattr(pair, "_qfix_a", qfix_a)
     py_setattr(pair, "_dev", dev)
     return pair
@@ -309,7 +310,7 @@ def lu_pair_on_device(pair: PythonObject, held: PythonObject, context: PythonObj
     """Whether lu_solve's (lu, piv) holds a device array as lu: read only for an exact tuple or lu_factor's pair class
     of two items (a C-level item read; any other object goes to the host door, which unpacks it)."""
     var kind = py_type(pair)
-    if kind is not native_loaded_module("builtins").tuple and kind is not py_item(context, linalg_keys()[].k_lu_pair_class):
+    if kind is not builtin_types()[].t_tuple and kind is not py_item(context, linalg_keys()[].k_lu_pair_class):
         return False
     if len(pair) != 2:
         return False

@@ -9,9 +9,8 @@
 # Python) are gone. The public attributes are read-only reads of the state.
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_balanced import py_call, py_type
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_INDEX, ERR_ATTRIBUTE
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.arena_array_metadata_pack import arena_array_metadata
 from bindings.arena_resident_rows_door import arena_materialize
@@ -213,10 +212,6 @@ def arena_rows_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
     except error:
         if String(error) == PYTHON_ERROR_PENDING or String(error).startswith("OverflowError:") or String(error).startswith("RuntimeError:"):
             return optimizer_python_error(error)
-        if String(error).startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error,"TypeError"),ExceptionType.TypeError)
-        if String(error).startswith("IndexError:"):
-            return raise_python_exception(error_without_class(error,"IndexError"),ExceptionType("PyExc_IndexError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error,"AttributeError"),ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error,"ValueError"),ExceptionType.ValueError)
+        # The rung above stays: optimizer_python_error strips only "<Class>: " (with the space), which B3 does not
+        # reproduce for a bare "OverflowError:"/"RuntimeError:" prefix.
+        return native_error_raise(error, ERR_TYPE | ERR_INDEX | ERR_ATTRIBUTE)

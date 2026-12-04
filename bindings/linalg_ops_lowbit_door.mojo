@@ -157,9 +157,9 @@ def lin_device_context(device: FunctionDevice, context: PythonObject) raises -> 
     if held is not None:
         return held
     var nk = linalg_keys()
-    var b = native_loaded_module("builtins")
-    var scope = py_call(b.dict, context)
-    var state = py_call(b.dict, py_item(context, nk[].k_family_lin_state))
+    var b = builtin_types()
+    var scope = py_call(b[].t_dict, context)
+    var state = py_call(b[].t_dict, py_item(context, nk[].k_family_lin_state))
     py_setitem(state, nk[].k__binding_cache, PythonObject(None))
     py_setitem(state, nk[].k__mode_binding, PythonObject(None))
     py_setitem(state, nk[].k__mode_cache, PythonObject(None))
@@ -659,8 +659,8 @@ def _lin_int8_operand(binding: PythonObject, x: PythonObject, name: String, cont
                       mut q: AdmittedBuf, mut e: AdmittedBuf) raises:
     """`_int8_operand(x, name)`: a (codes, exponents) pair, or a float32
     matrix quantized by `quantize_int8`."""
-    var b = native_loaded_module("builtins")
-    if py_type(x) is b.tuple and len(x) == 2:
+    var b = builtin_types()
+    if py_type(x) is b[].t_tuple and len(x) == 2:
         q = admit_typed(x[0], "<i1", 2, name + " codes", context)
         e = admit_typed(x[1], "<i4", 1, name + " exponents", context)
         if e.rank() != 1 or e.dim(0) != q.dim(0):
@@ -824,11 +824,11 @@ def _lin_dequantize_int15(args: PythonObject, context: PythonObject) raises -> P
 def _lin_int15_operand(binding: PythonObject, x: PythonObject, name: String, context: PythonObject,
                        mut hi: AdmittedBuf, mut lo: AdmittedBuf, mut e: AdmittedBuf) raises:
     """`_int15_operand(x, name)`."""
-    var b = native_loaded_module("builtins")
-    if py_type(x) is b.tuple and len(x) == 3:
+    var b = builtin_types()
+    if py_type(x) is b[].t_tuple and len(x) == 3:
         _lin_int15_planes(x, name, "matmul_int15", context, hi, lo, e)
         return
-    if py_type(x) is b.tuple:
+    if py_type(x) is b[].t_tuple:
         raise Error("TypeError: mojolearn.linalg.matmul_int15: " + name + " is a tuple of " + String(len(x))
                     + "; a fifteen-bit operand is (hi, lo, exponents) from quantize_int15, or a float32 matrix")
     var a = lin_operand(x, name, context)
@@ -1042,9 +1042,9 @@ def _lin_matmul_dev(args: PythonObject, controls: PythonObject, binding: PythonO
 def _lin_dev_first(args: PythonObject, held: PythonObject, who: String) raises -> PythonObject:
     """The first operand of a device-array call (a device array itself, or the first item of a (codes, exponents)
     pair): the binding the call's results belong to."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var x = args[1]
-    if py_type(x) is b.tuple and len(x) == 2:
+    if py_type(x) is b[].t_tuple and len(x) == 2:
         x = x[0]
     if not lin_is_device_array(x, held):
         raise Error("TypeError: mojolearn.linalg." + who + ": device and host arrays are mixed; pass every operand "
@@ -1103,9 +1103,9 @@ def _lin_int8_dev_operand(binding: PythonObject, x: PythonObject, name: String, 
                           held: PythonObject, context: PythonObject, mut keep: List[PythonObject]) raises -> List[LinDevOperand]:
     """matmul_int8's operand on the device: a (codes, exponents) pair of device arrays, or a float32 device matrix
     quantized on the device first (its codes and exponents held in `keep` through the product)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var parts = List[LinDevOperand]()
-    if py_type(x) is b.tuple and len(x) == 2:
+    if py_type(x) is b[].t_tuple and len(x) == 2:
         parts.append(lin_dev_operand(x[0], name + " codes", "matmul_int8", entries, held, TRAIN_DEV_I8, 2))
         parts.append(lin_dev_operand(x[1], name + " exponents", "matmul_int8", entries, held, TRAIN_DEV_I32, 1))
         if parts[1].dim(0) != parts[0].dim(0):
@@ -1243,10 +1243,10 @@ def _lin_int15_dev_operand(binding: PythonObject, x: PythonObject, name: String,
                            held: PythonObject, context: PythonObject, mut keep: List[PythonObject]) raises -> List[LinDevOperand]:
     """matmul_int15's operand on the device: a (hi, lo, exponents) triple of device arrays, or a float32 device
     matrix quantized on the device first (its planes held in `keep` through the product)."""
-    var b = native_loaded_module("builtins")
-    if py_type(x) is b.tuple and len(x) == 3:
+    var b = builtin_types()
+    if py_type(x) is b[].t_tuple and len(x) == 3:
         return _lin_int15_dev_planes(x, name, "matmul_int15", entries, held)
-    if py_type(x) is b.tuple:
+    if py_type(x) is b[].t_tuple:
         raise Error("TypeError: mojolearn.linalg.matmul_int15: " + name + " is a tuple of " + String(len(x))
                     + "; a fifteen-bit operand is (hi, lo, exponents) from quantize_int15, or a float32 matrix")
     var a = lin_dev_operand(x, name, "matmul_int15", entries, held, TRAIN_DEV_F32, 2)

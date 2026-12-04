@@ -6,12 +6,12 @@ from core.mode_answer import MODE_FAMILY_METADATA, answer_mode_word
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules, native_namespace_string_keys, native_mapping_string_keys
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import (native_error_raise, ERR_PENDING, ERR_VALUE, ERR_IMPORT, ERR_MODULE_NOT_FOUND,
+                                     ERR_ATTRIBUTE, ERR_INDEX, ERR_RUNTIME, ERR_DEFAULT_TYPE)
 from bindings.native_class_admission_door import class_record, class_admit, class_watch_ready
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, _is_exact_dict
-from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
+from bindings.optimizer_public_words_unpack import stash_python_error
 from core.shared_slot import SharedSlot
 from bindings.py_keys import py_key, py_op_add
 from core.device_route import DEVICE_CPU
@@ -588,18 +588,5 @@ def mode_metadata_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyO
             raise Error("ValueError: unknown native mode metadata operation")
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("ImportError:"):
-            return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-        if String(error).startswith("ModuleNotFoundError:"):
-            return raise_python_exception(error_without_class(error, "ModuleNotFoundError"), ExceptionType("PyExc_ModuleNotFoundError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("IndexError:"):
-            return raise_python_exception(error_without_class(error, "IndexError"), ExceptionType("PyExc_IndexError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        return native_error_raise(error, ERR_PENDING | ERR_VALUE | ERR_IMPORT | ERR_MODULE_NOT_FOUND | ERR_ATTRIBUTE
+                                  | ERR_INDEX | ERR_RUNTIME | ERR_DEFAULT_TYPE)

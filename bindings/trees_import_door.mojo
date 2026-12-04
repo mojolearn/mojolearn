@@ -163,7 +163,7 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
 def _tree_range(state: PythonObject, args: PythonObject) raises -> Tuple[Int, Int]:
     """[t0, t1) from iteration_range (args[3]) or start_iteration and
     num_iteration (args[5], args[6]), whole iterations."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nt = Int(py=state[3])
     var per_iter = Int(py=state[4])
     var n_iter = nt // per_iter
@@ -173,9 +173,9 @@ def _tree_range(state: PythonObject, args: PythonObject) raises -> Tuple[Int, In
     var begin = 0
     var end = n_iter
     if ir is not None:
-        if not (start is None or (py_type(start) is b.int and Int(py=start) == 0)) or num is not None:
+        if not (start is None or (py_type(start) is b[].t_int and Int(py=start) == 0)) or num is not None:
             raise Error("ValueError: " + _NAME + ".predict takes iteration_range or start_iteration/num_iteration, not both")
-        if (py_type(ir) is not b.tuple and py_type(ir) is not b.list) or len(ir) != 2:
+        if (py_type(ir) is not b[].t_tuple and py_type(ir) is not b[].t_list) or len(ir) != 2:
             raise Error("TypeError: " + _NAME + ".predict iteration_range must be a pair (begin, end)")
         begin = _exact_int(ir[0], "iteration_range")
         end = _exact_int(ir[1], "iteration_range")

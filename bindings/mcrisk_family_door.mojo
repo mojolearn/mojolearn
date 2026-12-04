@@ -10,7 +10,8 @@ from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.py_balanced import py_type
-from bindings.admitted_call_door import AdmittedCall
+from bindings.py_c_entry import c_entry_args
+from bindings.py_scalars import builtin_types
 from bindings.mcrisk_native_door import mcrisk_operation
 from bindings.mcrisk_opnames import MCRISK_OPN_BS, MCRISK_OPN_LAST
 
@@ -19,12 +20,9 @@ def x_mcrisk_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
     """`x_mcrisk_call(model, op, args, context)`: one public Monte Carlo pricing or risk call (UNPACK, RUN, PACK in
     the door)."""
     try:
-        var request = PythonObject(from_borrowed=args_ptr)
-        if len(request) != 4:
-            raise Error("TypeError: x_mcrisk_call requires model, operation, arguments and context")
-        var call = AdmittedCall()
-        var b = call.builtins()
-        if py_type(request[1]) is not b.int or py_type(request[3]) is not b.dict:
+        var request = c_entry_args(args_ptr, 4, "TypeError: x_mcrisk_call requires model, operation, arguments and context")
+        var bt = builtin_types()
+        if py_type(request[1]) is not bt[].t_int or py_type(request[3]) is not bt[].t_dict:
             raise Error("TypeError: x_mcrisk_call requires an exact operation word and context dictionary")
         var op = Int(py=request[1])
         if op < MCRISK_OPN_BS or op > MCRISK_OPN_LAST:

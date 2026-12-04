@@ -202,13 +202,13 @@ def _rs_object(cls: PythonObject) raises -> PythonObject:
 
 def _rs_bootstrap_result(dist: AdmittedBuf, sdist: AdmittedBuf, scalars: AdmittedBuf, context: PythonObject) raises -> PythonObject:
     var nk = linalg_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var result = _rs_object(resample_result_layout(0, context))
     py_setitem(_fields(result), nk[].k_point_estimate, PythonObject(_rs_word(scalars, 0)))
     py_setitem(_fields(result), nk[].k_distribution, dist.keep)
     py_setitem(_fields(result), nk[].k_sorted_distribution, sdist.keep)
     py_setitem(_fields(result), nk[].k_standard_error, PythonObject(_rs_word(scalars, 1)))
-    var interval = py_call(b.tuple.__new__, resample_result_layout(3, context),
+    var interval = py_call(b[].t_tuple.__new__, resample_result_layout(3, context),
                            Python.tuple(PythonObject(_rs_word(scalars, 2)), PythonObject(_rs_word(scalars, 3))))
     py_setitem(_fields(result), nk[].k_confidence_interval, interval)
     py_setitem(_fields(result), nk[].k_order_low, PythonObject(Int(_rs_word(scalars, 4))))
@@ -284,9 +284,9 @@ def _rs_bootstrap(args: PythonObject, context: PythonObject) raises -> PythonObj
     """args: binding, data, statistic, n_resamples, confidence_level, method,
     alternative, random_state, q_or_prop, r_first, numeric_mode, paired."""
     var where = String("bootstrap")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var data = args[1]
-    if not lin_truth(args[11]) and family_isinstance(data, Python.tuple(b.tuple, b.list)):
+    if not lin_truth(args[11]) and family_isinstance(data, Python.tuple(b[].t_tuple, b[].t_list)):
         return _rs_bootstrap_unpaired(args, context)
     var x = _rs_typed(data, "<f4", -1, "data", context)
     var n: Int
@@ -438,7 +438,7 @@ def _rs_permutation_test(args: PythonObject, context: PythonObject) raises -> Py
 def _rs_corner(values: PythonObject, name: String, where: String, context: PythonObject) raises -> AdmittedBuf:
     """`Array.from_list([_real(v, name, where) for v in values], "<f4")`."""
     var nk = linalg_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var items = Python.list()
     if classical_is_array(values, context):
         var admitted = AdmittedTypedPin()
@@ -463,8 +463,8 @@ def _rs_corner(values: PythonObject, name: String, where: String, context: Pytho
             # The exact native view snapshots ndarray metadata before the
             # shape check and native storage boxing consume that snapshot.
             source = py_call(py_attr(py_item(context, nk[].k_ndarray), "view"), values)
-        elif py_type(values) is b.list:
-            source = py_call(b.tuple, values)
+        elif py_type(values) is b[].t_list:
+            source = py_call(b[].t_tuple, values)
         var shape = metric_shape(source, context)  # admits `source` once
         if len(shape) != 1:
             raise Error("TypeError: mojolearn " + where + ": " + name + " must be a one-dimensional native sequence")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Passive storage admission for the boost owner and its fixed tree members.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_get, py_contains, py_call, py_fields
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classifier_public_lifecycle_door import classifier_label_list
@@ -92,14 +92,14 @@ def _fitted_key(mut mods: NativeModules, fields: PythonObject, key: PythonObject
 def _scalar_storage(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
     if depth > 16:
         raise Error("TypeError: native boosting scalar state exceeds its supported nesting")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(value)
-    if kind is b.dict:
-        var names = py_call(b.list, value)
+    if kind is b[].t_dict:
+        var names = py_call(b[].t_list, value)
         for i in range(len(names)):  # driver-loop: native configuration key/value storage
             host_inference_scalar(names[i], context)
             _scalar_storage(value[names[i]], context, depth + 1)
-    elif kind is b.list or kind is b.tuple:
+    elif kind is b[].t_list or kind is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: stored scalar coefficients and bias words
             _scalar_storage(value[i], context, depth + 1)
     else:
@@ -108,11 +108,11 @@ def _scalar_storage(value: PythonObject, context: PythonObject, depth: Int = 0) 
 
 def boost_tree_admit(model: PythonObject, context: PythonObject, cloning: Bool = False) raises:
     var fields = classical_family_admit(model)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = trees_keys()
     var defaults = py_item(context, nk[].k_trees_defaults)
     var cls = py_type(model)
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     # Optional, not a PythonObject(None) sentinel read and reassigned in the
     # loop (modular/modular#7546 pattern; runtime-fix-save-forest).
     var found = Optional[PythonObject]()
@@ -125,7 +125,7 @@ def boost_tree_admit(model: PythonObject, context: PythonObject, cloning: Bool =
         raise Error("TypeError: native boosting requires a connected tree member")
     var parameters = found.value()
     if cloning:
-        var names = py_call(b.list, parameters)
+        var names = py_call(b[].t_list, parameters)
         for i in range(len(names)):  # driver-loop: parameters consumed by native member clone/fit
             var value = py_get(fields, names[i])
             classical_admit_value(value, context)
@@ -161,8 +161,8 @@ def _require_connected_member(model: PythonObject, estimator: PythonObject, cont
     var classes = py_get(context, nk[].k_trees_classes)
     if classes is None:
         return
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(estimator))
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(estimator))
     for i in range(len(mro)):  # driver-loop: over the member class ancestry metadata
         var kind = py_get(classes, mro[i])
         if kind is not None and trees_member_kind(kind):

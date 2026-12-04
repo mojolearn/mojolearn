@@ -53,10 +53,10 @@ def corpus_gpu_connect(backend_fields: PythonObject, gpu: PythonObject) raises:
     """UNPACK at import: the backend's `_CPU_ONLY` record and the GPU tokenizer binding's connection
     tuple (`mojolearn.tokenizer._gpu_binding`: the module first, or one refusal string). The entry
     is resolved here once; a call never looks it up."""
-    var bi = native_loaded_module("builtins")
-    if py_type(backend_fields) is not bi.dict:
+    var bi = builtin_types()
+    if py_type(backend_fields) is not bi[].t_dict:
         raise Error("TypeError: corpus connection requires the backend's fields")
-    if (py_type(gpu) is not bi.tuple and py_type(gpu) is not bi.list) or len(gpu) < 1:
+    if (py_type(gpu) is not bi[].t_tuple and py_type(gpu) is not bi[].t_list) or len(gpu) < 1:
         raise Error("TypeError: corpus connection requires the GPU tokenizer connection")
     ref slot = CORPUS_GPU_CONNECTION.get_or_create_ptr()[]
     slot.cpu_only = py_get(backend_fields, PythonObject("_CPU_ONLY")) is not None
@@ -122,14 +122,14 @@ def corpus_connect(args: PythonObject) raises -> PythonObject:
 
 
 def corpus_int(value: PythonObject, name: String, strict: Bool = False) raises -> Int:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var cls = py_type(value)
-    if cls is bi.int:
+    if cls is bi[].t_int:
         # An exact int converts natively; int() would only return it.
         return Int(py=value)
-    if strict or (cls is not bi.str and cls is not bi.bytes and not neural_native_scalar(value, corpus_context())):
+    if strict or (cls is not bi[].t_str and cls is not bi[].t_bytes and not neural_native_scalar(value, corpus_context())):
         raise Error("TypeError: corpus " + name + " requires a native integer; Python conversion hooks are unsupported")
-    return Int(py=py_call(bi.int, value))
+    return Int(py=py_call(bi[].t_int, value))
 
 
 def corpus_batch_base(step: PythonObject, batch: Int, length: Int) raises -> Int:
@@ -137,31 +137,31 @@ def corpus_batch_base(step: PythonObject, batch: Int, length: Int) raises -> Int
 
 
 def corpus_dict(value: PythonObject) raises:
-    var bi = native_loaded_module("builtins")
-    if py_type(value) is not bi.dict:
+    var bi = builtin_types()
+    if py_type(value) is not bi[].t_dict:
         raise Error("TypeError: corpus metadata requires an ordinary dictionary")
-    var keys = py_call(bi.list, value.keys())
+    var keys = py_call(bi[].t_list, value.keys())
     for i in range(len(keys)):  # driver-loop: admit all names before keyed metadata access
-        if py_type(keys[i]) is not bi.str:
+        if py_type(keys[i]) is not bi[].t_str:
             raise Error("TypeError: corpus metadata requires exact string keys")
 
 
 def corpus_plain(value: PythonObject, depth: Int = 0) raises -> PythonObject:
     if depth > 1000:
         raise Error("ValueError: corpus metadata nesting limit exceeded")
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var cls = py_type(value)
-    if value is None or cls is bi.str or cls is bi.bytes or cls is bi.int or cls is bi.float or cls is bi.bool:
+    if value is None or cls is bi[].t_str or cls is bi[].t_bytes or cls is bi[].t_int or cls is bi[].t_float or cls is bi[].t_bool:
         return value
-    if cls is bi.list or cls is bi.tuple:
+    if cls is bi[].t_list or cls is bi[].t_tuple:
         var result = Python.list()
         for i in range(len(value)):  # driver-loop: capture passive range/configuration elements once
             py_call(result.append, corpus_plain(value[i], depth + 1))
-        return py_call(bi.tuple, result) if cls is bi.tuple else result
-    if cls is bi.dict:
+        return py_call(bi[].t_tuple, result) if cls is bi[].t_tuple else result
+    if cls is bi[].t_dict:
         corpus_dict(value)
         var result = Python.dict()
-        var keys = py_call(bi.list, value.keys())
+        var keys = py_call(bi[].t_list, value.keys())
         for i in range(len(keys)):  # driver-loop: capture passive manifest/checkpoint metadata once
             py_setitem(result, keys[i], corpus_plain(value[keys[i]], depth + 1))
         return result
@@ -175,34 +175,34 @@ def corpus_json_node(mut doc: JsonDoc, value: PythonObject, depth: Int = 0) rais
     called."""
     if depth > 128:
         raise Error("ValueError: corpus metadata exceeds supported JSON nesting")
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var cls = py_type(value)
     if value is None:
         return json_add_null(doc)
-    if cls is bi.str:
+    if cls is bi[].t_str:
         return json_add_string(doc, String(py=value))
-    if cls is bi.bool:
+    if cls is bi[].t_bool:
         return json_add_bool(doc, Bool(py=value))
-    if cls is bi.int:
+    if cls is bi[].t_int:
         return json_add_number(doc, String(value))
-    if cls is bi.float:
+    if cls is bi[].t_float:
         var number = Float64(py=value)
         if number != number:
             return json_add_number(doc, String("NaN"))
         if number - number != 0.0:
             return json_add_number(doc, String("Infinity") if number > 0.0 else String("-Infinity"))
         return json_add_number(doc, String(value))
-    if cls is bi.list or cls is bi.tuple:
+    if cls is bi[].t_list or cls is bi[].t_tuple:
         var node = json_add_array(doc)
         for i in range(len(value)):  # driver-loop: capture passive range/configuration elements once
             var element = corpus_json_node(doc, value[i], depth + 1)
             json_push(doc, node, element)
         return node
-    if cls is not bi.dict:
+    if cls is not bi[].t_dict:
         raise Error("TypeError: corpus metadata requires native JSON containers and scalar values")
-    var keys = py_call(bi.list, value.keys())
+    var keys = py_call(bi[].t_list, value.keys())
     for i in range(len(keys)):  # driver-loop: admit all dictionary keys before native JSON item lookup
-        if py_type(keys[i]) is not bi.str:
+        if py_type(keys[i]) is not bi[].t_str:
             raise Error("TypeError: corpus JSON object keys must be exact strings")
     var node = json_add_object(doc)
     for i in range(len(keys)):  # driver-loop: capture passive manifest/checkpoint metadata once
@@ -245,10 +245,10 @@ def corpus_new(cls: PythonObject) raises -> PythonObject:
 def corpus_array(store: PythonObject, shape: PythonObject, context: PythonObject,
                  readonly: Bool = False) raises -> PythonObject:
     var nk = lm_keys()
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var slots = neural_array_slots(context)
     admit_native_buffer_exporter(store)
-    var view = py_call(bi.memoryview, store)
+    var view = py_call(bi[].t_memoryview, store)
     var count = 1
     var strides = Python.list()
     var stride = 4
@@ -264,10 +264,10 @@ def corpus_array(store: PythonObject, shape: PythonObject, context: PythonObject
     var result = corpus_new(py_item(context, nk[].k_array_class))
     var values = Python.dict(_store=store, _base=PythonObject(None), _pin=PythonObject(None),
         _mv=py_call(py_call(view.cast, "B").cast, "i"), _addr=PythonObject(native_buffer_address(store)),
-        _readonly=PythonObject(readonly), shape=py_call(bi.tuple, shape), dtype=PythonObject("<i4"),
+        _readonly=PythonObject(readonly), shape=py_call(bi[].t_tuple, shape), dtype=PythonObject("<i4"),
         ndim=PythonObject(len(shape)), size=PythonObject(count), nbytes=PythonObject(count * 4),
-        itemsize=PythonObject(4), order=PythonObject("C"), strides=py_call(bi.tuple, strides))
-    var names = py_call(bi.list, values.keys())
+        itemsize=PythonObject(4), order=PythonObject("C"), strides=py_call(bi[].t_tuple, strides))
+    var names = py_call(bi[].t_list, values.keys())
     for i in range(len(names)):  # small-loop(native Array slots; no Python constructor or setter)
         py_call(slots[names[i]].__set__, result, values[names[i]])
     return result

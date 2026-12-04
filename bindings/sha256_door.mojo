@@ -41,5 +41,5 @@ def sha256_hexdigest(value: PythonObject) raises -> PythonObject:
 
 def sha256_digest(hasher: Sha256) raises -> PythonObject:
     """hasher.digest(): the 32 raw digest bytes as Python bytes."""
-    return py_call(native_loaded_module("builtins").bytes.fromhex, PythonObject(hasher.hexdigest()))
+    return py_call(builtin_types()[].t_bytes.fromhex, PythonObject(hasher.hexdigest()))
 

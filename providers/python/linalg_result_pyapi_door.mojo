@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Native QRResult/SVDResult tuple construction and named field access.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_attributes_door import _type_mro
 from bindings.mode_metadata_native_door import _class_fields
@@ -22,8 +22,8 @@ comptime _RESULT_SLOT = "linalg_result_owner_v1"
 
 def _result_owner(cls: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = linalg_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: linalg results require native class metadata")
     var schemas = py_item(context, nk[].k_family_lin_result_schemas)
     var mods = NativeModules()
@@ -39,7 +39,7 @@ def _result_owner(cls: PythonObject, context: PythonObject) raises -> PythonObje
     var found = Optional[PythonObject]()
     var start = -1
     for i in range(len(ancestry)):  # driver-loop: over result class ancestry to find the connected tuple owner
-        if py_type(ancestry[i]) is not b.type:
+        if py_type(ancestry[i]) is not b[].t_type:
             raise Error("TypeError: linalg result ancestry cannot invoke metaclass hooks")
         if not found:
             var candidate = py_get(schemas, ancestry[i])
@@ -55,7 +55,7 @@ def _result_owner(cls: PythonObject, context: PythonObject) raises -> PythonObje
         if ancestry[start + i] is not schema[0][i]:
             raise Error("TypeError: linalg result ancestry changed after connection")
     var fields = _class_fields(ancestry[start])
-    var names = py_call(b.list, fields)
+    var names = py_call(b[].t_list, fields)
     var expected = schema[1]
     if len(names) != len(expected):
         raise Error("TypeError: linalg result class metadata changed after connection")
@@ -72,19 +72,19 @@ def _result_owner(cls: PythonObject, context: PythonObject) raises -> PythonObje
 
 
 def linalg_result_new(cls: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var schema = _result_owner(cls, context)
-    if py_type(values) is not b.tuple or len(values) != Int(py=schema[2]):
+    if py_type(values) is not b[].t_tuple or len(values) != Int(py=schema[2]):
         raise Error("TypeError: linalg result constructor has an invalid item count")
     # Invoke the native tuple allocator directly. It does not invoke the
     # subclass's Python __new__, __init__ or iterable protocol.
-    return py_call(b.tuple.__new__, cls, values)
+    return py_call(b[].t_tuple.__new__, cls, values)
 
 
 def linalg_result_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
     # bw2-linalg: `operation` is a leaf code of bindings/operation_names_linops.mojo.
-    var b = native_loaded_module("builtins")
-    if py_type(args) is not b.tuple or len(args) != 2:
+    var b = builtin_types()
+    if py_type(args) is not b[].t_tuple or len(args) != 2:
         raise Error("TypeError: linalg result metadata requires its native argument tuple")
     if operation == LINOPS_OPN_FAMILY_LIN_RESULT_NEW:
         return linalg_result_new(args[0], args[1], context)
@@ -92,7 +92,7 @@ def linalg_result_operation(operation: Int, args: PythonObject, context: PythonO
         raise Error("RuntimeError: unknown linalg result operation")
     var value = args[0]
     _ = _result_owner(py_type(value), context)
-    if py_type(args[1]) is not b.int:
+    if py_type(args[1]) is not b[].t_int:
         raise Error("TypeError: linalg result field index must be a native integer")
     var index = Int(py=args[1])
     ref cpy = Python().cpython()

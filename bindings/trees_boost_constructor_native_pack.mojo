@@ -6,7 +6,7 @@
 # The PACK half of the former `bindings/trees_boost_constructor_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/trees_boost_constructor_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_fields, py_setitem
 
 
@@ -33,7 +33,7 @@ def dart_construct(model: PythonObject, args: PythonObject, context: PythonObjec
         "max_bin", "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed",
         "random_state", "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq",
         "feature_fraction_seed", "bagging_seed", "numeric_mode", "device")
-    if py_type(args) is not native_loaded_module("builtins").tuple or len(args) != len(names):
+    if py_type(args) is not builtin_types()[].t_tuple or len(args) != len(names):
         raise Error("TypeError: the DART constructor takes its 23 parameters")
     if _int_below(args[0], 1):
         raise Error("n_estimators must be >= 1")

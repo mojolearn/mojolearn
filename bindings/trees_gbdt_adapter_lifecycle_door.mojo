@@ -5,7 +5,6 @@
 from bindings.native_typed_context_pack import native_typed_context
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.mode_metadata_native_door import _fields
 from bindings.params_metadata_native_door import _read, _resolved
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
@@ -51,14 +50,14 @@ def _context(context: PythonObject) raises -> PythonObject:
 
 
 def _learner_state(learner: PythonObject, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = trees_keys()
     var cls = py_item(py_item(context, nk[].k_trees_gbdt_adapter_tables), nk[].k_learner)
     if py_type(learner) is not cls:
         raise Error("TypeError: GBDT adapters require their connected native learner")
     classical_check_layout(learner, py_item(context, nk[].k_trees_state_layouts)[cls])
     var fields = _fields(learner)
-    var keys = py_call(b.list, fields)
+    var keys = py_call(b[].t_list, fields)
     tree_parameter_storage(learner, keys)
     for i in range(len(keys)):  # driver-loop: fitted learner metadata before scalar protocols or native calls
         var name = String(keys[i])
@@ -66,14 +65,14 @@ def _learner_state(learner: PythonObject, context: PythonObject) raises:
         if name == "_resident":
             _release_tree_values(Python.list(value), Python.list(), context)
             if value is not None:
-                if py_type(value) is not b.tuple or len(value) != 4:
+                if py_type(value) is not b[].t_tuple or len(value) != 4:
                     raise Error("TypeError: GBDT resident cache must be a native four-item tuple")
-                if py_type(value[2]) is not b.str or py_type(value[3]) is not b.int:
+                if py_type(value[2]) is not b[].t_str or py_type(value[3]) is not b[].t_int:
                     raise Error("TypeError: GBDT resident cache requires native text and handle metadata")
         else:
             classical_admit_value(value, context)
     var text = py_get(fields, nk[].k_model_)
-    if text is not None and py_type(text) is not b.str:
+    if text is not None and py_type(text) is not b[].t_str:
         raise Error("TypeError: GBDT fitted model text must be an exact string")
 
 
@@ -183,9 +182,9 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
         raise Error("NotImplementedError: GBDT adapter archives are not implemented; pickle retains adapter state")
     if operation == "trees_public_gbdt_adapter_load":
         raise Error("NotImplementedError: Legacy raw GBDT archives have no adapter vocabulary/parameters")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native GBDT adapters require ordinary class metadata")
     var nk = trees_keys()
     var kind = py_get(py_item(context, nk[].k_trees_gbdt_adapter_public_classes), cls)
@@ -225,7 +224,7 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
         classical_admit_value(params, native)
         var loss = _resolved(cls, "_loss", PythonObject(None))
         classical_admit_value(loss, native)
-        if py_type(loss) is not b.str:
+        if py_type(loss) is not b[].t_str:
             raise Error("TypeError: native GBDT adapter loss must be an exact string")
         var y = args[1]
         if classifier:
@@ -235,7 +234,7 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
                 raise Error("Found input variables with inconsistent numbers of samples")
             # Preserve the outer validator's column-target flattening (lists
             # stay two-dimensional and retain the adapter's single-label refusal).
-            if len(shape) == 2 and shape[1] == 1 and py_type(y) is not b.list and py_type(y) is not b.tuple and py_type(y) is not b.memoryview:
+            if len(shape) == 2 and shape[1] == 1 and py_type(y) is not b[].t_list and py_type(y) is not b[].t_tuple and py_type(y) is not b[].t_memoryview:
                 y = _flatten_labels(y, native)
             if args[3] is not None:
                 var pair = _adapter_eval(args[3])
@@ -244,7 +243,7 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
             # `args` (y among them) was admitted above: no second admission walk.
             y = classical_check_y(y, x.rows, name, native, True)
         var saved = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
-        if py_type(saved) is not b.int:
+        if py_type(saved) is not b[].t_int:
             raise Error("TypeError: native GBDT fit depth must be an exact integer")
         var depth = Int(py=saved)
         py_setitem(fields, nk[].k__mojolearn_fitting, PythonObject(depth + 1))
@@ -313,10 +312,10 @@ def gbdt_adapter_public_operation(model: PythonObject, operation: String, args: 
 
 
 def _gbdt_model_class(cls: PythonObject, context: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = trees_keys()
     var classes = py_item(context, nk[].k_trees_classes)
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     for i in range(len(ancestry)):  # driver-loop: over the model's class ancestry, to its connected GBDT base
         var kind = py_get(classes, ancestry[i])
         if kind is not None and String(kind) == "gbdt":
@@ -330,8 +329,8 @@ def _gbdt_model_y(y: PythonObject, rows: Int, model: PythonObject, fields: Pytho
     non-list column-vector y is raveled with scikit-learn's conversion
     warning unless the loss is multi-target. The inner fit owns every other
     target refusal."""
-    var b = native_loaded_module("builtins")
-    if y is None or py_type(y) is b.list or py_type(y) is b.tuple or py_type(y) is b.memoryview:
+    var b = builtin_types()
+    if y is None or py_type(y) is b[].t_list or py_type(y) is b[].t_tuple or py_type(y) is b[].t_memoryview:
         return y
     var nk = trees_keys()
     var loss = py_get(fields, nk[].k_loss)
@@ -357,13 +356,13 @@ def _gbdt_model_y(y: PythonObject, rows: Int, model: PythonObject, fields: Pytho
 
 def gbdt_model_public_operation(model: PythonObject, operation: String, args: PythonObject,
                                 context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native GradientBoosting requires ordinary class metadata")
     if not _gbdt_model_class(cls, context):
         raise Error("TypeError: native GradientBoosting lifecycle requires the connected GradientBoosting base")
-    if py_type(args) is not b.tuple or len(args) < 1:
+    if py_type(args) is not b[].t_tuple or len(args) < 1:
         raise Error("TypeError: native GradientBoosting operations take their argument tuple")
     var native = _context(context)
     var fields = _fields(model)
@@ -393,7 +392,7 @@ def gbdt_model_public_operation(model: PythonObject, operation: String, args: Py
     if fitting:
         if operation == "trees_public_gbdt_model_fit":
             var cat = py_get(fields, nk[].k_cat_features)
-            categorical = cat is not None and Bool(py=py_call(b.bool, cat))
+            categorical = cat is not None and Bool(py=py_call(b[].t_bool, cat))
     else:
         categorical = py_get(fields, nk[].k_category_map_) is not None
     var rows = -1
@@ -410,11 +409,11 @@ def gbdt_model_public_operation(model: PythonObject, operation: String, args: Py
         if len(args) >= 2:
             var y = _gbdt_model_y(args[1], rows, model, fields, name, native)
             if y is not args[1]:
-                var items = py_call(b.list, args)
+                var items = py_call(b[].t_list, args)
                 py_setitem(items, PythonObject(1), y)
-                inputs = py_call(b.tuple, items)
+                inputs = py_call(b[].t_tuple, items)
         var saved = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
-        if py_type(saved) is not b.int:
+        if py_type(saved) is not b[].t_int:
             raise Error("TypeError: native GradientBoosting fit depth must be an exact integer")
         var depth = Int(py=saved)
         py_setitem(fields, nk[].k__mojolearn_fitting, PythonObject(depth + 1))
@@ -451,7 +450,7 @@ def gbdt_model_public_operation(model: PythonObject, operation: String, args: Py
             py_setitem(state, nk[].k_feature_names_in_, names)
         return result
     var fitted = py_get(fields, nk[].k_n_features_in_)
-    if not categorical and fitted is not None and py_type(fitted) is b.int:
+    if not categorical and fitted is not None and py_type(fitted) is b[].t_int:
         classical_check_width(cols, Int(py=fitted), name)
     estimator_feature_check(model, fields, args[0], native)
     var result = PythonObject(None)
