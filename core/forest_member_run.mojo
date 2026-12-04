@@ -21,7 +21,10 @@ MEMBER_OP_NEW parameters (Float64 words):
       arrays (the blocks below) and predicted by the same predict route as an
       imported RandomForest / ExtraTrees state on the host image (word [9]
       names its saved engine); the fit settings are unread (the admission
-      writes three empty slots)
+      writes three empty slots). Imported with `route.has_fourth` (HostForest's own
+      public plan, wave 4h) they vote instead on the forest host entry
+      `route.fourth` with the host tree door's kernels (THE SAVED-MODEL
+      HOST ROUTE: fh_vote, or the grove snapshot the slot owns)
   [1] layout: 0 the RF slots (RandomForest, DecisionTree splitter='best'),
       1 the ET slots (ExtraTrees)
   [2] criterion (the XF_W_CRITERION word; -1 for the ET layout)
@@ -167,6 +170,8 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, member_unsupported,
 )
+from core.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
+from core.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
@@ -272,6 +277,12 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: state's admission (MEMBER_OP_NEW; lane vdf-scope-trees3); -1 when that
     #: entry call failed (then each use asks the image, as before)
     var caps: Int
+    # THE SAVED-MODEL HOST ROUTE (wave 4h, HostForest's own predicts): a predict-only state imported with
+    # `route.has_fourth` votes on the forest host entry `route.fourth` (the host tree door's `host_tree_key`)
+    # with the door's kernels (fh_vote, or the grove engine over the snapshot `host_groves`, owned here).
+    var host: EntryRef
+    var has_host: Bool
+    var host_groves: Int
 
     def __init__(out self):
         self.generation = 0
@@ -319,6 +330,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.prepared = 0
         self.prepare_lock = 0
         self.caps = -1
+        self.host = entry_ref_unresolved()
+        self.has_host = False
+        self.host_groves = 0
 
 
 struct ForestMemberStore(Defaultable, Movable):
@@ -406,6 +420,8 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         slot[].snapshot = 0
         slot[].prepared = 0
         slot[].caps = -1
+        slot[].has_host = False
+        slot[].host_groves = 0
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -456,6 +472,14 @@ def _clear_oob(slot: _SlotPtr):
 
 def _release_snapshot(slot: _SlotPtr):
     """The slot's snapshot back to its image (non-raising: free and refit)."""
+    if slot[].host_groves != 0:
+        # The saved-model host route's grove snapshot (wave 4h): dropped as the HostForest finalizer dropped it.
+        var token = slot[].host_groves
+        slot[].host_groves = 0
+        try:
+            fh_groves_release(slot[].host, token, 1 if slot[].et else 0)
+        except:
+            pass
     if slot[].snapshot == 0:
         return
     var handle = slot[].snapshot
@@ -584,7 +608,20 @@ def _count_equal(left: Int, right: Int, rows: Int) -> Int:
 def _prepare(slot: _SlotPtr, key: EntryRef) raises:
     """The predict route of the fitted state on the image `key` (the
     estimator's own `ForestState` rule) and, off the sequential route, its
-    snapshot, owned by the slot."""
+    snapshot, owned by the slot. THE SAVED-MODEL HOST ROUTE (wave 4h): the
+    host tree door's grove snapshot on the forest host entry when the saved
+    engine is parallel_groves (its `host_tree_groves`, moved unchanged:
+    built at the first predict, the same five arrays and words), else
+    nothing (the door's sequential vote prepares nothing)."""
+    if slot[].has_host:
+        slot[].route = FOREST_ROUTE_SEQUENTIAL
+        slot[].labels = False
+        if slot[].groves:
+            var arrays: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+                Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+            slot[].host_groves = fh_groves_prepare(slot[].host, arrays, slot[].trees, slot[].features,
+                slot[].outputs, slot[].nodes, 1 if slot[].et else 0)
+        return
     var caps = _slot_caps(slot, key)
     var state = ForestState(key, 0, caps, slot[].fast, slot[].groves, slot[].features, slot[].trees, slot[].outputs)
     slot[].key = key
@@ -1173,6 +1210,9 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
     _ensure_prepared(slot)
     var x = q.x
     var wrote = 0
+    if slot[].has_host:
+        _host_vote(slot, x, dst)
+        return
     if q.store_id >= 0:
         # XF_RESIDENT_ROWS: the fold's rows taken on the device (resident route)
         wrote = xf_resident_rows(slot[].key, 0, slot[].snapshot, q.store_id, q.index, dst, x.rows, x.cols,
@@ -1190,6 +1230,28 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
         wrote = xf_resident_predict(slot[].key, slot[].snapshot, x.data, dst, x.rows, x.cols, slot[].outputs)
     if wrote != x.rows:
         raise Error("RuntimeError: forest prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
+
+
+def _host_vote(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
+    """THE SAVED-MODEL HOST ROUTE (wave 4h): the host tree door's `host_tree_vote` RUN, moved unchanged: the
+    grove engine over the slot's snapshot (`parallel_groves`), else the sequential vote of the family's export
+    (FH_ET_PREDICT; FH_RF_PREDICT_PROBA / FH_RF_PREDICT_REG by kind) over [offsets, colid, quesval, left,
+    leaves, x, out]. Rows x outputs float32 at `dst`."""
+    var family = 1 if slot[].et else 0
+    var wrote = 0
+    if slot[].groves:
+        wrote = fh_groves_predict(slot[].host, slot[].host_groves, x.data, dst, x.rows, x.cols, slot[].outputs,
+                                  family)
+    else:
+        var op = FH_ET_PREDICT
+        if family == 0:
+            op = FH_RF_PREDICT_PROBA if slot[].classifier else FH_RF_PREDICT_REG
+        var addresses: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+            Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr()),
+            x.data, dst]
+        wrote = fh_vote(slot[].host, op, addresses, x.rows, x.cols, slot[].trees, slot[].outputs, slot[].nodes)
+    if wrote != x.rows:
+        raise Error("RuntimeError: forest prediction did not write every input row")
 
 
 def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
@@ -1432,6 +1494,11 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the forest feature importances block holds one word per feature")
     _unprepared(slot, entry_ref_gil_free(call[].route.entry))
+    # THE SAVED-MODEL HOST ROUTE (wave 4h): only a predict-only state imported by HostForest's own public plan
+    # (`route.has_fourth`); every other import keeps the image route.
+    slot[].has_host = slot[].predict_only and call[].route.has_fourth
+    if slot[].has_host:
+        slot[].host = call[].route.fourth
     slot[].fitted = True
 
 
