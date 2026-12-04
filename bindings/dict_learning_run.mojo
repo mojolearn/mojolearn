@@ -75,6 +75,7 @@ struct Gram(Copyable, Movable):
 comptime DL_ALGO_THRESHOLD = 4
 
 
+@always_inline
 def dl_encode_budget(has_given: Bool, given: Int, m: Int, kc: Int) -> Int:
     """The lars / omp nonzero budget: the given n_nonzero_coefs, else int(min(max(m / 10, 1), kc)) for the code's
     input width m and kc atoms."""
@@ -83,16 +84,19 @@ def dl_encode_budget(has_given: Bool, given: Int, m: Int, kc: Int) -> Int:
     return Int(min(max(Float64(m) / 10.0, Float64(1.0)), Float64(kc)))
 
 
+@always_inline
 def dl_needs_gram(words: EncodeWords) -> Bool:
     """Whether the encode reads the Gram D D^T (every algorithm but threshold)."""
     return words.algorithm != DL_ALGO_THRESHOLD
 
 
+@always_inline
 def dl_fit_components(cols: Int, has_requested: Bool, requested: Int) -> Int:
     """The atom count: n_components when given, else X's width."""
     return requested if has_requested else cols
 
 
+@always_inline
 def dl_fit_split(project: Bool, split_sign: Bool) -> Bool:
     """DictionaryLearning fit_transform's code is split by sign when asked; a plain fit never splits."""
     return project and split_sign
@@ -113,6 +117,7 @@ def dl_batch_plan(batch_size: Int, n: Int) raises -> DlBatchPlan:
     return DlBatchPlan(batch, -((-n) // batch))
 
 
+@always_inline
 def dl_minibatch_iters(steps: Int, per_pass: Int) -> Int:
     """n_iter_ of a mini-batch fit: ceil(steps / per_pass)."""
     return -((-steps) // per_pass)
