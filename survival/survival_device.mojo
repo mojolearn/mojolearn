@@ -50,7 +50,7 @@ from survival.metrics import (
     auc_finish_body, step_factor_body, ipcw_body, g_at_body, brier_row_body, mean_body, trapezoid_term_body,
     auc_mean_term_body,
 )
-from survival.common import scan_chunks
+from survival.common import scan_chunks, canon_nan
 from survival.logrank import LR_PETO, LR_FLEMING_HARRINGTON
 from survival.logrank_bodies import (
     lr_prep_body, lr_count_body, lr_risk_part_body, lr_risk_offsets_body, lr_risk_body, lr_totals_body,
@@ -1540,7 +1540,7 @@ def metric_device(r: MetricRequest) raises:
             _down_w(ctx, integral, 1, Int(host.unsafe_ptr()))
             var last = surv.create_sub_buffer[DType.uint64](nt - 1, 1)
             _down_w(ctx, last, 1, Int(host.unsafe_ptr()) + 8)
-            mo[0] = host[0] / (1.0 - host[1])
+            mo[0] = canon_nan(host[0] / (1.0 - host[1]))  # one NaN word (survival/metrics.mojo `mean_auc`)
             _ = terms^
             _ = mscratch^
             _ = integral^

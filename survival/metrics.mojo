@@ -40,7 +40,7 @@ the host cores here and one unit per device thread in survival/survival_device.m
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from survival.common import F64P, I32P, WP, tasks_for, sort_ids, segments
+from survival.common import F64P, I32P, WP, tasks_for, sort_ids, segments, SURV_NAN_WORD, canon_nan
 from survival.scan import I8P, seg_scan_words, fixed_column_sums
 from survival.cox import stable_by_code, narrow_ids
 from survival.w64 import (
@@ -241,8 +241,12 @@ def auc_cell_body(i: Int, k: Int, e: WP64, t: WP64, risk: WP64, risk_cols: Int, 
 
 @always_inline
 def auc_finish_body(k: Int, sums: WP64, dst: WP64):
+    """AUC(t_k), or the one NaN word when t_k has no case with a weight (no event at or before it) or no control.
+    lane oracle-G5c (2026-12-04): this wrote 0.0 there, a finite AUC (and mean AUC) where scikit-survival 0.28
+    `cumulative_dynamic_auc` returns NaN (0 / 0: true_pos = cumsum_tp / cumsum_tp[-1]); the oracle fixture
+    checks/oracle_fixtures/survival/cumulative_dynamic_auc.oracle `no_case_at_first_time` pins it."""
     var den = sums[2 * k + 1]
-    dst[k] = wdiv(sums[2 * k], den) if wgt(den, W_ZERO) else W_ZERO
+    dst[k] = wdiv(sums[2 * k], den) if wgt(den, W_ZERO) else SURV_NAN_WORD
 
 
 @always_inline
@@ -665,7 +669,8 @@ def mean_auc(auc: List[Float64], surv: List[Float64]) -> Float64:
     var tw = _wf(terms)
     for k in range(nt):  # small-loop(evaluation times)
         auc_mean_term_body(k, aw, sw, tw)
-    return fixed_terms_sum(terms) / (1.0 - surv[nt - 1])
+    # a NaN AUC (a time without cases) makes the mean NaN, scikit-survival's; one NaN word on every column
+    return canon_nan(fixed_terms_sum(terms) / (1.0 - surv[nt - 1]))
 
 
 def brier_terms(t: F64P, e: F64P, est: F64P, n: Int, times: F64P, n_times: Int, g: Censoring, dst: F64P):

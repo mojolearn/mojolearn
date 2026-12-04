@@ -45,16 +45,16 @@ from . import _backend
 
 _MODE_CODE = {"fast": 0, "identical": 1}
 
-# Codes are `resample/checks/statistics.mojo`'s STAT_* codes.
+# Codes are `core/resample_statistics.mojo`'s STAT_* codes (tools/oracle/check_resample_tables.py).
 #: Statistic names accepted by :func:`bootstrap` and :func:`permutation_test`, with their integer codes.
 STATISTICS = {"mean": 0, "std": 1, "quantile": 2, "pearson": 3, "diff_means": 4, "trimmed_mean": 5}
-# Codes are `resample/checks/intervals.mojo`'s METHOD_* codes.
+# Codes are `core/resample_intervals.mojo`'s METHOD_* codes (tools/oracle/check_resample_tables.py).
 #: Confidence-interval methods accepted by :func:`bootstrap` (``method`` is case-insensitive).
 METHODS = {"percentile": 0, "basic": 1, "bca": 2}
-# Codes are `resample/checks/intervals.mojo`'s ALT_* codes.
+# Codes are `core/resample_intervals.mojo`'s ALT_* codes (tools/oracle/check_resample_tables.py).
 #: Alternative hypotheses accepted by :func:`bootstrap` and :func:`permutation_test`.
 ALTERNATIVES = {"two-sided": 0, "less": 1, "greater": 2}
-# Codes are `resample/checks/statistics.mojo`'s MC_F_* codes.
+# Codes are `core/resample_statistics.mojo`'s MC_F_* codes (tools/oracle/check_resample_tables.py).
 #: Integrands accepted by :func:`monte_carlo_integrate`.
 INTEGRANDS = {"const": 0, "sum": 1, "product": 2}
 

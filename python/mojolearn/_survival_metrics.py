@@ -135,8 +135,9 @@ def cumulative_dynamic_auc(survival_train, survival_test, estimate, times, tied_
     Returns
     -------
     auc : Array of shape (n_times,), float64
+        NaN at a time with no event at or before it.
     mean_auc : float
-        The AUC averaged over the times with the test data's Kaplan-Meier drops as weights.
+        The AUC averaged over the times with the test data's Kaplan-Meier drops as weights (NaN when an AUC is).
 
     Examples
     --------

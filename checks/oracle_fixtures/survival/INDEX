@@ -1,4 +1,10 @@
+CoxPHFitter.oracle
 KaplanMeierFitter.oracle
+brier_score.oracle
 concordance_index.oracle
+concordance_index_censored.oracle
+concordance_index_ipcw.oracle
+cumulative_dynamic_auc.oracle
+integrated_brier_score.oracle
 logrank_test.oracle
 multivariate_logrank_test.oracle
