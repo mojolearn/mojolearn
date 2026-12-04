@@ -59,7 +59,7 @@ admission keeps the estimator's own doors for it). Refused in words: a
 column index, a device-home view, a nonzero `fit_output`, a multi-column
 y, a weighted score, and on a regressor of the RF layout weights together
 with importances or the out-of-bag outputs (the estimator's own refusal). predict writes int32 codes
-(classifier) or float32 values; predict_proba float32 rows x classes; score
+(classifier; int64 into a MEMBER_I64 destination) or float32 values; predict_proba float32 rows x classes; score
 (classifier only) the accuracy count / rows, unweighted.
 
 THE FOLD ROWS (lane vdf-scope-trees, 2026-11-24; ExtraTrees and the
@@ -192,11 +192,20 @@ comptime FM_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 7
 #: fits the codes it is given). Family-local flag; off (every older caller), a fit refuses fewer than 2 classes
 #: as before. The RF layout ignores it (its door refuses fewer than 2 classes itself).
 comptime FM_FLAG_ONE_CLASS = 2097152
+#: THE CALLER'S FIT OUTPUTS (lane typed-core-L3, wave 4e): a FIT whose `call.flags` has `FM_FLAG_FIT_DST` gives
+#: the destinations the fit writes its feature importances and out-of-bag outputs into, as the estimator's own
+#: fit door handed the image its fresh output Arrays (no copy after the fit): `call.dst` is MEMBER_I64 1 x 2,
+#: word 0 the importance destination (float32 x features, zero-filled by the caller; 0: none asked), word 1 the
+#: out-of-bag destination (float64 rows x classes, or rows for a regressor, zero-filled; 0: none asked). The
+#: state then keeps no copy of either (MEMBER_BLOCK_FEATURE_IMPORTANCES and FM_BLOCK_OOB are not exported);
+#: `oob_score_` stays FM_BLOCK_OOB_SCORE. Family-local flag; off (every older caller), nothing changes.
+comptime FM_FLAG_FIT_DST = 137438953472
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
@@ -524,22 +533,26 @@ def _largest(src: Int, rows: Int) -> Float64:
     return Float64(best)
 
 
-def _argmax_rows(src: Int, dst: Int, rows: Int, width: Int):
+def _argmax_rows[wide: Bool = False](src: Int, dst: Int, rows: Int, width: Int):
     """The first-max column of each row of the float32 votes at `src` as
-    int32 codes at `dst` (the estimator's `trees_argmax_rows`), split over
-    the host workers."""
+    int32 codes at `dst` (`wide`: int64 codes, the dtype the estimator's
+    `trees_argmax_rows` wrote), split over the host workers."""
     var tasks = host_predict_task_count_work(rows, rows * width)
     var chunk = host_predict_chunk(rows, tasks)
     var votes = _F32P(unsafe_from_address=src)
     var codes = _I32P(unsafe_from_address=dst)
+    var wide_codes = _I64P(unsafe_from_address=dst)
 
-    def task(unit: Int) {imm votes, imm codes, imm chunk, imm rows, imm width}:
+    def task(unit: Int) {imm votes, imm codes, imm wide_codes, imm chunk, imm rows, imm width}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             var best = 0
             for c in range(1, width):  # native data loop (one row's classes)
                 if votes[i * width + c] > votes[i * width + best]:
                     best = c
-            codes[i] = Int32(best)
+            comptime if wide:
+                wide_codes[i] = Int64(best)
+            else:
+                codes[i] = Int32(best)
 
     host_parallelize(task, tasks)
 
@@ -1041,8 +1054,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         x_addr = Int(x_cols.unsafe_ptr())
     if on_device:
         x_addr = fold.index  # XF_FIT_ROWS: x = the int64 row ids
+    # THE CALLER'S FIT OUTPUTS (FM_FLAG_FIT_DST): the image writes the caller's destinations, not the slot's
+    # (no slot copy is allocated for them).
+    var to_caller = (call[].flags & FM_FLAG_FIT_DST) != 0
     var imp = List[Float32]()
-    if slot[].importances:
+    if slot[].importances and not to_caller:
         imp = List[Float32](length=cols, fill=0.0)
     # The out-of-bag outputs the estimator's oob fit writes (zero-filled, as
     # its `admitted_array` destinations): rows x classes (classifier) or rows
@@ -1052,7 +1068,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var oob_out = List[Float64]()
     var oob_score = List[Float64]()
     if slot[].oob:
-        oob_out = List[Float64](length=rows * oob_cols, fill=0.0)
+        if not to_caller:
+            oob_out = List[Float64](length=rows * oob_cols, fill=0.0)
         oob_score = List[Float64](length=1, fill=0.0)
     var w_max = 0.0
     if weighted and not slot[].classifier and not slot[].et:
@@ -1060,10 +1077,21 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # THE FIT LOOP WORDS (FM_FLAG_FIT_LOOP): the image writes them here, as into the door's frame words.
     var loop_words = List[Int](length=2, fill=-1)
     var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
+    var imp_addr = Int(imp.unsafe_ptr()) if slot[].importances else 0
+    var oob_addr = Int(oob_out.unsafe_ptr()) if slot[].oob else 0
+    if to_caller:
+        _dense(call[].dst, MEMBER_I64, "the fit output destinations", estimator)
+        if call[].dst.rows * call[].dst.cols != 2:
+            raise Error("ValueError: mojolearn: the fit output destinations are two words")
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+        imp_addr = Int(words[0]) if slot[].importances else 0
+        oob_addr = Int(words[1]) if slot[].oob else 0
+        if (slot[].importances and imp_addr == 0) or (slot[].oob and oob_addr == 0):
+            raise Error("ValueError: mojolearn: a requested fit output has no destination")
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
-                        oob=Int(oob_out.unsafe_ptr()) if slot[].oob else 0,
+                        oob=oob_addr,
                         score=Int(oob_score.unsafe_ptr()) if slot[].oob else 0,
-                        importance=Int(imp.unsafe_ptr()) if slot[].importances else 0, weight_max=w_max,
+                        importance=imp_addr, weight_max=w_max,
                         loop=Int(loop_words.unsafe_ptr()) if asks_loop else 0)
     var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
     config.criterion = slot[].criterion
@@ -1116,14 +1144,15 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(sizes.meta[2]))
     finally:
         xf_export_release(key, handle)
-    if slot[].importances:
+    if slot[].importances and not to_caller:
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     if slot[].oob:
-        slot[].oob_out = oob_out^
+        if not to_caller:
+            slot[].oob_out = oob_out^
+            slot[].oob_rows = rows
+            slot[].oob_cols = oob_cols
         slot[].oob_score = oob_score^
-        slot[].oob_rows = rows
-        slot[].oob_cols = oob_cols
     _unprepared(slot, key)
     slot[].fitted = True
 
@@ -1163,24 +1192,42 @@ def _vote(slot: _SlotPtr, q: _Query, dst: Int) raises:
         raise Error("RuntimeError: forest prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
 
 
-def _codes(slot: _SlotPtr, q: _Query, dst: Int) raises:
+def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
     """A classifier's int32 class codes at `dst`: the resident fused labels
-    where the image serves them, else the first-max argmax of the vote."""
+    where the image serves them, else the first-max argmax of the vote.
+    `wide` (a MEMBER_I64 destination): int64 codes, the argmax written in
+    int64 directly as the estimator's door did (its fused labels route is
+    int32: a caller that asks int64 there gets them widened once)."""
     _ensure_prepared(slot)
     var x = q.x
     if slot[].labels:
+        # The fused labels are int32; a MEMBER_I64 destination gets them widened once (the public adapter asks
+        # int32 on this route, as the door returned).
+        var narrow = List[Int32]()
+        var target = dst
+        if wide:
+            narrow = List[Int32](length=x.rows, fill=0)
+            target = Int(narrow.unsafe_ptr())
         var wrote = 0
         if q.store_id >= 0:
-            wrote = xf_resident_rows(slot[].key, 1, slot[].snapshot, q.store_id, q.index, dst, x.rows, x.cols,
+            wrote = xf_resident_rows(slot[].key, 1, slot[].snapshot, q.store_id, q.index, target, x.rows, x.cols,
                                      slot[].outputs)
         else:
-            wrote = xf_resident_labels(slot[].key, slot[].snapshot, x.data, dst, x.rows, x.cols, slot[].outputs)
+            wrote = xf_resident_labels(slot[].key, slot[].snapshot, x.data, target, x.rows, x.cols, slot[].outputs)
         if wrote != x.rows:
             raise Error("RuntimeError: forest label prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
+        if wide:
+            var codes = _I64P(unsafe_from_address=dst)
+            for i in range(x.rows):  # native data loop (the int32 labels widened once)
+                codes[i] = Int64(narrow[i])
+        _ = len(narrow)
         return
     var votes = List[Float32](length=x.rows * slot[].outputs, fill=0.0)
     _vote(slot, q, Int(votes.unsafe_ptr()))
-    _argmax_rows(Int(votes.unsafe_ptr()), dst, x.rows, slot[].outputs)
+    if wide:
+        _argmax_rows[True](Int(votes.unsafe_ptr()), dst, x.rows, slot[].outputs)
+    else:
+        _argmax_rows(Int(votes.unsafe_ptr()), dst, x.rows, slot[].outputs)
     _ = len(votes)
 
 
@@ -1200,8 +1247,10 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
     elif call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
     elif slot[].classifier:
-        _dense(call[].dst, MEMBER_I32, "the prediction buffer (class codes)", estimator)
-        _codes(slot, q, call[].dst.data)
+        # int32 codes, or int64 (MEMBER_I64: the dtype the estimator's door returned off the fused labels route).
+        var wide = call[].dst.dtype == MEMBER_I64
+        _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the prediction buffer (class codes)", estimator)
+        _codes(slot, q, call[].dst.data, wide)
     else:
         _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
         _vote(slot, q, call[].dst.data)
@@ -1245,7 +1294,7 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
                                 slot[].outputs)
     else:
         codes = List[Int32](length=rows, fill=0)
-        _codes(slot, q, Int(codes.unsafe_ptr()))
+        _codes(slot, q, Int(codes.unsafe_ptr()), False)
         hits = _count_equal(Int(codes.unsafe_ptr()), y_addr, rows)
     _ = len(codes)
     _ = len(q.x_fold)

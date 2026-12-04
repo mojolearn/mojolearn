@@ -46,18 +46,18 @@ from bindings.trees_public_forest_door import (
 from bindings.trees_public_score_door import trees_shape_of, _score_codes, _score_values
 from bindings.forest_config_run import FOREST_FEATURES_REFUSED, _bootstrap_rows
 from xtrees.trees_forest_run import _y_rows_check, trees_check_features
-from bindings.forest_predict_run import ForestState, FOREST_ROUTE_RESIDENT
+from bindings.forest_predict_run import ForestState, FOREST_ROUTE_RESIDENT, forest_labels_route
 from core.forest_calls import xf_caps
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN
 from core.forest_member_run import (
-    FM_FLAG_FIT_LOOP, FM_FLAG_ONE_CLASS, FM_BLOCK_FIT_LOOP, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE, FM_WORD_IMPORTANCES,
+    FM_FLAG_FIT_LOOP, FM_FLAG_ONE_CLASS, FM_FLAG_FIT_DST, FM_BLOCK_FIT_LOOP, FM_BLOCK_OOB_SCORE, FM_WORD_IMPORTANCES,
 )
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from core.member_notices import member_notices_take
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F32, MEMBER_I32,
+    MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32, MEMBER_I64,
 )
 from providers.python.forest_member_common_boundary_door import forest_member_route, forest_member_words
 
@@ -105,7 +105,8 @@ def tree_member_state(model: PythonObject, fields: PythonObject, context: Python
 # FM_FLAG_FIT_LOOP; an ExtraTrees classifier's class count as its door by FM_FLAG_ONE_CLASS), the fit notices,
 # and the PACK AS VIEWS: the five model arrays are read-only VIEWS of the state's EXPORT blocks, pinned by the
 # model's held owner (the door stored the arrays its export wrote: one copy per word either way); a requested
-# `feature_importances_` and the out-of-bag outputs are writable views (the door's were fresh writable Arrays);
+# `feature_importances_` and the out-of-bag outputs are fresh writable Arrays the fit writes directly
+# (FM_FLAG_FIT_DST), as the door's: no copy, and a user write never reaches the state;
 # ExtraTrees' four fitted fields come from the export metadata words, as `forest_et_store_fit`.
 # A random-splitter tree fits its inner one-tree ExtraTrees estimator (`forest_dt_random_inner`) on the
 # ExtraTrees member and adopts its arrays (`forest_dt_random_adopt`), as `dt_random_fit`.
@@ -214,13 +215,16 @@ def _tree_keep(model: PythonObject, native: PythonObject, context: PythonObject,
 
 
 def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, native: PythonObject,
-    plan: MemberPlan, state: Int, groves: Bool, importances: Bool, et_fields: Bool, oob: Int) raises -> PythonObject:
+    plan: MemberPlan, state: Int, groves: Bool, importance: PythonObject, et_fields: Bool, oob: Int,
+    oob_array: PythonObject) raises -> PythonObject:
     """PACK AS VIEWS (fit and the hold's re-point): hand `state` to the model's held owner (one record write)
-    and point the five model arrays (and `feature_importances_` when `importances`) at views of its blocks;
-    the dimensions and the empty resident holder as the door's `_store_model`. A fit also writes, as the door:
-    `et_fields`, ExtraTrees' four fields from the export metadata words (`forest_et_store_fit`); `oob` 1 (a
-    classifier: `oob_decision_function_`) or 2 (a regressor: `oob_prediction_`), with `oob_score_`. Frees
-    `state` when no owner could be made. Returns the owner."""
+    and point the five model arrays at views of its blocks; the dimensions and the empty resident holder as
+    the door's `_store_model`. A fit also writes, as the door: `et_fields`, ExtraTrees' four fields from the
+    export metadata words (`forest_et_store_fit`); `oob` 1 (a classifier: `oob_decision_function_`) or 2 (a
+    regressor: `oob_prediction_`), the fresh Array `oob_array` the fit wrote, with `oob_score_`; and
+    `importance` (None: not asked), the fresh `feature_importances_` Array the fit wrote. The hold's re-point
+    passes neither: those fields are the model's own Arrays, never views of the state. Frees `state` when no
+    owner could be made. Returns the owner."""
     var call = MemberCall(plan.route, state)
     var addresses = List[Int](capacity=_TREE_NAMES)
     var counts = List[Int](capacity=_TREE_NAMES)
@@ -228,8 +232,6 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var trees = 0
     var outputs = 0
     var meta = List[Float64]()
-    var importance = MemberMatrix()
-    var oob_view = MemberMatrix()
     var oob_score = 0.0
     try:
         for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
@@ -249,14 +251,7 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
             var count = call.dst.rows * call.dst.cols
             for k in range(8, 12):  # small-loop(meta): ExtraTrees' four fitted metadata words
                 meta.append(scalars[k] if k < count else 0.0)
-        if importances:
-            call.block = MEMBER_BLOCK_FEATURE_IMPORTANCES
-            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-            importance = call.dst
         if oob != 0:
-            call.block = FM_BLOCK_OOB
-            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-            oob_view = call.dst
             call.block = FM_BLOCK_OOB_SCORE
             _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
             oob_score = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0]
@@ -282,16 +277,13 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     # The door's order: the model and the loop words (the caller stored those), then the out-of-bag outputs,
     # then the importances.
     if oob == 1:
-        py_setitem(fields, nk[].k_oob_decision_function_,
-                   _tree_view(owner, oob_view.data, oob_view.rows, oob_view.cols, "<f8", False, context))
+        py_setitem(fields, nk[].k_oob_decision_function_, oob_array)
         py_setitem(fields, nk[].k_oob_score_, PythonObject(oob_score))
     elif oob == 2:
-        py_setitem(fields, nk[].k_oob_prediction_,
-                   _tree_view(owner, oob_view.data, oob_view.rows * oob_view.cols, 0, "<f8", False, context))
+        py_setitem(fields, nk[].k_oob_prediction_, oob_array)
         py_setitem(fields, nk[].k_oob_score_, PythonObject(oob_score))
-    if importances:
-        py_setitem(fields, nk[].k_feature_importances_,
-                   _tree_view(owner, importance.data, importance.rows * importance.cols, 0, "<f4", False, context))
+    if importance is not None:
+        py_setitem(fields, nk[].k_feature_importances_, importance)
     return owner
 
 
@@ -423,6 +415,25 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
             raise Error(config.features.refusal)
         if config.refusal != "":
             raise Error(config.refusal)
+    # THE FIT OUTPUTS (FM_FLAG_FIT_DST): fresh zero-filled Arrays the fit writes directly, as the door's
+    # `admitted_array` / `admitted_vector` destinations (no copy after the fit; the model owns them).
+    var oob = 0
+    if not et and config.oob_score:
+        oob = 1 if classifier else 2
+    var oob_array = PythonObject(None)
+    var importance = PythonObject(None)
+    var destinations: List[Int64] = [0, 0]
+    if oob == 1:
+        oob_array = admitted_array(Python.tuple(x.rows, classes), "<f8", context)
+        destinations[1] = Int64(trees_address(oob_array))
+    elif oob == 2:
+        oob_array = admitted_vector(x.rows, "<f8", context)
+        destinations[1] = Int64(trees_address(oob_array))
+    if importances:
+        importance = admitted_vector(x.cols, "<f4", context)
+        destinations[0] = Int64(trees_address(importance))
+    if oob != 0 or importances:
+        flags |= FM_FLAG_FIT_DST
     # RUN: NEW + FIT (the previous fit's state goes first: one fitted state per model).
     member_held_drop(model)
     var call = member_new(plan)
@@ -432,6 +443,8 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
     if weights:
         call.weights = MemberMatrix(weights.value().address, x.rows, 1, MEMBER_F32)
     call.flags = flags
+    if (flags & FM_FLAG_FIT_DST) != 0:
+        call.dst = MemberMatrix(Int(destinations.unsafe_ptr()), 1, 2, MEMBER_I64)
     var notices = List[Float64]()
     try:
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
@@ -451,11 +464,9 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
     _ = labels_codes  # the class codes the fit read
     _ = target^  # the float32 targets the fit read
     _ = weights^  # the row weights the fit read
-    var oob = 0
-    if not et and config.oob_score:
-        oob = 1 if classifier else 2
-    _ = _tree_pack_views(model, fields, context, native, plan, call.state, engine == "parallel_groves", importances,
-                         et, oob)
+    _ = len(destinations)  # the fit read the destination words through their address
+    _ = _tree_pack_views(model, fields, context, native, plan, call.state, engine == "parallel_groves", importance,
+                         et, oob, oob_array)
 
 
 def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context: PythonObject,
@@ -494,8 +505,9 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     plan.params[8] = 1.0 if mode == "fast" else 0.0
     plan.params[9] = 1.0 if groves else 0.0
     var state = forest_member_state_common(model, context, plan)
-    var importances = py_contains(fields, nk[].k_feature_importances_)
-    held.keeper = _tree_pack_views(model, fields, context, native, plan, state, groves, importances, False, 0)
+    # `feature_importances_` and the out-of-bag outputs are the model's own Arrays: never re-pointed.
+    held.keeper = _tree_pack_views(model, fields, context, native, plan, state, groves, PythonObject(None), False,
+                                   0, PythonObject(None))
     held.plan = plan^
     held.state = state
     held.published = True
@@ -531,14 +543,22 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
     var rows = x.rows
     var classifier = target_kind.endswith("_classifier")
     var outputs = Int(py=py_item(fields, nk[].k__num_outputs))
-    if not x.finite:
-        # The door's deferred finite test (`_public_deferred`): the resident route tests the words it uploads,
-        # the sequential and strict routes test nothing, so the host scan runs before them.
+    # A decoded public predict: the codes in the door's dtype (below). The internal codes pair (AdaBoost's
+    # members, the score) takes int32 codes, the dtype both readers narrow to (`_member_codes`,
+    # `labels_score_from_codes`): no narrowing pass there.
+    var label_codes = classifier and not proba and not codes
+    # The door's stage (`_stage`: caps and the route state, read per call as here), only where it is read: the
+    # deferred finite test and a decoded predict's code dtype.
+    var labels_route = False
+    if not x.finite or label_codes:
         var caps = xf_caps(held.plan.route.entry)
         var trees = Int(py=py_item(fields, nk[].k__n_trees))
         var state = ForestState(held.plan.route.entry, 0, caps, mode == "fast", groves, x.cols, trees, outputs)
-        if state.route != FOREST_ROUTE_RESIDENT and not trees_finite_f32(x.address, rows * x.cols):
+        # The door's deferred finite test (`_public_deferred`): the resident route tests the words it uploads,
+        # the sequential and strict routes test nothing, so the host scan runs before them.
+        if not x.finite and state.route != FOREST_ROUTE_RESIDENT and not trees_finite_f32(x.address, rows * x.cols):
             admitted_finite_refuse(1, est)
+        labels_route = label_codes and forest_labels_route(state)
     var result: PythonObject
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.address, rows, x.cols, MEMBER_F32)
@@ -548,8 +568,14 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         call.dst = MemberMatrix(trees_address(result), rows, outputs, MEMBER_F32)
         op = MEMBER_OP_PREDICT_PROBA
     elif classifier:
-        result = admitted_vector(rows, "<i4", context)
-        call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_I32)
+        # Decoded predict: the door's code dtype (`_codes_staged`), the fused labels int32, else the argmax int64,
+        # written by the member in that dtype (no widening pass in `trees_decode_labels` where the door had none).
+        if labels_route or codes:
+            result = admitted_vector(rows, "<i4", context)
+            call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_I32)
+        else:
+            result = admitted_vector(rows, "<i8", context)
+            call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_I64)
     else:
         result = admitted_vector(rows, "<f4", context)
         call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_F32)
