@@ -39,6 +39,8 @@ from bindings.scaler_route_unpack import (
 from bindings.py_balanced import py_item
 from bindings.py_c_entry import c_entry_args
 
+from providers.python.scaler_standard_public_door import standard_public_fit
+
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _TYPES = UnsafePointer[BuiltinTypes, MutUntrackedOrigin]
 #: The classes StandardScaler.fit's C entry raises (its ladder before the conversion: these, else ValueError).
@@ -393,47 +395,6 @@ def scaler_fit_input(source: PythonObject, weight_source: PythonObject, context:
     return ScalerFitInput(snapshot, x, weight, n, d, weighted)
 
 
-def scaler_fit(model: PythonObject, source: PythonObject, weight_source: PythonObject, context: PythonObject) raises -> PythonObject:
-    return scaler_fit(model, source, weight_source, context, PythonObject(None))
-
-
-def scaler_fit(model: PythonObject, source: PythonObject, weight_source: PythonObject, context: PythonObject,
-               input_cache: PythonObject) raises -> PythonObject:
-    classical_connect_numpy(context)
-    var bt = builtin_types()
-    var fields = py_fields(model)
-    var nk = scaler_keys()
-    _ = _bool(py_item(fields, nk[].k_copy), context)
-    var with_mean = _bool(py_item(fields, nk[].k_with_mean), context)
-    var with_std = _bool(py_item(fields, nk[].k_with_std), context)
-    var mode = py_item(fields, nk[].k_numeric_mode)
-    if mode is None:
-        mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    mode = scaler_answered_mode(mode, bt)
-    # RUN: the explicit host's mode refusal.
-    scaler_host_refuse(Bool(py=py_get(context,nk[].k_scaler_explicit_host,False)), scaler_mode_code(String(mode)),
-                       "HostStandardScaler runs identical only on the host")
-    # Preserve refit's invalidation semantics, including failure after a valid
-    # configuration. Use only the native dict operations, never model hooks.
-    scaler_forget_fitted(fields, bt)
-    var entries = scaler_fit_entries(model, mode, context)
-    var batch = scaler_fit_input(source, weight_source, context, input_cache)
-    var calls = scaler_door_calls(model, entries, context)
-    var x = batch.x
-    var n = batch.n
-    var d = batch.d
-    var weighted = batch.weighted
-    var weight = batch.weight
-    # RUN: the typed core (core/scaler_core.mojo) on the borrowed buffers.
-    var fit = scaler_standard_fit_core(calls, _ptr(x), n, d, with_mean, with_std,
-                                       Int(py=classical_address(weight)) if weighted else 0)
-    _ = weight^
-    _ = x^
-    # PACK
-    scaler_standard_publish(fields, fit, d, with_mean, with_std, mode, context)
-    return model
-
-
 def scaler_fit_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var args = c_entry_args(args_ptr, 5, "TypeError: StandardScaler.fit requires model, X, y, sample_weight and context")
@@ -443,6 +404,7 @@ def scaler_fit_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
         # class's own. One record read and one pointer compare; the route's
         # first resolution reads `device` and the host table by class.
         var context = scaler_route_context(args[0], args[4])
-        return scaler_fit(args[0], args[1], args[3], context).steal_data()
+        # Lane pyout-w4c-L6: the public adapter over the Scaler member (UNPACK -> member FIT -> PACK as views).
+        return standard_public_fit(args[0], args[1], args[3], context, PythonObject(None), False).steal_data()
     except error:
         return native_error_raise(error, _SCALER_FIT_ERRORS)
