@@ -1017,21 +1017,32 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     var held = PrepXHeld()
     inputs.append(_x_input(call, words, held))
     if slot[].kind() == PREP_KIND_BINARIZER:
-        # X, the threshold word, then the output as arena words (the door's
-        # binarizer branch; no output region).
-        var threshold: List[Float32] = [Float32(slot[].words[1])]
-        var out = words + 1
-        var host = out + words
-        if host > _INT32_BOUND:
+        # X, the threshold word, then the output (the door's binarizer branch, bindings/prep_stateless_native_door.mojo
+        # `_transform` before lane pyout-w4d-L6). The threshold is the caller's current word (`call.params` [1] when it
+        # passes the Binarizer's two words: the public door read `threshold` per transform, and set_params may change
+        # it after fit), else the state's. A large output comes back through the image's output region straight into
+        # the caller's buffer, as the Normalizer's and MaxAbsScaler's do: the door returned a view of its own arena
+        # there, which a member's caller buffer can only match without a host copy this way (same words).
+        var threshold_word = slot[].words[1]
+        if call[].param_count == PREP_STATELESS_PARAM_COUNT and call[].params != 0:
+            var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+            if given[0] == Float64(PREP_KIND_BINARIZER):
+                threshold_word = given[1]
+        var threshold: List[Float32] = [Float32(threshold_word)]
+        var dev_out = words >= OUT_MIN_WORDS and (call[].route.flags & PREP_ROUTE_OUT) != 0
+        var host = words + 1 + (0 if dev_out else words)
+        var out = host if dev_out else words + 1
+        if host + (words if dev_out else 0) > _INT32_BOUND:
             raise Error("ValueError: x_prep: the program exceeds the native Int32 indexing bound")
         inputs.append(XprepRunInput(words, 1, Int(threshold.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
         _stage(program, OP_BINARIZE, words, 0, words, words, out)
         var arena = HostZeroArena(max(host, 1))
-        _execute(call, arena, host, 0, 0, 0, program, inputs)
+        _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
         _ = held^  # the fold words X's record addresses live past the run
         _ = threshold^
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
+        if not dev_out:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+                src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
         _ = arena^
         return
     # Normalizer (the door's _normalizer_apply): a large output comes back
@@ -2649,6 +2660,11 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # MaxAbsScaler (lane pyout-w4-L6, its public door runs this member): the same three facts (its programs
             # are x_prep/maxabs_native_run.mojo builders over local words, the same transport and cache), and its
             # direct fit is the transport operation the door's entry ran with the GIL released.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_BINARIZER:
+            # Binarizer (lane pyout-w4d-L6, its public door runs this member): the same three facts. Its fit
+            # records X's width (no CPython), its transform's program is `_stage` over local words and its RUN the
+            # transport `_execute`, which the door's `xprep_run_caps` ran inside its GIL release.
             mask |= MEMBER_GIL_DOOR
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM
