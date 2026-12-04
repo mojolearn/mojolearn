@@ -507,40 +507,24 @@ if cost and post and del1:
 PYEOF
 }
 
-# Retain the actual result bytes, including native libraries, before deletion.
-# A generic box archive intentionally excludes libraries and cannot prove this.
+# Retain the leg's RESULTS BUNDLE before deletion (AGENTS.md "What a run keeps", Andrew 2026-12-04): results JSON/TSV,
+# cmd.exit, the phase and busy-cores records, the bincache upload lists, log tails with their first error block; never
+# native libraries, source copies, compiler caches or full logs (tools/box_persist_run.sh --bundle-tar, streamed to the
+# box on ssh stdin; the binding archives reach R2 through the bincache inbox, which promote reads). Symbolic links are
+# not followed, so a fault-arm checkout's .pixi link to the shared compiler cache is never walked.
 retain_results() {
     [ "${RESULTS_RETAINED:-0}" = 1 ] && return 0
     [ -n "${SSH_TARGET:-}" ] || return 0  # no work was staged before SSH
-    mkdir -p "$OUT/remote"
-    # Resolve only the result-root link. Following every nested link would
-    # archive shared compiler caches through a fault-arm checkout's .pixi.
-    # Actual files, including large native binaries, remain unfiltered.
-    bssh 'if [ -d /root/leg_out ]; then cp /root/leg_box.log /root/leg_out/ 2>/dev/null || true; fi; mkdir -p /root/leg_out; { date -u; uname -a; cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max 2>/dev/null; } > /root/leg_out/retention-hardware.txt; python3 - /root/leg_out /root/results-cpu-leg-retained.tgz' > "$OUT/retention-remote.sha256" 2> "$OUT/retention.log" <<'RETENTION_PY' || return 1
-import hashlib
-from pathlib import Path
-import sys
-import tarfile
-
-result_root = Path(sys.argv[1]).resolve(strict=True)
-archive_path = Path(sys.argv[2])
-if not result_root.is_dir():
-    raise NotADirectoryError(result_root)
-with tarfile.open(archive_path, "w:gz", compresslevel=6, dereference=False) as archive:
-    archive.add(result_root, arcname="leg_out")
-digest = hashlib.sha256()
-with archive_path.open("rb") as stream:
-    for block in iter(lambda: stream.read(1024 * 1024), b""):
-        digest.update(block)
-print(digest.hexdigest(), archive_path)
-RETENTION_PY
+    mkdir -p "$OUT/remote/leg_out"
+    bssh 'set -o pipefail; if [ -d /root/leg_out ]; then cp /root/leg_box.log /root/leg_out/ 2>/dev/null || true; fi; mkdir -p /root/leg_out; { date -u; uname -a; cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max 2>/dev/null; } > /root/leg_out/retention-hardware.txt; r=$(cd /root/leg_out && pwd -P) && bash -s -- --bundle-tar "$r" . | gzip -c > /root/results-cpu-leg-retained.tgz && sha256sum /root/results-cpu-leg-retained.tgz' \
+        < "$ROOT/tools/box_persist_run.sh" > "$OUT/retention-remote.sha256" 2> "$OUT/retention.log" || return 1
     bssh 'cat /root/results-cpu-leg-retained.tgz' > "$OUT/results-complete.tgz" 2>> "$OUT/retention.log" || return 1
     local expected actual
     expected=$(awk 'NR==1 {print $1}' "$OUT/retention-remote.sha256")
     actual=$(shasum -a 256 "$OUT/results-complete.tgz" | awk '{print $1}')
     [ -n "$expected" ] && [ "$expected" = "$actual" ] || return 1
     gzip -t "$OUT/results-complete.tgz" 2>> "$OUT/retention.log" || return 1
-    tar xzf "$OUT/results-complete.tgz" -C "$OUT/remote" 2>> "$OUT/retention.log" || return 1
+    tar xzf "$OUT/results-complete.tgz" -C "$OUT/remote/leg_out" 2>> "$OUT/retention.log" || return 1
     local key="measurements/runpod-cpu/$POD_NAME/results-complete.tgz"
     sh "$ROOT/tools/dataset_store.sh" put-file "$OUT/results-complete.tgz" "$key" >> "$OUT/retention.log" 2>&1 || return 1
     printf '%s\n' "$key" > "$OUT/R2_OK"

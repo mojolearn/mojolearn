@@ -72,6 +72,9 @@ RES="${MOJOLEARN_RESULTS_DIR:?release_gate_job.sh runs under tools/box_persist_r
 case "$GATE_VENDOR:$GATE_TARGET" in nvidia:sm_89|amd:gfx942) ;; *) echo "release-gate-job: unsupported vendor/target" >&2; exit 2 ;; esac
 J="$RES/job"
 mkdir -p "$J" "$RES/out"
+# tools/box_persist_run.sh uploads only the results bundle (AGENTS.md "What a run keeps"); the release reads the built
+# autograd set back whole (tools/release.py gate_autograd_prior reuses it), so this job pins it
+printf '%s\n' 'out/autograd-bin/*' > "$RES/persist-keep.txt"
 [ ! -e "$GATE_WORK/out/gate-smoke.json" ] || { echo "release-gate-job: $GATE_WORK already holds a gate; a new job uses a new tag" >&2; exit 2; }
 mkdir -p "$GATE_WORK"
 exec > "$J/job.log" 2>&1
