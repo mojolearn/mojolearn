@@ -60,7 +60,7 @@ The rows above, plus the families' own fast kernels, which the rows do not see:
     matrix units    Apple simdgroup and NVIDIA/AMD MMA products in decomposition, neighbors, DBSCAN, hierarchy,
                     kernel methods and CNN fast kernels (x_decomp/, neighbors/, dbscan/, ...)
     approximate     ex2.approx / rcp.approx on NVIDIA and v_exp_f32 / v_rcp_f32 on AMD in the neural kernels
-    math            (core/neural_fast_math.mojo); fast exp forms in gradient boosting
+    math            (core/neural_fast_math.mojo); elsewhere the VENDOR_MATH row (the vendor's libm forms)
     any-order sums  atomic adds whose order is the order threads finish, in about 60 fast-gated files, most in
                     gbdt/, then ensemble/, x_decomp/, x_prep/, mamba/, dbscan/, glm/, kde/, neighbors/
 Not used by `fast`: FP16, FP8 and FP4 arithmetic (FP16 appears only as an input format widened to FP32). INT8
