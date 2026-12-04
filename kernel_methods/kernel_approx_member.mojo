@@ -25,11 +25,18 @@ the provider's exact limbs of X at fit); [4] gamma (kind 0); [5] coef0;
 bits (two's complement, as `km_seed` answers it).
 
 VIEWS: X dense row-major host float32 (read during the call only: no copy,
-nothing kept). transform writes float32 rows x n_components. Anything else
-is refused in words (a device-home view, a row or column index, a nonzero
-`fit_output`: the caller fits, then transforms). The chi2 kernels refuse
-negative X (`_km_chi2_input`), X is tested for NaN or infinity on the host
-(the estimator's admission test). Nystroem's n_components above the rows
+nothing kept). transform writes float32 rows x n_components. FIT with
+`fit_output = MEMBER_OP_TRANSFORM` (fit_transform, lane typed-core-L2 wave
+4b: the public door's joint route moved here) also writes the transform of
+the training rows into `dst`: Nystroem's one fit-and-transform entry
+(operation 7, X uploaded once) where the route's flag word has it
+(`km_nys_joint_described`), RBFSampler's resident one (operation 17, flag
+bit 8, KM_FAST_RBF_RESIDENT builds), else the fit and then the transform of
+the same X, as the door ran them. Anything else is refused in words (a
+device-home view, a row or column index). The chi2 kernels refuse negative
+X (`_km_chi2_input`), X is tested for NaN or infinity on the host (the
+estimator's admission test); `MEMBER_X_TESTED` (the public door ran those
+tests in its UNPACK) skips both scans and gamma='scale''s cell count. Nystroem's n_components above the rows
 becomes the rows (scikit-learn's rule); its UserWarning is the state's FIT
 NOTICE (`MEMBER_BLOCK_NOTICES` by name, one `MEMBER_NOTICE_NYSTROEM_COMPONENTS`),
 raised by the caller (core/member_notices.mojo).
@@ -64,7 +71,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_NOTICES,
-    MEMBER_IMPORT_DONE, member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_IMPORT_DONE, MEMBER_X_TESTED, member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from core.device_route import DEVICE_GPU
@@ -77,10 +84,11 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from kernel_methods.km_door_run import (
     KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_nonnegative, km_check_features, km_gamma_default,
-    km_check_scale_cells, km_check_components, km_components_clamp, km_nys_fit_operation,
+    km_check_scale_cells, km_check_components, km_components_clamp, km_nys_fit_operation, km_nys_joint_described,
+    KM_FLAG_RBF_JOINT,
 )
 from kernel_methods.native_call_run import (
-    KmCall, KmKernel, km_nys_fit_call, km_nys_transform_call, km_rbf_fit_call, km_rbf_transform_call,
+    KmCall, KmKernel, km_nys_fit_call, km_nys_transform_call, km_rbf_fit_call, km_rbf_transform_call, km_rbf_joint_call,
     km_scale_gamma_words, km_scale_gamma_value, KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_SCALE_GAMMA_LIMBS,
 )
 
@@ -279,6 +287,9 @@ def _x(slot: _Slot, call: _Call) raises:
     if count == 0 or call[].x.data < 0:
         # a fold X word (`_fold_op`): the provider's `_upload_checked` tests it on the device
         return
+    if (call[].flags & MEMBER_X_TESTED) != 0:
+        # The public door's UNPACK ran these tests once (lane typed-core-L2, wave 4b).
+        return
     if not host_all_finite_f32(_f32p(call[].x.data), count):
         raise Error("ValueError: " + admitted_finite_wording(estimator, "X"))
     var kernel = Int(slot[].params[1])
@@ -286,8 +297,14 @@ def _x(slot: _Slot, call: _Call) raises:
         km_check_nonnegative(Float64(family_min_f32(_f32p(call[].x.data), count)), "Nystroem")
 
 
+def _output_check(slot: _Slot, call: _Call, m: Int, q: Int) raises:
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != m or call[].dst.cols != q:
+        raise Error("TypeError: a " + _name(slot) + " member writes a dense host float32 rows x n_components buffer")
+
+
 def _fit(slot: _Slot, call: _Call) raises:
-    if call[].fit_output != 0:
+    var joint = call[].fit_output == MEMBER_OP_TRANSFORM
+    if call[].fit_output != 0 and not joint:
         member_unsupported(_name(slot), call[].fit_output)
     if call[].weights.rows > 0:
         # No MEMBER_CAN_SAMPLE_WEIGHT: a given weight is refused, never ignored.
@@ -307,7 +324,8 @@ def _fit(slot: _Slot, call: _Call) raises:
         # `_km_scale_gamma`: the provider's exact limbs of X's cells, the one
         # rounding in exact integer math.
         var cells = n * d
-        km_check_scale_cells(cells)
+        if (call[].flags & MEMBER_X_TESTED) == 0:
+            km_check_scale_cells(cells)
         var words = _limbs(route.entry.call, call[].x.data, cells)
         if fold_rbf and words[SGX_BAD] != 0:
             # The fold's admission test in the host test's wording (`_x`).
@@ -326,6 +344,8 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].clear()
     slot[].gamma = gamma
     slot[].cols = d
+    # The one fit-and-transform entry reads X by host address (a fold word goes fit, then transform).
+    var fused = False
     if _nystroem(slot):
         # scikit-learn's rule: n_components above the rows becomes the rows,
         # with the estimator's UserWarning (a fit notice: the caller raises it).
@@ -333,16 +353,23 @@ def _fit(slot: _Slot, call: _Call) raises:
         if kept != q:
             member_notice_add(slot[].notices, MEMBER_NOTICE_NYSTROEM_COMPONENTS, Float64(q), Float64(n))
             q = kept
+        if joint:
+            _output_check(slot, call, n, q)
+            fused = call[].x.data >= 0 and km_nys_joint_described(True, route.flags)
         var components = List[Float32](length=max(1, q * d), fill=Float32(0))
         var indices = List[Int32](length=max(1, q), fill=Int32(0))
         var normalization = List[Float32](length=max(1, q * q), fill=Float32(0))
         var eigenvalues = List[Float32](length=max(1, q), fill=Float32(0))
         var eigenvectors = List[Float32](length=max(1, q * q), fill=Float32(0))
         var scalars = List[Float64](length=1, fill=0.0)
-        var operation = km_nys_fit_operation(False, True, route.flags)
+        var operation = km_nys_fit_operation(fused, True, route.flags)
         var request = km_nys_fit_call(operation, call[].x.data, _f32(components), Int(indices.unsafe_ptr()),
             _f32(normalization), _f32(eigenvalues), _f32(eigenvectors), Int(scalars.unsafe_ptr()), n, d,
             _kernel(slot), q, _seed(slot))
+        if fused:
+            # ORDER MATCHES nystroem_fit_transform_ptr_binding: the seven fit
+            # addresses, then the n x q transform.
+            request.address(call[].dst.data)
         slot[].sweeps = _run(route.entry.call, request)
         slot[].first = components^
         slot[].second = normalization^
@@ -354,15 +381,29 @@ def _fit(slot: _Slot, call: _Call) raises:
         var weights = List[Float32](length=max(1, d * q), fill=Float32(0))
         var offset = List[Float32](length=max(1, q), fill=Float32(0))
         var scalars = List[Float64](length=2, fill=0.0)
-        var request = km_rbf_fit_call(_f32(weights), _f32(offset), Int(scalars.unsafe_ptr()), d, q, gamma,
-            _seed(slot))
-        _ = _run(route.entry.call, request)
+        if joint:
+            _output_check(slot, call, n, q)
+            fused = call[].x.data >= 0 and (route.flags & KM_FLAG_RBF_JOINT) != 0
+        if fused:
+            # lane apple-fast-w2-kfeat MOJOLEARN_KM_FAST_RBF_RESIDENT
+            # (kernel_methods/rbf_resident.mojo): the draws, the upload, the
+            # projection and every download in one call and one wait.
+            var request = km_rbf_joint_call(_f32(weights), _f32(offset), Int(scalars.unsafe_ptr()), call[].x.data,
+                call[].dst.data, d, q, gamma, _seed(slot), n)
+            _ = _run(route.entry.call, request)
+        else:
+            var request = km_rbf_fit_call(_f32(weights), _f32(offset), Int(scalars.unsafe_ptr()), d, q, gamma,
+                _seed(slot))
+            _ = _run(route.entry.call, request)
         slot[].sigma = scalars[0]
         slot[].scale = scalars[1]
         slot[].first = weights^
         slot[].second = offset^
     slot[].components = q
     slot[].fitted = True
+    if joint and not fused:
+        # The door's second call: the transform of the same admitted X.
+        _transform_run(slot, call)
 
 
 def _route_fold(call: _Call) -> Bool:
@@ -430,8 +471,16 @@ def _transform(slot: _Slot, call: _Call) raises:
     var d = slot[].cols
     var q = slot[].components
     km_check_features(call[].x.cols, d, estimator)
-    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != m or call[].dst.cols != q:
-        raise Error("TypeError: a " + estimator + " member writes a dense host float32 rows x n_components buffer")
+    _output_check(slot, call, m, q)
+    _transform_run(slot, call)
+
+
+def _transform_run(slot: _Slot, call: _Call) raises:
+    """The transform request of the fitted state over the checked `call.x`
+    into the checked `call.dst`."""
+    var m = call[].x.rows
+    var d = slot[].cols
+    var q = slot[].components
     if m == 0:
         return
     var entry = call[].route.entry.call

@@ -27,6 +27,7 @@ from kernel_methods.krr_resident import (
 from core.py2mojo_linear import py2mojo_linear_flags
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from kernel_methods.estimator import _family_ctx
+from kernel_methods.rbf_resident import KM_FAST_RBF_RESIDENT, rbf_sampler_fit_transform_into
 
 from kernel_methods.descriptor_schema import KERNEL_METHOD_ABI, KERNEL_METHOD_OPERATIONS
 from core.shared_slot import SharedSlot
@@ -514,7 +515,8 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
     if operation == 13:
         return GLOBAL_NUMERIC_MODE
     if operation == 14:
-        return Int(KRR_IDN_PTR_IN) | (Int(NYS_IDN_FIT_PTR_IN) << 1) | (Int(KM_FAST_PTR_IN) << 2)
+        return (Int(KRR_IDN_PTR_IN) | (Int(NYS_IDN_FIT_PTR_IN) << 1) | (Int(KM_FAST_PTR_IN) << 2)
+                | (Int(KM_FAST_RBF_RESIDENT) << 3))
     if operation == 15:
         return py2mojo_linear_flags()
     if operation == 16:
@@ -524,6 +526,18 @@ def km_native_operation(operation: Int, a: List[Int], p: List[Int], f: List[Floa
         var ctx = _family_ctx()
         scale_gamma_limbs_device(ctx, a[0], n, a[1])
         return n
+    if operation == 17:
+        # rbf_sampler_fit_transform_resident (lane typed-core-L2, wave 4b): the
+        # body the `fast` door's list entry ran
+        # (providers/python/kernel_methods_rbf_resident_pyapi_pack.mojo), in
+        # its address and word order; a KM_FAST_RBF_RESIDENT build only (flag
+        # word bit 8 says so).
+        comptime if KM_FAST_RBF_RESIDENT:
+            if len(a) != 5 or len(p) != 5:
+                raise Error("rbf_sampler_fit_transform: 5 addresses and 5 values")
+            rbf_sampler_fit_transform_into(p[0], p[1], f[2], p[3], p[4], a[0], a[1], a[2], a[3], a[4])
+            return 0
+        raise Error("kernel methods provider: rbf_sampler_fit_transform_resident is not in this build")
     raise Error("kernel methods provider: unknown operation")
 
 
