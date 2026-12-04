@@ -67,7 +67,7 @@ def fake_index(root, wheels, advertise=None):
     return (Path(root) / "simple").as_uri()
 
 
-def fake_install(monkeypatch, install=0, imported=0, quick=0, version=VERSION):
+def fake_install(monkeypatch, install=0, imported=0, quick=0, version=VERSION, result=None):
     """install_and_verify without a real pip install: the exit codes and versions a runner would record."""
     def run(args, request, out):
         request["install"] = dict(exit=install, installed={"mojolearn": version, "mojolearn-core": version}
@@ -75,7 +75,7 @@ def fake_install(monkeypatch, install=0, imported=0, quick=0, version=VERSION):
         if install == 0:
             request["import"] = dict(exit=imported, version=version if imported == 0 else None)
             if imported == 0:
-                request["verify_quick"] = dict(exit=quick)
+                request["verify_quick"] = dict(exit=quick, result=result)
     monkeypatch.setattr(P, "install_and_verify", run)
 
 
@@ -147,6 +147,15 @@ def test_a_failed_install_import_or_verify_fails_that_check(tmp_path, monkeypatc
     cov = {r["id"]: r["status"] for r in report["coverage"]}
     assert rc == 1 and cov[step] == "failed" and cov["published-artifact-hashes"] == "passed"
     assert report["failure"] == P.CHECK_FAILED and step in report["failure_why"]
+
+
+def test_a_failed_verify_quick_carries_the_verifiers_result_line(tmp_path, monkeypatch):
+    said = "RESULT: MISMATCH (verified 242 of 604 cell parts (3 divergent, 0 owed, 1 refused, 358 n/a)). exit 1"
+    fake_install(monkeypatch, quick=1, result=said)
+    cands = release_set(tmp_path / "cand")
+    rc, report = check(tmp_path, cands, fake_index(tmp_path / "index", cands))
+    assert rc == 1 and said in report["failure_why"]
+    assert report["checks"]["verify-quick"][0]["result"] == said
 
 
 def test_an_installed_distribution_at_another_version_fails_the_install_check(tmp_path, monkeypatch):

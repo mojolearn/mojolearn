@@ -1167,12 +1167,26 @@ def summary_markdown(ctx, entries, wheels, refs, root=ROOT):
         reasons.append("no admission record")
     if any(not r["ok"] for r in rows):
         reasons.append("failed column run(s): " + ", ".join(r["title"] for r in rows if not r["ok"]))
-    if table.get("parts_not_on_every_column"):
-        reasons.append("%s part(s) not on every column" % table["parts_not_on_every_column"])
     if not table:
         reasons.append("no table summary")
-    out.append("All columns agree: **%s**%s" % ("yes" if not reasons else "no", "" if not reasons else
-                                                 " (" + "; ".join(reasons) + ")"))
+    # Agreement and coverage are separate facts. A part some column never ran is a coverage gap, not a
+    # disagreement: the agreement line counts only parts that differ between columns that both ran them.
+    parts, equal = table.get("parts"), table.get("parts_equal_on_every_column")
+    missing = table.get("parts_not_on_every_column") or 0
+    differing = (parts - equal - missing) if isinstance(parts, int) and isinstance(equal, int) else None
+    if differing is None:
+        out.append("Parts that differ between columns: **not recorded** (no table summary)")
+    else:
+        out.append("Parts that differ between columns: **%d** of %d (%d equal on every column)" % (
+            differing, parts, equal))
+    cols = table.get("columns") or {}
+    if missing:
+        gaps = "; ".join("`%s` %d" % (c, parts - v["parts"]) for c, v in sorted(cols.items())
+                         if isinstance(parts, int) and isinstance(v.get("parts"), int) and v["parts"] < parts)
+        out.append("Coverage: %d part(s) are not run on every column (parts each column does not run: %s); "
+                   "a part a column does not run is not compared there." % (missing, gaps or "not recorded"))
+    if reasons:
+        out.append("Admission problems: " + "; ".join(reasons))
     out.append("")
     if isinstance(admitted, dict):
         out.append("- admitted at commit `%s`, table sha256 `%s` (%s)" % (
@@ -1226,7 +1240,16 @@ def summary_markdown(ctx, entries, wheels, refs, root=ROOT):
                 c.get("FAIL", 0), d.get("plan_count"), link(measure)))
         smoke = "gates/%s/gate-smoke.json" % vendor
         if smoke in docs:
-            out.append("- %s gate smoke: **%s** (%s)" % (vendor, docs[smoke].get("verdict") or "?", link(smoke)))
+            d = docs[smoke]
+            c, m = d.get("counts") or {}, d.get("measure") or {}
+            facts = []
+            if c:
+                facts.append("smoke %s passed, %s failed" % (c.get("PASSED", 0), c.get("FAILED", 0)))
+            if m.get("expected") is not None:
+                facts.append("measurement %s of %s lines, %d failed" % (m.get("expected"), m.get("planned_whole_plan"),
+                                                                         len(m.get("failed") or [])))
+            out.append("- %s gate smoke: **%s**, %s (%s)" % (vendor, d.get("verdict") or "?",
+                                                              "; ".join(facts) or "no counts recorded", link(smoke)))
     other = sorted(d for d in have if d.startswith(("gates/", "self-test-", "light-smoke-", "publish/", "checks/",
                                                     "compile/"))
                    and not d.endswith(("/shardcheck.json", "/measuresmoke.json", "/gate-smoke.json")))

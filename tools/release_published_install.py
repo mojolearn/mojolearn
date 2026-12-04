@@ -290,7 +290,7 @@ def judge(out, index_url=PYPI_INDEX):
     add("import", "import-mojolearn", imported.get("exit") == 0 and imported.get("version") == version,
         exit=imported.get("exit"), version=imported.get("version"))
     quick = request.get("verify_quick") or {}
-    add("verify-quick", "verify-quick", quick.get("exit") == 0, exit=quick.get("exit"))
+    add("verify-quick", "verify-quick", quick.get("exit") == 0, exit=quick.get("exit"), result=quick.get("result"))
     coverage = []
     for name in COVERAGE_IDS:
         items = rows[name]
@@ -314,6 +314,9 @@ def judge(out, index_url=PYPI_INDEX):
                 (wait or {}).get("polls")) if unlisted else NOTHING_RESOLVED)
         else:
             failure, failure_why = CHECK_FAILED, ", ".join(r["id"] for r in coverage if r["status"] != "passed")
+            said = (request.get("verify_quick") or {}).get("result")
+            if said and "verify-quick" in failure_why:
+                failure_why += " (" + said[:300] + ")"
     return dict(schema=REPORT_SCHEMA, tool=TOOL, version=version, index_url=request.get("index_url"),
                 runner=request.get("runner"), published=published, mismatch=mismatch, coverage=coverage,
                 checks=rows, status="passed" if passed else "failed", exit_code=0 if passed else 1,
@@ -401,8 +404,13 @@ def install_and_verify(args, request, out):
     request["import"] = dict(exit=probe.returncode, version=lines[-1].strip() if lines else None)
     if probe.returncode != 0:
         return
-    request["verify_quick"] = dict(exit=_run([python, "-m", "mojolearn", "verify", "--quick"], out / "verify-quick.log",
-                                             args.verify_timeout, cwd=str(scratch_dir("published-cwd-"))))
+    log = out / "verify-quick.log"
+    code = _run([python, "-m", "mojolearn", "verify", "--quick"], log, args.verify_timeout,
+                cwd=str(scratch_dir("published-cwd-")))
+    # Keep the verifier's own verdict line, so a failed step says what failed without the log.
+    text = log.read_text(errors="replace") if log.is_file() else ""
+    result = next((ln.strip() for ln in reversed(text.splitlines()) if ln.startswith("RESULT:")), None)
+    request["verify_quick"] = dict(exit=code, result=result)
 
 
 def check(args):

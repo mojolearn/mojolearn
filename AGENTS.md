@@ -548,6 +548,15 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
 
 ## 4. Releases
 
+### No maintained documentation of verify success or failure (Andrew, 2026-12-04)
+
+- We run the checks. We maintain NO documentation of whether they passed or failed: no summary, README, status
+  page, table, badge, changelog line or doc sentence saying verify, a release check, a gate or a column passed,
+  failed, agreed or did not. Such text goes out of date and is wrong the day after it is written.
+- The tools' own machine records (JSON, logs) may be kept as raw records. Nothing is written from them for people
+  to read as a verdict, and no doc is updated to say a check passed or failed.
+- A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
+
 ### Fix everything before a release (Andrew, 2026-11-08)
 
 - We fix everything we can before a release. We do not release while there is more work to incorporate: known
