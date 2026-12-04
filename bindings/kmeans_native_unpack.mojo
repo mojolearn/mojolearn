@@ -20,6 +20,7 @@ from bindings.admitted_family_door import (
 from providers.python.array_metadata_pyapi_door import ArrayPin, array_python_shape
 from bindings.admitted_input_unpack import AdmittedX, admit_x_unrecorded, admitted_finite_refuse
 from bindings.device_rows_door import door_is_device_rows, door_rows_refuse
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from bindings.py_cpython_table import cpython_table
@@ -148,7 +149,7 @@ def _kmeans_metric(fields: PythonObject, context: PythonObject) raises -> Int:
                         + ", got " + family_repr(metric))
         return Int(py=table[metric])
     _kmeans_conversion_scalar(metric, context)
-    return Int(py=family_call(native_loaded_module("builtins").int, metric))
+    return Int(py=family_call(builtin_types()[].t_int, metric))
 
 
 # TOMBSTONE: P1_KMEANS_CALLABLE_INIT (removed: the user's callable init plus numpy.asarray / RandomState called inside KMeans.fit) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.

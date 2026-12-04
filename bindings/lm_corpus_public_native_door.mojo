@@ -10,6 +10,7 @@ nothing: they are UNPACK of stored fields and PACK of a dictionary or text.
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
 from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_error_class import error_without_class
 from bindings.mode_metadata_native_door import _fields, _class_fields
@@ -66,13 +67,13 @@ from bindings.lm_keys_unpack import (
 from bindings.py_balanced import py_item
 
 def _prefix(value: PythonObject) raises -> String:
-    if py_type(value) is not native_loaded_module("builtins").str:
+    if py_type(value) is not builtin_types()[].t_str:
         raise Error("TypeError: corpus fingerprints require ordinary strings")
     return String(value[py_call(native_loaded_module("builtins").slice, 0, 16)])
 
 
 def _positive(value: PythonObject, name: String) raises -> Int:
-    if py_type(value) is not native_loaded_module("builtins").int:
+    if py_type(value) is not builtin_types()[].t_int:
         raise Error("ValueError: mojolearn: " + name + " must be a positive int")
     var n = Int(py=value)
     if n < 1:
@@ -173,8 +174,8 @@ def _prepare(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = _positive(args[7], "batch_documents")
     _progress(args[8])
     var vocab = args[1]
-    var bi = native_loaded_module("builtins")
-    if py_type(vocab) is bi.str and String(vocab) == "bytes":
+    var bi = builtin_types()
+    if py_type(vocab) is bi[].t_str and String(vocab) == "bytes":
         raise Error("ValueError: mojolearn: byte training has no vocabulary to prepare; use the byte schedule instead of lm_corpus.prepare")
     var cache = _default_cache() if args[2] is None else corpus_path(args[2], True)
     var corpus = corpus_path(args[0], True, True)
@@ -413,8 +414,8 @@ struct LmCorpusIteratorHandle(Movable, Writable):
 def _prefetch(owner: PythonObject, start_value: PythonObject, steps_value: PythonObject,
               depth_value: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = lm_keys()
-    var bi = native_loaded_module("builtins")
-    if py_type(start_value) is not bi.int or py_type(steps_value) is not bi.int or py_type(depth_value) is not bi.int:
+    var bi = builtin_types()
+    if py_type(start_value) is not bi[].t_int or py_type(steps_value) is not bi[].t_int or py_type(depth_value) is not bi[].t_int:
         raise Error("ValueError: prefetch start_step/steps require nonnegative ints and depth a positive int")
     var start = Int(py=start_value)
     var steps = Int(py=steps_value)

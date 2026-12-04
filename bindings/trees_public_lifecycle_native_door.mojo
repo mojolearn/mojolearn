@@ -4,6 +4,7 @@
 # use this envelope instead of the Python _mode/_sk_validate decorators.
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains, py_fields
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.classical_arrays_door import classical_is_array
@@ -112,7 +113,7 @@ def forest_public_operation(model: PythonObject, operation: Int, opname: String,
         # Array/tuple-of-Arrays even externally with NumPy loaded. Preserve
         # that boundary and Float32 means, including regressors.
         return forest_auxiliary(model, method, args, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     # Once per configuration, not per call (lane perf-trees-owed): the
     # identity record of the stored constructor arguments lives in the
@@ -174,7 +175,7 @@ def forest_public_operation(model: PythonObject, operation: Int, opname: String,
         else:
             y = classical_check_y(y, rows, name, context, True)
         var depth_object = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
-        if py_type(depth_object) is not b.int:
+        if py_type(depth_object) is not b[].t_int:
             raise Error("TypeError: native forest fit depth must be an exact integer")
         var depth = Int(py=depth_object)
         py_setitem(fields, nk[].k__mojolearn_fitting, PythonObject(depth + 1))

@@ -47,8 +47,9 @@
 # ones the classical owners already call.
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_type
+from bindings.py_balanced import py_type, _is_exact_dict
+from bindings.py_scalars import builtin_types
+from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
@@ -138,11 +139,11 @@ def _labels_operation(op: Int, args: PythonObject, context: PythonObject) raises
 
 def labels_native_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: labels_native_call requires an operation code, arguments and context")
-        var b = native_loaded_module("builtins")
-        if py_type(call[0]) is not b.int or py_type(call[1]) is not b.tuple or py_type(call[2]) is not b.dict:
+        var call = c_entry_args(args_ptr, 3, "TypeError: labels_native_call requires an operation code, arguments and context")
+        var bt = builtin_types()
+        # `call` is this entry's own argument tuple, an exact tuple, so its type is the `tuple` the old check read
+        # from builtins; the context is an exact dict as before.
+        if py_type(call[0]) is not bt[].t_int or py_type(call[1]) is not py_type(call) or not _is_exact_dict(call[2]):
             raise Error("TypeError: labels_native_call requires an exact int code, argument tuple and context dictionary")
         var context = call[2]
         classical_connect_numpy(context)

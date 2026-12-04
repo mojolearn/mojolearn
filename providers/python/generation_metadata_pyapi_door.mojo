@@ -12,6 +12,7 @@
 # concurrent model mutation during execution.
 from std.collections import Dict
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_get, py_type, py_call, py_contains
@@ -88,15 +89,15 @@ def _generation_fields(value: PythonObject, names: PythonObject, allow_state: Bo
 
 
 def _generation_number(value: PythonObject) raises -> Float64:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var cls = py_type(value)
-    if cls is not bi.int and cls is not bi.float and cls is not bi.bool:
+    if cls is not bi[].t_int and cls is not bi[].t_float and cls is not bi[].t_bool:
         raise Error("TypeError: generation requires captured native numeric metadata")
     return Float64(py=value)
 
 
 def _generation_bool(value: PythonObject) raises -> Bool:
-    if py_type(value) is not native_loaded_module("builtins").bool:
+    if py_type(value) is not builtin_types()[].t_bool:
         raise Error("TypeError: generation requires captured native boolean metadata")
     return Bool(py=value)
 
@@ -241,7 +242,7 @@ struct GenerationLayerSnapshot(Copyable, Movable):
             # A COPY of the weight list (`list(block["_w"])`): `Python.list(x)` is the one-item list [x], whose
             # item j + 2 does not exist ("list assignment index out of range" on every GPU fixed15 layer with
             # planes; lane gs-fix-2, numeric-profile-parts / numeric-profile-parallel-default).
-            var values = py_call(native_loaded_module("builtins").list, block["_w"])
+            var values = py_call(builtin_types()[].t_list, block["_w"])
             var triples = block["_int15"]
             model_sequence(triples)
             for j in range(len(triples)):  # driver-loop: over the seven projection slots

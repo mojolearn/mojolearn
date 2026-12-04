@@ -6,6 +6,7 @@ copied by C into an `array('B')`, whose address and length go to the typed
 kernel; the shell never hashes. These replace hashlib.sha256 in the shells
 with the same digests over the same bytes in the same order.
 """
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call
@@ -27,7 +28,7 @@ def sha256_update(mut hasher: Sha256, value: PythonObject) raises:
 
 def sha256_update_text(mut hasher: Sha256, value: PythonObject) raises:
     """hasher.update(str(value).encode("utf-8"))."""
-    hasher.update_text(String(py_call(native_loaded_module("builtins").str, value)))
+    hasher.update_text(String(py_call(builtin_types()[].t_str, value)))
 
 
 def sha256_hexdigest(value: PythonObject) raises -> PythonObject:

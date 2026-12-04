@@ -8,7 +8,7 @@
 # `AdmittedBuf`).
 from std.python import PythonObject
 from bindings.py_balanced import py_call
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.tensor_view import TensorView, base_format, _format_name, _typestr_name
 
 # TOMBSTONE: LinAdmission, LinBuf, LinBufferPin, register_lin_buffer_pin,
@@ -22,7 +22,7 @@ from bindings.tensor_view import TensorView, base_format, _format_name, _typestr
 
 def lin_truth(value: PythonObject) raises -> Bool:
     """`bool(value)`."""
-    return Bool(py=py_call(native_loaded_module("builtins").bool, value))
+    return Bool(py=py_call(builtin_types()[].t_bool, value))
 
 
 def lin_dtype_name(obj: PythonObject, v: TensorView) raises -> String:

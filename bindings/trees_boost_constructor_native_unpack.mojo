@@ -4,6 +4,7 @@
 # checks, their order and wording, the stored parameters and the seed checks
 # are the former Python `_DARTBase.__init__` and `_trees_seed`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_fields, py_setitem
 from bindings.py_typed_call import py_call_typed
@@ -16,17 +17,17 @@ from bindings.py_balanced import py_item
 def _is_bool(value: PythonObject) raises -> Bool:
     """`_labels.is_bool`: Python's bool or NumPy's bool_."""
     var t = py_type(value)
-    return t is native_loaded_module("builtins").bool or String(t.__name__) == "bool_"
+    return t is builtin_types()[].t_bool or String(t.__name__) == "bool_"
 
 
 def _float(value: PythonObject) raises -> Float64:
     """`float(value)`; a refused conversion keeps its Python class."""
-    return Float64(py=py_call_typed(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call_typed(builtin_types()[].t_float, value))
 
 
 def _int_below(value: PythonObject, bound: Int) raises -> Bool:
     """`int(value) < bound`, compared as Python integers (no overflow)."""
-    var parsed = py_call_typed(native_loaded_module("builtins").int, value)
+    var parsed = py_call_typed(builtin_types()[].t_int, value)
     return Bool(py=parsed < PythonObject(bound))
 
 

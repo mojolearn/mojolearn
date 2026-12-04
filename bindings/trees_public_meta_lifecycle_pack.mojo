@@ -10,7 +10,7 @@
 # documented Python fallbacks if needed; this implementation introduces none
 # and still requires integrated compilation and public-runtime validation.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.classical_validate_unpack import classical_check_x, classical_estimator_name
 from bindings.admitted_input_unpack import admit_x_unrecorded
@@ -81,10 +81,10 @@ def meta_public_operation(model: PythonObject, operation: String, args: PythonOb
     var call_args = Python.tuple(x, args[1], args[2]) if fitting or method == "score" else Python.tuple(x)
     var result = PythonObject(None)
     if fitting:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var nk = trees_keys()
         var saved = py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))
-        if py_type(saved) is not b.int:
+        if py_type(saved) is not b[].t_int:
             raise Error("TypeError: native meta-estimator fit depth must be an exact integer")
         var depth = Int(py=saved)
         py_setitem(fields, nk[].k__mojolearn_fitting, PythonObject(depth + 1))
