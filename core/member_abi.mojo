@@ -319,6 +319,16 @@ comptime MEMBER_DERIVED = 256
 #: test word). 0 (the default, every existing caller): the member tests X as
 #: it does today.
 comptime MEMBER_X_FINITE = 512
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L5,
+#: wave 4d; L5 owns 4194304 and 8388608): X is a SciPy-layout CSR, never
+#: densified: `call.x.data` is the address of the caller's CSR request block
+#: (core/tsvd_csr_api.mojo, TSVD_CSR_WORDS Int words: ptr, idx, val, nnz; the
+#: member writes the route words 4..7 of that block), `call.x.rows` x
+#: `call.x.cols` the CSR's shape, `dtype` MEMBER_F32. The caller has decided
+#: the sparse route applies (a kind documents its rule, PCA:
+#: core/decomposition_member.mojo `pca_csr_plan`). 0 (the default, every
+#: existing caller): X is a dense view.
+comptime MEMBER_X_CSR = 4194304
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
