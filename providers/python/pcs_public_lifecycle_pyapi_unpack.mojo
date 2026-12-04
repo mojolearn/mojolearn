@@ -3,6 +3,7 @@
 # finite/width checks and both fit_transform stages; target owners survive it.
 from bindings.admitted_finite_wording import admitted_finite_wording
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module, _loaded_fields
 from bindings.mode_metadata_native_door import _fields, _class_fields, _fitted
@@ -44,12 +45,12 @@ def _pcs_finite_policy(source: PythonObject, context: PythonObject) raises -> In
     # Match _sk_validate.describe/_check_X after native admission, without
     # rereading an exporter's metadata. 0 skips; 1 is an ordinary buffer;
     # 2 is a nested sequence whose first leaf is a real floating scalar.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         var first = source
         var depth = 0
-        while py_type(first) is b.list or py_type(first) is b.tuple:  # driver-loop: first-element sequence kind, never buffer metadata
+        while py_type(first) is b[].t_list or py_type(first) is b[].t_tuple:  # driver-loop: first-element sequence kind, never buffer metadata
             if len(first) == 0:
                 return 0
             first = first[0]
@@ -57,7 +58,7 @@ def _pcs_finite_policy(source: PythonObject, context: PythonObject) raises -> In
             if depth > 64:
                 raise Error("TypeError: native PCS input nesting exceeds the supported depth")
         var first_cls = py_type(first)
-        if first_cls is b.float:
+        if first_cls is b[].t_float:
             return 2
         if py_get(context, "ndarray") is not None:
             var dtype = native_numpy_dtype(context)
@@ -67,7 +68,7 @@ def _pcs_finite_policy(source: PythonObject, context: PythonObject) raises -> In
                     return 2
         return 0
     if (cls is context["array_class"] or cls is py_get(context, "ndarray")
-            or cls is b.memoryview or cls is context["array_type"] or cls is b.bytearray):
+            or cls is b[].t_memoryview or cls is context["array_type"] or cls is b[].t_bytearray):
         return 1
     # Sparse, pandas, Torch and other admitted frame inputs did not run the
     # old buffer/list-only finite check. Their native preparation still runs.

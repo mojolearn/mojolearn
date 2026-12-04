@@ -138,6 +138,7 @@ from core.soft_f64 import sf64_sqrt, sf64_to_f32
 from checks.numerics import NUMERIC_FAST as _NUMERIC_FAST
 from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.input_device import device_buffer_any_negative
+from kernel_methods.km_door_run import km_chi2_refuse
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from svm.impl.svm_parameter import KernelParams
 from x_decomp.cells import F32Ptr
@@ -305,7 +306,7 @@ def krr_chi2_fold_check(ctx: DeviceContext, x: DeviceBuffer[DType.float32], xadd
     if xaddr >= 0 or not (kp.kernel == KM_KERNEL_CHI2 or kp.kernel == KM_KERNEL_ADDITIVE_CHI2):
         return
     if device_buffer_any_negative(ctx, x, n):
-        raise Error("mojolearn KernelRidge: X contains negative values (the chi2 kernels need x >= 0)")
+        km_chi2_refuse("KernelRidge")
 
 
 def nys_chi2_fold_check(ctx: DeviceContext, x: DeviceBuffer[DType.float32], xaddr: Int, n: Int,
@@ -317,7 +318,7 @@ def nys_chi2_fold_check(ctx: DeviceContext, x: DeviceBuffer[DType.float32], xadd
     if xaddr >= 0 or not (kernel == KM_KERNEL_CHI2 or kernel == KM_KERNEL_ADDITIVE_CHI2):
         return
     if device_buffer_any_negative(ctx, x, n):
-        raise Error("mojolearn Nystroem: X contains negative values (the chi2 kernels need x >= 0)")
+        km_chi2_refuse("Nystroem")
 
 
 def _upload_checked(ctx: DeviceContext, xaddr: Int, n_rows: Int, n_cols: Int, what: String) raises -> DeviceBuffer[

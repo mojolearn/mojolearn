@@ -2,9 +2,9 @@
 # Native zero-copy Array construction. Admission precedes buffer acquisition;
 # only retained native slots publish the completed object, without callbacks.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.py_typed_call import py_call_typed, typed_python_error
@@ -31,7 +31,7 @@ def _tuple(values: List[Int]) raises -> PythonObject:
     var result = Python.list()
     for i in range(len(values)):  # small-loop(captured buffer shape or stride words)
         _ = py_call(result.append, PythonObject(values[i]))
-    return py_call(native_loaded_module("builtins").tuple, result)
+    return py_call(builtin_types()[].t_tuple, result)
 
 
 def _dtype(original: String, itemsize: Int, context: PythonObject) raises -> String:
@@ -68,11 +68,11 @@ def _admit_buffer(value: PythonObject, context: PythonObject, depth: Int = 0) ra
     var nk = array_keys()
     if depth > 64:
         raise Error("TypeError: native buffer exporter nesting exceeds the supported limit")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.memoryview:
+    if cls is b[].t_memoryview:
         # The typed native descriptor also preserves a released view's ValueError.
-        var owner = py_call_typed(py_item(b.memoryview.__dict__, nk[].k_obj).__get__, value)
+        var owner = py_call_typed(py_item(b[].t_memoryview.__dict__, nk[].k_obj).__get__, value)
         if owner is not None:
             _admit_buffer(owner, context, depth + 1)
         return
@@ -103,7 +103,7 @@ def _admit_buffer(value: PythonObject, context: PythonObject, depth: Int = 0) ra
             for code in ["<f4", "<f8", "<i4", "<i8", "<u4", "<u1", "<f2", "<u2", "<i1", "<c8", "<c16"]:  # small-loop(supported native scalar exporter metadata and complex refusal)
                 var dtype = py_call(dtype_class, PythonObject(code))
                 _ = py_call(scalar_types.append, dtype.type)
-            scalar_types = py_call(b.tuple, scalar_types)
+            scalar_types = py_call(b[].t_tuple, scalar_types)
             py_setitem(context, nk[].k_from_buffer_scalar_types, scalar_types)
         for i in range(len(scalar_types)):  # small-loop(exact supported native scalar exporters)
             if cls is scalar_types[i]:
@@ -114,20 +114,20 @@ def _admit_buffer(value: PythonObject, context: PythonObject, depth: Int = 0) ra
 def array_from_buffer(cls: PythonObject, obj: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = array_keys()
     var slots = _slots(cls, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var store = obj
     var base = PythonObject(None)
     var captured = Python.dict()
     var is_array = _is_array_class(py_type(obj), context)
     if is_array:
         var source_slots = _slots(py_type(obj), context)
-        var names = py_call(b.list, source_slots.keys())
+        var names = py_call(b[].t_list, source_slots.keys())
         for i in range(len(names)):  # small-loop(capture each native Array field exactly once)
             py_setitem(captured, names[i], py_call(source_slots[names[i]].__get__, obj, py_type(obj)))
         store = py_item(captured, nk[].k__store)
         if store is None:
             store = py_item(captured, nk[].k__mv)
-            if py_type(store) is not b.memoryview or store.obj is None:
+            if py_type(store) is not b[].t_memoryview or store.obj is None:
                 raise Error("TypeError: Array.from_buffer needs retained native backing storage")
         base = obj
     _admit_buffer(store, context)
@@ -154,12 +154,12 @@ def array_from_buffer(cls: PythonObject, obj: PythonObject, context: PythonObjec
     var address = layout.address
     var readonly = layout.readonly
     if is_array:
-        if (py_type(py_item(captured, nk[].k_shape)) is not b.tuple or py_type(py_item(captured, nk[].k_strides)) is not b.tuple
-                or py_type(py_item(captured, nk[].k_dtype)) is not b.str or py_type(py_item(captured, nk[].k_order)) is not b.str
-                or py_type(py_item(captured, nk[].k__readonly)) is not b.bool):
+        if (py_type(py_item(captured, nk[].k_shape)) is not b[].t_tuple or py_type(py_item(captured, nk[].k_strides)) is not b[].t_tuple
+                or py_type(py_item(captured, nk[].k_dtype)) is not b[].t_str or py_type(py_item(captured, nk[].k_order)) is not b[].t_str
+                or py_type(py_item(captured, nk[].k__readonly)) is not b[].t_bool):
             raise Error("TypeError: Array.from_buffer requires native shape, dtype and layout metadata")
         for name in ["_addr", "size", "nbytes", "ndim", "itemsize"]:  # small-loop(native Array size/address schema)
-            if py_type(captured[name]) is not b.int:
+            if py_type(captured[name]) is not b[].t_int:
                 raise Error("TypeError: Array.from_buffer requires native integer size metadata")
         dtype = String(py_item(captured, nk[].k_dtype))
         order = String(py_item(captured, nk[].k_order))
@@ -168,7 +168,7 @@ def array_from_buffer(cls: PythonObject, obj: PythonObject, context: PythonObjec
         shape = List[Int]()
         var dims = py_item(captured, nk[].k_shape)
         for i in range(len(dims)):  # small-loop(admit captured Array dimensions)
-            if py_type(dims[i]) is not b.int or Int(py=dims[i]) < 0:
+            if py_type(dims[i]) is not b[].t_int or Int(py=dims[i]) < 0:
                 raise Error("TypeError: Array.from_buffer requires nonnegative integer dimensions")
             shape.append(Int(py=dims[i]))
         address = Int(py=py_item(captured, nk[].k__addr))
@@ -197,7 +197,7 @@ def array_from_buffer(cls: PythonObject, obj: PythonObject, context: PythonObjec
                 or Int(py=py_item(captured, nk[].k_itemsize)) != itemsize):
             raise Error("ValueError: Array storage metadata is inconsistent")
         for i in range(len(shape)):  # small-loop(validate source layout against its captured order)
-            if py_type(old_strides[i]) is not b.int or (count != 0 and shape[i] > 1 and Int(py=old_strides[i]) != strides[i]):
+            if py_type(old_strides[i]) is not b[].t_int or (count != 0 and shape[i] > 1 and Int(py=old_strides[i]) != strides[i]):
                 raise Error("ValueError: Array strides differ from its declared contiguous order")
     var available = layout.count * layout.itemsize
     var offset = address - layout.address if nbytes != 0 else 0

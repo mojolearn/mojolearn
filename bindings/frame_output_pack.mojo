@@ -49,6 +49,7 @@ Module state: none. The libraries' constructors are cached in the context
 dictionary `_frame_output.py` owns (`libraries`), written only by the set entry.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_balanced import py_call, py_type, py_get, py_item, py_setitem, py_contains, py_fields
@@ -83,8 +84,8 @@ def _call_kept(callable: PythonObject, args: PythonObject, kwargs: PythonObject)
 def _class_function(model: PythonObject, name: PythonObject) raises -> PythonObject:
     """The class's own member `name` (the instance dictionary skipped): the
     first class of the MRO whose namespace holds it; None when none does."""
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, PythonObject("__mro__")).__get__, py_type(model))
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, PythonObject("__mro__")).__get__, py_type(model))
     for k in range(len(mro)):  # driver-loop: over the class ancestry (model structure), not data
         var fields = py_fields(mro[k])
         if py_contains(fields, name):
@@ -101,7 +102,7 @@ def _package_function(function: PythonObject) raises -> Bool:
     if py_type(function) is not native_loaded_module("types").FunctionType:
         return False
     var module = function.__module__
-    if py_type(module) is not native_loaded_module("builtins").str:
+    if py_type(module) is not builtin_types()[].t_str:
         return False
     var text = String(module)
     return text.startswith("mojolearn.") and not text.startswith("mojolearn.tests")
@@ -232,7 +233,7 @@ def _table(model: PythonObject, data: PythonObject, x: PythonObject, kind: Strin
     `get_feature_names_out` when `_frame_call`'s ancestry walk met it in
     `mro[0:at]`, else None and the walk goes on from `at` (lane
     perf-leftovers-1: one walk of the ancestry per table call, was two)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names_key = PythonObject("get_feature_names_out")
     var names_function = found
     var k = at
@@ -242,7 +243,7 @@ def _table(model: PythonObject, data: PythonObject, x: PythonObject, kind: Strin
             names_function = py_item(fields, names_key)
         k += 1
     var names_method = _bind_package(model, names_function, names_key)
-    var names = py_call(b.list, _call_kept(names_method, py_call(b.tuple), PythonObject(None)))
+    var names = py_call(b[].t_list, _call_kept(names_method, py_call(b[].t_tuple), PythonObject(None)))
     var keywords = Python.dict()
     if kind == "pandas":
         var index = PythonObject(None)
@@ -260,7 +261,7 @@ def _table(model: PythonObject, data: PythonObject, x: PythonObject, kind: Strin
         return _call_kept(library[1], Python.tuple(data), keywords)
     # Arrow stores a table by column: one pyarrow array per output column.
     var arrays = Python.list()
-    var everything = py_call(b.slice, PythonObject(None))
+    var everything = py_call(b[].t_slice, PythonObject(None))
     var columns = Int(py=data.shape[1])
     for j in range(columns):  # driver-loop: over the output columns (Arrow's layout is one array per column)
         var column = py_item(data, Python.tuple(everything, j))
@@ -279,8 +280,8 @@ def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
     # lane perf-leftovers-1 (regress-audit-5): ONE walk of the class ancestry finds the method (the first class
     # holding it, as `_class_function`) and, in the classes it passes, `get_feature_names_out`, which `_table`
     # reads; before, `_table` fetched the ancestry and walked it again from the start.
-    var b0 = native_loaded_module("builtins")
-    var mro = py_call(py_item(b0.type.__dict__, PythonObject("__mro__")).__get__, py_type(model))
+    var b0 = builtin_types()
+    var mro = py_call(py_item(b0[].t_type.__dict__, PythonObject("__mro__")).__get__, py_type(model))
     var names_key = PythonObject("get_feature_names_out")
     var function = PythonObject(None)
     var names_function = PythonObject(None)
@@ -297,9 +298,9 @@ def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
     var result = _call_kept(bound, args, kwargs)
     _ = bound
     var library = _library(kind, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var first = result
-    var wrapped = py_type(result) is b.tuple
+    var wrapped = py_type(result) is b[].t_tuple
     if wrapped:
         if len(result) == 0:
             return result
@@ -312,9 +313,9 @@ def _frame_call(method: PythonObject, args: PythonObject, kwargs: PythonObject,
     var table = _table(model, first, _input_x(args, kwargs), kind, library, mro, at, names_function)
     if not wrapped:
         return table
-    var parts = py_call(b.list, result)
+    var parts = py_call(b[].t_list, result)
     py_setitem(parts, PythonObject(0), table)
-    return py_call(b.tuple, parts)
+    return py_call(b[].t_tuple, parts)
 
 
 def _frame_state(record: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -323,8 +324,8 @@ def _frame_state(record: PythonObject, context: PythonObject) raises -> PythonOb
     without the records `set_output` stored, and as the slot state the kind,
     which reconstruction assigns to `_mojolearn_frame_output_restore`."""
     var model = record[0]
-    var b = native_loaded_module("builtins")
-    var state = py_call(b.dict, py_fields(model))
+    var b = builtin_types()
+    var state = py_call(b[].t_dict, py_fields(model))
     var method_type = py_item(context, PythonObject("method_type"))
     var state_type = py_item(context, PythonObject("state_type"))
     var names = Python.tuple("transform", "fit_transform", "__getstate__")

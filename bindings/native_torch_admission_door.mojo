@@ -7,6 +7,7 @@
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from core.shared_slot import SharedSlot
 from bindings.native_keys_unpack import native_keys
@@ -38,15 +39,15 @@ comptime NATIVE_TORCH = SharedSlot[NativeTorchBoundary, "MojolearnNativeTorchAdm
 
 
 def _torch_type_fields(cls: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     # Use type's native dictionary descriptor, bypassing a custom metaclass's
     # __getattribute__ and any user property named __dict__.
     var nk = native_keys()
-    return py_call(py_item(bi.type.__dict__, nk[].k___dict__).__get__, cls)
+    return py_call(py_item(bi[].t_type.__dict__, nk[].k___dict__).__get__, cls)
 
 
 def native_torch_exact(cls: PythonObject) raises -> Bool:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var sys = native_loaded_module("sys")
     var module = py_get(sys.modules, "torch._tensor")
     if module is None or py_type(module) is not py_type(sys):
@@ -171,8 +172,8 @@ def native_torch_admit(value: PythonObject) raises:
     var mods = NativeModules()
     if class_record(mods, _TORCH_BASE_SLOT, cls) is None:
         var nk = native_keys()
-        var bi = native_loaded_module("builtins")
-        var hierarchy = py_call(py_item(bi.type.__dict__, nk[].k___mro__).__get__, cls)
+        var bi = builtin_types()
+        var hierarchy = py_call(py_item(bi[].t_type.__dict__, nk[].k___mro__).__get__, cls)
         var has_base = False
         for i in range(len(hierarchy)):  # driver-loop: over native Tensor class ancestry metadata
             has_base = has_base or hierarchy[i] is cache[].base

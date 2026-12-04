@@ -5,6 +5,7 @@
 # Fixed one-word seeds are import-time metadata, never caller input or output.
 from std.ffi import c_int, c_size_t, external_call
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.sys.info import CompilationTarget
 from bindings.native_loaded_module_door import native_loaded_module
@@ -257,9 +258,9 @@ def native_array_empty(code: String) raises -> PythonObject:
 
 
 def native_array_from_bytes(code: String, source: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
-    if cls is not b.bytes and cls is not b.bytearray and cls is not b.memoryview:
+    if cls is not b[].t_bytes and cls is not b[].t_bytearray and cls is not b[].t_memoryview:
         raise Error("TypeError: native array bytes require an exact native byte buffer")
     var result = native_array_empty(code)
     _ = py_call(result.frombytes, source)
@@ -267,11 +268,11 @@ def native_array_from_bytes(code: String, source: PythonObject) raises -> Python
 
 
 def native_array_from_values(code: String, source: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
     var metadata = _storage_metadata()
     var native_array = _storage_type(metadata)
-    if cls is not b.list and cls is not b.tuple and cls is not native_array:
+    if cls is not b[].t_list and cls is not b[].t_tuple and cls is not native_array:
         raise Error("TypeError: native array values require a native array or exact numeric sequence")
     # Callers normalize NumPy/buffer leaves through their existing native input
     # paths. Reject Python scalar conversion protocols before native append can
@@ -282,10 +283,10 @@ def native_array_from_values(code: String, source: PythonObject) raises -> Pytho
         # check: its iteration yields exact primitives).
         ref cpy = Python().cpython()
         var t = cpython_table()
-        var is_list = cls is b.list
-        var int_type = b.int._obj_ptr
-        var float_type = b.float._obj_ptr
-        var bool_type = b.bool._obj_ptr
+        var is_list = cls is b[].t_list
+        var int_type = b[].t_int._obj_ptr
+        var float_type = b[].t_float._obj_ptr
+        var bool_type = b[].t_bool._obj_ptr
         for i in range(len(source)):  # driver-loop: over caller-provided scalar ABI types before native conversion
             var raw = t[].PyList_GetItem(source._obj_ptr, i) if is_list else t[].PyTuple_GetItem(source._obj_ptr, i)
             if not raw:
@@ -302,6 +303,6 @@ def native_array_from_values(code: String, source: PythonObject) raises -> Pytho
     # admitted above; no Python iterator or scalar-conversion hook is called.
     var values = source
     if cls is native_array and String(source.typecode) != code:
-        values = py_call(b.list, source)
+        values = py_call(b[].t_list, source)
     _ = py_call(result.extend, values)
     return result

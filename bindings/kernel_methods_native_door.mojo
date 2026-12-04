@@ -69,8 +69,11 @@ from kernel_methods.native_call_run import (
     km_krr_fit_call, km_krr_predict_call, km_krr_prepare_call,
     km_nys_fit_call, km_nys_transform_call, km_rbf_fit_call, km_rbf_transform_call, km_rbf_joint_call,
     km_scale_gamma_words, km_scale_gamma_run, km_scale_gamma_value,
-    KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_PTR, KM_OP_KRR_PREDICT_RESIDENT,
-    KM_OP_NYS_FIT_TRANSFORM_PTR, KM_OP_NYS_FIT, KM_OP_NYS_FIT_PTR, KM_OP_SCALE_GAMMA_LIMBS,
+    KM_OP_KRR_PREDICT_PTR, KM_OP_KRR_PREDICT_RESIDENT, KM_OP_SCALE_GAMMA_LIMBS,
+)
+from kernel_methods.km_door_run import (
+    km_op_fitting, km_op_method, km_op_krr_device_x, km_op_rbf, km_op_ignored_target, km_pointer_operation,
+    km_krr_predict_operation, km_nys_fit_operation,
 )
 
 
@@ -140,9 +143,7 @@ def _krr_fit(model: PythonObject, args: PythonObject, context: PythonObject, x_m
         var gathered = km_matrix(n, d, context)
         fold_fit = gathered.value
         fold_fit_address = gathered.address
-    var pointer_operation = u.pointer
-    if described:
-        pointer_operation = (u.route.flags & 1) != 0
+    var pointer_operation = km_pointer_operation(described, u.pointer, u.route.flags)
     var call = km_krr_fit_call(pointer_operation, x_meta.source.addr, u.a[0], dual.address,
                                Int(scalars.unsafe_ptr()), n, d, t, u.kernel, u.alpha)
     if u.pointer:
@@ -267,15 +268,13 @@ def _krr_predict(model: PythonObject, args: PythonObject, context: PythonObject,
             _ = xq_pin
             return held
     var dst = km_krr_public(q, t, u.squeeze, context)
-    var pointer_operation = u.pointer
+    var pointer_operation = km_pointer_operation(described, u.pointer, u.route.flags)
     var entry = u.entry
-    if described:
-        pointer_operation = (u.route.flags & 1) != 0
-    elif not u.pointer:
+    if not described and not u.pointer:
         entry = km_listed_entry(u.route, "kernel_ridge_predict", context)
     # ORDER MATCHES bindings/_mojolearn_kernel_methods.mojo::kernel_ridge_predict_binding:
     # x_fit, dual, x_new, out; n, d, t, kernel, degree, gamma, coef0, alpha, info, q.
-    var call = km_krr_predict_call(KM_OP_KRR_PREDICT_PTR if pointer_operation else KM_OP_KRR_PREDICT,
+    var call = km_krr_predict_call(km_krr_predict_operation(pointer_operation),
                                    n, d, t, u.kernel, u.alpha, u.info, q)
     call.address(u.a[0])
     call.address(u.a[1])
@@ -308,11 +307,7 @@ def _nys_fit(model: PythonObject, args: PythonObject, context: PythonObject,
     var eigenvalues = km_vector(q, "<f4", context)
     var eigenvectors = km_matrix(q, q, context)
     var scalars = List[Float64](length=1, fill=0.0)
-    var operation = KM_OP_NYS_FIT
-    if u.joint:
-        operation = KM_OP_NYS_FIT_TRANSFORM_PTR
-    elif u.route.described() and (u.route.flags & 2) != 0:
-        operation = KM_OP_NYS_FIT_PTR
+    var operation = km_nys_fit_operation(u.joint, u.route.described(), u.route.flags)
     var call = km_nys_fit_call(operation, x_meta.source.addr, components.address, indices.address,
                                normalization.address, eigenvalues.address, eigenvectors.address,
                                Int(scalars.unsafe_ptr()), n, d, u.kernel, q, u.seed)
@@ -517,21 +512,6 @@ def kernel_methods_unknown_operation(operation: String) raises:
     raise Error("RuntimeError: unknown kernel methods operation " + operation)
 
 
-def _km_method(operation: Int) -> String:
-    """The public method an operation serves, for the not-fitted text (a
-    static literal; the old door built it per call from four suffix tests)."""
-    if operation == KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM or operation == KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM:
-        return "fit_transform"
-    if (operation == KM_OPN_FAMILY_KM_KRR_FIT or operation == KM_OPN_FAMILY_KM_NYS_FIT
-            or operation == KM_OPN_FAMILY_KM_RBF_FIT):
-        return "fit"
-    if operation == KM_OPN_FAMILY_KM_KRR_PREDICT:
-        return "predict"
-    if operation == KM_OPN_FAMILY_KM_KRR_SCORE:
-        return "score"
-    return "transform"
-
-
 def kernel_methods_operation(model: PythonObject, operation: Int, args: PythonObject,
                              context: PythonObject) raises -> PythonObject:
     """`operation` is the leaf code of bindings/operation_names_km.mojo
@@ -548,18 +528,15 @@ def kernel_methods_operation(model: PythonObject, operation: Int, args: PythonOb
         km_setstate(model, args[0])
         return PythonObject(None)
     # The fits: the old suffix test `endswith("fit") or endswith("fit_transform")`.
-    var fitting = (operation == KM_OPN_FAMILY_KM_KRR_FIT or operation == KM_OPN_FAMILY_KM_NYS_FIT
-                   or operation == KM_OPN_FAMILY_KM_RBF_FIT or operation == KM_OPN_FAMILY_KM_NYS_FIT_TRANSFORM
-                   or operation == KM_OPN_FAMILY_KM_RBF_FIT_TRANSFORM)
-    var fields = kernel_public_admit(model, _km_method(operation), fitting, args[1], context)
+    var fitting = km_op_fitting(operation)
+    var fields = kernel_public_admit(model, km_op_method(operation), fitting, args[1], context)
     # Lane a7a: a KernelRidge predict / score of a cross-validation fold
     # keeps the fold on the device (admit_x `device_x`: its store ids, no
     # host gather); `_krr_predict` gathers it there or, on a route that
     # reads host words, gathers its host rows.
     var fold = DoorRowsStore.none()
-    var krr_query = operation == KM_OPN_FAMILY_KM_KRR_PREDICT or operation == KM_OPN_FAMILY_KM_KRR_SCORE
     # Lane a8a: the fit takes a fold on the device too (`_krr_fit`).
-    var krr_device_x = krr_query or operation == KM_OPN_FAMILY_KM_KRR_FIT
+    var krr_device_x = km_op_krr_device_x(operation)
     var x: ArrayMetadata
     var x_pin = ArrayPin()  # the door's pin of X, held through the operation
     if krr_device_x and door_is_device_rows(args[1], context):
@@ -571,9 +548,9 @@ def kernel_methods_operation(model: PythonObject, operation: Int, args: PythonOb
             x = admit_family_meta(fx.array, 2, "X", context, x_pin, True)
     else:
         x = admit_family_meta(args[1], 2, "X", context, x_pin, True)
-    if operation >= KM_OPN_FAMILY_KM_RBF_FIT and operation <= KM_OPN_FAMILY_KM_RBF_TRANSFORM:
+    if km_op_rbf(operation):
         kernel_public_finite(x, "X")
-    if fitting and not (operation >= KM_OPN_FAMILY_KM_KRR_FIT and operation <= KM_OPN_FAMILY_KM_KRR_SCORE):
+    if km_op_ignored_target(operation):
         kernel_public_ignored_target(args[2] if len(args) > 2 else PythonObject(None), x.source.rows, context)
     var feature_names = kernel_public_feature_snapshot(args[1], context) if fitting else PythonObject(None)
     var admitted = estimator_arguments(model, "_mojolearn_kernel_methods", args, context)

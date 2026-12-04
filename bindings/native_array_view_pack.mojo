@@ -2,8 +2,9 @@
 # Zero-copy ndarray view of an admitted Array's retained native exporter.
 # Imported by both input and public-output owners; no model-specific routing.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.sequential_admission_door import sequential_admit_value, _one_of, _ctypes_array_owner
@@ -16,17 +17,17 @@ comptime _VIEW_CLASS_SLOT = "array_view_class_keys_v1"
 
 
 def _namespace(cls: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = native_keys()
-    var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, cls)
+    var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, cls)
     # The exact-string key scan of the Array class namespace runs once per
     # class state (native_class_admission), not once per fitted-output view.
     var mods = NativeModules()
     if class_record(mods, _VIEW_CLASS_SLOT, cls) is not None:
         return fields
-    var names = py_call(b.list, fields.keys())
+    var names = py_call(b[].t_list, fields.keys())
     for i in range(len(names)):  # driver-loop: over refuse foreign equality hooks before slot lookups
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: native Array storage requires exact string class keys")
     class_admit(mods, _VIEW_CLASS_SLOT, cls, PythonObject(True))
     return fields
@@ -47,17 +48,17 @@ def native_array_ndarray_view(value: PythonObject, context: PythonObject) raises
         if py_get(namespace, name) is not slots[name]:
             raise Error("TypeError: native output requires the connected Array storage slots")
         py_setitem(values, name, py_call(slots[name].__get__, value, cls))
-    var b = native_loaded_module("builtins")
-    if (py_type(py_item(values, nk[].k__addr)) is not b.int or py_type(py_item(values, nk[].k__readonly)) is not b.bool
-            or py_type(py_item(values, nk[].k_shape)) is not b.tuple or py_type(py_item(values, nk[].k_dtype)) is not b.str
-            or py_type(py_item(values, nk[].k_order)) is not b.str):
+    var b = builtin_types()
+    if (py_type(py_item(values, nk[].k__addr)) is not b[].t_int or py_type(py_item(values, nk[].k__readonly)) is not b[].t_bool
+            or py_type(py_item(values, nk[].k_shape)) is not b[].t_tuple or py_type(py_item(values, nk[].k_dtype)) is not b[].t_str
+            or py_type(py_item(values, nk[].k_order)) is not b[].t_str):
         raise Error("TypeError: native output requires ordinary Array shape and storage metadata")
     if not py_contains(py_item(context, nk[].k_array_storage_dtypes), py_item(values, nk[].k_dtype)):
         raise Error("TypeError: native output requires a supported numeric Array dtype")
     var shape = py_item(values, nk[].k_shape)
     var empty = False
     for i in range(len(shape)):  # driver-loop: over admit dimensions before ndarray's native constructor
-        if py_type(shape[i]) is not b.int or Int(py=shape[i]) < 0:
+        if py_type(shape[i]) is not b[].t_int or Int(py=shape[i]) < 0:
             raise Error("TypeError: native output requires nonnegative native shape dimensions")
         empty = empty or Int(py=shape[i]) == 0
     var order = String(py_item(values, nk[].k_order))
@@ -69,10 +70,10 @@ def native_array_ndarray_view(value: PythonObject, context: PythonObject) raises
         # slice in _mv and has no _store. This is safe only when the view has
         # an actual exporter; ownerless memory_at views need their _store.
         store = py_item(values, nk[].k__mv)
-        if py_type(store) is not b.memoryview or store.obj is None:
+        if py_type(store) is not b[].t_memoryview or store.obj is None:
             raise Error("TypeError: native output Array has no retained storage exporter")
     var store_type = py_type(store)
-    if store_type is b.memoryview:
+    if store_type is b[].t_memoryview:
         sequential_admit_value(store, context)
     elif (store is None or not (_one_of(store_type, py_item(context, nk[].k_buffer_owner_types))
             or _one_of(store_type, py_item(context, nk[].k_scalar_types)) or _ctypes_array_owner(store_type, context))):

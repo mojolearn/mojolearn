@@ -66,6 +66,6 @@ def generator_device_admit(device: PythonObject, mode: PythonObject, context: Py
     if loaded is None:
         raise Error("ImportError: device='cpu' needs the CPU identical training image beside the GPU set, "
             + "which is not connected in this installation")
-    if py_type(loaded) is native_loaded_module("builtins").str:
+    if py_type(loaded) is builtin_types()[].t_str:
         raise Error(String(loaded))
     return True

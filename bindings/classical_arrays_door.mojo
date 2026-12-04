@@ -14,6 +14,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_cpython_table import cpython_table
 from bindings.p3_labels_metrics_native_door import p3_type_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.py_balanced import py_call, py_type, py_get, py_setattr
 from core.cast_in import cast_in_kind, NPY_HALF, NPY_FLOAT, NPY_DOUBLE
@@ -200,9 +201,9 @@ def classical_input(value: PythonObject, context: PythonObject, name: String = "
         return sequential_input(value, context)
     if classical_is_array(value, context):
         return value
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = classical_keys()
-    if py_type(value) is b.memoryview or py_type(value) is py_item(context, nk[].k_array_type) or py_type(value) is b.bytearray:
+    if py_type(value) is b[].t_memoryview or py_type(value) is py_item(context, nk[].k_array_type) or py_type(value) is b[].t_bytearray:
         var view = native_buffer_view(value)
         var typestr = _buffer_typestr(view, name)
         # memoryview.tobytes packs any strides in C order, in C.
@@ -307,14 +308,14 @@ def classical_dtype_str(value: PythonObject, context: PythonObject) raises -> St
 def classical_c_bytes(value: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
     """The array's bytes in C order: a borrowed byte view of a C-ordered
     array, otherwise one copy."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if classical_is_array(value, context):
         if not classical_c_order(value, context):
             raise Error("TypeError: " + name + " must be a C-ordered Array to be saved without NumPy")
-        return b.bytes() if Int(py=value.nbytes) == 0 else py_call(value._mv.cast, "B")
+        return b[].t_bytes() if Int(py=value.nbytes) == 0 else py_call(value._mv.cast, "B")
     var view = native_buffer_view(value)
     if Int(py=value.nbytes) == 0:
-        return b.bytes()
+        return b[].t_bytes()
     return py_call(view.cast, "B") if Bool(py=value.flags.c_contiguous) else py_call(view.tobytes, "C")
 
 

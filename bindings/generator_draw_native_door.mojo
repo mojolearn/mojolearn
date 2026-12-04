@@ -25,8 +25,7 @@ from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.p3_guard_records_unpack import guard_row_admitted, guard_row_admit
 from std.python._cpython import PyObjectPtr, GILReleased
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_RUNTIME, ERR_TYPE, ERR_IMPORT, ERR_OS, ERR_ZERO_DIVISION, ERR_EXCEPTION
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type, py_item, py_fields
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_admission_door import opt_value, opt_scalar, opt_exact, opt_numpy
@@ -530,20 +529,7 @@ def generator_draw(operation: String, values: PythonObject, context: PythonObjec
 def _generator_raise(error: Error) -> PyObjectPtr:
     """The Python exception of a refused Generator operation, by the class word
     the error starts with (cold: the failure path only)."""
-    var message = String(error)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    if message.startswith("OSError:"):
-        return raise_python_exception(error_without_class(error, "OSError"), ExceptionType("PyExc_OSError"))
-    if message.startswith("ZeroDivisionError:"):
-        return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-    if message.startswith("Exception:"):
-        return raise_python_exception(error_without_class(error, "Exception"), ExceptionType("PyExc_Exception"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    return native_error_raise(error, ERR_RUNTIME | ERR_TYPE | ERR_IMPORT | ERR_OS | ERR_ZERO_DIVISION | ERR_EXCEPTION)
 
 
 def generator_draw_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:

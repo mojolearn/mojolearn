@@ -29,8 +29,8 @@ from bindings.arrow_table_unpack import (
 
 
 def _pd_native_metaclass(cls: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is b.type:
+    var b = builtin_types()
+    if py_type(cls) is b[].t_type:
         return True
     # pandas' ordinary DatetimeIndex/TimedeltaIndex classes use ABCMeta.
     # Accept its exact loaded identity for native metadata reads only;
@@ -41,11 +41,11 @@ def _pd_native_metaclass(cls: PythonObject) raises -> Bool:
     if module is None or py_type(module) is not py_type(sys):
         return False
     var meta = py_get(py_fields(module), nk[].k_ABCMeta)
-    return py_type(meta) is b.type and py_type(cls) is meta
+    return py_type(meta) is b[].t_type and py_type(cls) is meta
 
 
 def _pd_class(module_name: String, name: String) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var sys = native_loaded_module("sys")
     var module = py_get(sys.modules, module_name)
     if module is None or py_type(module) is not py_type(sys):
@@ -273,23 +273,23 @@ def classical_admit_fields(mut mods: NativeModules, fields: PythonObject, names:
 
 def _pd_type_fields(cls: PythonObject) raises -> PythonObject:
     var nk = classical_keys()
-    return py_call(py_item(native_loaded_module("builtins").type.__dict__, nk[].k___dict__).__get__, cls)
+    return py_call(py_item(builtin_types()[].t_type.__dict__, nk[].k___dict__).__get__, cls)
 
 
 def _pd_fields(value: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
     if not _pd_native_metaclass(cls):
         raise Error("TypeError: pandas storage requires ordinary native class metadata")
     var nk = classical_keys()
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     for k in range(len(mro)):  # driver-loop: over the admitted class's native dictionary descriptors
         var descriptor = py_get(_pd_type_fields(mro[k]), nk[].k___dict__)
-        if descriptor is not None and py_type(descriptor) is py_type(b.memoryview.obj):
+        if descriptor is not None and py_type(descriptor) is py_type(b[].t_memoryview.obj):
             var fields = py_call(descriptor.__get__, value)
-            if py_type(fields) is not b.dict:
+            if py_type(fields) is not b[].t_dict:
                 raise Error("TypeError: pandas storage must use its native instance dictionary")
-            if not native_namespace_string_keys(fields._obj_ptr, b.str):
+            if not native_namespace_string_keys(fields._obj_ptr, b[].t_str):
                 raise Error("TypeError: pandas stored field names must be exact native strings")
             return fields
     raise Error("TypeError: pandas storage has no native dictionary descriptor")
@@ -300,8 +300,8 @@ def _pd_get(module: String, cls: String, field: String, value: PythonObject) rai
     if owner is None:
         raise Error("TypeError: pandas native storage metadata is unavailable")
     var descriptor = py_get(_pd_type_fields(owner), field)
-    var b = native_loaded_module("builtins")
-    if descriptor is None or py_type(descriptor) is not py_type(b.memoryview.obj):
+    var b = builtin_types()
+    if descriptor is None or py_type(descriptor) is not py_type(b[].t_memoryview.obj):
         raise Error("TypeError: pandas storage requires native field " + field)
     return py_call(descriptor.__get__, value)
 
@@ -416,13 +416,13 @@ def _pd_values(values: PythonObject, series: Bool, context: PythonObject) raises
 
 
 def _pd_locations_native(block: PythonObject, context: PythonObject) raises -> List[Int]:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var location = _pd_get("pandas._libs.internals", "Block", "_mgr_locs", block)
     if py_type(location) is not _pd_class("pandas._libs.internals", "BlockPlacement"):
         raise Error("TypeError: pandas block requires native placement metadata")
     var indexer = _pd_get("pandas._libs.internals", "BlockPlacement", "indexer", location)
-    if py_type(indexer) is b.slice:
-        if py_type(indexer.start) is not b.int or py_type(indexer.stop) is not b.int or (indexer.step is not None and py_type(indexer.step) is not b.int):
+    if py_type(indexer) is b[].t_slice:
+        if py_type(indexer.start) is not b[].t_int or py_type(indexer.stop) is not b[].t_int or (indexer.step is not None and py_type(indexer.step) is not b[].t_int):
             raise Error("TypeError: pandas block placement slice is not native")
         return pandas_positions_slice(Int(py=indexer.start), Int(py=indexer.stop),
             1 if indexer.step is None else Int(py=indexer.step))
@@ -460,7 +460,7 @@ def native_pandas_f32(value: PythonObject, context: PythonObject, strict_f32: Bo
     float64 storage (and storage pandas promotes to float64) is narrowed
     once, round-to-nearest-even; a finite value outside float32's range is
     refused by its column (core/classical_pandas_impl.mojo)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     if not native_pandas_exact(value):
         raise Error("TypeError: pandas input requires an exact DataFrame or Series")
     var series = py_type(value) is _pd_class("pandas.core.series", "Series")
@@ -475,7 +475,7 @@ def native_pandas_f32(value: PythonObject, context: PythonObject, strict_f32: Bo
         if py_type(manager) is not _pd_class("pandas.core.internals.managers", "BlockManager"):
             raise Error("TypeError: pandas DataFrame requires native block storage")
         blocks = _pd_get("pandas._libs.internals", "BlockManager", "blocks", manager)
-    if py_type(blocks) is not b.tuple:
+    if py_type(blocks) is not b[].t_tuple:
         raise Error("pandas input is empty or has invalid block metadata")
     pandas_block_count(len(blocks), series)
     # Python owners are only lifetime pins. Dtype, dimensions, placements and
@@ -511,9 +511,9 @@ def native_pandas_f32(value: PythonObject, context: PythonObject, strict_f32: Bo
     plan.finish(strict_f32)
     var result = sequential_array_native(native_matrix_shape(plan.rows, 0 if series else plan.cols), py_item(context, nk[].k_float32), context)
     var output = Int(py=sequential_address(result))
-    var int_word = Int(b.int._obj_ptr)
-    var float_word = Int(b.float._obj_ptr)
-    var bool_word = Int(b.bool._obj_ptr)
+    var int_word = Int(b[].t_int._obj_ptr)
+    var float_word = Int(b[].t_float._obj_ptr)
+    var bool_word = Int(b[].t_bool._obj_ptr)
     try:
         for k in range(len(plan.blocks)):  # driver-loop: over admitted pandas blocks; numeric rows run in parallel
             var descriptor = plan.blocks[k].copy()

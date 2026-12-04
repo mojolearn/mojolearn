@@ -10,9 +10,9 @@
 # (bindings/msel_cv_door.mojo `msel_cv_units`), is deleted with the search
 # door fallback; recoverable at ea2e0c0139.
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from std.sys.compile import is_defined
 
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_get, py_type
 from bindings.native_unit_os_threads_run import native_unit_cores
 
@@ -60,7 +60,7 @@ def native_unit_jobs(n_jobs: PythonObject, caller: String) raises -> Int:
     var cores = native_unit_cores()
     if n_jobs is None:
         return cores
-    if py_type(n_jobs) is not native_loaded_module("builtins").int:
+    if py_type(n_jobs) is not builtin_types()[].t_int:
         raise Error("TypeError: " + caller + ": n_jobs must be None or an int")
     var k = Int(py=n_jobs)
     if k == 0:

@@ -3,9 +3,9 @@
 # orchestration live in ByteHostSession; all computation uses existing host
 # execution. The same common provider table serves normal product operations.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_balanced import py_type, py_call
-from bindings.native_loaded_module_door import native_loaded_module
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from training.byte_lm_host_session import ByteHostSession, host_optimizer
 from training.byte_lm_host_trainer_dispatch import BYTE_HOST_TRAINER_TABLE, host_trainer_operation
@@ -18,14 +18,14 @@ from bindings.native_json_door import native_path
 
 
 def _int(value: PythonObject) raises -> Int:
-    if py_type(value) is not native_loaded_module("builtins").int:
+    if py_type(value) is not builtin_types()[].t_int:
         raise Error("byte LM: metadata requires native integers without conversion hooks")
     return Int(py=value)
 
 
 def _words(value: PythonObject) raises -> List[Int]:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.list and py_type(value) is not b.tuple:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_list and py_type(value) is not b[].t_tuple:
         raise Error("byte LM: descriptors require native lists or tuples")
     var result = List[Int]()
     for i in range(len(value)):  # driver-loop: over public ABI descriptor metadata
@@ -46,8 +46,8 @@ def _shape(value: PythonObject) raises -> List[Int]:
 
 
 def _plan(shape: PythonObject, params: PythonObject) raises -> Tuple[List[Int], List[Float64]]:
-    var b = native_loaded_module("builtins")
-    if (py_type(params) is not b.list and py_type(params) is not b.tuple) or len(params) != 12:
+    var b = builtin_types()
+    if (py_type(params) is not b[].t_list and py_type(params) is not b[].t_tuple) or len(params) != 12:
         raise Error("byte LM: expected 12 scalar parameters")
     var words = _shape(shape)
     words.append(_int(params[0]))
@@ -59,7 +59,7 @@ def _plan(shape: PythonObject, params: PythonObject) raises -> Tuple[List[Int], 
     words.append(0)
     var scalars = List[Float64]()
     for i in [3, 4, 5, 6, 7, 8, 9, 11]:  # driver-loop: over fixed optimizer ABI scalar positions
-        if py_type(params[i]) is not b.int and py_type(params[i]) is not b.float:
+        if py_type(params[i]) is not b[].t_int and py_type(params[i]) is not b[].t_float:
             raise Error("byte LM: optimizer requires native scalar metadata")
         scalars.append(Float64(py=params[i]))
     _ = _config(words)

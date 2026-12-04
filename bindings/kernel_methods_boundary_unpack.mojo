@@ -10,6 +10,7 @@
 # (kernel_methods/native_call_run.mojo).
 from core.mode_answer import MODE_FAMILY_KERNEL, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.admitted_family_door import admit_family_meta, admit_family_weights
 from bindings.native_caller_frame_pack import native_frame_globals
@@ -31,12 +32,14 @@ from bindings.family_common_unpack import family_repr, family_snapshot_min
 from bindings.family_common_pack import family_call, family_entry, family_field
 from bindings.svm_keys_unpack import svm_keys
 from kernel_methods.native_call_run import KmKernel
+from kernel_methods.km_door_run import (
+    km_kernel_code, km_gamma_default, km_gamma_is_scale, km_chi2_scan, km_check_nonnegative, km_check_precomputed,
+    km_check_target_rank, km_check_targets, km_check_features, km_check_components, km_components_clamp,
+    km_check_scale_gamma, km_krr_fit_gather, km_krr_predict_gather, km_krr_fit_scan, km_krr_predict_scan,
+    km_nys_joint_described,
+)
 
 comptime _KM_MODE_SLOT = "p3_km_binding_mode_checked_v1"
-comptime KM_KERNEL_PRECOMPUTED = 4
-comptime KM_KERNEL_CHI2 = 7
-comptime KM_KERNEL_ADDITIVE_CHI2 = 8
-comptime _PY2MOJO_SCALE_GAMMA = 1
 
 
 struct KmRoute(Movable):
@@ -216,31 +219,9 @@ def _km_i32_snapshot(value: PythonObject, count: Int, context: PythonObject, mut
 
 
 def _km_kernel_code(kernel: PythonObject, where: String, precomputed: Bool) raises -> Int:
+    """UNPACK reads the exact str; RUN `km_kernel_code` names its code (or refuses it)."""
     if py_type(kernel) is py_type(PythonObject("")):
-        var name = String(kernel)
-        if name == "precomputed":
-            if precomputed:
-                return KM_KERNEL_PRECOMPUTED
-            raise Error("mojolearn " + where + ": kernel='precomputed' is refused by name; the "
-                        + "lane forms the kernel matrix on the device and takes no matrix "
-                        + "from the caller (kernel_methods/NOT_IMPLEMENTED.tsv)")
-        if name == "linear":
-            return 0
-        if name == "poly" or name == "polynomial":
-            return 1
-        if name == "rbf":
-            return 2
-        if name == "sigmoid":
-            return 3
-        if name == "laplacian":
-            return 5
-        if name == "cosine":
-            return 6
-        if name == "chi2":
-            return 7
-        if name == "additive_chi2":
-            return 8
-        raise Error("mojolearn " + where + ": kernel must be a supported kernel name, got " + name)
+        return km_kernel_code(String(kernel), where, precomputed)
     return km_int(kernel, "kernel")
 
 
@@ -249,18 +230,17 @@ def _km_real(value: PythonObject, name: String, where: String, context: PythonOb
 
 
 def _km_gamma(gamma: PythonObject, n_features: Int, where: String, kernel: Int, context: PythonObject) raises -> Float64:
-    """`kernel_methods._gamma_for`: None is 1 / n_features (1.0 for chi2)."""
-    if gamma is None and kernel == KM_KERNEL_CHI2:
-        return 1.0
+    """`kernel_methods._gamma_for`: None is RUN's `km_gamma_default` (1 / n_features, 1.0 for chi2)."""
     if gamma is None:
-        return 1.0 / Float64(n_features)
+        return km_gamma_default(kernel, n_features)
     return _km_real(gamma, "gamma", where, context)
 
 
 def _km_chi2_input(x: ArrayMetadata, kernel: Int, where: String) raises:
-    """scikit-learn's chi2 kernels refuse negative input, before any device work."""
-    if (kernel == KM_KERNEL_CHI2 or kernel == KM_KERNEL_ADDITIVE_CHI2) and x.count > 0 and Float64(family_snapshot_min(x)) < 0.0:
-        raise Error("mojolearn " + where + ": X contains negative values (the chi2 kernels need x >= 0)")
+    """scikit-learn's chi2 kernels refuse negative input, before any device work (RUN decides; the minimum is read
+    only when RUN asks for it, as before)."""
+    if km_chi2_scan(kernel, x.count):
+        km_check_nonnegative(Float64(family_snapshot_min(x)), where)
 
 
 def _km_query_scan(xq_meta: ArrayMetadata, where: String) raises:
@@ -281,7 +261,7 @@ def _km_route(binding: PythonObject, native: PythonObject) raises -> KmRoute:
 def km_extension(fields: PythonObject, binding: PythonObject, where: String, context: PythonObject) raises -> KmRoute:
     """`_KernelMethodBase._extension`: the binary's own compile-time mode
     must be the one requested. Answers the route of this operation."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = svm_keys()
     var want = py_get(fields, nk[].k_numeric_mode, PythonObject(None))
     if want is None:
@@ -300,7 +280,7 @@ def km_extension(fields: PythonObject, binding: PythonObject, where: String, con
     # once it agreed with a requested mode, the check is skipped for that
     # binding and mode (a side record weak-keyed by the binding).
     var checked = trees_side_get(_KM_MODE_SLOT, binding)
-    if (checked is not None and py_type(checked) is b.tuple and len(checked) == 2 and py_contains(checked[0], want)
+    if (checked is not None and py_type(checked) is b[].t_tuple and len(checked) == 2 and py_contains(checked[0], want)
             and ((native is None and checked[1] is None) or (native is not None and checked[1] is native))):
         return _km_route(binding, native)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
@@ -315,7 +295,7 @@ def km_extension(fields: PythonObject, binding: PythonObject, where: String, con
         var wanted = py_get(codes, want, PythonObject(None))
         if wanted is None or Int(py=wanted) != got:
             var owner_name = py_get(py_fields(binding), nk[].k___name__, PythonObject("kernel methods binding"))
-            if py_type(owner_name) is not b.str:
+            if py_type(owner_name) is not b[].t_str:
                 raise Error("TypeError: kernel methods binding name must be a native string")
             raise Error("RuntimeError: mojolearn " + where + ": numeric_mode=" + family_repr(want) + " was requested "
                         + "but " + String(owner_name) + " reports compile-time mode code "
@@ -361,11 +341,7 @@ def km_scale_gamma_admit(route: KmRoute, cells: Int) raises:
         var flags_entry = neural_descriptor_entry(route.binding, "py2mojo_linear_flags", False)
         if flags_entry is not None:
             flags = km_int(family_call(flags_entry), "linear flags")
-    if (flags & _PY2MOJO_SCALE_GAMMA) == 0:
-        raise Error("RuntimeError: mojolearn: this binding has no scale_gamma_limbs (an older binary or a "
-                    + "-D MOJOLEARN_PY2MOJO_linear_OFF build); rebuild it")
-    if cells == 0:
-        raise Error("gamma='scale' needs at least one cell of X")
+    km_check_scale_gamma(flags, cells)
 
 
 # ---------------------------------------------------------------- KernelRidge
@@ -399,10 +375,9 @@ def km_krr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonOb
     if rank == 2:
         t = target.source.cols
         squeeze = kernel_public_column_target(args[2], target, context)
-    elif rank != 1:
-        raise Error("mojolearn " + where + ": y must be 1-D or 2-D, got " + String(rank) + "-D")
-    if target.source.rows != n:
-        raise Error("mojolearn " + where + ": y has " + String(target.source.rows) + " rows, X has " + String(n))
+    else:
+        km_check_target_rank(rank, where)
+    km_check_targets(target.source.rows, n, True, where)
     # `_kp`: the kernel, degree, gamma and coef0, in that order.
     var kernel = _km_kernel_code(family_field(fields, "kernel"), where, True)
     var u = KmUnpacked(route^, fields)
@@ -412,8 +387,7 @@ def km_krr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonOb
     u.cols = d
     u.targets = t
     u.squeeze = squeeze
-    if fold_active and (kernel == KM_KERNEL_CHI2 or kernel == KM_KERNEL_ADDITIVE_CHI2
-                        or kernel == KM_KERNEL_PRECOMPUTED or not u.pointer):
+    if km_krr_fit_gather(fold_active, kernel, u.pointer):
         u.gather = True
         return u^
     var degree = _km_degree(fields, where)
@@ -422,10 +396,8 @@ def km_krr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonOb
     u.kernel = KmKernel(kernel, degree, gamma, coef0)
     if not fold_active:
         _km_chi2_input(x_meta, kernel, where)
-    if kernel == KM_KERNEL_PRECOMPUTED and d != n:
-        raise Error("mojolearn " + where + ": kernel='precomputed' needs the square "
-                    + "n x n kernel matrix as X, got " + String(n) + " x " + String(d))
-    if not u.pointer:
+    km_check_precomputed(kernel, n, d, where)
+    if km_krr_fit_scan(u.pointer):
         # The list entry and the provider route return no status word.
         _km_query_scan(x_meta, where)
     u.alpha = _km_real(family_field(fields, "alpha"), "alpha", where, context)
@@ -458,8 +430,7 @@ def km_krr_predict_unpack(model: PythonObject, binding: PythonObject, context: P
     var q = xq_meta.source.rows
     var d = xq_meta.source.cols
     var fitted = km_int(family_field(fields, "n_features_in_"), "n_features_in_")
-    if d != fitted:
-        raise Error("mojolearn " + where + ": X has " + String(d) + " features, the fit had " + String(fitted))
+    km_check_features(d, fitted, where)
     var x_fit_obj = family_field(fields, "X_fit_")
     var t = km_int(family_field(fields, "n_targets_"), "n_targets_")
     var kp = _km_params(fields, True, context)
@@ -476,15 +447,14 @@ def km_krr_predict_unpack(model: PythonObject, binding: PythonObject, context: P
     u.kernel = kp.kernel
     u.alpha = kp.alpha
     u.x_fit = x_fit_obj
-    var chi2 = kp.kernel.kernel == KM_KERNEL_CHI2 or kp.kernel.kernel == KM_KERNEL_ADDITIVE_CHI2
     if fold_active:
-        u.gather = chi2 or not u.pointer
+        u.gather = km_krr_predict_gather(kp.kernel.kernel, u.pointer)
         return u^
     _km_chi2_input(xq_meta, kp.kernel.kernel, where)
     u.dual = family_field(fields, "dual_coef_")
     u.squeeze = km_bool(family_field(fields, "_squeeze"), "_squeeze")
     u.info = km_int(family_field(fields, "info_"), "info_")
-    if u.route.described() or not u.pointer:
+    if km_krr_predict_scan(u.route.described(), u.pointer):
         # The provider route and the list entry return no status word.
         _km_query_scan(xq_meta, where)
     return u^
@@ -523,9 +493,9 @@ def km_nys_fit_unpack(model: PythonObject, binding: PythonObject, transform: Boo
     var kernel = _km_kernel_code(family_field(fields, "kernel"), where, False)
     var degree = _km_degree(fields, where)
     var q = km_int(family_field(fields, "n_components"), where + ".n_components")
-    if q < 1:
-        raise Error("mojolearn " + where + ": n_components must be positive, got " + String(q))
-    if q > n:
+    km_check_components(q, where)
+    var kept = km_components_clamp(q, n)
+    if kept != q:
         # scikit-learn's rule and warning (kernel_approximation.py,
         # Nystroem.fit): n_components becomes n_samples (the full kernel).
         classical_warning("n_components > n_samples. This is not possible.\n"
@@ -533,7 +503,7 @@ def km_nys_fit_unpack(model: PythonObject, binding: PythonObject, transform: Boo
                           + " in inefficient evaluation of the full kernel.",
                           native_loaded_module("builtins").UserWarning, context,
                           _km_warning_location())
-        q = n
+        q = kept
     var gamma = _km_gamma(family_field(fields, "gamma"), d, where, kernel, context)
     _km_chi2_input(x_meta, kernel, where)
     var coef0 = _km_real(family_field(fields, "coef0"), "coef0", where, context)
@@ -546,7 +516,7 @@ def km_nys_fit_unpack(model: PythonObject, binding: PythonObject, transform: Boo
     u.kernel = KmKernel(kernel, degree, gamma, coef0)
     u.seed = seed
     if u.route.described():
-        u.joint = transform and (u.route.flags & 6) == 6
+        u.joint = km_nys_joint_described(transform, u.route.flags)
         return u^
     if transform:
         var joint = km_door(u.route.binding, "nystroem_fit_transform_ptr")
@@ -570,8 +540,7 @@ def km_nys_transform_unpack(model: PythonObject, binding: PythonObject, context:
     var m = x_meta.source.rows
     var d = x_meta.source.cols
     var fitted = km_int(family_field(fields, "n_features_in_"), "n_features_in_")
-    if d != fitted:
-        raise Error("mojolearn " + where + ": X has " + String(d) + " features, the fit had " + String(fitted))
+    km_check_features(d, fitted, where)
     var components_pin = ArrayPin()
     var indices_pin = ArrayPin()
     var normalization_pin = ArrayPin()
@@ -626,7 +595,7 @@ def km_rbf_fit_unpack(model: PythonObject, binding: PythonObject, transform: Boo
     var d = x_meta.source.cols
     var gamma_param = family_field(fields, "gamma")
     var gamma = 0.0
-    var scaled = py_type(gamma_param) is py_type(PythonObject("")) and String(gamma_param) == "scale"
+    var scaled = py_type(gamma_param) is py_type(PythonObject("")) and km_gamma_is_scale(String(gamma_param))
     var route = KmRoute(binding, PythonObject(None), 0, 0)
     if scaled:
         route = km_extension(fields, binding, where, context)
@@ -634,9 +603,8 @@ def km_rbf_fit_unpack(model: PythonObject, binding: PythonObject, transform: Boo
     else:
         gamma = _km_real(gamma_param, "gamma", where, context)
     var q = km_int(family_field(fields, "n_components"), where + ".n_components")
-    if q < 1:
-        # BY NAME, BEFORE ANY BUFFER (the MI300X n_components=0 run, 2026-09-14).
-        raise Error("mojolearn " + where + ": n_components must be positive, got " + String(q))
+    # BY NAME, BEFORE ANY BUFFER (the MI300X n_components=0 run, 2026-09-14).
+    km_check_components(q, where)
     var seed = km_seed(family_field(fields, "random_state"), context)
     if not scaled:
         route = km_extension(fields, binding, where, context)
@@ -670,8 +638,7 @@ def km_rbf_transform_unpack(model: PythonObject, binding: PythonObject, context:
     var m = x_meta.source.rows
     var d = x_meta.source.cols
     var fitted = km_int(family_field(fields, "n_features_in_"), "n_features_in_")
-    if d != fitted:
-        raise Error("mojolearn " + where + ": X has " + String(d) + " features, the fit had " + String(fitted))
+    km_check_features(d, fitted, where)
     var weights_pin = ArrayPin()
     var offset_pin = ArrayPin()
     var weights_meta = admit_family_meta(family_field(fields, "random_weights_"), 2, "random_weights_", context, weights_pin)

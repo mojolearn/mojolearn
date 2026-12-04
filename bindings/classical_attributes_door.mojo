@@ -7,29 +7,31 @@ from bindings.py_cpython_table import cpython_table
 from bindings.native_class_admission_door import class_record, class_admit, class_watch_ready
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_key_same, prepared_class_stamp, prepared_class_matches
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields, py_setitem
 from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_ATTRIBUTE, ERR_RUNTIME, ERR_DEFAULT_TYPE
 from bindings.sequential_admission_door import sequential_admit_value
 from bindings.sequential_inputs_door import sequential_input
 from bindings.native_numpy_metadata_pack import native_numpy_type, native_numpy_module_fields
 from bindings.classical_keys_unpack import classical_keys
 from bindings.fitted_digest_property_pack import fitted_digest_property, fitted_digest_property_read
-from bindings.optimizer_public_words_unpack import stash_python_error, optimizer_python_error, PYTHON_ERROR_PENDING
+from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.py_balanced import py_item
 
 
 def _type_fields(cls: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = classical_keys()
-    return py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, cls)
+    return py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, cls)
 
 
 def _type_mro(cls: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = classical_keys()
-    return py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    return py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
 
 
 def _descriptor_slot(cls: PythonObject, name: String) raises -> Bool:
@@ -41,8 +43,8 @@ def _descriptor_slot(cls: PythonObject, name: String) raises -> Bool:
 
 
 def _public_plan(model: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    var cls = model if py_type(model) is b.type else py_type(model)
+    var b = builtin_types()
+    var cls = model if py_type(model) is b[].t_type else py_type(model)
     if py_type(cls) is not py_type(py_type(PythonObject(0))):
         raise Error("TypeError: native public attributes cannot invoke Python metaclass hooks")
     var nk = classical_keys()
@@ -183,7 +185,7 @@ def _instance_result(name: PythonObject, value: PythonObject, context: PythonObj
 
 
 def _classical_check_class(model: PythonObject, context: PythonObject, cls: PythonObject, plan: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var mro = _type_mro(cls)
     var nk = classical_keys()
     var connected = py_item(plan, nk[].k_mro)
@@ -225,19 +227,19 @@ def _classical_check_class(model: PythonObject, context: PythonObject, cls: Pyth
 
 
 def _classical_check_instance(model: PythonObject, context: PythonObject, cls: PythonObject, plan: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(model) is not b.type:
+    var b = builtin_types()
+    if py_type(model) is not b[].t_type:
         var nk = classical_keys()
         var fields = py_call(py_item(plan, nk[].k_fields_get), model, cls)
-        if py_type(fields) is b.dict:
+        if py_type(fields) is b[].t_dict:
             # Native key walk of the exact instance dict: no key view, list
             # or per-key Python indexing. Same refusal.
-            if not native_namespace_string_keys(fields._obj_ptr, b.str):
+            if not native_namespace_string_keys(fields._obj_ptr, b[].t_str):
                 raise Error("TypeError: native model dictionary requires exact string keys")
             return
         var keys = py_call(py_type(Python.list()), fields.keys())
         for k in range(len(keys)):  # driver-loop: over native instance attribute names
-            if py_type(keys[k]) is not b.str:
+            if py_type(keys[k]) is not b[].t_str:
                 # Refuse before a dict lookup can compare a malicious key
                 # against one of the native implementation's string names.
                 raise Error("TypeError: native model dictionary requires exact string keys")
@@ -495,7 +497,7 @@ def classical_connect_numpy(context: PythonObject) raises:
 
 
 def _attribute_context(model: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = classical_keys()
     var host = py_get(context, nk[].k_classical_host_context)
     if host is not None and py_contains(py_item(host, nk[].k_classical_kinds), py_type(model)):
@@ -512,14 +514,9 @@ def classical_attribute_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") 
         var result = classical_getattribute(model, args[2], context)
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            # a native property read's own exception (`_classical_native_property`), restored with its class
-            return optimizer_python_error(error^)
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        # ERR_PENDING: a native property read's own exception (`_classical_native_property`), restored with its
+        # class; every other prefix falls to TypeError, as the old ladder did.
+        return native_error_raise(error, ERR_PENDING | ERR_ATTRIBUTE | ERR_RUNTIME | ERR_DEFAULT_TYPE)
 
 
 def classical_attribute_descriptor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -529,7 +526,7 @@ def classical_attribute_descriptor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr
         if not function:
             raise cpy.unsafe_get_error()
         var value = PythonObject(from_borrowed=function)
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var types = native_loaded_module("types")
         if py_type(value) is not types.MethodType or py_type(value.__func__) is not types.BuiltinFunctionType:
             raise Error("native attribute descriptor requires a bound compiled entry")

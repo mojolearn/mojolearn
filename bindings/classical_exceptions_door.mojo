@@ -13,11 +13,11 @@ from bindings.py_balanced import py_item
 
 
 def _exception_class(cls: PythonObject, first: PythonObject, second: PythonObject) raises:
-    var bi = native_loaded_module("builtins")
-    if py_type(cls) is not bi.type:
+    var bi = builtin_types()
+    if py_type(cls) is not bi[].t_type:
         raise Error("TypeError: NotFittedError requires a native metaclass")
     var nk = classical_keys()
-    var bases = py_call(py_item(bi.type.__dict__, nk[].k___bases__).__get__, cls)
+    var bases = py_call(py_item(bi[].t_type.__dict__, nk[].k___bases__).__get__, cls)
     if len(bases) != 2 or bases[0] is not first or bases[1] is not second:
         raise Error("TypeError: NotFittedError must retain its connected exception bases")
     # The class dictionary can change after import, including through a

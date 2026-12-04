@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared native Array storage admission for construction and address reads."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys, native_mapping_string_keys
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
@@ -14,20 +15,20 @@ from bindings.py_balanced import py_item
 
 
 def array_storage_namespace(cls: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = native_keys()
-    var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, cls)
-    if not native_mapping_string_keys(fields, b.str):
+    var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, cls)
+    if not native_mapping_string_keys(fields, b[].t_str):
         raise Error("TypeError: Array storage classes require native string keys")
     return fields
 
 
 def array_storage_class(cls: PythonObject, base: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
         return False
     var nk = native_keys()
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     for i in range(len(ancestry)):  # driver-loop: native Array class ancestry
         if ancestry[i] is base:
             return True
@@ -93,7 +94,7 @@ def array_storage_address(value: PythonObject, base: PythonObject, slots: Python
     if not raw:
         raise cpy.unsafe_get_error()
     var address = PythonObject(from_owned=raw)
-    if py_type(address) is not native_loaded_module("builtins").int:
+    if py_type(address) is not builtin_types()[].t_int:
         raise Error("TypeError: Array native address requires an exact integer")
     _ = value
     return address
@@ -108,11 +109,11 @@ def array_storage_context() raises -> PythonObject:
     # Module admission pins the context object, not the keys inside its
     # mutable dictionary. Admit those before a keyed read can compare a
     # colliding foreign key. The shared mutation stamp avoids a repeated walk.
-    var b = native_loaded_module("builtins")
-    if py_type(context) is not b.dict:
+    var b = builtin_types()
+    if py_type(context) is not b[].t_dict:
         raise Error("TypeError: Array native address context requires an exact dictionary")
     if not dict_keys_admitted(context):
-        if not native_namespace_string_keys(context._obj_ptr, b.str):
+        if not native_namespace_string_keys(context._obj_ptr, b[].t_str):
             raise Error("TypeError: Array native address context requires native string keys")
         dict_keys_admit(context)
     return context

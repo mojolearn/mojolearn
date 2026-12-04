@@ -4,8 +4,7 @@ from std.python import Python, PythonObject
 from core.causal_checkpoint_impl import checkpoint_widen_halves
 from std.memory import bitcast
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_FILE_NOT_FOUND, ERR_KEY
 from bindings.py_balanced import py_call, py_contains, py_get, py_setattr, py_setitem, py_type
 from bindings.py_typed_call import py_call_typed
 from bindings.native_json_door import native_json_parse, native_json_read, native_path, native_path_exists
@@ -817,11 +816,4 @@ def checkpoint_c[operation: Int](py_self: PyObjectPtr, args_ptr: PyObjectPtr) ab
             result = checkpoint_widen_f16(mods, args[0], args[1] if len(args) > 1 else PythonObject(None))
         return result.steal_data()
     except error:
-        var message = String(error)
-        if message.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if message.startswith("FileNotFoundError:"):
-            return raise_python_exception(error_without_class(error, "FileNotFoundError"), ExceptionType("PyExc_FileNotFoundError"))
-        if message.startswith("KeyError:"):
-            return raise_python_exception(error_without_class(error, "KeyError"), ExceptionType("PyExc_KeyError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_FILE_NOT_FOUND | ERR_KEY)

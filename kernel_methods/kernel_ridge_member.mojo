@@ -82,6 +82,10 @@ from core.member_fold_x import (
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_leased_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from kernel_methods.km_door_run import (
+    KM_KERNEL_PRECOMPUTED, km_is_chi2, km_check_nonnegative, km_check_precomputed, km_check_targets,
+    km_check_features, km_gamma_default, km_pointer_operation,
+)
 from kernel_methods.native_call_run import (
     KmCall, KmKernel, km_call, km_krr_fit_call, km_krr_predict_call, km_krr_prepare_call,
     KM_OP_KRR_PREDICT, KM_OP_KRR_PREDICT_RESIDENT,
@@ -96,9 +100,6 @@ comptime _B_X_FIT = MEMBER_BLOCK_FAMILY
 comptime _B_DUAL = MEMBER_BLOCK_FAMILY + 1
 # kernel_methods/descriptor_schema.mojo operation 5: release a resident fit.
 comptime _KM_OP_KRR_RESIDENT_RELEASE = 5
-comptime _KERNEL_PRECOMPUTED = 4
-comptime _KERNEL_CHI2 = 7
-comptime _KERNEL_ADDITIVE_CHI2 = 8
 comptime _WHERE = "KernelRidge"
 
 
@@ -287,9 +288,8 @@ def _tested(view: MemberMatrix, kernel: Int, name: String) raises:
         return
     if not host_all_finite_f32(_f32p(view.data), count):
         raise Error("ValueError: " + admitted_finite_wording(_WHERE, name))
-    if name == "X" and (kernel == _KERNEL_CHI2 or kernel == _KERNEL_ADDITIVE_CHI2):
-        if Float64(family_min_f32(_f32p(view.data), count)) < 0.0:
-            raise Error("mojolearn KernelRidge: X contains negative values (the chi2 kernels need x >= 0)")
+    if name == "X" and km_is_chi2(kernel):
+        km_check_nonnegative(Float64(family_min_f32(_f32p(view.data), count)), "KernelRidge")
 
 
 def _weights(call: _Call, rows: Int, mut held: List[Float64]) raises -> Int:
@@ -322,12 +322,9 @@ def _fit(slot: _Slot, call: _Call) raises:
     var n = call[].x.rows
     var d = call[].x.cols
     var t = call[].y.cols
-    if call[].y.rows != n or t < 1:
-        raise Error("mojolearn KernelRidge: y has " + String(call[].y.rows) + " rows, X has " + String(n))
+    km_check_targets(call[].y.rows, n, t >= 1, "KernelRidge")
     var kernel = Int(slot[].params[0])
-    if kernel == _KERNEL_PRECOMPUTED and d != n:
-        raise Error("mojolearn KernelRidge: kernel='precomputed' needs the square "
-                    + "n x n kernel matrix as X, got " + String(n) + " x " + String(d))
+    km_check_precomputed(kernel, n, d, "KernelRidge")
     var fold_x = call[].x.data < 0  # THE FOLD X WORD (`_fold_op`): tested on the device
     if not fold_x:
         _tested(call[].x, kernel, "X")
@@ -337,14 +334,14 @@ def _fit(slot: _Slot, call: _Call) raises:
     # `_km_gamma`: None is 1 / n_features (1.0 for chi2).
     var gamma = slot[].params[3]
     if slot[].params[2] != 0.0:
-        gamma = 1.0 if kernel == _KERNEL_CHI2 else 1.0 / Float64(d)
+        gamma = km_gamma_default(kernel, d)
     _drop_handle(slot)
     slot[].clear()
     slot[].gamma = gamma
     var dual = List[Float32](length=max(1, n * t), fill=Float32(0))
     var scalars = List[Float64](length=1, fill=0.0)
     var route = call[].route
-    var call_km = km_krr_fit_call((route.flags & 1) != 0, call[].x.data, call[].y.data, Int(dual.unsafe_ptr()),
+    var call_km = km_krr_fit_call(km_pointer_operation(True, False, route.flags), call[].x.data, call[].y.data, Int(dual.unsafe_ptr()),
         Int(scalars.unsafe_ptr()), n, d, t, _kernel(slot), slot[].params[5])
     var owned = List[Float32]()
     if fold_x:
@@ -390,8 +387,7 @@ def _predict(slot: _Slot, call: _Call) raises:
     var q = call[].x.rows
     var d = slot[].cols
     var t = slot[].targets
-    if call[].x.cols != d:
-        raise Error("mojolearn KernelRidge: X has " + String(call[].x.cols) + " features, the fit had " + String(d))
+    km_check_features(call[].x.cols, d, "KernelRidge")
     _dense(call[].dst, MEMBER_F32, "the output buffer")
     if call[].dst.rows != q or call[].dst.cols != t:
         raise Error("ValueError: the output buffer holds " + String(t) + " value(s) per row of X")
@@ -402,7 +398,7 @@ def _predict(slot: _Slot, call: _Call) raises:
         _tested(call[].x, kernel, "X")
     var route = call[].route
     var alpha = slot[].params[5]
-    if (route.flags & 1) != 0:
+    if km_pointer_operation(True, False, route.flags):
         var handle = _resident(slot, call)
         var resident = km_krr_predict_call(KM_OP_KRR_PREDICT_RESIDENT, slot[].rows, d, t, _kernel(slot), alpha,
             slot[].info, q)
@@ -584,7 +580,7 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
 def _route_fold(call: _Call) -> Bool:
     """A GPU image with the pointer fit and the device predict (flags bit
     1) that ships the x_prep family store. Asked with the capabilities."""
-    return call[].route.device == DEVICE_GPU and (call[].route.flags & 1) != 0 and member_fold_store_ready(call)
+    return call[].route.device == DEVICE_GPU and km_pointer_operation(True, False, call[].route.flags) and member_fold_store_ready(call)
 
 
 def _precomputed_state(state: Int) -> Bool:
@@ -592,7 +588,7 @@ def _precomputed_state(state: Int) -> Bool:
     the capability answer stays the family's)."""
     try:
         var held = _Slot(unsafe_from_address=_lookup(state, False))
-        return Int(held[].params[0]) == _KERNEL_PRECOMPUTED
+        return Int(held[].params[0]) == KM_KERNEL_PRECOMPUTED
     except:
         return False
 
@@ -615,7 +611,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     var fold = MemberFoldX()
     var host_y = List[UInt64]()
     var host_w = List[UInt64]()
-    if Int(slot[].params[0]) == _KERNEL_PRECOMPUTED:
+    if Int(slot[].params[0]) == KM_KERNEL_PRECOMPUTED:
         raise Error("TypeError: a KernelRidge member with kernel='precomputed' takes no row index (its X is the "
                     + "kernel matrix: the caller selects its rows and columns)")
     if not _route_fold(call):

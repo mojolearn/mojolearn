@@ -4,6 +4,7 @@
 # The PACK half of the former `providers/python/pcs_public_lifecycle_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/pcs_public_lifecycle_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module, _loaded_fields
 from bindings.mode_metadata_native_door import _fields, _class_fields, _fitted
@@ -14,15 +15,15 @@ from bindings.host_inference_scalars_door import host_inference_scalar, host_inf
 
 def pcs_feature_names(model: PythonObject, context: PythonObject) raises -> PythonObject:
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = _fields(model)
     var attributes = py_get(_loaded_fields(native_loaded_module("mojolearn._native_public_attributes")), "_CONTEXT")
     var modules = NativeModules()
     var plan = _plan(modules, model, attributes)
     var count = _lookup(model, PythonObject("n_components"), fields, plan, attributes)
     host_inference_scalar(count, context)
-    var length = Int(py=py_call(b.int, host_inference_primitive_number(count, context, True)))
-    var cls_name = String(py_call(b.type.__dict__["__name__"].__get__, py_type(model))).lower()
+    var length = Int(py=py_call(b[].t_int, host_inference_primitive_number(count, context, True)))
+    var cls_name = String(py_call(b[].t_type.__dict__["__name__"].__get__, py_type(model))).lower()
     var result = Python.list()
     for i in range(max(length, 0)):  # driver-loop: finished public feature-name metadata
         _ = py_call(result.append, PythonObject(cls_name + String(i)))
