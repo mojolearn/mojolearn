@@ -155,12 +155,21 @@ def nc_labels_run(driver: XnDriver, request: NcQueryRequest, mut codes: NcLabelC
         else:
             plan.distance_labels(driver, dst, request.euclidean)
         return status
-    if not request.euclidean:
+    # Non-uniform priors: scikit-learn's predict takes the discriminant
+    # (`_decision_function`) under the fitted metric, so metric='manhattan'
+    # predicts by -(l1 distance of the std-scaled rows)^2 + 2 log prior
+    # (fused mode 3, x_neighbors XN_NC_DECISION_L1). Before (lane
+    # oracle-G7b found it: checks/oracle_fixtures/neighbors/NearestCentroid
+    # .oracle), predict refused metric='manhattan' with empirical priors of
+    # unequal classes. decision_function and predict_proba stay euclidean
+    # only, as scikit-learn's `available_if`. The unfused entries carry no
+    # l1 discriminant; every built image is fused.
+    if not request.euclidean and not fused:
         nc_refuse_decision_metric()
     var narrow = List[Float32](length=request.classes, fill=0)
     var plan = _nc_scored(request, narrow)
     if fused:
-        status = plan.fused(driver, "nc_labels", dst, 2)
+        status = plan.fused(driver, "nc_labels", dst, 2 if request.euclidean else 3)
     else:
         plan.score_labels(driver, dst)
     _ = narrow^  # the narrowed priors outlive the kernels that read them
