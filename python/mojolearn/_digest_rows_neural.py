@@ -77,7 +77,19 @@ CALL_RECORDS_BY_NAME = {
     "MoEBlock": ("router_grad_", "gate_up_proj_grad_", "down_proj_grad_"),
     # Dropout2d's forward counter (bindings/xcnn_pool_native_door.mojo): a counter, so it is in training_digest_
     # (TRAINING_EXTRA_BY_NAME), never in digest_.
-    "Dropout2d": ("calls_",),
+    # lane verify-fix (2026-12-04): every CNN layer's first call writes `numerical_profile_` and `numeric_mode_`
+    # (bindings/xcnn_common_door.mojo `_xcnn_mode_records`: the arithmetic version and the mode the layer ran, kept
+    # so a reload cannot switch versions): records of the call, not what the layer answers with. Hashed, `digest_`
+    # moved across the first forward of a layer built and not yet called (generic-digest-sequence on the CPU verify
+    # smoke of e548b8bab7: the pools, the adaptive pools, Conv2d and Conv1d). One entry per declared base: the
+    # native lookup takes a class's nearest entry, so Dropout2d's row repeats them. Bits change: digest_ of the
+    # CNN layers (and of a model that enters them), every column together.
+    "Dropout2d": ("calls_", "numerical_profile_", "numeric_mode_"),
+    "Conv2d": ("numerical_profile_", "numeric_mode_"),
+    "_Pool2d": ("numerical_profile_", "numeric_mode_"),
+    "_AdaptivePool": ("numerical_profile_", "numeric_mode_"),
+    "BatchNorm2d": ("numerical_profile_", "numeric_mode_"),
+    "BasicBlock": ("numerical_profile_", "numeric_mode_"),
 }
 
 #: (The six recurrent estimators' rows below.) The recurrent estimators' private training state (bindings/xseq_neural_native_door.mojo): the optimizer's three
