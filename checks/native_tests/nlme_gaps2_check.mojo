@@ -13,6 +13,7 @@ simulated by the family from a fixed seed: no published data set.
 """
 from std.math import exp, log, sqrt
 from std.testing import TestSuite
+from checks.numerics import identical_log64
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.nlme_cases import Population, one_cmt_settings, simulate_into, f64s, gradient_case
 from nlme.layout import (
@@ -69,7 +70,9 @@ def test_bounds_map_transforms() raises:
     # far outside: the values stay inside their bounds
     var big: List[Float64] = [40.0, -40.0, 40.0]
     var pb = nlme_free_phi(fr, big)
-    require(exp(pb[0]) <= 5.0 and exp(pb[0]) > 4.99, "upper side of (1, 5)")
+    # phi is log(v) with v = 1 + 4 logistic(40), which rounds to 5: compare in the log domain with the product's own
+    # log (exp(log 5) in the host libm can come back one ulp above 5, which is the check's rounding, not the bound's)
+    require(pb[0] <= identical_log64(5.0) and pb[0] > identical_log64(4.99), "upper side of (1, 5): " + String(pb[0]))
     require(pb[1] > -0.5 and pb[1] < -0.49, "the lower bound holds")
     require(pb[2] < 2.0 and pb[2] > -1e30, "the upper bound holds")
     # the chain rule against central differences of phi(x)
