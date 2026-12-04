@@ -1608,10 +1608,11 @@ ANNOTATIONS = {
     **{e: ("n/a", [], _SAMBA_GONE)
        for e in ("neural_rng", "lr_schedule_exact")},
     "ols_predict": ("covered", ["ols", "ridge", "ols-no-intercept", "ridge-no-intercept"],
-                    "the native classical owner's classical_linear_predict calls it for every "
-                    "LinearRegression and Ridge predict (_native_classical_bridge connect)"),
+                    "the linear member's predict (glm/linear_member.mojo, through "
+                    "providers/python/member_linear_boundary_door.mojo linear_public_predict) calls it for "
+                    "every LinearRegression and Ridge predict (_native_classical_bridge connect)"),
     "x_decomp_ols_tsqr_r": ("covered", ["ols"],
-                            "the native classical owner (bindings/classical_ols.mojo) calls it through the "
+                            "the linear member (glm/linear_member.mojo, linear_ols_run) calls it through the "
                             "connected decomp entries for an unweighted LinearRegression.fit with an "
                             "intercept and at most 511 columns"),
 }

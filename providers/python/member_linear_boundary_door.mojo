@@ -20,7 +20,7 @@ from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.admitted_input_run import admitted_finite_entry_refuse
-from bindings.admitted_input_unpack import AdmittedX, admit_f32, admit_x_unrecorded, classical_view
+from bindings.admitted_input_unpack import AdmittedX, admit_f32, admit_x_unrecorded, classical_view, admit_c_view, admitted_dtype
 from bindings.classical_validate_unpack import (
     classical_check_x_snapshot, classical_check_y, classical_check_weights_input, classical_estimator_name,
 )
@@ -180,9 +180,13 @@ def linear_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     var cols = Int(py=coef.size) // max(targets, 1)
     var scalars = List[Float64](length=targets + 1, fill=0.0)
     if two_d:
-        for t in range(targets):  # driver-loop: over the targets (their public intercepts)
-            var word = intercept_source[t]
-            scalars[t] = Float64(py=word)
+        # The deleted predict door's admission of a multi-target intercept_
+        # (providers/python/linear_predict_boundary_unpack.mojo
+        # `linear_intercepts_unpack`, restored by lane typed-core-L8 wave 4):
+        # its size refusal and its words (a float64 array's own, else float32).
+        var intercepts = _linear_intercepts(intercept_source, targets, context)
+        for t in range(targets):  # small-loop(the targets' intercepts)
+            scalars[t] = intercepts[t]
     else:
         scalars[0] = Float64(py=intercept_source)
     if ymean_source is not None:
@@ -210,6 +214,30 @@ def linear_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     _ = coef
     _ = len(scalars)
     return call.state
+
+
+def _linear_intercepts(source: PythonObject, targets: Int, context: PythonObject) raises -> List[Float64]:
+    """The public `intercept_` of a multi-target Ridge as `targets` float64
+    words, one admission of its array (a float64 view's words copied
+    natively; another dtype is admitted as float32 words), with the old
+    predict door's size refusal in its words."""
+    var view = admit_c_view(source, "intercept_", context)
+    if Int(py=view.size) != targets:
+        raise Error("ValueError: intercept_ holds " + String(Int(py=view.size)) + " values, but this Ridge has "
+                    + String(targets) + " targets")
+    var words = List[Float64](length=targets, fill=0.0)
+    if admitted_dtype(view, context) == "<f8":
+        var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(view)))
+        for t in range(targets):  # small-loop(the targets' intercepts)
+            words[t] = src[t]
+    else:
+        var wide = admit_x(source, 1, "intercept_", context)
+        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(wide)))
+        for t in range(targets):  # small-loop(the targets' intercepts)
+            words[t] = Float64(src[t])
+        _ = wide  # read through its address above
+    _ = view  # read through its address above
+    return words^
 
 
 # ================================================================ THE PUBLIC DOOR
