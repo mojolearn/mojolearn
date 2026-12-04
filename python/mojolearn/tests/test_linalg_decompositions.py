@@ -26,7 +26,9 @@ def test_the_three_doors_ship_in_the_linalg_family():
     """A door nobody declared is a door the CPU column will not check: the
     lane harness REFUSES a lane whose family does not claim it."""
     fam = host_surface.family("linalg")
-    for name in ("qr_r", "eigh", "svdvals"):
+    # qr_r and svdvals are ops of linalg_native_api_v1 (lane typed-core-L8 wave 4e), not by-name exports; the unread
+    # `eigh` export is deleted (wave 4f: linalg.eigh runs through the x_decomp kit)
+    for name in ("linalg_native_api_v1",):
         assert name in fam["exports"], name
     for lane in ("linalg-qr", "linalg-eigh", "linalg-svdvals"):
         assert lane in fam["training_lanes"], lane

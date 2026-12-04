@@ -175,7 +175,7 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_archive_door import classical_archive_write, _archive_array, _archive_unpack_member, _archive_class_name_unpack
 from bindings.classical_archive_read_door import _archive_builtin_repr
-from bindings.trees_public_iforest_door import iforest_export_forest
+from providers.python.member_isolation_forest_boundary_door import iforest_export_forest
 from std.python import PythonObject
 from bindings.py_balanced import py_fields, py_setitem
 from bindings.classical_archive_door import _archive_open, _archive_methods, _archive_pack_members, _archive_file_call

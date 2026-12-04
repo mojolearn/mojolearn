@@ -100,17 +100,11 @@ def host_archive_finalize(model: PythonObject, context: PythonObject) raises:
             print("KNN_PHASE_TIMERS finalizer", String(plan[4]), "release_ms",
                   Float64(Int(perf_counter_ns()) - t_release) / 1000000.0)
         return
-    var groves = len(plan) > 2 and String(plan[2]) == "groves"
-    var cached = py_get(fields, "_groves" if groves else "_resident")
-    if groves:
-        if cached is None or py_type(cached) is not b.tuple or len(cached) != 2 or py_type(cached[0]) is not b.int or cached[1] is not None:
-            return
-        var family = py_get(fields, nk[].k_family)
-        if py_type(family) is not b.str or (String(family) != "rf" and String(family) != "et"):
-            return
-        py_setitem(fields, nk[].k__groves, PythonObject(None))
-        _ = py_call(plan[0], cached[0], 0 if String(family) == "rf" else 1)
-        return
+    # TOMBSTONE (wave 4h, lane typed-core-L3): the "groves" layout (HostForest's `_groves` snapshot released
+    # through the forest host binding's `forest_host_groves_release`) is deleted: the Forest member's state owns
+    # that snapshot and drops it at free (core/forest_member_run.mojo `_release_snapshot`). Code recoverable at
+    # the parent of the commit that removed it.
+    var cached = py_get(fields, "_resident")
     if cached is None or py_type(cached) is not b.tuple or len(cached) != 3:
         return
     var token = cached[1]

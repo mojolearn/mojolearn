@@ -25,6 +25,21 @@ Request layout of every operation (a: addresses, p: Int words, f: Float64):
                                                  labels; the range words unread)
   f [beta]                                       (v_measure / hcv; unread otherwise)
 The entry answers the number of float64 words it wrote. No Python.
+
+CLUSTER_OP_SILHOUETTE (lane typed-core-L8, wave 4d: silhouette_score and
+silhouette_samples' host-input route; the body of the binding's
+`silhouette` export, which now calls it too) has its own layout:
+  a [X (rows x cols float32, row-major), labels (rows int32 codes in [0, k)),
+     scores out (rows float32), mean out (one float64)]
+  p [rows, cols, k, chunk]
+  f [unread]
+CLUSTER_OP_ENTROPY (wave 4f): a [labels (n int32), 0, result (one float64)], p [n, lower, upper]: nats.
+CLUSTER_OP_KL_DIVERGENCE: a [P (n float32), Q (n float32), result], p [n, 0, 0]: the float32 answer widened.
+CLUSTER_OP_TRUSTWORTHINESS: a [X (n x m float32), X_embedded (n x d float32), result],
+  p [n, m, d, n_neighbors, batch_size].
+CLUSTER_OP_ROC_AUC: a [flags (n int32 0/1), scores (n float32), out (one float32)], p [n, 0, 0]; answers 1.
+CLUSTER_OP_PR_CURVE: a [flags, scores, precision (n + 1 float32), recall (n + 1), thresholds (n)], p [n, 0, 0];
+  answers m (m + 1 precisions and recalls, m thresholds written).
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
@@ -40,7 +55,16 @@ comptime CLUSTER_OP_COMPLETENESS = 4
 comptime CLUSTER_OP_V_MEASURE = 5
 comptime CLUSTER_OP_FOWLKES_MALLOWS = 6
 comptime CLUSTER_OP_HCV = 7
-comptime CLUSTER_OPERATION_COUNT = 8
+comptime CLUSTER_OP_SILHOUETTE = 8
+# lane typed-core-L8 wave 4f: entropy, kl_divergence and trustworthiness's host-input route (the bodies of the
+# bindings' by-name exports, deleted).
+comptime CLUSTER_OP_ENTROPY = 9
+comptime CLUSTER_OP_KL_DIVERGENCE = 10
+comptime CLUSTER_OP_TRUSTWORTHINESS = 11
+# lane typed-core-L8 wave 4f: binary roc_auc_score and precision_recall_curve's host-input route.
+comptime CLUSTER_OP_ROC_AUC = 12
+comptime CLUSTER_OP_PR_CURVE = 13
+comptime CLUSTER_OPERATION_COUNT = 14
 
 comptime ClusterWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime ClusterFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -54,7 +78,11 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         raise Error("metrics cluster ops: null result word")
     if operation < 0 or operation >= CLUSTER_OPERATION_COUNT:
         raise Error("metrics cluster ops: unknown operation " + String(operation))
-    if na != 3 or np != 3 or nf != 1 or not aa or not pp or not ff:
+    var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
+    var ints = 5 if operation == CLUSTER_OP_TRUSTWORTHINESS else spans
+    if operation == CLUSTER_OP_PR_CURVE:
+        spans = 5
+    if na != spans or np != ints or nf != 1 or not aa or not pp or not ff:
         raise Error("metrics cluster ops: request spans differ from operation " + String(operation))
 
 
@@ -177,3 +205,67 @@ def cluster_hcv_run(entry: EntryRef, truth: Int, pred: Int, n: Int, beta: Float6
     _ = cluster_ops_call(entry, CLUSTER_OP_HCV, base, base + 4 * n, n, 0, k - 1, beta, Int(out.unsafe_ptr()))
     _ = len(codes)
     return (out[0], out[1], out[2])
+
+
+def cluster_silhouette_run(entry: EntryRef, x: Int, codes: Int, rows: Int, cols: Int, k: Int, chunk: Int,
+                           scores: Int) raises -> Float64:
+    """THE TYPED RUN of silhouette (CLUSTER_OP_SILHOUETTE): the image's body
+    over a host X (rows x cols float32) and its class codes in [0, k) the
+    caller keeps alive; the rows' float32 coefficients at `scores`, their
+    mean returned (the binding's `silhouette` export, one call)."""
+    var mean: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 4] = [x, codes, scores, Int(mean.unsafe_ptr())]
+    var p: Array[Int, 4] = [rows, cols, k, chunk]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_SILHOUETTE, a, p, f)
+    var value = mean[0]
+    _ = mean
+    return value
+
+
+def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int, n: Int, lower: Int,
+                       upper: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_ENTROPY (first = labels, second = 0, lower / upper the class range) and
+    CLUSTER_OP_KL_DIVERGENCE (first = P, second = Q, lower = upper = 0): one float64 answer (lane typed-core-L8
+    wave 4f; the bindings' by-name `entropy` / `kl_divergence` exports, one call each)."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 3] = [first, second, Int(value.unsafe_ptr())]
+    var p: Array[Int, 3] = [n, lower, upper]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, operation, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
+
+
+def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, m: Int, d: Int, n_neighbors: Int,
+                                batch_size: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_TRUSTWORTHINESS (lane typed-core-L8 wave 4f; the bindings' by-name
+    `trustworthiness` export, one call)."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 3] = [x, embedded, Int(value.unsafe_ptr())]
+    var p: Array[Int, 5] = [n, m, d, n_neighbors, batch_size]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_TRUSTWORTHINESS, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
+
+
+def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int, dst: Int) raises:
+    """THE TYPED RUN of CLUSTER_OP_ROC_AUC: the float32 AUC at `dst` (lane typed-core-L8 wave 4f; the bindings'
+    by-name `roc_auc_score` export)."""
+    var a: Array[Int, 3] = [flags, scores, dst]
+    var p: Array[Int, 3] = [n, 0, 0]
+    var f: Array[Float64, 1] = [0.0]
+    _ = entry_ref_call(entry, CLUSTER_OP_ROC_AUC, a, p, f)
+
+
+def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, precision: Int, recall: Int,
+                         thresholds: Int) raises -> Int:
+    """THE TYPED RUN of CLUSTER_OP_PR_CURVE: m, the threshold count (lane typed-core-L8 wave 4f; the bindings'
+    by-name `precision_recall_curve` export)."""
+    var a: Array[Int, 5] = [flags, scores, precision, recall, thresholds]
+    var p: Array[Int, 3] = [n, 0, 0]
+    var f: Array[Float64, 1] = [0.0]
+    return entry_ref_call(entry, CLUSTER_OP_PR_CURVE, a, p, f)

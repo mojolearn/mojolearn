@@ -13,7 +13,6 @@ core/device_store.mojo:ptr:held  # lane nn-integrate (linalg-owner merge): `held
 bindings/boundary_read_door.mojo:_pack_room:store  # lane lastuse-addr-arg: classical_wrap_layout sets it as the returned Array's `_store` slot, and PackedArray holds that Array with the address
 bindings/byte_lm_trainer_native_door.mojo:byte_lm_logits:lengths  # lane lastuse-addr-arg: `row_lengths = lengths` holds the same object and is named after the native calls (`_ = row_lengths`)
 bindings/host_tree_native_door.mojo:host_tree_vote:array  # lane lastuse-addr-arg: host_tree_array returns fields[name] itself (it refuses, never converts), so the model's fields dict holds every address the list keeps
-bindings/host_tree_native_door.mojo:_host_gbdt_run:array  # lane lastuse-addr-arg: host_tree_array returns the stored field itself (it refuses, never converts); the model's dict holds it
 bindings/host_tree_native_door.mojo:host_tree_operation:value  # lane lastuse-addr-arg: host_tree_array returns fields[name] itself (it refuses, never converts); the fields dict holds it through the hash update
 bindings/neural_block_admission_door.mojo:_block_destination:scratch  # lane lastuse-addr-arg: `store` (a memoryview of scratch, an argument of the same call) holds scratch, and the Array the call builds keeps `store`
 bindings/x_prep_native_owner_door.mojo:xprep_run_records:value  # lane lastuse-addr-arg: value is record[1] of owners[...], the caller's borrowed list that holds every record through the run

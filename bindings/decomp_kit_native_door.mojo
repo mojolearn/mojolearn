@@ -499,51 +499,6 @@ def decomp_resident_binding(entries: PythonObject) raises -> Bool:
             and py_get(entries, "x_decomp_dev_upload") is not None and py_get(entries, "x_decomp_dev_free") is not None)
 
 
-def decomp_resident_cached(owner: PythonObject, entries: PythonObject, source: PythonObject, name: String,
-                           check_generation: Bool = True) raises -> PythonObject:
-    """`owner`'s entry `name` when it holds the own words of exactly this
-    frozen `source` on the binding of `entries` (a connected x_decomp
-    entries dict): the caller may then skip the per-call admission of
-    `source` (neither its values nor its shape can have changed). None on
-    any miss, a host binding, or no `source`."""
-    if source is None or not decomp_resident_binding(entries):
-        return PythonObject(None)
-    return decomp_resident_find(owner, entries["x_decomp_dev_alloc"], entries["x_decomp_dev_free"], source, name,
-                                True, check_generation)
-
-
-def decomp_resident_operand(owner: PythonObject, entries: PythonObject, source: PythonObject, name: String,
-                            rows: Int, cols: Int) raises -> PythonObject:
-    """The entry (word 5: the pool id) of the device copy of the fitted
-    float32 array `source` (rows x cols words, its own words: the caller
-    passes the stored object, not a converted copy): served from `owner`'s
-    record, else uploaded once and recorded (the read-only rule first).
-    None on a host binding, an empty array, or storage that cannot be
-    frozen: the caller then uploads it per call, as before. The caller
-    keeps the entry alive through its native call."""
-    var n = rows * cols
-    if owner is None or n < 1 or not decomp_resident_binding(entries):
-        return PythonObject(None)
-    # alloc / free name the minting binding in the record (identity only).
-    var alloc = entries["x_decomp_dev_alloc"]
-    var free = entries["x_decomp_dev_free"]
-    var held = decomp_resident_find(owner, alloc, free, source, name, True)
-    if held is not None and Int(py=held[3]) == rows and Int(py=held[4]) == cols:
-        return held
-    if not decomp_resident_freeze(source):
-        return PythonObject(None)
-    var key = _decomp_key(entries)
-    var handle = _decomp_dev(key, XD_DEV_ALLOC, List[Int](), [n], False)
-    try:
-        var address: List[Int] = [Int(py=classical_address(source))]
-        _ = _decomp_dev(key, XD_DEV_UPLOAD, address, [handle, n], True)
-    except error:
-        _ = _decomp_dev(key, XD_DEV_FREE, List[Int](), [handle], False)
-        raise error^
-    _ = source  # keep the Python object alive through the native call above
-    return decomp_resident_hold(owner, alloc, free, source, name, rows, cols, handle, True)
-
-
 def decomp_resident_adopt(owner: PythonObject, entries: PythonObject, source: PythonObject, name: String,
                           rows: Int, cols: Int, handle: Int) raises -> PythonObject:
     """Record the pool buffer `handle` a fitting driver kept on the device

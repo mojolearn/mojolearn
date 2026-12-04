@@ -2430,8 +2430,9 @@ FAMILIES = (
         exports=(
             "linalg_host_numeric_mode", "linalg_host_vendor", "linalg_host_column",
             "linalg_host_sabotage", "linalg_vendor", "linalg_numeric_mode",
-            "linalg_profile_version", "gemm", "cholesky_profile_jitter",
-            "cholesky_factor", "cholesky_solve",
+            "linalg_profile_version", "gemm",
+            # lane typed-core-L8 wave 4f: cholesky_profile_jitter / cholesky_factor / cholesky_solve deleted (the
+            # Cholesky door runs LIN_OP_CHOL_* of linalg_native_api_v1).
             # lane/identical-lowbit-inference (2026-09-17): the bf16f32.v1 and
             # int8i32.v1 profiles, gemm/IDENTICAL_LOWBIT_CONTRACT.md.
             "gemm_bf16", "gemm_int8", "quantize_int8",
@@ -2439,8 +2440,9 @@ FAMILIES = (
             # lane/lowbit-int15 (2026-09-29): the int15i64.v1 profile,
             # gemm/IDENTICAL_LOWBIT_CONTRACT.md section 6.
             "gemm_int15", "quantize_int15", "dequantize_int15",
-            # lane/linalg-public (2026-09-19)
-            "qr_r", "eigh", "svdvals",
+            # lane/linalg-public (2026-09-19); `qr_r` and `svdvals` are ops 31 / 30 of linalg_native_api_v1
+            # since lane typed-core-L8 wave 4e (their by-name entries were deleted)
+            # eigh: deleted (lane typed-core-L8 wave 4f; no reader)
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
             "linalg_numerical_profile", "from_f16",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
@@ -2718,15 +2720,16 @@ FAMILIES = (
             "metrics_host_numeric_mode", "metrics_host_vendor",
             "metrics_host_column", "metrics_host_sabotage", "metrics_vendor",
             "metrics_numeric_mode", "accuracy_score", "adjusted_rand_score",
-            "entropy", "mutual_info_score", "homogeneity_score",
+            "mutual_info_score", "homogeneity_score",
             "completeness_score", "v_measure_score", "r2_score", "silhouette",
             # manifest sync (ne-fix-tests-b, 2026-11-07): registered in the binding source
             "homogeneity_completeness_v_measure",
             "umap_numeric_mode",
-            "rand_score", "mean_squared_error", "mean_absolute_error",
-            "root_mean_squared_error", "roc_auc_score", "precision_recall_curve",
+            "rand_score",  # roc_auc_score, precision_recall_curve: deleted (lane typed-core-L8 wave 4f)
+            # mean_squared_error, mean_absolute_error, root_mean_squared_error: deleted (lane typed-core-L8 wave 4g;
+            # the regression default table, core/metrics_entry_table.mojo)
             "log_loss", "confusion_matrix", "precision_recall_fscore",
-            "kl_divergence", "trustworthiness", "fowlkes_mallows_score",
+            "fowlkes_mallows_score",  # entropy, kl_divergence, trustworthiness: deleted (lane typed-core-L8 wave 4f; the cluster table)
             "accuracy_score_weighted", "r2_score_weighted",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
@@ -3276,8 +3279,9 @@ FAMILIES = (
             "gp_host_numeric_mode", "gp_host_vendor", "gp_host_column",
             "gp_host_sabotage", "gp_vendor", "gp_numeric_mode", "gp_native_api_v1",
             "gpr_fit", "gpr_predict", "gpr_sample_y", "gpr_lml_grad", "gp_theta_params", "gpr_predict_cov",
-            "gpc_fit", "gpc_predict", "cholesky_profile_jitter",
-            "cholesky_factor", "cholesky_solve", "gpr_optimize",
+            "gpc_fit", "gpc_predict", "gpr_optimize",
+            # lane typed-core-L8 wave 4f: cholesky_profile_jitter / cholesky_factor / cholesky_solve deleted (the
+            # Cholesky door runs GP_CHOL_* of gp_native_api_v1).
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
@@ -3808,8 +3812,8 @@ FAMILIES = (
             "rms_norm_backward", "linear_forward", "linear_backward",
             "neural_rng", "chunked_lm_head_v2_loss", "chunked_lm_head_v2_train",
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "mlp_sessions", "mlp_sessions_rows",
-            "residual_dropout", "residual_dropout_backward",
+            # mlp_sessions, mlp_sessions_rows, residual_dropout, residual_dropout_backward: deleted (lane typed-core-L8
+            # wave 4f; the doors call optimizer_native_api_v1)
             # checkpoint integrity digest (core/sha256.mojo)
             "sha256_hex",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source

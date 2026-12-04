@@ -109,8 +109,6 @@ from std.memory import unsafe_memcpy
 from bindings.py_lists import py_list_f64
 # The typed bodies (lane thin-trees-metrics, 2026-10-21), moved word for word.
 from gaussian_process.gp_binding_entries import (
-    _cholesky_factor_run,
-    _cholesky_solve_run,
     _f32_ptr,
     _f64_ptr,
     _gpc_fit_run,
@@ -175,12 +173,7 @@ from gaussian_process.gp_resident_state import (
 # linked into this binary because the GP factors through it; exposing the
 # one-shot host entries here adds no kernel and no second build.
 from cholesky.estimator import (
-    CHOL_FAST_DEVIO,
-    cholesky_factor_devio,
-    CholeskyFactor,
-    cholesky_factor_host,
     cholesky_profile_jitter,
-    cholesky_solve_host,
 )
 
 
@@ -595,123 +588,8 @@ def gpr_predict_cov_binding(
 # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
 
 
-def cholesky_profile_jitter_binding() raises -> PythonObject:
-    """The profile's pinned ridge (`chol_jitter_pinned`, DEVIATION 1637),
-    as a Python float. The Python side reads it here so its default is the
-    NAME and never a literal that can drift from the pin."""
-    return PythonObject(Float64(cholesky_profile_jitter()))
-
-
-def cholesky_factor_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_factor_host(a, n, jitter)`: `A + jitter I = L L^T`, host
-    in and host out. Returns LAPACK's `info`, a RESULT and not an exception
-    (DEVIATION 1634): 0 means `l_out` holds the factor, `k > 0` that the
-    leading minor of order `k` was not positive definite and `l_out` holds
-    a partial result.
-
-    `addrs`, in this exact order:
-
-        0  a               n * n float32, row-major, read
-        1  l_out           n * n float32, WRITTEN (lower triangle L, strict
-                            upper +0.0)
-        2  scalars_out     4 float64, WRITTEN: info, nb, logdet, jitter
-
-    `params`, in this exact order:
-
-        0  n
-        1  jitter          (float; crosses UNCLAMPED so chol_validate_jitter
-                            refuses an unpinned value by name, DEVIATION 1637)
-
-    Non-finite and non-symmetric matrices are refused by name on the Mojo
-    host BEFORE any upload (`chol_validate_matrix`, DEVIATION 1638); nothing
-    is judged here except the two list lengths.
-    """
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_factor: addrs must contain 3 addresses (a, l_out,"
-            " scalars_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2:
-        raise Error(
-            "cholesky_factor: params must contain 2 values (n, jitter), got "
-            + String(len(params))
-        )
-    var ap = _f32_ptr(Int(py=addrs[0]))
-    var lp = _f32_ptr(Int(py=addrs[1]))
-    var sp = _f64_ptr(Int(py=addrs[2]))
-    var n = Int(py=params[0])
-    var jitter = Float32(Float64(py=params[1]))
-    var info = 0
-    comptime if CHOL_FAST_DEVIO:
-        # CHOL_FAST_DEVIO (FAST + Apple default, cholesky/estimator.mojo;
-        # -D MOJOLEARN_CHOL_FAST_DEVIO_OFF reverts)
-        with GILReleased(Python()):
-            info = cholesky_factor_devio(ap, lp, sp, n, jitter)
-        return PythonObject(info)
-    var a = read_f32(Int(ap), max(0, n * n))
-    with GILReleased(Python()):
-        info = _cholesky_factor_run(a, n, jitter, lp, sp)
-    return PythonObject(info)
-
-
-def cholesky_solve_binding(
-    addrs: PythonObject, params: PythonObject
-) raises -> PythonObject:
-    """`cholesky_solve_host(factor, b, nrhs)`: `A X = B` from the factor
-    `cholesky_factor` returned. cuSOLVER's `potrs`. Returns 0.
-
-    `addrs`, in this exact order:
-
-        0  l               n * n float32, the factor, read
-        1  b               n * nrhs float32, row-major, read
-        2  x_out           n * nrhs float32, WRITTEN
-
-    `params`, in this exact order:
-
-        0  n
-        1  nrhs
-        2  info            LAPACK's info from the factorization, PASSED
-                            THROUGH so `cholesky_solve_host`'s refusal to
-                            solve against a FAILED factor (DEVIATION 1634)
-                            fires from Python exactly as it fires from Mojo
-        3  nb              the panel width that ran (part of the profile)
-        4  logdet
-        5  jitter
-
-    Slot 2 is the trap in this list and it is deliberate, for the reason
-    `gpr_predict_binding` gives about its own `info` slot: a binding that
-    judged it, or zero-filled it, would make that refusal unreachable.
-    """
-    if len(addrs) != 3:
-        raise Error(
-            "cholesky_solve: addrs must contain 3 addresses (l, b, x_out),"
-            " got "
-            + String(len(addrs))
-        )
-    if len(params) != 6:
-        raise Error(
-            "cholesky_solve: params must contain 6 values (n, nrhs, info,"
-            " nb, logdet, jitter), got "
-            + String(len(params))
-        )
-    var lp = _f32_ptr(Int(py=addrs[0]))
-    var bp = _f32_ptr(Int(py=addrs[1]))
-    var xp = _f32_ptr(Int(py=addrs[2]))
-    var n = Int(py=params[0])
-    var nrhs = Int(py=params[1])
-    var info = Int(py=params[2])
-    var nb = Int(py=params[3])
-    var logdet = Float32(Float64(py=params[4]))
-    var jitter = Float32(Float64(py=params[5]))
-    var l = read_f32(Int(lp), max(0, n * n))
-    var b = read_f32(Int(bp), max(0, n * nrhs))
-    var factor = CholeskyFactor(l^, n, info, logdet, nb, jitter)
-    with GILReleased(Python()):
-        _cholesky_solve_run(factor, b, nrhs, xp)
-    return PythonObject(0)
+# TOMBSTONE: the by-name Cholesky entries `cholesky_profile_jitter` / `cholesky_factor` / `cholesky_solve` (made unnecessary: the door calls GP_CHOL_* of the GP table, gaussian_process/gp_native_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 59c9326b88.
+# Restore: git show 59c9326b88:bindings/_mojolearn_gp.mojo
 
 
 # ===========================================================================
@@ -1486,9 +1364,6 @@ def build__mojolearn_gp() -> PythonObject:
         # The Cholesky door (workstream D, 2026-09-14).
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-        m.def_function[cholesky_profile_jitter_binding]("cholesky_profile_jitter")
-        m.def_function[cholesky_factor_binding]("cholesky_factor")
-        m.def_function[cholesky_solve_binding]("cholesky_solve")
         # The owner identity needs the finalized type object (Mojo 1.2 creates
         # it in finalize(); see bindings/native_owner_registry.mojo).
         var published = m.finalize()

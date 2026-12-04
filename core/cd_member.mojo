@@ -33,6 +33,13 @@ admission makes the same F-order copy of a C-order input); otherwise X is
 read in place. SCORE is R^2 of that prediction (unweighted). A device-home
 view, a column index and a nonzero `fit_output` are refused in words.
 
+MEMBER_X_F_ORDER (`call.flags` of FIT / PREDICT, lane typed-core-L1 wave 4):
+X's words are column-major, as the estimators' public door admits them
+(providers/python/member_cd_boundary_door.mojo `xl_cd_public_fit`): FIT
+passes `row_major` False to cd_fit (the old door's request for an F-order
+design) and PREDICT reads the words in place (no transpose). Without the
+flag nothing changes for any caller.
+
 FOLDS (lane vdf-scope-linear2): on a GPU route whose image ships the x_prep
 store the kind answers MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE; a row index
 selects the fold's rows of the whole X on the device (`_fold_op`,
@@ -61,7 +68,7 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_GIL_FREE,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_X_F_ORDER,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_CD
@@ -239,9 +246,11 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var coef = List[Float32](length=d, fill=0.0)
     var info = List[Float32](length=1, fill=0.0)
     # A C-order design of more than one column is read as it is (the device
-    # transposes it); one column is the same words in F order.
+    # transposes it); one column is the same words in F order; an F-order
+    # design (MEMBER_X_F_ORDER, the public door's copy) is read as F order.
+    var row_major = d > 1 and (call[].flags & MEMBER_X_F_ORDER) == 0
     var request = XlCdFitRequest(call[].route.entry.call, call[].x.data, call[].y.data, Int(coef.unsafe_ptr()),
-        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, d > 1, p[3], p[4], p[5])
+        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5])
     var n_iter = xl_cd_fit_run(request)
     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
     _ = info^
@@ -284,7 +293,7 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var scratch = List[Float32]()
     # A fold X word (negative, `_fold_op`) names C-order rows in a device
     # slot: `cd_predict_host` transposes them on the device (solver/estimator.mojo).
-    if design > 0 and rows > 1 and cols > 1:
+    if design > 0 and rows > 1 and cols > 1 and (call[].flags & MEMBER_X_F_ORDER) == 0:
         scratch = List[Float32](length=rows * cols, fill=0.0)
         _f_order(call[].x.data, Int(scratch.unsafe_ptr()), rows, cols)
         design = Int(scratch.unsafe_ptr())

@@ -39,8 +39,6 @@ from bindings.family_common_pack import (
 from bindings.classical_arrays_door import classical_is_f32, classical_c_order
 from bindings.kmeans_descriptor_boundary_door import (
     kmeans_connection,
-    kmeans_run_fit,
-    kmeans_run_query,
     kmeans_integer,
 )
 from bindings.cluster_keys_unpack import cluster_keys
@@ -49,23 +47,9 @@ from bindings.py_balanced import py_item
 comptime _HOLDER = "_resident_holder"
 
 
-def _kmeans_release(model: PythonObject) raises:
-    # Removing the model's reference retires the owner. A query still using
-    # it pins the native handle until its own execution has finished.
-    py_setitem(py_fields(model), _HOLDER, PythonObject(None))
-
-
-def _kmeans_centers_ready(centers: PythonObject, context: PythonObject) raises -> Bool:
-    """`cluster_centers_` is an exact Array or ndarray, 2-D, non-empty,
-    float32 in C order: `as_f32_c` would return its own storage, so its
-    words can be read (scanned) in place."""
-    var cls = py_type(centers)
-    var nk = cluster_keys()
-    if cls is not py_item(context, nk[].k_array_class) and cls is not py_get(context, nk[].k_ndarray):
-        return False
-    if Int(py=centers.ndim) != 2 or Int(py=centers.size) <= 0:
-        return False
-    return classical_is_f32(centers, context) and classical_c_order(centers, context)
+# TOMBSTONE: _kmeans_release / _kmeans_centers_ready (the old door's resident holder release and
+# its in-place centers test) deleted 2026-12-04 by lane typed-core-L4 (the member adapter,
+# providers/python/member_kmeans_boundary_door.mojo); code recoverable at f2ed0dbf1e.
 
 
 # TOMBSTONE: _kmeans_nonfinite / _kmeans_f32 (KMeans' own "X contains a NaN or an infinity; ... refused by name" wording and its host scan of X) deleted 2026-11-09 by lane a7d-device-x-decomp-cluster; code recoverable at 5b5490960d.

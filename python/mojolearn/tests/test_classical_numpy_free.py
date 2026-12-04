@@ -165,16 +165,16 @@ for name, cls, host in (("LinearRegression", LinearRegression, HostLinearRegress
         assert [sys.getrefcount(v) for v in (X, y, w)] == counts
         # An Array takes no weak reference: an output held by one name must
         # count as a fresh Array held the same way, and a fitted coef_ as one
-        # held by a dictionary and a name, plus the one pin of the model's
-        # native state record (LinearStateOwner, fc1ae0c62e: the native state
-        # reads coef_ by address, so the record keeps it alive; the record is
-        # the model's and dies with it, which the weak references below check).
+        # held by a dictionary and a name: coef_ is a view of the model's held
+        # member state (bindings/member_held_view_door.mojo); the view pins the
+        # owner, the owner holds no reference to coef_, and the owner is the
+        # model's and dies with it, which the weak references below check.
         fresh = Array((n,), "<f4")
         assert sys.getrefcount(result) == sys.getrefcount(fresh)
         coef = object.__getattribute__(local, "coef_")
         holder = {"coef_": Array((d,))}
         held = holder["coef_"]
-        assert sys.getrefcount(coef) == sys.getrefcount(held) + 1
+        assert sys.getrefcount(coef) == sys.getrefcount(held)
         return [weakref.ref(local), weakref.ref(restored)]
     references = run()
     gc.collect()

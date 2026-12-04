@@ -244,6 +244,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.member_abi import MEMBER_DST_NONZEROS
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
@@ -2064,10 +2065,13 @@ def _ac_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _ac_transform(slot: _SlotPtr, call: _CallPtr, checked: Bool) raises:
-    """`_achi2_transform` of a dense X: rows x features * (2 steps - 1) float32."""
+    """`_achi2_transform` of a dense X: rows x features * (2 steps - 1) float32.
+    The map reads no fitted state (the width comes from X, the words from the
+    parameters), so an unfitted state transforms, as the public class does
+    (stateless: its transform needs no fit). MEMBER_DST_NONZEROS: the map's
+    stored-entry count (its CSR form, the door's sparse input) into
+    `call.value`; the caller builds the CSR arrays from `dst`."""
     var estimator = _name(slot)
-    if not slot[].fitted:
-        raise Error("NotFittedError: mojolearn: call fit before transform")
     _whole(call, estimator)
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
@@ -2076,8 +2080,11 @@ def _ac_transform(slot: _SlotPtr, call: _CallPtr, checked: Bool) raises:
     _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the transform buffer holds " + String(width) + " columns per row of X")
-    _ = achi2_transform_run(XnDriver(call[].route.entry.call), Achi2Request(call[].x.data, call[].dst.data, rows,
-        features, slot[].ac_steps, slot[].ac_interval, slot[].ac_valid, checked, False))
+    var sparse = (call[].flags & MEMBER_DST_NONZEROS) != 0
+    var stored = achi2_transform_run(XnDriver(call[].route.entry.call), Achi2Request(call[].x.data, call[].dst.data,
+        rows, features, slot[].ac_steps, slot[].ac_interval, slot[].ac_valid, checked, sparse))
+    if sparse:
+        call[].value = Float64(stored)
 
 
 def _ac_export(slot: _SlotPtr, call: _CallPtr) raises:

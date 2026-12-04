@@ -234,17 +234,35 @@ def xg_feature_freq_fit(entry: EntryRef, x: Int, y: Int, weights: Int, sources: 
     return _xg_outcome_text(entry, entry_ref_call(entry, entry_ref_op(entry, XG_FEATURE_FREQ_FIT), a, p, f))
 
 
-def xg_fit(entry: EntryRef, row_major: Bool, args: GbdtFitArgs) raises -> GbdtFitOutcome:
-    """The fit in the image the key names, its outcome copied out and freed
-    in that image (the former `gbdt_fit` / `gbdt_fit_rowmajor` entries)."""
+def xg_fit_addresses(args: GbdtFitArgs) -> List[Int]:
+    """The address words of a fit request as XG_FIT takes them: the six
+    views, the bad-value flags, then each option string's address and byte
+    count. The strings stay `args`'s: keep it alive through the fit."""
     var addrs: List[Int] = [args.x, args.y, args.weights, args.cat_flags, args.eval_x, args.eval_y,
                             Int(args.bad.unsafe_ptr()) if len(args.bad) else 0]
     for k in range(len(args.strs)):  # small-loop(strs: four to eight option names)
         addrs.append(Int(args.strs[k].unsafe_ptr()))
         addrs.append(args.strs[k].byte_length())
-    var handle = entry_ref_call(entry, entry_ref_op(entry, XG_FIT_ROWMAJOR if row_major else XG_FIT), addrs, args.ints,
-                                        args.floats)
+    return addrs^
+
+
+def xg_fit(entry: EntryRef, row_major: Bool, args: GbdtFitArgs) raises -> GbdtFitOutcome:
+    """The fit in the image the key names, its outcome copied out and freed
+    in that image (the former `gbdt_fit` / `gbdt_fit_rowmajor` entries)."""
+    var addrs = xg_fit_addresses(args)
+    var outcome = xg_fit_words(entry, row_major, addrs, args.ints, args.floats)
     _ = args  # the strings, views and flags stay alive through the call above
+    return outcome^
+
+
+def xg_fit_words(entry: EntryRef, row_major: Bool, addrs: List[Int], ints: List[Int],
+    floats: List[Float64]) raises -> GbdtFitOutcome:
+    """`xg_fit` over the request's plain words (`xg_fit_addresses`, the int
+    and float parameter words): the Gbdt member's fit of a caller's request
+    (gbdt/gbdt_member.mojo GB_FLAG_FIT_REQUEST) calls it with the words the
+    caller built. The caller keeps every addressed span alive."""
+    var handle = entry_ref_call(entry, entry_ref_op(entry, XG_FIT_ROWMAJOR if row_major else XG_FIT), addrs, ints,
+                                        floats)
     var sizes = List[Int](length=XG_OUTCOME_WORDS, fill=0)
     var outcome_addrs: List[Int] = [handle, Int(sizes.unsafe_ptr())]
     var none = List[Int]()

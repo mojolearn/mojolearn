@@ -11,7 +11,7 @@ entry. Nothing is downloaded or re-uploaded but the two clip info words. The sca
 (bindings/training_function_device_unpack.mojo).
 """
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call, py_type, py_fields, py_item
+from bindings.py_balanced import py_type, py_fields, py_item
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.optimizer_device_native_door import device_entries, device_allocate, device_new, shape_count
 from bindings.optimizer_keys_unpack import optimizer_keys
@@ -19,7 +19,9 @@ from bindings.optimizer_container_boundary_pack import optimizer_sequence_items,
 from bindings.optimizer_public_door import (
     door_ready, door_clip_options, door_clip_max_norm, door_accumulate_parts, door_accumulate_tokens,
 )
-from bindings.training_layers_device_unpack import _dev_fields, _dev_entry
+from bindings.training_layers_device_unpack import _dev_fields
+from bindings.optimizer_descriptor_boundary_door import training_optimizer_call
+from training.optimizer_native_api import OPT_NATIVE_CLIP_DEV, OPT_NATIVE_ACCUMULATE_DEV, OPT_NATIVE_MLP_SESSIONS_DEV
 
 
 def _is_sequence(value: PythonObject, b: PythonObject) raises -> Bool:
@@ -74,20 +76,20 @@ def clip_device(values: PythonObject, entries: PythonObject, context: PythonObje
     door_clip_options(values[2], values[3], values[4])
     var nk = optimizer_keys()
     var where = PythonObject("clip_grad_norm_")
-    var native = device_entries(py_item(entries, nk[].k_module), context)
     var handles = List[Int]()
     var shapes = List[List[Int]]()
     _ = _device_items(values[0], "grads", where, entries, context, handles, shapes)
     var mn = door_clip_max_norm(values[1])
-    var entry = _dev_entry(native, nk[].k_clip_dev, context)
-    var hs = Python.list()
-    var ns = Python.list()
-    for k in range(len(handles)):  # driver-loop: over gradient tensors (handles and sizes, not data)
-        _ = py_call(hs.append, PythonObject(handles[k]))
-        _ = py_call(ns.append, PythonObject(shape_count(shapes[k])))
+    # lane typed-core-L8 wave 4f: OPT_NATIVE_CLIP_DEV of the optimizer table, GIL released (was the by-name
+    # `clip_dev` entry with two Python lists of boxed words, read back by the entry).
+    var words = List[Int](capacity=2 * len(handles))
+    for k in range(len(handles)):  # driver-loop: over gradient tensors (handles, not data)
+        words.append(handles[k])
+    for k in range(len(handles)):  # driver-loop: over gradient tensors (float counts, not data)
+        words.append(shape_count(shapes[k]))
     var info = List[Float32](length=2, fill=Float32(0.0))
-    var info_address = Int(info.unsafe_ptr())
-    _ = py_call(entry, hs, ns, Python.list(info_address, mn))
+    var floats: List[Float64] = [Float64(py=mn)]
+    _ = training_optimizer_call(entries, OPT_NATIVE_CLIP_DEV, [Int(info.unsafe_ptr())], words, floats)
     _ = values
     var total = Float64(info[0])
     _ = info^
@@ -123,19 +125,23 @@ def accumulate_device(values: PythonObject, entries: PythonObject, context: Pyth
             raise Error("ValueError: mojolearn.accumulate_grads: " + name
                         + " does not have the shapes of microbatch_grads[0]")
     var t_tokens = door_accumulate_tokens(values[1])
-    var entry = _dev_entry(native, nk[].k_accumulate_dev, context)
+    # lane typed-core-L8 wave 4f: OPT_NATIVE_ACCUMULATE_DEV of the optimizer table, GIL released (was the by-name
+    # `accumulate_dev` entry with three Python lists of boxed words and a params list). Words: [A, tokens, J, J result
+    # handles, A x J input handles, J float counts].
     var results = List[PythonObject]()
-    var outs = Python.list()
-    var ins = Python.list()
-    var ns = Python.list()
+    var words = List[Int](capacity=3 + j * (2 + a))
+    words.append(a)
+    words.append(Int(py=t_tokens))
+    words.append(j)
     for k in range(j):  # driver-loop: over gradient tensors: one result array each
         var r = device_allocate(native, shapes[k], context)
-        _ = py_call(outs.append, py_item(py_fields(r), nk[].k_h))
-        _ = py_call(ns.append, PythonObject(shape_count(shapes[k])))
+        words.append(Int(py=py_item(py_fields(r), nk[].k_h)))
         results.append(r)
     for i in range(len(handles)):  # driver-loop: over the A x J input handles (not data)
-        _ = py_call(ins.append, PythonObject(handles[i]))
-    _ = py_call(entry, outs, ins, ns, Python.list(a, t_tokens))
+        words.append(handles[i])
+    for k in range(j):  # driver-loop: over gradient tensors (float counts, not data)
+        words.append(shape_count(shapes[k]))
+    _ = training_optimizer_call(entries, OPT_NATIVE_ACCUMULATE_DEV, List[Int](), words, List[Float64]())
     _ = parts^
     if single:
         return results[0]
@@ -178,15 +184,24 @@ def mlp_sessions_device(values: PythonObject, entries: PythonObject, context: Py
     var storage = device_allocate(native, [max(1, total), out_width], context)
     var output = storage if total > 0 else device_new(
         py_item(entries, nk[].k_module), py_item(py_fields(storage), nk[].k_h), [0, out_width], storage, context)
-    var hs = Python.list(py_item(py_fields(storage), nk[].k_h), py_item(w1, nk[].k_h), py_item(b1, nk[].k_h),
-                         py_item(w2, nk[].k_h), py_item(b2, nk[].k_h))
-    var rs = Python.list()
+    # lane typed-core-L8 wave 4f: OPT_NATIVE_MLP_SESSIONS_DEV of the optimizer table, GIL released (was the by-name
+    # `mlp_sessions_dev` entry with three Python lists of boxed words). Words: [width, hidden, out width, logits,
+    # weight1, bias1, weight2, bias2 handles, S input handles, S row counts].
+    var words = List[Int](capacity=8 + 2 * len(handles))
+    words.append(width)
+    words.append(hidden)
+    words.append(out_width)
+    words.append(Int(py=py_item(py_fields(storage), nk[].k_h)))
+    words.append(Int(py=py_item(w1, nk[].k_h)))
+    words.append(Int(py=py_item(b1, nk[].k_h)))
+    words.append(Int(py=py_item(w2, nk[].k_h)))
+    words.append(Int(py=py_item(b2, nk[].k_h)))
     for i in range(len(handles)):  # driver-loop: over the caller's sessions (handles, not data)
-        _ = py_call(hs.append, PythonObject(handles[i]))
-        _ = py_call(rs.append, PythonObject(shapes[i][0]))
-    var entry = _dev_entry(native, nk[].k_mlp_sessions_dev, context)
-    var wrote = py_call(entry, hs, rs, Python.list(width, hidden, out_width))
-    if Int(py=wrote) != total * out_width:
+        words.append(handles[i])
+    for i in range(len(handles)):  # driver-loop: over the caller's sessions (row counts, not data)
+        words.append(shapes[i][0])
+    var wrote = training_optimizer_call(entries, OPT_NATIVE_MLP_SESSIONS_DEV, List[Int](), words, List[Float64]())
+    if wrote != total * out_width:
         raise Error("RuntimeError: MLP sessions returned an invalid output count")
     _ = values
     return output

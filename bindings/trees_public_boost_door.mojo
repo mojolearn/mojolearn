@@ -75,12 +75,6 @@ from std.python._cpython import GILReleased
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 from xtrees.trees_forest_run import trees_check_features, forest_export_dtype
 from core.forest_fit_request import ForestFitArgs
-from bindings.trees_dart_rounds_run import (
-    DartRoundPlan, DartRounds, DartWords, dart_starts, dart_round_plan,
-    dart_round_admit, dart_rounds_run, dart_member_into, DART_M_OFF_N, DART_M_NODES,
-    DART_M_LEAF_N, DART_M_VAL_N, DART_M_COLS, DART_M_TREES, DART_M_OUTPUTS,
-    DartMemberShape, dart_member_request, dart_member_config,
-)
 from bindings.native_unit_threads_unpack import native_unit_jobs
 # Lane mf-refuse5: the constructor refusals, ONE body with the META kind's admission.
 from bindings.trees_meta_validate_unpack import (
@@ -93,16 +87,13 @@ from bindings.trees_meta_validate_unpack import (
     boost_member_device,
 )
 from xtrees.trees_boost_run import (
-    _sub_seed, _dart_thr,
+    _sub_seed,
     boost_ada_session_choice, boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate,
     boost_count_fraction_ok, boost_count_check, boost_weight_flags_check,
     rte_fit_run, rte_numbering_run, rte_transform_run,
 )
+from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict
 from bindings.trees_public_forest_door import (
-    forest_fit,
-    forest_predict,
-    forest_predict_proba,
-    forest_predict_codes,
     forest_get_params,
     forest_refresh,
     forest_capture_mode,
@@ -152,19 +143,6 @@ from xtrees.trees_forest_run import (
     _classifier,
     _y_rows_check,
 )
-from bindings.py_trees_resident import (
-    TREES_RESIDENT_DART, trees_resident_find, trees_resident_put_native, trees_resident_pin, trees_resident_watch,
-    trees_resident_forget, trees_resident_unpin,
-)
-from bindings.py_model_records import model_identity_key, model_generation
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze, fitted_is_freezable
-from bindings.p3nc_fitted_freeze_pack import _fitted_slot
-from core.trees_entry_table import TreesEntryKey
-from xtrees.dart_abi import XD_CAP_RESIDENT, XD_FOREST_RELEASE
-from xtrees.dart_calls import (
-    xd_ref, xd_caps, xd_predict, xd_forest_prepare, xd_forest_predict,
-    xd_forest_release,
-)
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 # Lane family-host-split-1 (2026-11-28): this file held four estimators' doors. The DART and RandomTreesEmbedding
 # doors (tree estimators that hold no member of another family) moved WHOLE to bindings/trees_public_dart_door.mojo,
@@ -175,10 +153,10 @@ from bindings.trees_public_boost_common_door import (
     _mode, _xt, _xr, _xk, _x, _P, _F, _A, _i32_word, _x_f32, _copy_i32, _argmax,
     _new_member, _member_like, _fitted, _member_store,
 )
-from bindings.trees_public_dart_door import (
-    dart_words, dart_member_shape, dart_max_depth, dart_pack_rounds, dart_first_request, _DART_SLOT,
-    dart_fit, dart_codes, dart_predict, dart_decision_function, dart_predict_proba,
-    rte_fit, rte_transform, rte_fit_transform,
+from bindings.trees_public_dart_door import rte_fit, rte_transform, rte_fit_transform
+# DART's public operations are the Dart member's adapter (lane typed-core-L3, wave 4).
+from providers.python.member_dart_boundary_door import (
+    dart_public_fit, dart_public_codes, dart_public_predict, dart_public_decision, dart_public_proba,
 )
 from xtrees.glue_calls import (
     xt_ref,
@@ -362,12 +340,12 @@ def _validated_clone(base: PythonObject, template: PythonObject, member_seed: In
 def _member_fit(member: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                 context: PythonObject) raises:
     """`member.fit(X, y[, sample_weight=...])`."""
-    _ = forest_fit(member, Python.tuple(X, y, sample_weight, PythonObject(False), PythonObject(None)), context)
+    _ = tree_public_fit(member, Python.tuple(X, y, sample_weight, PythonObject(False), PythonObject(None)), context)
     _fitted(member)
 
 
 def _member_predict(member: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    return forest_predict(member, Python.tuple(X), context)
+    return tree_args_predict(member, X, False, False, context)
 
 
 def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -379,7 +357,7 @@ def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) 
     themselves: the codes are the answer (int64 narrowed once). Other exact
     int classes in int32 range go through one int32 gather. Anything else
     decodes as before. The int32 values are the decoded labels' in every case."""
-    var pair = forest_predict_codes(member, Python.tuple(X), context)
+    var pair = tree_args_predict(member, X, False, True, context)
     var codes = pair[1]
     var labels = classifier_label_list(pair[0], context)
     var k = len(labels)
@@ -417,7 +395,7 @@ def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) 
 
 
 def _member_proba(member: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    return forest_predict_proba(member, Python.tuple(X), context)
+    return tree_args_predict(member, X, True, False, context)
 
 
 def _member_mode(member: PythonObject, context: PythonObject) raises -> String:
@@ -1955,7 +1933,7 @@ def boost_predict_codes(model: PythonObject, kind: String, X: PythonObject, cont
     if kind.startswith("ada_"):
         return Python.tuple(fields["classes_"], ada_codes(model, fields, X, context))
     if kind.startswith("dart_"):
-        return Python.tuple(fields["classes_"], dart_codes(model, fields, X, context))
+        return Python.tuple(fields["classes_"], dart_public_codes(model, fields, X, context))
     raise Error("unknown tree ensemble classifier " + kind)
 
 
@@ -2003,13 +1981,13 @@ def boost_operation_of(model: PythonObject, kind: String, operation: String, arg
             return ada_decision_function(model, args, context)
     elif kind.startswith("dart_"):
         if operation == "trees_boost_fit":
-            return dart_fit(model, args, classifier, context)
+            return dart_public_fit(model, args, classifier, context)
         if operation == "trees_boost_predict":
-            return dart_predict(model, args, classifier, context)
+            return dart_public_predict(model, args, classifier, context)
         if operation == "trees_boost_predict_proba":
-            return dart_predict_proba(model, args, context)
+            return dart_public_proba(model, args, context)
         if operation == "trees_boost_decision_function":
-            return dart_decision_function(model, args, context)
+            return dart_public_decision(model, args, classifier, context)
     elif kind == "rte":
         if operation == "trees_boost_fit":
             return rte_fit(model, args, context)

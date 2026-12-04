@@ -23,21 +23,25 @@ from bindings.py_cpython_table import cpython_table
 from bindings.prep_native_estimator_door import prep_native_split, prep_entry_call
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array, classical_c_order
-from bindings.scaler_native_door import _ptr, _input
+from bindings.scaler_door_unpack import _ptr, _input
 from bindings.scaler_lifecycle_native_door import _entries, scaler_entries
 from bindings.prep_owner_route_unpack import (
     prep_route_context, prep_route_caps, prep_route_vendor_used, prep_context_numeric_mode_used)
 from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
+# Lane pyout-w4g-L6: the shared checks, `_missing_mark`, `_qselect`, `enc_caps` and IDN_STATS_BLOCKED moved unchanged
+# to a leaf (the Prep member admission leaf and the public adapters this door calls import them without a cycle).
+from bindings.prep_encode_words_unpack import (
+    _seed64, _kbins_strategy,
+    IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
+)
+from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
+from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
     enc_col_stats, enc_mark_missing)
-from bindings.prep_encode_imputer_run import (
-    ImputerFit, ImputerApply, IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT,
-    imputer_fit_stage, imputer_transform_stage)
 from bindings.prep_encode_kbins_run import (
-    KBinsFit, KBinsApply, KBinsInverse, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
-    enc_weights_stage, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage, enc_seed_words)
+    KBinsInverse, enc_weights_stage, kbins_inverse_stage, enc_seed_words)
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_i2f_stage, cat_grouped_sizes,
@@ -62,7 +66,8 @@ from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.classical_validate_unpack import classical_estimator_name
 from core.host_finite_scan import host_all_finite_f32
-from bindings.prep_stateless_native_door import _fam, _int_like, _repr, _name, _take_f, _select_transform
+from bindings.prep_stateless_native_door import _name, _select_transform
+from bindings.prep_stateless_words_unpack import _int_like, _repr, _take_f, _fam
 from bindings.classical_labels_door import ClassicalLabels, labels_address, labels_cast, classical_encode_labels
 from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f32, admit_ids, admitted_vector
 from bindings.classical_arrays_door import classical_address
@@ -82,8 +87,6 @@ comptime IDN_CLASS_ONEPASS = 2
 comptime IDN_SELECT_BLOCKED = 4
 # `_NONE`: a stage's "no operand" word.
 comptime NONE = -1
-# x_prep_idn_fam bit 1: IDN_STATS_BLOCKED.
-comptime IDN_STATS_BLOCKED = 1
 
 
 # ---------------------------------------------------------------- programs
@@ -190,19 +193,6 @@ struct EncProg(Movable):
         return Python.tuple(arena, store)
 
 
-def enc_caps(model: PythonObject, entries: PythonObject) raises -> XprepCaps:
-    """The run capabilities of an estimator's operation, once per operation
-    at UNPACK: from its device route when the route holds this selection
-    (one record read, one pointer compare), else read from `entries` by name
-    (`xprep_caps`). These are the reads `EncProg.run(entries, context, model)`
-    makes; an operation that takes them here runs with `run_caps`, and its
-    typed stage builder gets `has_out` as the plain `region` value."""
-    var caps = prep_route_caps(model, entries)
-    if caps.held:
-        return caps
-    return xprep_caps(entries)
-
-
 def _fitted_flat(owner: PythonObject, name: String, value: PythonObject, context: PythonObject) raises -> PythonObject:
     """(value, flat float32 vector, words) of a fitted field: `_input`'s
     admission and conversion of `value`, kept in the prepared-owner registry
@@ -290,61 +280,12 @@ def _bad_rows(ran: PythonObject, staged: Tuple[Int, Int], limit: Int) raises -> 
     return rows^
 
 
-def _seed64(value: PythonObject) raises -> Tuple[Int, Int]:
-    # (0 if None else int(value)) & 0xFFFFFFFFFFFFFFFF as its (low, high) words.
-    var b = builtin_types()
-    var seed = PythonObject(0) if value is None else py_call_typed(b[].t_int, value)
-    var mask = PythonObject(0xFFFFFFFF)
-    var lo = Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask))
-    var hi = Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed, PythonObject(32)), mask))
-    return (lo, hi)
-
-
 def _seed_words(lo: Int, hi: Int) -> List[Int]:
     # `_seed_words` / `put_ints`: the words as signed int32.
     return enc_seed_words(lo, hi)
 
 
 # ---------------------------------------------------------------- shared checks
-def _truth(value: PythonObject) raises -> Bool:
-    return Bool(py=py_call(builtin_types()[].t_bool, value))
-
-
-def _is_str(value: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    return Bool(py=py_call(b.isinstance, value, b.str))
-
-
-def _is_float(value: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    return Bool(py=py_call(b.isinstance, value, b.float))
-
-
-def _is_nan_value(value: PythonObject) raises -> Bool:
-    # `_is_nan_value`: a Python float (or subclass) that is NaN.
-    if not _is_float(value):
-        return False
-    var v = Float64(py=value)
-    return v != v
-
-
-def _real_like(value: PythonObject, context: PythonObject) raises -> Bool:
-    # numbers.Real without its Python __instancecheck__: Python ints, bools
-    # and floats, and NumPy integer and floating scalars when connected.
-    var b = native_loaded_module("builtins")
-    if Bool(py=py_call(b.isinstance, value, b.int)) or Bool(py=py_call(b.isinstance, value, b.float)):
-        return True
-    var integer = py_get(context, "integer")
-    if integer is not None and Bool(py=py_call(b.isinstance, value, integer)):
-        return True
-    var floats = py_get(context, "float_types")
-    return floats is not None and Bool(py=py_call(b.isinstance, value, floats))
-
-
-def _float(value: PythonObject) raises -> Float64:
-    return Float64(py=py_call_typed(builtin_types()[].t_float, value))
-
-
 def _str_text(value: PythonObject) raises -> String:
     return String(py_call(builtin_types()[].t_str, value))
 
@@ -380,103 +321,6 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------- SimpleImputer
-def _missing_mark(missing: PythonObject) raises -> Tuple[Bool, Float64]:
-    # UNPACK of `missing_values`: (a numeric value is marked NaN, the value);
-    # nothing is marked for None or NaN.
-    if missing is None or _is_nan_value(missing):
-        return (False, 0.0)
-    return (True, _float(missing))
-
-
-def _mark_missing(mut p: EncProg, xo: Int, count: Int, missing: PythonObject, context: PythonObject) raises -> Int:
-    """`_mark_missing`: a numeric missing_values marked NaN (mark_missing);
-    the input itself when missing_values is None or NaN. UNPACK of the
-    value, then the typed stage (`enc_mark_missing`)."""
-    var mark = _missing_mark(missing)
-    return enc_mark_missing(p.prog, xo, count, mark[0], mark[1])
-
-
-def _qselect(mode: PythonObject, entries: PythonObject, context: PythonObject) raises -> Bool:
-    # `_prep2_qselect(mode, 1)`: MOJOLEARN_X_PREP_FAST_QSELECT=1 (read at
-    # import) on the FAST tier of a Metal device binding.
-    if not Bool(py=context["prep_encode_qselect"]):
-        return False
-    var text = py_call(builtin_types()[].t_str, mode)
-    if String(py_call(py_call(text.strip).lower)) != "fast":
-        return False
-    if py_get(entries, "x_prep_host_column") is not None:
-        return False
-    return prep_entry_text(entries, "x_prep_vendor") == "metal"  # read once per binding
-
-
-def _imputer_fit(model: PythonObject, values: PythonObject, context: PythonObject) raises:
-    # UNPACK: the parameters, read once into the typed request; the route's
-    # image, its capabilities and its switches; X as an owner of the program.
-    var fields = py_fields(model)
-    var strategy_field = fields["strategy"]
-    # A callable strategy would be user Python code run per column in fit; it
-    # is refused with every other value that is not one of the four names.
-    var name = String(strategy_field) if _is_str(strategy_field) else String("")
-    var strategy = IMP_MEAN
-    if name == "median":
-        strategy = IMP_MEDIAN
-    elif name == "most_frequent":
-        strategy = IMP_MOST_FREQUENT
-    elif name == "constant":
-        strategy = IMP_CONSTANT
-    elif name != "mean":
-        raise Error("mojolearn: SimpleImputer strategy " + _repr(strategy_field) + " is not valid")
-    var konst = strategy == IMP_CONSTANT
-    var fill_value = fields["fill_value"]
-    if konst and fill_value is not None and not _real_like(fill_value, context):
-        raise Error("TypeError: mojolearn: SimpleImputer fill_value must be numeric")
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var mark = _missing_mark(fields["missing_values"])
-    var keep_empty = _truth(fields["keep_empty_features"])
-    var add_indicator = _truth(fields["add_indicator"])
-    var fill = 0.0
-    if konst and fill_value is not None:
-        fill = _float(fill_value)
-    var p = EncProg()
-    var request = ImputerFit(n, d, p.own_x(values), mark[0], mark[1], strategy,
-                             strategy == IMP_MEDIAN and _qselect(mode, entries, context),
-                             (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0, fill, keep_empty)
-    # RUN: the typed stages (bindings/prep_encode_imputer_run.mojo), then the typed run.
-    var plan = imputer_fit_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the statistics, the kept and the indicator columns.
-    var counts = List[Int]()
-    var any_empty = False
-    for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
-        counts.append(Int(_word(ran, plan.stats + j)))
-        any_empty = any_empty or counts[j] == 0
-    var keep = List[Int]()
-    var indicator = List[Int]()
-    if konst or any_empty:
-        py_setitem(fields, "statistics_", _take1(ran, plan.statistics, d, context))
-        py_setitem(fields, "_fill", _take1(ran, plan.fill, d, context))
-    else:
-        var statistics = _take1(ran, plan.source, d, context)
-        py_setitem(fields, "statistics_", statistics)
-        py_setitem(fields, "_fill", statistics)
-    for j in range(d):  # driver-loop: over the kept columns (feature metadata)
-        if keep_empty or counts[j] != 0:
-            keep.append(j)
-    if add_indicator:
-        for j in range(d):  # driver-loop: over the indicator columns (feature metadata)
-            if counts[j] < n:
-                indicator.append(j)
-    py_setitem(fields, "_keep", _int_list(keep))
-    py_setitem(fields, "_indicator", _int_list(indicator))
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = ran^
-
-
 def _index_list(value: PythonObject) raises -> List[Int]:
     # A fitted list of Python ints (`_keep`, `_indicator`).
     var b = builtin_types()
@@ -494,104 +338,8 @@ def _to_floats(values: List[Int]) -> List[Float64]:
     return out^
 
 
-def _imputer_transform(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    # UNPACK: the fitted fields, read once into the typed request; X and the
-    # fitted fill vector as owners of the program.
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    _check_width(model, d)
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var keep = _index_list(fields["_keep"])
-    var indicator = _index_list(fields["_indicator"])
-    var cols = len(keep) + len(indicator)
-    var mark = _missing_mark(fields["missing_values"])
-    var fill = _fitted_flat(model, "_fill", fields["_fill"], context)
-    var fill_words = Int(py=fill[2])
-    var p = EncProg()
-    var x = p.own_x(values)
-    var fill_owner = p.own(fill[1], fill_words)
-    var request = ImputerApply(n, d, x, mark[0], mark[1], fill_owner, fill_words, keep^, indicator^)
-    # RUN: the typed stages, then the typed run.
-    var out = imputer_transform_stage(p.prog, request, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    return _take2(ran, out, n, cols, context)
-
-
 # ---------------------------------------------------------------- KBinsDiscretizer
 @fieldwise_init
-struct KbinsSample(ImplicitlyCopyable, Movable):
-    """KBinsDiscretizer's subsample settings as words: `rows` (-1: None),
-    the uint64 seed's low / high 32-bit words, and `rng`: random_state is a
-    numpy RandomState (its draws are its own Python methods: refused at the
-    draw, in the words the door's int() gave)."""
-    var rows: Int
-    var lo: Int
-    var hi: Int
-    var rng: Bool
-
-
-def kbins_sample_words(fields: PythonObject, context: PythonObject) raises -> KbinsSample:
-    """UNPACK of `subsample` and `random_state` (lane mf-ens6), one body for
-    the door's `_kbins_fit` and the member's admission. scikit-learn refuses a
-    subsample that is not an integer >= 1 and a random_state that is not None,
-    an integer or a RandomState (sklearn/preprocessing/_discretization.py
-    KBinsDiscretizer._parameter_constraints: "subsample":
-    [Interval(Integral, 1, None, closed="left"), None], "random_state":
-    ["random_state"]): refused here in its InvalidParameterError words."""
-    var b = builtin_types()
-    var subsample = fields["subsample"]
-    if subsample is None:
-        return KbinsSample(-1, 0, 0, False)
-    if not _int_like(subsample, context) or Int(py=py_call_typed(b[].t_int, subsample)) < 1:
-        raise Error("ValueError: The 'subsample' parameter of KBinsDiscretizer must be an int in the range "
-                    + "[1, inf) or None. Got " + _repr(subsample) + " instead.")
-    var rows = Int(py=py_call_typed(b[].t_int, subsample))
-    var state = fields["random_state"]
-    if state is not None and not _int_like(state, context):
-        if String(py=py_type(state).__name__) == "RandomState":
-            return KbinsSample(rows, 0, 0, True)
-        raise Error("ValueError: The 'random_state' parameter of KBinsDiscretizer must be an int in the range "
-                    + "[0, 4294967295], an instance of 'numpy.random.mtrand.RandomState' or None. Got "
-                    + _repr(state) + " instead.")
-    var seed = _seed64(state)
-    return KbinsSample(rows, seed[0], seed[1], False)
-
-
-def _kbins_strategy(fields: PythonObject) raises -> Int:
-    var strategy = fields["strategy"]
-    var name = String(strategy) if _is_str(strategy) else String("")
-    if name == "uniform":
-        return 0
-    if name == "kmeans":
-        return 3
-    if name == "quantile":
-        var method = fields["quantile_method"]
-        var text = String(method) if _is_str(method) else String("")
-        if text == "averaged_inverted_cdf":
-            return 1
-        if text == "linear":
-            return 2
-        if text == "inverted_cdf":
-            return 4
-        if text == "closest_observation":
-            return 5
-        if text == "interpolated_inverted_cdf":
-            return 6
-        if text == "hazen":
-            return 7
-        if text == "weibull":
-            return 8
-        if text == "median_unbiased":
-            return 9
-        if text == "normal_unbiased":
-            return 10
-        raise Error("mojolearn: invalid quantile_method " + _repr(method))
-    raise Error("mojolearn: invalid strategy " + _repr(strategy))
-
-
 def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject, entries: PythonObject,
                    caps: XprepCaps, context: PythonObject) raises -> Tuple[PythonObject, Int]:
     """`_check_weights`: sample_weight as float32 words (nonnegative, length
@@ -619,148 +367,6 @@ def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject
         raise Error("mojolearn: " + who + " sample_weight is all zero")
     _ = ran^
     return (w, m)
-
-
-def _kbins_finite(values: PythonObject) raises:
-    """scikit-learn's check_array for KBinsDiscretizer: X with a NaN or an
-    infinity is refused before any program runs. `values` is xprep_values'
-    tuple; a host value (kind 0) is the C-order float32 (rows, columns)
-    buffer the program uploads, scanned once here (the input admission scan
-    the family doors share). A DeviceRows selection (kind 1) stays on the
-    device; its base was admitted by the model-selection door."""
-    if Int(py=values[0]) != 0:
-        return
-    var count = Int(py=values[3]) * Int(py=values[4])
-    if not host_all_finite_f32(F32P(unsafe_from_address=Int(py=classical_address(values[1]))), count):
-        raise Error("Input X contains NaN or infinity (KBinsDiscretizer).")
-
-
-def _kbins_fit(model: PythonObject, values: PythonObject, weight_source: PythonObject, context: PythonObject) raises:
-    # UNPACK: the parameters, read once into the typed request; the route's
-    # image and capabilities; X and the weights as owners of the program.
-    var b = builtin_types()
-    var fields = py_fields(model)
-    var encode = fields["encode"]
-    var encode_text = String(encode) if _is_str(encode) else String("")
-    if encode_text != "onehot" and encode_text != "onehot-dense" and encode_text != "ordinal":
-        raise Error("mojolearn: invalid encode " + _repr(encode))
-    var strat = _kbins_strategy(fields)
-    _kbins_finite(values)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var weights = PythonObject(None)
-    var given = weight_source is not None
-    var positive = 0
-    if given:
-        var checked = _check_weights(weight_source, n, "KBinsDiscretizer", mode, entries, caps, context)
-        weights = checked[0]
-        positive = checked[1]
-    var sample = kbins_sample_words(fields, context)
-    var resample = sample.rows >= 0 and n > sample.rows
-    var draw = KB_DRAW_NONE
-    var draws = 0
-    var seed_lo = 0
-    var seed_hi = 0
-    if resample:
-        if sample.rng:
-            raise Error(KB_RNG_WORDS)
-        seed_lo = sample.lo
-        seed_hi = sample.hi
-        draws = sample.rows
-        # a weighted resample with replacement is drawn in the fit's program,
-        # and the edges of its rows are then unweighted
-        draw = KB_DRAW_WEIGHTED if given else KB_DRAW_PLAIN
-    var weighted = given and not resample
-    var nb = List[Int]()
-    var n_bins = fields["n_bins"]
-    if _int_like(n_bins, context):
-        var k = Int(py=py_call_typed(b[].t_int, n_bins))
-        for _ in range(d):  # driver-loop: over the per-column n_bins argument
-            nb.append(k)
-    else:
-        var items = py_call_typed(b[].t_list, n_bins)
-        for i in range(len(items)):  # driver-loop: over the per-column n_bins argument
-            nb.append(Int(py=py_call_typed(b[].t_int, items[i])))
-    var smallest = nb[0] if len(nb) > 0 else 0
-    var nbmax = 0
-    for i in range(len(nb)):  # driver-loop: over the per-column n_bins argument
-        smallest = min(smallest, nb[i])
-        nbmax = max(nbmax, nb[i])
-    if len(nb) != d or smallest < 2:
-        raise Error("mojolearn: n_bins must be >= 2 per feature")
-    if weighted and strat != 0 and strat != 1 and strat != 3 and strat != 4:
-        raise Error("mojolearn: When fitting with strategy='quantile' and sample weights, quantile_method "
-                    + "should either be set to 'averaged_inverted_cdf' or 'inverted_cdf', got "
-                    + "quantile_method='" + _str_text(fields["quantile_method"]) + "' instead.")
-    var p = EncProg()
-    var x = p.own_x(values)
-    var w = p.own(weights, n) if given else NONE
-    var request = KBinsFit(n, d, x, strat, nb^, nbmax, draw, draws, seed_lo, seed_hi, weighted, w, positive,
-                           (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0)
-    # RUN: the typed stages (bindings/prep_encode_kbins_run.mojo), then the typed run.
-    var plan = kbins_fit_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the per-column edges and bin counts.
-    var edges = plan.edges
-    var ne = plan.counts
-    var output = context["output_context"]
-    var bin_edges = Python.list()
-    var n_bins_ = classical_typed(Python.tuple(d), "<i8", output)
-    var dest = I64P(unsafe_from_address=Int(py=classical_address(n_bins_)))
-    _ = n_bins_  # keep the Python object alive through the native call above
-    for j in range(d):  # driver-loop: over the per-column edge counts (feature metadata)
-        var count = Int(_word(ran, ne + j))
-        _ = py_call(bin_edges.append, _take1(ran, edges + j * (nbmax + 1), count, context))
-        dest[j] = Int64(count - 1)
-        _ = n_bins_  # keep the Python object alive through the native call above
-    py_setitem(fields, "bin_edges_", bin_edges)
-    py_setitem(fields, "n_bins_", n_bins_)
-    py_setitem(fields, "_edges", _take1(ran, edges, d * (nbmax + 1), context))
-    py_setitem(fields, "_ne", _take1(ran, ne, d, context))
-    py_setitem(fields, "_stride", nbmax + 1)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = weights^
-    _ = ran^
-
-
-def _kbins_transform(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    # UNPACK: the fitted fields, read once into the typed request; X and the
-    # fitted edge vectors as owners of the program.
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    _check_width(model, d)
-    _kbins_finite(values)
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var stride = Int(py=fields["_stride"])
-    var edges = _fitted_flat(model, "_edges", fields["_edges"], context)
-    var counts = _fitted_flat(model, "_ne", fields["_ne"], context)
-    var edges_words = Int(py=edges[2])
-    var counts_words = Int(py=counts[2])
-    var encode = fields["encode"]
-    var onehot = not (_is_str(encode) and String(encode) == "ordinal")
-    var widths = List[Int]()
-    var cols = d
-    if onehot:
-        widths = _i64_values(fields["n_bins_"], context)
-        cols = 0
-        for j in range(len(widths)):  # driver-loop: over the fitted per-column bin counts
-            cols += widths[j]
-    var p = EncProg()
-    var x = p.own_x(values)
-    var edges_owner = p.own(edges[1], edges_words)
-    var counts_owner = p.own(counts[1], counts_words)
-    var request = KBinsApply(n, d, x, edges_owner, edges_words, counts_owner, counts_words, stride, onehot, widths^)
-    # RUN: the typed stages, then the typed run.
-    var result = kbins_transform_stage(p.prog, request, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    return _take2(ran, result, n, cols, context)
 
 
 def _kbins_inverse(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -2917,9 +2523,13 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
          context: PythonObject) raises -> PythonObject:
     # The fit; an encoder's C08 fit (`capture`) returns its (n, d) inverse.
     if kind == "simple_imputer":
-        _imputer_fit(model, values, context)
+        # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 7) on the view hold
+        # (providers/python/prep_imputer_public_door.mojo); the door's imputer programs moved into the member.
+        imputer_public_fit(model, values, context)
     elif kind == "kbins":
-        _kbins_fit(model, values, weights, context)
+        # Lane pyout-w4h-L6: the public adapter over the Prep member (kind 8) on the view hold
+        # (providers/python/prep_kbins_public_door.mojo); the door's kbins fit and transform programs moved into the member.
+        kbins_public_fit(model, values, weights, context)
     elif kind == "ordinal":
         return _ordinal_fit(model, values, capture, context)
     elif kind == "onehot":
@@ -2933,9 +2543,9 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
 
 def _transform(model: PythonObject, kind: String, values: PythonObject, inverse: PythonObject, context: PythonObject) raises -> PythonObject:
     if kind == "simple_imputer":
-        return _imputer_transform(model, values, context)
+        return imputer_public_transform(model, values, context)
     if kind == "kbins":
-        return _kbins_transform(model, values, context)
+        return kbins_public_transform(model, values, context)
     if kind == "ordinal":
         _check_width(model, Int(py=values[4]))
         return _ordinal_transform(model, values, inverse, context)

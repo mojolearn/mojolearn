@@ -9,10 +9,8 @@
 # core/kmeans_variants_api.mojo, core/cluster_centroid_fit_api.mojo and
 # core/optics_fit_api.mojo; this file builds their requests. Every
 # iteration, batch, bisection and seed loop runs inside the entry.
-from core.kmeans_variants_api import VariantsSpan, BisectFitRequest, MiniBatchFitRequest, MiniBatchPartialRequest
-from core.kmeans_variants_plan import MiniBatchStreamState
+from core.kmeans_variants_api import VariantsSpan
 from std.math import isinf
-from core.cluster_centroid_fit_api import MeanShiftFitRequest, AffinityFitRequest
 from core.optics_fit_api import OpticsMetric, OpticsFitRequest
 
 
@@ -35,17 +33,9 @@ def minibatch_auto_n_init(has_init: Bool, init_random: Bool) -> Int:
     return 3 if (not has_init and init_random) else 1
 
 
-def minibatch_fit_request(source: VariantsSpan, auxiliary: VariantsSpan, n: Int, d: Int, k: Int,
-                          max_iter: Int, batch_size: Int, max_no_improvement: Int, init_size: Int,
-                          n_init: Int, has_init: Bool, seed: Int, init_random: Bool, has_weights: Bool,
-                          scan_input: Bool, tolerance: Float64, reassignment_ratio: Float64) -> MiniBatchFitRequest:
-    """The mini-batch fit's typed request (core/kmeans_variants_api.mojo
-    `minibatch_fit` lays out its words). `auxiliary` holds the explicit
-    initial centers, then the sample weights, end to end; the random init
-    flag is set only when no centers were given."""
-    return MiniBatchFitRequest(source, auxiliary, n, d, k, max_iter, batch_size, max_no_improvement, init_size,
-                               n_init, has_init, seed, not has_init and init_random, has_weights, scan_input,
-                               tolerance, reassignment_ratio)
+# TOMBSTONE: minibatch_fit_request, minibatch_partial_request (the door's typed requests) deleted by lane
+# typed-core-L4 wave 4f: the x_cluster member builds MiniBatchFitRequest / MiniBatchPartialRequest itself;
+# recoverable at its parent commit.
 
 
 def minibatch_partial_batch(batch_size: Int, n: Int) -> Int:
@@ -72,18 +62,6 @@ def minibatch_seed_low(seed: Int) -> Int:
     return seed & 0xFFFFFFFF
 
 
-def minibatch_partial_request(source: VariantsSpan, auxiliary: VariantsSpan, n: Int, d: Int, k: Int,
-                              first: Bool, state: MiniBatchStreamState, has_weights: Bool,
-                              reassignment_ratio: Float64) -> MiniBatchPartialRequest:
-    """One `partial_fit` step's typed request (core/kmeans_variants_api.mojo
-    `minibatch_partial` lays out its words). `auxiliary` holds the explicit
-    initial centers (first step) or the centers and counts (later steps),
-    then the sample weights."""
-    return MiniBatchPartialRequest(source, auxiliary, n, d, k, first, state.init_mode, state.init_size,
-                                   state.batch_size, state.since_reassignment, state.state_hi, state.state_lo,
-                                   has_weights, reassignment_ratio)
-
-
 # ------------------------------------------------------------------ door
 def cluster_fit_a_unknown_operation(operation: String) raises:
     """A `family_cfa_*` name the operation table does not hold (the shells
@@ -96,18 +74,8 @@ def cluster_fit_unknown_code(operation: Int) raises:
 
 
 # --------------------------------------------------------- BisectingKMeans
-def bisect_fit_request(source: VariantsSpan, weights: VariantsSpan, n: Int, d: Int, k: Int, n_init: Int,
-                       random_init: Bool, max_iter: Int, seed: Int, largest_cluster: Bool,
-                       tolerance: Float64) -> BisectFitRequest:
-    """The bisecting fit's typed request (core/kmeans_variants_api.mojo
-    `bisect_fit` lays out its words)."""
-    return BisectFitRequest(source, weights, n, d, k, n_init, random_init, max_iter, seed, largest_cluster,
-                            tolerance)
-
-
-def bisect_tree_rows(words: Int) -> Int:
-    """The bisection tree's node count: three int32 words per node."""
-    return words // 3
+# TOMBSTONE: bisect_fit_request and bisect_tree_rows (the BisectingKMeans door's request and tree row count) deleted
+# by lane typed-core-L4 wave 4e: the x_cluster member builds BisectFitRequest itself; recoverable at its parent commit.
 
 
 # --------------------------------------------------------------- MeanShift
@@ -122,14 +90,8 @@ def meanshift_bandwidth_refused(bandwidth: Float64) -> Bool:
     return not bandwidth > 0
 
 
-def meanshift_fit_request(source: VariantsSpan, seeds: VariantsSpan, n: Int, d: Int, n_seeds: Int,
-                          cluster_all: Bool, max_iter: Int, bin_seeding: Bool, min_bin_freq: Int,
-                          bandwidth: Float64) -> MeanShiftFitRequest:
-    """ORDER MATCHES x_cluster/entries.mojo::meanshift_entry: n, d, n_seeds,
-    cluster_all, max_iter, bin_seeding, min_bin_freq; the bandwidth (0.0:
-    estimate it)."""
-    return MeanShiftFitRequest(source, seeds, n, d, n_seeds, cluster_all, max_iter, bin_seeding,
-                               min_bin_freq, bandwidth)
+# TOMBSTONE: meanshift_fit_request (the MeanShift door's request) deleted by lane typed-core-L4 wave 4e: the x_cluster
+# member builds MeanShiftFitRequest itself; recoverable at its parent commit.
 
 
 # ----------------------------------------------------- AffinityPropagation
@@ -155,14 +117,8 @@ def affinity_preference_rows(count: Int, n: Int) raises:
         raise Error("preference must be a scalar or have one value per sample")
 
 
-def affinity_fit_request(source: VariantsSpan, preference: VariantsSpan, n: Int, d: Int, precomputed: Bool,
-                         mode: Int, max_iter: Int, convergence_iter: Int, seed: Int, damping: Float64,
-                         scalar: Float64) -> AffinityFitRequest:
-    """ORDER MATCHES x_cluster/entries.mojo::affinity_entry: n, d,
-    precomputed, preference mode (0 median, 1 scalar, 2 one per sample),
-    max_iter, convergence_iter, seed; damping, the scalar preference."""
-    return AffinityFitRequest(source, preference, n, d, precomputed, mode, max_iter, convergence_iter, seed,
-                              damping, scalar)
+# TOMBSTONE: affinity_fit_request (the AffinityPropagation door's request) deleted by lane typed-core-L4 wave 4e: the
+# x_cluster member builds AffinityFitRequest itself; recoverable at its parent commit.
 
 
 # ------------------------------------------------------------------ OPTICS

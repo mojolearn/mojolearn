@@ -102,19 +102,12 @@ def register_forest(archive, copies, tree_copies, forest_metadata):
     # host module's import (`_forest_host._register_tree_twins`). `copies` as
     # in `register`; `tree_copies` is the prediction context and every context
     # copied from it, which carry the forest image's native key.
-    from types import BuiltinFunctionType
     for copy in copies:  # glue: the fixed saved-model contexts
         copy.update(forest_metadata)
     archive["host_archive_formats"].update(forest_metadata["host_archive_extra_formats"])
-    descriptor = archive.get("host_archive_finalizer_descriptor")
     forest_binding = forest_metadata["host_archive_forest_binding"]
-    if descriptor is not None:
-        forest_cls = forest_metadata["host_tree_classes"][0]
-        release = getattr(forest_binding, "forest_host_groves_release", None)
-        if release is not None and not isinstance(release, BuiltinFunctionType):
-            raise TypeError("forest grove cleanup requires a compiled native entry")
-        archive["host_archive_lifetime_layouts"][forest_cls] = (release, forest_cls.__dict__["__dict__"], "groves")
-        forest_cls.__del__ = descriptor
+    # TOMBSTONE (wave 4h, lane typed-core-L3): HostForest's "groves" finalizer layout (and its __del__) is
+    # deleted: the Forest member's state owns the grove snapshot and releases it (core/forest_member_run.mojo).
     # glue: once at import, the connected forest host image's (tier, vendor)
     # key of the native host entry table (core/host_entry_table.mojo); the
     # saved-model owner calls that image's published entry, not its Python

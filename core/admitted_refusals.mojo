@@ -25,6 +25,24 @@ def admitted_finite_refuse(status: Int, est: String, name: String = "X") raises:
         raise Error(admitted_finite_wording(est, name))
 
 
+def admitted_entry_nonfinite(text: String, name: String) -> Bool:
+    """True when `text` is a kernel entry's own refusal of a non-finite
+    `name` ("X" or "y"): the x_linear fit's "mojolearn: X contains NaN or
+    infinity", the forest's "X contains NaN or infinity; the forest has no
+    missing-value arm", IsolationForest's "mojolearn IsolationForest: X
+    contains NaN or infinity" and the resident forest's "resident forest
+    requires finite Float32 values" (X only). The admission's own wording
+    ("Input X contains ...") is not an entry's: it is left as it is. Moved
+    here from bindings/admitted_input_run.mojo `_entry_nonfinite` (lane
+    typed-core-L7, wave 4j) so the META member maps a nested entry's refusal
+    to its nested member's index (core/ensemble_member.mojo `_fit_set`)."""
+    if text.startswith("Input ") or text.startswith("ValueError: Input "):
+        return False
+    if name == "X" and "resident forest requires finite Float32 values" in text:
+        return True
+    return (name + " contains NaN or infinity") in text and "metrics" not in text
+
+
 def door_rows_refuse(finite_word: Int, range_word: Int, est: String, base_rows: Int) raises:
     """The refusal of a fold a device entry gathered (core/msel_device_x.mojo
     status words, 0 = clear): an index out of range (IndexError) or a NaN /

@@ -43,7 +43,12 @@ comptime GP_GPC_COMBINE = 13
 comptime GP_THETA = 14
 comptime GP_LEASE_OPEN = 15
 comptime GP_LEASE_CLOSE = 16
-comptime GP_NATIVE_COUNT = 17
+# lane typed-core-L8 wave 4f: the Cholesky estimator's three entries (were the by-name `cholesky_factor`,
+# `cholesky_solve`, `cholesky_profile_jitter` called with two Python lists; bindings/linalg_native_door.mojo).
+comptime GP_CHOL_FACTOR = 17
+comptime GP_CHOL_SOLVE = 18
+comptime GP_CHOL_JITTER = 19
+comptime GP_NATIVE_COUNT = 20
 
 @fieldwise_init
 struct GPKernelView(Copyable, Movable):
@@ -249,6 +254,32 @@ struct GPThetaRequest(Copyable, Movable):
     var dst: Int
     var count: Int
 
+@fieldwise_init
+struct GPCholFactorRequest(Copyable, Movable):
+    """`A + jitter I = L L^T`: `source` n * n float32 read, `factor` n * n
+    float32 written, `scalars` 4 float64 written (info, nb, logdet, jitter).
+    `jitter` crosses unclamped (the pin refuses an unpinned value by name)."""
+    var source: Int
+    var factor: Int
+    var scalars: Int
+    var rows: Int
+    var jitter: Float64
+
+@fieldwise_init
+struct GPCholSolveRequest(Copyable, Movable):
+    """`A X = B` from a factor: `factor` n * n, `source` n * nrhs read, `dst`
+    n * nrhs written (float32). `info` is passed through so the refusal to
+    solve against a failed factor fires by name."""
+    var factor: Int
+    var source: Int
+    var dst: Int
+    var rows: Int
+    var nrhs: Int
+    var info: Int
+    var nb: Int
+    var logdet: Float64
+    var jitter: Float64
+
 trait GPNativeKernels:
     @staticmethod
     def mode() raises -> Int: ...
@@ -284,6 +315,12 @@ trait GPNativeKernels:
     def gpc_combine(request: GPCCombineRequest) raises -> Int: ...
     @staticmethod
     def theta(request: GPThetaRequest) raises -> Int: ...
+    @staticmethod
+    def chol_factor(request: GPCholFactorRequest) raises -> Int: ...
+    @staticmethod
+    def chol_solve(request: GPCholSolveRequest) raises -> Int: ...
+    @staticmethod
+    def chol_jitter() raises -> Float64: ...
 
 def gp_native_dispatch[K: GPNativeKernels](operation: Int,
     aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -413,6 +450,28 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var request = GPThetaRequest(a[0], a[1], p[0])
             value = K.theta(request)
+        elif operation == GP_CHOL_FACTOR:
+            if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: chol_factor requires 3 addresses, 1 integers and 1 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            value = K.chol_factor(GPCholFactorRequest(a[0], a[1], a[2], p[0], f[0]))
+        elif operation == GP_CHOL_SOLVE:
+            if na != 3 or np != 4 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: chol_solve requires 3 addresses, 4 integers and 2 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            value = K.chol_solve(GPCholSolveRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3], f[0], f[1]))
+        elif operation == GP_CHOL_JITTER:
+            # The pinned ridge, written as one float64 to the caller's word (the result span is an Int).
+            if na != 1 or np != 0 or nf != 0 or aa == 0:
+                raise Error("GP native ABI: chol_jitter requires 1 address")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            if a[0] == 0:
+                raise Error("GP native ABI: missing jitter word")
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[0])[] = K.chol_jitter()
         elif operation == GP_LEASE_OPEN:
             if na != 0 or np != 0 or nf != 0:
                 raise Error("GP native ABI: lease open takes no arguments")
@@ -520,6 +579,29 @@ struct GPDriver(Copyable, Movable):
         var p: Array[Int, 1] = [r.count]
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, GP_THETA, a, p, f)
+
+    def chol_factor(self, r: GPCholFactorRequest) raises -> Int:
+        var a: Array[Int, 3] = [r.source, r.factor, r.scalars]
+        var p: Array[Int, 1] = [r.rows]
+        var f: Array[Float64, 1] = [r.jitter]
+        return native_descriptor_call_fixed(self.entry, GP_CHOL_FACTOR, a, p, f)
+
+    def chol_solve(self, r: GPCholSolveRequest) raises -> Int:
+        var a: Array[Int, 3] = [r.factor, r.source, r.dst]
+        var p: Array[Int, 4] = [r.rows, r.nrhs, r.info, r.nb]
+        var f: Array[Float64, 2] = [r.logdet, r.jitter]
+        return native_descriptor_call_fixed(self.entry, GP_CHOL_SOLVE, a, p, f)
+
+    def chol_jitter(self) raises -> Float64:
+        var word = List[Float64](length=1, fill=0.0)
+        var a: Array[Int, 1] = [Int(word.unsafe_ptr())]
+        var p: Array[Int, 0] = []
+        var f: Array[Float64, 0] = []
+        try:
+            _ = native_descriptor_call_fixed(self.entry, GP_CHOL_JITTER, a, p, f)
+            return word[0]
+        finally:
+            _ = word
 
     def lease_open(self) raises -> Int:
         return self.metadata(GP_LEASE_OPEN)

@@ -33,9 +33,7 @@ from bindings.admitted_input_unpack import AdmittedX, admit_f32, admitted_vector
 # TOMBSTONE: trees_f32 / trees_all_finite / TreesView / TreesMatrix / trees_vector / _view_of_array / _view_of_buffer uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 from bindings.classical_pandas_door import native_pandas_exact, native_pandas_f32
-from bindings.trees_public_forest_door import (
-    forest_predict, forest_predict_codes, forest_public_predict, forest_effective_mode, forest_kind,
-)
+from bindings.trees_public_forest_door import forest_effective_mode
 from bindings.classical_labels_door import classical_score_from_codes
 from xtrees.trees_score_run import score_shape_text
 from bindings.trees_keys_unpack import trees_keys
@@ -308,31 +306,9 @@ def trees_class_codes(target: ScoreLabels, var classes: PythonObject, context: P
 # ------------------------------------------------------------ the forests
 
 
-def forest_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`ForestProtocol.score(X, y, sample_weight)`: the forest's predict and
-    the accuracy (classifiers) or float32 R^2 (regressors) in one call."""
-    var shape = trees_shape_of(args[1], context)
-    if len(shape) != 1:
-        raise Error("score requires one-dimensional targets")
-    if forest_kind(model, context).endswith("_classifier"):
-        return _score_codes(model, forest_predict_codes(model, Python.tuple(args[0]), context), args[1], args[2],
-                            shape[0], context)
-    return _score_values(model, forest_predict(model, Python.tuple(args[0]), context), args[1], args[2], shape[0],
-                         context)
-
-
-def forest_score_public(model: PythonObject, kind: String, x: AdmittedX, y: PythonObject,
-                        sample_weight: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`forest_score` over the X the public door already admitted and
-    checked (no second view or width check)."""
-    var shape = trees_shape_of(y, context)
-    if len(shape) != 1:
-        raise Error("score requires one-dimensional targets")
-    if kind.endswith("_classifier"):
-        return _score_codes(model, forest_public_predict(model, kind, x, False, True, context), y, sample_weight,
-                            shape[0], context)
-    return _score_values(model, forest_public_predict(model, kind, x, False, False, context), y, sample_weight,
-                         shape[0], context)
+# forest_score / forest_score_public (the forests' score over the door's predict) deleted (lane typed-core-L3,
+# wave 4d): every forest class scores through its forest member (providers/python/member_tree_boundary_door.mojo
+# `tree_public_score`, `tree_args_score`), with `_score_codes` / `_score_values` below. Recoverable at 980643ae25.
 
 
 def _score_values(model: PythonObject, prediction: PythonObject, y: PythonObject, sample_weight: PythonObject,

@@ -58,7 +58,7 @@ wrapper reads it once.
 # DEVIATION 2486: shared byte-preserving host copies.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
-from core.hostptr import f32_ptr, f64_ptr, i8_ptr, i32_ptr, read_f32, u16_ptr
+from core.hostptr import f32_ptr, f64_ptr, i8_ptr, i32_ptr, u16_ptr
 from std.os import abort, getenv
 from std.time import perf_counter_ns
 from std.python import Python, PythonObject
@@ -79,8 +79,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTIC
 comptime _DEVCTX_SLOT = "MojolearnLinalgContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnLinalgContextFastV3"
 
 
-from x_decomp.cells import F32Ptr
-from x_decomp.device import DevExec
 from decomposition.linalg_public_device import (
     device_qr_r,
     device_svdvals,
@@ -116,7 +114,7 @@ from gemm.afn_apple_fast import (
     AFN_GEMM_EPILOGUE,
     afn_gemm_bf16_bits_into,
 )
-from decomposition.linalg_door_impl import from_f16_device, qr_r_device_into, svdvals_device_at_into
+from decomposition.linalg_door_impl import from_f16_device
 from gemm.linalg_fused_run import gemm_fused_run
 from max.gpu import block_dim, block_idx, thread_idx
 from gemm.checks.gemm_int15 import (
@@ -521,93 +519,16 @@ def from_f16_binding(
 # and shares the host twin's ordering functions.
 
 
-def qr_r_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`device_qr_r(a, n_rows, n_cols)`. `addrs`: 0 a, 1 r_out (n_cols x
-    n_cols). `params`: 0 n_rows, 1 n_cols. Returns n_cols."""
-    if len(addrs) != 2:
-        raise Error(
-            "qr_r: addrs must contain 2 addresses (a, r_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2:
-        raise Error(
-            "qr_r: params must contain 2 values (n_rows, n_cols), got "
-            + String(len(params))
-        )
-    var rp = f32_ptr(Int(py=addrs[1]))
-    var n_rows = Int(py=params[0])
-    var n_cols = Int(py=params[1])
-    # The owned copy the device door takes is made with the GIL released
-    # (it was taken under the GIL; p3 rank 295). The door's List signature
-    # (decomposition/linalg_door_impl.mojo) keeps the copy itself.
-    var a_address = Int(py=addrs[0])
-    var a = List[Float32]()
-    with GILReleased(Python()):
-        a = read_f32(a_address, max(0, n_rows * n_cols))
-        qr_r_device_into(a, n_rows, n_cols, rp)
-    _ = a^
-    return PythonObject(n_cols)
+# TOMBSTONE (lane typed-core-L8 wave 4e): `qr_r_binding` deleted; its body is gemm/linalg_dispatch.mojo `linalg_decomp_host_address` op 31 of the typed table
+# (LIN_OP_QR_R, the door bindings/linalg_ops_decomp_door.mojo calls it); code recoverable at 1109c603a7.
 
 
-def eigh_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """numpy's eigh: x_decomp's round-robin Jacobi (`DevExec.eigh`, the one eigh
-    order of every column; cgr-decomp 2026-10-03 replaced the one-block cyclic
-    solver here). `addrs`: 0 a, 1 w_out (n, ASCENDING), 2 v_out (n x n,
-    eigenvector i in COLUMN i), 3 scalars_out (converged = 1, executed = 0:
-    an unconverged solve raises). `params`: 0 n, 1 (optional) UPLO: 0 the
-    whole matrix, 1 the lower triangle, 2 the upper. Returns n."""
-    if len(addrs) != 4:
-        raise Error(
-            "eigh: addrs must contain 4 addresses (a, w_out, v_out,"
-            " scalars_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 1 and len(params) != 2:
-        raise Error(
-            "eigh: params must contain 1 or 2 values (n, UPLO), got " + String(len(params))
-        )
-    var n = Int(py=params[0])
-    var uplo = Int(py=params[1]) if len(params) == 2 else 0
-    if n < 1 or uplo < 0 or uplo > 2:
-        raise Error("eigh: n must be >= 1 and UPLO 0, 1 or 2")
-    var ap = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[0]))))
-    var wp = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[1]))))
-    var vp = F32Ptr(unsafe_from_address=Int(f32_ptr(Int(py=addrs[2]))))
-    var sp = f64_ptr(Int(py=addrs[3]))
-    with GILReleased(Python()):
-        DevExec.eigh(ap, wp, vp, n, uplo)
-        sp.unsafe_store(0, Float64(1.0))
-        sp.unsafe_store(1, Float64(0.0))
-    return PythonObject(n)
+# TOMBSTONE: the by-name `eigh` export (no reader: linalg.eigh runs through the x_decomp kit) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1fc2ef7b1f.
+# Restore: git show 1fc2ef7b1f:bindings/_mojolearn_linalg.mojo
 
 
-def svdvals_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`device_svdvals(a, n_rows, n_cols)`. `addrs`: 0 a, 1 s_out (n_cols,
-    DESCENDING). `params`: 0 n_rows, 1 n_cols, optional 2 wide (1: `a` is
-    the wide n_cols x n_rows matrix, transposed on the device). Returns
-    n_cols."""
-    if len(addrs) != 2:
-        raise Error(
-            "svdvals: addrs must contain 2 addresses (a, s_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2 and len(params) != 3:
-        raise Error(
-            "svdvals: params must contain 2 or 3 values (n_rows, n_cols[, wide]), got "
-            + String(len(params))
-        )
-    var sp = f32_ptr(Int(py=addrs[1]))
-    var n_rows = Int(py=params[0])
-    var n_cols = Int(py=params[1])
-    var wide = len(params) == 3 and Int(py=params[2]) != 0
-    # lane vdf-linalg2 (2026-11-24): the operand is uploaded ONCE straight
-    # from the caller's buffer (was: a host List copy of the whole matrix,
-    # then its upload); a wide operand is transposed on the device (was: the
-    # door's x_decomp kit transpose, downloaded, then uploaded here again).
-    var a_address = Int(py=addrs[0])
-    with GILReleased(Python()):
-        svdvals_device_at_into(a_address, n_rows, n_cols, wide, sp)
-    return PythonObject(n_cols)
+# TOMBSTONE (lane typed-core-L8 wave 4e): `svdvals_binding` deleted; its body is gemm/linalg_dispatch.mojo `linalg_decomp_host_address` op 30 of the typed table
+# (LIN_OP_SVDVALS, the door bindings/linalg_ops_decomp_door.mojo calls it); code recoverable at 1109c603a7.
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_linalg.mojo
@@ -658,9 +579,6 @@ def build__mojolearn_linalg() -> PythonObject:
         m.def_function[to_bf16_binding]("to_bf16")
         m.def_function[from_bf16_binding]("from_bf16")
         m.def_function[from_f16_binding]("from_f16")
-        m.def_function[qr_r_binding]("qr_r")
-        m.def_function[eigh_binding]("eigh")
-        m.def_function[svdvals_binding]("svdvals")
         return m.finalize()
     except e:
         abort(String("failed to create _mojolearn_linalg: ", e))

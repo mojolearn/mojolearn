@@ -27,6 +27,7 @@ from providers.python.device_route_boundary_door import device_route_clear, devi
 from bindings.py_optional import py_present
 from bindings.parameter_names_unpack import resolve_parameter_names
 from bindings.py_c_entry import c_entry_args
+from bindings.member_held_view_door import member_records_drop
 
 
 def _plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -288,18 +289,27 @@ def _dispatch(model: PythonObject, params: PythonObject, context: PythonObject, 
             is_generic or _connected_plan(cls, context) is not None):
         var moved = _device_move(model, params, context)
         if moved:
+            member_records_drop(model)
             return model
     if is_generic:
         # The generic setter is explicitly kept for classes without a native
         # schema; an inherited base plan must not stand in for their own
         # constructor contract.
-        return _generic_reset(model, params, context, depth)
+        var rebuilt = _generic_reset(model, params, context, depth)
+        member_records_drop(model)
+        return rebuilt
     if _connected_plan(cls, context) is not None:
-        return _reset(model, params, context, depth)
+        var reset = _reset(model, params, context, depth)
+        member_records_drop(model)
+        return reset
     if _connected_plan(cls, context["linear"]) is not None:
-        return _linear_set(model, params, context["linear"])
+        var linear = _linear_set(model, params, context["linear"])
+        member_records_drop(model)
+        return linear
     if _connected_plan(cls, context["declared"]) is not None:
-        return _declared_set(model, params, context["declared"])
+        var declared = _declared_set(model, params, context["declared"])
+        member_records_drop(model)
+        return declared
     var native = py_get(context["native_setters"], cls)
     if native is not None:
         var fields = _fields(model)
@@ -330,6 +340,7 @@ def _dispatch(model: PythonObject, params: PythonObject, context: PythonObject, 
             _ = py_call(after.clear)
             _ = py_call(after.update, snapshot)
             raise error^
+        member_records_drop(model)
         return out
     if _resolved(cls, "set_params", context["missing"]) is context["missing"]:
         raise Error("AttributeError: '" + String(cls.__name__) + "' object has no attribute 'set_params'")

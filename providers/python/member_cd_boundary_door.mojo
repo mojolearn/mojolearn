@@ -20,6 +20,23 @@ members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
+from bindings.admitted_input_unpack import (
+    admit_x_unrecorded, admit_f32, admit_weight_words, admitted_vector, classical_view,
+)
+from bindings.classical_arrays_door import classical_c_order, classical_is_f32
+from bindings.classical_attributes_door import classical_getattribute
+from bindings.classical_labels_door import labels_address, labels_shape_of
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+)
+from bindings.member_view_native_array_pack import member_view_native_array
+from bindings.py_balanced import py_call, py_type, py_contains, py_fields
+from bindings.x_linear_common_unpack import _b, _name
+from bindings.x_linear_cd_unpack import _CD_SPARSE
+from bindings.x_linear_route_unpack import XLinearOps
+from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_F_ORDER
+from core.member_families import MEMBER_FAMILY_CD
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_array, classical_address
 from bindings.member_owner_unpack import MemberOwner
@@ -36,6 +53,17 @@ from core.member_abi import (
 from core.cd_member import CD_MEMBER_ELASTIC_NET, CD_MEMBER_LASSO
 from providers.python.metrics_route_boundary_door import member_metrics_program_fifth
 from providers.python.device_route_boundary_door import device_route_value
+
+
+def cd_member_words(fields: PythonObject, context: PythonObject, kind: Int) raises -> List[Float64]:
+    """The 7 parameter words of core/cd_member.mojo, read as the estimator's
+    own fit door read them (after `_xl_cd_validate`)."""
+    var nk = x_linear_keys()
+    var shuffle = _int(py_item(context, nk[].k_cd_selection)[py_item(fields, nk[].k_selection)]) != 0
+    var words: List[Float64] = [Float64(kind), 1.0 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0.0,
+        Float64(_int(py_item(fields, nk[].k_max_iter))), _float(py_item(fields, nk[].k_alpha)),
+        _float(py_item(fields, nk[].k_l1_ratio)), _float(py_item(fields, nk[].k_tol)), 1.0 if shuffle else 0.0]
+    return words^
 
 
 def cd_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -57,10 +85,7 @@ def cd_member_admit(model: PythonObject, fields: PythonObject, kind: Int, contex
     var ops = xl_route(model, fields, context, True)
     _xl_cd_validate(fields, context)
     xl_ops_require(ops)
-    var shuffle = _int(py_item(context, nk[].k_cd_selection)[py_item(fields, nk[].k_selection)]) != 0
-    var words: List[Float64] = [Float64(kind), 1.0 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0.0,
-        Float64(_int(py_item(fields, nk[].k_max_iter))), _float(py_item(fields, nk[].k_alpha)),
-        _float(py_item(fields, nk[].k_l1_ratio)), _float(py_item(fields, nk[].k_tol)), 1.0 if shuffle else 0.0]
+    var words = cd_member_words(fields, context, kind)
     var route = device_route_value(ops.owner)
     if not route.has_fifth:
         # The x_metrics program entry of the process tier on the route's
@@ -126,3 +151,216 @@ def cd_member_state(model: PythonObject, fields: PythonObject, context: PythonOb
     _ = coef
     _ = len(scalars)
     return call.state
+
+
+# ================================================================ THE PUBLIC DOOR
+# (lane typed-core-L1, wave 4, 2026-12-04: Python out of the core). The public
+# ElasticNet / Lasso fit, predict and score of bindings/x_linear_native_door.mojo
+# are UNPACK -> member_call -> PACK over THIS family's member (core/cd_member.mojo),
+# with THE VIEW HOLD (bindings/member_held_view_door.mojo): `coef_` IS a view of
+# the member state's COEF block (a mojolearn Array, as the old door's
+# `admitted_array` was, bindings/member_view_native_array_pack.mojo). UNPACK keeps
+# the old door's admissions, refusals and their order and the design's layout (a
+# float32 C-order design as it is, any other input one F-order float32 copy:
+# MEMBER_X_F_ORDER); RUN is the member (cd_fit / cd_predict on the route's solver
+# entry, the same requests); nothing here decides a route or runs a kernel. score
+# stays the door's composition: this predict, then the metrics door's R^2
+# (`classical_r2_score`, unchanged). Old door deleted (code recoverable at
+# a360e990f9): bindings/x_linear_cd_unpack.mojo `XlCdFit`, `XlCdPredict`,
+# `xl_cd_fit_unpack`, `xl_cd_predict_unpack`; bindings/x_linear_native_door.mojo
+# `xl_cd_fit_pack`, `xl_cd_predict_pack` and the bodies of `xl_cd_fit` / `xl_cd_predict`.
+
+
+def _cd_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObject,
+    fields: PythonObject) raises -> MemberPlan:
+    """The member plan of this estimator's route: the one its held state was
+    made with (a refit resolves nothing), else resolved ONCE here (the kind
+    from the class's `_mojolearn_member`; an explicit host class that only
+    predicts inherits its parent's)."""
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, entries.owner, context)
+    var kind = CD_MEMBER_ELASTIC_NET
+    if prior.published:
+        plan = prior.plan.copy()
+        kind = Int(plan.params[0])
+    else:
+        try:
+            var mark = classical_getattribute(model, PythonObject("_mojolearn_member"), context)
+            kind = Int(py=mark[1])
+        except:
+            kind = CD_MEMBER_ELASTIC_NET
+        plan.family = MEMBER_FAMILY_CD
+        plan.kind = kind
+        plan.route = device_route_value(entries.owner)
+        plan.member = member_resolve_family(MEMBER_FAMILY_CD, plan.route)
+    plan.params = cd_member_words(fields, context, kind)
+    return plan^
+
+
+def _cd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    state: Int, plan_key: PythonObject, fit: Bool, copied: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
+    write) and point `coef_` at a view of its COEF block; `fit`: also the
+    other fitted attributes, in the old `xl_cd_fit_pack` order. Returns the
+    owner. Used by fit and by the hold's import fallback (the re-point)."""
+    var nk = x_linear_keys()
+    var call = MemberCall(plan.route, state)
+    var coef_address = 0
+    var cols = 0
+    var scalars_address = 0
+    try:
+        call.block = MEMBER_BLOCK_COEF
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        coef_address = call.dst.data
+        cols = call.dst.cols
+        call.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        scalars_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
+    # THE BLOCK LIST of the Cd family: coef_ -> COEF (a view, compared);
+    # intercept_ -> SCALARS[0] (a word, compared: predict reads it); n_iter_
+    # -> SCALARS[1] (a word nothing after fit reads).
+    var views: List[Int] = [coef_address]
+    var words: List[Float64] = [scalars[0]]
+    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context)
+    if not fit:
+        py_setitem(fields, nk[].k_coef_, coef)
+        return owner
+    py_setitem(fields, nk[].k_input_copied_, PythonObject(copied))
+    py_setitem(fields, nk[].k_fortran_copied_, PythonObject(copied))
+    py_setitem(fields, nk[].k_coef_, coef)
+    py_setitem(fields, nk[].k_intercept_, PythonObject(scalars[0]))
+    py_setitem(fields, nk[].k_n_iter_, PythonObject(Int(scalars[1])))
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
+    return owner
+
+
+def xl_cd_public_fit(model: PythonObject, args: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """ElasticNet.fit / Lasso.fit(X, y, sample_weight): the old door's
+    refusals in its order, the design as it admitted it, a NEW member state
+    fitted (GIL released), PACK as views. Nothing is published before the
+    solver returned."""
+    var nk = x_linear_keys()
+    var b = _b()
+    var fields = py_fields(model)
+    if entries.host_only:
+        raise Error(xl_cd_host_fit_words(model))
+    _xl_cd_validate(fields, context)
+    var source = args[0]
+    if Bool(py=py_call(b.hasattr, source, PythonObject("toarray"))) or Bool(py=py_call(b.hasattr, source, PythonObject("tocsr"))):
+        raise Error("NotImplementedError: " + _CD_SPARSE)
+    var listed = py_type(source) is b.list or py_type(source) is b.tuple
+    # A float32 C-order design is read as it is (the device transposes it);
+    # any other input is one F-order float32 copy (admit_x order "F": one
+    # parallel cast-and-transpose pass). cd_fit has no finite test: the
+    # words are admitted as they are, as before (finite=False).
+    var view = classical_view(source, context, "X")
+    var row_major = (Int(py=view.ndim) == 2 and classical_is_f32(view, context) and classical_c_order(view, context)
+                     and Int(py=view.shape[0]) > 1 and Int(py=view.shape[1]) > 1)
+    var x = admit_x_unrecorded(view, _name(model), context, admitted=True, order="C" if row_major else "F",
+                               finite=False)
+    _ = view^
+    var copied = listed or not x.borrowed
+    var n_rows = x.rows
+    var n_cols = x.cols
+    if n_rows < 2:
+        raise Error("Found array with " + String(n_rows) + " sample(s) (shape=(" + String(n_rows) + ", "
+                    + String(n_cols) + ")) while a minimum of 2 is required.")
+    if len(labels_shape_of(args[1], context)) != 1:
+        raise Error("mojolearn ElasticNet currently requires one target")
+    var target = admit_f32(args[1], 1, "y", context, finite=False)
+    if target.rows != n_rows:
+        raise Error("mojolearn ElasticNet X and y lengths differ")
+    var sw_keep = PythonObject(None)
+    var sw_addr = 0
+    if args[2] is not None:
+        var w = admit_weight_words(args[2], n_rows, context)
+        sw_keep = w.array
+        sw_addr = w.address
+        _ = w^
+    xl_ops_require(entries)
+    var plan = _cd_public_plan(model, entries, context, fields)
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.address, n_rows, n_cols)
+    call.y = MemberMatrix(target.address, n_rows, 1)
+    if sw_addr != 0:
+        call.weights = MemberMatrix(sw_addr, n_rows, 1)
+    call.flags = 0 if row_major else MEMBER_X_F_ORDER
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x
+    _ = target
+    _ = sw_keep
+    _ = _cd_pack_views(model, fields, context, plan, call.state, entries.owner, True, copied)
+    return model
+
+
+def _cd_hold(model: PythonObject, fields: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state when `coef_` is still its
+    view and `intercept_` its word; else (load, unpickle, clone, an assigned
+    field) the fields imported ONCE into a new state, kept, and `coef_`
+    re-pointed to its view (`_cd_pack_views`, the fit's own PACK)."""
+    var nk = x_linear_keys()
+    var address = -1
+    try:
+        address = Int(py=classical_address(py_item(fields, nk[].k_coef_)))
+    except:
+        address = -1
+    var views: List[Int] = [address]
+    var words: List[Float64] = [_float(py_item(fields, nk[].k_intercept_))]
+    var held = member_held_view(model, entries.owner, context, views, words)
+    if held.published:
+        return held^
+    # THE FALLBACK: the old door read coef_ and intercept_ on every call; the
+    # imported state holds the same values, and the re-pointed coef_ is its
+    # view, so later in-place writes through the model reach predict.
+    var plan = _cd_public_plan(model, entries, context, fields)
+    var state = cd_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = _cd_pack_views(model, fields, context, plan, state, entries.owner, False, False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def xl_cd_public_predict(model: PythonObject, source: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """ElasticNet.predict / Lasso.predict(X): the (n,) float32 prediction,
+    RUN by the held member state over the F-order design the old door
+    admitted (MEMBER_X_F_ORDER: no transpose in the member)."""
+    var nk = x_linear_keys()
+    var fields = py_fields(model)
+    if not py_contains(fields, nk[].k_coef_):
+        raise Error("mojolearn ElasticNet: call fit before predict")
+    var x = admit_x_unrecorded(source, "ElasticNet", context, order="F", finite=False)
+    if x.cols != _int(py_item(fields, nk[].k_n_features_in_)):
+        raise Error("mojolearn ElasticNet feature count differs from fit")
+    xl_ops_require(entries)
+    var prediction = admitted_vector(x.rows, "<f4", context)
+    if x.rows == 0:
+        # the old door's cd_predict of no rows wrote nothing (the member
+        # reads no empty view)
+        return prediction
+    var held = _cd_hold(model, fields, entries, context)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.address, x.rows, x.cols)
+    call.dst = MemberMatrix(labels_address(prediction), x.rows, 1)
+    call.flags = MEMBER_X_F_ORDER
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = x
+    _ = held.keeper
+    return prediction

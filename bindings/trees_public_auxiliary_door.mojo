@@ -38,7 +38,7 @@ def tree_export_state(model: PythonObject, forest: Bool) raises -> PythonObject:
         _ = py_call(state.pop, "_resident_holder", PythonObject(None))
         _ = py_call(state.pop, "_resident_forest", PythonObject(None))
     else:
-        # IsolationForest's state is `trees_public_iforest_door.iforest_getstate`
+        # IsolationForest's state is `member_isolation_forest_boundary_door.iforest_getstate`
         # (lane fix-iforest-save-device-forest: it carries the fitted forest).
         _ = py_call(state.pop, "_resident", PythonObject(None))
     _ = fields

@@ -7,9 +7,14 @@ from gemm.contract import GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION
 from gemm.host.linalg_native import gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
 from gemm.host.linalg_fused_run import gemm_fused_native
 from core.shared_slot import SharedSlot
+from core.hostptr import f32_ptr, read_f32
+from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
+from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned
+from core.hostptr import f64_ptr
+from std.memory import bitcast
 
 comptime LINALG_NATIVE_ABI_NAME = "mojolearn.linalg.v1"
-comptime LINALG_NATIVE_OPERATION_COUNT = 30
+comptime LINALG_NATIVE_OPERATION_COUNT = 35  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -80,11 +85,81 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         if len(a) != 5:
             raise Error("linalg native ABI: invalid gemm_fused address count")
         return gemm_fused_native(a, p)
-    if op >= 16 and op <= 31:
+    if op == 30 or op == 31:
+        return linalg_decomp_host_address(op, a, p)
+    if op >= 32 and op <= 34:
+        return linalg_chol_host_address(op, a, p)
+    if op >= 16 and op <= 29:
         # lane vdf-linalg4: the training device-array operations exist on the GPU sets only (no device array
         # exists in a CPU process; device="cpu" with one is refused in the door before this).
         raise Error("RuntimeError: mojolearn.linalg: training device arrays need a GPU installation")
     raise Error("linalg native ABI: unknown operation")
+
+
+def linalg_decomp_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """Ops 30 svdvals and 31 qr(mode='r') (lane typed-core-L8 wave 4e): the bodies of
+    bindings/_mojolearn_linalg_host.mojo `svdvals_binding` / `qr_r_binding` (the same kernels, the same order).
+    Addresses (a, out); params svdvals (n_rows, n_cols[, wide]), qr_r (n_rows, n_cols). Returns n_cols."""
+    if len(a) != 2:
+        raise Error("linalg native ABI: invalid " + ("svdvals" if op == 30 else "qr_r") + " address count")
+    if op == 30:
+        if len(p) != 2 and len(p) != 3:
+            raise Error("svdvals: params must contain 2 or 3 values (n_rows, n_cols[, wide]), got " + String(len(p)))
+        var wide = len(p) == 3 and p[2] != 0
+        svdvals_host_at_run(a[0], p[0], p[1], wide, f32_ptr(a[1]))
+        return p[1]
+    if len(p) != 2:
+        raise Error("qr_r: params must contain 2 values (n_rows, n_cols), got " + String(len(p)))
+    var operand = read_f32(a[0], p[0] * p[1])
+    qr_r_host_run(operand, p[0], p[1], f32_ptr(a[1]))
+    _ = operand^
+    return p[1]
+
+
+def _f64_word(word: Int) -> Float64:
+    """A binary64 value carried as its bit pattern in the integer span."""
+    return bitcast[DType.float64](Int64(word))
+
+
+def linalg_chol_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """Ops 32 factor, 33 solve, 34 profile jitter (lane typed-core-L8 wave 4f): the bodies of
+    bindings/_mojolearn_linalg_host.mojo's former `cholesky_factor_binding` / `cholesky_solve_binding` /
+    `cholesky_profile_jitter_binding` (the same kernels, the same refusals, the same order). Floats cross as
+    binary64 bit patterns. 32: addresses (a, l_out, scalars_out), params (n, jitter bits); returns info.
+    33: addresses (l, b, x_out), params (n, nrhs, info, nb, logdet bits, jitter bits); returns 0.
+    34: address (one float64 word, written), no params; returns 0."""
+    if op == 34:
+        if len(a) != 1 or len(p) != 0 or a[0] == 0:
+            raise Error("linalg native ABI: cholesky_profile_jitter takes one float64 word")
+        f64_ptr(a[0]).unsafe_store(0, Float64(chol_host_jitter_pinned()))
+        return 0
+    if len(a) != 3:
+        raise Error("linalg native ABI: invalid " + ("cholesky_factor" if op == 32 else "cholesky_solve") + " address count")
+    if op == 32:
+        if len(p) != 2:
+            raise Error("cholesky_factor: params must contain 2 values (n, jitter), got " + String(len(p)))
+        var n = p[0]
+        if n < 1 or n > 46340:
+            raise Error("cholesky_factor: n must be in [1, 46340] so n * n cells stay addressable, got " + String(n))
+        var source = read_f32(a[0], n * n)
+        var info = cholesky_factor_host_run(source, n, Float32(_f64_word(p[1])), f32_ptr(a[1]), f64_ptr(a[2]))
+        _ = source^
+        return info
+    if len(p) != 6:
+        raise Error("cholesky_solve: params must contain 6 values (n, nrhs, info, nb, logdet, jitter), got "
+                    + String(len(p)))
+    var n = p[0]
+    var nrhs = p[1]
+    if n < 1 or n > 46340 or nrhs < 1 or nrhs > 1073741824 // n:
+        raise Error("cholesky_solve: n must be in [1, 46340] and nrhs in [1, 2^30 / n], got n=" + String(n)
+                    + " nrhs=" + String(nrhs))
+    var l = read_f32(a[0], n * n)
+    var b = read_f32(a[1], n * nrhs)
+    var factor = CholHostFactor(l^, n, p[2], Float32(_f64_word(p[4])), p[3], Float32(_f64_word(p[5])))
+    cholesky_solve_host_run(factor, b, n, nrhs, f32_ptr(a[2]))
+    _ = factor^
+    _ = b^
+    return 0
 
 
 def linalg_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

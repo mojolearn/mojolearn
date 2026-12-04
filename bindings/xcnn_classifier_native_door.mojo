@@ -48,12 +48,7 @@ from bindings.py_model_records import (
     RECORDS_PREPARED, ContentRecord, content_fields, content_object, records_stampable, records_stamped_get,
     records_stamped_put,
 )
-from sequence.neural_model_dispatch import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CLOSE
-from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words
-from bindings.fit_loop_pack import fit_loop_pack
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_adopt, NativeDescriptorResource
-from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
-from bindings.native_identity_key_door import NativeIdentityKey
+from bindings.member_held_view_door import member_held_drop
 from x_cnn.classifier_run import (
     CnnClfPlan, CnnClfFitSettings, CnnClfLayout, cnnclf_run_layout, cnnclf_run_init, cnnclf_run_check_input_rank, cnnclf_run_check_input_dim,
     cnnclf_run_check_channels, cnnclf_run_check_setting, cnnclf_run_check_optimizer, cnnclf_run_optimizer_word,
@@ -509,74 +504,9 @@ def _param_arrays(fields: PythonObject, context: PythonObject) raises -> PythonO
 
 # ---------------------------------------------------------------- fit
 
-def cnnclf_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = _b()
-    var fields = _classifier_fields(model, context)
-    var x = _contiguous(_images(fields, args[0], context), context)
-    # the identical-mode profile check, and `numeric_mode_`; then the
-    # sorted classes and the inverse codes (the sequence owner's label sort,
-    # `model_labels` of the x_sequence binding of the model's tier and device)
-    var labels = _engine(xcnn_labels(model, fields, context))
-    var encoded = neural_encode_labels(args[1], labels, context)
-    var nk = xcnn_keys()
-    py_setitem(fields, nk[].k_classes_, encoded[0])
-    var yi = encoded[1]
-    var n = Int(py=x.shape[0])
-    cnnclf_run_check_labels(Int(py=yi.size), n)
-    var k = len(encoded[0])
-    # lane x8b: the refit publishes new weights; close the old resident
-    # predict session now rather than at the next predict
-    var drop_mods = NativeModules()
-    prepared_drop(drop_mods, _PREDICT_SLOT, model)
-    _build(fields, k, xseq_neural_provider(labels), True, context)
-    var optimizer = String(py=py_item(fields, nk[].k_optimizer))
-    var seed64 = XseqStream(py_item(fields, nk[].k_random_state), context).seed
-    var batch = Int(py=py_item(fields, nk[].k_batch_size))
-    var max_iter = Int(py=py_item(fields, nk[].k_max_iter))
-    var losses_all = b.list()
-    var curve_out = b.list()
-    # lane alm-neural (2026-11-24): the fit loop's record (`fit_loop_`), written once by Program.fit after its
-    # epoch loop; its address ends the addresses and FIT_LOOP_MARK the options
-    # (sequence/cnn_classifier_program.mojo cnn_fit_program)
-    var loop_words = fit_loop_words()
-    if max_iter > 0:
-        var nsteps = cnnclf_run_fit_steps(n, batch)
-        var curve = _empty(Python.tuple(max_iter), "float32", context)
-        var steps = _empty(Python.tuple(max_iter * nsteps), "float32", context)
-        var arrays = _param_arrays(fields, context)
-        var addresses = cnnclf_run_fit_addresses(Int(py=xcnn_addr(x)), Int(py=xcnn_addr(yi)),
-                                                 Int(py=xcnn_addr(curve)), Int(py=xcnn_addr(steps)),
-                                                 _param_addresses(arrays))
-        var plan = _plan(fields, n, k)
-        var betas = py_item(fields, nk[].k_betas)
-        var settings = CnnClfFitSettings(
-            batch, max_iter, Bool(py=py_item(fields, nk[].k_shuffle)), seed64, cnnclf_run_optimizer_word(optimizer),
-            Bool(py=py_item(fields, nk[].k_nesterov)), Float64(py=py_item(fields, nk[].k_learning_rate)), Float64(py=py_item(fields, nk[].k_momentum)),
-            Float64(py=betas[0]), Float64(py=betas[1]), Float64(py=py_item(fields, nk[].k_eps)), Float64(py=py_item(fields, nk[].k_weight_decay)),
-            Float64(py=py_item(fields, nk[].k_dampening)),
-        )
-        var ints = cnnclf_run_fit_ints(plan, settings)
-        var floats = cnnclf_run_fit_floats(settings)
-        addresses.append(Int(loop_words.unsafe_ptr()))
-        ints.append(FIT_LOOP_MARK)
-        _ = neural_descriptor_execute(xseq_neural_provider(labels), CNN_FIT, addresses, ints, floats)
-        _ = x  # keep the Python objects alive through the native call above
-        _ = yi
-        # the trained words are in `arrays`; publish them on their layers,
-        # read-only (lane x8b: the resident predict session keys on these
-        # objects; an in-place edit raises, an assigned array is uploaded
-        # again at the next predict)
-        var params = _params(fields)
-        for i in range(len(params)):  # driver-loop: over the layer parameter list (model structure)
-            py_setitem(_fields(params[i][0]), params[i][1], xcnn_readonly(arrays[i], PythonObject(None), context))
-        losses_all = py_call(steps.tolist)
-        curve_out = py_call(curve.tolist)
-    py_setitem(fields, nk[].k_losses_, losses_all)
-    py_setitem(fields, nk[].k_loss_curve_, curve_out)
-    py_setitem(fields, nk[].k_fit_loop_, fit_loop_pack(loop_words))
-    var ishape = py_item(fields, nk[].k_input_shape)
-    py_setitem(fields, nk[].k_n_features_in_, cnnclf_run_features([Int(py=ishape[0]), Int(py=ishape[1]), Int(py=ishape[2])]))
-    return model
+# TOMBSTONE (lane typed-core-L7 wave 4d, 2026-12-04): `cnnclf_fit` moved to
+# providers/python/member_cnn_boundary_door.mojo `cnn_public_fit` (NEW + FIT
+# on the CNN member, the layer arrays published as views of its blocks).
 
 
 # ---------------------------------------------------------------- the fitted state on another device
@@ -595,8 +525,7 @@ def cnnclf_adopt(model: PythonObject, args: PythonObject, context: PythonObject)
     var given = _classifier_fields(source, context, True)
     var nk = xcnn_keys()
     var classes = py_item(given, nk[].k_classes_)
-    var drop_mods = NativeModules()
-    prepared_drop(drop_mods, _PREDICT_SLOT, model)
+    member_held_drop(model)  # the adopted arrays are not this model's held state
     _build(fields, len(classes), PythonObject(None), False, context)
     var learned = _params(given)
     var mine = _params(fields)
@@ -620,151 +549,10 @@ def _carry(fields: PythonObject, given: PythonObject, key: PythonObject) raises:
 
 # ---------------------------------------------------------------- predict
 
-# Lane x8b-cnn-resident-predict: the resident predict record. The fitted
-# parameters live ONCE in a resident registry session of the model's tier
-# (sequence/cnn_classifier_program.mojo CNN_OPEN: every parameter uploaded,
-# the forward and its softmax captured as the session's one program). The
-# record is (identity key of the tier's binding entries, `_blocks`, `head_`,
-# `classes_`, every predict layer and its `weight_` / `bias_`; the session's
-# lifetime owner, which closes it through SESSION_CLOSE when dropped). It is
-# kept in the prepared registry (weak on the model, outside its `__dict__`):
-# released with the model, never pickled or deep-copied (a copy opens its
-# own at its first predict), dropped by a refit. It is reused while the key
-# matches and every weight is still read-only (the first predict marks them
-# so: an in-place edit raises NumPy's read-only error, an assigned array
-# misses the key and opens a new session). The record is taken out of the
-# registry while a call uses it, so two concurrent predicts never share one
-# session (the second opens its own; the record put back last stays).
-comptime _PREDICT_SLOT = "xcnn_clf_predict_v2"
-
-
-def _predict_layers(fields: PythonObject) raises -> PythonObject:
-    """The layers whose weights the resident session holds: every block's
-    conv, then the head (`_params` order)."""
-    var layers = _b().list()
-    var nk = xcnn_keys()
-    var blocks = py_item(fields, nk[].k__blocks)
-    for i in range(len(blocks)):  # driver-loop: over the conv layers
-        _ = py_call(layers.append, blocks[i][0])
-    _ = py_call(layers.append, py_item(fields, nk[].k_head_))
-    return layers
-
-
-def _weights_frozen(layers: PythonObject, freeze: Bool, context: PythonObject) raises -> Bool:
-    """Whether every layer's `weight_` / `bias_` is a read-only exact ndarray
-    (marked so first when `freeze`). One flags read per array."""
-    var b = _b()
-    var nk = xcnn_keys()
-    for i in range(len(layers)):  # driver-loop: over the predict layers (model structure)
-        var lf = _fields(layers[i])
-        for name in ["weight_", "bias_"]:  # small-loop(the two learned arrays)
-            var arr = lf[PythonObject(name)]
-            if py_type(arr) is not py_item(context, nk[].k_ndarray):
-                return False
-            var flags = arr.flags
-            if freeze and Bool(py=flags.writeable):
-                _ = py_call(b.setattr, flags, "writeable", PythonObject(False))
-            if Bool(py=flags.writeable):
-                return False
-    return True
-
-
-def _predict_key(mut mods: NativeModules, fields: PythonObject, layers: PythonObject,
-                 labels: PythonObject) raises -> NativeIdentityKey:
-    var key = NativeIdentityKey(mods)
-    key.add_identity(labels)
-    var nk = xcnn_keys()
-    key.add_identity(py_item(fields, nk[].k__blocks))
-    key.add_identity(py_item(fields, nk[].k_head_))
-    key.add_identity(py_item(fields, nk[].k_classes_))
-    for i in range(len(layers)):  # driver-loop: over the predict layers (model structure)
-        var lf = _fields(layers[i])
-        key.add_identity(layers[i])
-        key.add_identity(py_item(lf, nk[].k_weight_))
-        key.add_identity(py_item(lf, nk[].k_bias_))
-    return key^
-
-
-def _predict_key_matches(record: PythonObject, fields: PythonObject, layers: PythonObject,
-                         labels: PythonObject) raises -> Bool:
-    if py_type(record) is not _b().tuple or len(record) != 2:
-        return False
-    var key = record[0].downcast_value_ptr[NativeIdentityKey]()
-    var offset = 0
-    var nk = xcnn_keys()
-    if not key[].matches_identity(labels, offset) or not key[].matches_identity(py_item(fields, nk[].k__blocks), offset):
-        return False
-    if not key[].matches_identity(py_item(fields, nk[].k_head_), offset) or not key[].matches_identity(py_item(fields, nk[].k_classes_), offset):
-        return False
-    for i in range(len(layers)):  # driver-loop: over the predict layers (model structure)
-        var lf = _fields(layers[i])
-        if (not key[].matches_identity(layers[i], offset) or not key[].matches_identity(py_item(lf, nk[].k_weight_), offset)
-                or not key[].matches_identity(py_item(lf, nk[].k_bias_), offset)):
-            return False
-    return key[].complete(offset)
-
-
-def _open_resident(fields: PythonObject, provider: PythonObject, k: Int, context: PythonObject) raises -> PythonObject:
-    """One CNN_OPEN call: the resident session holding every fitted
-    parameter; returns its lifetime owner (SESSION_CLOSE on release). The
-    registry mutation keeps the GIL, as SESSION_OPEN does."""
-    var arrays = _param_arrays(fields, context)
-    var scope = List[Int](length=2, fill=0)
-    var addresses = cnnclf_run_open_addresses(Int(scope.unsafe_ptr()), _param_addresses(arrays))
-    var ints = cnnclf_run_open_ints(_plan(fields, 1, k))
-    var sid = neural_descriptor_execute(provider, CNN_OPEN, addresses, ints, List[Float64](), False)
-    _ = arrays  # keep the Python objects alive through the native call above
-    return neural_descriptor_adopt(provider, sid, SESSION_CLOSE, scope^)
-
-
-def _run_predict(model: PythonObject, source: PythonObject, codes: Bool, context: PythonObject) raises -> PythonObject:
-    """`_run_predict(X, codes)`: probabilities (n, k) float32, or with
-    `codes` each row's class index (int32): one CNN_PREDICT call on the
-    model's resident session (opened first when the record misses)."""
-    var fields = _classifier_fields(model, context, True)
-    var x = _contiguous(_images(fields, source, context), context)
-    var n = Int(py=x.shape[0])
-    var nk = xcnn_keys()
-    var k = len(py_item(fields, nk[].k_classes_))
-    var held = xcnn_labels(model, fields, context)
-    var out = _empty(Python.tuple(n), "int32", context) if codes else _empty(Python.tuple(n, k), "float32", context)
-    if n == 0:
-        return out
-    var labels = _engine(held)
-    var provider = xseq_neural_provider(labels)
-    var mods = NativeModules()
-    var layers = _predict_layers(fields)
-    var record = prepared_get(mods, _PREDICT_SLOT, model)
-    if record is not None:
-        prepared_drop(mods, _PREDICT_SLOT, model)  # this call owns it now
-        if not _predict_key_matches(record, fields, layers, labels) or not _weights_frozen(layers, False, context):
-            record = PythonObject(None)  # its lifetime owner closes the stale session
-    var keep = True
-    if record is None:
-        # read-only first, so the words uploaded are the words kept
-        keep = _weights_frozen(layers, True, context)
-        var lifetime = _open_resident(fields, provider, k, context)
-        var key = _predict_key(mods, fields, layers, labels)
-        keep = keep and not key.retains(model)
-        record = Python.tuple(PythonObject(alloc=key^), lifetime)
-    var resource = record[1].downcast_value_ptr[NativeDescriptorResource]()
-    cnnclf_run_check_session(resource[].handle, len(resource[].context))
-    var addresses: List[Int] = [Int(py=xcnn_addr(x)), Int(py=xcnn_addr(out))]
-    var ints = cnnclf_run_predict_ints(resource[].context[0], resource[].context[1], resource[].handle, n, codes)
-    _ = neural_descriptor_execute(provider, CNN_PREDICT, addresses, ints, List[Float64]())
-    _ = x  # keep the Python objects alive through the native call above
-    # the session stays for the next predict while every weight is read-only;
-    # otherwise the record goes here and its owner closes the session
-    if keep:
-        prepared_put(mods, _PREDICT_SLOT, model, record)
-    return out
-
-
-def cnnclf_predict_proba(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    return _run_predict(model, args[0], False, context)
-
-
-def cnnclf_predict(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var codes = _run_predict(model, args[0], True, context)
-    var nk = xcnn_keys()
-    return neural_decode_labels(py_item(_fields(model), nk[].k_classes_), codes, context)
+# TOMBSTONE (lane typed-core-L7 wave 4d, 2026-12-04): the resident predict
+# record (`xcnn_clf_predict_v2`: `_predict_layers`, `_weights_frozen`,
+# `_predict_key`, `_predict_key_matches`, `_open_resident`, `_run_predict`)
+# and `cnnclf_predict` / `cnnclf_predict_proba` moved to
+# providers/python/member_cnn_boundary_door.mojo `cnn_public_predict`: the
+# held member state keeps its own resident session (x_cnn/cnn_member.mojo
+# RESIDENT PREDICT), found through the model's view hold.

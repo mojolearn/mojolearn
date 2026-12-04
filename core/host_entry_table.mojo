@@ -25,6 +25,10 @@ after its arguments were unpacked: the same checks, kernels and refusals.
   FH_GBDT_EXPAND_CTR    a [10 addresses] p [11 words]                    -> columns
   FH_GBDT_PREDICT       a [15 addresses] p [8 or 9 words], f[0] the bias -> rows
   FH_GBDT_SIGMOID_PAIR  a [raw f64, out f64] p [n]                      -> n
+  FH_GROVES_RELEASE     a [] p [handle, family]                          -> 0
+                        (wave 4h: the Forest member's saved-model route owns its grove
+                        snapshot and drops it at free / re-import, as the HostForest
+                        finalizer dropped it through the binding's release export)
 The caller owns every buffer until the synchronous call returns. The grove
 operations run with the GIL held by their caller (a handle is never released
 under a running prediction); the others may run with it released.
@@ -38,7 +42,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime HOST_TABLE_FOREST_HOST = 0
 
-comptime FOREST_HOST_ABI = "mojolearn.host.forest_host.v1"
+comptime FOREST_HOST_ABI = "mojolearn.host.forest_host.v2"
 
 comptime FH_RF_PREDICT_PROBA = 0
 comptime FH_RF_PREDICT_REG = 1
@@ -48,7 +52,8 @@ comptime FH_GROVES_PREDICT = 4
 comptime FH_GBDT_EXPAND_CTR = 5
 comptime FH_GBDT_PREDICT = 6
 comptime FH_GBDT_SIGMOID_PAIR = 7
-comptime FH_OP_COUNT = 8
+comptime FH_GROVES_RELEASE = 8
+comptime FH_OP_COUNT = 9
 
 
 @fieldwise_init
