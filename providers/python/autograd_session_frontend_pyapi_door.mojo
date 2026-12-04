@@ -4,6 +4,7 @@ from core.mode_answer import MODE_FAMILY_NEURAL, answer_mode_word
 from core.device_route import DEVICE_CPU, device_cpu_fast, device_installed
 from providers.python.device_route_boundary_door import device_unpack
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_fields, py_get, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules, shared_dict_stamped, shared_dict_epoch, shared_dict_watch
 from core.shared_slot import SharedSlot
@@ -20,8 +21,8 @@ from bindings.py_balanced import py_item
 
 
 def _session_string_keys(fields: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    var keys = py_call(b.list, fields.keys())
+    var bt = builtin_types()
+    var keys = py_call(bt[].t_list, fields.keys())
     for i in range(len(keys)):  # driver-loop: over native Session metadata dictionary keys
         if py_type(keys[i]) is not py_type(PythonObject("")):
             raise Error("TypeError: Session metadata requires exact string keys")

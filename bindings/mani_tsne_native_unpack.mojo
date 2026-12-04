@@ -12,6 +12,7 @@
 # image's key read once from its module attribute at UNPACK, the call made
 # with the GIL released and no CPython in between.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.native_ops_key_ann_unpack import ann_ops_key, decomp_pca_ops_key
 from core.neighbors_entry_table_ann import ann_ops_entry, ann_tsne_fit_call
@@ -112,7 +113,7 @@ def _tsne_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
               pin: ArrayPin, context: PythonObject) raises -> PythonObject:
     """`TSNE.fit(X)`; returns the embedding."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var op = native_loaded_module("operator")
     var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_x_ann", context) if args[0] is None else args[0]
     # lane binding-split-2: the PCA start's table key is the decomp binding's (out of the estimators binding).
@@ -150,7 +151,7 @@ def _tsne_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     var exag = Float64(py=manifold_number(mani_field(fields, nk[].k_early_exaggeration, "early_exaggeration"), False, context))
     var rate = mani_field(fields, nk[].k_learning_rate, "learning_rate")
     var lr: Float64
-    if Bool(py=py_call(b.bool, py_call(op.eq, rate, PythonObject("auto")))):
+    if Bool(py=py_call(bt[].t_bool, py_call(op.eq, rate, PythonObject("auto")))):
         lr = tsne_auto_learning_rate(n, exag)
     else:
         lr = Float64(py=manifold_number(rate, False, context))
@@ -240,7 +241,7 @@ def _tsne_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
 
 def _tsne_is_bool(value: PythonObject) raises -> Bool:
     return Bool(py=py_call(native_loaded_module("builtins").isinstance, value,
-                           native_loaded_module("builtins").bool))
+                           builtin_types()[].t_bool))
 
 
 def tsne_operation(model: PythonObject, settings: ManifoldSettings, operation: Int, args: PythonObject,

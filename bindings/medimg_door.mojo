@@ -22,6 +22,7 @@
 # Every result is float32, as MONAI's. A value that is not 0 or 1 is refused (MONAI warns and computes on it): FIXED.
 # Defines read here: none.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
@@ -103,8 +104,8 @@ def _where(name: String) -> String:
 
 
 def _mi_real(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or family_is_str(v) or v is None:
+    var bt = builtin_types()
+    if py_type(v) is bt[].t_bool or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be a real number, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Float64(py=v)
@@ -535,8 +536,8 @@ def _mi_connectivity_offsets(rank: Int, connectivity: Int) -> List[Int]:
 def _mi_connectivity(v: PythonObject, rank: Int, default: Int, where: String, context: PythonObject) raises -> Int:
     if v is None:
         return default
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v):
+    var bt = builtin_types()
+    if py_type(v) is bt[].t_bool or py_type(v) is bt[].t_float or family_is_str(v):
         raise Error("TypeError: " + where + ": connectivity must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     var c = Int(py=v)
@@ -638,8 +639,8 @@ def _mi_largest(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var x = _mi_admit_image(args[1], "img", where, context)
     var rank = len(x.shape)
     var connectivity = _mi_connectivity(args[2], rank, rank, where, context)
-    var b = native_loaded_module("builtins")
-    if py_type(args[3]) is b.bool or py_type(args[3]) is b.float or family_is_str(args[3]) or args[3] is None:
+    var bt = builtin_types()
+    if py_type(args[3]) is bt[].t_bool or py_type(args[3]) is bt[].t_float or family_is_str(args[3]) or args[3] is None:
         raise Error("TypeError: " + where + ": num_components must be an int, got " + family_type_name(args[3]))
     host_inference_scalar(args[3], context)
     var picks = Int(py=args[3])
@@ -705,8 +706,8 @@ def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> Pyth
     var x = _mi_admit_image(args[1], "input", where, context)
     var rank = len(x.shape)
     var offsets = _mi_structure_offsets(args[2], rank, where, context)
-    var b = native_loaded_module("builtins")
-    if py_type(args[3]) is b.bool or py_type(args[3]) is b.float or family_is_str(args[3]) or args[3] is None:
+    var bt = builtin_types()
+    if py_type(args[3]) is bt[].t_bool or py_type(args[3]) is bt[].t_float or family_is_str(args[3]) or args[3] is None:
         raise Error("TypeError: " + where + ": iterations must be an int, got " + family_type_name(args[3]))
     host_inference_scalar(args[3], context)
     var iterations = Int(py=args[3])
@@ -730,8 +731,8 @@ def _mi_morph(args: PythonObject, op: Int, context: PythonObject) raises -> Pyth
 
 
 def _mi_int(v: PythonObject, what: String, where: String, context: PythonObject) raises -> Int:
-    var b = native_loaded_module("builtins")
-    if py_type(v) is b.bool or py_type(v) is b.float or family_is_str(v) or v is None:
+    var bt = builtin_types()
+    if py_type(v) is bt[].t_bool or py_type(v) is bt[].t_float or family_is_str(v) or v is None:
         raise Error("TypeError: " + where + ": " + what + " must be an int, got " + family_type_name(v))
     host_inference_scalar(v, context)
     return Int(py=v)

@@ -33,6 +33,7 @@ A context connected without the scope keys keeps nothing resident. Nothing
 here is reached per row or per element.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_get
 from bindings.native_loaded_module_door import native_loaded_module
@@ -58,7 +59,7 @@ struct FunctionScope(Movable):
         if local is None:
             return
         self.scope = arena_scope_active(local, native_loaded_module("_thread")._local,
-                                        native_loaded_module("builtins").str, context["arena_scope_owner"],
+                                        builtin_types()[].t_str, context["arena_scope_owner"],
                                         context["arena_scope_class"])
         if self.scope >= 0:
             self.floor = arena_scope_floor(self.scope)

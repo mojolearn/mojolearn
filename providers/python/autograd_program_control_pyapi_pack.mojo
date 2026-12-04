@@ -2,6 +2,7 @@
 # Python door for explicit control flow (program_control.mojo): argument
 # unpacking, input conversion and ndarray results around the typed entries.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_setitem
 from sequence.exec_trait import Exec
 from providers.python.autograd_program_pyapi_door import program_inputs, program_input, _dict, _result, _integer
@@ -11,7 +12,6 @@ from autograd.autograd_program_control_run import control_state_view
 from autograd.program_io import ProgramInput
 from autograd.ops_api import ops_session
 from bindings.py_balanced import py_call
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.autograd_keys_unpack import autograd_keys
 
 
@@ -62,7 +62,7 @@ def ops_program_decode_py[E: Exec & Movable & Deinitable, KIND: Int](
     if state is not PythonObject(None):
         var s = ops_session[E, KIND](session_id)
         var items = py_call(state.items)
-        var pairs = py_call(native_loaded_module("builtins").list, items)
+        var pairs = py_call(builtin_types()[].t_list, items)
         for i in range(len(pairs)):  # driver-loop: over the caller's state tensors
             var h = _integer(pairs[i][0], "state handle", 1)
             if not s[].is_state(h):

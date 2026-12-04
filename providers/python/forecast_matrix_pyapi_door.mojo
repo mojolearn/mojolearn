@@ -261,7 +261,6 @@ def _stl_initialize(model: PythonObject, args: PythonObject, context: PythonObje
         var degree = _number(args[i], lifecycle)
         if degree != 0 and degree != 1:
             raise Error("ValueError: STL smoother degrees must be 0 or 1")
-    var b = native_loaded_module("builtins")
     var updates = Python.dict()
     py_setitem(updates, nk[].k_endog, args[0])
     py_setitem(updates, nk[].k__endog, py_call(y.keep.reshape, Python.tuple(rows, n)) if one else y.keep)

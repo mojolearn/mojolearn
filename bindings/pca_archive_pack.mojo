@@ -2,6 +2,7 @@
 # The incumbent mojolearn-pca-1 ZIP/NPY schema, using the shared native archive
 # reader/writer. This private owner never calls PCA.load or _serialize.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.sequential_arrays_door import sequential_array, sequential_address
 from bindings.sequential_description_unpack import sequential_fields
@@ -32,7 +33,7 @@ def pca_archive_save(model: PythonObject, path: PythonObject, context: PythonObj
     py_setitem(values, nk[].k_format, "mojolearn-pca-1")
     py_setitem(values, nk[].k_estimator, "PCA")
     py_setitem(values, nk[].k_numeric_mode, pca_mode(fields, context))
-    py_setitem(values, nk[].k_svd_solver, py_call(native_loaded_module("builtins").str, py_item(fields, nk[].k_svd_solver)))
+    py_setitem(values, nk[].k_svd_solver, py_call(builtin_types()[].t_str, py_item(fields, nk[].k_svd_solver)))
     var names = Python.tuple("components", "mean", "singular_values", "explained_variance", "explained_variance_ratio")
     for k in range(len(names)):  # driver-loop: over the five existing PCA archive array members
         py_setitem(values, names[k], fields[names[k] + "_"])

@@ -2,6 +2,7 @@
 # Exact Program storage admission and native construction. No mutable instance
 # callable or Python descriptor selects a product implementation.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_setitem, py_get, py_contains
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_owner_lifetime_door import native_release_admit, native_release_weakrefs
@@ -46,7 +47,7 @@ def _release_session(value: PythonObject, context: PythonObject) raises:
     var nk = autograd_keys()
     var fields = _fields(value, py_item(py_item(context, nk[].k_program_save_context), nk[].k_session_layout))
     native_release_weakrefs(value, context)
-    var names = py_call(native_loaded_module("builtins").list, fields)
+    var names = py_call(builtin_types()[].t_list, fields)
     for i in range(len(names)):  # driver-loop: complete Session ownership before replacing Program._s
         var item = fields[names[i]]
         if _retained(item, context):

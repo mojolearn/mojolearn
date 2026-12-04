@@ -4,6 +4,7 @@
 # Python lock or callback. Legacy exact RLock instances remain explicit until
 # their caller is migrated; arbitrary lock protocols are never invoked.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -126,13 +127,13 @@ def operation_lock_c[operation: Int](py_self: PyObjectPtr, args_ptr: PyObjectPtr
                 var timeout = Float64(-1)
                 if len(args) > (2 if operation == 3 else 4):
                     raise Error("TypeError: too many native operation lock arguments")
-                var bi = native_loaded_module("builtins")
+                var bt = builtin_types()
                 if len(args) > 2:
-                    if py_type(args[2]) is not bi.bool and py_type(args[2]) is not bi.int:
+                    if py_type(args[2]) is not bt[].t_bool and py_type(args[2]) is not bt[].t_int:
                         raise Error("TypeError: native operation lock blocking must be bool or int")
                     blocking = Bool(py=args[2])
                 if len(args) > 3:
-                    if py_type(args[3]) is not bi.int and py_type(args[3]) is not bi.float:
+                    if py_type(args[3]) is not bt[].t_int and py_type(args[3]) is not bt[].t_float:
                         raise Error("TypeError: native operation lock timeout must be numeric")
                     timeout = Float64(py=args[3])
                 var acquired = False

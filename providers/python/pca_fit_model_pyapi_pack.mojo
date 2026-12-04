@@ -6,9 +6,10 @@
 # The PACK half of the former `providers/python/pca_fit_model_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/pca_fit_model_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem, py_type
 from bindings.sequential_admission_door import sequential_admit_value
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from providers.python.pca_fit_scalar_pyapi_unpack import PCAFitScalar, pca_fit_scalar_admit
 from bindings.pca_keys_unpack import pca_keys
 from bindings.py_balanced import py_item
@@ -31,11 +32,11 @@ def pca_fit_fields(state: PythonObject, operation: String, context: PythonObject
             else:
                 sequential_admit_value(mods, fields[names[index]], context)
             _ = py_call(owners.append, fields[names[index]])
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var mode = py_get(fields, nk[].k_numeric_mode)
     if mode is None:
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(mode) is not b.str:
+    if py_type(mode) is not bt[].t_str:
         raise Error("TypeError: numeric_mode must be identical, fast or None")
     py_setitem(fields, nk[].k_numeric_mode, mode)
     py_setitem(fields, nk[].k__pca_fit_owners, owners)

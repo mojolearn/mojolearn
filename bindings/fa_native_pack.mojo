@@ -7,7 +7,7 @@
 # The PACK half of the former `bindings/fa_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/fa_native_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem, py_contains
 from bindings.classical_arrays_door import classical_address
 from bindings.decomp_owner_common_unpack import (
@@ -16,7 +16,7 @@ from bindings.decomp_owner_common_unpack import (
 
 def _psi_init(fields: PythonObject, d: Int, context: PythonObject) raises -> PythonObject:
     """`_psi_init`: ones, or the noise_variance_init values as float32."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var given = fields["noise_variance_init"]
     if given is None:
         var ones = decomp_f32(Python.tuple(d), context)
@@ -26,7 +26,7 @@ def _psi_init(fields: PythonObject, d: Int, context: PythonObject) raises -> Pyt
             p[j] = 1.0
             _ = ones  # keep the Python object alive through the native call above
         return ones
-    var values = py_call(b.list, given)
+    var values = py_call(bt[].t_list, given)
     var count = len(values)
     var psi = decomp_f32(Python.tuple(count), context)
     var p = F32P(unsafe_from_address=Int(py=classical_address(psi)))

@@ -24,6 +24,7 @@
     # Restore: git apply experiments/removed/MOJOLEARN_LLE_FAST_DEV_LU.patch
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_get, py_setitem, py_type
 from bindings.native_loaded_module_door import native_loaded_module
@@ -172,5 +173,5 @@ def mk_finish(mut run: MRun, ctx: PythonObject) raises:
 
 def mk_seed_word(seed: PythonObject) raises -> Int:
     """UNPACK `int(seed) & 0xFFFFFFFF`, the Philox seed word."""
-    var b = native_loaded_module("builtins")
-    return Int(py=py_call(native_loaded_module("operator").and_, py_call(b.int, seed), PythonObject(0xFFFFFFFF)))
+    var bt = builtin_types()
+    return Int(py=py_call(native_loaded_module("operator").and_, py_call(bt[].t_int, seed), PythonObject(0xFFFFFFFF)))

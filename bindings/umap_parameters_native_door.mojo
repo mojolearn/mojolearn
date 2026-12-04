@@ -4,6 +4,7 @@
 # constructor checks does not require invoking UMAP._parameters or _extras.
 from std.memory import bitcast
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.native_loaded_module_door import native_loaded_module
@@ -23,9 +24,9 @@ def _field(fields: PythonObject, name: String) raises -> PythonObject:
 
 
 def _scalar_admitted(value: PythonObject, context: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var cls = py_type(value)
-    if cls is b.int or cls is b.float or cls is b.bool or cls is b.str:
+    if cls is bt[].t_int or cls is bt[].t_float or cls is bt[].t_bool or cls is bt[].t_str:
         return True
     classical_connect_numpy(context)
     return _one_of(cls, context["scalar_types"])
@@ -62,7 +63,7 @@ def _parameter_array(value: PythonObject, name: String, integer: Bool,
 
 def umap_integer(value: PythonObject, name: String, minimum: Int, maximum: Int,
                  context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     classical_connect_numpy(context)
     var cls = py_type(value)
     # Exact integer identities admit the native NumPy scalar variants while
@@ -82,11 +83,11 @@ def umap_integer(value: PythonObject, name: String, minimum: Int, maximum: Int,
             raise Error("ValueError: UMAP " + name + " must be in [" + String(minimum) + ", " + String(maximum) + "]")
         _ = scalar
         return PythonObject(integer)
-    if cls is b.bool or not _one_of(cls, context["integer_types"]):
+    if cls is bt[].t_bool or not _one_of(cls, context["integer_types"]):
         raise Error("ValueError: UMAP " + name + " must be an integer")
     var result: Int
     try:
-        result = Int(py=value) if cls is b.int else Int(py=native_scalar_buffer(value).to_python_number(True))
+        result = Int(py=value) if cls is bt[].t_int else Int(py=native_scalar_buffer(value).to_python_number(True))
     except:
         raise Error("ValueError: UMAP " + name + " must be in [" + String(minimum) + ", " + String(maximum) + "]")
     if result < minimum or result > maximum:
@@ -113,12 +114,12 @@ def umap_scalar(value: PythonObject, name: String, context: PythonObject) raises
         if not _scalar_admitted(value, context):
             raise Error("ValueError: UMAP " + name + " must be a finite float32 value")
         try:
-            var b = native_loaded_module("builtins")
+            var bt = builtin_types()
             var cls = py_type(value)
-            if cls is b.int or cls is b.float or cls is b.bool or cls is b.str:
+            if cls is bt[].t_int or cls is bt[].t_float or cls is bt[].t_bool or cls is bt[].t_str:
                 # Exact builtin scalar transport/text parsing only. NumPy's
                 # numeric slots are computation even without Python frames.
-                result = Float64(py=py_call(b.float, value))
+                result = Float64(py=py_call(bt[].t_float, value))
             else:
                 result = Float64(py=native_scalar_buffer(value).to_python_number(False))
         except:

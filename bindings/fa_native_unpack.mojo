@@ -46,7 +46,6 @@ def _contains(options: PythonObject, value: PythonObject) raises -> Bool:
 
 def fa_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
     """`FactorAnalysis.fit`."""
-    var b = native_loaded_module("builtins")
     var fields = py_fields(model)
     decomp_set_mode(fields, context)
     if not _contains(Python.tuple("lapack", "randomized"), fields["svd_method"]):

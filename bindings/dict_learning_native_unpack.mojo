@@ -17,6 +17,7 @@ from bindings.linalg_dev_arrays_unpack import lin_train_device, lin_is_device_ar
 from bindings.linalg_decomp_dev_door import decomp_dev_matrix, decomp_dev_out
 from bindings.linalg_decomp_native_unpack import ld_device, ld_entries
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
@@ -50,7 +51,7 @@ def _str_instance(value: PythonObject) raises -> Bool:
     # protocol, without a Python-level builtins.isinstance call).
     # An exact str (every setting a caller writes) answers by type identity,
     # with no symbol lookup or call (p3 rank 412).
-    var text_type = native_loaded_module("builtins").str
+    var text_type = builtin_types()[].t_str
     if py_type(value) is text_type:
         return True
     ref cpy = Python().cpython()

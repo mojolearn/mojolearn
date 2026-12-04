@@ -6,6 +6,7 @@ from std.memory import unsafe_memcpy
 from core.admitted_convert import admitted_convert_vector
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_setattr, py_contains, py_fields
@@ -860,10 +861,10 @@ def _msel_attr(model: PythonObject, name: String) raises -> PythonObject:
     return family_call(native_loaded_module("builtins").getattr, model, PythonObject(name))
 
 def msel_get_scorer(var scoring: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     if scoring is None:
         return scoring
-    if py_type(scoring) is b.str:
+    if py_type(scoring) is bt[].t_str:
         var table = context["family_msel_scorers"]
         if not py_contains(table, scoring):
             raise Error(family_repr(scoring) + " is not a valid scoring value. Use "

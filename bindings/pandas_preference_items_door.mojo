@@ -8,6 +8,7 @@ ordered CPython admission, not native numerical computation. Conversion runs
 later through the existing parallel SequenceInputPlan writer.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.memory import bitcast
 from bindings.classical_pandas_door import _pd_class, _pd_fields, _pd_get, _pd_type_fields
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
@@ -30,10 +31,10 @@ def _array_length(value: PythonObject, context: PythonObject) raises -> Int:
 
 
 def _item_method(value: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var cls = py_type(value)
     var descriptor = py_get(_pd_type_fields(cls), "item")
-    if (descriptor is None or py_type(descriptor) is not py_type(b.list.append)
+    if (descriptor is None or py_type(descriptor) is not py_type(bt[].t_list.append)
             or descriptor.__objclass__ is not cls):
         raise Error("TypeError: pandas preference scalars require the native ndarray item descriptor")
     return descriptor

@@ -13,6 +13,7 @@
 # The same entries on the same operands: the bits do not move.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family_meta
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import GILReleased
@@ -81,11 +82,11 @@ comptime _UMAP_NOTICE_WORDS = 2
 
 def _umap_mode(settings: ManifoldSettings, context: PythonObject) raises -> String:
     """`(self.numeric_mode or _backend.default_mode()).strip().lower()`."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var want = settings.requested
-    if want is not None and py_type(want) is not b.str:
+    if want is not None and py_type(want) is not bt[].t_str:
         raise Error("numeric_mode must be fast, identical or None")
-    if not Bool(py=py_call(b.bool, want)):
+    if not Bool(py=py_call(bt[].t_bool, want)):
         want = settings.default_mode
     return String(py=py_call(py_call(want.strip).lower))
 
@@ -786,7 +787,7 @@ def umap_transform_refused_without_x(settings: ManifoldSettings) raises:
 def _umap_transform(model: PythonObject, settings: ManifoldSettings, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`UMAP.transform(X)`."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var op = native_loaded_module("operator")
     var nk = mani_keys()
     if not py_contains(settings.values, nk[].k__transform_training):
@@ -801,8 +802,8 @@ def _umap_transform(model: PythonObject, settings: ManifoldSettings, args: Pytho
     var mode = _umap_mode(settings, context)
     var fitted_config = mani_field(settings.values, nk[].k__transform_config, "_transform_config")
     var fitted_mode = mani_field(settings.values, nk[].k__transform_mode, "_transform_mode")
-    if (Bool(py=py_call(b.bool, py_call(op.ne, _umap_concat_tuple(config, extras), fitted_config)))
-            or Bool(py=py_call(b.bool, py_call(op.ne, PythonObject(mode), fitted_mode)))):
+    if (Bool(py=py_call(bt[].t_bool, py_call(op.ne, _umap_concat_tuple(config, extras), fitted_config)))
+            or Bool(py=py_call(bt[].t_bool, py_call(op.ne, PythonObject(mode), fitted_mode)))):
         raise Error("UMAP parameters or numeric mode changed after fit; refit before transform")
     # The fitted route is selected only after the live-mode/refit refusal,
     # so changing a fitted identical model to unavailable fast still says refit.

@@ -6,7 +6,7 @@
 # caller's own objects, into the session call's handles, integers and floats; the operation itself runs in Mojo
 # (OpsSession._layer_rest). Options Sequential's layer does not support are refused by name.
 from std.python import PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type
 from providers.python.autograd_program_pyapi_door import _integer
 from providers.python.autograd_program_arrays_pyapi_door import (
@@ -34,11 +34,11 @@ def _number(x: PythonObject, name: String) raises -> Float32:
 
 def _flag(x: PythonObject, name: String) raises -> Int:
     """An exact bool (or the integers 0 and 1) as 0 / 1."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var kind = py_type(x)
-    if kind is b.bool:
+    if kind is bt[].t_bool:
         return 1 if Bool(py=x) else 0
-    if kind is b.int:
+    if kind is bt[].t_int:
         var v = Int(py=x)
         if v == 0 or v == 1:
             return v
@@ -47,8 +47,8 @@ def _flag(x: PythonObject, name: String) raises -> Int:
 
 def _reduction(x: PythonObject, name: String, batchmean: Bool) raises -> Int:
     """'mean' 0, 'sum' 1, 'batchmean' 2 (kl_div only); 'none' and anything else refused."""
-    var b = native_loaded_module("builtins")
-    if not (py_type(x) is b.str):
+    var bt = builtin_types()
+    if not (py_type(x) is bt[].t_str):
         raise Error("TypeError: " + name + ": reduction must be a string")
     var r = String(x)
     if r == "mean":
@@ -242,8 +242,8 @@ def sor_unpack(op: Int, args: PythonObject, mut hs: List[Int], mut ints: List[In
         ints = [_reduction(args[3], "binary_cross_entropy_with_logits", False)]
         var pw = Float32(1)
         if not _nil(args[4]):
-            var b = native_loaded_module("builtins")
-            if not (py_type(args[4]) is b.float):
+            var bt = builtin_types()
+            if not (py_type(args[4]) is bt[].t_float):
                 raise Error("TypeError: binary_cross_entropy_with_logits: pos_weight must be a float, one weight "
                             + "for every output (a tensor of per-class weights is not supported)")
             pw = Float32(py=args[4])
