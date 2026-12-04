@@ -33,6 +33,10 @@ The family's words:
 - SURV_OP_BRIER: N, NTR, NT, INTEGRATED (1: integrated_brier_score); slots test times, test events, survival
   probabilities (N x NT), training times, training events, the evaluation times. Outputs: brier_score's (times,
   scores), or integrated_brier_score's one value.
+- SURV_OP_COX: N, P, K (strata), HAS_STRATA, HAS_ENTRY, HAS_CLUSTER, N_CLUSTERS, ROBUST, BASELINE, floats PENALIZER,
+  L1_RATIO; slots X (N x P), durations, events, weights, strata codes, cluster codes, entry times (zeros when unused;
+  codes 0..K-1 in sorted label order). Efron ties. Outputs: params_, standard_errors_, log_likelihood_, the null
+  log-likelihood, concordance_index_, then (BASELINE) the baseline timeline and cumulative hazard (times x K).
 """
 import os
 import pathlib
@@ -480,8 +484,101 @@ def gen_ibs():
     return gen_brier_family(True)
 
 
+# ---------------------------------------------------------------------------------------------------- Cox
+# (lane oracle-G5c) CoxPHFitter against lifelines' CoxPHFitter (Efron ties: lifelines has no other).
+
+COX_WHY = ("Newton-Raphson on the standardized covariates to lifelines' stop rule (precision 1e-7 on the Newton"
+           " decrement, 1e-9 on the relative log-likelihood change): both stop within that of the optimum, so the"
+           " coefficients agree to rtol 1e-5 plus 1e-6 and the standard errors to rtol 1e-4; the log-likelihoods"
+           " (flat at the optimum) to rtol 1e-9; the null log-likelihood and the concordance are exact sums at a fixed"
+           " point (rtol 1e-12); the baseline cumulative hazard (Breslow, a cumulative sum of ratios at the fitted"
+           " coefficients) to rtol 1e-5 plus 1e-9")
+
+
+def cox_data(r, n, p, ties=True):
+    x = r.normal(0.0, 1.0, (n, p))
+    x[:, 0] = r.integers(0, 2, n)            # one binary covariate
+    lin = x @ np.linspace(0.6, -0.4, p)
+    t = r.exponential(5.0 * np.exp(-lin))
+    c = r.exponential(9.0, n)
+    if ties:
+        t, c = np.ceil(t), np.ceil(c)
+    e = (t <= c).astype(float)
+    return x, np.minimum(t, c), e
+
+
+def cox_case(fix, name, x, d, e, w=None, strata=None, entry=None, cluster=None, robust=False, penalizer=0.0,
+             l1=0.0, baseline=True, why=COX_WHY, beta_rtol=1e-5):
+    import pandas as pd
+    from lifelines import CoxPHFitter as LCox
+    n, p = x.shape
+    cols = [f"x{j}" for j in range(p)]
+    df = pd.DataFrame(x, columns=cols)
+    df["T"], df["E"] = d, e
+    kw = {}
+    if w is not None:
+        df["W"] = w
+        kw["weights_col"] = "W"
+    if strata is not None:
+        df["S"] = strata
+        kw["strata"] = ["S"]
+    if entry is not None:
+        df["ENT"] = entry
+        kw["entry_col"] = "ENT"
+    if cluster is not None:
+        df["CL"] = cluster
+        kw["cluster_col"] = "CL"
+    m = LCox(penalizer=penalizer, l1_ratio=l1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        m.fit(df, "T", "E", robust=robust, **kw)
+    k = 1 if strata is None else len(np.unique(strata))
+    c = fix.case(name).op("SURV_OP_COX").items(n).word("N", n).word("P", p).word("K", k)
+    c.word("HAS_STRATA", int(strata is not None)).word("HAS_ENTRY", int(entry is not None))
+    c.word("HAS_CLUSTER", int(cluster is not None))
+    c.word("N_CLUSTERS", 0 if cluster is None else len(np.unique(cluster))).word("ROBUST", int(robust))
+    c.word("BASELINE", int(baseline)).float("PENALIZER", penalizer).float("L1_RATIO", l1)
+    c.input64(x, p).input64(d, 1).input64(e, 1).input64(np.ones(n) if w is None else w, 1)
+    c.input64(np.zeros(n) if strata is None else strata, 1).input64(np.zeros(n) if cluster is None else cluster, 1)
+    c.input64(np.zeros(n) if entry is None else entry, 1)
+    c.output(m.params_.values, 1, beta_rtol, 0.1 * beta_rtol).output(m.standard_errors_.values, 1, 10 * beta_rtol, 1e-7)
+    c.output([m.log_likelihood_], 1, 1e-9, 0.0).output([m._ll_null_], 1, 1e-12, 0.0)
+    c.output([m.concordance_index_], 1, 1e-12, 0.0)
+    if baseline:
+        bch = m.baseline_cumulative_hazard_
+        c.output(bch.index.values.astype(float), 1, 0.0, 0.0).output(bch.values, k, beta_rtol, 1e-9)
+    return c.why(why)
+
+
+def gen_cox():
+    fix = fx("CoxPHFitter", f"{LIFELINES} lifelines.CoxPHFitter(penalizer, l1_ratio).fit(df, duration_col,"
+             " event_col, weights_col, strata, entry_col, cluster_col, robust): params_, standard_errors_,"
+             " log_likelihood_, _ll_null_, concordance_index_, baseline_cumulative_hazard_",
+             "mojolearn.CoxPHFitter(penalizer=c, l1_ratio=r).fit(X, durations, event_observed, strata=s,"
+             " weights=w, cluster=g, robust=b, entry=e)")
+    r = rng("cox")
+    x, d, e = cox_data(r, 200, 3)
+    cox_case(fix, "efron_ties", x, d, e)
+    cox_case(fix, "ridge", x, d, e, penalizer=0.1)
+    cox_case(fix, "elastic_net", x, d, e, penalizer=0.05, l1=0.5,
+             why=COX_WHY + "; the L1 term is lifelines' smoothed absolute value with the sharpness 1.3^iteration, so"
+             " the optimum moves with the iteration count: the coefficients to rtol 1e-4 plus 1e-5", beta_rtol=1e-4)
+    cox_case(fix, "robust", x, d, e, robust=True)
+    cox_case(fix, "integer_weights", x, d, e, w=r.integers(1, 4, 200).astype(float))
+    cox_case(fix, "strata", x, d, e, strata=r.integers(0, 2, 200).astype(float))
+    cox_case(fix, "cluster", x, d, e, cluster=r.integers(0, 25, 200).astype(float))
+    entry = np.floor(r.uniform(0.0, 0.6, 200) * d)
+    entry = np.minimum(entry, d - 0.5)
+    cox_case(fix, "left_truncation", x, d, e, entry=entry, baseline=False,
+             why=COX_WHY + "; with entry times only the fit is compared: lifelines' baseline hazard ignores the entry"
+             " times (coxph_fitter.py `_compute_baseline_hazard` sums every subject with T >= t)")
+    x, d, e = cox_data(r, 150, 4, ties=False)
+    cox_case(fix, "continuous_four", x, d, e)
+    return fix
+
+
 BUILDERS = [gen_km, gen_logrank, gen_multivariate_logrank, gen_concordance, gen_censored, gen_ipcw, gen_auc,
-            gen_brier, gen_ibs]
+            gen_brier, gen_ibs, gen_cox]
 
 
 def build(unit):

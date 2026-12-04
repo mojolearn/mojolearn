@@ -1,3 +1,4 @@
+CoxPHFitter.oracle
 KaplanMeierFitter.oracle
 brier_score.oracle
 concordance_index.oracle

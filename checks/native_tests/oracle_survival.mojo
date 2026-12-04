@@ -5,17 +5,19 @@ metrics: lane oracle-G5c).
 
 `KaplanMeierFitter`, `logrank_test`, `multivariate_logrank_test`, `concordance_index` (lifelines 0.30) and
 `concordance_index_censored`, `concordance_index_ipcw`, `cumulative_dynamic_auc`, `brier_score`,
-`integrated_brier_score` (scikit-survival 0.28) each have one file under checks/oracle_fixtures/survival/ (written
-once, offline, by tools/oracle/gen_survival.py; the file names the reference; the family's words are in its
-docstring). Each case writes the request the door writes (bindings/survival_native_door.mojo `survival_km_fit`,
-`_logrank_run`; bindings/survival_metrics_door.mojo `survival_concordance`, `survival_concordance_ipcw`,
-`survival_dynamic_auc`, `_brier`) with the same output buffers and runs the host column's RUN (survival/run.mojo
-`km_fit_host`, `logrank_host`, `metric_host`), then the door's host finish (`logrank_finish`, the index
-numerator / denominator and its no-pairs refusal, the counts). The files are independent units across the host
-cores.
+`integrated_brier_score` (scikit-survival 0.28) and `CoxPHFitter` (lifelines 0.30, Efron ties) each have one file
+under checks/oracle_fixtures/survival/ (written once, offline, by tools/oracle/gen_survival.py; the file names the
+reference; the family's words are in its docstring). Each case writes the request the door writes
+(bindings/survival_native_door.mojo `survival_km_fit`, `_logrank_run`; bindings/survival_metrics_door.mojo
+`survival_concordance`, `survival_concordance_ipcw`, `survival_dynamic_auc`, `_brier`;
+bindings/survival_cox_door.mojo `survival_cox_fit`) with the same output buffers and runs the host column's RUN
+(survival/run.mojo `km_fit_host`, `logrank_host`, `metric_host`, `cox_fit_host`), then the door's host finish
+(`logrank_finish`, the index numerator / denominator and its no-pairs refusal, the counts, the Cox PACK: params =
+beta / std, se = the root of the variance's diagonal). The files are independent units across the host cores.
 
     pixi run mojo run -I . checks/native_tests/oracle_survival.mojo
 """
+from std.math import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
@@ -24,8 +26,10 @@ from checks.native_tests.oracle_fixture import (
 from survival.run import (
     KmFitRequest, LogrankRequest, MetricRequest, RUN_PAIRS, RUN_AUC, RUN_BRIER, km_fit_host, logrank_host,
     metric_host,
-    KM_OUT_ROWS, KM_OUT_POINTS, KM_OUT_MEDIAN, KM_OUT_WORDS,
+    KM_OUT_ROWS, KM_OUT_POINTS, KM_OUT_MEDIAN, KM_OUT_WORDS, CoxFitRequest, cox_fit_host, COX_OUT_LOGLIK,
+    COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_TIMES, COX_OUT_WORDS,
 )
+from survival.cox import COX_EFRON
 from survival.common import F64P, normal_quantile
 from survival.km import KM_TABLE_COLUMNS, KM_CI_LOGLOG, KM_CI_LOG, KM_CI_PLAIN
 from survival.logrank import logrank_finish
@@ -34,7 +38,7 @@ from survival.metrics import (
 )
 
 #: One file per public name of the family.
-comptime SURVIVAL_ORACLE_FILES = 9
+comptime SURVIVAL_ORACLE_FILES = 10
 
 
 def _slice(values: List[Float64], at: Int, count: Int) -> List[Float64]:
@@ -311,6 +315,99 @@ def _brier(c: OracleCase) raises -> List[List[Float64]]:
     return res^
 
 
+def _cox(c: OracleCase) raises -> List[List[Float64]]:
+    """CoxPHFitter.fit: the door's `survival_cox_fit` request and buffers (Efron ties, lifelines' fit options),
+    `cox_fit_host`, then the door's PACK of params_, standard_errors_, log_likelihood_, log_likelihood_null_,
+    concordance_index_ and (BASELINE) baseline_timeline_ and baseline_cumulative_hazard_."""
+    var n = c.word("N", 0)
+    var p = c.word("P", 1)
+    var k = c.word("K", 1)
+    var x = c.ins[0].wide.copy()
+    var dur = c.ins[1].wide.copy()
+    var ev = c.ins[2].wide.copy()
+    var wt = c.ins[3].wide.copy()
+    var given_strata = c.ins[4].wide.copy()
+    var given_cluster = c.ins[5].wide.copy()
+    var ent = c.ins[6].wide.copy()
+    var codes = List[Int32](length=n, fill=Int32(0))
+    var cluster = List[Int32](length=n, fill=Int32(0))
+    for i in range(n):  # driver-loop: over the subjects (the fixture's label codes as the door's int32 words)
+        codes[i] = Int32(Int(given_strata[i]))
+        cluster[i] = Int32(Int(given_cluster[i]))
+    var beta0 = List[Float64](length=p, fill=0.0)
+    var pen = List[Float64](length=p, fill=c.real("PENALIZER", 0.0))
+    var out_mean = List[Float64](length=p, fill=0.0)
+    var out_std = List[Float64](length=p, fill=0.0)
+    var out_beta = List[Float64](length=p, fill=0.0)
+    var out_grad = List[Float64](length=p, fill=0.0)
+    var out_hess = List[Float64](length=p * p, fill=0.0)
+    var out_variance = List[Float64](length=p * p, fill=0.0)
+    var out_times = List[Float64](length=n, fill=0.0)
+    var out_hazard = List[Float64](length=n * k, fill=0.0)
+    var out_cumulative = List[Float64](length=n * k, fill=0.0)
+    var out_survival = List[Float64](length=n * k, fill=0.0)
+    var out_scalars = List[Float64](length=COX_OUT_WORDS, fill=0.0)
+    var req = CoxFitRequest()
+    req.n = n
+    req.p = p
+    req.k = k
+    req.has_strata = c.word("HAS_STRATA", 0) != 0
+    req.ties = COX_EFRON
+    req.x = Int(x.unsafe_ptr())
+    req.t = Int(dur.unsafe_ptr())
+    req.e = Int(ev.unsafe_ptr())
+    req.w = Int(wt.unsafe_ptr())
+    req.codes = Int(codes.unsafe_ptr())
+    req.has_cluster = c.word("HAS_CLUSTER", 0) != 0
+    req.cluster = Int(cluster.unsafe_ptr())
+    req.n_clusters = c.word("N_CLUSTERS", 0)
+    req.robust = c.word("ROBUST", 0) != 0
+    req.has_entry = c.word("HAS_ENTRY", 0) != 0
+    req.entry = Int(ent.unsafe_ptr())
+    req.beta0 = Int(beta0.unsafe_ptr())
+    req.pen = Int(pen.unsafe_ptr())
+    req.l1_ratio = c.real("L1_RATIO", 0.0)
+    req.out_mean = Int(out_mean.unsafe_ptr())
+    req.out_std = Int(out_std.unsafe_ptr())
+    req.out_beta = Int(out_beta.unsafe_ptr())
+    req.out_grad = Int(out_grad.unsafe_ptr())
+    req.out_hess = Int(out_hess.unsafe_ptr())
+    req.out_variance = Int(out_variance.unsafe_ptr())
+    req.out_times = Int(out_times.unsafe_ptr())
+    req.out_hazard = Int(out_hazard.unsafe_ptr())
+    req.out_cumulative = Int(out_cumulative.unsafe_ptr())
+    req.out_survival = Int(out_survival.unsafe_ptr())
+    req.out_scalars = Int(out_scalars.unsafe_ptr())
+    cox_fit_host(req)
+    _ = len(x)
+    _ = len(dur)
+    _ = len(ev)
+    _ = len(wt)
+    _ = len(codes)
+    _ = len(cluster)
+    _ = len(ent)
+    _ = len(beta0)
+    _ = len(pen)
+    var params = List[Float64](length=p, fill=0.0)
+    var se = List[Float64](length=p, fill=0.0)
+    for j in range(p):  # small-loop(p: coefficients, the door's PACK)
+        params[j] = out_beta[j] / out_std[j]
+        se[j] = sqrt(out_variance[j * p + j])
+    var res = List[List[Float64]]()
+    res.append(params^)
+    res.append(se^)
+    var ll: List[Float64] = [out_scalars[COX_OUT_LOGLIK]]
+    var ll0: List[Float64] = [out_scalars[COX_OUT_LL_NULL]]
+    var cidx: List[Float64] = [out_scalars[COX_OUT_CINDEX]]
+    res.append(ll^)
+    res.append(ll0^)
+    res.append(cidx^)
+    var u = Int(out_scalars[COX_OUT_TIMES])
+    res.append(_slice(out_times, 0, u))
+    res.append(_slice(out_cumulative, 0, u * k))
+    return res^
+
+
 def _run(c: OracleCase) raises -> List[List[Float64]]:
     if c.op == "SURV_OP_KM":
         return _km(c)
@@ -324,6 +421,8 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
         return _auc(c)
     if c.op == "SURV_OP_BRIER":
         return _brier(c)
+    if c.op == "SURV_OP_COX":
+        return _cox(c)
     raise Error("unknown survival operation " + c.op)
 
 
