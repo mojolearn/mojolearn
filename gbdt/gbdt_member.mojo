@@ -156,7 +156,7 @@ from bindings.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_EXPORT_BYTES,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_DECISION,
     MEMBER_OP_SCORE,
@@ -2383,7 +2383,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(block)
-    if block == MEMBER_BLOCK_FAMILY:
+    if block == MEMBER_BLOCK_FAMILY and (call[].flags & MEMBER_EXPORT_BYTES) != 0:
+        # MEMBER_EXPORT_BYTES (wave 5 audit A3): the model text as the state keeps it, its UTF-8 bytes in place
+        # (MEMBER_U8, 1 x byte count), for a PACK that copies them once into the public str. Before, the public
+        # fit PACKs read the int32 block below: a second copy of the whole text, kept in the slot (`x_text`) for
+        # the state's life.
+        var nbytes = slot[].text.byte_length()
+        call[].dst = MemberMatrix(Int(slot[].text.unsafe_ptr()), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
+    elif block == MEMBER_BLOCK_FAMILY:
         var nbytes = slot[].text.byte_length()
         if len(slot[].x_text) * 4 < nbytes or len(slot[].x_text) == 0:
             slot[].x_text = List[Int32](length=max((nbytes + 3) // 4, 1), fill=0)
