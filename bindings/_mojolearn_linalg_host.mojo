@@ -110,8 +110,6 @@ from decomposition.linalg_host_impl import (
     to_bf16_host_run,
     from_bf16_host_run,
     from_f16_host_run,
-    qr_r_host_run,
-    svdvals_host_at_run,
     gemm_int15_host_run,
     quantize_int15_host_run,
     dequantize_int15_host_run,
@@ -487,27 +485,8 @@ def from_f16_binding(
 # decomposition/host/linalg_public.mojo, which adds none of its own.
 
 
-def qr_r_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`host_qr_r(a, n_rows, n_cols)`. `addrs`: 0 a, 1 r_out (n_cols x
-    n_cols). `params`: 0 n_rows, 1 n_cols. Returns n_cols."""
-    if len(addrs) != 2:
-        raise Error(
-            "qr_r: addrs must contain 2 addresses (a, r_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2:
-        raise Error(
-            "qr_r: params must contain 2 values (n_rows, n_cols), got "
-            + String(len(params))
-        )
-    var rp = f32_ptr(_index(addrs[1]))
-    var n_rows = _index(params[0])
-    var n_cols = _index(params[1])
-    var a = read_f32(_index(addrs[0]), n_rows * n_cols)
-    with GILReleased(Python()):
-        qr_r_host_run(a, n_rows, n_cols, rp)
-    _ = a^
-    return PythonObject(n_cols)
+# TOMBSTONE (lane typed-core-L8 wave 4e): `qr_r_binding` deleted; its body is gemm/host/linalg_dispatch.mojo `linalg_decomp_host_address` op 31 of the typed table
+# (LIN_OP_QR_R, the door bindings/linalg_ops_decomp_door.mojo calls it); code recoverable at 1109c603a7.
 
 
 def eigh_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -543,32 +522,8 @@ def eigh_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObje
     return PythonObject(n)
 
 
-def svdvals_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`host_svdvals(a, n_rows, n_cols)`. `addrs`: 0 a, 1 s_out (n_cols,
-    DESCENDING). `params`: 0 n_rows, 1 n_cols, optional 2 wide (1: `a` is
-    the wide n_cols x n_rows matrix; its transpose is read). Returns
-    n_cols."""
-    if len(addrs) != 2:
-        raise Error(
-            "svdvals: addrs must contain 2 addresses (a, s_out), got "
-            + String(len(addrs))
-        )
-    if len(params) != 2 and len(params) != 3:
-        raise Error(
-            "svdvals: params must contain 2 or 3 values (n_rows, n_cols[, wide]), got "
-            + String(len(params))
-        )
-    var sp = f32_ptr(_index(addrs[1]))
-    var n_rows = _index(params[0])
-    var n_cols = _index(params[1])
-    var wide = len(params) == 3 and _index(params[2]) != 0
-    # lane vdf-linalg2 (2026-11-24): a wide operand is transposed in the
-    # host column's own read (data movement; the GPU image transposes on the
-    # device), so the door needs no x_decomp kit round trip for it.
-    var a_address = _index(addrs[0])
-    with GILReleased(Python()):
-        svdvals_host_at_run(a_address, n_rows, n_cols, wide, sp)
-    return PythonObject(n_cols)
+# TOMBSTONE (lane typed-core-L8 wave 4e): `svdvals_binding` deleted; its body is gemm/host/linalg_dispatch.mojo `linalg_decomp_host_address` op 30 of the typed table
+# (LIN_OP_SVDVALS, the door bindings/linalg_ops_decomp_door.mojo calls it); code recoverable at 1109c603a7.
 
 
 # ===========================================================================
@@ -692,9 +647,7 @@ def build__mojolearn_linalg_host() -> PythonObject:
         module.def_function[to_bf16_binding]("to_bf16")
         module.def_function[from_bf16_binding]("from_bf16")
         module.def_function[from_f16_binding]("from_f16")
-        module.def_function[qr_r_binding]("qr_r")
         module.def_function[eigh_binding]("eigh")
-        module.def_function[svdvals_binding]("svdvals")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_linalg_host: ", error))

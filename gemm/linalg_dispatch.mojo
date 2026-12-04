@@ -13,9 +13,11 @@ from gemm.linalg_dev_arrays import (
     copy_dev_native,
 )
 from core.shared_slot import SharedSlot
+from core.hostptr import f32_ptr, read_f32
+from decomposition.linalg_door_impl import qr_r_device_into, svdvals_device_at_into
 
 comptime LINALG_NATIVE_ABI_NAME = "mojolearn.linalg.v1"
-comptime LINALG_NATIVE_OPERATION_COUNT = 30
+comptime LINALG_NATIVE_OPERATION_COUNT = 32  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -140,7 +142,31 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         if len(a) != 2:
             raise Error("linalg native ABI: invalid copy_dev handle count")
         return copy_dev_native(a[0], a[1], p)
+    if op == 30 or op == 31:
+        return linalg_decomp_host_address(op, a, p)
     raise Error("linalg native ABI: unknown operation")
+
+
+def linalg_decomp_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """Ops 30 svdvals and 31 qr(mode='r') on HOST addresses (lane typed-core-L8 wave 4e): the bodies of
+    bindings/_mojolearn_linalg.mojo `svdvals_binding` / `qr_r_binding` (the same kernels, the same order), so the door
+    (bindings/linalg_ops_decomp_door.mojo) calls the typed table, not a by-name entry with boxed words. Addresses
+    (a, out); params svdvals (n_rows, n_cols[, wide]), qr_r (n_rows, n_cols). Returns n_cols. The table call runs
+    with the GIL released (the qr_r operand's owned copy too: the binding made it under the GIL)."""
+    if len(a) != 2:
+        raise Error("linalg native ABI: invalid " + ("svdvals" if op == 30 else "qr_r") + " address count")
+    if op == 30:
+        if len(p) != 2 and len(p) != 3:
+            raise Error("svdvals: params must contain 2 or 3 values (n_rows, n_cols[, wide]), got " + String(len(p)))
+        var wide = len(p) == 3 and p[2] != 0
+        svdvals_device_at_into(a[0], p[0], p[1], wide, f32_ptr(a[1]))
+        return p[1]
+    if len(p) != 2:
+        raise Error("qr_r: params must contain 2 values (n_rows, n_cols), got " + String(len(p)))
+    var operand = read_f32(a[0], max(0, p[0] * p[1]))
+    qr_r_device_into(operand, p[0], p[1], f32_ptr(a[1]))
+    _ = operand^
+    return p[1]
 
 
 def linalg_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

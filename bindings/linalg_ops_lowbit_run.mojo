@@ -45,4 +45,7 @@ comptime LIN_OP_QR_R_DEV = 28
 comptime LIN_OP_COPY_DEV = 29
 # The operation count the door admits (gemm/linalg_dispatch.mojo
 # LINALG_NATIVE_OPERATION_COUNT).
-comptime LIN_OPERATION_COUNT = 30
+# lane typed-core-L8 wave 4e: svdvals and qr(mode='r') on host addresses (the by-name `svdvals` / `qr_r` entries).
+comptime LIN_OP_SVDVALS = 30
+comptime LIN_OP_QR_R = 31
+comptime LIN_OPERATION_COUNT = 32

@@ -7,9 +7,11 @@ from gemm.contract import GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION
 from gemm.host.linalg_native import gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
 from gemm.host.linalg_fused_run import gemm_fused_native
 from core.shared_slot import SharedSlot
+from core.hostptr import f32_ptr, read_f32
+from decomposition.linalg_host_impl import qr_r_host_run, svdvals_host_at_run
 
 comptime LINALG_NATIVE_ABI_NAME = "mojolearn.linalg.v1"
-comptime LINALG_NATIVE_OPERATION_COUNT = 30
+comptime LINALG_NATIVE_OPERATION_COUNT = 32  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -80,11 +82,33 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         if len(a) != 5:
             raise Error("linalg native ABI: invalid gemm_fused address count")
         return gemm_fused_native(a, p)
-    if op >= 16 and op <= 31:
+    if op == 30 or op == 31:
+        return linalg_decomp_host_address(op, a, p)
+    if op >= 16 and op <= 29:
         # lane vdf-linalg4: the training device-array operations exist on the GPU sets only (no device array
         # exists in a CPU process; device="cpu" with one is refused in the door before this).
         raise Error("RuntimeError: mojolearn.linalg: training device arrays need a GPU installation")
     raise Error("linalg native ABI: unknown operation")
+
+
+def linalg_decomp_host_address(op: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """Ops 30 svdvals and 31 qr(mode='r') (lane typed-core-L8 wave 4e): the bodies of
+    bindings/_mojolearn_linalg_host.mojo `svdvals_binding` / `qr_r_binding` (the same kernels, the same order).
+    Addresses (a, out); params svdvals (n_rows, n_cols[, wide]), qr_r (n_rows, n_cols). Returns n_cols."""
+    if len(a) != 2:
+        raise Error("linalg native ABI: invalid " + ("svdvals" if op == 30 else "qr_r") + " address count")
+    if op == 30:
+        if len(p) != 2 and len(p) != 3:
+            raise Error("svdvals: params must contain 2 or 3 values (n_rows, n_cols[, wide]), got " + String(len(p)))
+        var wide = len(p) == 3 and p[2] != 0
+        svdvals_host_at_run(a[0], p[0], p[1], wide, f32_ptr(a[1]))
+        return p[1]
+    if len(p) != 2:
+        raise Error("qr_r: params must contain 2 values (n_rows, n_cols), got " + String(len(p)))
+    var operand = read_f32(a[0], p[0] * p[1])
+    qr_r_host_run(operand, p[0], p[1], f32_ptr(a[1]))
+    _ = operand^
+    return p[1]
 
 
 def linalg_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
