@@ -1,0 +1,11 @@
+Cholesky.oracle
+eigh.oracle
+expm.oracle
+expm_multiply.oracle
+lstsq.oracle
+lu_factor.oracle
+lu_solve.oracle
+qr.oracle
+solve.oracle
+svd.oracle
+svdvals.oracle

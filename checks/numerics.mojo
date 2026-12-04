@@ -1709,29 +1709,6 @@ def int8_row_exponent(absmax: Float32) -> Int:
     return f32_exponent(a) - INT8_TARGET_EXPONENT
 
 
-def quantize_int8_value(x: Float32, e: Int) -> Int8:
-    """DEVIATION 2905: `q = clamp(rne(x * 2^-e), -127, 127)`, contract L-4.
-    The scaling is one multiply by a power of two, exact unless it lands
-    below the smallest normal, where the flush makes it zero; the rounding
-    is `f32_round_half_even`; the clamp is symmetric so `-q` is always
-    representable. A NaN quantizes to zero: the caller refuses NaN weights
-    before it ever gets here, and this is the one answer that cannot
-    corrupt a neighbor."""
-    if x != x:
-        return Int8(0)
-    var s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
-    var r = f32_round_half_even(s)
-    if r > Float32(127.0):
-        r = Float32(127.0)
-    if r < Float32(-127.0):
-        r = Float32(-127.0)
-    return Int8(Int(r))
-
-
-def dequant_int8_pinned(acc: Int32, e_sum: Int) -> Float32:
-    """DEVIATION 2904: the dequantization seam, contract L-5 and L-6.
-    `ftz(acc_f32 * 2^(ea + eb))`: one multiply by a power of two, exact
-    unless it overflows or lands below the smallest normal, then the flush.
-    The multiply is `identical_mul` so that FAST and IDENTICAL builds spell
-    it the same way and only the pins differ."""
-    return ftz(identical_mul(i32_to_f32_pinned(acc), pow2_f32(e_sum)))
+# The int8 code and dequantization seams (contract L-4, L-6) live in gemm/int8_seams.mojo
+# (`quantize_int8_value`, `dequant_int8_pinned`; lane oracle-G3 moved and fixed them, 2026-12-04;
+# lane oracle-G3b deleted the old copies here).
