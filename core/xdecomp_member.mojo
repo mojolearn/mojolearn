@@ -233,12 +233,12 @@ the family's.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.ipca_native_api import (
-    IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds,
+    IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds, IPCAPartialRequest, IPCAPrevious,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_PARTIAL_FIT,
     MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES,
     MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_I32,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
@@ -262,7 +262,7 @@ from core.decomp_factor_api import (
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
-from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse
+from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse, ipca_reads_previous
 from x_decomp.fa_native_run import (
     fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
 )
@@ -350,6 +350,12 @@ comptime XDECOMP_MDS_INIT_LENT = 8589934592
 #: `iso_reconstruction_error_run` over the state's _Kc and eigenvalues_m_ blocks on the same image, X unread, the
 #: error written as one Float64 at `call.dst.data`. Without it a transform is a transform, as before.
 comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
+#: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
+#: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
+#: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
+#: components_ / singular_values_ / mean_ / var_, which the public door publishes as that state's views). The
+#: batch is fitted into THIS (new) state; the previous state is read only (its resident copies lent as ids).
+comptime XDECOMP_IPCA_PARTIAL_WORDS = 3
 
 comptime XDECOMP_BLOCK_COMPONENTS = MEMBER_BLOCK_FAMILY
 comptime XDECOMP_BLOCK_SINGULAR = MEMBER_BLOCK_FAMILY + 1
@@ -724,6 +730,71 @@ def _fit_ipca_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         _query_rows(slot, call, False, held)
 
 
+def _partial_ipca(slot: _Slot, call: _Call) raises:
+    """`IncrementalPCA.partial_fit` (bindings/ipca_native_door.mojo `ipca_partial_fit`, recoverable at the parent of
+    the switch commit): IPCA_PARTIAL over this call's X with the previous state's blocks (and, on the resident
+    route, its kept device copies as the request's ids) into this state's six new rooms; this state keeps the
+    result (and the kept device copies) as a fit does. The previous state is read only."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].param_count != XDECOMP_IPCA_PARTIAL_WORDS or not call[].params:
+        raise Error("member ABI: an IncrementalPCA partial_fit takes three words (n_components, n_samples_seen, "
+            + "the previous state)")
+    var w = _F64P(unsafe_from_address=call[].params)
+    var requested = -1 if w[0] < 0.0 else Int(w[0])
+    var seen = Int(w[1])
+    var previous_state = Int(w[2])
+    var held = _rows(call, estimator)
+    try:
+        var rows = held.n
+        var cols = call[].x.cols
+        var route = call[].route
+        var resident = (route.flags & XDECOMP_ROUTE_RESIDENT) != 0
+        # The door's six rooms (core/ipca_native_state.mojo IPCAOutputRoom), new: the previous state's stay its own.
+        var blocks = List[List[Float32]]()
+        blocks.append(List[Float32](length=max(cols * cols, 1), fill=Float32(0)))
+        for _ in range(5):  # driver-loop: five vector outputs
+            blocks.append(List[Float32](length=max(cols, 1), fill=Float32(0)))
+        var outputs = IPCAOutputs(Int(blocks[0].unsafe_ptr()), Int(blocks[1].unsafe_ptr()),
+            Int(blocks[2].unsafe_ptr()), Int(blocks[3].unsafe_ptr()), Int(blocks[4].unsafe_ptr()),
+            Int(blocks[5].unsafe_ptr()))
+        var dummy = Int(blocks[0].unsafe_ptr())
+        var previous = IPCAPrevious(dummy, dummy, dummy, dummy)
+        var previous_count = 0
+        var previous_features = cols
+        var ids = IPCAStateIds()
+        if ipca_reads_previous(seen):  # RUN, as the door
+            if previous_state == 0:
+                raise Error("member ABI: an IncrementalPCA partial_fit after the first batch reads the previous state")
+            var prior = _Slot(unsafe_from_address=_lookup(previous_state, False))
+            if not prior[].fitted or prior[].kind() != XDECOMP_KIND_IPCA:
+                raise Error("NotFittedError: the previous IncrementalPCA state is not fitted")
+            previous_count = prior[].count
+            previous_features = prior[].features
+            previous = IPCAPrevious(_address(prior, 0), _address(prior, 1), _address(prior, 2), _address(prior, 3))
+            if resident:
+                for k in range(4):  # driver-loop: the four prior-state device copies the door's owners lent
+                    ids.values[k] = prior[].handles[k]
+        var driver = IPCANativeDriver(route.entry.call)
+        var result = driver.partial(IPCAPartialRequest(held.x, rows, cols, requested, seen, previous_count,
+            previous_features, previous, outputs^, resident, ids^, resident))
+        _release(slot)
+        slot[].clear()
+        slot[].blocks = blocks^
+        if result.kept:
+            for k in range(_HANDLES):  # driver-loop: five resident state handles
+                slot[].handles[k] = result.state.values[k]
+            slot[].handle_entry = route.entry
+        slot[].count = result.count
+        slot[].features = cols
+        slot[].scalars = [Float64(result.count), Float64(cols), Float64(seen + rows), result.noise, 0.0]
+        slot[].fitted = True
+    finally:
+        seq_rows_close(call, held)
+
+
 def _prepared(slot: _Slot, call: _Call, k: Int, block: Int, count: Int) raises -> Int:
     """The resident handle of one fitted block: the fit's kept copy, else
     prepared once (the door's `ipca_owner_operand`), else -1 (per call)."""
@@ -770,7 +841,8 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
     var width = features if inverse else count
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
-    var whiten = slot[].words[2] != 0.0
+    # wave 4i: whiten from a caller's `call.params` (the kind's four words), as the public door read it per call
+    var whiten = _kit_words(slot, call)[2] != 0.0
     var resident = (call[].route.flags & XDECOMP_ROUTE_RESIDENT) != 0
     var ids = IPCAStateIds()
     if resident:
@@ -3269,6 +3341,8 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             _fit_mds(slot, call)
         else:
             _fit_ipca(slot, call)
+    elif kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_PARTIAL_FIT:
+        _partial_ipca(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
         if slot[].words[4] == 0.0:
