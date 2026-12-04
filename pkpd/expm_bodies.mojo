@@ -355,6 +355,51 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
     return PK_EXPM_OK
 
 
+def _closed[A_ROW_MAJOR: Bool](a: FPtr, ab: Int, n: Int) -> Bool:
+    """True when every column of the n x n A sums to 0 within the float32 rounding of its entries: |sum_i A_ij| <=
+    (n + 2) 2^-23 sum_i |A_ij| (each entry carries up to three roundings of its own formation, the fold n - 1 more,
+    and the factor 2 covers both). Such an A is a closed compartmental system, 1^T A = 0, so 1^T exp(t A) = 1^T: no
+    float32 word can tell its total from a conserved one."""
+    var gamma = pk_m(Float32(n + 2), Float32(1.1920928955078125e-07))  # (n + 2) 2^-23
+    for j in range(n):
+        var s = Float32(0)
+        var mag = Float32(0)
+        for i in range(n):
+            var v: Float32
+            comptime if A_ROW_MAJOR:
+                v = a[ab + i * n + j]
+            else:
+                v = a[ab + i + j * n]
+            s = pk_a(s, v)
+            mag = pk_a(mag, pk_abs(v))
+        if not (pk_abs(s) <= pk_m(gamma, mag)):
+            return False
+    return True
+
+
+def _conserve(mat: FPtr, mb: Int, n: Int, t: Float32, u: FPtr, ub: Int):
+    """The exact column totals of exp([[t A, t u], [0, 0]]) for a closed A (`_closed`), restored by scaling each column's
+    n state words: column j < n carries a unit of mass, so its states sum to 1; the input column carries the infused
+    amount t sum(u). The squaring phase of the exponential doubles the error of 1^T X along the conserved direction at
+    every squaring (1^T X^2 = 1^T + 2 delta^T to first order), so a 14-compartment PBPK body at s ~ 10 lost 1.4e-4 of
+    its mass per interval (pharmadev_check test_pbpk, 99.9857 of 100 at 8 h; BDF conserved it). The scaling is the
+    multiplicative projection onto the invariant: relative accuracy and the sign of every word are kept, and the
+    words of an open system (any elimination above float32 resolution) are untouched. fix-native-rest, 2026-12-04."""
+    var m = n + 1
+    var in_total = Float32(0)
+    for i in range(n):
+        in_total = pk_a(in_total, pk_m(t, u[ub + i]))
+    for j in range(m):
+        var target = Float32(1.0) if j < n else in_total
+        var sigma = Float32(0)
+        for i in range(n):
+            sigma = pk_a(sigma, mat[mb + i + j * m])
+        if sigma != Float32(0) and pk_finite(sigma) and target != Float32(0):
+            var f = pk_q(target, sigma)
+            for i in range(n):
+                mat[mb + i + j * m] = pk_m(mat[mb + i + j * m], f)
+
+
 def pk_expm_affine[A_ROW_MAJOR: Bool = False](ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, u: FPtr,
                                              ub: Int, t: Float32, x0: FPtr, xb: Int, dst: FPtr, dbb: Int, mat: FPtr,
                                              mb: Int) -> Int:
@@ -381,6 +426,8 @@ def pk_expm_affine[A_ROW_MAJOR: Bool = False](ws: FPtr, wb: Int, piv: IPtr, pb: 
     var status = pk_expm(ws, wb, piv, pb, m, mat, mb, mat, mb)
     if status != PK_EXPM_OK:
         return status
+    if _closed[A_ROW_MAJOR](a, ab, n):
+        _conserve(mat, mb, n, t, u, ub)
     for i in range(n):
         var acc = Float32(0)
         for k in range(n):
