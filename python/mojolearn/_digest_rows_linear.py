@@ -10,7 +10,7 @@ EXTRA_BY_NAME = {
     # linear models: `coef_` and `intercept_` decide every answer. The centering of the fit (`_x_mean`,
     # `_y_mean`) is not listed: predict never reads it, a saved file does not hold it, and a loaded copy
     # (which has the same answers) must have the same digest.
-    # the stacked weights predict reads (bindings/qn_boundary_pack.mojo)
+    # the stacked weights predict reads (providers/python/member_qn_regressor_boundary_door.mojo `_qn_pack_views`)
     "QNRegressor": ("_w",),
     # the link the GLM predict applies (bindings/x_linear_regressors_pack.mojo)
     "_GLMBase": ("_link",),

@@ -396,7 +396,7 @@ DEBT = {
     'bindings/py_slice_native.mojo': {'cpython': 1},
     'bindings/py_typed_call.mojo': {'cpython': 3, 'native_loaded_module': 1},
     'bindings/py_version_tags.mojo': {'cpython': 3},
-    'bindings/qn_boundary_unpack.mojo': {'native_loaded_module': 2},
+    'bindings/qn_boundary_unpack.mojo': {'native_loaded_module': 1},
     'bindings/qn_native_door.mojo': {'native_loaded_module': 3},
     'bindings/radius_estimators_door.mojo': {'native_loaded_module': 4},
     # lane pyout-L6: the two builtins reads moved with `_quantiles` / `robust_range_refuse` from the RobustScaler door

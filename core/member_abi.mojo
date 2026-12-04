@@ -25,6 +25,12 @@ the call returns):
   * `MEMBER_X_UNTESTED` in `call.flags` of a FIT / PREDICT / SCORE /
     TRANSFORM: the caller's admission deferred X's finite test (0, every
     caller that scans X itself: no test in the member).
+  * `MEMBER_X_F_ORDER` in `call.flags` of a FIT / PREDICT / SCORE: X's
+    words are column-major (a kind that documents it; 0: row-major).
+  * `MEMBER_W_TESTED` (FIT: the weights are admitted final row weights, no
+    scan) and `MEMBER_PROBA_LOG` (PREDICT_PROBA: log(p)), lane typed-core-L1.
+  * `MEMBER_EXPORT_BYTES` (EXPORT: a byte-flag block as its bytes,
+    `MEMBER_U8`), lane typed-core-L1.
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -301,12 +307,80 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_SCORE
+#: (appended, lane typed-core-L1 wave 4): X's float32 words are COLUMN-major
+#: (F order: element (r, c) at `data + 4 * (c * rows + r)`), as the
+#: estimator's public door admitted them for an entry that reads F order
+#: (the coordinate-descent pair). Only a kind that documents it reads it; 0
+#: (the default, every existing caller): row-major as `dense_host` says.
+comptime MEMBER_X_F_ORDER = 8
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4b; values
+#: 64 and 128 are this lane's): the caller already admitted `weights` as the
+#: estimator's public door does (finite, one per row, any class weight already
+#: multiplied in); the member neither scans them nor applies a class-weight
+#: tail again. 0 (the default, every existing caller): the member tests them.
+comptime MEMBER_W_TESTED = 64
+#: `call.flags` of MEMBER_OP_PREDICT_PROBA (appended, lane typed-core-L1 wave
+#: 4b): `dst` receives log(p) (predict_log_proba) from the same fused entry
+#: the probabilities come from. Only a kind that documents it reads it; 0 (the
+#: default): the probabilities.
+comptime MEMBER_PROBA_LOG = 128
+#: `call.flags` of MEMBER_OP_EXPORT (appended, lane typed-core-L1 wave 4c; the
+#: value 16777216 is this lane's): a block the state keeps as one byte a
+#: element (0 / 1 flags, e.g. an outlier mask) is handed as THOSE bytes
+#: (`dst.dtype` MEMBER_U8) instead of the int32 words made from them, so a
+#: PACK that reads each flag once makes no widened copy. Only a kind that
+#: documents it reads it; 0 (the default, every existing caller): int32 words.
+comptime MEMBER_EXPORT_BYTES = 16777216
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4e; the
+#: value 33554432 is this lane's): THE CALLER'S SPLITS. `call.column_index` is
+#: then NOT a column selection: it holds the cv splits the estimator's public
+#: door admitted (its own index lists, in split order) as MEMBER_I64 rows of
+#: four words (train address, train count, test address, test count; address
+#: 0 for an empty side), which the caller keeps alive through the call;
+#: `call.route.fourth` is the base helper table their rows gather through and
+#: `call.route.fifth` the R^2 entry the door scored with. A kind that
+#: documents it runs the door's split route over exactly those splits in
+#: place of its own split plan, writes one notice per split event (split
+#: index + code) before any stop's refusal, and raises the stop after them.
+#: Only a kind that documents it reads it; 0 (the default): no change.
+comptime MEMBER_SPLITS_GIVEN = 33554432
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4f; the
+#: values 1073741824, 2199023255552 and 4398046511104 are this lane's; the
+#: flag word is 64-bit): THE CALLER'S CLASS WEIGHTS. `call.y_given` then holds
+#: the k float32 class weights the estimator's public door admitted (host,
+#: k x 1, one per class code; for 'balanced' k words the fit's class step
+#: writes, with MEMBER_CW_GIVEN_BALANCED also set), which the caller keeps
+#: alive through the call. A kind that documents it reads them in place of its
+#: NEW words' class-weight tail. Only a kind that documents it reads it; 0
+#: (the default): no change.
+comptime MEMBER_CW_GIVEN = 1073741824
+comptime MEMBER_CW_GIVEN_BALANCED = 2199023255552   # only with MEMBER_CW_GIVEN
+#: `call.flags` of MEMBER_OP_FIT: THE CALLER'S DEVICE FOLD (a DeviceRows fold
+#: the public door kept resident). `call.x` is MEMBER_HOME_DEVICE: `data` the
+#: id of the resident base store, `rows` the base's rows, `cols` the
+#: features; `call.row_index` is MEMBER_HOME_DEVICE: `data` the id of the
+#: fold's int64 row-number store, `rows` the fold's rows. A kind that
+#: documents it runs its door's device-fold fit (the rows gathered on the
+#: device, no host words) and refuses the fold's status words in the
+#: admission's wording; the member's own row-index route is not taken. Only a
+#: kind that documents it reads it; 0 (the default): no change.
+comptime MEMBER_X_FOLD_GIVEN = 4398046511104
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4g; the
+#: value 35184372088832 is this lane's): THE CALLER ADMITTED THE CLASS CODES.
+#: `call.y` is the int32 codes the estimator's public door encoded (dense
+#: host, one per row of the fit) and `call.classes` their count, which the
+#: door already refused below two; a classifier kind that documents it skips
+#: its own two repeats of those checks. Only a kind that documents it reads
+#: it; 0 (the default, every existing caller): the member checks them.
+comptime MEMBER_CODES_ADMITTED = 35184372088832
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
 comptime MEMBER_F64 = 1
 comptime MEMBER_I32 = 2
 comptime MEMBER_I64 = 3
+comptime MEMBER_U8 = 4   # appended (lane typed-core-L1 wave 4c): only with MEMBER_EXPORT_BYTES
 
 #: Where a view's words live. HOST: `data` is an address. DEVICE: `data` is
 #: the id of a resident store of the route's device holding `rows` x `cols`
@@ -368,6 +442,8 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
             and self.stride == self.cols and self.offset == 0)
 
     def element_bytes(self) -> Int:
+        if self.dtype == MEMBER_U8:
+            return 1
         return 4 if (self.dtype == MEMBER_F32 or self.dtype == MEMBER_I32) else 8
 
     def rows_from(self, first: Int, count: Int) -> Self:

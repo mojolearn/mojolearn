@@ -10,7 +10,7 @@ Without --write it reports which files under checks/oracle_fixtures/linear/ diff
 when any does); with --write it rewrites them. scikit-learn is called here, offline, ONCE per regeneration, on the
 float32-rounded inputs the door hands the native fit; nothing here is imported by a test or by the product.
 
-The fixture's words are the door's request (bindings/x_linear_regressors_unpack.mojo, x_linear_isotonic_unpack.mojo):
+The fixture's words are the door's request (bindings/x_linear_regressors_unpack.mojo; isotonic: core/xlinear_member.mojo `_isotonic_fit`):
 `op` the fit route (GLM, HUBER, BAYES, ARD, LARS, QUANTILE, ISOTONIC: x_linear/door_run.mojo ALGO_*); `items` the
 rows n; word D the features; words named IP_* are the request's int words and floats named FP_* its float words, in
 the order the door lists them (the check appends them in the order they appear); FIT_INTERCEPT sizes the fit as the
