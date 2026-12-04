@@ -146,3 +146,45 @@ def als_similar_run(mut kit: DKit, unit: Int, itemid: Int, count: Int) raises ->
     var row = kit.rows_of(unit, itemid, itemid + 1)
     var s = kit.mm(row, unit, tb=True)
     return als_topn_run(kit, s, count, -1)
+
+
+# ---------------------------------------------------------------- RUN decisions (lane typed-core-L3, 2026-12-04)
+# Moved out of the door (bindings/als_native_door.mojo UNPACK) so every decision of the fit and the queries reads
+# typed words in one place (docs/plans/TYPED_CORE.md section 1). Each is the door's expression, unchanged.
+
+
+@always_inline
+def als_fit_unit(alpha: Float64) -> Bool:
+    """The confidence is the input itself when alpha is 1.0 (the door compared the Python value, `alpha == 1.0`)."""
+    return alpha == 1.0
+
+
+@always_inline
+def als_fit_check_cg(use_cg: Bool, cg_steps: Int) raises:
+    """The conjugate-gradient step count refusal, before any other option is read past it."""
+    if use_cg and cg_steps < 1:
+        raise Error("AlternatingLeastSquares: cg_steps must be >= 1")
+
+
+@always_inline
+def als_count_refused(count: Int) -> Bool:
+    """`N < 0` is refused (the door words the refusal with the caller's own value)."""
+    return count < 0
+
+
+def als_row_check(kit: DKit, a: Int, index: Int) raises:
+    """`_M.rows(i, i + 1)`, whose store must hold one row."""
+    if index < 0 or index >= kit.nrows(a):
+        raise Error("x_decomp: matrix store does not match its shape")
+
+
+def als_recommend_skip_row(kit: DKit, r: Int, items: Int, userid: Int) raises -> Int:
+    """The row of user_items whose liked items recommend leaves out: row 0 of a one-row matrix, else the user's row;
+    refused when user_items does not span the items or has no such row."""
+    var rows = kit.nrows(r)
+    var cols = kit.ncols(r)
+    var width = kit.nrows(items)
+    if cols != width or not (rows == 1 or (0 <= userid and userid < rows)):
+        raise Error("recommend: user_items of shape (" + String(rows) + ", " + String(cols) + ") has no row "
+                    + String(userid) + " over the " + String(width) + " items")
+    return 0 if rows == 1 else userid

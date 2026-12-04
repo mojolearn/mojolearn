@@ -103,7 +103,6 @@ DEBT = {
     'bindings/admitted_sequence_door.mojo': {'native_loaded_module': 2},
     'bindings/affinity_preference_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/agglo_native_boundary_door.mojo': {'cpython': 1},
-    'bindings/als_native_door.mojo': {'native_loaded_module': 2},
     'bindings/apple_fast_bf16_public_door.mojo': {'import_module': 3},
     'bindings/archive_npz_door.mojo': {'cpython': 3},
     'bindings/archive_schema_native_door.mojo': {'cpython': 1, 'native_loaded_module': 28},
