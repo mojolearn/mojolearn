@@ -94,7 +94,8 @@ MiniBatchDictionaryLearning (23): [8] n_components (as above) [9] batch_size [10
   fit_algorithm [15] transform_max_iter [16] positive_dict [17]
   positive_code [18] alpha [19] tol [20 .. 22] dict_init (as above)
 SparseCoder (11): [8] the address of the admitted float32 dictionary (the
-  admit pins it; the fit copies it into components_) [9] its rows [10] its
+  admit pins it; the fit copies it into components_, or with
+  XDECOMP_CODER_LENT keeps the address as components_) [9] its rows [10] its
   columns
 SparsePCA (14): [1] n_components (NaN None, as above) [2] alpha [3] max_iter [4] tol [5] method
   0 lars, 1 cd [6] seed [7] ridge_alpha [8 .. 10] V_init, [11 .. 13] U_init
@@ -311,6 +312,15 @@ comptime XDECOMP_MBDL_PARAM_COUNT = 23  # [20 .. 22] dict_init (lane mf-nbr6)
 comptime XDECOMP_MBDL_INIT_WORD = 20
 comptime XDECOMP_KIND_CODER = 11
 comptime XDECOMP_CODER_PARAM_COUNT = 11
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM / MEMBER_OP_INVERSE_TRANSFORM of a SparseCoder state (kind 11;
+#: lane typed-core-L5, wave 4h; the flag word's 2^32, family-local, noted in core/member_abi.mojo). FIT: the
+#: dictionary at NEW word [8] (words [9] x [10]) is LENT: the state keeps that address as its components_ and copies
+#: nothing; the caller's held owner pins the admitted dictionary for the state's whole life (an in-place edit of it
+#: is read by the next query); X is not read (the caller made SparseCoder's width check). A query: the dictionary of
+#: THIS call is lent in `call.y` (atoms x n_features, dense host F32), borrowed for the call only and read in place,
+#: its Gram per call (the old door's per-call admission of a dictionary it could not keep). 0 (the default): FIT
+#: copies the dictionary into components_; a query reads the state's components_ (device copy and Gram kept).
+comptime XDECOMP_CODER_LENT = 4294967296
 comptime XDECOMP_KIND_SPCA = 12
 comptime XDECOMP_SPCA_PARAM_COUNT = 14  # [8 .. 13] V_init, U_init (lane mf-nbr6)
 comptime XDECOMP_SPCA_INIT_WORD = 8
@@ -638,6 +648,15 @@ def _kit_x(mut kit: DKit, rows: SeqRows) -> Int:
 
 def _address(slot: _Slot, block: Int) -> Int:
     return Int(slot[].blocks[block].unsafe_ptr())
+
+
+def _kit_block_at(slot: _Slot, block: Int) -> Int:
+    """A dictionary-learning block's words: SparseCoder's lent dictionary (an XDECOMP_CODER_LENT fit keeps no
+    block of its own) is at NEW word [8]; every other block is the state's. Read at an upload, an export and a
+    SparseCoder query only (never on another kind's query)."""
+    if block >= len(slot[].blocks):
+        return Int(slot[].words[8])
+    return _address(slot, block)
 
 
 # ---------------------------------------------------------------- IncrementalPCA
@@ -1536,10 +1555,21 @@ def _fit_coder(slot: _Slot, call: _Call) raises:
     dictionary (the admitted float32 parameter the plan pins, words [8 ..
     10]) checked against X's width and kept as components_."""
     var estimator = _name(slot)
-    _fit_kit_begin(slot, call, estimator, True)
-    _mani_whole(call, estimator)  # the fit reads X's width only; its fit_transform reads the rows (`_query_kit`)
     var rows = Int(slot[].words[9])
     var cols = Int(slot[].words[10])
+    if (call[].flags & XDECOMP_CODER_LENT) != 0:
+        # The lent dictionary (wave 4h): no X read, no copy; the caller made the width check and pins the words.
+        if call[].fit_output != 0:
+            member_unsupported(estimator, call[].fit_output)
+        _release(slot)
+        slot[].clear()
+        slot[].count = rows
+        slot[].features = cols
+        slot[].scalars = _four(rows, cols, 0, 0)
+        slot[].fitted = True
+        return
+    _fit_kit_begin(slot, call, estimator, True)
+    _mani_whole(call, estimator)  # the fit reads X's width only; its fit_transform reads the rows (`_query_kit`)
     dl_coder_check_width(rows, cols, call[].x.rows, call[].x.cols)
     var words = List[Float32](length=rows * cols, fill=Float32(0))
     if rows * cols > 0:
@@ -1619,28 +1649,63 @@ def _query_kit(slot: _Slot, call: _Call, inverse: Bool) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var comps = _kit_operand(slot, call, kit, 0, slot[].count, slot[].features)
         var out = -1
-        if _is_spca(kind):
-            var mean = _kit_operand(slot, call, kit, 1, 1, slot[].features)
-            if inverse:
-                out = dl_spca_inverse(kit, x, mean, comps)
+        # kinds 9 .. 13 reach here: one compare for the dictionary learners (was two, `_is_spca`), two otherwise
+        if kind >= XDECOMP_KIND_CODER:
+            if kind == XDECOMP_KIND_CODER:
+                out = _query_coder(slot, call, kit, x, settings, inverse)
             else:
-                var ridge = Float32(settings[7] if kind == XDECOMP_KIND_SPCA else settings[10])
-                var gram = _kit_gram(slot, kit, True)
-                out = dl_spca_project(kit, x, mean, comps, ridge, gram)
-                _kit_keep_gram(slot, call, kit, gram)
-        elif inverse:
-            out = dl_inverse_run(kit, x, comps, settings[7] != 0.0)
+                var comps = _kit_operand(slot, call, kit, 0, slot[].count, slot[].features)
+                var mean = _kit_operand(slot, call, kit, 1, 1, slot[].features)
+                if inverse:
+                    out = dl_spca_inverse(kit, x, mean, comps)
+                else:
+                    var ridge = Float32(settings[7] if kind == XDECOMP_KIND_SPCA else settings[10])
+                    var gram = _kit_gram(slot, kit, True)
+                    out = dl_spca_project(kit, x, mean, comps, ridge, gram)
+                    _kit_keep_gram(slot, call, kit, gram)
         else:
-            var words = _encode_at(settings, call[].x.cols, slot[].count)
-            var gram = _kit_gram(slot, kit, dl_needs_gram(words))
-            out = dl_encode_run(kit, x, comps, words, gram)
-            _kit_keep_gram(slot, call, kit, gram)
+            var comps = _kit_operand(slot, call, kit, 0, slot[].count, slot[].features)
+            if inverse:
+                out = dl_inverse_run(kit, x, comps, settings[7] != 0.0)
+            else:
+                var words = _encode_at(settings, call[].x.cols, slot[].count)
+                var gram = _kit_gram(slot, kit, dl_needs_gram(words))
+                out = dl_encode_run(kit, x, comps, words, gram)
+                _kit_keep_gram(slot, call, kit, gram)
         _kit_out(call, kit, out, estimator)
     finally:
         kit.close()
         seq_rows_close(call, held)
+
+
+def _query_coder(slot: _Slot, call: _Call, mut kit: DKit, x: Int, settings: _F64P, inverse: Bool) raises -> Int:
+    """bindings/dict_learning_native_pack.mojo `sparse_coder` transform / inverse_transform (wave 4h). With
+    XDECOMP_CODER_LENT the dictionary of this call (`call.y`) is borrowed in place and its Gram made per call, as
+    the old door did for a dictionary it could not keep; else the state's components_ (lent at FIT or its own),
+    its device copy and Gram kept across queries, as the old door's resident record for a frozen owning Array."""
+    var lent = (call[].flags & XDECOMP_CODER_LENT) != 0
+    var d = -1
+    if lent:
+        _dense(call[].y, "the lent dictionary", _name(slot))
+        d = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
+    else:
+        var at = _kit_block_at(slot, 0)
+        if kit.resident:
+            var handle = _rp_pool(slot, call, 0, slot[].count * slot[].features)
+            if handle >= 0:
+                d = kit.add_resident(at, handle, slot[].count, slot[].features)
+        if d < 0:
+            d = kit.borrow(at, slot[].count, slot[].features)
+    if inverse:
+        return dl_inverse_run(kit, x, d, settings[7] != 0.0)
+    var words = _encode_at(settings, call[].x.cols, kit.nrows(d))
+    if lent:
+        return dl_encode_run(kit, x, d, words, Gram(-1))
+    var gram = _kit_gram(slot, kit, dl_needs_gram(words))
+    var out = dl_encode_run(kit, x, d, words, gram)
+    _kit_keep_gram(slot, call, kit, gram)
+    return out
 
 
 def _export_kit(slot: _Slot, call: _Call) raises:
@@ -1654,7 +1719,7 @@ def _export_kit(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
-        call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
+        call[].dst = MemberMatrix(_kit_block_at(slot, 0), slot[].count, slot[].features)
     elif spca and block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, 1), 1, slot[].features)
     else:
@@ -2141,7 +2206,7 @@ def _rp_pool(slot: _Slot, call: _Call, k: Int, words: Int) raises -> Int:
     var sizes: List[Int] = [words]
     var handle = decomp_table_call(entry, XD_DEV_ALLOC, List[Int](), sizes, List[Float64]())
     try:
-        var source: List[Int] = [_address(slot, k)]
+        var source: List[Int] = [_kit_block_at(slot, k)]  # once per state and block (SparseCoder's may be lent)
         var upload: List[Int] = [handle, words]
         _ = decomp_table_call(entry, XD_DEV_UPLOAD, source, upload, List[Float64]())
     except error:

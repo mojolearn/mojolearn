@@ -337,6 +337,8 @@ comptime MEMBER_X_CSR = 4194304
 #: explained_variance_ finite and nonnegative). 0 (the default, every
 #: existing caller): the state is trusted as fitted or imported.
 comptime MEMBER_STATE_UNTESTED = 8388608
+#: Flag bit 2^32 (4294967296) is taken, family-local: core/xdecomp_member.mojo `XDECOMP_CODER_LENT` (SparseCoder's
+#: lent dictionary, lane typed-core-L5 wave 4h). Do not reuse it.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
