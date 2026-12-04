@@ -520,15 +520,18 @@ def prep_kbins_admit(model: PythonObject, fields: PythonObject, context: PythonO
     return True
 
 
-def prep_kbins_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    # The attributes the encode door's `_kbins_transform` reads.
+def prep_kbins_state(fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    serving: Bool = False) raises -> Int:
+    # The attributes the encode door's `_kbins_transform` reads. `serving` (the public adapter's transform miss; lane
+    # pyout-w4h-L6): `_edges` and `_ne` READ (the door's kernel read d x _stride and d words of them).
     var d = prep_int_field(fields, "n_features_in_")
     var stride = prep_int_field(fields, "_stride")
     var scalars: List[Float64] = [Float64(d), Float64(stride)]
     var call = member_new(plan)
     try:
-        prep_import_vector(plan, call, fields["_edges"], PREP_BLOCK_CENTER, d * stride, context)
-        prep_import_vector(plan, call, fields["_ne"], PREP_BLOCK_SCALE, d, context)
+        var how = PREP_IMPORT_READ if serving else PREP_IMPORT_EXACT
+        prep_import_vector(plan, call, fields["_edges"], PREP_BLOCK_CENTER, d * stride, context, how)
+        prep_import_vector(plan, call, fields["_ne"], PREP_BLOCK_SCALE, d, context, how)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE

@@ -31,17 +31,17 @@ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 # Lane pyout-w4g-L6: the shared checks, `_missing_mark`, `_qselect`, `enc_caps` and IDN_STATS_BLOCKED moved unchanged
 # to a leaf (the Prep member admission leaf and the public adapters this door calls import them without a cycle).
 from bindings.prep_encode_words_unpack import (
-    _seed64, KbinsSample, kbins_sample_words, _kbins_strategy, _kbins_finite,
+    _seed64, _kbins_strategy,
     IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
 )
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
+from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
     enc_col_stats, enc_mark_missing)
 from bindings.prep_encode_kbins_run import (
-    KBinsFit, KBinsApply, KBinsInverse, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
-    enc_weights_stage, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage, enc_seed_words)
+    KBinsInverse, enc_weights_stage, kbins_inverse_stage, enc_seed_words)
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_i2f_stage, cat_grouped_sizes,
@@ -367,134 +367,6 @@ def _check_weights(source: PythonObject, n: Int, who: String, mode: PythonObject
         raise Error("mojolearn: " + who + " sample_weight is all zero")
     _ = ran^
     return (w, m)
-
-
-def _kbins_fit(model: PythonObject, values: PythonObject, weight_source: PythonObject, context: PythonObject) raises:
-    # UNPACK: the parameters, read once into the typed request; the route's
-    # image and capabilities; X and the weights as owners of the program.
-    var b = builtin_types()
-    var fields = py_fields(model)
-    var encode = fields["encode"]
-    var encode_text = String(encode) if _is_str(encode) else String("")
-    if encode_text != "onehot" and encode_text != "onehot-dense" and encode_text != "ordinal":
-        raise Error("mojolearn: invalid encode " + _repr(encode))
-    var strat = _kbins_strategy(fields)
-    _kbins_finite(values)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var weights = PythonObject(None)
-    var given = weight_source is not None
-    var positive = 0
-    if given:
-        var checked = _check_weights(weight_source, n, "KBinsDiscretizer", mode, entries, caps, context)
-        weights = checked[0]
-        positive = checked[1]
-    var sample = kbins_sample_words(fields, context)
-    var resample = sample.rows >= 0 and n > sample.rows
-    var draw = KB_DRAW_NONE
-    var draws = 0
-    var seed_lo = 0
-    var seed_hi = 0
-    if resample:
-        if sample.rng:
-            raise Error(KB_RNG_WORDS)
-        seed_lo = sample.lo
-        seed_hi = sample.hi
-        draws = sample.rows
-        # a weighted resample with replacement is drawn in the fit's program,
-        # and the edges of its rows are then unweighted
-        draw = KB_DRAW_WEIGHTED if given else KB_DRAW_PLAIN
-    var weighted = given and not resample
-    var nb = List[Int]()
-    var n_bins = fields["n_bins"]
-    if _int_like(n_bins, context):
-        var k = Int(py=py_call_typed(b[].t_int, n_bins))
-        for _ in range(d):  # driver-loop: over the per-column n_bins argument
-            nb.append(k)
-    else:
-        var items = py_call_typed(b[].t_list, n_bins)
-        for i in range(len(items)):  # driver-loop: over the per-column n_bins argument
-            nb.append(Int(py=py_call_typed(b[].t_int, items[i])))
-    var smallest = nb[0] if len(nb) > 0 else 0
-    var nbmax = 0
-    for i in range(len(nb)):  # driver-loop: over the per-column n_bins argument
-        smallest = min(smallest, nb[i])
-        nbmax = max(nbmax, nb[i])
-    if len(nb) != d or smallest < 2:
-        raise Error("mojolearn: n_bins must be >= 2 per feature")
-    if weighted and strat != 0 and strat != 1 and strat != 3 and strat != 4:
-        raise Error("mojolearn: When fitting with strategy='quantile' and sample weights, quantile_method "
-                    + "should either be set to 'averaged_inverted_cdf' or 'inverted_cdf', got "
-                    + "quantile_method='" + _str_text(fields["quantile_method"]) + "' instead.")
-    var p = EncProg()
-    var x = p.own_x(values)
-    var w = p.own(weights, n) if given else NONE
-    var request = KBinsFit(n, d, x, strat, nb^, nbmax, draw, draws, seed_lo, seed_hi, weighted, w, positive,
-                           (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0)
-    # RUN: the typed stages (bindings/prep_encode_kbins_run.mojo), then the typed run.
-    var plan = kbins_fit_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the per-column edges and bin counts.
-    var edges = plan.edges
-    var ne = plan.counts
-    var output = context["output_context"]
-    var bin_edges = Python.list()
-    var n_bins_ = classical_typed(Python.tuple(d), "<i8", output)
-    var dest = I64P(unsafe_from_address=Int(py=classical_address(n_bins_)))
-    _ = n_bins_  # keep the Python object alive through the native call above
-    for j in range(d):  # driver-loop: over the per-column edge counts (feature metadata)
-        var count = Int(_word(ran, ne + j))
-        _ = py_call(bin_edges.append, _take1(ran, edges + j * (nbmax + 1), count, context))
-        dest[j] = Int64(count - 1)
-        _ = n_bins_  # keep the Python object alive through the native call above
-    py_setitem(fields, "bin_edges_", bin_edges)
-    py_setitem(fields, "n_bins_", n_bins_)
-    py_setitem(fields, "_edges", _take1(ran, edges, d * (nbmax + 1), context))
-    py_setitem(fields, "_ne", _take1(ran, ne, d, context))
-    py_setitem(fields, "_stride", nbmax + 1)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    _ = weights^
-    _ = ran^
-
-
-def _kbins_transform(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    # UNPACK: the fitted fields, read once into the typed request; X and the
-    # fitted edge vectors as owners of the program.
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    _check_width(model, d)
-    _kbins_finite(values)
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var stride = Int(py=fields["_stride"])
-    var edges = _fitted_flat(model, "_edges", fields["_edges"], context)
-    var counts = _fitted_flat(model, "_ne", fields["_ne"], context)
-    var edges_words = Int(py=edges[2])
-    var counts_words = Int(py=counts[2])
-    var encode = fields["encode"]
-    var onehot = not (_is_str(encode) and String(encode) == "ordinal")
-    var widths = List[Int]()
-    var cols = d
-    if onehot:
-        widths = _i64_values(fields["n_bins_"], context)
-        cols = 0
-        for j in range(len(widths)):  # driver-loop: over the fitted per-column bin counts
-            cols += widths[j]
-    var p = EncProg()
-    var x = p.own_x(values)
-    var edges_owner = p.own(edges[1], edges_words)
-    var counts_owner = p.own(counts[1], counts_words)
-    var request = KBinsApply(n, d, x, edges_owner, edges_words, counts_owner, counts_words, stride, onehot, widths^)
-    # RUN: the typed stages, then the typed run.
-    var result = kbins_transform_stage(p.prog, request, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    return _take2(ran, result, n, cols, context)
 
 
 def _kbins_inverse(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -2655,7 +2527,9 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
         # (providers/python/prep_imputer_public_door.mojo); the door's imputer programs moved into the member.
         imputer_public_fit(model, values, context)
     elif kind == "kbins":
-        _kbins_fit(model, values, weights, context)
+        # Lane pyout-w4h-L6: the public adapter over the Prep member (kind 8) on the view hold
+        # (providers/python/prep_kbins_public_door.mojo); the door's kbins fit and transform programs moved into the member.
+        kbins_public_fit(model, values, weights, context)
     elif kind == "ordinal":
         return _ordinal_fit(model, values, capture, context)
     elif kind == "onehot":
@@ -2671,7 +2545,7 @@ def _transform(model: PythonObject, kind: String, values: PythonObject, inverse:
     if kind == "simple_imputer":
         return imputer_public_transform(model, values, context)
     if kind == "kbins":
-        return _kbins_transform(model, values, context)
+        return kbins_public_transform(model, values, context)
     if kind == "ordinal":
         _check_width(model, Int(py=values[4]))
         return _ordinal_transform(model, values, inverse, context)
