@@ -37,16 +37,21 @@ from providers.python.member_xlinear_boundary_door import (
     xl_glm_public_fit, xl_quantile_public_fit, xl_lars_public_fit, xl_huber_public_fit, xl_regressor_public_predict,
     xl_bayes_public_fit, xl_ard_public_fit, xl_bayes_public_predict_std, xl_ridge_cv_public_fit,
     xl_ridge_cv_splits_public_fit, xl_enetcv_public_fit, xl_ridge_classifier_public_fit, xl_classifier_public_query,
+    xl_sgd_public_fit, xl_one_class_public, xl_sgd_public_proba,
+)
+from core.sgd_member import (
+    SGD_MEMBER_REGRESSOR, SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PERCEPTRON,
+    SGD_MEMBER_PA_CLASSIFIER, SGD_MEMBER_ONE_CLASS,
 )
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.x_linear_common_unpack import xl_decision_released
 from core.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
-from x_linear.door_run import LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, ROWS_LRCV_PROBA, xl_run_word
+from x_linear.door_run import LINK_IDENTITY, ROWS_LRCV_PROBA
 from bindings.x_linear_route_unpack import XLinearOps, xl_ops_require
 from bindings.x_linear_common_unpack import (
-    XlDecision, xl_decision_build, _attr, _eq, _int, _name, _repr, _xl_check_fitted, _xl_matrix,
+    XlDecision, xl_decision_build, _attr, _int, _name, _xl_check_fitted, _xl_matrix,
     _xl_width, _xl_words, _xl_vector,
 )
 from bindings.py_balanced import py_fields, py_get, py_item
@@ -54,7 +59,6 @@ from bindings.admitted_input_unpack import AdmittedX
 from bindings.x_linear_keys_unpack import (
     x_linear_keys, X_LINEAR_OPN_ONE_CLASS_DECISION_FUNCTION, X_LINEAR_OPN_ONE_CLASS_PREDICT,
 )
-from bindings.classical_labels_door import labels_full_f32
 from bindings.py_balanced import py_fields, py_item
 from bindings.admitted_input_unpack import admitted_vector, admitted_array
 from bindings.x_linear_common_unpack import XlDecision, xl_decision_refuse
@@ -66,16 +70,9 @@ from bindings.x_linear_isotonic_unpack import (
 )
 from bindings.x_linear_isotonic_pack import xl_isotonic_fit_pack, xl_isotonic_transform_pack
 from x_linear.door_run import XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_decision_run, xl_bayes_sigma_run
-from bindings.x_linear_sgd_unpack import (
-    xl_fit_sgd_regressor_unpack, xl_fit_one_class_unpack, xl_fit_sgd_classifier_unpack,
-)
-from bindings.x_linear_sgd_pack import (
-    xl_fit_sgd_regressor_pack, xl_fit_one_class_pack, xl_fit_sgd_classifier_pack,
-)
 from x_linear.door_run import (
     xl_logcv_fit_run,
 )
-from bindings.x_linear_sgd_unpack import xl_class_fit_released
 from bindings.x_linear_cv_unpack import (
     xl_ridge_cv_refuse, _xl_is_int_cv, xl_fit_logistic_cv_unpack,
 )
@@ -182,49 +179,27 @@ def xl_classifier_predict_unpack(model: PythonObject, fields: PythonObject, sour
                              context)
 
 
-def xl_predict_proba_unpack(model: PythonObject, source: PythonObject, lrcv: Bool, entries: XLinearOps,
+def xl_predict_proba_unpack(model: PythonObject, source: PythonObject, entries: XLinearOps,
                             context: PythonObject) raises -> XlDecision:
-    """SGDClassifier.predict_proba (the sigmoid scores; only for
-    loss='log_loss') and, with `lrcv`, LogisticRegressionCV.predict_proba
-    (the decision scores): the decision and the row link in one call."""
+    """LogisticRegressionCV.predict_proba (the decision scores): the
+    decision and the row link in one call. (SGDClassifier's is
+    `xl_sgd_public_proba`, on its member, lane typed-core-L1 wave 4g.)"""
     var nk = x_linear_keys()
     var fields = py_fields(model)
-    if not lrcv and not _eq(py_item(fields, nk[].k_loss), PythonObject("log_loss")):
-        raise Error("AttributeError: probability estimates are not available for loss=" + _repr(py_item(fields, nk[].k_loss)))
     var x = _xl_infer_x(model, fields, source, entries, context)
     # ne2-g-linear (N362): decision and row link in one call (XL_OP_DECISION_ROWS,
     # the same two kernels' words). Both x_linear bindings publish it, so the
     # former two-call path (decision, then `py2mojo_rows`) is deleted.
     return xl_decision_build(XL_OP_DECISION_ROWS, x.view(), x.array, py_item(fields, nk[].k_coef_),
-                             py_item(fields, nk[].k_intercept_), LINK_IDENTITY if lrcv else LINK_SIGMOID, False,
-                             False, 0, 0, ROWS_LRCV_PROBA if lrcv else ROWS_SGD_PROBA, entries, context)
+                             py_item(fields, nk[].k_intercept_), LINK_IDENTITY, False,
+                             False, 0, 0, ROWS_LRCV_PROBA, entries, context)
 
 
-def _xl_offset(fields: PythonObject, context: PythonObject) raises -> Float64:
-    """`float(self.offset_[0])`."""
-    var nk = x_linear_keys()
-    var off = _xl_words(py_item(fields, nk[].k_offset_), "offset_", context)
-    var value = Float64(xl_run_word(off.address, 0))
-    _ = off^
-    return value
-
-
-def xl_one_class_unpack(model: PythonObject, operation: Int, source: PythonObject, entries: XLinearOps,
-                        context: PythonObject) raises -> XlDecision:
-    """SGDOneClassSVM.decision_function (X @ coef - offset), score_samples
-    (X @ coef) and predict (the int32 codes -1 / +1 of the decision)."""
-    var nk = x_linear_keys()
-    var fields = py_fields(model)
-    var x = _xl_infer_x(model, fields, source, entries, context)
-    var offset = _xl_offset(fields, context)
-    if operation == X_LINEAR_OPN_ONE_CLASS_PREDICT:
-        # `Array.from_list([-offset], '<f4')`
-        var icpt = labels_full_f32(1, -offset, context)
-        return xl_decision_build(XL_OP_DECISION_CODES, x.view(), x.array, py_item(fields, nk[].k_coef_), icpt,
-                                 LINK_IDENTITY, False, False, -1, 1, 0, entries, context)
-    var intercept = PythonObject(-offset) if operation == X_LINEAR_OPN_ONE_CLASS_DECISION_FUNCTION else PythonObject(0.0)
-    return xl_decision_build(XL_OP_DECISION, x.view(), x.array, py_item(fields, nk[].k_coef_), intercept,
-                             LINK_IDENTITY, True, False, 0, 0, 0, entries, context)
+# TOMBSTONE (lane typed-core-L1, wave 4g, 2026-12-04): `_xl_offset` and
+# `xl_one_class_unpack` are deleted: SGDOneClassSVM's decision_function,
+# score_samples and predict run on its Sgd member's held state
+# (providers/python/member_xlinear_boundary_door.mojo `xl_one_class_public`).
+# Code recoverable at the parent of this commit.
 
 # ---- from bindings/x_linear_infer_pack.mojo (inlined: its one importer is this file) ----
 # SPDX-License-Identifier: Apache-2.0
@@ -253,13 +228,9 @@ def xl_classifier_predict_pack(model: PythonObject, fields: PythonObject, call: 
     return classical_decode_labels(py_item(fields, nk[].k_classes_), call.result, context)
 
 
-def xl_one_class_predict_pack(model: PythonObject, call: XlDecision, context: PythonObject) raises -> PythonObject:
-    """SGDOneClassSVM.predict: the codes -1 / +1 as int64."""
-    xl_decision_refuse(call, model)
-    var rows = call.request.rows
-    var wide = admitted_vector(rows, "<i8", context)
-    labels_cast(labels_address(call.result), "<i4", labels_address(wide), "<i8", rows, context)
-    return wide
+# TOMBSTONE (lane typed-core-L1, wave 4g, 2026-12-04): `xl_one_class_predict_pack`
+# is deleted (the int64 cast moved into `xl_one_class_public`). Code
+# recoverable at the parent of this commit.
 
 # TOMBSTONE (lane typed-core-L1, wave 4, 2026-12-04): `xl_cd_fit_pack` and
 # `xl_cd_predict_pack` (inlined from bindings/x_linear_cd_pack.mojo) are
@@ -300,30 +271,28 @@ comptime _XL_M_TRANSFORM = 8
 
 def xl_fit_sgd_regressor(model: PythonObject, args: PythonObject, passive: Bool, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
     """SGDRegressor.fit(X, y, sample_weight) and (`passive`)
-    PassiveAggressiveRegressor.fit(X, y)."""
-    var fields = py_fields(model)
-    var call = xl_fit_sgd_regressor_unpack(model, fields, args, passive, entries, context)
-    xl_fit_released(call, model)
-    return xl_fit_sgd_regressor_pack(model, fields, call, context)
+    PassiveAggressiveRegressor.fit(X, y): UNPACK -> the Sgd member's FIT ->
+    PACK as views (providers/python/member_xlinear_boundary_door.mojo
+    `xl_sgd_public_fit`, lane typed-core-L1 wave 4g)."""
+    return xl_sgd_public_fit(model, args, SGD_MEMBER_PA_REGRESSOR if passive else SGD_MEMBER_REGRESSOR, entries,
+        context)
 
 
 def xl_fit_one_class(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """SGDOneClassSVM.fit(X, y=None, sample_weight=None)."""
-    var fields = py_fields(model)
-    var call = xl_fit_one_class_unpack(model, fields, args, entries, context)
-    xl_fit_released(call, model)
-    return xl_fit_one_class_pack(model, fields, call, context)
-
+    """SGDOneClassSVM.fit(X, y=None, sample_weight=None), on its Sgd member
+    (`xl_sgd_public_fit`)."""
+    return xl_sgd_public_fit(model, args, SGD_MEMBER_ONE_CLASS, entries, context)
 
 
 def xl_one_class(model: PythonObject, operation: Int, source: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """SGDOneClassSVM.decision_function / score_samples / predict: UNPACK,
-    RUN, PACK (bindings/x_linear_infer_unpack.mojo, _pack.mojo)."""
-    var call = xl_one_class_unpack(model, operation, source, entries, context)
-    xl_decision_released(call)
+    """SGDOneClassSVM.decision_function / score_samples / predict, RUN by
+    its held Sgd member state (`xl_one_class_public`)."""
+    var which = 0
     if operation == X_LINEAR_OPN_ONE_CLASS_PREDICT:
-        return xl_one_class_predict_pack(model, call, context)
-    return xl_scores_pack(model, call)
+        which = 2
+    elif operation != X_LINEAR_OPN_ONE_CLASS_DECISION_FUNCTION:
+        which = 1
+    return xl_one_class_public(model, which, source, entries, context)
 
 
 # -------------------------------------------------------------- predict
@@ -508,10 +477,13 @@ def xl_classifier_predict(model: PythonObject, source: PythonObject, entries: XL
 
 
 def xl_predict_proba(model: PythonObject, source: PythonObject, lrcv: Bool, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """SGDClassifier.predict_proba (the sigmoid scores) and
-    LogisticRegressionCV.predict_proba (the decision scores), finished per
-    row on the binding in the one call (XL_OP_DECISION_ROWS)."""
-    var call = xl_predict_proba_unpack(model, source, lrcv, entries, context)
+    """SGDClassifier.predict_proba (the sigmoid scores, RUN by its held Sgd
+    member state: `xl_sgd_public_proba`) and LogisticRegressionCV.predict_proba
+    (the decision scores), finished per row on the binding in the one call
+    (XL_OP_DECISION_ROWS)."""
+    if not lrcv:
+        return xl_sgd_public_proba(model, source, entries, context)
+    var call = xl_predict_proba_unpack(model, source, entries, context)
     xl_decision_released(call)
     return xl_scores_pack(model, call)
 
@@ -615,11 +587,14 @@ def xl_fit_quantile(model: PythonObject, args: PythonObject, entries: XLinearOps
 def xl_fit_sgd_classifier(model: PythonObject, args: PythonObject, operation: Int, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
     """SGDClassifier.fit(X, y, sample_weight), Perceptron.fit(X, y,
     sample_weight) and PassiveAggressiveClassifier.fit(X, y): one SGD fit
-    over the class codes."""
-    var fields = py_fields(model)
-    var call = xl_fit_sgd_classifier_unpack(model, fields, args, operation, entries, context)
-    xl_class_fit_released(call, model)
-    return xl_fit_sgd_classifier_pack(model, fields, call, context)
+    over the class codes on the Sgd member, PACK as views
+    (`xl_sgd_public_fit`, lane typed-core-L1 wave 4g)."""
+    var kind = SGD_MEMBER_CLASSIFIER
+    if operation == X_LINEAR_OPN_FIT_PERCEPTRON:
+        kind = SGD_MEMBER_PERCEPTRON
+    elif operation == X_LINEAR_OPN_FIT_PA_CLASSIFIER:
+        kind = SGD_MEMBER_PA_CLASSIFIER
+    return xl_sgd_public_fit(model, args, kind, entries, context)
 
 
 def xl_fit_ridge_classifier(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:

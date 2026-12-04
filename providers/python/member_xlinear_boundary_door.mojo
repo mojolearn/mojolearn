@@ -35,14 +35,14 @@ from core.member_class_weight import (
     MEMBER_CW_BALANCED, MEMBER_CW_DICT, MEMBER_CW_INVALID, member_cw_balanced_words, member_cw_pending_words,
     member_cw_invalid_words,
 )
-from core.member_families import MEMBER_FAMILY_XLINEAR
+from core.member_families import MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD
 from bindings.admitted_input_unpack import admitted_array
 from bindings.py_lists import py_list_f64
 from bindings.py_lists import py_list_int
 from bindings.py_balanced import py_call, py_type
 from bindings.py_balanced import py_get, py_item, py_contains, py_setitem
 from bindings.x_linear_common_unpack import _truth, _ge, _float, _int, _name, _class_attr, _attr, _lt, _b, _xl_bayes_refuse, _xl_or
-from bindings.x_linear_common_unpack import _eq, _is_int, _isinstance
+from bindings.x_linear_common_unpack import _eq, _is_int, _isinstance, _repr
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.x_linear_regressors_unpack import _xl_tweedie_link
 from bindings.x_linear_cv_unpack import (
@@ -99,6 +99,19 @@ from bindings.classical_labels_door import classical_encode_labels, classical_de
 from core.member_abi import (
     MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_OP_DECISION,
 )
+from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES
+from core.sgd_member import (
+    SGD_MEMBER_REGRESSOR, SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PERCEPTRON,
+    SGD_MEMBER_PA_CLASSIFIER, SGD_MEMBER_ONE_CLASS, SGD_MEMBER_PARAMS, SGD_MEMBER_BLOCK_FIT_LOOP,
+)
+from providers.python.member_sgd_boundary_door import sgd_member_words, sgd_member_state
+from bindings.x_linear_sgd_unpack import _xl_class_codes
+from bindings.classical_labels_door import labels_cast
+
+# `_link` of a regressor fitted on its Sgd member (lane typed-core-L1 wave
+# 4g): a mark, not a link function (the prediction is identity); the public
+# regressor predict reads `_link` already and splits on this value.
+comptime XL_LINK_SGD_MEMBER = 16
 
 
 def _xl_glm_refuse(model: PythonObject, fields: PythonObject) raises:
@@ -1144,10 +1157,12 @@ def _xl_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
         plan = prior.plan.copy()
         return plan^
     var mark = classical_getattribute(model, PythonObject("_mojolearn_member"), context)
-    plan.family = MEMBER_FAMILY_XLINEAR
+    # the Sgd family's classes (lane typed-core-L1 wave 4g) run on their own
+    # member (core/sgd_member.mojo), every other class here on XLinear's
+    plan.family = MEMBER_FAMILY_SGD if Int(py=mark[0]) == MEMBER_FAMILY_SGD else MEMBER_FAMILY_XLINEAR
     plan.kind = Int(py=mark[1])
     plan.route = device_route_value(entries.owner)
-    plan.member = member_resolve_family(MEMBER_FAMILY_XLINEAR, plan.route)
+    plan.member = member_resolve_family(plan.family, plan.route)
     return plan^
 
 
@@ -1819,7 +1834,15 @@ def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, sourc
         # the old decision of no rows wrote nothing (the member reads no
         # empty view)
         return prediction
-    var held = _xl_regressor_hold(model, fields, _int(stored_link), entries, context)
+    var link = _int(stored_link)
+    # the `_link` word this call already read: SGDRegressor and
+    # PassiveAggressiveRegressor mark their Sgd member fit with
+    # XL_LINK_SGD_MEMBER (identity prediction; lane typed-core-L1 wave 4g)
+    var held: MemberHeldView
+    if link == XL_LINK_SGD_MEMBER:
+        held = _xl_sgd_hold(model, fields, False, entries, context)
+    else:
+        held = _xl_regressor_hold(model, fields, link, entries, context)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.dst = MemberMatrix(labels_address(prediction), x.rows, 1)
@@ -2090,8 +2113,15 @@ def _xl_classifier_hold(model: PythonObject, fields: PythonObject, entries: XLin
     if held.published:
         return held^
     var plan = _xl_public_plan(model, entries, context)
-    plan.params = _xl_import_words(model, fields, plan.kind, LINK_IDENTITY)
-    var state = xlinear_member_state(model, fields, context, PythonObject(None), plan)
+    var state: Int
+    if plan.family == MEMBER_FAMILY_SGD:
+        # an SGDClassifier / Perceptron / PassiveAggressiveClassifier: the same
+        # two views (coef_ (T, d), intercept_ (T,)) of its Sgd member state
+        plan.params = _xl_sgd_import_words(fields, plan.kind)
+        state = sgd_member_state(model, fields, context, PythonObject(None), plan)
+    else:
+        plan.params = _xl_import_words(model, fields, plan.kind, LINK_IDENTITY)
+        state = xlinear_member_state(model, fields, context, PythonObject(None), plan)
     var owner = _xl_classifier_pack_views(model, fields, context, plan, state, entries.owner, PythonObject(None),
         False)
     held.plan = plan^
@@ -2144,4 +2174,288 @@ def xl_classifier_public_query(model: PythonObject, fields: PythonObject, source
     _ = held.keeper
     if codes:
         return classical_decode_labels(py_item(fields, nk[].k_classes_), result, _xl_scope(entries, context))
+    return result
+
+
+# ------------------------------------------------------------------- SGD
+# The Sgd family's public doors (lane typed-core-L1 wave 4g): SGDRegressor,
+# PassiveAggressiveRegressor, SGDClassifier, Perceptron,
+# PassiveAggressiveClassifier and SGDOneClassSVM fit on their member
+# (core/sgd_member.mojo: the same `xl_fit_run` / `xl_class_fit_run` request
+# the door built), PACK as views, and predict through the held state. The
+# classifiers' decision_function / predict are `xl_classifier_public_query`
+# (their fit writes `_link`), the regressors' predict
+# `xl_regressor_public_predict` (`_link` = XL_LINK_SGD_MEMBER).
+
+
+def _xl_sgd_import_words(fields: PythonObject, kind: Int) raises -> List[Float64]:
+    """The NEW words of a fitted Sgd model's import (no fit checks: the old
+    predict made none): the kind, and SGDClassifier's probability word from
+    its `loss` (read here, on the import only)."""
+    var words = List[Float64](length=SGD_MEMBER_PARAMS, fill=0.0)
+    words[0] = Float64(kind)
+    if kind == SGD_MEMBER_CLASSIFIER:
+        var loss = py_get(fields, x_linear_keys()[].k_loss)
+        if loss is not None and _eq(loss, PythonObject("log_loss")):
+            words[19] = 1.0
+    return words^
+
+
+def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    state: Int, plan_key: PythonObject, classes: PythonObject, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS of an Sgd state: hand `state` to the estimator's held
+    owner (one record write) and point `coef_` ((T, d) for a classifier,
+    else (d,)) and `intercept_` ((T,); SGDOneClassSVM `offset_` (1,)) at
+    views of its COEF / INTERCEPT blocks; `fit`: the old
+    `xl_fit_sgd_*_pack` order (classes_, n_iter_, t_, n_features_in_,
+    fit_loop_, coef_, intercept_ / offset_), then `_link` (the split mark;
+    SGDOneClassSVM has none). Returns the owner. Used by fit and by the
+    hold's import fallback (`fit` False: the two re-pointed fields only)."""
+    var nk = x_linear_keys()
+    var kind = plan.kind
+    var classifier = kind >= SGD_MEMBER_CLASSIFIER and kind <= SGD_MEMBER_PA_CLASSIFIER
+    var call = MemberCall(plan.route, state)
+    var coef_address = 0
+    var outputs = 0
+    var d = 0
+    var intercept_address = 0
+    var n_iter = 0
+    var t = 0.0
+    var loop_iterations = 0
+    var loop_ms = 0.0
+    try:
+        call.block = MEMBER_BLOCK_COEF
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        coef_address = call.dst.data
+        outputs = call.dst.rows
+        d = call.dst.cols
+        call.block = MEMBER_BLOCK_INTERCEPT
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        intercept_address = call.dst.data
+        if fit:
+            call.block = MEMBER_BLOCK_SCALARS
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+            n_iter = Int(scalars[0])
+            t = scalars[1]
+            call.block = SGD_MEMBER_BLOCK_FIT_LOOP
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            var loop = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+            loop_iterations = Int(loop[0])
+            loop_ms = loop[1]
+    except error:
+        member_free(plan, call)
+        raise error^
+    # THE BLOCK LIST of the Sgd kinds: coef_ -> COEF, intercept_ (offset_)
+    # -> INTERCEPT (both views, compared: every query reads both); no words.
+    var views: List[Int] = [coef_address, intercept_address]
+    var words = List[Float64]()
+    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var coef = member_view_native_array(owner, coef_address, outputs if classifier else d, d if classifier else 0,
+        "<f4", context)
+    var intercept = member_view_native_array(owner, intercept_address, outputs, 0, "<f4", context)
+    if fit:
+        if classifier:
+            py_setitem(fields, nk[].k_classes_, classes)
+        py_setitem(fields, nk[].k_n_iter_, PythonObject(n_iter))
+        py_setitem(fields, nk[].k_t_, PythonObject(t))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
+        # fit_loop_ (lane alm-linear): (epochs run, the epoch loop's
+        # milliseconds); not archived (a loaded model has none)
+        py_setitem(fields, nk[].k_fit_loop_, Python.tuple(PythonObject(loop_iterations), PythonObject(loop_ms)))
+    py_setitem(fields, nk[].k_coef_, coef)
+    if kind == SGD_MEMBER_ONE_CLASS:
+        py_setitem(fields, nk[].k_offset_, intercept)
+    else:
+        py_setitem(fields, nk[].k_intercept_, intercept)
+        if fit:
+            py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY if classifier else XL_LINK_SGD_MEMBER))
+    return owner
+
+
+def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """fit of the six Sgd classes (`kind`, core/sgd_member.mojo): the
+    kind's refusals and words (`sgd_member_words`: the old
+    `xl_fit_sgd_*_unpack` and `_xl_sgd_build` checks), the route, X, y (a
+    classifier's codes: `_xl_class_codes`, the old encode, length and
+    one-class refusals), the weights (`admit_weight_words`, as
+    `_xl_with_weights`), a classifier's class-weight table (the door's own,
+    MEMBER_CW_GIVEN), then the member's FIT with the GIL released (the same
+    request; the member makes the one targets|weights join the door made)
+    and PACK as views. Nothing is published before the fit returned."""
+    var nk = x_linear_keys()
+    var fields = py_fields(model)
+    var words = sgd_member_words(model, fields, kind, False, context)
+    xl_ops_require(entries)
+    var x = _xl_matrix(args[0], _name(model), context)
+    var n = x.rows
+    var classifier = kind >= SGD_MEMBER_CLASSIFIER and kind <= SGD_MEMBER_PA_CLASSIFIER
+    var flags = 0
+    var y_keep = PythonObject(None)
+    var y_addr = 0
+    var classes = PythonObject(None)
+    var k = 0
+    if classifier:
+        var labels = _xl_class_codes(model, args[1], n, _xl_scope(entries, context))
+        classes = labels.classes
+        y_keep = labels.codes
+        y_addr = labels_address(labels.codes)
+        k = len(labels.classes)
+        flags = MEMBER_CODES_ADMITTED
+    elif kind != SGD_MEMBER_ONE_CLASS:
+        var y = _xl_vector(args[1], n, context)
+        y_keep = y.array
+        y_addr = y.address
+        _ = y^
+    # scikit-learn's PassiveAggressive*.fit takes no sample_weight (its
+    # arguments are (X, y))
+    var w_keep = PythonObject(None)
+    var w_addr = 0
+    if kind != SGD_MEMBER_PA_REGRESSOR and kind != SGD_MEMBER_PA_CLASSIFIER and args[2] is not None:
+        var w = admit_weight_words(args[2], n, context)
+        w_keep = w.array
+        w_addr = w.address
+        _ = w^
+    var table = PythonObject(None)
+    if classifier:
+        var class_weight = py_item(fields, nk[].k_class_weight)
+        if class_weight is not None:
+            var weights = xl_class_weights_unpack(class_weight, classes, context)
+            table = weights[0]
+            flags |= MEMBER_CW_GIVEN | (MEMBER_CW_GIVEN_BALANCED if weights[1] else 0)
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = words^
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.address, n, x.cols)
+    if classifier:
+        call.y = MemberMatrix(y_addr, n, 1, MEMBER_I32)
+        call.classes = k
+    elif y_addr != 0:
+        call.y = MemberMatrix(y_addr, n, 1)
+    if w_addr != 0:
+        call.weights = MemberMatrix(w_addr, n, 1)
+    if table is not None:
+        call.y_given = MemberMatrix(labels_address(table), k, 1)
+    call.flags = flags
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        _xl_refuse_as_model(error^, model)
+    _ = x
+    _ = y_keep
+    _ = w_keep
+    _ = table
+    _ = _xl_sgd_pack_views(model, fields, context, plan, call.state, entries.owner, classes, True)
+    return model
+
+
+def _xl_sgd_hold(model: PythonObject, fields: PythonObject, offset: Bool, entries: XLinearOps,
+    context: PythonObject) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD of an Sgd regressor (`offset` False) or
+    SGDOneClassSVM (`offset`): the held state when `coef_` and `intercept_`
+    (`offset_`) are still its views; else (load, unpickle, clone, an
+    assigned field) the fields imported ONCE into a new state, kept, and the
+    two fields re-pointed to its views."""
+    var nk = x_linear_keys()
+    var coef_address = -1
+    var intercept_address = -1
+    try:
+        coef_address = Int(py=classical_address(py_item(fields, nk[].k_coef_)))
+        intercept_address = Int(py=classical_address(py_item(fields, nk[].k_offset_ if offset else nk[].k_intercept_)))
+    except:
+        coef_address = -1
+    var views: List[Int] = [coef_address, intercept_address]
+    var held = member_held_view(model, entries.owner, context, views, List[Float64]())
+    if held.published:
+        return held^
+    var plan = _xl_public_plan(model, entries, context)
+    plan.params = _xl_sgd_import_words(fields, plan.kind)
+    var state = sgd_member_state(model, fields, context, PythonObject(None), plan)
+    var owner = _xl_sgd_pack_views(model, fields, context, plan, state, entries.owner, PythonObject(None), False)
+    held.plan = plan^
+    held.state = state
+    held.keeper = owner
+    held.published = True
+    return held^
+
+
+def _xl_sgd_query(model: PythonObject, held: MemberHeldView, x: AdmittedX, operation: Int, dst: MemberMatrix) raises:
+    """RUN of one held Sgd query over an admitted X (rows > 0) into `dst`,
+    the GIL released; X's finite test deferred to the decision entry when
+    the admission deferred it (MEMBER_X_UNTESTED)."""
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(x.address, x.rows, x.cols)
+    call.dst = dst
+    call.flags = 0 if x.finite else MEMBER_X_UNTESTED
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except error:
+        _xl_refuse_as_model(error^, model)
+
+
+def xl_one_class_public(model: PythonObject, operation: Int, source: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """SGDOneClassSVM.decision_function (X @ coef - offset), score_samples
+    (X @ coef) and (`operation` 2) predict (the codes -1 / +1 as int64),
+    RUN by the held member state. The old door's checks in its order
+    (fitted, route, X, width); `operation`: 0 decision, 1 score_samples,
+    2 predict."""
+    var fields = py_fields(model)
+    _xl_check_fitted(fields, model)
+    xl_ops_require(entries)
+    var x = _xl_matrix(source, _name(model), context)
+    _xl_width(x.view(), fields, model)
+    var held = _xl_sgd_hold(model, fields, True, entries, context)
+    if operation == 2:
+        var codes = admitted_vector(x.rows, "<i4", context)
+        if x.rows > 0:
+            _xl_sgd_query(model, held, x, MEMBER_OP_PREDICT, MemberMatrix(labels_address(codes), x.rows, 1, MEMBER_I32))
+        # the old PACK: the int32 codes as int64
+        var wide = admitted_vector(x.rows, "<i8", context)
+        labels_cast(labels_address(codes), "<i4", labels_address(wide), "<i8", x.rows, context)
+        _ = x
+        _ = held.keeper
+        return wide
+    var scores = admitted_vector(x.rows, "<f4", context)
+    if x.rows > 0:
+        _xl_sgd_query(model, held, x, MEMBER_OP_DECISION if operation == 0 else MEMBER_OP_SCORE_SAMPLES,
+            MemberMatrix(labels_address(scores), x.rows, 1))
+    _ = x
+    _ = held.keeper
+    return scores
+
+
+def xl_sgd_public_proba(model: PythonObject, source: PythonObject, entries: XLinearOps,
+    context: PythonObject) raises -> PythonObject:
+    """SGDClassifier.predict_proba (loss='log_loss'): the sigmoid scores,
+    (n, 2) for two classes else (n, classes), RUN by the held member state
+    (XL_OP_DECISION_ROWS, the same entry). The old door's checks in its
+    order (the loss, fitted, route, X, width)."""
+    var nk = x_linear_keys()
+    var fields = py_fields(model)
+    if not _eq(py_item(fields, nk[].k_loss), PythonObject("log_loss")):
+        raise Error("AttributeError: probability estimates are not available for loss=" + _repr(py_item(fields, nk[].k_loss)))
+    _xl_check_fitted(fields, model)
+    xl_ops_require(entries)
+    var x = _xl_matrix(source, _name(model), context)
+    _xl_width(x.view(), fields, model)
+    var held = _xl_classifier_hold(model, fields, entries, context)
+    # the width: the state's decision rows (one export word; the old door read
+    # them from coef_ on every call)
+    var call = MemberCall(held.plan.route, held.state)
+    call.block = MEMBER_BLOCK_COEF
+    _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+    var outputs = call.dst.rows
+    var width = 2 if outputs == 1 else outputs
+    var result = admitted_array(Python.tuple(x.rows, width), "<f4", context)
+    if x.rows > 0:
+        _xl_sgd_query(model, held, x, MEMBER_OP_PREDICT_PROBA, MemberMatrix(labels_address(result), x.rows, width))
+    _ = x
+    _ = held.keeper
     return result
