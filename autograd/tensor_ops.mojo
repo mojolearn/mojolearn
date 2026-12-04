@@ -3,7 +3,7 @@
 """THE BROADER TENSOR-OP LIBRARY: the typed entries (lane tensor-ops, 2026-12-04).
 
 Every public operation here is a TYPED Mojo function: a session (`OpsSession[E]`), integer handles, integers,
-floats and strings in; handles out. No PythonObject reaches this module or anything below it. The Python door
+floats and strings in; handles out. No Python object type reaches this module or anything below it. The Python door
 (providers/python/tensor_ops_pyapi_door.mojo) only unpacks a call's arguments into these types, calls one entry
 and packs the handles; the native checks (checks/native_tests/tensor_ops.mojo) call these entries directly, so a
 later DLPack / PyTorch / R adapter calls the same functions the door calls.
