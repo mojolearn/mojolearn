@@ -31,6 +31,7 @@ SERIAL BY NATURE: one member's admission or publication (a few record reads
 and seven block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
+from std.math import nan
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_f32
@@ -928,6 +929,10 @@ def _init_words(fields: PythonObject, name: String, context: PythonObject, mut w
     _ = py_call(held.append, start)
 
 
+#: n_components None in the dictionary-learning NEW words (core/xdecomp_member.mojo `_count_given`).
+comptime _DL_NONE = nan[DType.float64]()
+
+
 def _dl_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     mut owner: MemberOwner) raises -> Bool:
     # `dictionary_learning_fit` / `minibatch_dictionary_fit`: the algorithm
@@ -943,7 +948,8 @@ def _dl_admit(model: PythonObject, fields: PythonObject, kind: Int, context: Pyt
     var words = List[Float64](length=count, fill=0.0)
     words[0] = Float64(kind)
     var requested = fields["n_components"]
-    words[8] = -1.0 if requested is None else Float64(decomp_int(requested))
+    # None is NaN; a given count goes as given, a negative one included (wave 4g, the member's `_count_given`)
+    words[8] = _DL_NONE if requested is None else Float64(decomp_int(requested))
     var method = dl_fit_index(fields["fit_algorithm"])
     if kind == XDECOMP_KIND_DL:
         var dw = dl_dict_words(-1, fields["alpha"], fields["max_iter"], fields["tol"], method, fields["random_state"],
@@ -1018,7 +1024,7 @@ def _spca_admit(model: PythonObject, fields: PythonObject, kind: Int, context: P
     var words = List[Float64](length=count, fill=0.0)
     words[0] = Float64(kind)
     var requested = fields["n_components"]
-    words[1] = -1.0 if requested is None else Float64(decomp_int(requested))
+    words[1] = _DL_NONE if requested is None else Float64(decomp_int(requested))
     if kind == XDECOMP_KIND_SPCA:
         var dw = dl_dict_words(-1, fields["alpha"], fields["max_iter"], fields["tol"], dl_fit_index(method),
                                fields["random_state"], False, False, PythonObject(1000))

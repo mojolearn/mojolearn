@@ -83,19 +83,20 @@ Coding words of kinds 9, 10, 11 ([1 .. 7], `_coding_words`):
   [3] the lasso / threshold alpha (transform_alpha, else alpha, else 1)
   [4] transform_max_iter (lasso only, else 0)   [5] positive_code (lasso)
   [6] positive_code (threshold)   [7] split_sign 0 / 1
-DictionaryLearning (23): [8] n_components (-1 None) [9] alpha [10] max_iter
+DictionaryLearning (23): [8] n_components (NaN None; any other value as
+  given, a negative one included, as the old doors: wave 4g) [9] alpha [10] max_iter
   [11] tol [12] fit_algorithm 0 lars, 1 cd [13] seed (random_state &
   0xFFFFFFFF) [14] positive_dict [15] positive_code [16] transform_max_iter
   [17 .. 19] code_init, [20 .. 22] dict_init (address of the admitted
   float32 matrix pinned by the plan, 0 none; rows; columns: lane mf-nbr6)
-MiniBatchDictionaryLearning (23): [8] n_components [9] batch_size [10] seed
+MiniBatchDictionaryLearning (23): [8] n_components (as above) [9] batch_size [10] seed
   [11] shuffle [12] max_iter [13] max_no_improvement (-1 None) [14]
   fit_algorithm [15] transform_max_iter [16] positive_dict [17]
   positive_code [18] alpha [19] tol [20 .. 22] dict_init (as above)
 SparseCoder (11): [8] the address of the admitted float32 dictionary (the
   admit pins it; the fit copies it into components_) [9] its rows [10] its
   columns
-SparsePCA (14): [1] n_components [2] alpha [3] max_iter [4] tol [5] method
+SparsePCA (14): [1] n_components (NaN None, as above) [2] alpha [3] max_iter [4] tol [5] method
   0 lars, 1 cd [6] seed [7] ridge_alpha [8 .. 10] V_init, [11 .. 13] U_init
   (as the dictionary learners' starts)
 MiniBatchSparsePCA (11): [1] n_components [2] alpha [3] batch_size [4] seed
@@ -1467,6 +1468,13 @@ def _kit_start(slot: _Slot, mut kit: DKit, at: Int) raises -> Int:
     return kit.borrow(address, Int(slot[].words[at + 1]), Int(slot[].words[at + 2]))
 
 
+@always_inline
+def _count_given(word: Float64) -> Bool:
+    """A dictionary-learning n_components word: NaN is None, any other value
+    the caller's count as given (wave 4g; was: below 0 read as None)."""
+    return word == word
+
+
 def _fit_dl(slot: _Slot, call: _Call) raises:
     """bindings/dict_learning_native_pack.mojo `dictionary_learning_fit` /
     `minibatch_dictionary_fit` over the borrowed X, with the caller's
@@ -1484,7 +1492,7 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var nc = dl_fit_components(m, slot[].words[8] >= 0.0, Int(slot[].words[8]) if slot[].words[8] >= 0.0 else 0)
+        var nc = dl_fit_components(m, _count_given(slot[].words[8]), Int(slot[].words[8]) if _count_given(slot[].words[8]) else 0)
         var d = -1
         var code = -1
         var scalars = List[Float64]()
@@ -1560,7 +1568,7 @@ def _fit_spca(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        var nc = dl_fit_components(m, slot[].words[1] >= 0.0, Int(slot[].words[1]) if slot[].words[1] >= 0.0 else 0)
+        var nc = dl_fit_components(m, _count_given(slot[].words[1]), Int(slot[].words[1]) if _count_given(slot[].words[1]) else 0)
         var dict_words = DictWords(nc, 0.0, 0, 0.0, 0, 0, False, False, 0)
         var mb = MiniBatchWords(1, 0, False, 0, -1, 0, 0, False, False, 0.0, 0.0)
         var encode = EncodeWords(0, 0, 1.0, 0, 0, False, False)
