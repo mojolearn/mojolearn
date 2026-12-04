@@ -320,11 +320,15 @@ def test_ripley_grid_pairs() raises:
     var xy = lattice20()
     var codes = List[Int32](length=400, fill=Int32(0))
     var sup: List[Float32] = [0, 0.5, 1.0, 1.5]
-    # Squidpy's pairs below 1.5: 760 at 1, 722 at sqrt 2; the hull has area 361; K = 2 pairs / N / (N / area)
+    # Squidpy's pairs within 1.5: 760 at 1, 722 at sqrt 2; the hull has area 361; K = 2 pairs / N / (N / area).
+    # Squidpy counts a pair at distance at most r (KDTree.two_point_correlation; api-gaps-sc made the product
+    # non-strict), so r = 1 holds the 760 pairs at distance 1 and r = 0.5 none
     var l = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_SQUIDPY, RP_WINDOW_HULL, 0, 0, 0, 0, 1, 0, 0)
     var want = 2.0 * 1482.0 / 400.0 / (400.0 / 361.0)
-    require(l.obs[2] == Float32(0) and near(l.obs[3], want, 1.0e-5),
-            "grid K (Squidpy): " + String(l.obs[3]) + ", expected " + String(want))
+    var want1 = 2.0 * 760.0 / 400.0 / (400.0 / 361.0)
+    require(l.obs[1] == Float32(0) and near(l.obs[2], want1, 1.0e-5) and near(l.obs[3], want, 1.0e-5),
+            "grid K (Squidpy): " + String(l.obs[1]) + ", " + String(l.obs[2]) + ", " + String(l.obs[3])
+            + ", expected 0, " + String(want1) + ", " + String(want))
     # translation in the window [0, 19]^2 (area 361): sum over ordered pairs within 1.5 of the weights
     var kt = ripley_run(xy, codes, 1, RP_MODE_K, sup, RP_CORR_TRANSLATION, RP_WINDOW_GIVEN, 0, 19, 0, 19, 1, 0, 0)
     var tot = 0.0
