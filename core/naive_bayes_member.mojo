@@ -70,7 +70,9 @@ least one); sample weights one host float32 column
 (`MEMBER_CAN_SAMPLE_WEIGHT`). PREDICT writes codes, one column, int32 or
 int64 as `dst` says. PREDICT_PROBA writes rows x classes, float64 on a
 route with NB_ROUTE_PROBA64, else float32 (`MEMBER_OP_OUTPUTS` answers
-which). No score, no decision function, no partial fit, no column index, no
+which). PREDICT with MEMBER_FAMILY_QUERY: block NB_QUERY_LOG_PROBA /
+NB_QUERY_JOINT, rows x classes float32. PARTIAL_FIT: GaussianNB only (see
+NB_PARTIAL_CODES). No score, no decision function, no column index, no
 device-home view, no sparse X (the estimator's CSR route stays its door's).
 
 `call.row_index` (`MEMBER_CAN_ROW_INDEX`, answered only on a route that can
@@ -123,15 +125,16 @@ host's cores; the programs are the family's and run on the route's device.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from bindings.prep_classify_prog_run import (
-    ClsProgram, ClsRunPlan, ClsBorrowed, ClsLabels, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA,
+    ClsProgram, ClsRunPlan, ClsBorrowed, ClsLabels, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG,
     CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
-    cls_gnb_fit_program, cls_dnb_counts, cls_dnb_params, cls_score_program, cls_borrowed_run,
+    cls_gnb_fit_program, cls_gnb_partial_program, cls_dnb_counts, cls_dnb_params, cls_score_program, cls_borrowed_run,
     cls_cat_count_program, cls_cat_categories, cls_cat_bounds, cls_cat_table_program,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
-    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_FAMILY_QUERY,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_DOOR,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
@@ -178,6 +181,20 @@ comptime NB_ROUTE_TAKE_ROWS = 16
 comptime NB_ROUTE_PROBA64 = 32
 comptime NB_ROUTE_CLASS_ONEPASS = 64
 comptime NB_ROUTE_NB_ONEPASS = 128
+
+# MEMBER_OP_PARTIAL_FIT (GaussianNB; default off: no MEMBER_CAN_PARTIAL_FIT
+# bit, the public door calls it; lane typed-core-L2, wave 4g), family-local
+# `call.block`: NB_PARTIAL_CODES, y is the door's walk's int32 class codes;
+# 1 + k, y is the raw label words of lab_load kind k (int32 words) and `dst`
+# the K exact ascending float32 class words, looked up on the device (the
+# door's `_partial_dev`). `call.classes`: the class count on the first call
+# (0 or the same after). An unknown label: `call.value` = their count and the
+# state is unchanged.
+comptime NB_PARTIAL_CODES = 0
+# MEMBER_FAMILY_QUERY blocks (call.block of PREDICT; dst rows x classes
+# float32): the door's `_predict_log_proba` and `_joint_log_proba`.
+comptime NB_QUERY_LOG_PROBA = 1
+comptime NB_QUERY_JOINT = 2
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -616,6 +633,108 @@ def _fit_gaussian(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+def _keep_into(mut block: List[Float32], source: _F32P, count: Int):
+    """A partial_fit's merged block into the state: copied over the state's
+    own words when they are the same size (every call after the first: the
+    public views of them stay the state's, and nothing is allocated), else
+    one new block (the first call)."""
+    if len(block) != count:
+        block = _copy_out(source, count)
+        return
+    if count > 0:
+        unsafe_memcpy(dest=block.unsafe_ptr(), src=source, count=count)
+
+
+def _partial_labels(call: _Call, n: Int, estimator: String) raises -> ClsLabels:
+    """The batch's labels of a PARTIAL_FIT (call.block, NB_PARTIAL_CODES or
+    1 + a lab_load kind; the door's `partial_labels`): the walk's int32 codes
+    in `y`, one per row; or the raw label words in `y` with the K exact
+    ascending float32 class words in `dst`, looked up on the device."""
+    if call[].block == NB_PARTIAL_CODES:
+        if not call[].y.dense_host(MEMBER_I32) or call[].y.cols != 1 or call[].y.rows != n:
+            raise Error("TypeError: a " + estimator + " member's partial_fit reads y as one host int32 column of "
+                        + "class codes, one per row of X")
+        return ClsLabels(False, n, n, 0, 0, 0)
+    if not call[].y.dense_host(MEMBER_I32) or not call[].dst.dense_host(MEMBER_F32):
+        raise Error("TypeError: a " + estimator + " member's device-coded partial_fit reads the label words in y "
+                    + "(int32) and the class words in dst (float32)")
+    return ClsLabels(True, n, 0, call[].y.rows * call[].y.cols, call[].block - 1, call[].dst.rows * call[].dst.cols)
+
+
+def _partial_gaussian(slot: _Slot, call: _Call) raises:
+    """GaussianNB.partial_fit: the door's partial program (`_gnb_partial_fit`,
+    `cls_gnb_partial_program`) over the caller's views, merged into the
+    state's own class_count_, theta_ and `_raw_var` (none on the first call,
+    which merges into zeros); the merged blocks are copied over the state's
+    words (`_keep_into`). An unknown label of a device-coded batch: call.value
+    = their count and the state is left as it was (the door names them)."""
+    var estimator = String("GaussianNB")
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member's partial_fit takes no row index")
+    var rows = _rows(call, estimator)
+    var n = rows.n
+    var d = rows.d
+    if n < 1 or d < 1:
+        raise Error("ValueError: a " + estimator + " member fits at least one row and one feature")
+    var first = not slot[].fitted
+    var K = call[].classes if first else slot[].classes
+    if K < 1 or (call[].classes != 0 and call[].classes != K):
+        raise Error("ValueError: a " + estimator + " member's partial_fit keeps the classes of its first call")
+    if not first and d != slot[].features:
+        raise Error("mojolearn: X has " + String(d) + " features, but " + estimator + " was fitted with "
+                    + String(slot[].features))
+    var weighted = call[].weights.rows > 0
+    if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1
+                     or call[].weights.rows != n):
+        raise Error("TypeError: a " + estimator + " member reads sample weights as one host float32 column, "
+                    + "one per row of X")
+    var labels = _partial_labels(call, n, estimator)
+    var p = slot[].words.unsafe_ptr()
+    var priors = _priors(slot, NB_GAUSSIAN_PARAM_HEAD, K, estimator)
+    var prev = List[Int]()
+    if not first:
+        prev = [K, K * d, K * d]
+    var onepass = (call[].route.flags & NB_ROUTE_CLASS_ONEPASS) != 0
+    var program = ClsProgram(p[3] != 0.0)
+    var o = cls_gnb_partial_program(program, n, d, K, labels, p[1], weighted, prev, len(priors) != 0, priors,
+                                    onepass)
+    # The records in `cls_gnb_partial_program`'s order: X, the labels (the
+    # codes; or the label words, then the class words), the weights, then the
+    # previous class_count_, theta_ and `_raw_var`.
+    var sources = List[ClsBorrowed](capacity=7)
+    sources.append(_x_source(call, rows))
+    if labels.dev:
+        sources.append(_plain(call[].y.data, labels.label_words))
+        sources.append(_plain(call[].dst.data, labels.K))
+    else:
+        sources.append(_plain(call[].y.data, n))
+    if weighted:
+        sources.append(_plain(call[].weights.data, n))
+    if not first:
+        sources.append(_plain(Int(slot[].class_count.unsafe_ptr()), K))
+        sources.append(_plain(Int(slot[].theta.unsafe_ptr()), K * d))
+        sources.append(_plain(Int(slot[].raw_variance.unsafe_ptr()), K * d))
+    var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
+    call[].value = 0.0
+    if o.neg != CLS_NONE and done.arena.f32(o.neg)[0] > 0:
+        call[].value = Float64(done.arena.f32(o.neg)[0])
+        _ = done^
+        return
+    var f = o.fit
+    _keep_into(slot[].theta, done.arena.f32(f.theta), K * d)
+    _keep_into(slot[].variance, done.arena.f32(f.var_), K * d)
+    _keep_into(slot[].constant, done.arena.f32(f.cst), K)
+    _keep_into(slot[].class_count, done.arena.f32(f.cnt), K)
+    _keep_into(slot[].class_prior, done.arena.f32(f.prior), K)
+    _keep_into(slot[].raw_variance, done.arena.f32(f.raw), K * d)
+    slot[].scalars = [Float64(d), Float64(K), Float64(done.arena.f32(f.eps)[0])]
+    _ = done^  # the copies read its arena: named after them (freed at the last named use)
+    slot[].features = d
+    slot[].classes = K
+    slot[].label_dtype = MEMBER_I32 if first else slot[].label_dtype
+    slot[].fitted = True
+
+
 def _fit_discrete(slot: _Slot, call: _Call) raises:
     """MultinomialNB / BernoulliNB / ComplementNB fit: the door's dense fit
     program (`_fit_counts`, `_prior_stages`, the class's `_params`) over the
@@ -783,10 +902,17 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     if n < 1:
         raise Error("ValueError: a " + estimator + " member scores at least one row")
     var proba = operation == MEMBER_OP_PREDICT_PROBA
+    var query = call[].block if (operation == MEMBER_OP_PREDICT
+                                 and (call[].flags & MEMBER_FAMILY_QUERY) != 0) else 0
+    if query != 0 and query != NB_QUERY_LOG_PROBA and query != NB_QUERY_JOINT:
+        raise Error("ValueError: a " + estimator + " member has no family query " + String(query))
     var p64 = proba and (call[].route.flags & NB_ROUTE_PROBA64) != 0
     if not call[].dst.given() or call[].dst.home != 0 or call[].dst.stride != call[].dst.cols or call[].dst.offset != 0:
         raise Error("TypeError: a " + estimator + " member writes a dense host view")
-    if proba:
+    if query != 0:
+        if call[].dst.rows != n or call[].dst.cols != K or call[].dst.dtype != MEMBER_F32:
+            raise Error("ValueError: the log-probability buffer holds " + String(K) + " float32 values per row of X")
+    elif proba:
         if call[].dst.rows != n or call[].dst.cols != K or call[].dst.dtype != (MEMBER_F64 if p64 else MEMBER_F32):
             raise Error("ValueError: the probability buffer holds " + String(K) + (" float64" if p64 else " float32")
                         + " values per row of X")
@@ -822,8 +948,9 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
         c = _plain(0, 0)
     var program = ClsProgram(p[3] != 0.0)
     var o = cls_score_program(program, kind, CLS_NONE, n, d, K, a.words, b.words, c.words,
-                              CLS_W_PROBA if proba else CLS_W_PREDICT, p64, False, has_threshold, threshold,
-                              cmax)
+                              CLS_W_PROBA if proba else (CLS_W_LOG if query == NB_QUERY_LOG_PROBA else (
+                                  0 if query == NB_QUERY_JOINT else CLS_W_PREDICT)),
+                              p64, False, has_threshold, threshold, cmax)
     var sources = List[ClsBorrowed](capacity=4)
     sources.append(_x_source(call, rows))
     sources.append(a)
@@ -837,6 +964,13 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     if kind == NB_KIND_CATEGORICAL:
         _cat_refusals(done.arena.address, o.chk, d, slot[].categories)
+    if query != 0:
+        # The log probabilities or the joint log likelihood, n x K float32:
+        # `done` named again after the copy (its arena).
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+                      src=done.arena.f32(o.lp if query == NB_QUERY_LOG_PROBA else o.jll), count=n * K)
+        _ = done^
+        return
     if proba:
         # float64 probabilities are two arena words each
         # `done` owns the arena the copy reads: named again after the copy
@@ -1126,6 +1260,8 @@ def _naive_bayes_member(operation: Int, address: Int) raises -> Int:
                 _fit_categorical(slot, call)
             else:
                 _fit_discrete(slot, call)
+        elif operation == MEMBER_OP_PARTIAL_FIT and slot[].kind() == NB_KIND_GAUSSIAN:
+            _partial_gaussian(slot, call)
         elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:
             _score(slot, call, operation)
         elif operation == MEMBER_OP_EXPORT:
