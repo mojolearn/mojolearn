@@ -302,7 +302,9 @@ def _ln_oracle(q_m: List[Float32], q_v: List[Float32], rows: Int, k_dim: Int, dr
                 var sd = ftz(identical_sqrt(ftz(q_v[r * k_dim + k])))
                 z[k] = ftz(ftz(q_m[r * k_dim + k]) + ftz(identical_mul(sd, ftz(e))))
                 top = z[k] if k == 0 else max(top, z[k])
-            softmax_row_from_max_f32(z.unsafe_ptr(), z.unsafe_ptr(), 0, k_dim, top)
+            # In place (y may be x): one MutAnyOrigin pointer, since two borrows of z are an aliasing error.
+            var zp = z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            softmax_row_from_max_f32(zp, zp, 0, k_dim, top)
             for k in range(k_dim):  # small-loop(oracle sum)
                 out[r * k_dim + k] = ftz(out[r * k_dim + k] + z[k])
     var inv = ftz(identical_div(Float32(1), Float32(draws)))

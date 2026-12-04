@@ -169,7 +169,8 @@ def test_ks_by_hand() raises:
     require(_near(outf[1], 1.0 / 70.0, 1e-6), "greater p = 1 / 70")
     _ks(a, b, SC_KS_LESS, outi, outf)
     require(outf[0] == Float32(0) and outf[1] == Float32(1), "less: D = 0, p = 1")
-    _ks(a, a, SC_KS_TWO_SIDED, outi, outf)
+    var a_again = a.copy()  # the same sample in a second buffer: _ks takes both samples mutably
+    _ks(a, a_again, SC_KS_TWO_SIDED, outi, outf)
     require(outf[0] == Float32(0) and outf[1] == Float32(1), "a sample against itself")
 
 

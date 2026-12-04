@@ -567,8 +567,13 @@ def _mt_compare(srt: List[Float64], method: Int, maxiter: Int, alpha: Float64, c
         for l in range(m):  # small-loop: the oracle's hommel positions
             mt_hommel_fold_unit(l, sp, m, cp, qp)
         _ = len(cim)
+    # The staged words and the reject pointer as locals: a reference into `got` held across the
+    # construction of a later argument is an invalidated interior reference.
+    var staged1 = got[2][1]
+    var staged2 = got[2][2]
+    var rp = PB(unsafe_from_address=Int(rej.unsafe_ptr()))
     var status = _oracle_sorted_words(sp, m, method, bitcast[DType.uint64](alpha), maxiter, bitcast[DType.uint64](cm),
-                                      got[2][1], got[2][2], qp, PB(unsafe_from_address=Int(rej.unsafe_ptr())))
+                                      staged1, staged2, qp, rp)
     require(UInt64(status) == got[2][0], what + ": status")
     if status != MT_OK:
         return
