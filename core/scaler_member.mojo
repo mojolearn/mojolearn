@@ -10,7 +10,9 @@ the scaler kernel entry (prep table PREP_TABLE_SCALER), `second` the x_prep
 transport entry (the programs), `flags` bit SCALER_ROUTE_DIRECT: the direct
 kernels are used (the image's answer, read once at the caller's UNPACK). The same calls the doors make
 (bindings/scaler_native_door.mojo, bindings/minmax_native_door.mojo). No
-kernel is touched. No score (neither class has one).
+kernel is touched. No score (neither class has one). MEMBER_OP_PARTIAL_FIT
+(lane pyout-w4-L6): MinMaxScaler, the public door's partial_fit moved here
+(`_partial_fit`); the stats block is updated in place.
 
 MEMBER_OP_NEW parameters (Float64 words, 6):
   [0] kind: 0 StandardScaler, 1 MinMaxScaler
@@ -68,6 +70,7 @@ from core.scaler_core import (
     ScalerTableCalls, ScalerStandardFit, ScalerTransformSpec, scaler_standard_fit_core, scaler_minmax_fit_core,
     scaler_minmax_keep_extrema, scaler_transform_rows, scaler_transform_core, SCALER_SEEN_INT,
     scaler_transform_slot_restore, scaler_minmax_fill_slot, scaler_minmax_fill_colnan, scaler_nan_fill_slot,
+    scaler_minmax_partial_fit_run,
 )
 from core.scaler_slot_runs import (
     scaler_slot_to_xprep, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep, scaler_prep_free,
@@ -75,8 +78,8 @@ from core.scaler_slot_runs import (
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_SAMPLE_WEIGHT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
@@ -418,6 +421,47 @@ def _fit_transform_once(slot: _Slot, call: _Call, calls: ScalerTableCalls, x: In
     return True
 
 
+def _partial_fit(slot: _Slot, call: _Call) raises:
+    """MEMBER_OP_PARTIAL_FIT (lane pyout-w4-L6, wave 4b): the public door's partial_fit moved here, the same core
+    composition on the same words. An unfitted state is FIT (the door: "On an unfitted scaler this is fit").
+    MinMaxScaler (kind 1): `scaler_minmax_partial_fit_run` (the batch fit, the width refusal, the stage 268
+    merge, the extrema publication; bindings/minmax_native_door.mojo `minmax_partial_fit` called it) over the
+    state's data_min_ / data_max_ rows; the five new rows are copied IN PLACE into the stats block (5 d words: the
+    door copied them into five new arrays), so a public view of the block stays valid; n_samples_seen_ += rows.
+    The range words: the caller's current `feature_range` (`call.params` [3], [4] when it passes the six words, as
+    the door passed its configuration), else the state's. Host rows only (no row index, no fit output)."""
+    if not slot[].fitted:
+        _fit(slot, call)
+        return
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].row_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member's partial_fit reads the batch's host rows, not a row index")
+    var calls = _calls(call)
+    var d = slot[].features
+    var n = call[].x.rows
+    if slot[].kind() == SCALER_KIND_MINMAX:
+        if call[].weights.rows > 0:
+            raise Error("TypeError: MinMaxScaler.partial_fit takes no sample_weight")
+        var lower = Float32(slot[].words[3])
+        var upper = Float32(slot[].words[4])
+        if call[].param_count == SCALER_PARAM_COUNT and call[].params != 0:
+            var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+            lower = Float32(given[3])
+            upper = Float32(given[4])
+        var old = _F32P(unsafe_from_address=Int(slot[].stats.unsafe_ptr()))
+        var rows = scaler_minmax_partial_fit_run(calls, old, old + d, d, _F32P(unsafe_from_address=call[].x.data), n,
+                                                 call[].x.cols, lower, upper)
+        unsafe_memcpy(dest=slot[].stats.unsafe_ptr(), src=rows.unsafe_ptr(), count=5 * d)
+        _ = rows^
+        slot[].scalars[1] = slot[].scalars[1] + Float64(n)
+        slot[].rows = List[Float32]()  # the derived transform rows of the old extrema
+        return
+    member_unsupported(estimator, MEMBER_OP_PARTIAL_FIT)
+
+
 def _transform(slot: _Slot, call: _Call, inverse: Bool) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
@@ -460,8 +504,13 @@ def _transform_held(slot: _Slot, call: _Call, mut held: SeqRows, inverse: Bool) 
         slot[].rows = scaler_transform_rows(calls, center, spread, d, with_mean, with_std)
     var spec = ScalerTransformSpec(False, inverse, with_mean, with_std, False, 0, 0)
     if not standard:
-        spec = ScalerTransformSpec(True, inverse, True, True, slot[].words[1] != 0.0, Float32(slot[].words[3]),
-            Float32(slot[].words[4]))
+        # MinMaxScaler's clip and range words: the caller's fitted `clip_` / `feature_range_` when it passes the
+        # six words (the public door read those two fields per transform; partial_fit may change `clip_`), else
+        # the state's.
+        var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+        if call[].param_count == SCALER_PARAM_COUNT and call[].params != 0:
+            words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        spec = ScalerTransformSpec(True, inverse, True, True, words[1] != 0.0, Float32(words[3]), Float32(words[4]))
     var rows = _F32P(unsafe_from_address=Int(slot[].rows.unsafe_ptr()))
     # THE RESIDENT ROUTE: valid rows read the slot in place (the direct
     # transform); lane vdf-scope-neural6: a NaN X's fill and the per-column
@@ -587,7 +636,8 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return mask | MEMBER_CAN_SAMPLE_WEIGHT
         var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
-        return mask | (MEMBER_CAN_SAMPLE_WEIGHT if slot[].kind() == SCALER_KIND_STANDARD else 0)
+        # PARTIAL_FIT (lane pyout-w4-L6): kind 1 (MinMaxScaler).
+        return mask | (MEMBER_CAN_SAMPLE_WEIGHT if slot[].kind() == SCALER_KIND_STANDARD else MEMBER_CAN_PARTIAL_FIT)
     if operation == MEMBER_OP_NEW:
         if call[].param_count != SCALER_PARAM_COUNT or not call[].params:
             raise Error("member ABI: a scaler member takes six parameters")
@@ -624,6 +674,8 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+    elif operation == MEMBER_OP_PARTIAL_FIT:
+        _partial_fit(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
         _transform(slot, call, False)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM:
