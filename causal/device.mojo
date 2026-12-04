@@ -1025,7 +1025,7 @@ def op_score(ctx: DeviceContext, mut r: WordReader) raises:
 
 
 def run_device(address: Int, count: Int) raises:
-    """RUN of a request on the device column (the GPU binding's `x_causal_run`)."""
+    """RUN of a request on the device column (the GPU binding's typed table, causal/native_entry.mojo)."""
     var reader = WordReader(address, count)
     var op = reader.op()
     var ctx = process_ctx[_CAUSAL_DEVCTX_SLOT]()
