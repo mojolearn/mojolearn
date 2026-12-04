@@ -118,6 +118,14 @@ def finite(values: List[Float32], what: String) raises:
     require(bad == 0, what + ": " + String(bad) + " values unwritten or not finite")
 
 
+def _words_text(layout: List[Float32], count: Int) -> String:
+    """The first `count` words as hex, for regenerating a pin from the current column's run."""
+    var t = String("")
+    for i in range(count):
+        t += hex(Int(bitcast[DType.uint32](layout[i]))) + ("" if i == count - 1 else ", ")
+    return t
+
+
 def same_bits(a: List[Float32], b: List[Float32]) -> Bool:
     if len(a) != len(b):
         return False
@@ -136,7 +144,8 @@ def case_public_layout(entry: NativeDescriptorCall) raises:
     var moved = 0
     for i in range(16):
         moved += Int(bitcast[DType.uint32](layout[i]) != pins[i])
-    require(moved == 0, "public layout: " + String(moved) + " words differ from LAYOUT_BITS")
+    require(moved == 0, "public layout: " + String(moved) + " words differ from LAYOUT_BITS; words: "
+            + _words_text(layout, 16))
     var again = fit(entry, x, 8, 1, cfg)
     require(same_bits(layout, again), "public layout: a second fit moved the bits")
     _ = x^
@@ -181,7 +190,8 @@ def case_profile(entry: NativeDescriptorCall, profile: Int) raises:
         var moved = 0
         for i in range(48):
             moved += Int(bitcast[DType.uint32](layout[i]) != pins[i])
-        require(moved == 0, tag + ": " + String(moved) + " words differ from BROADER_LAYOUT_BITS")
+        require(moved == 0, tag + ": " + String(moved) + " words differ from BROADER_LAYOUT_BITS; words: "
+                + _words_text(layout, 48))
     var again = fit(entry, x, 16, 3, cfg)
     require(same_bits(layout, again), tag + ": a second fit moved the bits")
     _ = x^
