@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""The survival family against its pinned reference fixtures (lane oracle-G5, 2026-12-04).
+
+`KaplanMeierFitter`, `logrank_test`, `multivariate_logrank_test` and `concordance_index` each have one file under
+checks/oracle_fixtures/survival/ (written once, offline, by tools/oracle/gen_survival.py from lifelines 0.30; the
+file names the reference; the family's words are in its docstring). Each case writes the request the door writes
+(bindings/survival_native_door.mojo `survival_km_fit`, `_logrank_run`; bindings/survival_metrics_door.mojo
+`survival_concordance`) with the same output buffers and runs the host column's RUN (survival/run.mojo
+`km_fit_host`, `logrank_host`, `metric_host`), then the door's host finish (`logrank_finish`, the index
+numerator / denominator and its no-pairs refusal). The files are independent units across the host cores.
+
+    pixi run mojo run -I . checks/native_tests/oracle_survival.mojo
+"""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import check_cases, require
+from checks.native_tests.oracle_fixture import (
+    OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
+)
+from survival.run import (
+    KmFitRequest, LogrankRequest, MetricRequest, RUN_PAIRS, km_fit_host, logrank_host, metric_host,
+    KM_OUT_ROWS, KM_OUT_POINTS, KM_OUT_MEDIAN, KM_OUT_WORDS,
+)
+from survival.common import F64P, normal_quantile
+from survival.km import KM_TABLE_COLUMNS, KM_CI_LOGLOG, KM_CI_LOG, KM_CI_PLAIN
+from survival.logrank import logrank_finish
+from survival.metrics import PC_NUMERATOR, PC_DENOMINATOR, PC_WORDS
+
+#: One file per public name of the family.
+comptime SURVIVAL_ORACLE_FILES = 4
+
+
+def _slice(values: List[Float64], at: Int, count: Int) -> List[Float64]:
+    var out = List[Float64](length=count, fill=0.0)
+    for i in range(count):  # driver-loop: over one output block (a copy out of the door-shaped buffer)
+        out[i] = values[at + i]
+    return out^
+
+
+def _ci(w: Int) raises -> Int:
+    if w == 0:
+        return KM_CI_LOGLOG
+    if w == 1:
+        return KM_CI_LOG
+    if w == 2:
+        return KM_CI_PLAIN
+    raise Error("unknown CI word " + String(w))
+
+
+def _km(c: OracleCase) raises -> List[List[Float64]]:
+    """KaplanMeierFitter.fit: the door's request and buffers (`survival_km_fit`), the host column's `km_fit_host`."""
+    var n = c.word("N", 0)
+    var has_entry = c.word("HAS_ENTRY", 0) != 0
+    var n_timeline = c.word("N_TIMELINE", 0)
+    var dur = c.ins[0].wide.copy()
+    var ev = c.ins[1].wide.copy()
+    var wt = c.ins[2].wide.copy()
+    var slot = 3
+    var entry = List[Float64](length=1, fill=0.0)
+    if has_entry:
+        entry = c.ins[slot].wide.copy()
+        slot += 1
+    var given = List[Float64](length=1, fill=0.0)
+    if n_timeline > 0:
+        given = c.ins[slot].wide.copy()
+    var rows_cap = n + (n if has_entry else 1)
+    var pts_cap = n_timeline if n_timeline > 0 else rows_cap
+    var out = List[Float64](length=rows_cap * KM_TABLE_COLUMNS + 8 * pts_cap + KM_OUT_WORDS, fill=0.0)
+    var base = Int(out.unsafe_ptr())
+    var req = KmFitRequest()
+    req.n = n
+    req.has_entry = has_entry
+    req.n_timeline = n_timeline
+    req.ci = _ci(c.word("CI", 0))
+    req.z = normal_quantile(1.0 - 0.5 * c.real("ALPHA", 0.05))
+    req.dur = Int(dur.unsafe_ptr())
+    req.ev = Int(ev.unsafe_ptr())
+    req.wt = Int(wt.unsafe_ptr())
+    req.entry = Int(entry.unsafe_ptr()) if has_entry else 0
+    req.timeline = Int(given.unsafe_ptr())
+    req.out_table = base
+    req.out_t = base + 8 * rows_cap * KM_TABLE_COLUMNS
+    req.out_s = req.out_t + 8 * pts_cap
+    req.out_v = req.out_s + 8 * pts_cap
+    req.out_band = req.out_v + 8 * pts_cap
+    req.out_cdf = req.out_band + 16 * pts_cap
+    req.out_cdf_band = req.out_cdf + 8 * pts_cap
+    req.out_scalars = req.out_cdf_band + 16 * pts_cap
+    km_fit_host(req)
+    _ = len(dur)  # the inputs stay alive through the run above (their addresses are in the request)
+    _ = len(ev)
+    _ = len(wt)
+    _ = len(entry)
+    _ = len(given)
+    var t0 = rows_cap * KM_TABLE_COLUMNS
+    var sb = t0 + 8 * pts_cap  # the scalars (req.out_scalars)
+    var rows = Int(out[sb + KM_OUT_ROWS])
+    var m = Int(out[sb + KM_OUT_POINTS])
+    var res = List[List[Float64]]()
+    var counts: List[Float64] = [Float64(rows), Float64(m)]
+    res.append(counts^)
+    res.append(_slice(out, t0, m))
+    res.append(_slice(out, t0 + pts_cap, m))
+    var outs = c.word("OUTS", 1)
+    if outs >= 2:
+        res.append(_slice(out, t0 + 3 * pts_cap, 2 * m))
+        var median: List[Float64] = [out[sb + KM_OUT_MEDIAN]]
+        res.append(median^)
+    if outs >= 3:
+        res.append(_slice(out, t0 + 2 * pts_cap, m))
+    if outs >= 4:
+        res.append(_slice(out, 0, rows * KM_TABLE_COLUMNS))
+    return res^
+
+
+def _logrank(c: OracleCase) raises -> List[List[Float64]]:
+    """logrank_test / multivariate_logrank_test: the door's `_logrank_run` (request, host RUN, finish)."""
+    var n = c.word("N", 0)
+    var k = c.word("K", 2)
+    if n < 1 or k < 2:
+        raise Error("ValueError: the log-rank test needs at least two groups and one subject")
+    var dur = c.ins[0].wide.copy()
+    var ev = c.ins[1].wide.copy()
+    var wt = c.ins[2].wide.copy()
+    var given = c.ins[3].wide.copy()
+    var codes = List[Int32](length=n, fill=Int32(0))
+    for i in range(n):  # driver-loop: over the subjects (the fixture's group codes as the door's int32 words)
+        codes[i] = Int32(Int(given[i]))
+    var z = List[Float64](length=k, fill=0.0)
+    var v = List[Float64](length=(k - 1) * (k - 1), fill=0.0)
+    var req = LogrankRequest()
+    req.n = n
+    req.k = k
+    req.dur = Int(dur.unsafe_ptr())
+    req.ev = Int(ev.unsafe_ptr())
+    req.wt = Int(wt.unsafe_ptr())
+    req.codes = Int(codes.unsafe_ptr())
+    req.t0 = c.real("T0", -1.0)
+    req.weighting = c.word("WEIGHTING", 0)
+    req.p = c.real("P", 0.0)
+    req.q = c.real("Q", 0.0)
+    req.out_z = Int(z.unsafe_ptr())
+    req.out_v = Int(v.unsafe_ptr())
+    logrank_host(req)
+    _ = len(dur)
+    _ = len(ev)
+    _ = len(wt)
+    _ = len(codes)
+    var test = logrank_finish(z, v, k)
+    var res = List[List[Float64]]()
+    var stat: List[Float64] = [test.statistic]
+    var pv: List[Float64] = [test.p_value]
+    res.append(stat^)
+    res.append(pv^)
+    return res^
+
+
+def _pairs(c: OracleCase) raises -> List[List[Float64]]:
+    """concordance_index: the door's `survival_concordance` request (lifelines' scores negated into risks), the
+    host RUN, the door's no-pairs refusal and index."""
+    var n = c.word("N", 0)
+    var t = c.ins[0].wide.copy()
+    var s = c.ins[1].wide.copy()
+    var e = c.ins[2].wide.copy()
+    var counts = List[Float64](length=PC_WORDS, fill=0.0)
+    var req = MetricRequest(RUN_PAIRS)
+    req.n = n
+    req.t = Int(t.unsafe_ptr())
+    req.e = Int(e.unsafe_ptr())
+    req.risk = Int(s.unsafe_ptr())
+    req.negate = c.word("FORM", 0) == 0
+    req.tol = c.real("TOL", 0.0)
+    req.out = Int(counts.unsafe_ptr())
+    metric_host(req)
+    _ = len(t)
+    _ = len(s)
+    _ = len(e)
+    if not (counts[PC_DENOMINATOR] > 0.0):
+        raise Error("ValueError: concordance_index: no comparable pairs (every subject censored, or no event before "
+                    + "another subject's time)")
+    var res = List[List[Float64]]()
+    var cidx: List[Float64] = [counts[PC_NUMERATOR] / counts[PC_DENOMINATOR]]
+    res.append(cidx^)
+    return res^
+
+
+def _run(c: OracleCase) raises -> List[List[Float64]]:
+    if c.op == "SURV_OP_KM":
+        return _km(c)
+    if c.op == "SURV_OP_LOGRANK":
+        return _logrank(c)
+    if c.op == "SURV_OP_PAIRS":
+        return _pairs(c)
+    raise Error("unknown survival operation " + c.op)
+
+
+def _run_case(c: OracleCase) raises:
+    var results = List[List[Float64]]()
+    try:
+        results = _run(c)
+    except e:
+        oracle_refused(c, String(e))
+        return
+    oracle_answered(c)
+    if len(c.outs) > len(results):
+        raise Error(c.label() + ": " + String(len(c.outs)) + " output slots, the call gives " + String(len(results)))
+    for o in range(len(c.outs)):  # small-loop(the case's output slots)
+        oracle_check_out(c, o, results[o])
+
+
+def _survival_file(unit: Int) raises:
+    """Every case of the unit-th fixture; one error naming each failing case."""
+    var paths = oracle_index("survival")
+    var fx = oracle_read(paths[unit], "survival")
+    var failures = String("")
+    for k in range(len(fx.cases)):  # driver-loop: over one endpoint's cases (each one native request)
+        try:
+            _run_case(fx.cases[k])
+        except e:
+            failures += "\n      " + String(e)
+    if failures.byte_length() > 0:
+        raise Error(fx.endpoint + " (" + fx.reference + "):" + failures)
+
+
+def test_survival_oracle() raises:
+    var n = len(oracle_index("survival"))
+    require(n == SURVIVAL_ORACLE_FILES, "checks/oracle_fixtures/survival/INDEX lists " + String(n)
+            + " files, expected " + String(SURVIVAL_ORACLE_FILES) + " (one per public name)")
+    check_cases("survival oracle", n, _survival_file)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

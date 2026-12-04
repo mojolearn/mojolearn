@@ -259,7 +259,11 @@ def _fdr(c: OracleCase) raises -> List[List[Float64]]:
     sc_padjust_host(_IntP(unsafe_from_address=Int(a.unsafe_ptr())), _IntP(unsafe_from_address=Int(pw.unsafe_ptr())))
     _ = len(a)
     _ = len(pw)
+<<<<<<< HEAD
     _ = src^  # the words `a` points at stay alive past the run
+=======
+    _ = src^  # the source words outlive every address list that names them
+>>>>>>> origin/lane/oracle-G5
     var out = List[List[Float64]]()
     out.append(dst^)
     return out^
@@ -290,7 +294,11 @@ def _multipletests(c: OracleCase) raises -> List[List[Float64]]:
     sc_multitest_host(_IntP(unsafe_from_address=Int(a.unsafe_ptr())), _IntP(unsafe_from_address=Int(pw.unsafe_ptr())))
     _ = len(a)
     _ = len(pw)
+<<<<<<< HEAD
     _ = src^  # the words `a` points at stay alive past the run
+=======
+    _ = src^  # the source words outlive every address list that names them
+>>>>>>> origin/lane/oracle-G5
     if status[0] != 0:
         raise Error("RuntimeError:  oops - should not be here")
     var reject = List[Float64](length=m, fill=0.0)
