@@ -37,6 +37,7 @@ from bindings.operation_names_mcls import (
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.entry_table import EntryRef, entry_ref_call
+from core.native_descriptor_abi import NativeDescriptorCall
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
@@ -444,10 +445,17 @@ def _kl_divergence(args: PythonObject, context: PythonObject) raises -> PythonOb
 def _reg_default_entry(binding: PythonObject) raises -> EntryRef:
     """UNPACK: the regression default table (core/metrics_entry_table.mojo `METRICS_R2_ABI`: r2, weighted r2, mse,
     mae, rmse; the score image of the same tier and vendor publishes it at import), resolved from the key the image
-    published (`metrics_r2_key = (mode, vendor)`), once per call (lane typed-core-L8 wave 4g)."""
+    published (`metrics_r2_key = (mode, vendor)`, or `(mode, -1, entry address)` from a build with no GPU vendor),
+    once per call (lane typed-core-L8 wave 4g, 4h)."""
     var key = binding.metrics_r2_key
     var mode = Int(py=key[0])
     var vendor = Int(py=key[1])
+    if vendor < 0:
+        # A GPU build with no vendor word (wave 4h): the image published (mode, -1, address of its image-lifetime
+        # entry, metrics/r2_entry_device.mojo `metrics_r2_key_words`); the same bodies its by-name entries ran
+        # before 4g, one pointer read.
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=Int(py=key[2]))[0]
+        return EntryRef(call, 0)
     return EntryRef(metrics_r2_entry(MetricsEntryKey(mode, vendor)), 0)
 
 

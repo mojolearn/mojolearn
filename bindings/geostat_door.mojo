@@ -11,7 +11,7 @@ image of the call. The kriging objects' input preparation (PyKrige's anisotropy 
 rows, simple kriging's z - mean) is a request of its own on the image (RUN_PREP; lane nf-leftovers, 2026-12-02);
 the parameters' own words (direction vectors, bin edges and centres) are formed here with the family's pinned
 arithmetic, so both columns are handed the same words. RUN: one request (geostat/run.mojo) on the host cores with the GIL released, or the GPU image's
-`x_geostat_run`. PACK: float32 Arrays, int64 counts, tuples; the fitted attributes on the estimator.
+`x_geostat_native_api_v1` (was `x_geostat_run`). PACK: float32 Arrays, int64 counts, tuples; the fitted attributes on the estimator.
 No module state.
 """
 from std.python import Python, PythonObject
@@ -19,7 +19,6 @@ from std.python._cpython import GILReleased, PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_contains
-from bindings.py_attr import py_attr
 from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -27,6 +26,8 @@ from bindings.admitted_family_door import admit_family
 from bindings.family_common_pack import family_array
 from providers.python.function_device_boundary_door import function_device_admit
 from geostat.items import MODEL_NUGGET, NU_THREE_HALVES
+from geostat.native_abi import GEOSTAT_NATIVE_ABI, GEOSTAT_NATIVE_COUNT, GEOSTAT_OP_DEVICE_RUN
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from geostat.fit import GEO_LOSS_SOFT_L1
 from geostat.run import (
     Words, ModelWords, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest,
@@ -90,9 +91,11 @@ def _image(word: PythonObject, who: String, context: PythonObject, b: PythonObje
 
 
 def _run(image: PythonObject, words: Words) raises:
-    """RUN of a request: on the host cores with the GIL released, or the GPU image's `x_geostat_run` (it releases
-    the GIL itself and returns None or the error's text). The request words and every buffer they name stay alive
-    in the caller through this call."""
+    """RUN of a request: on the host cores with the GIL released, or the GPU image's typed table
+    (`x_geostat_native_api_v1`, operation 0, geostat/native_entry.mojo) with the GIL released, connected once per
+    process (a hit is one entry read and one identity compare); its refusal propagates in its own words. The request
+    words and every buffer they name stay alive in the caller through this call. Lane typed-core-L8 wave 4g: was the
+    by-name `x_geostat_run` export called with two boxed integers, which returned its error text."""
     if image is None:
         var failure = String("")
         with GILReleased(Python()):
@@ -103,9 +106,11 @@ def _run(image: PythonObject, words: Words) raises:
         if failure != "":
             raise Error(failure)
         return
-    var got = py_call(py_attr(image, "x_geostat_run"), PythonObject(words.address()), PythonObject(words.count()))
-    if got is not None:
-        raise Error(String(got))
+    var provider = neural_descriptor_connect_once(image, "x_geostat_native_api_v1", String(GEOSTAT_NATIVE_ABI),
+                                                  GEOSTAT_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, GEOSTAT_OP_DEVICE_RUN, [words.address()], [words.count()],
+                                  List[Float64]())
+    _ = words.count()  # the words were read in place by the entry above
 
 
 # ================================================================ UNPACK helpers

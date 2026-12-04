@@ -6,7 +6,7 @@ ONE REQUEST, TWO COLUMNS (survival's construction). The door (bindings/geostat_d
 writes one request: Int64 words holding the sizes, the options, float32 options by their bits, and the addresses
 of the admitted input words and of the output buffers the door owns for the call. The host column runs it here
 (`run_host`, every item of geostat/items.mojo split across the host cores); the device column is the GPU binding's
-`x_geostat_run(words, count)`, which reads the same words with the same readers and runs geostat/device.mojo. Both
+the GPU image's typed table `x_geostat_native_api_v1` (operation 0, geostat/native_entry.mojo), which reads the same words with the same readers and runs geostat/device.mojo. Both
 write the same output words.
 
 Nothing runs on the host between device steps (lane cov-nf-d, 2026-12-01): `drift_finish` (the m x m drift system),
@@ -1004,7 +1004,7 @@ def prep_host(q: PrepRequest) raises:
 
 
 def run_host(address: Int, count: Int) raises:
-    """RUN of a request on the host column (the door, and the host binding's `x_geostat_run`)."""
+    """RUN of a request on the host column (the door)."""
     var reader = WordReader(address, count)
     var op = reader.op()
     if op == RUN_RANGE:

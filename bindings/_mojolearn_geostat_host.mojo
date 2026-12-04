@@ -9,7 +9,8 @@ python/mojolearn/geostat.py is one call of it. The host column runs here on the 
 
 THE READ-BACKS `_backend.load_host_module` checks: `geostat_host_vendor` ("cpu"), `geostat_host_numeric_mode`
 (1, identical), `geostat_host_column` ("cpu", the comptime assert's witness) and `geostat_host_sabotage`.
-The GPU binding's names (`x_geostat_run`, `geostat_numeric_mode`, `geostat_vendor`) are exported here too, the
+The GPU binding's names (`geostat_numeric_mode`, `geostat_vendor`; `x_geostat_run` deleted, lane typed-core-L8 wave 4g)
+are exported here too, the
 host column behind them, so this image routes the GPU name on a CPU-only installation with the same contract.
 No native exposed type is registered here. Module state: none.
 """
@@ -26,19 +27,10 @@ from geostat.run import run_host
 comptime X_GEOSTAT_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 
-def x_geostat_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the request of `count` Int64 words at address `words`; None, or the error's text."""
-    var address = Int(py=words)
-    var n = Int(py=count)
-    var failure = String("")
-    with GILReleased(Python()):
-        try:
-            run_host(address, n)
-        except error:
-            failure = String(error)
-    if failure != "":
-        return PythonObject(failure)
-    return PythonObject(None)
+# TOMBSTONE: the host image's by-name `x_geostat_run` export (no reader: the door runs geostat/run.mojo `run_host`
+# in-image with the GIL released, bindings/geostat_door.mojo `_run`; the GPU image is the one `_gpu_image` connects)
+# deleted 2026-12-04 by lane typed-core-L8 wave 4g; code recoverable at 178e7c24d6.
+# Restore: git show 178e7c24d6:bindings/_mojolearn_geostat_host.mojo
 
 
 def build__mojolearn_geostat_host() -> PythonObject:
@@ -50,7 +42,6 @@ def build__mojolearn_geostat_host() -> PythonObject:
         module.def_function[entry_host_vendor]("geostat_host_vendor")
         module.def_function[entry_host_column]("geostat_host_column")
         module.def_function[entry_flag[X_GEOSTAT_HOST_SABOTAGE]]("geostat_host_sabotage")
-        module.def_function[x_geostat_run_binding]("x_geostat_run")
         module.def_function[entry_numeric_mode]("geostat_numeric_mode")
         module.def_function[entry_host_vendor]("geostat_vendor")
         return module.finalize()

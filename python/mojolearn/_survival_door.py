@@ -10,7 +10,7 @@ An installation without the binary keeps the package importable: the entry then 
 
 The GPU image of the Cox model and the metrics (`_mojolearn_x_survival`, lane survival-3) is connected here too, once,
 into the context as `survival_gpu_image` (None on a CPU-only installation, the reason as text when a GPU installation
-cannot load it): the door runs a Cox or metric call whose admitted device is the GPU through its `x_survival_run`.
+cannot load it): the door runs a Cox or metric call whose admitted device is the GPU through its typed table `x_survival_native_api_v1`.
 """
 from . import _backend
 

@@ -74,6 +74,7 @@ from bindings.score_entries_pack import (
 
 from std.memory import unsafe_memcpy
 from core.neighbors_entry_table import neighbors_vendor_word
+from metrics.r2_entry_device import metrics_r2_key_words
 from bindings.py_balanced import py_setattr
 from metrics.cluster_entry_device import (
     METRICS_CLUSTER_DEVICE_API, metrics_cluster_device_run, metrics_cluster_device_v1, metrics_silhouette_device_run,
@@ -606,6 +607,14 @@ def _publish_cluster_ops(module: PythonObject) raises:
     # operations table, `umap_native_key`, UMAP's member entry) moved to bindings/_mojolearn_umap.mojo
     # `_publish_umap_ops`; this half keeps the early return of a build with no GPU vendor ("none"),
     # which publishes nothing and records no key.
+    # The regression default table's key (core/metrics_entry_table.mojo METRICS_R2_ABI: r2, weighted r2, mse, mae,
+    # rmse; published by the score image this process connects at import, `_metrics_common.py`): the regression
+    # door's UNPACK reads it once per call (lane typed-core-L8 wave 4g; was the by-name entries). Published before
+    # the no-vendor return (wave 4h): a build with no GPU vendor publishes (mode, -1, entry address) and its
+    # regression defaults run that entry (the bodies its by-name entries ran before 4g).
+    var r2_key = metrics_r2_key_words()
+    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(r2_key[0]), PythonObject(r2_key[1]),
+                                                      PythonObject(r2_key[2])))
     var word = neighbors_vendor_word(COMPILED_VENDOR)
     if word < 0:
         return
@@ -616,10 +625,6 @@ def _publish_cluster_ops(module: PythonObject) raises:
     var cluster_api = METRICS_CLUSTER_DEVICE_API.get_or_create_ptr()
     cluster_ops_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(cluster_api[].entries.unsafe_ptr()), metrics_cluster_device_v1)
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
-    # The regression default table's key (core/metrics_entry_table.mojo METRICS_R2_ABI: r2, weighted r2, mse, mae,
-    # rmse; published by the score image this process connects at import, `_metrics_common.py`): the regression
-    # door's UNPACK reads it once per call (lane typed-core-L8 wave 4g; was the by-name entries).
-    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
 
 def build__mojolearn_metrics() -> PythonObject:

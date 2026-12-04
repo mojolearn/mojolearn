@@ -7,7 +7,6 @@ the band level. No module state."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_get, py_type
-from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address, classical_input
 from bindings.admitted_family_door import admit_family_f64
 from bindings.family_common_array_pack import _xc_array
@@ -17,6 +16,8 @@ from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f64
 from survival.common import F64P, any_not_positive
 from survival.run import Words, run_host
+from survival.native_abi import SURVIVAL_NATIVE_ABI, SURVIVAL_NATIVE_COUNT, SURVIVAL_OP_DEVICE_RUN
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 
 # REMOVED (lane gpu-owed, 2026-12-02; not an experiment): `_SURV_HAS_GPU = False` and `_device`, the refusal of
 # device='gpu' for Kaplan-Meier: every survival call now admits its device with `surv_device` and runs on the image
@@ -134,8 +135,11 @@ def surv_image(device: FunctionDevice, context: PythonObject, who: String, b: Py
 
 
 def surv_run(image: PythonObject, words: Words) raises:
-    """RUN of a request (survival/run.mojo): on the host cores with the GIL released, or the GPU image's
-    `x_survival_run` (it releases the GIL itself and returns None or the error's text)."""
+    """RUN of a request (survival/run.mojo): on the host cores with the GIL released, or the GPU image's typed table
+    (`x_survival_native_api_v1`, operation 0, survival/native_entry.mojo) with the GIL released, connected once per
+    process (a hit is one entry read and one identity compare); its refusal propagates in its own words. Lane
+    typed-core-L8 wave 4g: was the by-name `x_survival_run` export called with two boxed integers, which returned
+    its error text."""
     if image is None:
         var failure = String("")
         with GILReleased(Python()):
@@ -146,7 +150,8 @@ def surv_run(image: PythonObject, words: Words) raises:
         if failure != "":
             raise Error(failure)
         return
-    var got = py_call(py_attr(image, "x_survival_run"), PythonObject(words.address()), PythonObject(words.count()))
+    var provider = neural_descriptor_connect_once(image, "x_survival_native_api_v1", String(SURVIVAL_NATIVE_ABI),
+                                                  SURVIVAL_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, SURVIVAL_OP_DEVICE_RUN, [words.address()], [words.count()],
+                                  List[Float64]())
     _ = words.count()  # the words were read in place by the entry above
-    if got is not None:
-        raise Error(String(got))

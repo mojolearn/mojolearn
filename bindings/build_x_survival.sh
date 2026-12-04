@@ -68,7 +68,7 @@ spec = importlib.util.spec_from_file_location('_mojolearn_x_survival', sys.argv[
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 assert b.x_survival_numeric_mode() == int(sys.argv[2])
-assert callable(b.x_survival_run)
+assert callable(b.x_survival_native_api_v1)  # lane typed-core-L8 wave 4g: the typed table (was x_survival_run)
 print('PASS x_survival native ABI', b.x_survival_numeric_mode(), b.x_survival_vendor())
 PY
 mkdir -p "$outdir"

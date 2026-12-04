@@ -5,7 +5,7 @@
 ONE REQUEST, TWO COLUMNS. The doors (bindings/survival_cox_door.mojo, bindings/survival_metrics_door.mojo) admit the
 inputs and write one request: Int64 words holding the sizes, the options and the addresses of the admitted input
 words and of the output buffers the door owns for the call. The host column runs it here (`run_host`); the device
-column is the GPU binding's `x_survival_run(words, count)` (bindings/_mojolearn_x_survival.mojo), which reads the same
+column is the GPU binding's typed table `x_survival_native_api_v1` (survival/native_entry.mojo), which reads the same
 words with the same functions and runs survival/survival_device.mojo. Both write the same outputs, word for word:
 every n-sized step is a body of survival/cox.mojo, survival/metrics.mojo or survival/scan.mojo, run per row block on
 the host cores or one unit per device thread. What runs on the host in either column is p-sized or time-grid-sized

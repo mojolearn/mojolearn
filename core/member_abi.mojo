@@ -835,6 +835,12 @@ struct MemberCall(Movable):
     var y_pin_kept: Int
     var weights_pin: Int
     var weights_pin_kept: Int
+    # APPENDED 2026-12-04 (lane typed-core-L8 wave 4h; additive, the layout word does not move). MEMBER_OP_FIT of
+    # the SEARCH kind only (core/ensemble_member.mojo `_fit_search`): the address of a caller-owned targets
+    # descriptor (core/msel_search_run.mojo `MSEL_TARGETS_*`: permutation_test_score's permuted targets, each
+    # searched over the same candidates after the call's own target, one mean test score each). 0: none. Every
+    # other member ignores it.
+    var targets: Int
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -874,6 +880,7 @@ struct MemberCall(Movable):
         self.y_pin_kept = 0
         self.weights_pin = 0
         self.weights_pin_kept = 0
+        self.targets = 0
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no

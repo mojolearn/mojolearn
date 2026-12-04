@@ -671,7 +671,7 @@ def prep_device(q: PrepRequest) raises:
 
 
 def run_device(address: Int, count: Int) raises:
-    """RUN of a request on the device column (the GPU binding's `x_geostat_run`)."""
+    """RUN of a request on the device column (operation 0 of the GPU image's typed table, geostat/native_entry.mojo)."""
     var reader = WordReader(address, count)
     var op = reader.op()
     if op == RUN_RANGE:

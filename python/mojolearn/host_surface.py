@@ -4899,7 +4899,7 @@ FAMILIES = (
             "x_geostat_call",
             "geostat_host_numeric_mode", "geostat_host_vendor", "geostat_host_column",
             "geostat_host_sabotage",
-            "x_geostat_run", "geostat_numeric_mode", "geostat_vendor",
+            "geostat_numeric_mode", "geostat_vendor",  # x_geostat_run: deleted (lane typed-core-L8 wave 4g)
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the geostat family (host cores, every installation; the CPU route beside the GPU binding).",
@@ -4928,7 +4928,7 @@ FAMILIES = (
         exports=(
             "chem_call",
             "chem_host_numeric_mode", "chem_host_vendor", "chem_host_column", "chem_host_sabotage",
-            "chem_run", "chem_numeric_mode", "chem_vendor",
+            "chem_numeric_mode", "chem_vendor",  # chem_run: deleted (lane typed-core-L8 wave 4g)
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the chem family (host cores, every installation; the CPU route of the fingerprints and "

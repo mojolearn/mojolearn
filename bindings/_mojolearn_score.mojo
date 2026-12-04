@@ -62,7 +62,7 @@ from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from metrics.r2_entry_device import publish_metrics_r2_device
+from metrics.r2_entry_device import publish_metrics_r2_device, metrics_r2_key_words
 from bindings.score_entries_pack import (
     accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
 )
@@ -105,13 +105,17 @@ def _publish_score_key(module: PythonObject) raises:
     # The (tier, vendor) key bindings/metrics_slot_door.mojo `_store_ready` reads to find the resident store on this
     # binary's device, as the metrics binding publishes it; a build with no GPU vendor ("none") publishes nothing and
     # its score takes the by-name entries.
+    # The R^2 table's key (core/metrics_entry_table.mojo, `publish_metrics_r2_device` at module init, the same
+    # vendor word): the score door's UNPACK reads it once per call (lane typed-core-L8 wave 4g). Published before
+    # the no-vendor return: a build with no GPU vendor publishes (mode, -1, entry address) and its regression
+    # defaults run that entry, as its by-name entries did before 4g (wave 4h).
+    var r2_key = metrics_r2_key_words()
+    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(r2_key[0]), PythonObject(r2_key[1]),
+                                                      PythonObject(r2_key[2])))
     var word = neighbors_vendor_word(COMPILED_VENDOR)
     if word < 0:
         return
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
-    # The R^2 table's key (core/metrics_entry_table.mojo, `publish_metrics_r2_device` at module init, the same
-    # vendor word): the score door's UNPACK reads it once per call (lane typed-core-L8 wave 4g).
-    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_score.mojo
