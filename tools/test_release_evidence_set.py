@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """tools/release_evidence_set.py: the one committed release evidence set (no network, no box)."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -37,7 +38,9 @@ def make_release(tmp, version="0.9.1", commit=COMMIT, single=False):
     put(staged / "binding-identities.json", dict(bindings={}))
     put(rel / "identity-at-freeze" / "report.json", dict(schema="mojolearn.identity-at-freeze.v1", adopted=True))
     for v in ("nvidia", "amd"):
-        put(rel / "gates" / v / "gate-smoke.json", dict(version=version, vendor=v, source_commit=commit, verdict="PASS"))
+        put(rel / "gates" / v / "gate-smoke.json", dict(version=version, vendor=v, source_commit=commit, verdict="PASS",
+                                                        counts={"PASSED": 5, "FAILED": 0},
+                                                        measure={"expected": 5, "planned_whole_plan": 5, "failed": []}))
         put(rel / "gates" / v / ("runtime-%s" % v) / "runtime-report.json", dict(status="passed"))
         put(rel / "gates" / v / "job" / "box-facts.txt",
             "nproc=48\ncpu_model=Some CPU\nmem_total_kb=1000\nkernel=6.8\ngpu=Some GPU, 48 GB, 1.0\n")
@@ -339,7 +342,7 @@ def test_summary_md_is_written_from_a_fixture_evidence_dir(tmp_path):
     # the exact wheel bytes each column recorded from, and the published wheels with their sha256
     for w in ctx.wheels.values():
         assert E.sha256_file(w) in text and Path(w).name in text
-    assert "All columns agree: **yes**" in text
+    assert "Parts that differ between columns: **0**" in text and "Admission problems" not in text
     assert "`" + "d" * 64 + "`" in text and "c" * 40 in text
     assert "nvidia multi-GPU check: **PASS**, 2 of 2 lanes MATCH" in text
     assert "amd measurement smoke: **PASS**, 4 passed, 1 unsupported, 0 failed of 5 recipes" in text
@@ -349,13 +352,14 @@ def test_summary_md_is_written_from_a_fixture_evidence_dir(tmp_path):
     assert "{" not in text.split("## Check it")[0].split("## Identity columns")[1]    # links, never pasted JSON
 
 
-def test_summary_md_says_no_when_a_column_failed_or_a_part_is_missing(tmp_path):
+def test_summary_md_reports_a_coverage_gap_apart_from_agreement(tmp_path):
     ctx = make_release(tmp_path, "0.9.4")
     ctx.table.write_text(json.dumps(dict(cells={"knn/base": {"fit": dict(ref="a", cols={"nvidia": 1, "amd": 2}),
                                                              "predict": dict(ref="b", cols={"nvidia": 1})}})))
     E.write_set(ctx, tmp_path / "repo")
     text = (tmp_path / "repo" / E.EVIDENCE_DIR / "SUMMARY.md").read_text()
-    assert "All columns agree: **no** (1 part(s) not on every column)" in text
+    assert "Parts that differ between columns: **0** of 2 (1 equal on every column)" in text
+    assert "Coverage: 1 part(s) are not run on every column" in text and "**no**" not in text
     assert "recorded no identity column on its wheels" in text
 
 
@@ -498,3 +502,25 @@ def test_summary_reads_device_driver_box_and_times_from_the_records_run_block(tm
     manifest = json.loads((root / E.EVIDENCE_DIR / "manifest.json").read_text())
     assert [i["path"] for i in manifest["items"]].count("SUMMARY.md") == 1
     assert "## Soft failures (fix lanes owed)" in lines and E.audit(root / E.EVIDENCE_DIR) == []
+
+
+VERDICT = re.compile(r"\*\*(yes|no|FAIL[^*]*|FAILED|PASS)\*\*", re.I)
+
+
+def _verdict_lines_without_numbers(text):
+    """Lines that state a bold verdict but give no count to back it: the wording a reader cannot check."""
+    return [ln for ln in text.splitlines() if VERDICT.search(ln) and not re.search(r"\d", VERDICT.sub("", ln))]
+
+
+@pytest.mark.parametrize("release", ["0.9.3", "0.9.4"])
+def test_every_verdict_in_the_summary_states_its_numbers(tmp_path, release):
+    # A bare yes/no/FAIL reads as a verdict on the whole release; every one must carry the counts it stands on,
+    # and agreement is never a yes/no: it is the count of parts that differ.
+    ctx = make_release(tmp_path, release)
+    if release == "0.9.4":
+        ctx.table.write_text(json.dumps(dict(cells={"knn/base": {"fit": dict(ref="a", cols={"nvidia": 1, "amd": 2}),
+                                                                 "predict": dict(ref="b", cols={"nvidia": 1})}})))
+    E.write_set(ctx, tmp_path / "repo")
+    text = (tmp_path / "repo" / E.EVIDENCE_DIR / "SUMMARY.md").read_text()
+    assert _verdict_lines_without_numbers(text) == []
+    assert "agree: **" not in text
