@@ -101,7 +101,7 @@ from metrics.estimator import (
 )
 # lane metrics-split-1: r2_score_host, r2_score_weighted_host and regression_error_host moved verbatim to
 # metrics/score_estimator.mojo (with the two accuracy bodies the score entries call).
-from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
+from metrics.score_estimator import r2_score_host, r2_score_weighted_host
 from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_HCV
 from metrics.slot_inputs import metric_slot_create
@@ -345,18 +345,8 @@ def homogeneity_completeness_v_measure_binding(
 # bindings/score_entries_pack.mojo (imported above; registered below and by the score binding).
 
 
-def regression_error_binding[absolute: Bool = False, root: Bool = False](
-    y_true_addr: PythonObject, y_pred_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    # params[0] = n; finite 1-D Float32, unweighted. Entire reduction is GPU.
-    _want(String("regression_error"), params, 1)
-    var n = Int(py=params[0])
-    var y = _load_f32(Int(py=y_true_addr), n)
-    var prediction = _load_f32(Int(py=y_pred_addr), n)
-    var result = Float32(0.0)
-    with GILReleased(Python()):
-        result = regression_error_host[absolute, root](y, prediction, n)
-    return PythonObject(Float64(result))
+# TOMBSTONE: the by-name `mean_squared_error` / `mean_absolute_error` / `root_mean_squared_error` exports (made unnecessary: the regression door calls MR_MSE / MR_MAE / MR_RMSE of the typed table core/metrics_entry_table.mojo, the same bodies) deleted 2026-12-04 by lane typed-core-L8 wave 4g; code recoverable at 3dba47ffce.
+# Restore: git show 3dba47ffce:bindings/_mojolearn_metrics.mojo
 
 
 # TOMBSTONE: the by-name `roc_auc_score` / `precision_recall_curve` exports (made unnecessary: the ranking door calls CLUSTER_OP_ROC_AUC / CLUSTER_OP_PR_CURVE of the label table) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1a58f2b4b4.
@@ -626,6 +616,10 @@ def _publish_cluster_ops(module: PythonObject) raises:
     var cluster_api = METRICS_CLUSTER_DEVICE_API.get_or_create_ptr()
     cluster_ops_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(cluster_api[].entries.unsafe_ptr()), metrics_cluster_device_v1)
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
+    # The regression default table's key (core/metrics_entry_table.mojo METRICS_R2_ABI: r2, weighted r2, mse, mae,
+    # rmse; published by the score image this process connects at import, `_metrics_common.py`): the regression
+    # door's UNPACK reads it once per call (lane typed-core-L8 wave 4g; was the by-name entries).
+    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
 
 def build__mojolearn_metrics() -> PythonObject:
@@ -664,9 +658,6 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[log_loss_binding]("log_loss")
         m.def_function[confusion_matrix_binding]("confusion_matrix")
         m.def_function[precision_recall_fscore_binding]("precision_recall_fscore")
-        m.def_function[regression_error_binding[False, False]]("mean_squared_error")
-        m.def_function[regression_error_binding[True, False]]("mean_absolute_error")
-        m.def_function[regression_error_binding[False, True]]("root_mean_squared_error")
         m.def_function[umap_numeric_mode_binding]("metrics_numeric_mode")
         m.def_function[silhouette_binding]("silhouette")
         m.def_function[metric_slots_binding]("metric_slots")

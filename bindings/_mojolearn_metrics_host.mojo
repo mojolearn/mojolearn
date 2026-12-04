@@ -115,7 +115,6 @@ from metrics.host.metrics_host_entries_impl import (
     binary_ranking_checked,
     check_classification,
     log_loss_inputs_check,
-    regression_inputs_finite,
 )
 from metrics.label_pair_admission import (
     metrics_check_pair as _check_pair,
@@ -132,8 +131,6 @@ from metrics.host.classification_oracle import (
     host_log_loss,
     host_precision_recall_fscore,
     host_rand_score,
-    host_regression_error,
-    host_regression_error_ptr,
     host_trustworthiness,
 )
 
@@ -391,42 +388,8 @@ def rand_score_binding(
     return _cluster_export(CLUSTER_OP_RAND, y_true_addr, y_pred_addr, n, lower, upper, beta)
 
 
-def _regression_error_entry(
-    y_true_addr: PythonObject, y_pred_addr: PythonObject, params: PythonObject,
-    absolute: Bool, root: Bool,
-) raises -> PythonObject:
-    _want(String("regression_error"), params, 1)
-    var n = _index(params[0])
-    var y = f32_ptr(_index(y_true_addr))
-    var prediction = f32_ptr(_index(y_pred_addr))
-    var result = Float32(0.0)
-    with GILReleased(Python()):
-        if n <= 0:
-            raise Error("metrics: n must be positive, got " + String(n))
-        regression_inputs_finite(y, prediction, n)
-        result = host_regression_error_ptr(y, prediction, n, absolute, root)
-    return PythonObject(Float64(result))
-
-
-def mean_squared_error_binding(
-    y_true_addr: PythonObject, y_pred_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """`regression_error[False, False]` on the host. `params`: `0 n`."""
-    return _regression_error_entry(y_true_addr, y_pred_addr, params, False, False)
-
-
-def mean_absolute_error_binding(
-    y_true_addr: PythonObject, y_pred_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """`regression_error[True, False]` on the host. `params`: `0 n`."""
-    return _regression_error_entry(y_true_addr, y_pred_addr, params, True, False)
-
-
-def root_mean_squared_error_binding(
-    y_true_addr: PythonObject, y_pred_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """`regression_error[False, True]` on the host. `params`: `0 n`."""
-    return _regression_error_entry(y_true_addr, y_pred_addr, params, False, True)
+# TOMBSTONE: the by-name `mean_squared_error` / `mean_absolute_error` / `root_mean_squared_error` exports (made unnecessary: the regression door calls MR_MSE / MR_MAE / MR_RMSE of the typed table core/metrics_entry_table.mojo, the same bodies) deleted 2026-12-04 by lane typed-core-L8 wave 4g; code recoverable at 3dba47ffce.
+# Restore: git show 3dba47ffce:bindings/_mojolearn_metrics_host.mojo
 
 
 # TOMBSTONE: the by-name `roc_auc_score` / `precision_recall_curve` exports (made unnecessary: the ranking door calls CLUSTER_OP_ROC_AUC / CLUSTER_OP_PR_CURVE of the label table) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 1a58f2b4b4.
@@ -595,6 +558,9 @@ def _publish_cluster_ops(module: PythonObject) raises:
     var cluster_api = METRICS_CLUSTER_HOST_API.get_or_create_ptr()
     cluster_ops_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(cluster_api[].entries.unsafe_ptr()), metrics_cluster_host_v1)
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
+    # The regression default table's key (core/metrics_entry_table.mojo, published at vendor 0 by the score host
+    # image connected at import): the regression door's UNPACK reads it once per call (lane typed-core-L8 wave 4g).
+    py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_metrics_host.mojo
@@ -628,9 +594,6 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[r2_score_binding]("r2_score")
         module.def_function[silhouette_binding]("silhouette")
         module.def_function[rand_score_binding]("rand_score")
-        module.def_function[mean_squared_error_binding]("mean_squared_error")
-        module.def_function[mean_absolute_error_binding]("mean_absolute_error")
-        module.def_function[root_mean_squared_error_binding]("root_mean_squared_error")
         module.def_function[log_loss_binding]("log_loss")
         module.def_function[confusion_matrix_binding]("confusion_matrix")
         module.def_function[precision_recall_fscore_binding]("precision_recall_fscore")

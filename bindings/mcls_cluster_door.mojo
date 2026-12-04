@@ -9,6 +9,9 @@
 # `_reg_metric` (REG_MSE / REG_MAE / REG_RMSE, REG_R2; the deleted
 # `_mean_error` / `_r2_options` import re-pointed, lane typed-core-L8 wave 4d),
 # as `regression_error_options` and `r2_score_options` did. Same kernels, same operands: the bits do not move.
+# The default options (1-D, unweighted or weighted r2, uniform output) are UNPACK here and the typed
+# regression default table core/metrics_entry_table.mojo (MR_R2 / MR_R2_WEIGHTED / MR_MSE / MR_MAE / MR_RMSE),
+# GIL released (lane typed-core-L8 wave 4g; was the binding's by-name entries with a boxed params list).
 # The label-pair metrics (rand, adjusted rand, mutual information,
 # homogeneity, completeness, v-measure, Fowlkes-Mallows and the fused
 # homogeneity_completeness_v_measure; lane mf-cluster5) are UNPACK here and
@@ -33,7 +36,8 @@ from bindings.operation_names_mcls import (
 )
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_call
+from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
@@ -42,7 +46,6 @@ from core.metrics_cluster_table import (
 )
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_type
 from bindings.classical_arrays_door import classical_address
 from bindings.family_common_unpack import (
     FAMILY_F32P,
@@ -59,7 +62,7 @@ from bindings.metrics_reg_run import REG_MSE, REG_MAE, REG_RMSE, REG_R2
 from core.metrics_reg_entry import METRICS_REG_FLAG_FORCE_FINITE
 from bindings.metrics_native_inputs_door import metric_shape
 from bindings.mcls_common_unpack import (
-    mc_b, mc_len, mc_float, mc_int, mc_is_str, mc_entry, mc_shape_of, mc_rank, mc_dim, mc_i32_1d, mc_f32_1d,
+    mc_b, mc_len, mc_float, mc_int, mc_is_str, mc_shape_of, mc_rank, mc_dim, mc_i32_1d, mc_f32_1d,
     mc_regression_f32_1d, mc_pair_check, mc_weights, mc_encode_store, mc_encode_signed,
 )
 from core.host_finite_scan import host_all_finite_f32
@@ -74,12 +77,8 @@ from core.mcls_impl import mcls_min_i32, mcls_max_i32
 from checks.numerics import portable_exp64, portable_log64
 
 
-def _params(*values: Int) raises -> PythonObject:
-    """The scalar list a metrics entry takes (`[n, lower, upper, ...]`)."""
-    var out = Python.list()
-    for i in range(len(values)):  # small-loop(values: the scalar words of one entry call): bounded by the call site
-        _ = py_call(out.append, PythonObject(values[i]))
-    return out
+# TOMBSTONE: `_params` (the boxed scalar list of the by-name entries; no reader after the regression default route
+# moved to the typed table) deleted 2026-12-04 by lane typed-core-L8 wave 4g; code recoverable at 3dba47ffce.
 
 
 def _as_float(value: PythonObject) raises -> PythonObject:
@@ -442,6 +441,33 @@ def _kl_divergence(args: PythonObject, context: PythonObject) raises -> PythonOb
     return result
 
 
+def _reg_default_entry(binding: PythonObject) raises -> EntryRef:
+    """UNPACK: the regression default table (core/metrics_entry_table.mojo `METRICS_R2_ABI`: r2, weighted r2, mse,
+    mae, rmse; the score image of the same tier and vendor publishes it at import), resolved from the key the image
+    published (`metrics_r2_key = (mode, vendor)`), once per call (lane typed-core-L8 wave 4g)."""
+    var key = binding.metrics_r2_key
+    var mode = Int(py=key[0])
+    var vendor = Int(py=key[1])
+    return EntryRef(metrics_r2_entry(MetricsEntryKey(mode, vendor)), 0)
+
+
+def _reg_default_run(entry: EntryRef, operation: Int, first: Int, second: Int, weights: Int, n: Int) raises -> Float64:
+    """THE TYPED RUN of the regression default table: one float64 answer (`Float64` of the Float32 the by-name
+    entries returned). `weights` is read for MR_R2_WEIGHTED only. Called with the GIL released."""
+    var value: Array[Float64, 1] = [0.0]
+    var p: Array[Int, 1] = [n]
+    var f: Array[Float64, 0] = []
+    if operation == MR_R2_WEIGHTED:
+        var a4: Array[Int, 4] = [first, second, weights, Int(value.unsafe_ptr())]
+        _ = entry_ref_call(entry, operation, a4, p, f)
+    else:
+        var a3: Array[Int, 3] = [first, second, Int(value.unsafe_ptr())]
+        _ = entry_ref_call(entry, operation, a3, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
+
+
 def _regression_error(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`_regression_error`; args = (binding, name, y_true, y_pred,
     sample_weight, multioutput, numeric_mode)."""
@@ -467,8 +493,18 @@ def _regression_error(args: PythonObject, context: PythonObject) raises -> Pytho
     if device:
         result = _as_float(device.value())
     else:
-        result = _as_float(family_call(mc_entry(args[0], name), classical_address(yt), classical_address(yp),
-                                       _params(Int(py=yt.size))))
+        # UNPACK -> MR_MSE / MR_MAE / MR_RMSE of the regression default table, GIL released (lane typed-core-L8
+        # wave 4g; was the by-name export read per call and a Python params list; the same body,
+        # metrics/r2_entry_device.mojo / metrics/host/r2_entry_host.mojo)
+        var table_op = MR_MSE if name == "mean_squared_error" else (MR_MAE if name == "mean_absolute_error" else MR_RMSE)
+        var entry = _reg_default_entry(args[0])
+        var ya = Int(py=classical_address(yt))
+        var pa = Int(py=classical_address(yp))
+        var count = Int(py=yt.size)
+        var value = 0.0
+        with GILReleased(Python()):
+            value = _reg_default_run(entry, table_op, ya, pa, 0, count)
+        result = PythonObject(value)
     _ = yp  # keep the Python object alive through the native call above
     _ = yt  # keep the Python object alive through the native call above
     _ = yt^
@@ -509,8 +545,16 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
         if device:
             result = _as_float(device.value())
         else:
-            result = _as_float(family_call(mc_entry(args[0], "r2_score_weighted"), classical_address(y),
-                                           classical_address(yh), classical_address(w), _params(n)))
+            # UNPACK -> MR_R2_WEIGHTED of the regression default table, GIL released (lane typed-core-L8 wave 4g;
+            # was the by-name `r2_score_weighted` entry and a params list)
+            var entry = _reg_default_entry(args[0])
+            var ya = Int(py=classical_address(y))
+            var ha = Int(py=classical_address(yh))
+            var wa = Int(py=classical_address(w))
+            var value = 0.0
+            with GILReleased(Python()):
+                value = _reg_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+            result = PythonObject(value)
         _ = y  # keep the Python object alive through the native call above
         _ = w  # keep the Python object alive through the native call above
         _ = yh  # keep the Python object alive through the native call above
@@ -523,8 +567,15 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
         if device:
             result = _as_float(device.value())
         else:
-            result = _as_float(family_call(mc_entry(args[0], "r2_score"), classical_address(y), classical_address(yh),
-                                           _params(n)))
+            # UNPACK -> MR_R2 of the regression default table, GIL released (lane typed-core-L8 wave 4g; was the
+            # by-name `r2_score` entry and a params list)
+            var entry = _reg_default_entry(args[0])
+            var ya = Int(py=classical_address(y))
+            var ha = Int(py=classical_address(yh))
+            var value = 0.0
+            with GILReleased(Python()):
+                value = _reg_default_run(entry, MR_R2, ya, ha, 0, n)
+            result = PythonObject(value)
         _ = yh  # keep the Python object alive through the native call above
         _ = y  # keep the Python object alive through the native call above
     _ = y^

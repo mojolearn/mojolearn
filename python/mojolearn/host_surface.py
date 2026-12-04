@@ -2725,8 +2725,9 @@ FAMILIES = (
             # manifest sync (ne-fix-tests-b, 2026-11-07): registered in the binding source
             "homogeneity_completeness_v_measure",
             "umap_numeric_mode",
-            "rand_score", "mean_squared_error", "mean_absolute_error",
-            "root_mean_squared_error",  # roc_auc_score, precision_recall_curve: deleted (lane typed-core-L8 wave 4f)
+            "rand_score",  # roc_auc_score, precision_recall_curve: deleted (lane typed-core-L8 wave 4f)
+            # mean_squared_error, mean_absolute_error, root_mean_squared_error: deleted (lane typed-core-L8 wave 4g;
+            # the regression default table, core/metrics_entry_table.mojo)
             "log_loss", "confusion_matrix", "precision_recall_fscore",
             "fowlkes_mallows_score",  # entropy, kl_divergence, trustworthiness: deleted (lane typed-core-L8 wave 4f; the cluster table)
             "accuracy_score_weighted", "r2_score_weighted",
