@@ -18,7 +18,9 @@ import re
 import sys
 from multiprocessing import Pool
 
-OK = ("int", "float", "bool", "str", "list")
+# The fields of bindings/py_scalars.mojo BuiltinTypes (typed-core-L8b widened it, 2026-12-04).
+OK = ("int", "float", "bool", "str", "list", "tuple", "dict", "type", "bytes", "bytearray", "range", "complex",
+      "memoryview", "slice")
 TOP = re.compile(r"^(def |fn |struct |comptime |@)")
 
 
