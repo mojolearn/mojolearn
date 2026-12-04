@@ -1022,7 +1022,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # The fit the estimator's own door picks (module docstring): the RF
     # layout's weighted, importance and out-of-bag fits read X column-major.
     # XF_FIT_ROWS makes its own column-major plane on the device.
-    var column_major = not on_device and not slot[].et and (weighted or slot[].importances or slot[].oob)
+    # A THIN X (one row or one column; lane typed-core-L3, wave 4c): the estimator's door takes the row-major
+    # entry only for a matrix of more than one row and column (`trees_forest_x`), every other X goes as its
+    # column-major copy to the column-major entry; the member now picks the same entry (the copy holds the
+    # same bytes, so only the entry follows the door).
+    var thin = rows <= 1 or cols <= 1
+    var column_major = not on_device and (thin or (not slot[].et and (weighted or slot[].importances or slot[].oob)))
     var x_cols = List[Float32]()
     var x_addr = x_rows_addr
     if column_major:
