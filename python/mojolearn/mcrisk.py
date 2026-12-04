@@ -1060,14 +1060,15 @@ class GumbelCopula(_ArchimedeanCopula):
 class FrankCopula(_ArchimedeanCopula):
     """The Frank copula.
 
-    Follows ``statsmodels.distributions.copula.api.FrankCopula`` for ``theta > 0``.
-    Sampling is available in any dimension; the density, the distribution function and
-    the fit are bivariate.
+    Follows ``statsmodels.distributions.copula.api.FrankCopula``. Any nonzero ``theta``
+    gives the density and the distribution function (a negative ``theta`` is negative
+    dependence); sampling needs ``theta > 0`` and is available in any dimension; the
+    density, the distribution function and the fit are bivariate.
 
     Parameters
     ----------
     theta : float
-        The dependence parameter (positive).
+        The dependence parameter (nonzero; positive for sampling).
     k_dim : int, default 2
         The dimension.
     numeric_mode : {'identical', 'fast'} or None, default None

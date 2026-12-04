@@ -333,7 +333,9 @@ def copula_density_unit(family: Int, task: Int, d: Int, prm: FPtr, data: FPtr, w
             y_out = -mc_q(mc_log(mc_a(Float32(1), mc_q(mc_m(gu, gv), em1))), theta)
         else:
             var den = mc_s(-em1, mc_m(gu, gv))  # (1 - e^-th) - (1 - e^-th u)(1 - e^-th v)
-            y_out = mc_a(mc_log(theta), mc_log(-em1))
+            # log |theta| + log |e^-theta - 1|: theta (1 - e^-theta) > 0 for either sign of theta, so a negative
+            # theta (negative dependence, statsmodels' FrankCopula accepts it) has its density too (lane oracle-G7)
+            y_out = mc_a(mc_log(abs(theta)), mc_log(abs(em1)))
             y_out = mc_s(y_out, mc_m(theta, mc_a(u, v)))
             y_out = mc_s(y_out, mc_m(Float32(2), mc_log(abs(den))))
     if task == COP_PDF:
