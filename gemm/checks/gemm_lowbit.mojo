@@ -69,13 +69,12 @@ from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
     bf16_bits_to_f32,
-    dequant_int8_pinned,
     f32_to_bf16_bits_rne,
     ftz,
     identical_mul_add,
     int8_row_exponent,
-    quantize_int8_value,
 )
+from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
 from checks.rtf_seam import rtf_mul_add
 from gemm.checks.gemm_identical import (
     GEMM_FOLD_SLOTS,

@@ -20,14 +20,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from providers.python.jl_scalar_pyapi_unpack import (
     JlTypeWords, jl_type_words, jl_type_word, jl_builtin_scalar, jl_scalar_word,
 )
-from x_decomp.jl_run import _cube_rounded, _pinned_log
-
-
-def _jl_bound(e: Float64, n: Float64) -> Float64:
-    # Preserve epsilon-before-count validation (the callers) and the
-    # original arithmetic.
-    var denominator = (e * e) / 2.0 - _cube_rounded(e) / 3.0
-    return 4.0 * _pinned_log(n) / denominator
+from x_decomp.jl_run import jl_bound
 
 
 def _jl_publish(bound: Float64, table: UnsafePointer[CPythonTable, MutAnyOrigin]) raises -> PyObjectPtr:
@@ -56,7 +49,7 @@ def jl_min_dim(n_samples: PythonObject, eps: PythonObject, context: PythonObject
     var words = jl_type_words()
     var e = jl_scalar_word(eps._obj_ptr, jl_type_word(eps._obj_ptr), True, context._obj_ptr, table, words)
     var n = jl_scalar_word(n_samples._obj_ptr, jl_type_word(n_samples._obj_ptr), False, context._obj_ptr, table, words)
-    var result = _jl_publish(_jl_bound(e, n), table)
+    var result = _jl_publish(jl_bound(e, n), table)
     _ = n_samples
     _ = eps
     _ = context
@@ -113,7 +106,7 @@ def jl_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
             classical_connect_numpy(PythonObject(from_borrowed=context))
         var e = jl_scalar_word(eps, eps_cls, True, context, table, words)
         var n = jl_scalar_word(n_samples, n_cls, False, context, table, words)
-        return _jl_publish(_jl_bound(e, n), table)
+        return _jl_publish(jl_bound(e, n), table)
     except error:
         if String(error) == PYTHON_ERROR_PENDING:
             return optimizer_python_error(error^)

@@ -105,3 +105,12 @@ def _pinned_log(x: Float64) -> Float64:
     if x - x != 0.0:
         return x  # NaN, +inf
     return portable_log_c(x)
+
+
+def jl_bound(e: Float64, n: Float64) -> Float64:
+    """scikit-learn's `johnson_lindenstrauss_min_dim` bound before truncation: 4 log(n) / (e^2 / 2 - e^3 / 3), e^3
+    correctly rounded and the pinned log. The one copy (lane oracle-G3, 2026-12-04): the public function
+    (bindings/jl_native_pack.mojo), the random projections' n_components='auto' (core/xdecomp_member.mojo) and the
+    oracle check (checks/native_tests/oracle_decomposition.mojo) call it; each kept its own identical copy before."""
+    var denominator = (e * e) / 2.0 - _cube_rounded(e) / 3.0
+    return 4.0 * _pinned_log(n) / denominator

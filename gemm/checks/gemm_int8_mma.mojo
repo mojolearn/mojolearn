@@ -93,7 +93,7 @@ from checks.kernel_matrix import (
     column_name,
     lib_int8_matrix_unit_for,
 )
-from checks.numerics import dequant_int8_pinned
+from gemm.int8_seams import dequant_int8_pinned
 from gemm.contract import INT8_MAX_K
 from gemm.contract import gemm_oracle_sabotage_value_flip
 

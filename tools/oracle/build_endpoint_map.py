@@ -295,7 +295,11 @@ def invariant_marks():
         for line in path.read_text().splitlines():
             line = line.strip()
             if line.startswith(INVARIANT_MARK):
-                out[line[len(INVARIANT_MARK):].split()[0]] = str(path.relative_to(ROOT))
+                # one or more names, comma or space separated, with or without the `mojolearn.` prefix
+                # (lanes oracle-G3 and oracle-G6 wrote both forms, 2026-12-04)
+                for tok in line[len(INVARIANT_MARK):].replace(",", " ").split():
+                    name = tok if tok.startswith("mojolearn.") else "mojolearn." + tok
+                    out[name] = str(path.relative_to(ROOT))
     return out
 
 
