@@ -383,7 +383,7 @@ DEBT = {
     'bindings/prep_classify_common_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_composition_lifecycle_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/prep_context_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 9},
+    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 7},
     # lane pyout-w4g-L6: the door's `_is_str` / `_is_float` / `_real_like` moved here unchanged (the door's 13 -> 10);
     # lane pyout-w4i-L6: its `_user_values` too (the door's 10 -> 9)
     'bindings/prep_encode_words_unpack.mojo': {'native_loaded_module': 4},

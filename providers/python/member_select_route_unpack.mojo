@@ -130,7 +130,20 @@ def _mi_work_word(mode: PythonObject, context: PythonObject) raises -> Float64:
 
 
 def _kbest_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
-    # The encode door's `_select_fit` UNPACK, read once here (the door per fit).
+    # The encode door's `_select_fit` UNPACK, read once here (the door per fit). Lane pyout-w5-L6: the words are
+    # `select_kbest_words` (the public adapter re-reads them per refit), on the selection made first (the door's
+    # order: its X admission selected before any word was read).
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = scaler_entries(model, mode, context)
+    select_kbest_admit_on(model, fields, mode, entries, context, owner)
+    return True
+
+
+def select_kbest_words(fields: PythonObject, mode: PythonObject, entries: PythonObject,
+    context: PythonObject) raises -> List[Float64]:
+    """SelectKBest's seven NEW words in the door's `_select_fit` read order and refusal words (lane pyout-w5-L6:
+    split out of `_kbest_admit`, unchanged): score_func's builtin name (a user callable refused), int(k) unless
+    'all', then the image words (the family switches, the R3 region, the mutual-information work word)."""
     var b = builtin_types()
     var builtin = py_get(context["prep_encode_scores"], fields["score_func"])
     if builtin is None:
@@ -158,8 +171,6 @@ def _kbest_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
         # The door's int(k); any integer, a negative one too: the member's fit
         # raises the door's range words after the scores, as the door's fit.
         k = Int(py=py_call_typed(b[].t_int, k_arg))
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = scaler_entries(model, mode, context)
     var words = List[Float64](length=SELECT_KBEST_PARAM_COUNT, fill=0.0)
     words[0] = Float64(SELECT_KIND_KBEST)
     words[1] = Float64(score)
@@ -167,9 +178,14 @@ def _kbest_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
     words[3] = Float64(stateless_fam(mode, entries))
     words[4] = 1.0 if xprep_r3("work") else 0.0
     words[5] = 1.0 if keep_all else 0.0
-    # The door's mutual-information `scratch`: select_mi_work on the fast tier.
-    var mi_work = py_get(context, "select_mi_work")
-    words[6] = 1.0 if (mi_work is not None and Bool(py=mi_work) and String(mode) == "fast") else 0.0
+    words[6] = _mi_work_word(mode, context)
+    return words^
+
+
+def select_kbest_admit_on(model: PythonObject, fields: PythonObject, mode: PythonObject, entries: PythonObject,
+    context: PythonObject, mut owner: MemberOwner) raises:
+    """`_kbest_admit` on the caller's image selection `entries` of `mode`: the words, then the route of the encode
+    door's fit (`enc_caps`: the run capabilities of the estimator's route)."""
+    var words = select_kbest_words(fields, mode, entries, context)
     prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
     owner.plan.params = words^
-    return True

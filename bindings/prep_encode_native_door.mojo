@@ -20,7 +20,7 @@ from bindings.py_typed_call import py_call_typed
 from bindings.classical_warnings_unpack import classical_warning
 from bindings.native_caller_frame_pack import native_frame_globals
 from bindings.py_cpython_table import cpython_table
-from bindings.prep_native_estimator_door import prep_native_split, prep_entry_call
+from bindings.prep_native_estimator_door import prep_native_split
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from bindings.scaler_door_unpack import _ptr, _input
@@ -60,13 +60,13 @@ from bindings.prep_encode_spline_run import (
     SplineFit, SPL_KNOTS_GIVEN, SPL_KNOTS_QUANTILE, SPL_KNOTS_UNIFORM, spline_features,
     spline_fit_stage)
 from bindings.prep_encode_select_run import (
-    ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_topk_stage,
-    score_topk_words_stage, score_integral_stage)
+    ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage, score_integral_stage)
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.classical_validate_unpack import classical_estimator_name
 from core.host_finite_scan import host_all_finite_f32
-from bindings.prep_stateless_native_door import _name, _select_transform
+from bindings.prep_stateless_native_door import _name
+from providers.python.select_public_door import kbest_public_fit
 from bindings.prep_stateless_words_unpack import _int_like, _repr, _fam
 from bindings.classical_labels_door import ClassicalLabels, labels_address, labels_cast, classical_encode_labels
 from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f32, admit_ids, admitted_vector
@@ -2032,154 +2032,10 @@ def _pearson(mut p: EncProg, values: PythonObject, y: PythonObject, mode: Python
     return plan^
 
 
-def _score_words(scores: PythonObject, d: Int, context: PythonObject) raises -> Tuple[PythonObject, Int]:
-    """`_key_words`: a float32 / int32 / int64 / float64 score vector's own
-    words and its c2_key64 kind; a user score function's other answer
-    converted once to float64."""
-    var b = native_loaded_module("builtins")
-    var cls = py_type(scores)
-    if not (cls is b.list or cls is b.tuple or cls is b.str or cls is b.bytes):
-        var found = _view_or_none(scores, context)
-        if found:
-            var view = found.value()
-            var t = _v_type(view, context)
-            var kind = -1
-            if t == "<f4":
-                kind = 0
-            elif t == "<i4":
-                kind = 1
-            elif t == "<i8":
-                kind = 3
-            elif t == "<f8":
-                kind = 4
-            if kind >= 0 and _v_size(view) == d and _is_vector(view):
-                var per = 1 if kind <= 1 else 2
-                var words = classical_typed(Python.tuple(d * per), "<f4", context["output_context"])
-                unsafe_memcpy(dest=_ptr(words), src=F32P(unsafe_from_address=_v_addr(view)), count=d * per)
-                _ = words  # keep the Python object alive through the native call above
-                _ = view  # keep the Python object alive through the native call above
-                return (words, kind)
-    var vals = py_call(b.list, py_call(scores.tolist)) if Bool(py=py_call(b.hasattr, scores, "tolist")) else py_call(b.list, scores)
-    if len(vals) != d:
-        raise Error("mojolearn: expected " + String(d) + " scores, got " + String(len(vals)))
-    var words = classical_typed(Python.tuple(2 * d), "<f4", context["output_context"])
-    var dest = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(words)))
-    _ = words  # keep the Python object alive through the native call above
-    for i in range(d):  # cpu-route: a user score function's answer, converted once (feature count)
-        dest[i] = _float(vals[i])
-        _ = words  # keep the Python object alive through the native call above
-    return (words, 4)
-
-
-def _topk_from(p_ran: PythonObject, mask: Int, d: Int) raises -> PythonObject:
-    var out = Python.list()
-    for j in range(d):  # driver-loop: the device's mask as the fitted list (feature count)
-        _ = py_call(out.append, PythonObject(_word(p_ran, mask + j) != 0))
-    return out
-
-
-def _select_fit(model: PythonObject, x: PythonObject, values: PythonObject, y: PythonObject, context: PythonObject) raises:
-    """SelectKBest.fit: f_classif, chi2, f_regression and r_regression run
-    their programs here with the top-k stages in the same program (the
-    scores stay in the arena); mutual_info_classif and mutual_info_regression
-    (their defaults) run as the encode owner's own operation, re-entered
-    through its compiled entry. Any other score_func would be user Python code
-    in fit and is refused."""
-    var b = native_loaded_module("builtins")
-    var fields = py_fields(model)
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    # the run capabilities of the estimator's route, once for the fit's programs
-    var caps = enc_caps(model, entries)
-    var score_func = fields["score_func"]
-    var builtin = py_get(context["prep_encode_scores"], score_func)
-    if builtin is None:
-        raise Error("TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, "
-                    + "r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported")
-    var mutual = String(builtin).startswith("mutual_info_")
-    var k_arg = fields["k"]
-    var keep_all = _is_str(k_arg) and String(k_arg) == "all"
-    var k = 0
-    var k_ok = True
-    if not keep_all:
-        k = Int(py=py_call_typed(b.int, k_arg))
-        k_ok = 0 <= k and k <= d
-    var output = context["output_context"]
-    var mask = PythonObject(None)
-    if not mutual:
-        var name = String(builtin)
-        var p = EncProg()
-        var plan = ScorePlan(0, 0, NONE)
-        if name == "f_classif" or name == "chi2":
-            plan = _scores_classif(p, values, y, name == "chi2", mode, entries, context)
-        else:
-            plan = _pearson(p, values, y, mode, entries, context)
-        var score_at = plan.extra if name == "r_regression" else plan.scores
-        # the scores' float32 words, read by c2_key64 where the device wrote them
-        var mo = -1
-        if not keep_all and k_ok:
-            mo = score_topk_stage(p.prog, score_at, 0, d, k)
-        # RUN: the typed run on the estimator's image, then PACK
-        var ran = p.run_caps(entries, context, caps)
-        if name == "chi2" and _word(ran, plan.extra) != 0:
-            # the device's count of negative column minima (one word)
-            raise Error("mojolearn: Input X must be non-negative.")
-        if name == "r_regression":
-            py_setitem(fields, "scores_", _take1(ran, plan.extra, d, context))
-            py_setitem(fields, "pvalues_", PythonObject(None))
-        else:
-            py_setitem(fields, "scores_", _take1(ran, plan.scores, d, context))
-            py_setitem(fields, "pvalues_", _take1(ran, plan.pvalues, d, context))
-        if mo >= 0:
-            mask = _topk_from(ran, mo, d)
-    else:
-        # `score_func(X, y)`: mutual_info_*(X, y) with its defaults
-        # (discrete_features='auto', n_neighbors=3, random_state=None,
-        # device=None: the estimator's own route context is handed in), the
-        # operation the public function passes to the same entry.
-        # `context` is the connected context of this estimator's device
-        # route (the door top), and the mutual-information programs run on
-        # the encode transport of the context they are handed (their entry
-        # selection, label step and storage all come from it), so the
-        # scores are computed on the estimator's device. Nothing here reads
-        # `device`.
-        var entry = context["prep_encode_entry"]
-        if py_type(entry) is not py_type(b.len):
-            raise Error("ImportError: mojolearn: the encode owner's entry is unavailable")
-        var out = prep_entry_call(entry, Python.tuple(PythonObject(None), builtin,
-                                                     Python.tuple(x, y, "auto", 3, PythonObject(None), PythonObject(None)),
-                                                     context))
-        var scores = out
-        var pvals = PythonObject(None)
-        if Bool(py=py_call(b.isinstance, out, Python.tuple(b.tuple, b.list))):
-            # `scores, pvals = out`
-            if len(out) > 2:
-                raise Error("too many values to unpack (expected 2)")
-            if len(out) < 2:
-                raise Error("not enough values to unpack (expected 2, got " + String(len(out)) + ")")
-            scores = out[0]
-            pvals = out[1]
-        py_setitem(fields, "scores_", scores)
-        py_setitem(fields, "pvalues_", pvals)
-        if not keep_all and k_ok:
-            var p = EncProg()
-            var got = _score_words(scores, d, context)
-            _ = scores  # keep the Python object alive through the native call above
-            var count = Int(py=got[0].size)
-            var held = p.own(got[0], count)
-            var mo = score_topk_words_stage(p.prog, held, count, got[1], d, k)
-            var ran = p.run_caps(entries, context, caps)
-            mask = _topk_from(ran, mo, d)
-    if keep_all:
-        mask = Python.list()
-        for _ in range(d):  # driver-loop: the fitted support (feature count)
-            _ = py_call(mask.append, PythonObject(True))
-    elif not k_ok:
-        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
-    py_setitem(fields, "_mask", mask)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
+# Lane pyout-w5-L6: SelectKBest's fit (`_select_fit`, with its `_score_words` and `_topk_from`) moved into the Select
+# member (core/select_member.mojo kind 1: `_fit_kbest`, `_fit_kbest_mi`); its public door is
+# providers/python/select_public_door.mojo `kbest_public_fit`. `_scores_classif` / `_pearson` stay for the public
+# score functions (`prep_encode_scores_call`).
 
 
 def prep_encode_scores_call(operation: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -2387,14 +2243,14 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
             result = _target_fit_transform(model, values, args[1], splits, context)
         _ = values^
     elif (operation == "fit" or operation == "fit_transform") and kind == "select_kbest":
-        # SelectKBest: fit(X, y); fit_transform(X, y) keeps the support's columns
-        var values = xprep_values(args[0], scaler_entries(model, _default_mode(context), context), context)
-        var x = args[0] if Int(py=values[0]) == 1 else values[1]
-        _select_fit(model, x, values, args[1], context)
-        result = model
-        if operation == "fit_transform":
-            result = _select_transform(model, values, context)
+        # SelectKBest: fit(X, y); fit_transform(X, y) keeps the support's columns. Lane pyout-w5-L6: the public
+        # adapter over the Select member kind 1 (providers/python/select_public_door.mojo); the door's `_select_fit`
+        # and its fit_transform gather moved into the member. The selection X was admitted on is handed in.
+        var entries = scaler_entries(model, _default_mode(context), context)
+        var values = xprep_values(args[0], entries, context)
+        result = kbest_public_fit(model, values, args[1], entries, context, operation == "fit_transform")
         _ = values^
+        _ = entries
     elif operation == "fit" or operation == "fit_transform":
         var weights = PythonObject(None)
         if kind == "kbins":

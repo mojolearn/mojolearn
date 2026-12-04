@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The selectors' PUBLIC adapter (lane pyout-w5-L6, docs/plans/PYTHON_OUT_OF_CORE.md): VarianceThreshold's fit and
-fit_transform and every `_SelectorMixin.transform` the stateless door serves (VarianceThreshold, SelectKBest) as
+fit_transform, SelectKBest's fit and fit_transform (`kbest_public_fit`, called by the encode door; see its docstring for
+its route record) and every `_SelectorMixin.transform` the stateless door serves (VarianceThreshold, SelectKBest) as
 UNPACK -> `member_call` -> PACK over the Select member (core/select_member.mojo, kind 0 VarianceThreshold, kind 1
 SelectKBest), the one implementation, on THE VIEW HOLD (bindings/member_held_view_door.mojo, its no-array form). The
 door (bindings/prep_stateless_native_door.mojo `_stateless_kinds`) keeps the public lifecycle around these and decides
@@ -40,7 +41,11 @@ from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_scalars_keep, member_held_scalars, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_scalars_keep, member_held_scalars, member_held_route_plan, member_route_keep, member_route_plan,
+)
+from bindings.classical_labels_door import classical_encode_labels
+from bindings.admitted_input_unpack import admit_f32
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_words_unpack import _support_columns
 from bindings.x_prep_native_owner_door import xprep_take
@@ -48,15 +53,17 @@ from bindings.classical_arrays_door import classical_address, classical_typed
 from core.hostptr import f32_ptr
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT,
+    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_I32,
 )
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.select_member import (
-    SELECT_KIND_VARIANCE, SELECT_BLOCK_VARIANCES, SELECT_BLOCK_SUPPORT, SELECT_COLUMNS_GIVEN, SELECT_EXPORT_REFUSED,
-    select_dst_arena,
+    SELECT_KIND_VARIANCE, SELECT_KIND_KBEST, SELECT_BLOCK_VARIANCES, SELECT_BLOCK_SUPPORT, SELECT_BLOCK_SCORES,
+    SELECT_BLOCK_PVALUES, SELECT_COLUMNS_GIVEN, SELECT_EXPORT_REFUSED, SELECT_Y_OF_ROWS,
+    SELECT_SCORE_F_CLASSIF, SELECT_SCORE_CHI2, SELECT_SCORE_MI_CLASSIF, select_dst_arena,
 )
 from providers.python.member_select_route_unpack import (
     select_variance_admit_on, select_variance_words, select_serving_admit, select_serving_state,
+    select_kbest_admit_on, select_kbest_words,
 )
 from providers.python.prep_binarizer_public_door import prep_record_x, prep_stateless_member_call, prep_stateless_dst
 
@@ -282,6 +289,120 @@ def select_public_transform(model: PythonObject, kind: Int, values: PythonObject
             var free_call = MemberCall(plan.route, state)
             member_free(plan, free_call)
     _ = keeper
+    _ = x^
+    _ = entries
+    return output
+
+
+def _kbest_plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries: PythonObject,
+    run: PythonObject) raises -> MemberPlan:
+    """SelectKBest's fit plan: its member route kept per estimator in the route record (`member_route_plan`, made
+    for this selection and the encode door's route context: the fit-only record, so the transform's serving hold
+    under the stateless door's context never replaces it), with this fit's words re-read in the door's order and
+    words (the door read score_func and k per fit); else admitted and resolved ONCE here and kept."""
+    var held = member_route_plan(model, entries, run)
+    if held.published and held.plan.kind == SELECT_KIND_KBEST:
+        var plan = held.plan.copy()
+        plan.params = select_kbest_words(fields, mode, entries, run)
+        return plan^
+    var owner = MemberOwner()
+    owner.plan.family = MEMBER_FAMILY_SELECT
+    owner.plan.kind = SELECT_KIND_KBEST
+    select_kbest_admit_on(model, fields, mode, entries, run, owner)
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
+    owner.published = True
+    member_route_keep(model, entries, run, owner.pins, owner.plan)
+    return owner.plan.copy()
+
+
+def _kbest_scores_pack(fields: PythonObject, plan: MemberPlan, mut call: MemberCall, flags: Int, d: Int,
+    run: PythonObject) raises:
+    """The door's `scores_` and `pvalues_` (its `_take1` copies; pvalues_ None for r_regression and the mutual
+    information scores), in its order."""
+    var scores = _export(plan, call, SELECT_BLOCK_SCORES, flags)
+    py_setitem(fields, "scores_", _copy_words(scores.data, d, run))
+    var pvalues = _export(plan, call, SELECT_BLOCK_PVALUES, flags)
+    py_setitem(fields, "pvalues_", _copy_words(pvalues.data, d, run) if pvalues.cols > 0 else PythonObject(None))
+
+
+def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject, entries: PythonObject,
+    run: PythonObject, project: Bool) raises -> PythonObject:
+    """fit (`project` False: returns `model`) or fit_transform (returns the kept columns of the training rows) of the
+    public SelectKBest `model` over the door's admitted X record `values` and the targets `y`, on the image selection
+    `entries` of the process's default mode and the encode door's route context `run` (bindings/prep_encode_native_door
+    `_select_fit`, then its `_select_transform`, before lane pyout-w5-L6).
+
+    The fitted state is not held: SelectKBest's transform is served by the stateless door (its own route context),
+    whose hold reads only the width and is handed the current `_mask`'s columns per call, so the fit PACKs copies
+    (the door's own copy count: `_take1` of scores_ / pvalues_) and frees its state; the route is kept per estimator
+    (`_kbest_plan`)."""
+    var fields = py_fields(model)
+    var mode = run["backend_fields"]["_DEFAULT_MODE"]
+    var x = prep_record_x(values)
+    var n = x.rows
+    var d = x.cols
+    # UNPACK, in the door's `_select_fit` order: the selection (the door's caller made it), the words (score_func's
+    # refusal, int(k)), then y as the score function reads it (class codes, or the float32 target).
+    var plan = _kbest_plan(model, fields, mode, entries, run)
+    var score = Int(plan.params[1])
+    var classif = score == SELECT_SCORE_F_CLASSIF or score == SELECT_SCORE_CHI2 or score == SELECT_SCORE_MI_CLASSIF
+    var y_owner = PythonObject(None)
+    var y_view = MemberMatrix()
+    var classes = 0
+    if classif:
+        var labels = classical_encode_labels(y, run)
+        if labels.n != n:
+            raise Error("mojolearn: X and y have different numbers of rows")
+        y_owner = labels.codes
+        y_view = MemberMatrix(Int(py=classical_address(y_owner)), n, 1, MEMBER_I32)
+        classes = len(labels.classes)
+    else:
+        var target = admit_f32(y, 1, "y", run, finite=False)
+        if target.rows != n:
+            raise Error("mojolearn: X and y have different numbers of rows")
+        y_view = MemberMatrix(target.address, n, 1)
+        y_owner = target.array
+    plan.classes = classes
+    var call = member_new(plan)
+    try:
+        call.y = y_view
+        call.classes = classes
+        if x.row_index.rows > 0:
+            # X is a fold of a device-resident base: y is the fold's own targets.
+            call.flags = SELECT_Y_OF_ROWS
+        # RUN: the score program with the top-k stages in it (or the mutual-information program), the chi2 and
+        # k-range refusals in the door's words.
+        prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+    except error:
+        if String(error).startswith("mojolearn: k should be"):
+            # The door published scores_ / pvalues_ before its k-range refusal.
+            try:
+                var refused = MemberCall(plan.route, call.state)
+                _kbest_scores_pack(fields, plan, refused, SELECT_EXPORT_REFUSED, d, run)
+            finally:
+                member_free(plan, call)
+            raise error^
+        member_free(plan, call)
+        raise error^
+    _ = y_owner  # the targets live past the run
+    # PACK, in the door's order: scores_, pvalues_, `_mask`, numeric_mode_, n_features_in_; then fit_transform's
+    # gather on this fit's state. The state is freed on every path (not held: see the docstring).
+    var output = model
+    try:
+        _kbest_scores_pack(fields, plan, call, 0, d, run)
+        var support = _export(plan, call, SELECT_BLOCK_SUPPORT, 0)
+        var k = _kept(support, d)
+        py_setitem(fields, "_mask", _mask(support, d))
+        py_setitem(fields, "numeric_mode_", mode)
+        py_setitem(fields, "n_features_in_", d)
+        if project:
+            # The door's fit_transform: `_select_transform` over the same X record (its `_select_keep` refusal of
+            # no kept column, then one gather_cols stage on the fitted support: the state's own columns).
+            if k == 0:
+                raise Error("mojolearn: no features were selected")
+            output = _gather(plan, call.state, x.x, x.row_index, x.record[1], n, d, k, run, plan.params, False)
+    finally:
+        member_free(plan, call)
     _ = x^
     _ = entries
     return output

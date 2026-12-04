@@ -145,12 +145,18 @@ comptime _INT32_BOUND = 2147483647
 # kind's words and then the caller's CURRENT kept column indices (the public doors read `_mask` per transform, so a
 # user edit behaves as before). Default off: the state's kept columns.
 comptime SELECT_COLUMNS_GIVEN = 140737488355328
-# Call flag (EXPORT; lane pyout-w5-L6, 2^48 as a Select-family word, default off): after a VarianceThreshold FIT that
-# refused because no feature met the threshold, the state still holds that fit's variances and (all-zero) support
-# mask, and EXPORT of SELECT_BLOCK_VARIANCES / SELECT_BLOCK_SUPPORT reads them. The public door wrote `variances_` and
-# `_mask` before that refusal (scikit-learn sets `variances_` before raising too); its adapter publishes them the same
-# way. Without the flag an unfitted state refuses every export, as before.
+# Call flag (EXPORT; lane pyout-w5-L6, 2^48 as a Select-family word, default off): after a FIT that refused once its
+# scores were computed (VarianceThreshold: no feature met the threshold; SelectKBest: k out of range), the state still
+# holds that fit's VARIANCES / SCORES words (and VarianceThreshold's all-zero support mask, SelectKBest's p-values),
+# and EXPORT of SELECT_BLOCK_VARIANCES / SELECT_BLOCK_SUPPORT / SELECT_BLOCK_PVALUES reads them. The public doors wrote
+# `variances_` and `_mask` (VarianceThreshold) or `scores_` and `pvalues_` (SelectKBest) before those refusals
+# (scikit-learn sets them before raising too); the public adapter publishes them the same way. Without the flag an
+# unfitted state refuses every export, as before.
 comptime SELECT_EXPORT_REFUSED = 281474976710656
+# Call flag (FIT of SelectKBest; lane pyout-w5-L6, 2^49 as a Select-family word, default off): with a row index,
+# `call.y` holds the FOLD's own targets (one per indexed row: the public door's y of an X that is a fold of a
+# device-resident base), not the whole X's; without it y is the whole X's target, as before.
+comptime SELECT_Y_OF_ROWS = 562949953421312
 
 
 def select_dst_arena(n: Int, d: Int, k: Int) -> PrepDstArena:
@@ -460,12 +466,14 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     if not call[].y.dense_host(MEMBER_I32 if classif else MEMBER_F32) or call[].y.cols != 1:
         raise Error("TypeError: a SelectKBest member reads y as one dense host "
                     + ("int32 class-code" if classif else "float32") + " column")
-    if call[].y.rows != call[].x.rows:
+    # SELECT_Y_OF_ROWS: y is the fold's own targets (one per indexed row), else the whole X's.
+    var y_of_rows = (call[].flags & SELECT_Y_OF_ROWS) != 0
+    if call[].y.rows != (n if y_of_rows else call[].x.rows):
         raise Error("mojolearn: X and y have different numbers of rows")
     # Under a row index y is the whole X's target: the fold's words, once.
     var fold_y = List[Int32]()
     var y_at = call[].y.data
-    if call[].row_index.rows > 0:
+    if call[].row_index.rows > 0 and not y_of_rows:
         fold_y = _fold_y(call, n)
         y_at = Int(fold_y.unsafe_ptr())
     var scoped = _gathers(call[].route.flags)
@@ -499,14 +507,16 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     if score == SELECT_SCORE_CHI2 and ap[plan.extra] != 0:
         # the device's count of negative column minima (one word)
         raise Error("mojolearn: Input X must be non-negative.")
-    if not k_ok:
-        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
     unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + score_at, count=d)
     if score != SELECT_SCORE_R_REGRESSION:
         slot[].pvalues = List[Float32](length=d, fill=Float32(0))
         unsafe_memcpy(dest=slot[].pvalues.unsafe_ptr(), src=ap + plan.pvalues, count=d)
+    if not k_ok:
+        # After the scores are kept (the state stays unfitted): the door published scores_ / pvalues_ before this
+        # refusal; SELECT_EXPORT_REFUSED reads them.
+        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
     slot[].support = List[Float32](length=d, fill=Float32(1))
     if not keep_all:
         for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
@@ -555,11 +565,13 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
     var arena = prep_enc_run(call, prog, y_at, 0, scoped)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
-    if not k_ok:
-        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
     unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + staged.outc, count=d)
+    if not k_ok:
+        # After the scores are kept (the state stays unfitted): the door published scores_ (and pvalues_ None)
+        # before this refusal; SELECT_EXPORT_REFUSED reads them.
+        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
     slot[].support = List[Float32](length=d, fill=Float32(1))
     if not keep_all:
         for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
@@ -645,9 +657,11 @@ def _export(slot: _Slot, call: _Call) raises:
     until this state's next fit, import or free."""
     var block = call[].block
     if not slot[].fitted:
-        # SELECT_EXPORT_REFUSED: the refused fit's variances / support words (see the flag), by name only.
-        var refused = ((call[].flags & SELECT_EXPORT_REFUSED) != 0 and len(slot[].support) > 0
-                       and (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT))
+        # SELECT_EXPORT_REFUSED: the refused fit's variances / scores, support and p-value words (see the flag),
+        # by name only.
+        var refused = ((call[].flags & SELECT_EXPORT_REFUSED) != 0 and len(slot[].variances) > 0
+                       and (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT
+                            or block == SELECT_BLOCK_PVALUES))
         if not refused:
             raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var count = 4 if slot[].kind() == SELECT_KIND_KBEST else 3
