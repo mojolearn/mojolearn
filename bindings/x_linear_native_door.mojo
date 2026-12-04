@@ -31,13 +31,12 @@ from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.x_linear_route_unpack import XLinearOps, xl_route, xl_route_host, xl_host_only, xl_device_admit, xl_route_drop, xl_route_vendor_used
 from bindings.x_linear_route_unpack import xl_route_numeric_mode_used
 from bindings.x_linear_common_unpack import _b, _truth, _name, _xl_scope, xl_intercept_words, _float, _xl_words
-from x_linear.door_run import xl_cd_fit_run, xl_cd_predict_run
-from bindings.x_linear_cd_unpack import xl_cd_fit_unpack, xl_cd_predict_unpack, xl_cd_host_prediction_unpack
+from bindings.x_linear_cd_unpack import xl_cd_host_prediction_unpack
+from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.x_linear_common_unpack import _xl_float
-from bindings.x_linear_cd_unpack import XlCdFit, XlCdPredict
 from bindings.x_linear_common_unpack import xl_decision_released
 from core.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
 from x_linear.door_run import LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, ROWS_LRCV_PROBA, xl_run_word
@@ -269,34 +268,11 @@ def xl_one_class_predict_pack(model: PythonObject, call: XlDecision, context: Py
     labels_cast(labels_address(call.result), "<i4", labels_address(wide), "<i8", rows, context)
     return wide
 
-# ---- from bindings/x_linear_cd_pack.mojo (inlined: its one importer is this file) ----
-# SPDX-License-Identifier: Apache-2.0
-# PACK of the coordinate-descent pair's operations (Lasso, ElasticNet):
-# the typed result of x_linear/door_run.mojo `xl_cd_fit_run` /
-# `xl_cd_predict_run` becomes the fitted attributes and the returned
-# objects, one function per public operation. UNPACK is
-# bindings/x_linear_cd_unpack.mojo.
-
-
-def xl_cd_fit_pack(model: PythonObject, fields: PythonObject, call: XlCdFit, n_iter: Int) raises -> PythonObject:
-    """ElasticNet.fit / Lasso.fit: publish `input_copied_`,
-    `fortran_copied_`, `coef_`, `intercept_`, `n_iter_` and
-    `n_features_in_` (the names, types and order the fit always wrote) and
-    return the model. Nothing is published before the solver returned: a
-    fit that refuses or fails leaves the estimator's fields as they were."""
-    var nk = x_linear_keys()
-    py_setitem(fields, nk[].k_input_copied_, PythonObject(call.copied))
-    py_setitem(fields, nk[].k_fortran_copied_, PythonObject(call.copied))
-    py_setitem(fields, nk[].k_coef_, call.coef)
-    py_setitem(fields, nk[].k_intercept_, _xl_float(call.info, 0))
-    py_setitem(fields, nk[].k_n_iter_, PythonObject(n_iter))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(call.request.n_cols))
-    return model
-
-
-def xl_cd_predict_pack(call: XlCdPredict) raises -> PythonObject:
-    """ElasticNet.predict / Lasso.predict: the (n,) float32 prediction."""
-    return call.prediction
+# TOMBSTONE (lane typed-core-L1, wave 4, 2026-12-04): `xl_cd_fit_pack` and
+# `xl_cd_predict_pack` (inlined from bindings/x_linear_cd_pack.mojo) are
+# deleted: ElasticNet / Lasso PACK as views of their member state
+# (providers/python/member_cd_boundary_door.mojo `_cd_pack_views`). Code
+# recoverable at a360e990f9.
 
 # x_linear/dispatch.mojo algorithm codes (`_expansion_linear.ALGO_*`).
 # The public method an operation serves (`_xl_method`).
@@ -690,26 +666,15 @@ comptime _XL_AFTER_FIT_SLOT = "x_linear_no_after_fit_v1"
 
 
 def xl_cd_fit(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """ElasticNet.fit / Lasso.fit(X, y, sample_weight): UNPACK
-    (bindings/x_linear_cd_unpack.mojo), RUN (`cd_fit` on the route's solver
-    entry, GIL released), PACK (bindings/x_linear_cd_pack.mojo)."""
-    var fields = py_fields(model)
-    var call = xl_cd_fit_unpack(model, fields, args, entries, context)
-    var n_iter = 0
-    var py = Python()
-    with GILReleased(py):
-        n_iter = xl_cd_fit_run(call.request)
-    return xl_cd_fit_pack(model, fields, call, n_iter)
+    """ElasticNet.fit / Lasso.fit(X, y, sample_weight): UNPACK -> the Cd
+    member's FIT -> PACK as views (providers/python/member_cd_boundary_door.mojo)."""
+    return xl_cd_public_fit(model, args, entries, context)
 
 
 def xl_cd_predict(model: PythonObject, source: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """ElasticNet.predict / Lasso.predict(X): UNPACK, RUN (`cd_predict`,
-    GIL released), PACK."""
-    var call = xl_cd_predict_unpack(model, source, entries, context)
-    var py = Python()
-    with GILReleased(py):
-        xl_cd_predict_run(call.request)
-    return xl_cd_predict_pack(call)
+    """ElasticNet.predict / Lasso.predict(X): UNPACK -> the held Cd member
+    state's PREDICT (providers/python/member_cd_boundary_door.mojo)."""
+    return xl_cd_public_predict(model, source, entries, context)
 
 
 def xl_cd_score(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
