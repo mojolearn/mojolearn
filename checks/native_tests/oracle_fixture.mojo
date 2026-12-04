@@ -34,10 +34,12 @@ comptime _F64_MAX = 1.7976931348623157e308
 
 @fieldwise_init
 struct OracleIn(Copyable, Movable):
-    """An input slot: `count` float32 words, item i at i * stride (0: one value for every item)."""
+    """An input slot: `count` float32 words (`words`), or for an `in64` record `count` float64 values (`wide`, and
+    `words` empty); item i at i * stride (0: one value for every item)."""
     var count: Int
     var stride: Int
     var words: List[Float32]
+    var wide: List[Float64]
 
 
 @fieldwise_init
@@ -247,7 +249,16 @@ def oracle_read(path: String, family: String) raises -> OracleFile:
             var words = List[Float32](length=count, fill=Float32(0))
             for k in range(count):  # driver-loop: over one slot's stored words (parsing, not data computation)
                 words[k] = _f32(t[3 + k], where)
-            cur.ins.append(OracleIn(count, _int(t[2], where), words^))
+            cur.ins.append(OracleIn(count, _int(t[2], where), words^, List[Float64]()))
+        elif kind == "in64":
+            _need(t, 3, where)
+            var count = _int(t[1], where)
+            if len(t) != 3 + count:
+                raise Error(where + ": an input of " + String(count) + " values lists " + String(len(t) - 3))
+            var wide = List[Float64](length=count, fill=0.0)
+            for k in range(count):  # driver-loop: over one slot's stored values (parsing, not data computation)
+                wide[k] = _f64(t[3 + k], where)
+            cur.ins.append(OracleIn(count, _int(t[2], where), List[Float32](), wide^))
         elif kind == "out":
             _need(t, 6, where)
             var count = _int(t[1], where)

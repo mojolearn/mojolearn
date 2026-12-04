@@ -31,6 +31,7 @@ skipped):
       float <NAME> <int64 bits>                one float64 word of the call
       in <count> <stride> <u32 word> ...       one input slot: count float32 words, the per-item stride (0 =
                                                broadcast), then the words
+      in64 <count> <stride> <int64 bits> ...   one float64 input slot (an operand the door admits as float64)
       out <count> <stride> <mode> <rtol bits> <atol bits> <int64 bits> ...
                                                one output slot: count values, its stride, the comparison mode
                                                (plain, quat, angle_rad, angle_deg), the tolerances as float64
@@ -107,6 +108,13 @@ class Case:
             raise ValueError(f"{self.name}: an input slot holds at least one word")
         words = " ".join(str(f32_word(v)) for v in flat)
         self.lines.append(f"in {flat.size} {int(stride)} {words}")
+        return self
+
+    def input64(self, values, stride):
+        flat = np.asarray(values, dtype=np.float64).ravel()
+        if flat.size == 0:
+            raise ValueError(f"{self.name}: an input slot holds at least one word")
+        self.lines.append(f"in64 {flat.size} {int(stride)} " + " ".join(str(f64_bits(v)) for v in flat))
         return self
 
     def output(self, want, stride, rtol, atol, mode="plain"):
