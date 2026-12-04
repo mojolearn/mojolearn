@@ -2885,7 +2885,7 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
     dl_check_fitted(model, fields)
     var mode = py_get(fields, nk[].k_numeric_mode_)
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var x = decomp_input(source, "code" if inverse and not spca else "X", context)
+    var x = decomp_input(source, String("code") if inverse and not spca else String("X"), context)
     var rows = Int(py=x.shape[0])
     var width = Int(py=x.shape[1])
     var held = _dl_hold(model, fields, spca, entries, mode, context)
