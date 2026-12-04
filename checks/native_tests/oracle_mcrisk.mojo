@@ -28,7 +28,8 @@ from checks.native_tests.oracle_fixture import (
 )
 from mcrisk.host_run import mcrisk_bs_host, mcrisk_iv_host, mcrisk_var_host, mcrisk_stress_host, mcrisk_copula_host
 from mcrisk.risk import mc_tail_count
-from mcrisk.copula import copula_check_theta, COP_GAUSS, COP_T, COP_FIT
+from mcrisk.copula import copula_check_theta, COP_FIT
+from mcrisk.mcrisk_run import mcrisk_copula_elliptical, mcrisk_copula_out
 
 #: One file per public function with a reference (gen_mcrisk.py BUILDERS).
 comptime MCRISK_ORACLE_FILES = 17
@@ -133,10 +134,12 @@ def _copula(c: OracleCase) raises -> List[List[Float64]]:
     var n = c.word("N", -1)
     var d = c.word("D", -1)
     var bufs = _slots(c)
-    var elliptical = family == COP_GAUSS or family == COP_T
+    var elliptical = mcrisk_copula_elliptical(family)
     if not elliptical and task != COP_FIT:
         copula_check_theta(family, task, Float64(bufs[0][0]), "copula")
-    var fit_words = d * d if elliptical else 1
+    # the fit's float64 words: the door's output layout (mcrisk/mcrisk_run.mojo), d x d or theta's one word
+    var fit_out = mcrisk_copula_out(COP_FIT, elliptical, n, d)
+    var fit_words = fit_out.rows * (fit_out.cols if fit_out.cols > 0 else 1)
     var dst = List[Float32](length=max(n, 1), fill=Float32(0))
     var dst64 = List[Float64](length=fit_words, fill=0.0)
     var status = List[Int32](length=1, fill=Int32(0))

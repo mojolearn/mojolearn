@@ -27,8 +27,20 @@ from providers.python.neural_descriptor_pyapi_door import (
 from mcrisk.api import MC_ABI, MC_COUNT, McDriver
 from mcrisk.bs import BS_WHAT_MAX
 from mcrisk.risk import mc_tail_count
-from mcrisk.copula import copula_check_theta
-from core.host_finite_scan import host_all_finite_f32
+from mcrisk.mcrisk_run import (
+    McBroadcast, MCRISK_RISK_VAR, MCRISK_RISK_ES, MCRISK_FIT_THETA, MCRISK_FIT_CORR,
+    mcrisk_flag_word, mcrisk_check_flag_count, mcrisk_check_finite_pos, mcrisk_check_all_finite, mcrisk_check_paths,
+    mcrisk_check_paths_min, mcrisk_check_steps, mcrisk_check_mode, mcrisk_bs_check_what, mcrisk_iv_check_tol,
+    mcrisk_iv_check_maxiter, mcrisk_sde_where, mcrisk_sde_method, mcrisk_sde_check, mcrisk_sde_shape,
+    mcrisk_check_option, mcrisk_price_where, mcrisk_price_kind, mcrisk_barrier_kind, mcrisk_american_check_steps,
+    mcrisk_var_where, mcrisk_var_check_rank, mcrisk_var_columns, mcrisk_risk_result, mcrisk_mcvar_check_weights,
+    mcrisk_mcvar_check_mean, mcrisk_mcvar_check_cov, mcrisk_mcvar_check_scenarios, mcrisk_mcvar_dist,
+    mcrisk_check_positive_definite, mcrisk_stress_check_positions, mcrisk_stress_check_scenarios,
+    mcrisk_copula_elliptical, mcrisk_copula_where, mcrisk_copula_check_dims, mcrisk_copula_identity,
+    mcrisk_copula_check_scalar_corr, mcrisk_copula_scalar_corr, mcrisk_copula_check_corr_shape,
+    mcrisk_copula_corr_words, mcrisk_copula_df_word, mcrisk_copula_theta_word, mcrisk_copula_check_nobs,
+    mcrisk_copula_rows, mcrisk_copula_out, mcrisk_copula_fit_result,
+)
 
 comptime _BINDING = "_mojolearn_mcrisk"
 
@@ -51,9 +63,7 @@ def _connection(numeric_mode: PythonObject, device_word: PythonObject, name: Str
     var factory = neural_descriptor_entry(binding, "mcrisk_native_api_v1")
     var provider = neural_descriptor_connect_factory_once(factory, String(MC_ABI), MC_COUNT)
     var driver = McDriver(provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
-    var mode = driver.mode()
-    if mode != 0 and mode != 1:
-        raise Error("mcrisk native provider: unsupported compiled numeric mode")
+    mcrisk_check_mode(driver.mode())
     return McConnection(provider, driver^)
 
 
@@ -62,83 +72,16 @@ def _f32(source: PythonObject, name: String, context: PythonObject) raises -> Ad
     return admit_typed(source, "<f4", -1, name, context)
 
 
-def _count(shape: List[Int]) -> Int:
-    var c = 1
-    for i in range(len(shape)):  # small-loop(the shape's dimensions)
-        c *= shape[i]
-    return c
-
-
-def _same(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(the shape's dimensions)
-        if a[i] != b[i]:
-            return False
-    return True
-
-
-def _shape_text(shape: List[Int]) -> String:
-    var s = String("(")
-    for i in range(len(shape)):  # small-loop(the shape's dimensions)
-        if i > 0:
-            s += ", "
-        s += String(shape[i])
-    if len(shape) == 1:
-        s += ","
-    return s + ")"
-
-
-struct _Broadcast(Movable):
-    """The common shape of a call's per-option inputs: a one-word input is broadcast (stride 0); every other input
-    must have the one shape of the first (stride 1)."""
-    var n: Int
-    var shape: List[Int]
-    var any_array: Bool
-
-    def __init__(out self):
-        self.n = 1
-        self.shape = List[Int]()
-        self.any_array = False
-
-    def add(mut self, shape: List[Int], name: String, where: String) raises -> Int:
-        """Merge one input's shape; answers its stride."""
-        var c = _count(shape)
-        if len(shape) > 0:
-            self.any_array = True
-        if c == 1:
-            if self.n == 1 and len(self.shape) == 0 and len(shape) > 0:
-                self.shape = shape.copy()
-            return 0
-        if self.n == 1:
-            self.n = c
-            self.shape = shape.copy()
-            return 1
-        if c != self.n or not _same(shape, self.shape):
-            raise Error("ValueError: " + where + ": " + name + " has shape " + _shape_text(shape)
-                        + ", which does not match " + _shape_text(self.shape))
-        return 1
-
-
-def _flag_word(text: String, where: String) raises -> Float32:
-    if text == "c" or text == "call":
-        return Float32(1)
-    if text == "p" or text == "put":
-        return Float32(-1)
-    raise Error("ValueError: " + where + ": flag must be 'c' (call) or 'p' (put), got '" + text + "'")
-
-
 def _flags(flag: PythonObject, where: String, b: PythonObject, mut words: List[Float32]) raises -> List[Int]:
     """The option flags as +1 / -1 words; answers the flags' shape ([] for one str)."""
     if py_type(flag) is b.str:
-        words.append(_flag_word(String(py=flag), where))
+        words.append(mcrisk_flag_word(String(py=flag), where))
         return List[Int]()
     var count = len(flag)
-    if count < 1:
-        raise Error("ValueError: " + where + ": flag must be 'c', 'p' or a non-empty sequence of them")
+    mcrisk_check_flag_count(count, where)
     for i in range(count):  # small-loop(the caller's flags: UNPACK of a sequence of strings)
         var item = flag[i]
-        words.append(_flag_word(String(py=py_call(b.str, item)), where))
+        words.append(mcrisk_flag_word(String(py=py_call(b.str, item)), where))
     return List[Int](length=1, fill=count)
 
 
@@ -175,10 +118,9 @@ def _mc_bs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var b = mods.module("builtins")
     var where = String("black_scholes")
     var what = _int(args[7], b)
-    if what < 0 or what > BS_WHAT_MAX:
-        raise Error("ValueError: " + where + ": unknown output")
+    mcrisk_bs_check_what(what, BS_WHAT_MAX, where)
     var cp = List[Float32]()
-    var shape = _Broadcast()
+    var shape = McBroadcast()
     var scp = shape.add(_flags(args[0], where, b, cp), "flag", where)
     var s = _f32(args[1], "S", context)
     var ss = shape.add(s.shape, "S", where)
@@ -193,11 +135,8 @@ def _mc_bs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var q = _f32(args[6], "q", context)
     var sq = shape.add(q.shape, "q", where)
     var n = shape.n
-    var scalar = not shape.any_array and len(cp) == 1
-    var out_shape = shape.shape.copy()
-    if len(out_shape) == 0:
-        out_shape.append(1)
-    var dst = admitted_zeros(out_shape, "<f4", context)
+    var scalar = shape.scalar(len(cp))
+    var dst = admitted_zeros(shape.out_shape(), "<f4", context)
     var connection = _connection(args[8], args[9], where, context, b)
     # RUN
     var a: Array[Int, 8] = [s.addr, k.addr, t.addr, r.addr, sig.addr, q.addr, Int(cp.unsafe_ptr()), dst.addr]
@@ -228,13 +167,11 @@ def _mc_iv(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var b = mods.module("builtins")
     var where = String("implied_volatility")
     var tol = _float(args[7], b)
-    if not (tol > 0.0) or tol - tol != 0.0:
-        raise Error("ValueError: " + where + ": tol must be a positive finite number")
+    mcrisk_iv_check_tol(tol, where)
     var maxiter = _int(args[8], b)
-    if maxiter < 1:
-        raise Error("ValueError: " + where + ": maxiter must be at least 1")
+    mcrisk_iv_check_maxiter(maxiter, where)
     var cp = List[Float32]()
-    var shape = _Broadcast()
+    var shape = McBroadcast()
     var price = _f32(args[0], "price", context)
     var sp = shape.add(price.shape, "price", where)
     var s = _f32(args[1], "S", context)
@@ -249,11 +186,8 @@ def _mc_iv(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var q = _f32(args[6], "q", context)
     var sq = shape.add(q.shape, "q", where)
     var n = shape.n
-    var scalar = not shape.any_array and len(cp) == 1
-    var out_shape = shape.shape.copy()
-    if len(out_shape) == 0:
-        out_shape.append(1)
-    var dst = admitted_zeros(out_shape, "<f4", context)
+    var scalar = shape.scalar(len(cp))
+    var dst = admitted_zeros(shape.out_shape(), "<f4", context)
     var status = List[Int32](length=n, fill=Int32(0))
     var connection = _connection(args[9], args[10], where, context, b)
     # RUN
@@ -280,17 +214,6 @@ def _mc_iv(args: PythonObject, context: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------- SDE paths
-def _finite_pos(v: Float64, name: String, where: String, allow_zero: Bool) raises:
-    if not (v - v == 0.0) or v < 0.0 or (v == 0.0 and not allow_zero):
-        var want = String("non-negative") if allow_zero else String("positive")
-        raise Error("ValueError: " + where + ": " + name + " must be a " + want + " finite number")
-
-
-def _finite(v: Float64, name: String, where: String) raises:
-    if not (v - v == 0.0):
-        raise Error("ValueError: " + where + ": " + name + " must be a finite number")
-
-
 def _str(v: PythonObject, name: String, where: String, b: PythonObject) raises -> String:
     if py_type(v) is not b.str:
         raise Error("TypeError: " + where + ": " + name + " must be a string")
@@ -298,19 +221,11 @@ def _str(v: PythonObject, name: String, where: String, b: PythonObject) raises -
 
 
 def _paths_count(v: PythonObject, where: String, b: PythonObject, even: Bool) raises -> Int:
-    var n = _int(v, b)
-    if n < 1 or n > 0xFFFFFFFF:
-        raise Error("ValueError: " + where + ": n_paths must be between 1 and 2**32 - 1")
-    if even and n % 2 != 0:
-        raise Error("ValueError: " + where + ": antithetic sampling needs an even n_paths")
-    return n
+    return mcrisk_check_paths(_int(v, b), where, even)
 
 
 def _steps_count(v: PythonObject, where: String, b: PythonObject) raises -> Int:
-    var n = _int(v, b)
-    if n < 1:
-        raise Error("ValueError: " + where + ": n_steps must be at least 1")
-    return n
+    return mcrisk_check_steps(_int(v, b), where)
 
 
 def _mc_sde(args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -320,18 +235,9 @@ def _mc_sde(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var mods = NativeModules()
     var b = mods.module("builtins")
     var model = _int(args[0], b)
-    var where = String("simulate_gbm") if model == 0 else (String("simulate_ou") if model == 1 else String("simulate_heston"))
+    var where = mcrisk_sde_where(model)
     var method_name = _str(args[1], "method", where, b)
-    var method: Int
-    if method_name == "euler":
-        method = 0
-    elif method_name == "milstein":
-        method = 1
-    elif method_name == "exact" and model != 2:
-        method = 2
-    else:
-        var allowed = String("'euler' or 'milstein'") if model == 2 else String("'euler', 'milstein' or 'exact'")
-        raise Error("ValueError: " + where + ": method must be " + allowed + ", got '" + method_name + "'")
+    var method = mcrisk_sde_method(model, method_name, where)
     var x0 = _float(args[2], b)
     var v0 = _float(args[3], b)
     var mu = _float(args[4], b)
@@ -341,31 +247,11 @@ def _mc_sde(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var xi = _float(args[8], b)
     var rho = _float(args[9], b)
     var t = _float(args[10], b)
-    _finite(x0, "the initial value", where)
-    _finite(mu, "mu", where)
-    _finite_pos(t, "T", where, False)
-    if model == 2:
-        _finite_pos(v0, "v0", where, True)
-        _finite_pos(kappa, "kappa", where, True)
-        _finite_pos(theta, "theta", where, True)
-        _finite_pos(xi, "xi", where, True)
-        if not (rho >= -1.0 and rho <= 1.0):
-            raise Error("ValueError: " + where + ": rho must be in [-1, 1]")
-    else:
-        _finite_pos(sigma, "sigma", where, True)
-    if model == 1:
-        _finite_pos(kappa, "kappa", where, method != 2)
-        _finite(theta, "theta", where)
+    mcrisk_sde_check(model, method, x0, v0, mu, sigma, kappa, theta, xi, rho, t, where)
     var n_steps = _steps_count(args[11], where, b)
     var n_paths = _paths_count(args[12], where, b, False)
     var seed = _seed(args[13], where, b)
-    var dims = 2 if model == 2 else 1
-    var shape = List[Int]()
-    shape.append(n_paths)
-    shape.append(n_steps + 1)
-    if dims == 2:
-        shape.append(2)
-    var dst = admitted_zeros(shape, "<f4", context)
+    var dst = admitted_zeros(mcrisk_sde_shape(model, n_paths, n_steps), "<f4", context)
     var connection = _connection(args[14], args[15], where, context, b)
     # RUN
     var a: Array[Int, 1] = [dst.addr]
@@ -390,19 +276,14 @@ def _option_scalars(args: PythonObject, at: Int, where: String, b: PythonObject)
     """cp, S, K, T, r, sigma, q from args[at .. at + 6] (flag first), each refused by name."""
     if py_type(args[at]) is not b.str:
         raise Error("TypeError: " + where + ": flag must be 'c' or 'p'")
-    var cp = Float64(_flag_word(String(py=args[at]), where))
+    var cp = Float64(mcrisk_flag_word(String(py=args[at]), where))
     var s = _float(args[at + 1], b)
     var k = _float(args[at + 2], b)
     var t = _float(args[at + 3], b)
     var r = _float(args[at + 4], b)
     var sigma = _float(args[at + 5], b)
     var q = _float(args[at + 6], b)
-    _finite_pos(s, "S", where, False)
-    _finite_pos(k, "K", where, False)
-    _finite_pos(t, "T", where, False)
-    _finite(r, "r", where)
-    _finite_pos(sigma, "sigma", where, True)
-    _finite(q, "q", where)
+    mcrisk_check_option(s, k, t, r, sigma, q, where)
     var words: List[Float64] = [cp, s, k, t, r, sigma, q]
     return words^
 
@@ -414,46 +295,24 @@ def _mc_price(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var mods = NativeModules()
     var b = mods.module("builtins")
     var kind = _int(args[0], b)
-    var where = String("mc_european")
-    if kind == 1 or kind == 2:
-        where = String("mc_asian")
-    elif kind == 3:
-        where = String("mc_barrier")
+    var where = mcrisk_price_where(kind)
     var o = _option_scalars(args, 1, where, b)
-    if kind == 1:
-        # mc_asian passes its `average` in the barrier_type slot
-        var average = _str(args[9], "average", where, b)
-        if average == "geometric":
-            kind = 2
-        elif average != "arithmetic":
-            raise Error("ValueError: " + where + ": average must be 'arithmetic' or 'geometric', got '" + average + "'")
-    elif kind != 0 and kind != 3:
-        raise Error("RuntimeError: " + where + ": unknown price kind " + String(kind))
+    # mc_asian passes its `average` in the barrier_type slot; it is read for kind 1 only
+    var average = _str(args[9], "average", where, b) if kind == 1 else String("")
+    kind = mcrisk_price_kind(kind, average, where)
     var barrier = 0.0
     var rebate = 0.0
     var barrier_kind = 0
     if kind == 3:
         barrier = _float(args[8], b)
-        _finite_pos(barrier, "barrier", where, False)
-        var bt = _str(args[9], "barrier_type", where, b)
-        if bt == "up-and-out":
-            barrier_kind = 0
-        elif bt == "up-and-in":
-            barrier_kind = 1
-        elif bt == "down-and-out":
-            barrier_kind = 2
-        elif bt == "down-and-in":
-            barrier_kind = 3
-        else:
-            raise Error("ValueError: " + where + ": barrier_type must be 'up-and-out', 'up-and-in', 'down-and-out' "
-                        + "or 'down-and-in', got '" + bt + "'")
+        mcrisk_check_finite_pos(barrier, "barrier", where, False)
+        barrier_kind = mcrisk_barrier_kind(_str(args[9], "barrier_type", where, b), where)
         rebate = _float(args[10], b)
-        _finite_pos(rebate, "rebate", where, True)
+        mcrisk_check_finite_pos(rebate, "rebate", where, True)
     var n_steps = 1 if kind == 0 else _steps_count(args[11], where, b)
     var antithetic = Bool(py=py_call(b.bool, args[13]))
     var n_paths = _paths_count(args[12], where, b, antithetic)
-    if n_paths < (4 if antithetic else 2):
-        raise Error("ValueError: " + where + ": n_paths must be at least 2 (4 with antithetic sampling)")
+    mcrisk_check_paths_min(n_paths, antithetic, where)
     var seed = _seed(args[14], where, b)
     var words = List[Float32](length=4, fill=Float32(0))
     var connection = _connection(args[16], args[17], where, context, b)
@@ -480,12 +339,10 @@ def _mc_american(args: PythonObject, context: PythonObject) raises -> PythonObje
     var where = String("mc_american")
     var o = _option_scalars(args, 0, where, b)
     var n_steps = _steps_count(args[7], where, b)
-    if n_steps < 2:
-        raise Error("ValueError: " + where + ": n_steps must be at least 2 (one exercise date before expiry)")
+    mcrisk_american_check_steps(n_steps, where)
     var antithetic = Bool(py=py_call(b.bool, args[9]))
     var n_paths = _paths_count(args[8], where, b, antithetic)
-    if n_paths < (4 if antithetic else 2):
-        raise Error("ValueError: " + where + ": n_paths must be at least 2 (4 with antithetic sampling)")
+    mcrisk_check_paths_min(n_paths, antithetic, where)
     var seed = _seed(args[10], where, b)
     var words = List[Float32](length=4, fill=Float32(0))
     var connection = _connection(args[12], args[13], where, context, b)
@@ -503,16 +360,11 @@ def _mc_american(args: PythonObject, context: PythonObject) raises -> PythonObje
 
 
 # ---------------------------------------------------------------- value at risk, expected shortfall, stress
-def _all_finite(buf: AdmittedBuf, count: Int, name: String, where: String) raises:
-    """Refuse a NaN or an infinity by name (a parallel host scan of the admitted words)."""
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=buf.addr), count):
-        raise Error("ValueError: " + where + ": " + name + " must be finite (no NaN or infinity)")
-
-
 def _risk_result(which: Int, ns: PythonObject, var_v: PythonObject, es_v: PythonObject, k: Int) raises -> PythonObject:
-    if which == 1:
+    var result = mcrisk_risk_result(which)
+    if result == MCRISK_RISK_VAR:
         return var_v
-    if which == 2:
+    if result == MCRISK_RISK_ES:
         return es_v
     return py_call(ns, value_at_risk=var_v, expected_shortfall=es_v, k=PythonObject(k))
 
@@ -523,16 +375,13 @@ def _mc_var(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var mods = NativeModules()
     var b = mods.module("builtins")
     var which = _int(args[2], b)
-    var where = String("value_at_risk") if which == 1 else (String("expected_shortfall") if which == 2 else String("var_es"))
+    var where = mcrisk_var_where(which)
     var x = _f32(args[0], "pnl", context)
     var rank = len(x.shape)
-    if rank != 1 and rank != 2:
-        raise Error("ValueError: " + where + ": pnl must be 1-D (scenarios) or 2-D (scenarios, portfolios)")
+    mcrisk_var_check_rank(rank, where)
     var n = x.shape[0]
-    var m = 1 if rank == 1 else x.shape[1]
-    if m < 1:
-        raise Error("ValueError: " + where + ": pnl has no portfolio column")
-    _all_finite(x, n * m, "pnl", where)
+    var m = mcrisk_var_columns(x.shape, where)
+    mcrisk_check_all_finite(x.addr, n * m, "pnl", where)
     var k = mc_tail_count(n, _float(args[1], b), where)
     var out_shape = List[Int](length=1, fill=m)
     var var_buf = admitted_zeros(out_shape, "<f4", context)
@@ -563,33 +412,25 @@ def _mc_mcvar(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var b = mods.module("builtins")
     var where = String("monte_carlo_var")
     var w = _f32(args[0], "weights", context)
-    if len(w.shape) != 1:
-        raise Error("ValueError: " + where + ": weights must be 1-D (risk factors)")
-    var m = w.shape[0]
+    var m = mcrisk_mcvar_check_weights(w.shape, where)
     var mu = _f32(args[1], "mean", context)
-    if len(mu.shape) != 1 or mu.shape[0] != m:
-        raise Error("ValueError: " + where + ": mean must have the shape of weights")
+    mcrisk_mcvar_check_mean(mu.shape, m, where)
     var cov = _f32(args[2], "cov", context)
-    if len(cov.shape) != 2 or cov.shape[0] != m or cov.shape[1] != m:
-        raise Error("ValueError: " + where + ": cov must be (m, m) for m weights")
-    _all_finite(w, m, "weights", where)
-    _all_finite(mu, m, "mean", where)
-    _all_finite(cov, m * m, "cov", where)
+    mcrisk_mcvar_check_cov(cov.shape, m, where)
+    mcrisk_check_all_finite(w.addr, m, "weights", where)
+    mcrisk_check_all_finite(mu.addr, m, "mean", where)
+    mcrisk_check_all_finite(cov.addr, m * m, "cov", where)
     var n = _int(args[4], b)
-    if n < 1 or n > 0xFFFFFFFF:
-        raise Error("ValueError: " + where + ": n_scenarios must be between 1 and 2**32 - 1")
+    mcrisk_mcvar_check_scenarios(n, where)
     var k = mc_tail_count(n, _float(args[3], b), where)
     var dname = _str(args[5], "distribution", where, b)
-    var dist = 0
+    var dist = mcrisk_mcvar_dist(dname, where)
     var df = 0.0
-    if dname == "t":
-        dist = 1
+    if dist == 1:
         if args[6] is None:
             raise Error("ValueError: " + where + ": distribution='t' needs df")
         df = _float(args[6], b)
-        _finite_pos(df, "df", where, False)
-    elif dname != "normal":
-        raise Error("ValueError: " + where + ": distribution must be 'normal' or 't', got '" + dname + "'")
+        mcrisk_check_finite_pos(df, "df", where, False)
     var seed = _seed(args[7], where, b)
     var want_pnl = Bool(py=py_call(b.bool, args[8]))
     var res = List[Float32](length=2, fill=Float32(0))
@@ -608,8 +449,7 @@ def _mc_mcvar(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = cov^
     # PACK
     mods.released()
-    if failed == 1:
-        raise Error("ValueError: " + where + ": cov is not positive definite")
+    mcrisk_check_positive_definite(failed, "cov", where)
     var ns = args[9]
     if want_pnl:
         return py_call(ns, value_at_risk=PythonObject(Float64(res[0])), expected_shortfall=PythonObject(Float64(res[1])),
@@ -625,13 +465,9 @@ def _mc_stress(args: PythonObject, context: PythonObject) raises -> PythonObject
     var b = mods.module("builtins")
     var where = String("stress_test")
     var pos = _f32(args[0], "positions", context)
-    if len(pos.shape) != 1:
-        raise Error("ValueError: " + where + ": positions must be 1-D (risk factors)")
-    var m = pos.shape[0]
+    var m = mcrisk_stress_check_positions(pos.shape, where)
     var sh = _f32(args[1], "scenarios", context)
-    if len(sh.shape) != 2 or sh.shape[1] != m:
-        raise Error("ValueError: " + where + ": scenarios must be (n_scenarios, m) for m positions")
-    var s = sh.shape[0]
+    var s = mcrisk_stress_check_scenarios(sh.shape, m, where)
     var dst = admitted_zeros(List[Int](length=1, fill=s), "<f4", context)
     var connection = _connection(args[2], args[3], where, context, b)
     # RUN
@@ -649,18 +485,6 @@ def _mc_stress(args: PythonObject, context: PythonObject) raises -> PythonObject
 
 
 # ---------------------------------------------------------------- copulas
-def _cop_name(family: Int) -> String:
-    if family == 0:
-        return String("GaussianCopula")
-    if family == 1:
-        return String("StudentTCopula")
-    if family == 2:
-        return String("ClaytonCopula")
-    if family == 3:
-        return String("GumbelCopula")
-    return String("FrankCopula")
-
-
 def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args: family (mcrisk/copula.mojo COP_*), task (COP_RVS, COP_LOGPDF, COP_PDF, COP_CDF, COP_FIT), k_dim, corr,
     theta, df, data, nobs, random_state, numeric_mode, device, override (statsmodels' `args`: () or (corr[, df]) for
@@ -683,60 +507,34 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
                 theta_in = override[0]
     var family = _int(args[0], b)
     var task = _int(args[1], b)
-    if family < 0 or family > 4 or task < 0 or task > 4:
-        raise Error("RuntimeError: unknown copula family or task")
-    var elliptical = family <= 1
-    var names: List[String] = ["rvs", "logpdf", "pdf", "cdf", "fit_corr_param"]
-    var where = _cop_name(family) + "." + names[task]
+    var where = mcrisk_copula_where(family, task)
+    var elliptical = mcrisk_copula_elliptical(family)
     var d = _int(args[2], b)
-    if d < 2:
-        raise Error("ValueError: " + where + ": k_dim must be at least 2")
-    if task == 3 and elliptical:
-        raise Error("ValueError: " + where + ": the distribution function is available for the Archimedean copulas")
-    if (family == 3 or family == 4) and d != 2 and task != 0:
-        raise Error("ValueError: " + where + ": the Gumbel and Frank density, distribution function and fit are "
-                    + "bivariate (k_dim=2)")
-    if not elliptical and task == 4 and d != 2:
-        raise Error("ValueError: " + where + ": an Archimedean fit is bivariate (k_dim=2)")
+    mcrisk_copula_check_dims(family, task, d, where)
     # the raw parameter words (mcrisk/api.mojo MC_COPULA): corr (d x d) [, df] or theta
     var raw = List[Float32]()
     if task != 4:
         if elliptical:
             var corr = corr_in
             if corr is None:
-                for i in range(d * d):  # small-loop(the identity: d x d words)
-                    raw.append(Float32(1) if i % (d + 1) == 0 else Float32(0))
+                mcrisk_copula_identity(raw, d)
             elif py_type(corr) is b.float or py_type(corr) is b.int:
-                if d != 2:
-                    raise Error("ValueError: " + where + ": a scalar corr needs k_dim=2")
-                var r = _float(corr, b)
-                if not (r > -1.0 and r < 1.0):
-                    raise Error("ValueError: " + where + ": corr must be in (-1, 1)")
-                raw.append(Float32(1))
-                raw.append(Float32(r))
-                raw.append(Float32(r))
-                raw.append(Float32(1))
+                mcrisk_copula_check_scalar_corr(d, where)
+                mcrisk_copula_scalar_corr(raw, _float(corr, b), where)
             else:
                 var cm = _f32(corr, "corr", context)
-                if len(cm.shape) != 2 or cm.shape[0] != d or cm.shape[1] != d:
-                    raise Error("ValueError: " + where + ": corr must be (k_dim, k_dim)")
-                _all_finite(cm, d * d, "corr", where)
-                for i in range(d * d):  # small-loop(the correlation words: UNPACK of d x d)
-                    raw.append(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cm.addr)[i])
+                mcrisk_copula_check_corr_shape(cm.shape, d, where)
+                mcrisk_check_all_finite(cm.addr, d * d, "corr", where)
+                mcrisk_copula_corr_words(raw, cm.addr, d)
                 _ = cm^
             if family == 1:
                 if df_in is None:
                     raise Error("ValueError: " + where + ": df is required")
-                var df = _float(df_in, b)
-                _finite_pos(df, "df", where, False)
-                raw.append(Float32(df))
+                mcrisk_copula_df_word(raw, _float(df_in, b), where)
         else:
             if theta_in is None:
                 raise Error("ValueError: " + where + ": theta is required")
-            var theta = _float(theta_in, b)
-            _finite(theta, "theta", where)
-            copula_check_theta(family, task, theta, where)
-            raw.append(Float32(theta))
+            mcrisk_copula_theta_word(raw, family, task, _float(theta_in, b), where)
     else:
         raw.append(Float32(0))
     var n = 0
@@ -745,36 +543,20 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
     var data = AdmittedBuf(PythonObject(None), 0, List[Int]())
     if task == 0:
         n = _int(args[7], b)
-        if n < 1 or n > 0xFFFFFFFF:
-            raise Error("ValueError: " + where + ": nobs must be between 1 and 2**32 - 1")
+        mcrisk_copula_check_nobs(n, where)
     else:
         data = _f32(args[6], "u" if task != 4 else "data", context)
-        if len(data.shape) == 1 and data.shape[0] == d and task != 4:
-            n = 1
-            single = True
-        elif len(data.shape) == 2 and data.shape[1] == d:
-            n = data.shape[0]
-        else:
-            raise Error("ValueError: " + where + ": the observations must be (n, k_dim)")
-        if task == 4 and n < 2:
-            raise Error("ValueError: " + where + ": the fit needs at least 2 observations")
+        var rows = mcrisk_copula_rows(data.shape, d, task, where)
+        n = rows.n
+        single = rows.single
         data_addr = data.addr
     var seed = _seed(args[8], where, b)
+    var out = mcrisk_copula_out(task, elliptical, n, d)
     var out_shape = List[Int]()
-    var dtype = String("<f4")
-    if task == 0:
-        out_shape.append(n)
-        out_shape.append(d)
-    elif task == 4:
-        dtype = String("<f8")
-        if elliptical:
-            out_shape.append(d)
-            out_shape.append(d)
-        else:
-            out_shape.append(1)
-    else:
-        out_shape.append(n)
-    var dst = admitted_zeros(out_shape, dtype, context)
+    out_shape.append(out.rows)
+    if out.cols > 0:
+        out_shape.append(out.cols)
+    var dst = admitted_zeros(out_shape, String("<f8") if out.f64 else String("<f4"), context)
     var connection = _connection(args[9], args[10], where, context, b)
     # RUN
     var status = List[Int32](length=1, fill=Int32(0))
@@ -788,13 +570,13 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
     _ = status^
     # PACK
     mods.released()
-    if failed == 1:
-        raise Error("ValueError: " + where + ": corr is not positive definite")
+    mcrisk_check_positive_definite(failed, "corr", where)
     if task == 4:
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst.addr)
-        if not elliptical:
+        var fit = mcrisk_copula_fit_result(elliptical, d)
+        if fit == MCRISK_FIT_THETA:
             return PythonObject(w[0])
-        if d == 2:
+        if fit == MCRISK_FIT_CORR:
             return PythonObject(w[1])
         return dst.keep
     if single:
