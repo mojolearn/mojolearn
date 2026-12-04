@@ -35,7 +35,7 @@ FAMILIES = (
         ),
         exports=(
             "x_fft_host_numeric_mode", "x_fft_host_vendor", "x_fft_host_column", "x_fft_host_sabotage",
-            "x_fft_call", "x_fft_run", "x_fft_numeric_mode", "x_fft_vendor",
+            "x_fft_call", "x_fft_run", "fft_native_api_v1", "x_fft_numeric_mode", "x_fft_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the CPU route of mojolearn.fft (every transform on an installed CPU).",
