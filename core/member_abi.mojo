@@ -27,6 +27,8 @@ the call returns):
     caller that scans X itself: no test in the member).
   * `MEMBER_X_F_ORDER` in `call.flags` of a FIT / PREDICT / SCORE: X's
     words are column-major (a kind that documents it; 0: row-major).
+  * `MEMBER_W_TESTED` (FIT: the weights are admitted final row weights, no
+    scan) and `MEMBER_PROBA_LOG` (PREDICT_PROBA: log(p)), lane typed-core-L1.
 
 THE CALL. The entry has the descriptor signature every native table of ours
 uses (`NativeDescriptorCall`, core/entry_table.mojo): operation = one of the
@@ -310,6 +312,17 @@ comptime MEMBER_X_UNTESTED = 4
 #: (the coordinate-descent pair). Only a kind that documents it reads it; 0
 #: (the default, every existing caller): row-major as `dense_host` says.
 comptime MEMBER_X_F_ORDER = 8
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4b; values
+#: 64 and 128 are this lane's): the caller already admitted `weights` as the
+#: estimator's public door does (finite, one per row, any class weight already
+#: multiplied in); the member neither scans them nor applies a class-weight
+#: tail again. 0 (the default, every existing caller): the member tests them.
+comptime MEMBER_W_TESTED = 64
+#: `call.flags` of MEMBER_OP_PREDICT_PROBA (appended, lane typed-core-L1 wave
+#: 4b): `dst` receives log(p) (predict_log_proba) from the same fused entry
+#: the probabilities come from. Only a kind that documents it reads it; 0 (the
+#: default): the probabilities.
+comptime MEMBER_PROBA_LOG = 128
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
