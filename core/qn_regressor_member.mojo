@@ -9,7 +9,7 @@ It runs QNRegressor's own typed RUN (glm/qn_door_run.mojo `qn_door_fit_run`,
 held on its DeviceRouteOwner): `entry` the QN entry of the estimator's
 device; `fifth` the x_metrics program entry (the estimator's own score program, core/linear_score_run.mojo `member_r2_score`) of the route's tier and device
 (score; without it score is not offered). The resident-fold entry (`second`)
-is not read: a member reads host views. No kernel is touched.
+is read only under MEMBER_X_FOLD_GIVEN (below). No kernel is touched.
 
 MEMBER_OP_NEW parameters, 11 Float64 words: [0] kind (1), [1]
 fit_intercept (0 / 1), [2] max_iter, [3] linesearch_max_iter,
@@ -24,6 +24,17 @@ y host float32 rows x 1; sample weights host float32 rows x 1. PREDICT
 float32 rows x 1 (the decision query); SCORE R^2 of that prediction on the
 route's fifth entry (unweighted). A device-home view, a row or column index
 and a nonzero `fit_output` are refused in words.
+
+FIT flag `MEMBER_X_FOLD_GIVEN` (lane typed-core-L1 wave 4h; the public door,
+providers/python/member_qn_regressor_boundary_door.mojo `qn_public_fit`):
+THE DOOR'S RESIDENT FOLD, moved in unchanged. `call.x` is
+MEMBER_HOME_DEVICE (`data` the base store id, `rows` the base's rows,
+`cols` the features) and `call.row_index` MEMBER_HOME_DEVICE (`data` the
+fold's int64 row-number store id, `rows` the fold's rows); the fit is
+`qn_door_fit_run`'s fold arm on the route's resident-fold entry (`second`,
+which the door refused unresolved before the call), the fold's status words
+refused in admission's wording; y and the weights are host views of the
+fold's rows. The member's own row-index route is not taken.
 
 Fitted-state blocks (EXPORT / IMPORT), in index order: 0
 `MEMBER_BLOCK_COEF` float32 1 x features (export only); 1
@@ -51,6 +62,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, member_unsupported,
 )
+from core.member_abi import MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.linear_score_run import member_r2_score
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
@@ -190,8 +202,8 @@ def _lookup(tagged: Int, release: Bool) raises -> Int:
 
 def _capabilities(scored: Bool) -> Int:
     # MEMBER_GIL_FREE (THE GIL RULE; fx-gil-RESULT.md, round 4): FIT and
-    # PREDICT are `qn_door_fit_run` (never its fold arm: `use_fold` False)
-    # and `qn_door_predict_run`, one call of the route's QN entry on per-call
+    # PREDICT are `qn_door_fit_run` (its fold arm only under
+    # MEMBER_X_FOLD_GIVEN, the door's own resident fold) and `qn_door_predict_run`, one call of the route's QN entry on per-call
     # buffers; SCORE adds the metrics R^2 entry, host arithmetic. The store
     # has its own lock.
     var bits = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
@@ -221,13 +233,23 @@ def _split(slot: _SlotP):
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
-    """`qn_fit_unpack`'s request over the borrowed design (the host route)."""
-    _whole(call)
+    """`qn_fit_unpack`'s request over the borrowed design (the host route),
+    or under MEMBER_X_FOLD_GIVEN over the caller's resident fold (its fold
+    arm: no host X, no status word in the request)."""
+    var fold = (call[].flags & MEMBER_X_FOLD_GIVEN) != 0
+    if fold:
+        if call[].column_index.rows > 0:
+            raise Error("TypeError: a QNRegressor member reads whole host views (no row or column index)")
+        if call[].x.home != MEMBER_HOME_DEVICE or call[].row_index.home != MEMBER_HOME_DEVICE:
+            raise Error("member ABI: MEMBER_X_FOLD_GIVEN takes the base store and the fold's row-number store as device views")
+    else:
+        _whole(call)
     if call[].fit_output != 0:
         member_unsupported(_ESTIMATOR, call[].fit_output)
-    _dense(call[].x, "X")
+    if not fold:
+        _dense(call[].x, "X")
     _dense(call[].y, "y")
-    var rows = call[].x.rows
+    var rows = call[].row_index.rows if fold else call[].x.rows
     var cols = call[].x.cols
     if call[].y.cols != 1:
         raise Error("mojolearn QNRegressor requires a 1-D y")
@@ -248,11 +270,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var coef = List[Float32](length=max(cols, 1), fill=0.0)
     var iterations = List[Int64](length=1, fill=0)
     var status_address = Int(status.unsafe_ptr())
-    var request = QnFitRequest(call[].x.data, call[].y.data, Int(w.unsafe_ptr()), Int(info.unsafe_ptr()), sw,
-        status_address, rows, cols, 1, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]),
+    var request = QnFitRequest(0 if fold else call[].x.data, call[].y.data, Int(w.unsafe_ptr()),
+        Int(info.unsafe_ptr()), sw, 0 if fold else status_address, rows, cols, 1, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]),
         p[7], p[8], p[9], p[10], 0.0)
     var route = call[].route
-    var result = qn_door_fit_run(QnDoorFitRequest(route.entry, route.second, False, QnFoldStore(), request^,
+    var store = QnFoldStore()
+    if fold:
+        store = QnFoldStore(call[].x.data, call[].x.rows, call[].row_index.data)
+    var result = qn_door_fit_run(QnDoorFitRequest(route.entry, route.second, fold, store^, request^,
         status_address, Int(coef.unsafe_ptr()), Int(iterations.unsafe_ptr())))
     slot[].scalars = [Float64(iterations[0]), result.objective, Float64(result.retcode)]
     _ = info^
@@ -397,6 +422,7 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
+            and (call[].flags & MEMBER_X_FOLD_GIVEN) == 0
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE)):
         _fold_op(slot, call, operation)
         return 0
