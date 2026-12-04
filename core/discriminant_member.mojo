@@ -43,7 +43,9 @@ one column, int32 or int64 as `dst` says. PREDICT_PROBA writes rows x
 classes, float64 on a route with NB_ROUTE_PROBA64, else float32. DECISION
 writes float32: one column with two classes, else rows x classes.
 TRANSFORM (kind 0, solver 'svd' or 'eigen') writes float32 rows x
-min(max components, rank). `call.row_index`, `call.scope` / `call.pin`: as
+min(max components, rank); with `call.block` = DA_TRANSFORM_CALLER - solver
+(negative), the caller's solver and its width `call.dst.cols` (at most the
+features). `call.row_index`, `call.scope` / `call.pin`: as
 the NaiveBayes members (THE PIN RULE: the run writes `call.pin_kept`). No
 score, no column index, no device-home view, no fit_output.
 
@@ -139,6 +141,14 @@ comptime DA_BLOCKS = 14
 #: the caller; default off: no other caller sets the flag).
 comptime DA_QUERY_LOG_PROBA = 1
 comptime DA_QUERY_JOINT = 2
+#: TRANSFORM's family word (call.block): any block >= 0 (every caller before
+#: this, a stale EXPORT block included) the state's fitted solver and width;
+#: DA_TRANSFORM_CALLER - solver (CLS_LDA_*: -1 'svd', -2 'lsqr', -3 'eigen';
+#: no block is negative) the solver the caller read from the estimator's
+#: `solver` parameter and the width it read from its `_max_components` /
+#: `_rank` (call.dst.cols), per call, as the public door's transform read them
+#: (lane typed-core-L2, wave 5; the public door is the caller; default off).
+comptime DA_TRANSFORM_CALLER = -1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -612,16 +622,22 @@ def _transform(slot: _Slot, call: _Call) raises:
     if slot[].kind() != DA_KIND_LDA:
         member_unsupported(_kind_name(slot[].kind()), MEMBER_OP_TRANSFORM)
     var rows = _fitted_rows(slot, call, estimator)
-    if slot[].solver() == CLS_LDA_LSQR:
+    # The solver and width: the state's (a block >= 0), or the caller's (DA_TRANSFORM_CALLER - solver).
+    var caller = call[].block < 0
+    if caller and call[].block < DA_TRANSFORM_CALLER - CLS_LDA_EIGEN:
+        raise Error("ValueError: a LinearDiscriminantAnalysis member has no transform word " + String(call[].block))
+    var solver = DA_TRANSFORM_CALLER - call[].block if caller else slot[].solver()
+    if solver == CLS_LDA_LSQR:
         raise Error("NotImplementedError: mojolearn: transform not implemented for 'lsqr' solver (use 'svd' or 'eigen').")
     var n = rows.n
     var d = rows.d
-    var mc = _transform_width(slot)
-    if mc < 1 or slot[].size(DA_BLOCK_SCAL) != d * d or slot[].size(DA_BLOCK_XBAR) != d:
+    var mc = call[].dst.cols if caller else _transform_width(slot)
+    if (mc < 1 or (caller and mc > d) or slot[].size(DA_BLOCK_SCAL) != d * d
+            or slot[].size(DA_BLOCK_XBAR) != d):
         raise Error("ValueError: this LinearDiscriminantAnalysis member holds no component to project on")
     _float_dst(call, n, mc, "transform")
     var p = slot[].words.unsafe_ptr()
-    var eigen = slot[].solver() == CLS_LDA_EIGEN
+    var eigen = solver == CLS_LDA_EIGEN
     var program = ClsProgram(p[10] != 0.0)
     var dst = cls_lda_transform_program(program, n, d, mc, eigen, not eigen and p[11] != 0.0)
     var sources = List[ClsBorrowed](capacity=3)

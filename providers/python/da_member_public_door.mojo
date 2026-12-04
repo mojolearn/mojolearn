@@ -22,14 +22,17 @@ bindings/prep_classify_native_door.mojo `_dispatch`.
     read and the identity of `numeric_mode_`), else ONE import and the fields
     re-pointed; the same programs.
 
-SERIAL BY NATURE: one public call drives one member operation.
+transform reads the estimator's `solver` parameter and its `_max_components`
+/ `_rank` per call, as the old door did, and hands them to the member
+(`call.block` DA_TRANSFORM_CALLER - solver, the width in `call.dst`): a
+set_params(solver=...) or an edited width after fit gives the old door's
+result with no import.
 
-STATUS (lane typed-core-L2 wave 4j, stopped by the orchestrator): written, NOT
-yet the door's caller; bindings/prep_classify_native_door.mojo `_dispatch`
-still runs `_lda_fit` / `_qda_fit` / `_base_scores` for "lda" / "qda".
+SERIAL BY NATURE: one public call drives one member operation.
 """
 from std.python import Python, PythonObject
-from bindings.classical_arrays_door import classical_address, classical_typed
+from std.memory import unsafe_memcpy
+from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
 from bindings.classical_labels_door import classical_decode_labels, classical_score_from_codes
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
@@ -37,6 +40,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_view_array_pack import member_view_array
+from bindings.native_array_storage_door import native_array_empty
 from bindings.prep_classify_common_door import (
     XIn, check_fitted, check_width, cls_x2d, cls_mode, cls_repr, encode_y, da_solver_is, classical_shared,
 )
@@ -55,6 +59,7 @@ from core.discriminant_member import (
     DA_KIND_LDA, DA_KIND_QDA, DA_PARAM_HEAD, DA_BLOCK_MEANS, DA_BLOCK_PRIORS, DA_BLOCK_XBAR, DA_BLOCK_COEF,
     DA_BLOCK_INTER, DA_BLOCK_SCAL, DA_BLOCK_EVR, DA_BLOCK_COV, DA_BLOCK_PAIR_COEF, DA_BLOCK_PAIR_INTER,
     DA_BLOCK_ROT, DA_BLOCK_LOGC, DA_BLOCK_ROTATIONS, DA_BLOCK_SCALINGS, DA_QUERY_LOG_PROBA, DA_QUERY_JOINT,
+    DA_TRANSFORM_CALLER,
 )
 from bindings.prep_classify_prog_run import CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN
 from providers.python.gnb_member_public_door import (
@@ -81,16 +86,13 @@ def da_kind(kind: String) -> Int:
     return DA_KIND_LDA if kind == "lda" else DA_KIND_QDA
 
 
-def _da_name(kind: Int) -> String:
-    return String("LinearDiscriminantAnalysis") if kind == DA_KIND_LDA else String("QuadraticDiscriminantAnalysis")
-
-
 def _da_field_views(fields: PythonObject, kind: Int) raises -> List[Int]:
     """THE VIEW HOLD's block words: the fields the scoring, decision and
     transform programs read (the old door read them by address per call),
     in `_da_held_blocks` order. LDA: `_coef`, `_inter`, coef_, intercept_
     (the pair rows with two classes, else the same objects), xbar_,
-    `_scal_full` (absent with 'lsqr': -1 on both sides). QDA: means_,
+    `_scal_full` (absent: -1; a state without scalings, an 'lsqr' fit, is
+    kept with the field's own address, `_da_pack_views`). QDA: means_,
     `_rot`, `_logc`."""
     var nk = prep_keys()
     var views = List[Int](capacity=6)
@@ -165,7 +167,7 @@ def _da_refuse(error: Error, fields: PythonObject) raises -> Error:
     var at = text.find(" is not full rank")
     if at < 0:
         return Error(text)
-    var code = atol(String(text[byte=len(_RANK_REFUSAL):at]))
+    var code = atol(String(text[byte=String(_RANK_REFUSAL).byte_length():at]))
     var nk = prep_keys()
     var classes = py_item(fields, nk[].k_classes_)
     return Error("mojolearn: the covariance matrix of class " + cls_repr(classes[code])
@@ -257,6 +259,11 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         views = List[Int](capacity=len(held))
         for i in range(len(held)):  # driver-loop: over the held blocks (three or six)
             views.append(_da_address(out, held[i]))
+        if kind == DA_KIND_LDA and views[5] < 0:
+            # A state without scalings (an 'lsqr' fit, or an import of one) is not read for them;
+            # the key takes `_scal_full` as the fields hold it (absent: -1; a stale one an earlier
+            # fit left: its address), so the next call hits instead of importing again.
+            views[5] = _gnb_address(py_get(fields, nk[].k_da__scal_full))
     except error:
         var free = MemberCall(plan.route, state)
         member_free(plan, free)
@@ -307,15 +314,17 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         py_setitem(fields, nk[].k_da_priors_, _da_view(owner, out, DA_BLOCK_PRIORS, K, 0, oc))
         py_setitem(fields, nk[].k_da_xbar_, _da_view(owner, out, DA_BLOCK_XBAR, d, 0, oc))
         py_setitem(fields, nk[].k_da__scal_full, _da_view(owner, out, DA_BLOCK_SCAL, d, d, oc))
-        # the rank columns of the (d, d) scalings (Array.__getitem__'s strided copy)
-        var scalings = classical_typed(Python.tuple(d, out.rank), "<f4", oc)
-        if out.rank > 0:
+        # the rank columns of the (d, d) scalings (Array.__getitem__'s strided copy), as the old
+        # `_lda_fit` built them: an empty (d, 0) array at rank 0, else one row copy per feature
+        var rank = out.rank
+        var scalings = classical_wrap_array(native_array_empty("f"), Python.tuple(d, 0), "<f4", "C", oc)
+        if rank > 0:
+            scalings = classical_typed(Python.tuple(d, rank), "<f4", oc)
             var dest = _F32P(unsafe_from_address=Int(py=classical_address(scalings)))
             var src = _F32P(unsafe_from_address=_da_block(out, DA_BLOCK_SCAL).data)
             for i in range(d):  # driver-loop: over the scalings' rows (model structure)
-                for j in range(out.rank):  # driver-loop: over the kept columns (rank)
-                    dest[i * out.rank + j] = src[i * d + j]
-            _ = scalings  # keep the Python object alive through the writes above
+                unsafe_memcpy(dest=dest + i * rank, src=src + i * d, count=rank)
+            _ = scalings  # keep the Python object alive through the copies above
         py_setitem(fields, nk[].k_da_scalings_, scalings)
     else:
         # the old `_lda_cov_solver` order
@@ -350,9 +359,14 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
 
 
 def _da_solver_word(fields: PythonObject) raises -> Int:
-    """The fitted solver of an import (the fields' `solver` parameter, as
-    the old door's transform read it)."""
-    if da_solver_is(fields, "lsqr"):
+    """The solver word of an import: 'lsqr' (no scalings imported) when the
+    `solver` parameter is 'lsqr' or the fields hold no `_scal_full` (an
+    'lsqr' fit whose solver was set to another after it: predict reads no
+    scalings, and the hold keeps the field's own address for a state without
+    them, `_da_pack_views`), else the parameter's. Transform takes the parameter per call
+    (DA_TRANSFORM_CALLER), not this word."""
+    var nk = prep_keys()
+    if da_solver_is(fields, "lsqr") or py_get(fields, nk[].k_da__scal_full) is None:
         return CLS_LDA_LSQR
     if da_solver_is(fields, "eigen"):
         return CLS_LDA_EIGEN
@@ -402,7 +416,8 @@ def da_public_fit(model: PythonObject, fields: PythonObject, kind_word: String, 
     var nk = prep_keys()
     var kind = da_kind(kind_word)
     var mode = cls_mode(context)
-    var words = discriminant_member_words(model, fields, kind, mode, context)
+    # `context` is the kind's checking context already (`_dispatch`: LDA's typed one).
+    var words = discriminant_member_words(model, fields, kind, mode, context, True)
     var arr = cls_x2d(X, context)
     var n = arr.n
     var codes = encode_y(model, fields, y, n, context)
@@ -434,13 +449,16 @@ def da_public_transform(model: PythonObject, fields: PythonObject, arr: XIn,
     check_width(model, fields, arr.d)
     if da_solver_is(fields, "lsqr"):
         raise Error("NotImplementedError: mojolearn: transform not implemented for 'lsqr' solver (use 'svd' or 'eigen').")
+    # the old door's per-call reads: the width (`_max_components`, `_rank`) and the solver parameter
+    var mc = min(Int(py=py_item(fields, nk[].k__max_components)), Int(py=py_item(fields, nk[].k__rank)))
+    var solver = CLS_LDA_EIGEN if da_solver_is(fields, "eigen") else CLS_LDA_SVD
     var mode = py_item(fields, nk[].k_numeric_mode_)
     var x = _gnb_x(arr, 0, False, context)
     var held = _da_hold(model, fields, DA_KIND_LDA, mode, context)
     var call = MemberCall(held.plan.route, held.state)
-    var mc = min(Int(py=py_item(fields, nk[].k__max_components)), Int(py=py_item(fields, nk[].k__rank)))
     var result = classical_typed(Python.tuple(arr.n, mc), "<f4", py_item(context, nk[].k_output_context))
     call.dst = MemberMatrix(Int(py=classical_address(result)), arr.n, mc, MEMBER_F32)
+    call.block = DA_TRANSFORM_CALLER - solver
     call.x = x.x
     _gnb_run(held.plan, call, MEMBER_OP_TRANSFORM, x.pin_source, context)
     _ = x.keep  # X's words are read by address through the call above

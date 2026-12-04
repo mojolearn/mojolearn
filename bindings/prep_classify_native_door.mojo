@@ -4,29 +4,23 @@
 # QuadraticDiscriminantAnalysis. Each public fit, partial_fit, predict,
 # predict_proba, predict_log_proba, predict_joint_log_proba, score,
 # decision_function, transform and fit_transform is one call into
-# prep_classify_c, which checks the parameters, admits X, encodes the labels,
-# builds the x_prep program (the stages, operands and order the Python
-# `_Prog` built, bindings/prep_classify_prog.mojo), runs it through the shared
-# arena runner and stores the fitted attributes. score predicts and scores in
-# the same call; LDA's and QDA's two-class decision function is staged in the
-# scoring program instead of a second program over a downloaded block (the same
-# matmul stage over the same words).
-from std.memory import unsafe_memcpy
-from bindings.native_array_storage_door import native_array_empty
+# prep_classify_c, which runs the class's lifecycle and hands the operation to
+# its member adapter (providers/python/gnb_member_public_door.mojo,
+# dnb_member_public_door.mojo, cat_member_public_door.mojo,
+# da_member_public_door.mojo: UNPACK, one member call over the x_prep programs
+# the old door built, PACK as views of the member state; lane typed-core-L2,
+# waves 4h to 5).
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_arrays_door import classical_address, classical_wrap_array, classical_typed
 from bindings.prep_lda_admission_door import (
-    lda_native_fields, lda_native_labels, lda_native_context, lda_native_initialize,
+    lda_native_labels, lda_native_context, lda_native_initialize,
     lda_native_get_params, lda_native_set_params, lda_require_fitted,
     lda_native_fields_plain, prep_plain_classes,
 )
-from bindings.classifier_public_lifecycle_door import classifier_label_list, classifier_after_fit
+from bindings.classifier_public_lifecycle_door import classifier_after_fit
 from bindings.public_lifecycle_owner_door import lifecycle_begin, lifecycle_end, lifecycle_complete, lifecycle_result
 from bindings.public_lifecycle_owner_run import lifecycle_fitting
 from bindings.classical_validate_unpack import classical_estimator_name
@@ -36,30 +30,20 @@ from bindings.msel_fixed_owner_unpack import fixed_owner_context, fixed_owner_fi
 from bindings.msel_fixed_owner_pack import fixed_owner_set_params
 from bindings.public_result_door import _public_result, _predict_result
 from bindings.scaler_route_unpack import scaler_route_context, scaler_route_clear
-from bindings.classical_labels_door import classical_encode_labels, classical_decode_labels, classical_score_from_codes
 from providers.python.dnb_member_public_door import dnb_public_fit, dnb_public_partial_fit, dnb_public_query
 from providers.python.cat_member_public_door import cat_public_fit, cat_public_partial_fit, cat_public_query
 from providers.python.gnb_member_public_door import (
     gnb_public_fit, gnb_public_partial_fit, gnb_public_query,
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE,
 )
-from bindings.x_prep_native_inputs_door import _values, _rows_fields
+from providers.python.da_member_public_door import da_public_fit, da_public_transform, da_public_query, DA_DECISION
+from bindings.x_prep_native_inputs_door import _rows_fields
 from bindings.arena_cache_release_door import arena_cache_release_operation
-from bindings.prep_classify_prog_door import ClsProg, NONE, f32_array, f32_input
-from bindings.prep_classify_prog_run import (
-    cls_score_program,
-    ClsDaMode, cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program,
-    cls_qda_fit_program,
-    ClsScore, CLS_KIND_LDA, CLS_KIND_QDA,
-)
 from bindings.prep_classify_common_door import (
-    XIn, cls_builtins, cls_repr, cls_kind, cls_mode, cls_requested_mode, cls_entry,
+    cls_builtins, cls_kind, cls_mode, cls_entry,
     cls_vendor_used, cls_numeric_mode_used,
-    idn_int, classical_shared, check_fitted, check_width, cls_x2d, is_sparse,
-    given_priors, cls_float, cls_da_mode,
-    da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
-    encode_y,
-    IDN_NB_CSR, idn_fam, IDN_CLASS_ONEPASS, gnb_refuse,
+    idn_int, check_fitted, cls_x2d, is_sparse,
+    IDN_NB_CSR,
 )
 from bindings.prep_keys_unpack import (
     prep_keys,
@@ -72,90 +56,7 @@ from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
 from bindings.py_error_raise import native_error_raise, ERR_ATTRIBUTE, ERR_IMPORT, ERR_INDEX, ERR_NOT_IMPLEMENTED, ERR_PENDING, ERR_RUNTIME, ERR_TYPE, ERR_ZERO_DIVISION
 
-comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
-
-# x_prep stage codes (_expansion_prep._OPS).
-comptime OP_P2M_RGATHER = 204
-# What a scoring program reads back.
-comptime W_PREDICT = 1
-comptime W_PROBA = 2
-comptime W_LOG = 4
-
-
-def _n_classes(fields: PythonObject) raises -> Int:
-    var nk = prep_keys()
-    return len(py_item(fields, nk[].k_classes_))
-
-
-def _set(fields: PythonObject, name: String, value: PythonObject) raises:
-    py_setitem(fields, PythonObject(name), value)
-
-
-# ---------------------------------------------------------------- scoring
-
-
-struct ScoreAttrs(Movable):
-    """UNPACK of the fitted blocks one scoring program reads: the class's
-    kind word, its blocks as admitted float32 buffers in the order the typed
-    builder creates their records (None: absent), BernoulliNB's threshold
-    and CategoricalNB's category bound."""
-    var kind: Int
-    var a: PythonObject
-    var b: PythonObject
-    var c: PythonObject
-    var has_threshold: Bool
-    var threshold: Float64
-    var cmax: Int
-
-    def __init__(out self, kind: Int):
-        self.kind = kind
-        self.a = PythonObject(None)
-        self.b = PythonObject(None)
-        self.c = PythonObject(None)
-        self.has_threshold = False
-        self.threshold = 0.0
-        self.cmax = 0
-
-    def words(self, which: Int) raises -> Int:
-        if which == 0:
-            return Int(py=self.a.size)
-        if which == 1:
-            return 0 if self.b is None else Int(py=self.b.size)
-        return 0 if self.c is None else Int(py=self.c.size)
-
-    def own(self, mut pr: ClsProg):
-        """The records' owners, in the order `cls_jll_stages` created them."""
-        pr.own(self.a)
-        if self.b is not None:
-            pr.own(self.b)
-        if self.c is not None:
-            pr.own(self.c)
-
-
-def _attr(fields: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
-    return f32_input(fields[PythonObject(name)], context)
-
-
-def _score_attrs(kind: String, fields: PythonObject, K: Int, context: PythonObject) raises -> ScoreAttrs:
-    """The subclass's fitted blocks for its `_jll_stages`, read once per
-    scoring operation (CategoricalNB and the discriminant analyses)."""
-    var nk = prep_keys()
-    # The naive Bayes kinds score over their member (waves 4h-4j).
-    if kind == "lda":
-        var attrs = ScoreAttrs(CLS_KIND_LDA)
-        attrs.a = _attr(fields, "_coef", context)
-        attrs.b = _attr(fields, "_inter", context)
-        return attrs^
-    var attrs = ScoreAttrs(CLS_KIND_QDA)
-    attrs.a = _attr(fields, "means_", context)
-    attrs.b = _attr(fields, "_rot", context)
-    attrs.c = _attr(fields, "_logc", context)
-    return attrs^
-
-
-def _proba64_on(mode: PythonObject, context: PythonObject) raises -> Bool:
-    """`_proba64_on`: the binding exports x_prep_proba64."""
-    return cls_entry(mode, "x_prep_proba64", context) is not None
+# ---------------------------------------------------------------- the CSR route probes
 
 
 def _csr_ready(kind: String, context: PythonObject) raises -> Bool:
@@ -189,113 +90,12 @@ def _csr_route_ready(context: PythonObject) raises -> Bool:
     return cls_entry(mode, "x_prep_nb_csr_fit", context) is not None
 
 
-def _base_scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind: String, X: PythonObject,
-                 want: Int, context: PythonObject, pair: Bool = False) raises -> ClsScore:
-    """`_Classifier._scores`. UNPACK: X, the fitted blocks, the image's
-    float64-probability word. The program is the typed `cls_score_program`.
-    `pair`: QuadraticDiscriminantAnalysis' two-class decision function, the
-    second score minus the first, staged over the scores in this program.
-    (The discrete naive Bayes CSR route and its dense fallback moved into
-    the NaiveBayes member, lane typed-core-L2 wave 4i.)"""
-    var nk = prep_keys()
-    var mode = py_item(fields, nk[].k_numeric_mode_)
-    var arr = cls_x2d(X, context)
-    check_width(model, fields, arr.d)
-    var n = arr.n
-    var d = arr.d
-    var K = _n_classes(fields)
-    var attrs = _score_attrs(kind, fields, K, context)
-    var p64 = (want & W_PROBA) != 0 and _proba64_on(mode, context)
-    var o = cls_score_program(pr.program, attrs.kind, NONE, n, d, K, attrs.words(0), attrs.words(1), attrs.words(2),
-                              want, p64, pair, attrs.has_threshold,
-                              attrs.threshold, attrs.cmax)
-    pr.own(arr.value)
-    attrs.own(pr)
-    pr.run(mode, context)
-    return o
-
-
-def _scores(mut pr: ClsProg, model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, want: Int,
-            context: PythonObject) raises -> ClsScore:
-    """`_scores` of CategoricalNB and the discriminant analyses."""
-    check_fitted(model, fields)
-    return _base_scores(pr, model, fields, kind, X, want, context)
-
-
-def _predict(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = prep_keys()
-    var pr = ClsProg(model)
-    var o = _scores(pr, model, fields, kind, X, W_PREDICT, context)
-    return classical_decode_labels(py_item(fields, nk[].k_classes_), pr.get_i32(o.am, o.n, context), context)
-
-
-def _predict_proba(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    var pr = ClsProg(model)
-    var o = _scores(pr, model, fields, kind, X, W_PROBA, context)
-    if o.p64:
-        return pr.get_f64(o.pp, o.n, o.K, context)
-    return pr.get(o.pp, o.n, o.K, context)
-
-
-def _predict_log_proba(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    var pr = ClsProg(model)
-    var o = _scores(pr, model, fields, kind, X, W_LOG, context)
-    return pr.get(o.lp, o.n, o.K, context)
-
-
-def _joint_log_proba(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    var pr = ClsProg(model)
-    var o = _scores(pr, model, fields, kind, X, 0, context)
-    return pr.get(o.jll, o.n, o.K, context)
-
-
-def _score(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, y: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_Classifier.score`: accuracy of the predicted codes, scored in the same
-    call. y is encoded once against `classes_` and compared with the codes
-    (classical_score_from_codes); the predicted labels are never built.
-    Lane p2-labels-lists-arrays: the decode of every row to a Python label
-    and its re-encode in `classical_accuracy` (str / bool classes: one
-    Python object per row each way) are gone."""
-    var nk = prep_keys()
-    var pr = ClsProg(model)
-    var o = _scores(pr, model, fields, kind, X, W_PREDICT, context)
-    var codes = pr.get_i32(o.am, o.n, context)
-    return PythonObject(classical_score_from_codes(y, py_item(fields, nk[].k_classes_), codes, PythonObject(None),
-                                                   PythonObject(None), context))
-
-
-def _decision_function(model: PythonObject, fields: PythonObject, kind: String, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """LinearDiscriminantAnalysis / QuadraticDiscriminantAnalysis decision_function."""
-    var nk = prep_keys()
-    check_fitted(model, fields)
-    var K = _n_classes(fields)
-    var mode = py_item(fields, nk[].k_numeric_mode_)
-    if kind == "lda" and K == 2:
-        # The two-class answer is the coefficient difference's one column
-        # (`_pair`, and the C56 route): one program over X; the K scores the
-        # old route also computed were discarded.
-        var arr = cls_x2d(X, context)
-        check_width(model, fields, arr.d)
-        var n = arr.n
-        var d = arr.d
-        var coef = _sized_attr(fields, "coef_", d, "LinearDiscriminantAnalysis", context)
-        var inter = _sized_attr(fields, "intercept_", 1, "LinearDiscriminantAnalysis", context)
-        var pl = ClsProg(model)
-        var out = cls_lda_pair_program(pl.program, n, d)
-        pl.own(arr.value)
-        pl.own(coef)
-        pl.own(inter)
-        pl.run(mode, context)
-        return pl.get(out, n, 0, context)
-    var pr = ClsProg(model)
-    if K != 2:
-        var oj = _scores(pr, model, fields, kind, X, 0, context)
-        return pr.get(oj.jll, oj.n, K, context)
-    # QDA's two-class answer: the difference of the two scores, staged over
-    # the scores where they are in the scoring program (the matmul stage and
-    # the words the second program used to run over a downloaded block).
-    var o = _base_scores(pr, model, fields, kind, X, 0, context, True)
-    return pr.get(o.am, o.n, 0, context)
+# Moved (not an experiment, no tombstone): LinearDiscriminantAnalysis / QuadraticDiscriminantAnalysis scoring
+# (predict, predict_proba, predict_log_proba, predict_joint_log_proba, score, decision_function) runs over the
+# Discriminant member, providers/python/da_member_public_door.mojo (lane typed-core-L2, wave 5). The door's
+# ScoreAttrs, _attr, _score_attrs, _proba64_on, _base_scores, _scores, _predict, _predict_proba,
+# _predict_log_proba, _joint_log_proba, _score and _decision_function are recoverable at the parent of the commit
+# that removed them.
 
 
 # ---------------------------------------------------------------- GaussianNB
@@ -344,273 +144,16 @@ def _resident_exit(scope: PythonObject, context: PythonObject) raises:
 # ---------------------------------------------------------------- discriminant analysis
 
 
-def _estimator_covs(est: PythonObject, arr: XIn, codes: PythonObject, K: Int, who: String,
-                    context: PythonObject) raises -> List[Float64]:
-    """A user covariance estimator would be fitted by its Python `fit` inside
-    the runtime, so it is refused by name; LDA and QDA refuse earlier, and
-    this guard keeps any remaining caller from calling it."""
-    # TOMBSTONE: the per-class Python `est.fit` loop (QDA/LDA
-    # covariance_estimator objects) deleted 2026-10-24 by lane
-    # fix-round2-host-20261024 (no Python in the runtime); code recoverable at
-    # 809a28acb. Restore: none; no compiled covariance-estimator API exists.
-    raise Error("TypeError: covariance_estimator cannot invoke Python callbacks; use covariance_estimator=None and the native solver/shrinkage configuration")
-
-
-def _prior_list(fields: PythonObject, K: Int, who: String, context: PythonObject) raises -> List[Float64]:
-    """UNPACK of the checked `priors` parameter of a discriminant fit
-    (empty: None)."""
-    var nk = prep_keys()
-    if py_item(fields, nk[].k_priors) is None:
-        return List[Float64]()
-    return given_priors(py_item(fields, nk[].k_priors), K, who, False, context)
-
-
-def _sized_attr(fields: PythonObject, name: String, words: Int, who: String, context: PythonObject) raises -> PythonObject:
-    """UNPACK of one fitted block a typed program reads as `words` words."""
-    var value = f32_input(fields[PythonObject(name)], context)
-    if Int(py=value.size) != words:
-        raise Error("ValueError: " + who + " " + name + " does not hold its fitted size")
-    return value
-
-
-def _lda_publish_coef(pr: ClsProg, fields: PythonObject, K: Int, d: Int, coef: Int, inter: Int, cd: Int, ci: Int,
-                      context: PythonObject) raises:
-    var c = pr.get(coef, K, d, context)
-    var i = pr.get(inter, K, 0, context)
-    _set(fields, "_coef", c)
-    _set(fields, "_inter", i)
-    if K == 2:
-        _set(fields, "coef_", pr.get(cd, 1, d, context))
-        _set(fields, "intercept_", pr.get(ci, 1, 0, context))
-    else:
-        _set(fields, "coef_", c)
-        _set(fields, "intercept_", i)
-
-
-def _lda_fit(model: PythonObject, fields: PythonObject, X: PythonObject, y: PythonObject, context: PythonObject) raises -> XIn:
-    """`LinearDiscriminantAnalysis.fit`; returns the admitted X
-    (fit_transform's input). UNPACK: the checked parameters, X, the class
-    codes, the image's mode words (`cls_da_mode`, once). RUN: the typed fit
-    program (`cls_lda_svd_program`, or `_lda_cov_solver`) through
-    `ClsProg.run`. PACK: the fitted attributes."""
-    var nk = prep_keys()
-    var b = cls_builtins()
-    var solver = py_item(fields, nk[].k_solver)
-    if not (da_solver_is(fields, "svd") or da_solver_is(fields, "lsqr") or da_solver_is(fields, "eigen")):
-        raise Error("mojolearn: invalid solver " + cls_repr(solver))
-    if da_solver_is(fields, "svd") and py_item(fields, nk[].k_shrinkage) is not None:
-        raise Error("NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver.")
-    var est = py_item(fields, nk[].k_covariance_estimator)
-    if est is not None and da_solver_is(fields, "svd"):
-        raise Error("mojolearn: covariance estimator is not supported with svd solver. Try another solver")
-    da_check_estimator_shrinkage(est, py_item(fields, nk[].k_shrinkage))
-    var shr: Optional[Float64] = None
-    if est is None:
-        shr = da_shrinkage(py_item(fields, nk[].k_shrinkage), context)
-    # scikit-learn's own n_components refusal (below 1), before X (lane mf-lin6; the member admission raises
-    # the same words through the same check, in the same place after the shrinkage).
-    _ = lda_n_components(py_item(fields, nk[].k_n_components))
-    var arr = cls_x2d(X, context)
-    var n = arr.n
-    var d = arr.d
-    var codes = encode_y(model, fields, y, n, context)
-    var K = _n_classes(fields)
-    if K < 2 or n <= K:
-        raise Error("mojolearn: LinearDiscriminantAnalysis needs at least two classes and more samples than classes")
-    var maxc = min(K - 1, d)
-    var nc = py_item(fields, nk[].k_n_components)
-    if nc is not None and Bool(py=nc > PythonObject(maxc)):
-        raise Error("mojolearn: n_components cannot be larger than min(n_features, n_classes - 1)")
-    var mode = cls_mode(context)
-    var da = cls_da_mode(mode, context)
-    if not da_solver_is(fields, "svd"):
-        _lda_cov_solver(model, fields, arr, codes, K, d, n, mode, da, shr, context)
-        return arr^
-    var tol = cls_float(py_item(fields, nk[].k_tol))
-    var priors_given = _prior_list(fields, K, "LinearDiscriminantAnalysis", context)
-    var pr = ClsProg(model)
-    var o = cls_lda_svd_program(pr.program, da, n, d, K, tol, priors_given,
-                                Bool(py=py_item(fields, nk[].k_store_covariance)))
-    # the buffer records' owners, in record order
-    pr.own(arr.value)
-    pr.own(codes)
-    pr.run(mode, context)
-    if o.sw != NONE:
-        _set(fields, "covariance_", pr.get(o.sw, d, d, context))
-    var rank2 = Int(pr.value(o.meta + 2))
-    _set(fields, "_rank", PythonObject(rank2))
-    _set(fields, "means_", pr.get(o.mean, K, d, context))
-    _set(fields, "priors_", pr.get(o.priors, K, 0, context))
-    _set(fields, "xbar_", pr.get(o.xbar, d, 0, context))
-    _set(fields, "_scal_full", pr.get(o.scal, d, d, context))
-    # the rank columns of the (d, d) scalings (Array.__getitem__'s strided copy)
-    var scalings = classical_wrap_array(native_array_empty("f"), Python.tuple(d, 0), "<f4", "C", py_item(context, nk[].k_output_context))
-    if rank2 > 0:
-        scalings = classical_typed(Python.tuple(d, rank2), "<f4", py_item(context, nk[].k_output_context))
-        var dest = F32P(unsafe_from_address=Int(py=classical_address(scalings)))
-        _ = scalings  # keep the Python object alive through the native call above
-        var src = F32P(unsafe_from_address=pr.base) + o.scal
-        for i in range(d):  # driver-loop: over the scalings' rows (model structure)
-            unsafe_memcpy(dest=dest + i * rank2, src=src + i * d, count=rank2)
-            _ = scalings  # keep the Python object alive through the native call above
-    _set(fields, "scalings_", scalings)
-    _lda_publish_coef(pr, fields, K, d, o.coef, o.inter, o.cd, o.ci, context)
-    var keep = maxc if nc is None else Int(py=py_call(b.int, nc))
-    _set(fields, "_max_components", PythonObject(keep))
-    _set(fields, "explained_variance_ratio_", pr.get(o.evr, keep, 0, context))
-    _set(fields, "numeric_mode_", mode)
-    _set(fields, "n_features_in_", PythonObject(d))
-    return arr^
-
-
-def _lda_cov_solver(model: PythonObject, fields: PythonObject, arr: XIn, codes: PythonObject, K: Int, d: Int, n: Int,
-                    mode: PythonObject, da: ClsDaMode, shr: Optional[Float64], context: PythonObject) raises:
-    """solver 'lsqr' / 'eigen' (`_fit_cov_solver`): the typed
-    `cls_lda_cov_program`."""
-    var nk = prep_keys()
-    var b = cls_builtins()
-    var priors_given = _prior_list(fields, K, "LinearDiscriminantAnalysis", context)
-    var eigen = da_solver_is(fields, "eigen")
-    var est = py_item(fields, nk[].k_covariance_estimator)
-    if est is not None:
-        # refused by name before any stage (it was refused where its
-        # covariances would have been staged; nothing ran either way)
-        _ = _estimator_covs(est, arr, codes, K, "LinearDiscriminantAnalysis", context)
-    var has_shrinkage = False
-    var shrinkage = 0.0
-    if shr:
-        has_shrinkage = True
-        shrinkage = shr.value()
-    var pr = ClsProg(model)
-    var o = cls_lda_cov_program(pr.program, da, n, d, K, eigen, has_shrinkage, shrinkage, priors_given)
-    # the buffer records' owners, in record order
-    pr.own(arr.value)
-    pr.own(codes)
-    if eigen:
-        # The one-class code vector: a zeroed float32 Array put as it is.
-        pr.own(f32_array(n, context))
-    var nc = py_item(fields, nk[].k_n_components)
-    var mc = min(K - 1, d) if nc is None else Int(py=py_call(b.int, nc))
-    pr.run(mode, context)
-    if eigen:
-        for j in range(d):  # driver-loop: over the within-class covariance eigenvalues (feature count)
-            if pr.value(o.e + j) <= 0:
-                raise Error("mojolearn: the within-class covariance is not positive definite (the reference's eigh(Sb, Sw) fails); set shrinkage")
-    _set(fields, "means_", pr.get(o.mean, K, d, context))
-    _set(fields, "priors_", pr.get(o.priors, K, 0, context))
-    _set(fields, "xbar_", pr.get(o.xbar, d, 0, context))
-    _set(fields, "covariance_", pr.get(o.sw, d, d, context))
-    _lda_publish_coef(pr, fields, K, d, o.coef, o.inter, o.cd, o.ci, context)
-    _set(fields, "_max_components", PythonObject(mc))
-    if eigen:
-        var full = pr.get(o.scal, d, d, context)
-        _set(fields, "scalings_", full)
-        _set(fields, "_scal_full", full)
-        _set(fields, "_rank", PythonObject(d))
-        _set(fields, "explained_variance_ratio_", pr.get(o.evr, mc, 0, context))
-    _set(fields, "numeric_mode_", mode)
-    _set(fields, "n_features_in_", PythonObject(d))
-
-
-def _lda_transform(model: PythonObject, fields: PythonObject, arr: XIn, context: PythonObject) raises -> PythonObject:
-    """`LinearDiscriminantAnalysis.transform` of an admitted X: the typed
-    `cls_lda_transform_program`."""
-    var nk = prep_keys()
-    check_fitted(model, fields)
-    check_width(model, fields, arr.d)
-    var n = arr.n
-    var d = arr.d
-    if da_solver_is(fields, "lsqr"):
-        raise Error("NotImplementedError: mojolearn: transform not implemented for 'lsqr' solver (use 'svd' or 'eigen').")
-    var mc = min(Int(py=py_item(fields, nk[].k__max_components)), Int(py=py_item(fields, nk[].k__rank)))
-    var mode = py_item(fields, nk[].k_numeric_mode_)
-    var eigen = da_solver_is(fields, "eigen")
-    var xbar = _sized_attr(fields, "xbar_", d, "LinearDiscriminantAnalysis", context)
-    var scal = _sized_attr(fields, "_scal_full", d * d, "LinearDiscriminantAnalysis", context)
-    # C04_LDA (-D MOJOLEARN_CLASSICAL_C04_LDA): the same center_rows -> matmul arithmetic in the consumer.
-    var centered = not eigen and (classical_shared(mode, context) & 4) != 0
-    var pr = ClsProg(model)
-    var dst = cls_lda_transform_program(pr.program, n, d, mc, eigen, centered)
-    pr.own(arr.value)
-    pr.own(xbar)
-    pr.own(scal)
-    pr.run(mode, context)
-    return pr.get(dst, n, mc, context)
-
-
-def _qda_fit(model: PythonObject, fields: PythonObject, X: PythonObject, y: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`QuadraticDiscriminantAnalysis.fit`. UNPACK: the checked parameters,
-    X, the class codes, the image's mode words (`cls_da_mode`, once). RUN:
-    the typed fit program (`cls_qda_fit_program`) through `ClsProg.run`.
-    PACK: the count and rank refusals, the fitted attributes."""
-    var nk = prep_keys()
-    if py_item(fields, nk[].k_covariance_estimator) is not None:
-        # Fitting a user covariance estimator runs its Python `fit` inside
-        # the runtime. Refused by name before any other check, as LDA does
-        # (a5f9cc738, bindings/prep_lda_admission.mojo).
-        raise Error("TypeError: covariance_estimator cannot invoke Python callbacks; use covariance_estimator=None and the native solver/shrinkage configuration")
-    var solver = py_item(fields, nk[].k_solver)
-    if not (da_solver_is(fields, "svd") or da_solver_is(fields, "eigen")):
-        raise Error("mojolearn: invalid solver " + cls_repr(solver))
-    if da_solver_is(fields, "svd") and py_item(fields, nk[].k_shrinkage) is not None:
-        raise Error("NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver.")
-    var shr = da_shrinkage(py_item(fields, nk[].k_shrinkage), context)
-    var has_shrinkage = False
-    var shrinkage = 0.0
-    if shr:
-        has_shrinkage = True
-        shrinkage = shr.value()
-    var eigen = da_solver_is(fields, "eigen")
-    var arr = cls_x2d(X, context)
-    var n = arr.n
-    var d = arr.d
-    var codes = encode_y(model, fields, y, n, context)
-    var K = _n_classes(fields)
-    if K < 2:
-        raise Error("mojolearn: QuadraticDiscriminantAnalysis needs at least two classes")
-    var mode = cls_mode(context)
-    var da = cls_da_mode(mode, context)
-    var reg_param = 0.0 if eigen else cls_float(py_item(fields, nk[].k_reg_param))
-    var priors_given = _prior_list(fields, K, "QuadraticDiscriminantAnalysis", context)
-    var pr = ClsProg(model)
-    var o = cls_qda_fit_program(pr.program, da, n, d, K, eigen, reg_param, has_shrinkage, shrinkage, priors_given,
-                                Bool(py=py_item(fields, nk[].k_store_covariance)))
-    # the buffer records' owners, in record order
-    pr.own(arr.value)
-    pr.own(codes)
-    pr.run(mode, context)
-    # the count check reads the program's own class counts right after the run
-    for k in range(K):  # driver-loop: over the class counts (class count)
-        if pr.value(o.cnt + k) < 2:
-            raise Error("mojolearn: y has only 1 sample in a class, covariance is ill defined")
-    var tol = cls_float(py_item(fields, nk[].k_tol))
-    var classes = py_item(fields, nk[].k_classes_)
-    for k in range(K):  # driver-loop: rank check per class before raising (class count)
-        var above = 0
-        for j in range(d):  # driver-loop: over one class's scalings (feature count)
-            if pr.value(o.s2 + k * d + j) > tol:
-                above += 1
-        if above < d:
-            raise Error("mojolearn: the covariance matrix of class " + cls_repr(classes[k]) + " is not full rank. Increase the value of `" + (String("shrinkage") if eigen else String("reg_param")) + "` to reduce the collinearity.")
-    if o.keep != NONE:
-        var covs = Python.list()
-        for k in range(K):  # driver-loop: per-class covariance blocks (class count)
-            _ = py_call(covs.append, pr.get(o.keep + k * d * d, d, d, context))
-        _set(fields, "covariance_", covs)
-    _set(fields, "means_", pr.get(o.mean, K, d, context))
-    _set(fields, "priors_", pr.get(o.priors, K, 0, context))
-    var rotations = Python.list()
-    var scalings = Python.list()
-    for k in range(K):  # driver-loop: per-class rotation and scaling blocks (class count)
-        _ = py_call(rotations.append, pr.get(o.evec + k * d * d, d, d, context))
-        _ = py_call(scalings.append, pr.get(o.s2 + k * d, d, 0, context))
-    _set(fields, "rotations_", rotations)
-    _set(fields, "scalings_", scalings)
-    _set(fields, "_rot", pr.get(o.rot, K * d * d, 0, context))
-    _set(fields, "_logc", pr.get(o.logc, K, 0, context))
-    _set(fields, "numeric_mode_", mode)
-    _set(fields, "n_features_in_", PythonObject(d))
-    return model
+# TOMBSTONE: the per-class Python `est.fit` loop (QDA/LDA
+# covariance_estimator objects) deleted 2026-10-24 by lane
+# fix-round2-host-20261024 (no Python in the runtime); code recoverable at
+# 809a28acb. Restore: none; no compiled covariance-estimator API exists.
+# (Its refusal guard `_estimator_covs` went with the door's discriminant fits, below: the refusal is
+# providers/python/member_discriminant_boundary_door.mojo `discriminant_member_words`, before any stage.)
+# Moved (not an experiment, no tombstone): LinearDiscriminantAnalysis and QuadraticDiscriminantAnalysis fit,
+# fit_transform and transform run over the Discriminant member, providers/python/da_member_public_door.mojo
+# (lane typed-core-L2, wave 5). The door's _estimator_covs, _prior_list, _sized_attr, _lda_publish_coef, _lda_fit,
+# _lda_cov_solver, _lda_transform and _qda_fit are recoverable at the parent of the commit that removed them.
 
 
 # ---------------------------------------------------------------- the door
@@ -738,30 +281,31 @@ def _dispatch(model: PythonObject, op: Int, operation: String, var args: PythonO
             return cat_public_query(model, fields, args[0], PythonObject(None), GNB_JOINT, context)
         if op == PREP_OPN_SCORE:
             return cat_public_query(model, fields, args[0], args[1], GNB_SCORE, context)
-    if op == PREP_OPN_PREDICT:
-        return _predict(model, fields, kind, args[0], context)
-    if op == PREP_OPN_PREDICT_PROBA:
-        return _predict_proba(model, fields, kind, args[0], context)
-    if op == PREP_OPN_PREDICT_LOG_PROBA:
-        return _predict_log_proba(model, fields, kind, args[0], context)
-    if op == PREP_OPN_PREDICT_JOINT_LOG_PROBA:
-        return _joint_log_proba(model, fields, kind, args[0], context)
-    if op == PREP_OPN_SCORE:
-        return _score(model, fields, kind, args[0], args[1], context)
-    if op == PREP_OPN_DECISION_FUNCTION and (kind == "lda" or kind == "qda"):
-        return _decision_function(model, fields, kind, args[0], context)
-    if op == PREP_OPN_FIT:
-        if kind == "lda":
-            _ = _lda_fit(model, fields, args[0], args[1], context)
+    if kind == "lda" or kind == "qda":
+        # LinearDiscriminantAnalysis / QuadraticDiscriminantAnalysis over their member with the view hold
+        # (lane typed-core-L2, wave 5): the same programs, refusals and published fields as the old door.
+        if op == PREP_OPN_PREDICT:
+            return da_public_query(model, fields, kind, args[0], PythonObject(None), GNB_PREDICT, context)
+        if op == PREP_OPN_PREDICT_PROBA:
+            return da_public_query(model, fields, kind, args[0], PythonObject(None), GNB_PROBA, context)
+        if op == PREP_OPN_PREDICT_LOG_PROBA:
+            return da_public_query(model, fields, kind, args[0], PythonObject(None), GNB_LOG_PROBA, context)
+        if op == PREP_OPN_PREDICT_JOINT_LOG_PROBA:
+            return da_public_query(model, fields, kind, args[0], PythonObject(None), GNB_JOINT, context)
+        if op == PREP_OPN_SCORE:
+            return da_public_query(model, fields, kind, args[0], args[1], GNB_SCORE, context)
+        if op == PREP_OPN_DECISION_FUNCTION:
+            return da_public_query(model, fields, kind, args[0], PythonObject(None), DA_DECISION, context)
+        if op == PREP_OPN_FIT:
+            _ = da_public_fit(model, fields, kind, args[0], args[1], context)
             return model
-        return _qda_fit(model, fields, args[0], args[1], context)
-    if kind == "lda" and op == PREP_OPN_TRANSFORM:
-        check_fitted(model, fields)
-        return _lda_transform(model, fields, cls_x2d(args[0], context), context)
-    if kind == "lda" and op == PREP_OPN_FIT_TRANSFORM:
-        # The X converted for the fit is the transform's input.
-        var arr = _lda_fit(model, fields, args[0], args[1], context)
-        return _lda_transform(model, fields, arr, context)
+        if kind == "lda" and op == PREP_OPN_TRANSFORM:
+            check_fitted(model, fields)
+            return da_public_transform(model, fields, cls_x2d(args[0], context), context)
+        if kind == "lda" and op == PREP_OPN_FIT_TRANSFORM:
+            # The X converted for the fit is the transform's input.
+            var arr = da_public_fit(model, fields, kind, args[0], args[1], context)
+            return da_public_transform(model, fields, arr, context)
     raise Error("TypeError: unknown native classifier operation " + operation)
 
 
