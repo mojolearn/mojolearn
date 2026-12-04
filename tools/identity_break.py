@@ -1714,6 +1714,8 @@ LANES = {}
 #: next record instead of DIVERGENT on a user's machine. `umap` also joins
 #: host_surface.PUBLIC_PENDING_LANES as `stale reference` until that record.
 LANE_REVISIONS = {
+    # lane fix-native-rest (2026-12-04): Leiden Significance / Surprise split the moved communities into connected parts
+    "x-neighbors-leiden": "fix-native-rest-kl-connected-1",
     # lane native-triage (2026-12-03): as_euler in SciPy's sequence order (was wrong for every sequence)
     "fn-astro-attitude": "native-triage-euler-order-1",
     # lane native-triage (2026-12-03): fixed_prefix scans each chunk from +0.0, then adds its offset
@@ -2136,6 +2138,9 @@ def lane_floors():
 #: key lands here with a sentence saying what moved. An entry whose key does
 #: name a size is refused by name, so this cannot become a way of opting out.
 NON_SIZE_REVISIONS = {
+    "x-neighbors-leiden": ("2026-12-04 (lane fix-native-rest): Leiden under Significance and Surprise splits every "
+                           "community of the move phase into its connected parts before the refinement (leidenalg's "
+                           "guarantee; its move offers the empty community); lab_sg, q_sg, lab_sp and q_sp move"),
     "fn-astro-attitude": ("2026-12-03 (lane native-triage): quaternion_to_euler reverses an intrinsic sequence and "
                           "swaps its outer angle slots as SciPy does (the body reversed the extrinsic one and returned "
                           "other angles for all 24 sequences); part to-euler moves; fixture unchanged"),
