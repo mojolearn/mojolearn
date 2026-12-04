@@ -24,6 +24,7 @@ from bindings.py_model_records import bump_model_generation
 from providers.python.device_route_boundary_door import device_route_clear, device_admit_class
 from bindings.py_optional import py_present
 from bindings.parameter_names_unpack import resolve_parameter_names
+from bindings.py_c_entry import c_entry_args
 
 
 def _plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -443,9 +444,7 @@ def _set(model: PythonObject, params: PythonObject, context: PythonObject, depth
 
 def full_reset_params_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 3:
-            raise Error("TypeError: full-reset parameters expect model, keywords and native context")
+        var args = c_entry_args(args_ptr, 3, "TypeError: full-reset parameters expect model, keywords and native context")
         var result = _set(args[0], args[1], args[2])
         return result.steal_data()
     except error:

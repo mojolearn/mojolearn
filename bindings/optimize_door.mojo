@@ -71,6 +71,7 @@ from optimize.usermodel_objective import OBJ_USER
 from optimize.words import MIN_SLSQP, MIN_INFEASIBLE  # lane nf-leftovers-2: the constrained method
 from bindings.optimize_usermodel_door import optimize_usermodel_is, optimize_usermodel_buf, optimize_usermodel_scratch
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_TYPE
+from bindings.py_c_entry import c_entry_args
 
 # The operation codes python/mojolearn/optimize.py passes (literals there, in this order).
 comptime OPT_DOOR_QP = 1
@@ -1315,9 +1316,7 @@ def _python_error(error: Error) -> PyObjectPtr:
 def x_optimize_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_optimize_call(op, args, context)`: the public functions' one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_optimize_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_optimize_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_optimize_operation(op, call[1], call[2])
         return result.steal_data()

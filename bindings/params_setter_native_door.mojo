@@ -18,6 +18,7 @@ from bindings.optimizer_public_words_unpack import stash_python_error, optimizer
 from bindings.params_keys_unpack import params_keys
 from bindings.py_balanced import py_item
 from providers.python.device_route_boundary_door import device_admit_class, device_route_clear
+from bindings.py_c_entry import c_entry_args
 
 
 def _constructor_layout(model: PythonObject, fields: PythonObject, plan: PythonObject) raises:
@@ -211,9 +212,7 @@ def _set(model: PythonObject, params: PythonObject, context: PythonObject) raise
 
 def params_setter_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 3:
-            raise Error("TypeError: parameter setter expects model, keywords and native context")
+        var args = c_entry_args(args_ptr, 3, "TypeError: parameter setter expects model, keywords and native context")
         var result = _set(args[0], args[1], args[2])
         return result.steal_data()
     except error:

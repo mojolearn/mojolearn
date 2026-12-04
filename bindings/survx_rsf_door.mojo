@@ -40,6 +40,7 @@ from survx.rsf_words import (
     RSF_OPERATIONS, RSF_OP_GRID, RSF_OP_FIT, RSF_OP_PREDICT, RSF_OP_RESIDENT, RSF_OP_PREDICT_RESIDENT,
     RSF_NATIVE_ABI_NAME, GI_T, GI_LEN, FI_NODES, FI_LEN, rsf_node_bound, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
 )
+from bindings.py_c_entry import c_entry_args
 
 comptime RSF_DOOR_FIT = 1
 comptime RSF_DOOR_PREDICT = 2
@@ -446,9 +447,7 @@ def x_survx_rsf_operation(operation: Int, var args: PythonObject, context: Pytho
 def x_survx_rsf_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     """`x_survx_rsf_call(op, args, context)`: the estimator's one native call."""
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 3:
-            raise Error("TypeError: x_survx_rsf_call takes (op, args, context)")
+        var call = c_entry_args(args_ptr, 3, "TypeError: x_survx_rsf_call takes (op, args, context)")
         var op = Int(py=call[0])
         var result = x_survx_rsf_operation(op, call[1], call[2])
         return result.steal_data()
