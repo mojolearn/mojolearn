@@ -10,6 +10,7 @@
 # table, the x_neighbors row sort), no `family_call`. The IVF entries are
 # still reached through `family_call` (boundary calls).
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family, admit_family_meta
 from bindings.labels_descriptor_boundary_door import labels_scope
@@ -133,7 +134,7 @@ def _wide(source: PythonObject, shape: PythonObject, context: PythonObject) rais
 def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: PythonObject,
                         distance_arg: PythonObject, binding: PythonObject, context: PythonObject) raises -> PythonObject:
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var nk = parallel_keys()
     var index = py_get(fields, nk[].k__index)
@@ -144,7 +145,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
             return knn_fp_kneighbors(model, source, k_arg, distance_arg, context)
         raise Error("ValueError: mojolearn: call fit before kneighbors")
     var k_obj = py_item(fields, nk[].k_n_neighbors) if k_arg is None else k_arg
-    var integral = py_type(k_obj) is b.bool
+    var integral = py_type(k_obj) is b[].t_bool
     var integers = py_item(context, nk[].k_integer_types)
     for i in range(len(integers)):  # driver-loop: connected native integer scalar identities
         integral = integral or py_type(k_obj) is integers[i]
@@ -240,7 +241,7 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     for itself (bindings/radius_estimators_door.mojo), whose index it scanned
     finite once; nothing else differs."""
     classical_connect_numpy(context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var nk = parallel_keys()
     var index = py_get(fields, nk[].k__index)

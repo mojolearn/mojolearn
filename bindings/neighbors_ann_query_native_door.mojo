@@ -10,6 +10,7 @@
 # operations run with the GIL held (their registry, x_ann/resident.mojo, is
 # guarded by it); the per-call searches and the filter with it released.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from x_ann.neighbors_ann_query_run import (
     ANN_SEARCH_CAGRA, AnnSearchRequest, ann_search_owner, ann_check_search_dims,
@@ -377,11 +378,11 @@ def _cagra_seed(fields: PythonObject) raises -> Int:
     # Export the admitted exact integer's bytes without decimal conversion's
     # Python digit limit. Only scalar representation crosses this boundary;
     # the int31 modular arithmetic runs in Mojo, including large seed values.
-    var b = native_loaded_module("builtins")
-    var count = (Int(py=py_call(b.int.bit_length, value)) + 8) // 8
+    var b = builtin_types()
+    var count = (Int(py=py_call(b[].t_int.bit_length, value)) + 8) // 8
     var keywords = Python.dict()
     py_setitem(keywords, "signed", PythonObject(True))
-    var bytes = family_call_kw(b.int.to_bytes, keywords, value, PythonObject(count), PythonObject("big"))
+    var bytes = family_call_kw(b[].t_int.to_bytes, keywords, value, PythonObject(count), PythonObject("big"))
     var seed_bytes = List[Int](capacity=count)
     for i in range(count):  # driver-loop: over the exact integer's bytes (UNPACK of one scalar)
         seed_bytes.append(Int(py=bytes[i]))

@@ -24,6 +24,7 @@
 # The C entries come from the one CPython table, bindings/py_cpython_table.mojo
 # (this module's own table moved there, lane ne1-e-table, 2026-11-06).
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.label_sequence_source_unpack import label_source_count, label_source_raw
 from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import native_loaded_module
@@ -147,7 +148,7 @@ def _p3_utf8_read_source[native: Bool](labels: PythonObject, pins: List[PythonOb
     a str has no UTF-8 form (a lone surrogate; the pending error is
     cleared). The views stay valid while the list holds the labels."""
     var t = cpython_table()
-    var str_word = Int(native_loaded_module("builtins").str._obj_ptr)
+    var str_word = Int(builtin_types()[].t_str._obj_ptr)
     var size = List[Int](length=1, fill=0)
     var size_ptr = size.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutUntrackedOrigin]()
     ref cpy = Python().cpython()
@@ -241,7 +242,7 @@ def p3_text_lookup(classes: PythonObject, values: PythonObject, address: Int, as
     p3_class_index(ctext, k, seen, answer)
     var t = cpython_table()
     ref cpy = Python().cpython()
-    var str_word = Int(native_loaded_module("builtins").str._obj_ptr)
+    var str_word = Int(builtin_types()[].t_str._obj_ptr)
     var size = List[Int](length=1, fill=0)
     var size_ptr = size.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutUntrackedOrigin]()
     var n = len(values)

@@ -26,6 +26,7 @@
 # own operation. RidgeCV's split path is the one loop driven from here (a
 # RUN per cv split): bindings/x_linear_cv_unpack.mojo says why.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.x_linear_route_unpack import XLinearOps, xl_route, xl_route_host, xl_host_only, xl_device_admit, xl_route_drop, xl_route_vendor_used
 from bindings.x_linear_route_unpack import xl_route_numeric_mode_used
@@ -974,11 +975,11 @@ def _xl_dispatch(model: PythonObject, operation: Int, name: PythonObject, args: 
 
 def _xl_lifecycle_admit(model: PythonObject, fields: PythonObject) raises:
     var nk = x_linear_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b.int:
+    var b = builtin_types()
+    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b[].t_int:
         raise Error("TypeError: linear fitting depth requires an exact integer")
     var fitted = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not b[].t_bool and py_type(fitted) is not b[].t_int:
         raise Error("TypeError: linear fitted state requires a native boolean or integer")
     # The class rows' verdict (no `_mojolearn_after_fit` anywhere in the MRO)
     # is kept per class state (native_class_admission: any class or ancestor

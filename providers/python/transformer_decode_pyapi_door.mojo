@@ -4,6 +4,7 @@
 # stay native. No Python session methods or block hooks are invoked here.
 from core.mode_answer import MODE_FAMILY_NEURAL, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR_TYPE
@@ -195,8 +196,8 @@ struct TransformerDecodeHandle(Movable, Writable):
 
 
 def _transformer_decode_module(module: PythonObject, context: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    if py_type(module) is bi.str:
+    var bi = builtin_types()
+    if py_type(module) is bi[].t_str:
         raise Error("TransformerDecodeSession: " + String(module))
     if py_type(module) is not context["admission_context"]["native_module_type"]:
         raise Error("TypeError: Transformer decode requires its connected native module")
@@ -357,8 +358,8 @@ comptime _TRANSFORMER_DECODE_BINDINGS = SharedSlot[_TransformerDecodeBindings, "
 def _transformer_decode_default_mode(module: PythonObject, context: PythonObject) raises -> PythonObject:
     # One key of the backend module: read from its dictionary in place
     # (formerly a copy of the whole module dictionary per session open).
-    var bi = native_loaded_module("builtins")
-    if py_type(module) is bi.str:
+    var bi = builtin_types()
+    if py_type(module) is bi[].t_str:
         raise Error("TransformerDecodeSession: " + String(module))
     if py_type(module) is not context["admission_context"]["native_module_type"]:
         raise Error("TypeError: Transformer decode requires its connected native module")
@@ -373,7 +374,7 @@ def _transformer_decode_default_mode(module: PythonObject, context: PythonObject
 
 
 def _transformer_decode_binding(fields: PythonObject, context: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var route = String(fields["_native_route"])
     if route != "cpu" and route != "gpu":
         raise Error("TypeError: Transformer decode route must be cpu or gpu")
@@ -382,7 +383,7 @@ def _transformer_decode_binding(fields: PythonObject, context: PythonObject) rai
         mode = PythonObject("identical")
     elif mode is None:
         mode = _transformer_decode_default_mode(context["backend"], context)
-    if py_type(mode) is not bi.str:
+    if py_type(mode) is not bi[].t_str:
         raise Error("TypeError: Transformer decode mode requires an ordinary string")
     var mode_name = String(mode.strip().lower())
     if mode_name != "identical" and mode_name != "fast":
@@ -404,7 +405,7 @@ def _transformer_decode_binding(fields: PythonObject, context: PythonObject) rai
     if mode_code != (1 if mode_name == "identical" else 0):
         raise Error("Transformer decode native mode differs from its selected mode")
     var arithmetic = selected["linalg"]
-    if py_type(arithmetic) is not bi.str:
+    if py_type(arithmetic) is not bi[].t_str:
         var math_entries = _transformer_decode_module(arithmetic, context)
         var math_vendor = String()
         var math_mode = 0
@@ -513,7 +514,7 @@ def _transformer_decode_state_fields(state: PythonObject, fields: PythonObject, 
         py_setitem(slots, "window", PythonObject(0))
     var words = _transformer_state_words(slots)
     var profile = py_get(slots, "arithmetic_profile")
-    if profile is not None and py_type(profile) is not native_loaded_module("builtins").str:
+    if profile is not None and py_type(profile) is not builtin_types()[].t_str:
         raise Error("TypeError: Transformer cache arithmetic profile requires an ordinary string")
     var configuration = _transformer_configuration(fields)
     if words[1] != configuration[2] or words[2] != configuration[3] or words[5] != configuration[5]:
@@ -771,7 +772,7 @@ def _transformer_decode_run_rows(hobj: PythonObject, px: Int, batch: Int, length
 
 
 def transformer_decode_init(session: PythonObject, block: PythonObject, state: PythonObject, context: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var values = _transformer_decode_fields(session, context)
     # lane fx-device-attr round 2: a session opens on the block's route as
     # assigned (`block.device = ...`). One record read per open; the block's

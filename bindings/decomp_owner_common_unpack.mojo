@@ -5,6 +5,7 @@
 # scalar reads. (The estimator's x_decomp image is resolved by
 # bindings/decomp_kit_native_door.mojo `decomp_entries_routed`.)
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_type, py_contains, py_setitem
 from bindings.classical_arrays_door import classical_typed
@@ -20,11 +21,11 @@ def decomp_attr(model: PythonObject, fields: PythonObject, name: String) raises 
 
 
 def decomp_int(value: PythonObject) raises -> Int:
-    return Int(py=py_call(native_loaded_module("builtins").int, value))
+    return Int(py=py_call(builtin_types()[].t_int, value))
 
 
 def decomp_float(value: PythonObject) raises -> Float64:
-    return Float64(py=py_call(native_loaded_module("builtins").float, value))
+    return Float64(py=py_call(builtin_types()[].t_float, value))
 
 
 def decomp_lt(a: PythonObject, b: PythonObject) raises -> Bool:

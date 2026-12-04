@@ -11,6 +11,7 @@
 # glm/qn_door_run.mojo; this file keeps the registered entry, the public
 # lifecycle admission and the composition.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -190,7 +191,7 @@ def _qn_initialize(model: PythonObject, args: PythonObject, context: PythonObjec
 
 def _qn_admit(model: PythonObject, context: PythonObject, fitting: Bool) raises -> PythonObject:
     var nk = qn_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     # The class rows' verdict is kept per class state (native_class_admission:
     # any class or ancestor modification invalidates it); only a pass is kept.
@@ -221,9 +222,9 @@ def _qn_admit(model: PythonObject, context: PythonObject, fitting: Bool) raises 
             if fitting:
                 native_release_admit(fields[arrays[i]], context)
     var fitted = py_get(fields, nk[].k__mojolearn_fitted, PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not b[].t_bool and py_type(fitted) is not b[].t_int:
         raise Error("TypeError: native fitted flags require exact booleans or integers")
-    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b.int:
+    if py_type(py_get(fields, nk[].k__mojolearn_fitting, PythonObject(0))) is not b[].t_int:
         raise Error("TypeError: native fitting depth requires an exact integer")
     return fields
 

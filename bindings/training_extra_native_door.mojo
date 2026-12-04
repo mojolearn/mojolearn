@@ -10,6 +10,7 @@ argument words, and the result. `mlp_inference_sessions` runs the small-MLP
 program's forward (autograd/small_mlp_program.mojo, op SESSIONS).
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners
 from bindings.native_loaded_module_door import native_loaded_module
@@ -264,7 +265,7 @@ def training_chunked_lm_head(values: PythonObject, entries: PythonObject, contex
     """values: (hidden, weight, targets, return_grad)."""
     var buffer_pins = OptimizerInputOwners()
     try:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var site = String("training.chunked_lm_head_loss")
         # lane vdf-linalg3: TrainDeviceArray hidden / weight run the device
         # entry in place (bindings/training_layers_device_unpack.mojo); two
@@ -273,7 +274,7 @@ def training_chunked_lm_head(values: PythonObject, entries: PythonObject, contex
             var dev_targets = embedding_indices(values[2], context, buffer_pins)
             var dev_result = chunked_lm_head_device(values[0], values[1], Int(py=dev_targets[1]),
                                                     Int(py=dev_targets[2]),
-                                                    Bool(py=py_call_typed(b.bool, values[3])), entries, context)
+                                                    Bool(py=py_call_typed(b[].t_bool, values[3])), entries, context)
             _ = dev_targets^
             return dev_result
         var keep = List[List[Float32]]()
@@ -303,7 +304,7 @@ def training_chunked_lm_head(values: PythonObject, entries: PythonObject, contex
         var loss_address = Int(py=loss._addr)
         var target_address = Int(py=targets[1])
         var result: PythonObject
-        if not Bool(py=py_call_typed(b.bool, values[3])):
+        if not Bool(py=py_call_typed(b[].t_bool, values[3])):
             var addresses: List[Int] = [loss_address, Int(py=row_max._addr), Int(py=row_denom._addr), ha, wa,
                                         target_address]
             _ = _training_call(entries, OPT_NATIVE_LM_HEAD_LOSS, addresses, plist, no_floats)
@@ -341,7 +342,7 @@ def training_mlp_sessions(values: PythonObject, entries: PythonObject) raises ->
     """values: (inputs, weight1, bias1, weight2, bias2)."""
     var buffer_pins = OptimizerInputOwners()
     try:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var site = String("mlp_inference_sessions")
         var keep = List[List[Float32]]()
         var w1v = TensorView()
@@ -361,7 +362,7 @@ def training_mlp_sessions(values: PythonObject, entries: PythonObject) raises ->
                 or len(b2v.shape) != 1 or b2v.shape[0] != out_width):
             raise Error("ValueError: MLP session weight/bias shapes do not agree")
         # the session inputs: shape tuples and C-order addresses, never row values
-        var inputs = py_call(b.list, values[0])
+        var inputs = py_call(b[].t_list, values[0])
         # Typed words for the one native call (were a Python list of shape
         # tuples and a Python list of addresses, two appends per session):
         # addresses = [output, w1, b1, w2, b2, one per session];

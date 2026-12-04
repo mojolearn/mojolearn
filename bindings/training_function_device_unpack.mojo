@@ -30,6 +30,7 @@ input that already lives on the device (a `TrainDeviceArray`) disagrees with
 it and is refused in words before any work; nothing is copied across.
 """
 from std.python import PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_item, py_type
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.optimizer_keys_unpack import (
@@ -129,12 +130,12 @@ def training_entries_cpu(mode: PythonObject, context: PythonObject) raises -> Py
     load with `cpu_load_later`; `device_cpu_connect_late` runs it), refused in
     the words recorded at that load where the image is missing. It never
     returns the device entries in its place."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = optimizer_keys()
     var word = mode
     if word is None:
         word = py_item(py_item(context, nk[].k_backend), nk[].k__DEFAULT_MODE)
-    if py_type(word) is not b.str or String(py=py_call(word.strip).lower()) != "identical":
+    if py_type(word) is not b[].t_str or String(py=py_call(word.strip).lower()) != "identical":
         device_cpu_fast()
     var cells = py_get(context, PythonObject(_TRAINING_CPU_ENTRIES))
     if cells is None:
@@ -143,6 +144,6 @@ def training_entries_cpu(mode: PythonObject, context: PythonObject) raises -> Py
     if cells is None:
         raise Error("ImportError: device='cpu' needs the CPU identical training image beside the GPU set, "
             + "which is not connected in this installation")
-    if py_type(cells) is b.str:
+    if py_type(cells) is b[].t_str:
         raise Error(String(cells))
     return cells

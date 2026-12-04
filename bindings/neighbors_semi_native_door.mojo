@@ -17,6 +17,7 @@
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments, xn_module, xn_is_module
 from providers.python.pcs_rng_pyapi_pack import pcs_seed, _pcs_connect
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.admitted_input_unpack import admitted_finite_refuse
@@ -251,7 +252,7 @@ def _achi2_interval_unpack(fields: PythonObject) raises -> Tuple[Float64, Bool]:
     py_setitem(table, PythonObject(2), PythonObject(0.5))
     py_setitem(table, PythonObject(3), PythonObject(0.4))
     var steps = family_field(fields, "sample_steps")
-    if not Bool(py=family_call(native_loaded_module("builtins").bool, family_call(native_loaded_module("operator").contains, table, steps))):
+    if not Bool(py=family_call(builtin_types()[].t_bool, family_call(native_loaded_module("operator").contains, table, steps))):
         return (Float64(0.0), False)
     return (Float64(py=table[steps]), True)
 

@@ -21,6 +21,7 @@
 # read enters it. It imports no model owner (the call goes through the
 # connected compiled entry), so it adds none to its importers' closures.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_class_admission_door import static_builtin_type
@@ -81,7 +82,7 @@ def fitted_digest_property_read(found: PythonObject, model: PythonObject) raises
     _ = traceback
     if kind is None:
         raise Error("SystemError: digest_ failed without setting an exception")
-    var b = native_loaded_module("builtins")
-    var text = String("") if value is None else String(py=py_call(b.str, value))
+    var b = builtin_types()
+    var text = String("") if value is None else String(py=py_call(b[].t_str, value))
     var class_name = String(py=kind.__name__)
     raise Error(class_name + ": " + text)
