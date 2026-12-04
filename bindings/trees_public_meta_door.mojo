@@ -1562,7 +1562,8 @@ def _meta_adopt(owner: MemberOwner, state: Int, leaves: MetaPackLeaves) raises:
         var u = leaves.indices[i]
         var kept = False
         try:
-            kept = member_held_adopt(leaves.clones[i], leaves.entry_plans[i], leaves.contexts[i], owner.pins[u],
+            kept = member_held_adopt(leaves.clones[i], leaves.entry_plans[i], leaves.contexts[i],
+                                     owner.pins[leaves.pin_slots[i]],
                                      leaves.plans[i], leaves.states[i])
         except:
             kept = False
@@ -3650,6 +3651,14 @@ def _ovr_fit(model: PythonObject, X: PythonObject, y: PythonObject, context: Pyt
     var device = py_get(py_fields(model), "device")
     var origin = meta_device_origin(model, device)
     meta_members_device(device, Python.list(est), _owner(model), origin, context, trees_builtins())
+    # THE META ROUTE (lane typed-core-L7, wave 4h): one META_OVR member (core/ensemble_member.mojo `_fit_ovr`:
+    # the same units on the codes or the class indicators), each unit adopted into its clone's hold; the
+    # clone-set route below where the META admission answers False (G3). Per site: loop = one public fit;
+    # old = k indicator Arrays and k clone admissions in one set; new = one META admission (its base once),
+    # the indicators inside the META FIT; no added call, copy or scan.
+    if _meta_member_fit(model, py_fields(model), True, mx, labels.codes, y, PythonObject(None), labels.classes,
+                        Active(Python.list(PythonObject(None)), Python.list(est)), context):
+        return model
     var targets = Python.list()
     if k == 2:
         _ = py_call(targets.append, labels.codes)
