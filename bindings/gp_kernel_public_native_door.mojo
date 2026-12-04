@@ -3,6 +3,7 @@
 # classes and passive native state are admitted; no kernel method, descriptor,
 # numeric protocol, or sequence protocol executes in this traversal.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.ffi import c_int
 from bindings.py_cpython_table import cpython_table
@@ -32,9 +33,9 @@ struct GPKernelSnapshot(Movable):
 
 
 def _kernel_scalar(value: PythonObject) raises -> Float64:
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var cls = py_type(value)
-    if cls is not b.float and cls is not b.int and cls is not b.bool:
+    if cls is not bt[].t_float and cls is not bt[].t_int and cls is not bt[].t_bool:
         raise Error("TypeError: GP kernel state requires native numeric scalars without Python conversion hooks")
     return Float64(py=value)
 
@@ -481,7 +482,7 @@ def _kernel_construct(kernel: PythonObject, args: GPArgumentPins,
             var scales = _kernel_input(node[2], context)
             if len(kind.shape) != 0 or len(parameter.shape) != 0:
                 raise Error("TypeError: saved GP kernel kinds and parameters must be scalars")
-            var k = py_call(native_loaded_module("builtins").int, PythonObject(kind.values[0]))
+            var k = py_call(builtin_types()[].t_int, PythonObject(kind.values[0]))
             _ = py_call(saved.append, Python.tuple(k, PythonObject(parameter.values[0]), _kernel_float_list(scales.values)))
         updates.put(layout[1], saved)
     else:

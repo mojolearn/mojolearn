@@ -1,0 +1,33 @@
+# NMF (bindings/nmf_native_door.mojo, bindings/nmf_descriptor_boundary_door.mojo): every name the doors read or write, once.
+# V2 (lane typed-core-L4): the generated table orders its fields by name (fit_loop_ moved), a new layout.
+family  nmf
+struct  NmfKeys
+slot    MojolearnNmfKeysV2
+prefix  NMF
+key     H
+key     W
+key     __and__
+key     alpha_H
+key     alpha_W
+key     array_class
+key     array_storage_slots
+key     beta_loss
+key     components_
+key     fit_loop_
+key     init
+key     l1_ratio
+key     max_iter
+key     n_components
+key     n_components_
+key     n_features_in_
+key     n_iter_
+key     ndarray
+key     nmf_bindings
+key     nmf_cpu_bindings
+key     output_context
+key     random_state
+key     reconstruction_err_
+key     shuffle
+key     solver
+key     tol
+key     vendor

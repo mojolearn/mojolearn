@@ -5,6 +5,7 @@ from std.memory import bitcast
 from std.math import isfinite
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.native_buffer_owner_pack import native_buffer_view
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_setattr
@@ -116,7 +117,7 @@ def _sparse_aliases(context: PythonObject) raises -> PythonObject:
 
 def _sparse_dtype_known(dtype: PythonObject, context: PythonObject) raises -> Bool:
     var nk = host_rest_keys()
-    var types = py_call(native_loaded_module("builtins").list, py_item(context, nk[].k_numeric_dtypes).values())
+    var types = py_call(builtin_types()[].t_list, py_item(context, nk[].k_numeric_dtypes).values())
     var cls = py_type(dtype)
     var known = False
     for i in range(len(types)):  # driver-loop: native numeric dtype identities before descriptor reads
@@ -240,12 +241,12 @@ def _sparse_object_at(captured: _SparseArraySnapshot, index: Int) raises -> Pyth
 
 def _sparse_scalar_word(value: PythonObject, kind: Int, width: Int, context: PythonObject) raises -> UInt64:
     var nk = host_rest_keys()
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var cls = py_type(value)
     var source_kind = 0
     var source_width = 8
     var word = UInt64(0)
-    if cls is b.int or cls is b.bool:
+    if cls is bt[].t_int or cls is bt[].t_bool:
         if Bool(py=value < 0):
             source_kind = 1
             word = bitcast[DType.uint64](Int64(py=value))
@@ -262,7 +263,7 @@ def _sparse_scalar_word(value: PythonObject, kind: Int, width: Int, context: Pyt
                 word |= UInt64(py=bytes[i]) << UInt64(8 * i)
         else:
             word = UInt64(py=value)
-    elif cls is b.float:
+    elif cls is bt[].t_float:
         source_kind = 2
         word = bitcast[DType.uint64](Float64(py=value))
     elif _one_of(cls, py_item(context, nk[].k_scalar_types)) or cls is _sparse_aliases(context)[0].type or cls is _sparse_aliases(context)[1].type:
@@ -313,10 +314,10 @@ struct _SparseKinds(Movable):
 
     def __init__(out self, context: PythonObject) raises:
         var nk = host_rest_keys()
-        var b = native_loaded_module("builtins")
-        self.int_class = Int(b.int._obj_ptr)
-        self.bool_class = Int(b.bool._obj_ptr)
-        self.float_class = Int(b.float._obj_ptr)
+        var bt = builtin_types()
+        self.int_class = Int(bt[].t_int._obj_ptr)
+        self.bool_class = Int(bt[].t_bool._obj_ptr)
+        self.float_class = Int(bt[].t_float._obj_ptr)
         self.scalars = _type_addresses(py_item(context, nk[].k_scalar_types))
         self.integers = _type_addresses(py_item(context, nk[].k_integer_types))
         # The aliases are retained in the context; their scalar classes live

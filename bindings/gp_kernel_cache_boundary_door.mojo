@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Prepared GP kernel cache: native metadata and public identity/lifetime pins."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.py_model_records import ContentRecord, content_object, content_same, model_generation, records_stampable
@@ -41,7 +42,7 @@ struct GPKernelKey(Movable):
     def same(self, other: Self) raises -> Bool:
         if len(self.items) != len(other.items):
             return False
-        var integer = native_loaded_module("builtins").int
+        var integer = builtin_types()[].t_int
         for i in range(len(self.items)):  # driver-loop: native key metadata, never numeric tensor contents
             if self.items[i].is_count != other.items[i].is_count:
                 return False
@@ -84,12 +85,12 @@ def _gp_key_value(mut key: GPKernelKey, value: PythonObject, depth: Int) raises:
 def gp_key_fields(mut key: GPKernelKey, fields: PythonObject, skip: List[String]) raises:
     # Shared admitted field capture for packed kernels and fitted GP state.
     # Preserve insertion order, the depth-four value walk and skipped-name rule.
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var items = gp_mapping_snapshot(fields)
     var count = 0
     for i in range(len(items.keys)):  # driver-loop: captured public field metadata
         var name = items.keys[i]
-        if py_type(name) is b.str:
+        if py_type(name) is bt[].t_str:
             var text = String(name)
             var skipped = False
             for j in range(len(skip)):  # small-loop(call-written field names)

@@ -18,6 +18,7 @@ from bindings.gp_score_boundary_door import GPCPredictionCodes
 from bindings.gp_native_boundary_door import GPConnection, gp_kernel_view, gp_run, gp_route_cpu_metrics
 from bindings.public_lifecycle_owner_door import lifecycle_admit_fields
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.gp_argument_pins_unpack import GPArgumentPins
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
@@ -109,7 +110,7 @@ def gpc_validate_fields(fields: PythonObject, context: PythonObject) raises:
     `fields` and writes the private fit settings (`_kernel`,
     `_max_iter_predict`) into the same dictionary. The member admit passes a
     scratch copy so the caller's template estimator is never changed."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var kernel = family_field(fields, "kernel")
     var optimizer = family_field(fields, "optimizer")
     var n_restarts = family_field(fields, "n_restarts_optimizer")
@@ -132,14 +133,14 @@ def gpc_validate_fields(fields: PythonObject, context: PythonObject) raises:
                     + "are not pinned. scikit-learn's default is 'fmin_l_bfgs_b', "
                     + "so this default DIFFERS from theirs and the fitted kernel_ "
                     + "is the kernel you passed")
-    if family_isinstance(n_restarts, b.bool) or read_int_like(n_restarts) != 0:
+    if family_isinstance(n_restarts, bt[].t_bool) or read_int_like(n_restarts) != 0:
         raise Error("NotImplementedError: " + String(_NAME) + ": n_restarts_optimizer=" + family_repr(n_restarts)
                     + " is refused; it restarts the optimizer, which is refused "
                     + "(DEVIATION 1761)")
-    if family_isinstance(max_iter, b.bool) or not family_isinstance(max_iter, b.int):
+    if family_isinstance(max_iter, bt[].t_bool) or not family_isinstance(max_iter, bt[].t_int):
         raise Error("TypeError: " + String(_NAME) + ": max_iter_predict must be an int, got " + family_repr(max_iter))
-    if Bool(py=py_call(py_attr(b.int, "__lt__"), max_iter, PythonObject(1))):
-        raise Error(String(_NAME) + ": max_iter_predict must be at least 1, got " + String(py_call(b.str, max_iter)))
+    if Bool(py=py_call(py_attr(bt[].t_int, "__lt__"), max_iter, PythonObject(1))):
+        raise Error(String(_NAME) + ": max_iter_predict must be at least 1, got " + String(py_call(bt[].t_str, max_iter)))
     if read_bool(warm_start):
         raise Error("NotImplementedError: " + String(_NAME) + ": warm_start=True is refused. It starts the Newton "
                     + "loop from the previous fit's latent values (_gpc.py:454-459), "
@@ -159,7 +160,7 @@ def gpc_validate_fields(fields: PythonObject, context: PythonObject) raises:
         raise Error("NotImplementedError: " + String(_NAME) + ": n_jobs=" + family_repr(n_jobs) + " is refused; the one-vs-rest "
                     + "binary fits run one after another on one device")
     py_setitem(fields, nk[].k__kernel, kernel)
-    py_setitem(fields, nk[].k__max_iter_predict, family_call(b.int, max_iter))
+    py_setitem(fields, nk[].k__max_iter_predict, family_call(bt[].t_int, max_iter))
 
 
 @fieldwise_init
@@ -359,12 +360,12 @@ def _gpc_set_fitted(fields: PythonObject, x: PythonObject, classes: PythonObject
                     context: PythonObject) raises:
     """`_set_fitted`."""
     lifecycle_admit_fields(fields)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var n_classes = len(classes)
     var nk = gp_keys()
     py_setitem(fields, nk[].k_X_train_, x)
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(Int(py=x.shape[1])))
-    py_setitem(fields, nk[].k_classes_, py_call(b.list, classes))
+    py_setitem(fields, nk[].k_classes_, py_call(bt[].t_list, classes))
     py_setitem(fields, nk[].k_n_classes_, PythonObject(n_classes))
     py_setitem(fields, nk[].k_estimators_, fits.members)
     py_setitem(fields, nk[].k_kernel_, py_item(fields, nk[].k__kernel))
@@ -814,7 +815,7 @@ def gp_classifier_operation(model: PythonObject, operation: Int, args: GPArgumen
         var shape = mc_shape_of(args[3], context)  # admits y once; the accuracy pair reuses it
         var n_truth = 0
         if Int(py=py_call(native_loaded_module("builtins").len, shape)) > 0:
-            n_truth = Int(py=py_call(native_loaded_module("builtins").int, shape[0]))
+            n_truth = Int(py=py_call(builtin_types()[].t_int, shape[0]))
         var n_pred = pred.rows
         if n_truth != n_pred:
             raise Error("mojolearn GaussianProcessClassifier: y has " + String(n_truth) + " entries for "

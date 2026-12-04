@@ -4,6 +4,7 @@
 # dtype while calling the existing xseq native owners directly.
 from bindings.admitted_finite_wording import admitted_finite_wording
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_identity_key_door import NativeIdentityKey
@@ -69,11 +70,11 @@ def _owner_stamp_put(model: PythonObject, fields: PythonObject) raises:
     if not (py_fields(model) is fields) or not records_stampable(model):
         return
     var content = ContentRecord()
-    var b = native_loaded_module("builtins")
-    var items = py_call(b.list, py_call(fields.items))
+    var bt = builtin_types()
+    var items = py_call(bt[].t_list, py_call(fields.items))
     for i in range(len(items)):  # driver-loop: over the model's stored fields (content words, once per record)
         var name = items[i][0]
-        if py_type(name) is b.str and (String(py=name) == "loss_curve_" or String(py=name) == "validation_scores_"):
+        if py_type(name) is bt[].t_str and (String(py=name) == "loss_curve_" or String(py=name) == "validation_scores_"):
             continue
         content_value(content, items[i][1], 0, 4, False)
     _ = records_stamped_put(RECORDS_PREPARED, model, _OWNER_STAMP, content^, PythonObject(True))
@@ -128,11 +129,11 @@ def xseq_public_owner(model: PythonObject, context: PythonObject, fitting: Bool 
     var owner_context = py_item(context, nk[].k_xseq_owner_context)
     var fields = _fields(model)
     var plan = _constructor_plan(model, fields, owner_context)
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var missing = py_item(owner_context, nk[].k_missing)
     for name in ["_CELL", "_TASK", "_LOSS_CODE", "_estimator_type"]:  # driver-loop: class metadata consumed by neural execution
         var value = _resolved(py_type(model), PythonObject(name), missing)
-        if value is not missing and py_type(value) is not b.str and py_type(value) is not b.int:
+        if value is not missing and py_type(value) is not bt[].t_str and py_type(value) is not bt[].t_int:
             raise Error("TypeError: native neural class metadata cannot invoke Python descriptors")
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     classical_connect_numpy(lifecycle)
@@ -168,7 +169,7 @@ def xseq_public_owner(model: PythonObject, context: PythonObject, fitting: Bool 
         var curve = py_item(fields, nk[].k_loss_curve_)
         if append_loss:
             # partial_fit appends to an exact list and never consumes its earlier elements.
-            if py_type(curve) is not b.list:
+            if py_type(curve) is not bt[].t_list:
                 raise Error("ValueError: MLP loss_curve_ must be a list before partial_fit")
         else:
             classical_admit_value(curve, lifecycle)

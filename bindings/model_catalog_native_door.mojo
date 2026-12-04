@@ -4,7 +4,7 @@ from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_NEURAL
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_KEY
 from std.time import perf_counter_ns
 from core.borrowed_buffer import BorrowedBufferLayout
 from core.sha256 import Sha256
@@ -12,7 +12,6 @@ from autograd.model_verify import verify_file_sha256
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_instance_item_pack import native_instance_item
 from bindings.native_json_door import native_json_read, native_path, native_path_exists
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.causal_model_config_door import model_dict, model_plain, model_string, model_sequence, model_integer
 from bindings.causal_checkpoint_door import checkpoint_array
@@ -338,11 +337,4 @@ def catalog_public_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> Py
             raise Error("ValueError: unknown catalog operation")
         return result.steal_data()
     except error:
-        var message = String(error)
-        if message.startswith("TypeError:"):
-            return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-        if message.startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if message.startswith("KeyError:"):
-            return raise_python_exception(error_without_class(error, "KeyError"), ExceptionType("PyExc_KeyError"))
-        return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+        return native_error_raise(error, ERR_TYPE | ERR_RUNTIME | ERR_KEY)

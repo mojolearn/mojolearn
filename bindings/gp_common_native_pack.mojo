@@ -9,6 +9,7 @@
 # The PACK half of the former `bindings/gp_common_native.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/gp_common_native_unpack.mojo`.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family, admit_family_owned
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.mode_metadata_native_door import _plan
@@ -33,7 +34,7 @@ from bindings.py_balanced import py_item
 
 def gp_mode_wanted(model: PythonObject, context: PythonObject) raises -> PythonObject:
     """`getattr(self, "numeric_mode", None) or _backend.default_mode()`."""
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var fields = py_fields(model)
     var nk = gp_keys()
     var want = py_get(fields, nk[].k_numeric_mode, PythonObject(None))
@@ -44,7 +45,7 @@ def gp_mode_wanted(model: PythonObject, context: PythonObject) raises -> PythonO
         # cpu-route: explicit HostGP metadata always names identical, even
         # when the process GPU default is fast. Never rewrite either setting.
         want = PythonObject("identical") if route == "host" or route == "host_gp" else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    if py_type(want) is not b.str:
+    if py_type(want) is not bt[].t_str:
         raise Error("TypeError: GP numeric mode requires an exact native string")
     return want
 
@@ -54,7 +55,6 @@ def gp_extension(model: PythonObject, binding: PythonObject, prefix: String, reb
     """`_extension`: the binding the shell resolved, its `gp_numeric_mode`
     answer cross-checked against the requested tier. `prefix` is the
     estimator's message head, `rebuild` the sentence after the mode code."""
-    var b = native_loaded_module("builtins")
     var want = gp_mode_wanted(model, context)
     var connection = GPConnection(binding)
     var got = connection.native.mode
@@ -81,7 +81,6 @@ def gp_numeric_mode_used(binding: PythonObject, context: PythonObject) raises ->
 
 def gp_model_kernel(fields: PythonObject) raises -> PythonObject:
     """`getattr(self, "kernel_", None) or self._kernel`."""
-    var b = native_loaded_module("builtins")
     var nk = gp_keys()
     var fitted = py_get(fields, nk[].k_kernel_, PythonObject(None))
     if fitted is not None:
@@ -137,7 +136,6 @@ def gp_with_free_values(kernel: PythonObject, values: List[Float64], theta: List
                         context: PythonObject) raises -> PythonObject:
     """`kernel._with_free_values(values, theta)`: the copy with `_theta_fit`
     set to the float list `theta` when it is not None."""
-    var b = native_loaded_module("builtins")
     var pos = 0
     var out = gp_replace(kernel, values, pos, context)
     if len(theta) != 0:

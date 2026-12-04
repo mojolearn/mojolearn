@@ -10,6 +10,7 @@
 from providers.python.array_metadata_pyapi_door import ArrayMetadata
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_arrays_door import classical_address, classical_wrap_array, _store_code
@@ -31,7 +32,7 @@ def family_repr(value: PythonObject) raises -> String:
 
 def family_str(value: PythonObject) raises -> String:
     """`str(value)`."""
-    return String(py_call(native_loaded_module("builtins").str, value))
+    return String(py_call(builtin_types()[].t_str, value))
 
 
 def family_isinstance(value: PythonObject, classes: PythonObject) raises -> Bool:
@@ -49,7 +50,7 @@ def family_isinstance(value: PythonObject, classes: PythonObject) raises -> Bool
 def family_is_str(value: PythonObject) raises -> Bool:
     if py_type(value) is static_builtin_type("builtins", "str"):
         return True
-    return family_isinstance(value, native_loaded_module("builtins").str)
+    return family_isinstance(value, builtin_types()[].t_str)
 
 
 def family_is_int(value: PythonObject) raises -> Bool:
@@ -59,8 +60,8 @@ def family_is_int(value: PythonObject) raises -> Bool:
         return True
     if cls is static_builtin_type("builtins", "bool"):
         return False
-    var b = native_loaded_module("builtins")
-    return family_isinstance(value, b.int) and not family_isinstance(value, b.bool)
+    var bt = builtin_types()
+    return family_isinstance(value, bt[].t_int) and not family_isinstance(value, bt[].t_bool)
 
 
 def family_is_real(value: PythonObject) raises -> Bool:
@@ -70,8 +71,8 @@ def family_is_real(value: PythonObject) raises -> Bool:
         return True
     if cls is static_builtin_type("builtins", "bool"):
         return False
-    var b = native_loaded_module("builtins")
-    return family_isinstance(value, Python.tuple(b.int, b.float)) and not family_isinstance(value, b.bool)
+    var bt = builtin_types()
+    return family_isinstance(value, Python.tuple(bt[].t_int, bt[].t_float)) and not family_isinstance(value, bt[].t_bool)
 
 
 def family_type_name(value: PythonObject) raises -> String:

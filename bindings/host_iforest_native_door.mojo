@@ -2,6 +2,7 @@
 # CPU IsolationForest rebuilds and scores through its existing numerical ABI.
 # Preparation, resolved controls, state readback and output publication stay native.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
 from bindings.sequential_admission_door import _one_of
@@ -69,7 +70,7 @@ def _iforest_resolve(fields: PythonObject, context: PythonObject) raises:
     var nk = host_tree_archive_keys()
     # A fitted instance assembled without a resolved seed historically resolves
     # its constructor knobs on first score. Resolve exactly those stored options.
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var native_int = py_type(PythonObject(0))
     var native_float = py_type(PythonObject(Float64(0.0)))
     var names = Python.tuple("n_estimators", "max_samples", "max_depth", "max_features", "bootstrap", "contamination", "random_state", "warm_start", "verbose")
@@ -79,13 +80,13 @@ def _iforest_resolve(fields: PythonObject, context: PythonObject) raises:
     if trees < 1:
         raise Error("IsolationForest n_estimators must be at least one")
     var samples = py_item(fields, nk[].k_max_samples)
-    if py_type(samples) is b.str:
+    if py_type(samples) is bt[].t_str:
         if String(py_call(samples.lower)) != "auto":
             raise Error("IsolationForest max_samples must be auto, a positive integer or a fraction")
         py_setitem(fields, nk[].k__max_samples_mode, 0)
         py_setitem(fields, nk[].k__max_samples_int, 256)
         py_setitem(fields, nk[].k__max_samples_frac, 1.0)
-    elif _one_of(py_type(samples), py_get(context, nk[].k_bool_types, Python.tuple(b.bool))):
+    elif _one_of(py_type(samples), py_get(context, nk[].k_bool_types, Python.tuple(bt[].t_bool))):
         raise Error("IsolationForest max_samples cannot be a bool")
     elif _one_of(py_type(samples), py_item(context, nk[].k_integer_types)):
         var count = Int(py=py_call(native_int, samples))
@@ -106,7 +107,7 @@ def _iforest_resolve(fields: PythonObject, context: PythonObject) raises:
     if py_item(fields, nk[].k_max_depth) is not None and depth < 1:
         raise Error("IsolationForest max_depth must be None or positive")
     var features = py_item(fields, nk[].k_max_features)
-    if _one_of(py_type(features), py_get(context, nk[].k_bool_types, Python.tuple(b.bool))):
+    if _one_of(py_type(features), py_get(context, nk[].k_bool_types, Python.tuple(bt[].t_bool))):
         raise Error("IsolationForest max_features cannot be a bool")
     if _one_of(py_type(features), py_item(context, nk[].k_integer_types)):
         var count = Int(py=py_call(native_int, features))
@@ -123,7 +124,7 @@ def _iforest_resolve(fields: PythonObject, context: PythonObject) raises:
         py_setitem(fields, nk[].k__max_features_int, 0)
         py_setitem(fields, nk[].k__max_features_frac, fraction)
     var contamination = py_item(fields, nk[].k_contamination)
-    if py_type(contamination) is b.str:
+    if py_type(contamination) is bt[].t_str:
         if String(py_call(contamination.lower)) != "auto":
             raise Error("IsolationForest contamination must be auto or in (0, .5]")
         py_setitem(fields, nk[].k__contamination_auto, True)
@@ -300,14 +301,14 @@ def _host_forest_inference(model: PythonObject, fields: PythonObject, query: Pyt
         same = Bool(record) and record.value()[1] is forest
         if same:
             held = Int(py=record.value()[0])
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var w = unpacked[0]
     var out_address = Int(py=classical_address(out))
     var request = IFForestRunRequest(
         IFForestSpans(Int(py=w[0]), Int(py=w[1]), Int(py=w[2]), Int(py=w[3]), Int(py=w[4]), Int(py=w[5]), Int(py=w[6])),
         Int(py=classical_address(query)), out_address if want != 2 else 0, out_address if want == 2 else 0,
-        Int(py=classical_address(info)), features, rows, Int(py=py_call(b.int, py_item(fields, nk[].k_max_samples_))),
-        Float64(py=py_call(b.float, py_item(fields, nk[].k_offset_))), want, held,
+        Int(py=classical_address(info)), features, rows, Int(py=py_call(bt[].t_int, py_item(fields, nk[].k_max_samples_))),
+        Float64(py=py_call(bt[].t_float, py_item(fields, nk[].k_offset_))), want, held,
     )
     try:
         # The import and the scoring run with the GIL released, as inside

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """GIL-held exact dictionary capture into owning native metadata containers."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.native_loaded_module_door import native_loaded_module
@@ -54,7 +55,7 @@ struct GPFieldUpdates(Movable):
         self.values = List[PythonObject]()
 
     def put(mut self, name: PythonObject, value: PythonObject) raises:
-        if py_type(name) is not native_loaded_module("builtins").str:
+        if py_type(name) is not builtin_types()[].t_str:
             raise Error("TypeError: GP kernel publication requires exact native field names")
         var text = String(name)
         if text in self.indices:

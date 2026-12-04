@@ -2,6 +2,7 @@
 # Explicit CPU SVR owns preparation, precomputed-column selection and output.
 # Its existing SVM numerical entries and reduction order stay unchanged.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -24,6 +25,7 @@ from core.host_archive_impl import host_archive_support_bound
 from core.host_sparse_impl import host_sparse_uint64_bound
 from core.host_svr_impl import host_svr_bias, host_svr_indices
 from bindings.host_rest_keys_unpack import host_rest_keys
+from bindings.host_svc_run import host_svr_kernel_code, host_svr_check_machine, host_svr_check_coefficients
 from bindings.py_balanced import py_item
 
 
@@ -39,7 +41,7 @@ def host_svr_admit_state(fields: PythonObject, context: PythonObject) raises:
     for i in range(len(names)):  # driver-loop: fixed scalar fields consumed by the SVM ABI
         if py_contains(fields, names[i]):
             host_inference_scalar(fields[names[i]], context)
-    if py_contains(fields, nk[].k__hp_kernel) and py_type(py_item(fields, nk[].k__hp_kernel)) is not native_loaded_module("builtins").str:
+    if py_contains(fields, nk[].k__hp_kernel) and py_type(py_item(fields, nk[].k__hp_kernel)) is not builtin_types()[].t_str:
         raise Error("TypeError: saved SVR kernel must be an exact native string")
 
 
@@ -127,14 +129,10 @@ def host_svr_predict(model: PythonObject, fields: PythonObject, source: PythonOb
     var count = Int(py=py_item(fields, nk[].k_n_support_))
     if Int(py=x.shape[1]) != features:
         raise Error("SVR input width differs from fitted dimensions")
-    if count < 0 or count > 2147483647 // features or rows > 2147483647 // max(count, 1):
-        raise Error("SVR support dimensions exceed native indexing")
+    host_svr_check_machine(features, count, rows)  # RUN (bindings/host_svc_run.mojo)
     if not fitting:
         host_inference_feature_names(model, fields, context)
-    var kernel = String(py_item(fields, nk[].k__hp_kernel))
-    var code = 0 if kernel == "linear" else (1 if kernel == "poly" else (2 if kernel == "rbf" else (3 if kernel == "sigmoid" else (4 if kernel == "precomputed" else -1))))
-    if code < 0:
-        raise Error("SVR kernel name is not recognized")
+    var code = host_svr_kernel_code(String(py_item(fields, nk[].k__hp_kernel)))  # RUN
     var dual = PythonObject(None)
     var support = PythonObject(None)
     var columns = PythonObject(None)
@@ -154,7 +152,7 @@ def host_svr_predict(model: PythonObject, fields: PythonObject, source: PythonOb
     var params = Python.list(rows, features, count, _svr_bias(py_item(fields, nk[].k_intercept_), context), code,
         py_item(fields, nk[].k__gamma), py_item(fields, nk[].k__hp_cache_size))
     if code == 1 or code == 3:
-        _ = py_call(params.append, py_call(native_loaded_module("builtins").int, py_item(fields, nk[].k__hp_degree)))
+        _ = py_call(params.append, py_call(builtin_types()[].t_int, py_item(fields, nk[].k__hp_degree)))
         _ = py_call(params.append, Float64(py=py_item(fields, nk[].k__hp_coef0)))
     var out = host_archive_typed(Python.tuple(rows), "<f4", py_item(context, nk[].k_output_context))
     _ = py_call(_kernel_entry("svr_predict", context), classical_address(x),
@@ -172,7 +170,7 @@ def _svr_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
     var fields = host_tree_constructor_fields(model, context)
     if not py_contains(fields, nk[].k_dual_coef_):
         raise Error("AttributeError: SVR coef_ requires a fitted model")
-    var keys = py_call(native_loaded_module("builtins").list, fields.keys())
+    var keys = py_call(builtin_types()[].t_list, fields.keys())
     for i in range(len(keys)):  # driver-loop: native stored state admission before computed attribute work
         classical_admit_value(fields[keys[i]], context)
     host_svr_admit_state(fields, context)
@@ -180,12 +178,11 @@ def _svr_coefficients(model: PythonObject, context: PythonObject) raises -> Pyth
         raise Error("AttributeError: SVR coef_ is available only for kernel='linear'")
     var features = Int(py=py_item(fields, nk[].k_n_features_in_))
     var count = Int(py=py_item(fields, nk[].k_n_support_))
-    if features < 1 or count < 0 or count > 2147483647 // features:
-        raise Error("SVR support dimensions exceed native indexing")
+    host_svr_check_coefficients(features, count)  # RUN
     var out = host_archive_typed(Python.tuple(1, features), "<f4", py_item(context, nk[].k_output_context))
     if count > 0:
         var mode = py_get(fields, nk[].k_numeric_mode)
-        if mode is not None and (py_type(mode) is not native_loaded_module("builtins").str or String(mode) != "identical"):
+        if mode is not None and (py_type(mode) is not builtin_types()[].t_str or String(mode) != "identical"):
             raise Error("explicit host models run identical mode only")
         var dual = _kernel_buffer(py_item(fields, nk[].k_dual_coef_), count, "<f4", context)
         var support = _svr_matrix(py_item(fields, nk[].k_support_vectors_), count, features, context)

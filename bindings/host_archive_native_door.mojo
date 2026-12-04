@@ -4,6 +4,7 @@
 # router is switched only after every existing format has a native builder.
 from core.mode_answer import MODE_FAMILY_GBDT, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
 from core.gp_native_api import GPKernelView
 from core.gp_native_archive import GPArchiveKernelPlan
@@ -945,7 +946,7 @@ def host_archive_ann(cls: PythonObject, arrays: PythonObject, fmt: String, path:
     dtype) arrays, the other constructor defaults, the parameters saved as
     -1 for None)."""
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var layout = py_item(context, nk[].k_host_archive_ann_layouts)[fmt]
     var names = layout[0]
     var fitted_names = layout[1]
@@ -967,7 +968,7 @@ def host_archive_ann(cls: PythonObject, arrays: PythonObject, fmt: String, path:
             py_setitem(fields, names[i], PythonObject(None))
         else:
             py_setitem(fields, names[i], PythonObject(value))
-    var keys = py_call(b.list, defaults)
+    var keys = py_call(bt[].t_list, defaults)
     for i in range(len(keys)):  # driver-loop: over the class's other constructor parameters
         py_setitem(fields, keys[i], defaults[keys[i]])
     host_archive_mode(arrays, fields, context)
@@ -1369,7 +1370,7 @@ def host_archive_spectral(cls: PythonObject, arrays: PythonObject, path: PythonO
     if not py_contains(affinities, affinity):
         raise Error("mojolearn SpectralClustering: affinity=" + _archive_builtin_repr(affinity)
                     + " is refused; it must be one of "
-                    + _archive_builtin_repr(py_call(native_loaded_module("builtins").list, affinities))
+                    + _archive_builtin_repr(py_call(builtin_types()[].t_list, affinities))
                     + ". A callable or another kernel name builds the affinity outside every identity column.")
     if name == "rbf" or name == "precomputed_nearest_neighbors":
         raise Error("NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity="
@@ -2166,7 +2167,7 @@ def host_archive_svm(cls: PythonObject, arrays: PythonObject, classifier: Bool, 
     """SVC.load / SVR.load: the object, attributes and refusals (wording
     and order) of the Python loaders they replaced."""
     var nk = host_tree_archive_keys()
-    var b = native_loaded_module("builtins")
+    var bt = builtin_types()
     var where = host_archive_where(path, context)
     var meta = host_archive_meta(arrays, "meta", 6 if classifier else 5, path, context)
     var hyper = host_archive_held(arrays, "hyper", "<f8", 4 if classifier else 5, path, context)
@@ -2185,11 +2186,11 @@ def host_archive_svm(cls: PythonObject, arrays: PythonObject, classifier: Bool, 
             var saved = _archive_exact(arrays, "kernel_params", "<f8", context)
             if Int(py=saved.size) != 2:
                 raise Error(where + " kernel_params must hold degree and coef0")
-            degree = py_call(b.int, PythonObject(classical_f64(saved, 0)))
+            degree = py_call(bt[].t_int, PythonObject(classical_f64(saved, 0)))
             coef = PythonObject(classical_f64(saved, 1))
     var gamma = gamma_setting
     if String(gamma_setting) != "auto" and String(gamma_setting) != "scale":
-        gamma = py_call(b.float, gamma_setting)
+        gamma = py_call(bt[].t_float, gamma_setting)
     var model = host_archive_object(cls, arrays, context)
     var fields = sequential_fields(model)
     # The constructor's attributes, in its order.

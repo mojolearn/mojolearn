@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Explicit GP normalization boundary: two image pins and admitted buffers."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
 from core.scaler_native_api import SCALER_NATIVE_ABI, PREP_PROGRAM_ABI, ScalerDriver, PrepProgramDriver
@@ -19,7 +19,7 @@ struct GPNormalizationConnection(Movable):
     var direct: Bool
 
     def __init__(out self, entries: PythonObject, expected: Int) raises:
-        if py_type(entries) is native_loaded_module("builtins").str:
+        if py_type(entries) is builtin_types()[].t_str:
             raise Error("ImportError: " + String(entries))
         var nk = gp_keys()
         var scaler_module = py_get(entries, nk[].k_native_scaler_provider)
