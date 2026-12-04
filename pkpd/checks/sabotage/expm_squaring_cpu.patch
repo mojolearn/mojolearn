@@ -1,9 +1,9 @@
 diff --git a/pkpd/expm_bodies.mojo b/pkpd/expm_bodies.mojo
-index 7037e4ac42..014ef0163f 100644
+index 00a5b58385..82a94bd777 100644
 --- a/pkpd/expm_bodies.mojo
 +++ b/pkpd/expm_bodies.mojo
-@@ -341,6 +341,9 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
-     pk_mm(ws, wb + _W_R * nn, ws, t_at, ws, u_at, n)
+@@ -342,6 +342,9 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
+         ws[u_at + i] = ws[t_at + i]
      var cur = u_at
      var other = v_at
 +    from std.sys import is_defined
