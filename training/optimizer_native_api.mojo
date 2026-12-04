@@ -50,7 +50,18 @@ comptime OPT_NATIVE_CE_LOSS_DEV = 24
 comptime OPT_NATIVE_CLIP_DEV = 25
 comptime OPT_NATIVE_ACCUMULATE_DEV = 26
 comptime OPT_NATIVE_MLP_SESSIONS_DEV = 27
-comptime OPT_NATIVE_COUNT = 28
+# lane typed-core-L8 wave 4g: the training device-array LAYER entries the doors read by name (`linear_forward_dev`,
+# `linear_backward_dev`, `rms_norm_forward_dev`, `rms_norm_backward_dev`, `embedding_forward_dev`,
+# `embedding_backward_dev`, `chunked_lm_head_dev`; their bodies, GPU training image only; the host image refuses them
+# in the device-array words). Word layouts in training/optimizer_native_extra.mojo.
+comptime OPT_NATIVE_LINEAR_FORWARD_DEV = 28
+comptime OPT_NATIVE_LINEAR_BACKWARD_DEV = 29
+comptime OPT_NATIVE_RMS_NORM_FORWARD_DEV = 30
+comptime OPT_NATIVE_RMS_NORM_BACKWARD_DEV = 31
+comptime OPT_NATIVE_EMBEDDING_FORWARD_DEV = 32
+comptime OPT_NATIVE_EMBEDDING_BACKWARD_DEV = 33
+comptime OPT_NATIVE_CHUNKED_LM_HEAD_DEV = 34
+comptime OPT_NATIVE_COUNT = 35
 
 
 struct OptimizerStepCall(Movable):

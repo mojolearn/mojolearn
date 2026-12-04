@@ -52,6 +52,19 @@ the Python entries of the same names passed:
   (the four: training device arrays; GPU image only; lane typed-core-L8 wave 4f,
   the bodies of the former `ce_loss_dev` / `clip_dev` / `accumulate_dev` /
   `mlp_sessions_dev` entries)
+  OPT_NATIVE_LINEAR_FORWARD_DEV     pp [c handle (written), a handle, w handle, m, n, k]
+  OPT_NATIVE_LINEAR_BACKWARD_DEV    pp [da, dw (written), dc, a, w handles, m, n, k]
+  OPT_NATIVE_RMS_NORM_FORWARD_DEV   pp [y handle (written), x handle, w handle, m, dm]   ff [eps]
+  OPT_NATIVE_RMS_NORM_BACKWARD_DEV  pp [dx, dw (written), dy, x, w handles, m, dm]    ff [eps]
+  OPT_NATIVE_EMBEDDING_FORWARD_DEV  aa [ids (int32, host)]
+                                    pp [y handle (written), w handle, positions, vocab, width]
+  OPT_NATIVE_EMBEDDING_BACKWARD_DEV aa [ids]   pp [dw handle (written), dy handle, positions, vocab, width]
+  OPT_NATIVE_CHUNKED_LM_HEAD_DEV    aa [loss (one float32, host), targets (rows int32, host)]
+                                    pp [d hidden, d weight (written; -1 without the gradient), hidden,
+                                        weight handles, rows, vocab, width, with grad]
+                                    result = the entry's count
+  (the seven: training device arrays; GPU image only; lane typed-core-L8 wave 4g, the bodies of the
+  former `*_dev` layer entries; eps is Float32 of the Python float's Float64, as the entries rounded it)
 Not split across cores here: each operation is one kernel call; the kernels
 own their parallel form.
 """
@@ -61,6 +74,9 @@ from training.optimizer_native_api import (
     OPT_NATIVE_RESIDUAL_DROPOUT_DEV, OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD_DEV, OPT_NATIVE_LM_HEAD_LOSS,
     OPT_NATIVE_LM_HEAD_TRAIN, OPT_NATIVE_MLP_SESSIONS, OPT_NATIVE_NEURAL_RNG_DEV, OPT_NATIVE_COUNT,
     OPT_NATIVE_CE_LOSS_DEV, OPT_NATIVE_CLIP_DEV, OPT_NATIVE_ACCUMULATE_DEV, OPT_NATIVE_MLP_SESSIONS_DEV,
+    OPT_NATIVE_LINEAR_FORWARD_DEV, OPT_NATIVE_LINEAR_BACKWARD_DEV, OPT_NATIVE_RMS_NORM_FORWARD_DEV,
+    OPT_NATIVE_RMS_NORM_BACKWARD_DEV, OPT_NATIVE_EMBEDDING_FORWARD_DEV, OPT_NATIVE_EMBEDDING_BACKWARD_DEV,
+    OPT_NATIVE_CHUNKED_LM_HEAD_DEV,
 )
 from training.residual_dropout_contract import residual_dropout_admit
 from training.residual_dropout_common_run import ResidualDropoutArgs
@@ -120,6 +136,14 @@ struct OptimizerExtraRequest(Movable):
                     raise Error("clip_dev: params must contain 2 values")
                 if np < 2 or np % 2 != 0:
                     raise Error("clip_dev: no device arrays")
+        elif operation == OPT_NATIVE_RMS_NORM_FORWARD_DEV or operation == OPT_NATIVE_RMS_NORM_BACKWARD_DEV:
+            # The entries' `_handles` / `_params` counts, in their words; eps: Float32 of the Python float's Float64.
+            var forward = operation == OPT_NATIVE_RMS_NORM_FORWARD_DEV
+            var name = String("rms_norm_forward_dev") if forward else String("rms_norm_backward_dev")
+            if nf != 1 or ff == 0 or na != 0:
+                raise Error(name + ": params must contain 3 values")
+            optimizer_extra_params(np, 5 if forward else 7, name)
+            self.p = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[0])
         elif nf != 0:
             raise Error("native optimizer: request span counts differ from the operation")
         elif operation == OPT_NATIVE_VENDOR:
@@ -139,6 +163,22 @@ struct OptimizerExtraRequest(Movable):
             for i in range(5):  # driver-loop: over the five fixed buffer addresses of one call
                 if self.addresses[i] == 0:
                     raise Error("mlp_sessions: null buffer address at slot " + String(i))
+        elif operation == OPT_NATIVE_LINEAR_FORWARD_DEV or operation == OPT_NATIVE_LINEAR_BACKWARD_DEV:
+            var forward = operation == OPT_NATIVE_LINEAR_FORWARD_DEV
+            var name = String("linear_forward_dev") if forward else String("linear_backward_dev")
+            if na != 0:
+                raise Error(name + ": params must contain 3 values")
+            optimizer_extra_params(np, 6 if forward else 8, name)
+        elif operation == OPT_NATIVE_EMBEDDING_FORWARD_DEV or operation == OPT_NATIVE_EMBEDDING_BACKWARD_DEV:
+            var name = String("embedding_forward_dev") if operation == OPT_NATIVE_EMBEDDING_FORWARD_DEV else String(
+                "embedding_backward_dev")
+            if na != 1:
+                raise Error(name + ": params must contain 4 values")
+            optimizer_extra_params(np, 5, name)
+        elif operation == OPT_NATIVE_CHUNKED_LM_HEAD_DEV:
+            if na != 2:
+                raise Error("chunked_lm_head_dev: params must contain 6 values")
+            optimizer_extra_params(np, 8, "chunked_lm_head_dev")
         elif operation == OPT_NATIVE_ACCUMULATE_DEV:
             if na != 0 or np < 3:
                 raise Error("accumulate_dev: params must contain 2 values")

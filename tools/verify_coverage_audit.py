@@ -1458,7 +1458,8 @@ NEW_LANE_PURPOSE = {
                         "CausalLM.load(...).parameters() and CausalLM(plan, weights): `model_config_*`, "
                         "`model_plan_init`, `tensor_info_*`, `safetensors_map`, `causal_model_read_weights`",
     "training-device-cross-entropy": "training.cross_entropy, linear_forward and linear_backward on device arrays "
-                                     "(GPU columns): `ce_loss_dev`, `linear_forward_dev`, `linear_backward_dev`",
+                                     "(GPU columns): `optimizer_native_api_v1` (OPT_NATIVE_CE_LOSS_DEV, "
+                                     "OPT_NATIVE_LINEAR_FORWARD_DEV, OPT_NATIVE_LINEAR_BACKWARD_DEV)",
     "sequence-layernorm-backward": "the functional layer_norm_backward",
     "x-metrics-classification-report": "metrics.classification_report, dict and text",
     "x-metrics-permutation-test-score": "model_selection.permutation_test_score, with and without groups",
@@ -2121,12 +2122,8 @@ for _src in ("bindings/_mojolearn_training.mojo", "bindings/_mojolearn_training_
             + _owner + " -> retained numerical entry. The existing training-primitives "
             "lane consumes these results; current native preparation, installed-package and "
             "matching reference/fault qualification remain separately pending.")
-for _entry in ("linear_forward_dev", "linear_backward_dev"):
-    ANNOTATIONS_BY_SRC[(_entry, "bindings/_mojolearn_training.mojo")] = (
-        "owed", [],
-        "Public native linear owner routes all-device inputs to this existing GPU entry. "
-        "Selected consumed-output and rollback tests are authored; a matching verifier lane, "
-        "reference/fault/restoration and installed-package admission remain pending.")
+# linear_forward_dev / linear_backward_dev: rows deleted (lane typed-core-L8 wave 4g; the exports are gone, the device
+# linear runs OPT_NATIVE_LINEAR_*_DEV of optimizer_native_api_v1)
 
 
 # The user-object reader is new (lane purge-user-objects): it reads label lists,

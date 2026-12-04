@@ -3,18 +3,20 @@
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners
-from bindings.py_balanced import py_call, py_type, py_fields, py_get
+from bindings.py_balanced import py_type, py_fields
 from bindings.optimizer_admission_door import opt_value
 from bindings.optimizer_public_door import tensor_view, new_array
 from bindings.tensor_view import TensorView, base_format
 from training.optimizer_input_plan import optimizer_contiguous_address
-from providers.python.array_layout_boundary_pack import native_shape_pack
 from bindings.optimizer_device_native_door import device_entries, device_shape, device_allocate, shape_count, device_float32
 from training.training_linear_run import linear_dimensions
 from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_LINEAR_BACKWARD
 from bindings.py_balanced import py_item
-from bindings.optimizer_descriptor_boundary_door import training_primitive_call, PRIM_LINEAR_FORWARD, PRIM_LINEAR_BACKWARD
+from bindings.optimizer_descriptor_boundary_door import (
+    training_primitive_call, training_optimizer_call, PRIM_LINEAR_FORWARD, PRIM_LINEAR_BACKWARD,
+)
+from training.optimizer_native_api import OPT_NATIVE_LINEAR_FORWARD_DEV, OPT_NATIVE_LINEAR_BACKWARD_DEV
 
 
 def linear_host_view(value: PythonObject, name: String, where: PythonObject, mut view: TensorView, mut buffer_pins: OptimizerInputOwners) raises:
@@ -60,23 +62,25 @@ def linear_device(operation: Int, where: PythonObject, a: PythonObject, weight: 
         raise Error("ValueError: linear device shape does not match its stored element count")
     if backward and shape_count(gshape) != Int(py=py_item(gf, nk[].k_size)):
         raise Error("ValueError: linear device gradient shape does not match its stored element count")
-    var entry = py_get(native, nk[].k_linear_backward_dev if backward else nk[].k_linear_forward_dev)
-    if entry is None:
-        raise Error("RuntimeError: this build has no native device linear layer entry")
-    if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-        raise Error("TypeError: linear layer requires its connected compiled entry")
+    # lane typed-core-L8 wave 4g: OPT_NATIVE_LINEAR_*_DEV of the optimizer table, GIL released (was the by-name
+    # `linear_*_dev` entry read and type-checked per call, two Python lists of boxed words, read back by the entry).
+    var a_h = Int(py=py_item(af, nk[].k_h))
+    var w_h = Int(py=py_item(wf, nk[].k_h))
     if not backward:
         var shape = ashape.copy()
         shape[len(shape) - 1] = dims[1]
         var result = device_allocate(native, shape, context)
-        _ = py_call(entry, Python.list(py_item(py_fields(result), nk[].k_h), py_item(af, nk[].k_h), py_item(wf, nk[].k_h)), native_shape_pack(dims))
+        var fwd_words: List[Int] = [Int(py=py_item(py_fields(result), nk[].k_h)), a_h, w_h, dims[0], dims[1], dims[2]]
+        _ = training_optimizer_call(entries, OPT_NATIVE_LINEAR_FORWARD_DEV, List[Int](), fwd_words, List[Float64]())
         _ = a_owner^
         _ = weight_owner^
         _ = gradient_owner^
         return result
     var da = device_allocate(native, ashape, context)
     var dw = device_allocate(native, wshape, context)
-    _ = py_call(entry, Python.list(py_item(py_fields(da), nk[].k_h), py_item(py_fields(dw), nk[].k_h), py_item(gf, nk[].k_h), py_item(af, nk[].k_h), py_item(wf, nk[].k_h)), native_shape_pack(dims))
+    var bwd_words: List[Int] = [Int(py=py_item(py_fields(da), nk[].k_h)), Int(py=py_item(py_fields(dw), nk[].k_h)),
+                                Int(py=py_item(gf, nk[].k_h)), a_h, w_h, dims[0], dims[1], dims[2]]
+    _ = training_optimizer_call(entries, OPT_NATIVE_LINEAR_BACKWARD_DEV, List[Int](), bwd_words, List[Float64]())
     var result = Python.tuple(da, dw)
     _ = a_owner^
     _ = weight_owner^

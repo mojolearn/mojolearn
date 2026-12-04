@@ -8,9 +8,14 @@ uploaded once by view inside the entry. A TrainDeviceArray with device="cpu" is 
 (bindings/training_function_device_unpack.mojo).
 """
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call, py_type, py_fields, py_get, py_item
+from bindings.py_balanced import py_type, py_fields, py_get, py_item
 from bindings.optimizer_device_native_door import device_entries, device_shape, device_allocate, shape_count
 from bindings.optimizer_keys_unpack import optimizer_keys
+from bindings.optimizer_descriptor_boundary_door import training_optimizer_call
+from training.optimizer_native_api import (
+    OPT_NATIVE_RMS_NORM_FORWARD_DEV, OPT_NATIVE_RMS_NORM_BACKWARD_DEV, OPT_NATIVE_EMBEDDING_FORWARD_DEV,
+    OPT_NATIVE_EMBEDDING_BACKWARD_DEV, OPT_NATIVE_CHUNKED_LM_HEAD_DEV,
+)
 
 
 def training_device_array(value: PythonObject, context: PythonObject) -> Bool:
@@ -49,14 +54,9 @@ def _dev_fields(value: PythonObject, name: String, where: PythonObject, entries:
     return fields
 
 
-def _dev_entry(native: PythonObject, key: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = optimizer_keys()
-    var entry = py_get(native, key)
-    if entry is None:
-        raise Error("RuntimeError: this build has no native device entry for this training layer")
-    if py_type(entry) is not py_item(context, nk[].k_device_finalizer_types)[2]:
-        raise Error("TypeError: training layer requires its connected compiled entry")
-    return entry
+# TOMBSTONE: `_dev_entry` (the by-name `*_dev` layer entry read, its compiled-type check; made unnecessary: the doors
+# call OPT_NATIVE_*_DEV of the optimizer table, training/optimizer_native_extra_gpu.mojo) deleted 2026-12-04 by lane
+# typed-core-L8 wave 4g; code recoverable at 3dba47ffce.
 
 
 def rms_norm_device(backward: Bool, where: PythonObject, x: PythonObject, weight: PythonObject,
@@ -85,20 +85,23 @@ def rms_norm_device(backward: Bool, where: PythonObject, x: PythonObject, weight
             raise Error("ValueError: RMS backward weight buffer is shorter than D")
     elif len(ws) != 1 or ws[0] != width:
         raise Error("ValueError: mojolearn.rms_norm_forward: weight must be (D,)")
-    var params = Python.list(rows, width, epsilon)
+    # lane typed-core-L8 wave 4g: OPT_NATIVE_RMS_NORM_*_DEV of the optimizer table, GIL released (was the by-name
+    # `rms_norm_*_dev` entry with two Python lists of boxed words, read back by the entry).
+    var floats: List[Float64] = [Float64(py=epsilon)]
+    var x_h = Int(py=py_item(xf, nk[].k_h))
+    var w_h = Int(py=py_item(wf, nk[].k_h))
     if not backward:
-        var entry = _dev_entry(native, nk[].k_rms_norm_forward_dev, context)
         var y = device_allocate(native, xs, context)
-        _ = py_call(entry, Python.list(py_item(py_fields(y), nk[].k_h), py_item(xf, nk[].k_h),
-                                       py_item(wf, nk[].k_h)), params)
+        var fwd_words: List[Int] = [Int(py=py_item(py_fields(y), nk[].k_h)), x_h, w_h, rows, width]
+        _ = training_optimizer_call(entries, OPT_NATIVE_RMS_NORM_FORWARD_DEV, List[Int](), fwd_words, floats)
         _ = x
         _ = weight
         return y
-    var entry = _dev_entry(native, nk[].k_rms_norm_backward_dev, context)
     var dx = device_allocate(native, xs, context)
     var dw = device_allocate(native, [width], context)
-    _ = py_call(entry, Python.list(py_item(py_fields(dx), nk[].k_h), py_item(py_fields(dw), nk[].k_h),
-                                   py_item(gf, nk[].k_h), py_item(xf, nk[].k_h), py_item(wf, nk[].k_h)), params)
+    var bwd_words: List[Int] = [Int(py=py_item(py_fields(dx), nk[].k_h)), Int(py=py_item(py_fields(dw), nk[].k_h)),
+                                Int(py=py_item(gf, nk[].k_h)), x_h, w_h, rows, width]
+    _ = training_optimizer_call(entries, OPT_NATIVE_RMS_NORM_BACKWARD_DEV, List[Int](), bwd_words, floats)
     _ = x
     _ = weight
     _ = gradient
@@ -122,10 +125,12 @@ def embedding_device(backward: Bool, where: PythonObject, input: PythonObject, i
     var width = shape[1]
     var vocab = vocab_backward if backward else shape[0]
     var result = device_allocate(native, [vocab if backward else count, width], context)
-    var entry = _dev_entry(native, nk[].k_embedding_backward_dev if backward else nk[].k_embedding_forward_dev,
-                           context)
-    _ = py_call(entry, Python.list(py_item(py_fields(result), nk[].k_h), py_item(fields, nk[].k_h)),
-                Python.list(ids_address, count, vocab, width))
+    # lane typed-core-L8 wave 4g: OPT_NATIVE_EMBEDDING_*_DEV of the optimizer table, GIL released (was the by-name
+    # `embedding_*_dev` entry with two Python lists of boxed words).
+    var words: List[Int] = [Int(py=py_item(py_fields(result), nk[].k_h)), Int(py=py_item(fields, nk[].k_h)), count,
+                            vocab, width]
+    _ = training_optimizer_call(entries, OPT_NATIVE_EMBEDDING_BACKWARD_DEV if backward else OPT_NATIVE_EMBEDDING_FORWARD_DEV,
+                                [ids_address], words, List[Float64]())
     _ = input
     return result
 
@@ -159,23 +164,29 @@ def chunked_lm_head_device(hidden: PythonObject, weight: PythonObject, targets_a
     if count != rows:
         raise Error("ValueError: mojolearn.training.chunked_lm_head_loss: " + String(count) + " targets for "
                     + String(rows) + " rows")
-    var entry = _dev_entry(native, nk[].k_chunked_lm_head_dev, context)
+    # lane typed-core-L8 wave 4g: OPT_NATIVE_CHUNKED_LM_HEAD_DEV of the optimizer table, GIL released (was the by-name
+    # `chunked_lm_head_dev` entry with two Python lists of boxed words).
     var loss = List[Float32](length=1, fill=Float32(0.0))
-    var loss_address = Int(loss.unsafe_ptr())
-    var params = Python.list(loss_address, targets_address, rows, vocab, width, 1 if with_grad else 0)
+    var addresses: List[Int] = [Int(loss.unsafe_ptr()), targets_address]
+    var h_h = Int(py=py_item(hf, nk[].k_h))
+    var w_h = Int(py=py_item(wf, nk[].k_h))
     if not with_grad:
-        _ = py_call(entry, Python.list(-1, -1, py_item(hf, nk[].k_h), py_item(wf, nk[].k_h)), params)
+        var loss_words: List[Int] = [-1, -1, h_h, w_h, rows, vocab, width, 0]
+        _ = training_optimizer_call(entries, OPT_NATIVE_CHUNKED_LM_HEAD_DEV, addresses, loss_words, List[Float64]())
         _ = hidden
         _ = weight
         var value = Float64(loss[0])
+        _ = addresses
         _ = loss^
         return PythonObject(value)
     var dh = device_allocate(native, hs, context)
     var dw = device_allocate(native, ws, context)
-    _ = py_call(entry, Python.list(py_item(py_fields(dh), nk[].k_h), py_item(py_fields(dw), nk[].k_h),
-                                   py_item(hf, nk[].k_h), py_item(wf, nk[].k_h)), params)
+    var train_words: List[Int] = [Int(py=py_item(py_fields(dh), nk[].k_h)), Int(py=py_item(py_fields(dw), nk[].k_h)),
+                                  h_h, w_h, rows, vocab, width, 1]
+    _ = training_optimizer_call(entries, OPT_NATIVE_CHUNKED_LM_HEAD_DEV, addresses, train_words, List[Float64]())
     _ = hidden
     _ = weight
     var value = Float64(loss[0])
+    _ = addresses^
     _ = loss^
     return Python.tuple(PythonObject(value), dh, dw)

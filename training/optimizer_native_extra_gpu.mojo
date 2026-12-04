@@ -21,9 +21,15 @@ from training.optimizer_native_api import (
     OPT_NATIVE_RESIDUAL_DROPOUT_DEV, OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD_DEV, OPT_NATIVE_LM_HEAD_LOSS,
     OPT_NATIVE_LM_HEAD_TRAIN, OPT_NATIVE_MLP_SESSIONS, OPT_NATIVE_NEURAL_RNG_DEV,
     OPT_NATIVE_CE_LOSS_DEV, OPT_NATIVE_CLIP_DEV, OPT_NATIVE_ACCUMULATE_DEV, OPT_NATIVE_MLP_SESSIONS_DEV,
+    OPT_NATIVE_LINEAR_FORWARD_DEV, OPT_NATIVE_LINEAR_BACKWARD_DEV, OPT_NATIVE_RMS_NORM_FORWARD_DEV,
+    OPT_NATIVE_RMS_NORM_BACKWARD_DEV, OPT_NATIVE_EMBEDDING_FORWARD_DEV, OPT_NATIVE_EMBEDDING_BACKWARD_DEV,
+    OPT_NATIVE_CHUNKED_LM_HEAD_DEV,
 )
-from training.dev_tensors import train_ce_loss_dev
-from training.dev_tensors_layers import train_clip_dev, train_accumulate_dev, train_mlp_sessions_dev
+from training.dev_tensors import train_ce_loss_dev, train_linear_forward_dev, train_linear_backward_dev
+from training.dev_tensors_layers import (
+    train_clip_dev, train_accumulate_dev, train_mlp_sessions_dev, train_rms_norm_forward_dev,
+    train_rms_norm_backward_dev, train_embedding_forward_dev, train_embedding_backward_dev, train_chunked_lm_head_dev,
+)
 from training.optimizer_native_extra import OptimizerExtraRequest, TRAINING_VENDOR_NONE
 
 # The training binding's device context (bindings/_mojolearn_training.mojo _NEURAL_CTX).
@@ -129,6 +135,30 @@ def optimizer_extra_gpu(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                     var sessions = (len(w) - 8) // 2
                     value = train_mlp_sessions_dev(ctx, w[3], r.ints_range(8, sessions), r.ints_range(8 + sessions, sessions),
                                                    w[4], w[5], w[6], w[7], w[0], w[1], w[2])
+            else:
+                raise Error("RuntimeError: this build has no training device arrays (identical GPU builds only)")
+        elif operation >= OPT_NATIVE_LINEAR_FORWARD_DEV and operation <= OPT_NATIVE_CHUNKED_LM_HEAD_DEV:
+            # lane typed-core-L8 wave 4g: the bodies of the former `linear_forward_dev` / `linear_backward_dev` /
+            # `rms_norm_forward_dev` / `rms_norm_backward_dev` / `embedding_forward_dev` / `embedding_backward_dev` /
+            # `chunked_lm_head_dev` entries (bindings/_mojolearn_training.mojo), same kernels, same context, same order.
+            comptime if IDN_TRAIN_DEV_TENSORS:
+                ref w = r.ints
+                var ctx = neural_ctx[_EXTRA_CTX]()
+                if operation == OPT_NATIVE_LINEAR_FORWARD_DEV:
+                    value = train_linear_forward_dev(ctx, w[0], w[1], w[2], w[3], w[4], w[5])
+                elif operation == OPT_NATIVE_LINEAR_BACKWARD_DEV:
+                    value = train_linear_backward_dev(ctx, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7])
+                elif operation == OPT_NATIVE_RMS_NORM_FORWARD_DEV:
+                    value = train_rms_norm_forward_dev(ctx, w[0], w[1], w[2], w[3], w[4], r.p)
+                elif operation == OPT_NATIVE_RMS_NORM_BACKWARD_DEV:
+                    value = train_rms_norm_backward_dev(ctx, w[0], w[1], w[2], w[3], w[4], w[5], w[6], r.p)
+                elif operation == OPT_NATIVE_EMBEDDING_FORWARD_DEV:
+                    value = train_embedding_forward_dev(ctx, w[0], w[1], i32_ptr(a[0]), w[2], w[3], w[4])
+                elif operation == OPT_NATIVE_EMBEDDING_BACKWARD_DEV:
+                    value = train_embedding_backward_dev(ctx, w[0], w[1], i32_ptr(a[0]), w[2], w[3], w[4])
+                else:
+                    value = train_chunked_lm_head_dev(ctx, f32_ptr(a[0]), w[0], w[1], w[2], w[3], i32_ptr(a[1]),
+                                                      w[4], w[5], w[6], w[7] != 0)
             else:
                 raise Error("RuntimeError: this build has no training device arrays (identical GPU builds only)")
         else:
