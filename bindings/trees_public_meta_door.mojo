@@ -1445,12 +1445,18 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
         meta_member_refused_keep(model)
         return False
     var n = mx.base_rows
-    var yt = _meta_take(mx, codes if classifier else _f32_array(y, 1, "y", context), context)
-    if not classifier and _rows(yt) != n:
-        raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
-                    + String(mx.n) + ", " + String(_rows(yt)) + "]")
+    var targets = codes
+    if not classifier:
+        targets = _f32_array(y, 1, "y", context)
+        if _rows(targets) != mx.n:
+            raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
+                        + String(mx.n) + ", " + String(_rows(targets)) + "]")
+    var yt = _meta_take(mx, targets, context)
     var wt = _meta_take(mx, weights, context)
     var given_store = List[Float64]()
+    var pin = 0
+    var y_pin = 0
+    var w_pin = 0
     var call = member_new(owner.plan)
     try:
         call.x = MemberMatrix(trees_address(mx.x), n, mx.d)
@@ -1472,6 +1478,18 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
                     given_store = _given_rows(view, mx.inv, -1, n)
                     if len(given_store) == n:
                         call.y_given = MemberMatrix(Int(given_store.unsafe_ptr()), n, 1, MEMBER_F64)
+        # THE RESIDENT SCOPE (the door's set offered it, bindings/member_set_door.mojo
+        # `member_set_resident`): inside the thread's `resident()` scope the META FIT
+        # hands the scope and X's, y's and the weights' pins on to the nested members
+        # that keep X resident (core/ensemble_member.mojo `_offer_scope`). One read.
+        call.scope = member_scope_word(prep_native_context(context)["family_msel_rows_context"])
+        if call.scope != MEMBER_SCOPE_NONE:
+            pin = member_pin_take(mx.x, 1)
+            y_pin = member_pin_take(yt, 1)
+            w_pin = member_pin_take(wt, 1) if wt is not None else 0
+            call.pin = pin
+            call.y_pin = y_pin
+            call.weights_pin = w_pin
         # THE NESTED FINITE PROOF (G1): a held X already proved for this operation is not scanned again.
         var held = admitted_held_index(mx.x)
         if held < 0 or not admitted_held_verify(held) or not classifier:
@@ -1484,16 +1502,26 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
             else:
                 _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
         except error:
+            _meta_pins_settle(call, pin, y_pin, w_pin)
+            pin = 0
+            y_pin = 0
+            w_pin = 0
             var hit = meta_nonfinite_member(String(error))
             if hit[0] >= 0 and hit[0] < len(active.ests):
                 admitted_finite_refuse(1, String(py_type(active.ests[hit[0]]).__name__), hit[1])
             raise error^
+        _meta_pins_settle(call, pin, y_pin, w_pin)
+        pin = 0
+        y_pin = 0
+        w_pin = 0
         call.flags = 0
         if classifier:
             member_labels_hold(fields, classes)
         var leaves = ensemble_member_pack_leaves(model, fields, meta_context, b, owner.plan, call.state)
         _meta_adopt(owner, call.state, leaves)
     finally:
+        if pin != 0 or y_pin != 0 or w_pin != 0:
+            _meta_pins_settle(call, pin, y_pin, w_pin)
         member_free(owner.plan, call)
     _ = mx.x  # every view above was read through its address until the pack and the adoptions
     _ = mx.draw
@@ -1503,6 +1531,20 @@ def _meta_member_fit(model: PythonObject, fields: PythonObject, classifier: Bool
     _ = len(given_store)
     _ = owner.published  # the owner's pins keep the images loaded through the calls above
     return True
+
+
+def _meta_pins_settle(mut call: MemberCall, pin: Int, y_pin: Int, w_pin: Int):
+    """After the META FIT returned or raised: each pin reference no nested cache took is dropped
+    (THE PIN RULE, as `member_set_pins_return` drops the set's)."""
+    if pin != 0 and call.pin_kept == 0:
+        member_pin_return(pin, 1)
+    if y_pin != 0 and call.y_pin_kept == 0:
+        member_pin_return(y_pin, 1)
+    if w_pin != 0 and call.weights_pin_kept == 0:
+        member_pin_return(w_pin, 1)
+    call.pin = 0
+    call.y_pin = 0
+    call.weights_pin = 0
 
 
 def _meta_adopt(owner: MemberOwner, state: Int, leaves: MetaPackLeaves) raises:
@@ -2519,6 +2561,57 @@ def _stacking_transform(model: PythonObject, X: PythonObject, context: PythonObj
     return trees_reshape(meta, Python.tuple(n, width), context)
 
 
+def _stacking_member_fit(model: PythonObject, X: PythonObject, codes: PythonObject, y: PythonObject,
+                         sample_weight: PythonObject, classifier: Bool, context: PythonObject) raises -> Bool:
+    """THE META ROUTE of a Stacking fit (lane typed-core-L7, wave 4h): the
+    door's checks before any fit (the final estimator is a member, the
+    ensemble's device, every member and the final take the weights), X
+    admitted once (`_meta_x_fit`), the door's resident scope (`_stacking_fit`)
+    entered around ONE META FIT (`_meta_member_fit`: the stack's cv folds,
+    every base on every row and on each fold's train rows, the meta features
+    and the final estimator, core/ensemble_member.mojo `_fit_stack`). The cv
+    folds are the META's (THE SPLITTER CV): the door's `_splits` is not run.
+    False: the clone-set route (`_stacking_fit`), nothing written.
+
+    Per site: loop = one public fit; old = one splitter run, (folds + 1) member
+    sets of the bases plus one of the final, each admitting its clones; new =
+    one META admission walking the same members, the same folds inside the
+    META FIT; no added call, copy or scan."""
+    if meta_member_refused(model):
+        return False
+    var owner = _owner(model)
+    var nk = trees_keys()
+    var active = _active(_attr(model, nk[].k_estimators, PythonObject(None)), owner, context)
+    var final = _attr(model, nk[].k_final_estimator, PythonObject(None))
+    if final is None:
+        final = prep_estimator_clone(py_item(py_item(context, nk[].k_native_estimator_defaults),
+                                             nk[].k_LogisticRegression if classifier else nk[].k_Ridge), context)
+    _require_member(final, owner, context)
+    var all_names = py_call(trees_builtins().list, active.names)
+    var all_ests = py_call(trees_builtins().list, active.ests)
+    _ = py_call(all_names.append, PythonObject("final_estimator"))
+    _ = py_call(all_ests.append, final)
+    var device = py_get(py_fields(model), "device")
+    var origin = meta_device_origin(model, device)
+    meta_members_device(device, all_ests, owner, origin, context, trees_builtins())
+    var mx = _meta_x_fit(X, context)
+    var sw = _member_weights(all_names, all_ests, sample_weight, mx.n, context)
+    var mctx = PythonObject(None)
+    var scope = PythonObject(None)
+    if _meta_rows_resident(mx.x, mx.base_rows, mx.d, context):
+        mctx = prep_native_context(context)
+        if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
+            scope = _cal_scope_open(mctx)
+    var classes = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
+    var done = False
+    try:
+        done = _meta_member_fit(model, py_fields(model), classifier, mx, codes, y, sw, classes, active, context)
+    finally:
+        if scope is not None:
+            _cal_scope_close(scope, mctx)
+    return done
+
+
 def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                              context: PythonObject) raises -> PythonObject:
     _stacking_validate(model, context)
@@ -2526,6 +2619,8 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
     _set(model, "_binary", PythonObject(k == 2))
+    if _stacking_member_fit(model, X, labels.codes, y, sample_weight, True, context):
+        return model
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()
     var splits = _splits(xt, _attr(model, nk[].k_cv, PythonObject(None)), X, y, labels.n, labels.codes, True, k, context)
@@ -2538,6 +2633,8 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
 def _stacking_regressor_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                             context: PythonObject) raises -> PythonObject:
     _stacking_validate(model, context)
+    if _stacking_member_fit(model, X, PythonObject(None), y, sample_weight, False, context):
+        return model
     var y32 = _f32_array(y, 1, "y", context)
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()
