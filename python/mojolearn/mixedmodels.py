@@ -68,12 +68,13 @@ class Autoregressive:
 
     Parameters
     ----------
-    grid : bool, default False
-        Must be False: the autoregressive parameter is estimated by the method of moments from the products of
-        consecutive Pearson residuals. statsmodels' grid search (``grid=True``) is not available.
+    grid : bool, default True
+        Must be True: the autoregressive parameter is the ratio of the lag-one to the lag-zero products of the
+        Pearson residuals, each averaged within its group (statsmodels' ``grid=True`` estimator). statsmodels'
+        least-squares fit over all lags (``grid=False``) is not available.
     """
 
-    def __init__(self, grid=False):
+    def __init__(self, grid=True):
         self.grid = grid
 
 

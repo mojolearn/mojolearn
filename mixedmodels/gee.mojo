@@ -15,10 +15,10 @@ and R_i^-1 is applied in closed form, one pass over the group's rows:
 A step is beta += (sum B_i)^-1 sum u_i (the scale cancels). The naive covariance is scale (sum B_i)^-1, the robust
 one (sum B_i)^-1 (sum u_i u_i') (sum B_i)^-1, both times `scaling_factor` (statsmodels `_covmat`).
 
-THE DEPENDENCE PARAMETER (statsmodels `Exchangeable.update`, unweighted, and the same moment form for AR(1)):
+THE DEPENDENCE PARAMETER (statsmodels `Exchangeable.update`, unweighted, and `Autoregressive(grid=True)` for AR(1)):
     phi_m = sum r~^2 / (N - ddof),
     exchangeable: alpha = (sum_i sum_{j<k} r~_ij r~_ik / phi_m) / (sum_i m_i (m_i - 1) / 2 - ddof),
-    AR(1):        alpha = (sum_i sum_j r~_ij r~_i,j+1 / phi_m) / (N - groups - ddof)   (consecutive rows),
+    AR(1):        alpha = sum_i [sum_j r~_ij r~_i,j+1 / (m_i - 1)] / sum_i [sum_j r~_ij^2 / m_i]  (groups m_i > 1),
 ddof = `ddof_scale` (default: the number of coefficients). PINNED: the exchangeable alpha is clamped to
 [-1 / (m_max - 1) + 1e-6, 0.999] and the AR(1) alpha to [-0.999, 0.999] (the working correlation stays positive
 definite); a zero or negative denominator gives alpha = 0. The reported scale is phi_m for the Gaussian family

@@ -143,8 +143,10 @@ def mm_family_code(value: PythonObject, who: String, b: PythonObject) raises -> 
 
 def mm_cov_code(value: PythonObject, who: String, b: PythonObject) raises -> Int:
     """`cov_struct`: None (independence), "independence" / "exchangeable" / "autoregressive" (or "ar1"), or an
-    object of a class of that name. An Autoregressive object whose `grid` is True is refused (the moment estimator
-    is the one available)."""
+    object of a class of that name. The autoregressive parameter is statsmodels' moment estimator
+    (`Autoregressive(grid=True)`); an Autoregressive object whose `grid` is False (statsmodels' weighted least-squares
+    fit over all lags) is refused (oracle-G4b, 2026-12-04: the refusal used to be the other way round while the
+    estimator matched neither form)."""
     if value is None:
         return MM_COV_INDEPENDENCE
     var word = _class_word(value, b)
@@ -155,9 +157,9 @@ def mm_cov_code(value: PythonObject, who: String, b: PythonObject) raises -> Int
     if word == "autoregressive" or word == "ar1":
         if py_type(value) is not b.str:
             var grid = family_raw_get_or(value, "grid", PythonObject(None))
-            if grid is not None and Bool(py=py_call(b.bool, grid)):
-                raise Error("ValueError: " + who + ": Autoregressive(grid=True) is not available; the moment "
-                            + "estimator of the autoregressive parameter is used: pass Autoregressive(grid=False)")
+            if grid is not None and not Bool(py=py_call(b.bool, grid)):
+                raise Error("ValueError: " + who + ": Autoregressive(grid=False) is not available; the moment "
+                            + "estimator of the autoregressive parameter is used: pass Autoregressive(grid=True)")
         return MM_COV_AR1
     raise Error("ValueError: " + who + ": cov_struct must be Independence, Exchangeable or Autoregressive (got "
                 + word + ")")
