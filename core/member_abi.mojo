@@ -332,6 +332,19 @@ comptime MEMBER_PROBA_LOG = 128
 #: PACK that reads each flag once makes no widened copy. Only a kind that
 #: documents it reads it; 0 (the default, every existing caller): int32 words.
 comptime MEMBER_EXPORT_BYTES = 16777216
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4e; the
+#: value 33554432 is this lane's): THE CALLER'S SPLITS. `call.column_index` is
+#: then NOT a column selection: it holds the cv splits the estimator's public
+#: door admitted (its own index lists, in split order) as MEMBER_I64 rows of
+#: four words (train address, train count, test address, test count; address
+#: 0 for an empty side), which the caller keeps alive through the call;
+#: `call.route.fourth` is the base helper table their rows gather through and
+#: `call.route.fifth` the R^2 entry the door scored with. A kind that
+#: documents it runs the door's split route over exactly those splits in
+#: place of its own split plan, writes one notice per split event (split
+#: index + code) before any stop's refusal, and raises the stop after them.
+#: Only a kind that documents it reads it; 0 (the default): no change.
+comptime MEMBER_SPLITS_GIVEN = 33554432
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
