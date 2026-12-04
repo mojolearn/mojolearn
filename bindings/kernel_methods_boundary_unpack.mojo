@@ -29,13 +29,13 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entr
 from bindings.py_balanced import py_type, py_get, py_contains, py_fields, py_item
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from bindings.family_common_unpack import family_repr, family_snapshot_min
-from bindings.family_common_pack import family_call, family_entry, family_field
+from bindings.family_common_pack import family_call, family_field
 from bindings.svm_keys_unpack import svm_keys
 from kernel_methods.native_call_run import KmKernel
 from kernel_methods.km_door_run import (
     km_kernel_code, km_gamma_default, km_gamma_is_scale, km_chi2_scan, km_check_nonnegative, km_check_precomputed,
-    km_check_target_rank, km_check_targets, km_check_features, km_check_components, km_components_clamp,
-    km_check_scale_gamma, km_krr_fit_gather, km_krr_predict_gather, km_krr_fit_scan, km_krr_predict_scan,
+    km_check_target_rank, km_check_targets, km_check_components, km_components_clamp,
+    km_check_scale_gamma, km_krr_fit_gather, km_krr_fit_scan,
 )
 
 comptime _KM_MODE_SLOT = "p3_km_binding_mode_checked_v1"
@@ -302,14 +302,6 @@ def km_extension(fields: PythonObject, binding: PythonObject, where: String, con
     return _km_route(binding, native)
 
 
-def km_listed_entry(route: KmRoute, name: String, context: PythonObject) raises -> PythonObject:
-    """The list entry `name` of a module without the provider; None on the
-    provider route (RUN calls the table)."""
-    if route.described():
-        return PythonObject(None)
-    return family_entry(route.binding, name, context)
-
-
 def _km_degree(fields: PythonObject, where: String) raises -> Int:
     return km_int(family_field(fields, "degree"), where + ".degree")
 
@@ -394,72 +386,7 @@ def km_krr_fit_unpack(model: PythonObject, args: PythonObject, context: PythonOb
         u.weighted = True
         u.pin_b = w_pin^
     u.a.append(weights_address)
-    if not u.route.described() and not u.pointer:
-        u.entry = family_entry(u.route.binding, "kernel_ridge_fit", context)
     return u^
-
-
-def km_krr_predict_unpack(model: PythonObject, binding: PythonObject, context: PythonObject,
-                          xq_meta: ArrayMetadata, fold_active: Bool) raises -> KmUnpacked:
-    """`KernelRidge.predict(X)` up to the route. For a device fold only the
-    fitted dimensions and the route are read (`gather` as in the fit: a chi2
-    kernel, the provider route, a binding without the pointer entry);
-    `km_krr_fitted_unpack` reads the rest."""
-    var where = String("KernelRidge")
-    var fields = py_fields(model)
-    var nk = svm_keys()
-    if not py_contains(fields, nk[].k_dual_coef_):
-        raise Error("mojolearn " + where + ": call fit before predict")
-    var q = xq_meta.source.rows
-    var d = xq_meta.source.cols
-    var fitted = km_int(family_field(fields, "n_features_in_"), "n_features_in_")
-    km_check_features(d, fitted, where)
-    var x_fit_obj = family_field(fields, "X_fit_")
-    var t = km_int(family_field(fields, "n_targets_"), "n_targets_")
-    var kp = _km_params(fields, True, context)
-    var route = km_extension(fields, binding, where, context)
-    var ptr_entry = PythonObject(None)
-    if not route.described():
-        ptr_entry = neural_descriptor_entry(route.binding, "kernel_ridge_predict_ptr", False)
-    var u = KmUnpacked(route^, fields)
-    u.entry = ptr_entry
-    u.pointer = ptr_entry is not None
-    u.rows = q
-    u.cols = d
-    u.targets = t
-    u.kernel = kp.kernel
-    u.alpha = kp.alpha
-    u.x_fit = x_fit_obj
-    if fold_active:
-        u.gather = km_krr_predict_gather(kp.kernel.kernel, u.pointer)
-        return u^
-    _km_chi2_input(xq_meta, kp.kernel.kernel, where)
-    u.dual = family_field(fields, "dual_coef_")
-    u.squeeze = km_bool(family_field(fields, "_squeeze"), "_squeeze")
-    u.info = km_int(family_field(fields, "info_"), "info_")
-    if km_krr_predict_scan(u.route.described(), u.pointer):
-        # The provider route and the list entry return no status word.
-        _km_query_scan(xq_meta, where)
-    return u^
-
-
-def km_krr_fitted_unpack(mut u: KmUnpacked, fold: Bool, context: PythonObject) raises:
-    """The fitted X_fit_ and dual_coef_ of a predict that uploads them (no
-    resident hit): `u.a` is their two addresses, `u.count` the fitted rows.
-    A device fold reads dual_coef_, `_squeeze` and info_ here."""
-    var x_fit_meta = admit_family_meta(u.x_fit, 2, "X_fit_", context, u.pin_a)
-    var n = x_fit_meta.source.rows
-    if fold:
-        u.dual = family_field(u.fields, "dual_coef_")
-    var dual_meta = admit_family_meta(u.dual, -1, "dual_coef_", context, u.pin_b)
-    if u.targets < 1 or x_fit_meta.source.cols != u.cols or dual_meta.count != n * u.targets:
-        raise Error("ValueError: KernelRidge fitted arrays do not match the fitted dimensions")
-    if fold:
-        u.squeeze = km_bool(family_field(u.fields, "_squeeze"), "_squeeze")
-        u.info = km_int(family_field(u.fields, "info_"), "info_")
-    u.count = n
-    u.a.append(x_fit_meta.source.addr)
-    u.a.append(dual_meta.source.addr)
 
 
 # ------------------------------------------------------------------- Nystroem
