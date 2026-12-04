@@ -23,8 +23,11 @@ How a row is filled (static: the package is read with `ast`, never imported):
   same-named scikit-learn estimator or function, a same-named SciPy function of the matching module, a same-named
   torch.nn / torch.optim class; else none, with the group's reason and invariant.
 - oracle: `done` (a fixture file and a Mojo oracle check exist), `owed` (a reference exists, no fixture yet),
-  `invariant` (no reference: the invariant column says what to check instead).
-- lane_group: the follow-up lanes' split, families packed into N groups (default 7) balanced by owed names.
+  `invariant` (no reference: the invariant column says what to check instead), `invariant-done` (a Mojo oracle
+  check declares the name's invariant check with a `# oracle-invariant: <public name>, ...` line; the status source
+  the oracle-G lanes add, lane oracle-G3, 2026-12-04).
+- lane_group: the follow-up lanes' split: the seven groups of 2026-12-04 pinned per family (`PINNED_GROUPS`), so a
+  lane's finished rows never move another lane's names; a family the pin does not know is packed by owed names.
 
 The files are independent units: the source files are parsed in a process pool sized by the host's cores.
 """
@@ -328,6 +331,39 @@ def census_entries():
     return out
 
 
+#: The oracle-G1 .. G7 split as the framework lane balanced it (2026-12-04), pinned: balancing again on the owed
+#: count after each lane's fixtures land would move families between running lanes.
+PINNED_GROUPS = {
+    "astrodynamics and geodesy": "G6", "boosting": "G6", "chemistry": "G4", "clustering": "G4",
+    "conformal prediction and Bayesian inference": "G1", "convolutional and graph networks": "G6",
+    "custom models and runtime configuration": "G2", "decomposition and manifold": "G3",
+    "geostatistics and random streams": "G2", "kernel methods and Gaussian processes": "G5",
+    "language models and tokenization": "G4", "linear algebra and transforms": "G3", "linear models": "G6",
+    "medical imaging": "G1", "metrics, model selection and data utilities": "G7",
+    "mixed models and causal inference": "G4", "multi-GPU and mixed-vendor execution": "G1",
+    "neighbors, density and search": "G7", "neural blocks and optimizers": "G2", "optimization and PDE solvers": "G7",
+    "pharmacometrics": "G1", "preprocessing and probabilistic models": "G5", "quantitative finance": "G7",
+    "saved models, import and verification": "G3", "single-cell and spatial omics": "G3",
+    "state space and sequential Monte Carlo": "G5", "statistics and survival": "G5", "time series": "G6",
+    "trees and ensembles": "G2",
+}
+CHECKS = ROOT / "checks" / "native_tests"
+INVARIANT_MARK = re.compile(r"^#\s*oracle-invariant:\s*(.+?)\s*$")
+
+
+def invariant_marks():
+    """public name -> the Mojo oracle check that declares its invariant check (`# oracle-invariant: a, b`)."""
+    out = {}
+    for path in sorted(CHECKS.glob("oracle_*.mojo")):
+        for line in path.read_text().splitlines():
+            m = INVARIANT_MARK.match(line)
+            if m:
+                for name in m.group(1).split(","):
+                    if name.strip():
+                        out[name.strip()] = str(path.relative_to(ROOT))
+    return out
+
+
 def balance(counts, n):
     """Families packed into n groups by owed names, largest first onto the lightest group (LPT)."""
     groups = [[0, []] for _ in range(n)]
@@ -350,6 +386,7 @@ def build(n_groups, jobs):
             by_name.setdefault(name, []).append((rel, info))
     idx = reference_index()
     fixtures = fixture_refs()
+    marks = invariant_marks()
     census = census_entries()
     rows = []
     for e in snap["names"]:
@@ -406,6 +443,9 @@ def build(n_groups, jobs):
                 oracle = "invariant"
             if reference is None:
                 reference = "none: " + why
+            if public in marks:
+                oracle = "invariant-done"
+                native += f" [invariant: {marks[public]}]"
         rows.append({"name": f"{sub}.{name}" if sub else name, "public": public, "kind": kind,
                      "family": group or "unassigned", "defined_at": defined or "unresolved",
                      "reference": reference, "reference_found_by": how or "-", "native_entry": native,
@@ -415,6 +455,7 @@ def build(n_groups, jobs):
         if r["oracle"] != "done":
             owed[r["family"]] = owed.get(r["family"], 0) + 1
     assign, order = balance(owed, n_groups)
+    assign.update(PINNED_GROUPS)
     for r in rows:
         r["lane_group"] = "done" if r["oracle"] == "done" else assign[r["family"]]
     return rows, order, snap
@@ -449,8 +490,14 @@ def main():
     print(f"ENDPOINT-MAP names={len(rows)} oracle={dict(status)} reference_by={dict(found)} "
           f"unresolved_def={sum(r['defined_at'] == 'unresolved' for r in rows)} "
           f"unresolved_native={sum(r['native_entry'].startswith('unresolved') for r in rows)}")
-    for k, (count, fams) in enumerate(order):
-        print(f"  G{k + 1} owed+invariant={count}: {', '.join(fams)}")
+    groups = {}
+    for r in rows:
+        if r["lane_group"] != "done":
+            g = groups.setdefault(r["lane_group"], [Counter(), set()])
+            g[0][r["oracle"]] += 1
+            g[1].add(r["family"])
+    for g in sorted(groups):
+        print(f"  {g} {dict(groups[g][0])}: {', '.join(sorted(groups[g][1]))}")
     if "--check" in argv:
         old = OUT.read_text() if OUT.exists() else ""
         if old != text:

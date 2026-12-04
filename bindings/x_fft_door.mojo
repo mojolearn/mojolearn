@@ -28,7 +28,6 @@ PACK returns the new Array (or `out`).
 
 The operation codes belong to this door alone: no existing dispatch chain reads them.
 """
-from std.math import sqrt
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr, GILReleased
@@ -49,40 +48,24 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
 from x_fft.fft_plan import (
-    FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_MAX_N,
+    FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE, FFT_MAX_N,
     FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE,
 )
 from x_fft.sht_plan import (
     sht_table, vsht_table, SHT_GRID_EQUIANGULAR, SHT_GRID_LEGENDRE_GAUSS, SHT_GRID_LOBATTO, SHT_NORM_ORTHO, SHT_NORM_FOUR_PI,
     SHT_NORM_SCHMIDT,
 )
-# The operation codes python/mojolearn/fft.py passes (literals there, in this order).
-comptime FFT_DOOR_FFT = 1
-comptime FFT_DOOR_IFFT = 2
-comptime FFT_DOOR_RFFT = 3
-comptime FFT_DOOR_IRFFT = 4
-comptime FFT_DOOR_HFFT = 5
-comptime FFT_DOOR_IHFFT = 6
-comptime FFT_DOOR_FFTN = 7
-comptime FFT_DOOR_IFFTN = 8
-comptime FFT_DOOR_RFFTN = 9
-comptime FFT_DOOR_IRFFTN = 10
-comptime FFT_DOOR_FFT2 = 11
-comptime FFT_DOOR_IFFT2 = 12
-comptime FFT_DOOR_RFFT2 = 13
-comptime FFT_DOOR_IRFFT2 = 14
-comptime FFT_DOOR_FFTFREQ = 15
-comptime FFT_DOOR_RFFTFREQ = 16
-comptime FFT_DOOR_FFTSHIFT = 17
-comptime FFT_DOOR_IFFTSHIFT = 18
-comptime FFT_DOOR_SHT_INIT = 19
-comptime FFT_DOOR_SHT_APPLY = 20
-comptime FFT_DOOR_VSHT_INIT = 21  # lane ref-gaps-2: RealVectorSHT / InverseRealVectorSHT
-comptime FFT_DOOR_VSHT_APPLY = 22
-
-comptime _NORM_BACKWARD = 0
-comptime _NORM_ORTHO = 1
-comptime _NORM_FORWARD = 2
+from x_fft.fft_door_plan import (
+    FFT_DOOR_FFT, FFT_DOOR_IFFT, FFT_DOOR_RFFT, FFT_DOOR_IRFFT, FFT_DOOR_HFFT, FFT_DOOR_IHFFT, FFT_DOOR_FFTN,
+    FFT_DOOR_IFFTN, FFT_DOOR_RFFTN, FFT_DOOR_IRFFTN, FFT_DOOR_FFT2, FFT_DOOR_IFFT2, FFT_DOOR_RFFT2, FFT_DOOR_IRFFT2,
+    FFT_DOOR_FFTFREQ, FFT_DOOR_RFFTFREQ, FFT_DOOR_FFTSHIFT, FFT_DOOR_IFFTSHIFT, FFT_DOOR_SHT_INIT, FFT_DOOR_SHT_APPLY,
+    FFT_DOOR_VSHT_INIT, FFT_DOOR_VSHT_APPLY, FFT_NORM_BACKWARD, FFT_NORM_ORTHO, FFT_NORM_FORWARD, FftPlanWords,
+    fft_op_name, fft_axis, fft_plan_one_axis, fft_plan_many_axes, fft_freq_words, fft_shift_words,
+)
+# The operation codes and norm words live with the typed decisions (x_fft/fft_door_plan.mojo, lane oracle-G3).
+comptime _NORM_BACKWARD = FFT_NORM_BACKWARD
+comptime _NORM_ORTHO = FFT_NORM_ORTHO
+comptime _NORM_FORWARD = FFT_NORM_FORWARD
 
 #: The binding name the image of a call is selected under (python/mojolearn/fft.py connects it at import).
 comptime _FFT_BINDING = "_mojolearn_x_fft"
@@ -90,44 +73,6 @@ comptime _FFT_BINDING = "_mojolearn_x_fft"
 
 def _b() raises -> PythonObject:
     return native_loaded_module("builtins")
-
-
-def _op_name(op: Int) -> String:
-    if op == FFT_DOOR_FFT:
-        return "fft"
-    if op == FFT_DOOR_IFFT:
-        return "ifft"
-    if op == FFT_DOOR_RFFT:
-        return "rfft"
-    if op == FFT_DOOR_IRFFT:
-        return "irfft"
-    if op == FFT_DOOR_HFFT:
-        return "hfft"
-    if op == FFT_DOOR_IHFFT:
-        return "ihfft"
-    if op == FFT_DOOR_FFTN:
-        return "fftn"
-    if op == FFT_DOOR_IFFTN:
-        return "ifftn"
-    if op == FFT_DOOR_RFFTN:
-        return "rfftn"
-    if op == FFT_DOOR_IRFFTN:
-        return "irfftn"
-    if op == FFT_DOOR_FFT2:
-        return "fft2"
-    if op == FFT_DOOR_IFFT2:
-        return "ifft2"
-    if op == FFT_DOOR_RFFT2:
-        return "rfft2"
-    if op == FFT_DOOR_IRFFT2:
-        return "irfft2"
-    if op == FFT_DOOR_FFTFREQ:
-        return "fftfreq"
-    if op == FFT_DOOR_RFFTFREQ:
-        return "rfftfreq"
-    if op == FFT_DOOR_FFTSHIFT:
-        return "fftshift"
-    return "ifftshift"
 
 
 # ---------------------------------------------------------------- argument words
@@ -162,40 +107,8 @@ def _norm(value: PythonObject) raises -> Int:
                 + '; should be "backward", "ortho" or "forward".')
 
 
-def _swap_norm(norm: Int) -> Int:
-    """numpy's `_swap_direction`: hfft and ihfft are irfft and rfft with the norm's direction swapped."""
-    if norm == _NORM_BACKWARD:
-        return _NORM_FORWARD
-    if norm == _NORM_FORWARD:
-        return _NORM_BACKWARD
-    return _NORM_ORTHO
-
-
-def _scale_bits(norm: Int, n: Int, inverse: Bool) -> Int:
-    """The float32 scale word of a length-n pass: 1 / n, 1 / sqrt(n) or 1, formed in float64 on the host and rounded
-    once (the same word on every vendor, because it is made here)."""
-    var one = 0x3F800000
-    if norm == _NORM_ORTHO:
-        return Int(bitcast[DType.uint32](Float32(Float64(1) / sqrt(Float64(n)))))
-    if (norm == _NORM_BACKWARD and inverse) or (norm == _NORM_FORWARD and not inverse):
-        return Int(bitcast[DType.uint32](Float32(Float64(1) / Float64(n))))
-    return one
-
-
-def _points(n: Int) raises -> Int:
-    if n < 1:
-        raise Error("ValueError: Invalid number of FFT data points (" + String(n) + ") specified.")
-    if n > FFT_MAX_N:
-        raise Error("ValueError: mojolearn.fft: " + String(n) + " points is above the largest length, 2**30")
-    return n
-
-
 def _axis(value: PythonObject, rank: Int) raises -> Int:
-    var axis = _index(value, "axis")
-    var a = axis + rank if axis < 0 else axis
-    if a < 0 or a >= rank:
-        raise Error("ValueError: axis " + String(axis) + " is out of bounds for array of dimension " + String(rank))
-    return a
+    return fft_axis(_index(value, "axis"), rank)
 
 
 def _int_list(value: PythonObject, what: String) raises -> List[Int]:
@@ -476,39 +389,6 @@ def x_fft_run_elsewhere(job: FftJob) raises:
 # ---------------------------------------------------------------- the program words
 
 
-struct _Program(Movable):
-    var words: List[Int64]
-    var dims: List[Int]
-    var npass: Int
-
-    def __init__(out self, in_real: Bool, out_real: Bool, pre_conj: Bool, post_conj: Bool, dims: List[Int]):
-        self.words = List[Int64]()
-        self.words.append(Int64(FFT_OP_TRANSFORM))
-        self.words.append(0)  # in_addr, set at the call
-        self.words.append(0)  # out_addr
-        self.words.append(Int64(1 if in_real else 0))
-        self.words.append(Int64(1 if out_real else 0))
-        self.words.append(Int64(1 if pre_conj else 0))
-        self.words.append(Int64(1 if post_conj else 0))
-        self.words.append(Int64(len(dims)))
-        self.words.append(0)  # npass
-        for i in range(len(dims)):  # driver-loop: over the array's axes
-            self.words.append(Int64(dims[i]))
-        self.dims = dims.copy()
-        self.npass = 0
-
-    def add(mut self, axis: Int, n: Int, keep: Int, inverse: Bool, herm: Bool, norm: Int):
-        self.words.append(Int64(axis))
-        self.words.append(Int64(n))
-        self.words.append(Int64(keep))
-        self.words.append(Int64(1 if inverse else 0))
-        self.words.append(Int64(1 if herm else 0))
-        self.words.append(Int64(_scale_bits(norm, n, inverse)))
-        self.dims[axis] = keep
-        self.npass += 1
-        self.words[8] = Int64(self.npass)
-
-
 def _job(var words: List[Int64], route: _Route, var input: Optional[_Input], var output: _Output,
          in_addr: Int) -> FftJob:
     var job = FftJob()
@@ -523,7 +403,7 @@ def _job(var words: List[Int64], route: _Route, var input: Optional[_Input], var
     return job^
 
 
-def _transform(var prog: _Program, var input: _Input, target: PythonObject, out_complex: Bool, pairs: Bool, fname: String,
+def _transform(var prog: FftPlanWords, var input: _Input, target: PythonObject, out_complex: Bool, pairs: Bool, fname: String,
                route: _Route, context: PythonObject) raises -> FftJob:
     var output = _output(target, prog.dims, out_complex, pairs, fname,context)
     var addr = input.buf.addr
@@ -534,7 +414,7 @@ def _transform(var prog: _Program, var input: _Input, target: PythonObject, out_
 
 def _one_axis(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
     """fft, ifft, rfft, irfft, hfft, ihfft: args = (a, n, axis, norm, out, device, pairs)."""
-    var fname =_op_name(op)
+    var fname =fft_op_name(op)
     if len(args) != 7:
         raise Error("TypeError: mojolearn.fft." + fname + " takes (a, n, axis, norm, out, device, pairs)")
     var real_in = op == FFT_DOOR_RFFT or op == FFT_DOOR_IHFFT
@@ -544,26 +424,9 @@ def _one_axis(op: Int, args: PythonObject, context: PythonObject) raises -> FftJ
     var route = _route(args[5], fname,context)
     var input = _admit_input(args[0], _WANT_REAL if real_in else _WANT_COMPLEX, pairs, fname,context)
     var axis = _axis(args[2], len(input.dims))
-    var length = input.dims[axis]
-    var n: Int
-    if args[1] is None:
-        n = 2 * (length - 1) if real_out else length
-    else:
-        n = _index(args[1], "n")
-    n = _points(n)
-    var prog = _Program(input.real, real_out, op == FFT_DOOR_HFFT, op == FFT_DOOR_IHFFT, input.dims)
-    if op == FFT_DOOR_FFT:
-        prog.add(axis, n, n, False, False, norm)
-    elif op == FFT_DOOR_IFFT:
-        prog.add(axis, n, n, True, False, norm)
-    elif op == FFT_DOOR_RFFT:
-        prog.add(axis, n, n // 2 + 1, False, False, norm)
-    elif op == FFT_DOOR_IRFFT:
-        prog.add(axis, n, n, True, True, norm)
-    elif op == FFT_DOOR_HFFT:
-        prog.add(axis, n, n, True, True, _swap_norm(norm))
-    else:
-        prog.add(axis, n, n // 2 + 1, False, False, _swap_norm(norm))
+    var has_n = not (args[1] is None)
+    var n_given = _index(args[1], "n") if has_n else 0
+    var prog = fft_plan_one_axis(op, input.real, input.dims, axis, has_n, n_given, norm)
     return _transform(prog^, input^, args[4], not real_out, pairs, fname,route, context)
 
 
@@ -572,145 +435,54 @@ def _many_axes(op: Int, args: PythonObject, context: PythonObject) raises -> Fft
     `_cook_nd_args` for s and axes, and its pass order (fftn / ifftn: the axes last to first; rfftn: rfft on the
     last axis, then fft on the others last to first; irfftn: ifft on all but the last axis first to last, then
     irfft on the last)."""
-    var fname =_op_name(op)
+    var fname =fft_op_name(op)
     if len(args) != 7:
         raise Error("TypeError: mojolearn.fft." + fname + " takes (a, s, axes, norm, out, device, pairs)")
     var real_in = op == FFT_DOOR_RFFTN or op == FFT_DOOR_RFFT2
     var real_out = op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2
-    var inverse = op == FFT_DOOR_IFFTN or op == FFT_DOOR_IFFT2
     var norm = _norm(args[3])
     var pairs = _pairs(args[6])
     var route = _route(args[5], fname,context)
     var input = _admit_input(args[0], _WANT_REAL if real_in else _WANT_COMPLEX, pairs, fname,context)
-    var rank = len(input.dims)
-    var shapeless = args[1] is None
-    var axes = List[Int]()
-    var s = List[Int]()
-    if args[2] is not None:
-        var given = _int_list(args[2], "axes")
-        for i in range(len(given)):  # driver-loop: over the caller's axes
-            var a = given[i] + rank if given[i] < 0 else given[i]
-            if a < 0 or a >= rank:
-                raise Error("ValueError: axis " + String(given[i]) + " is out of bounds for array of dimension "
-                            + String(rank))
-            axes.append(a)
-    if shapeless:
-        if args[2] is None:
-            for i in range(rank):  # driver-loop: over the array's axes
-                axes.append(i)
-        for i in range(len(axes)):  # driver-loop: over the transformed axes
-            s.append(input.dims[axes[i]])
-    else:
-        s = _int_list(args[1], "s")
-        if args[2] is None:
-            if len(s) > rank:
-                raise Error("ValueError: mojolearn.fft." + fname + ": s has " + String(len(s))
-                            + " entries for an array of dimension " + String(rank))
-            for i in range(len(s)):  # driver-loop: over the transformed axes
-                axes.append(rank - len(s) + i)
-    if len(s) != len(axes):
-        raise Error("ValueError: Shape and axes have different lengths.")
-    var k = len(axes)
-    if (real_in or real_out) and k == 0:
-        raise Error("ValueError: mojolearn.fft." + fname + ": axes must name at least one axis")
-    if real_out and shapeless:
-        s[k - 1] = (input.dims[axes[k - 1]] - 1) * 2
-    for i in range(k):  # driver-loop: over the transformed axes
-        if s[i] == -1:
-            s[i] = input.dims[axes[i]]
-        s[i] = _points(s[i])
-    var prog = _Program(input.real, real_out, False, False, input.dims)
-    if real_in:
-        prog.add(axes[k - 1], s[k - 1], s[k - 1] // 2 + 1, False, False, norm)
-        for i in range(k - 2, -1, -1):  # driver-loop: over the transformed axes, last to first
-            prog.add(axes[i], s[i], s[i], False, False, norm)
-    elif real_out:
-        for i in range(k - 1):  # driver-loop: over the transformed axes, first to last
-            prog.add(axes[i], s[i], s[i], True, False, norm)
-        prog.add(axes[k - 1], s[k - 1], s[k - 1], True, True, norm)
-    else:
-        for i in range(k - 1, -1, -1):  # driver-loop: over the transformed axes, last to first
-            prog.add(axes[i], s[i], s[i], inverse, False, norm)
+    var has_s = not (args[1] is None)
+    var has_axes = not (args[2] is None)
+    var axes_given = _int_list(args[2], "axes") if has_axes else List[Int]()
+    var s_given = _int_list(args[1], "s") if has_s else List[Int]()
+    var prog = fft_plan_many_axes(op, input.real, input.dims, has_s, s_given, has_axes, axes_given, norm)
     return _transform(prog^, input^, args[4], not real_out, pairs, fname,route, context)
 
 
 def _freq(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
     """fftfreq(n, d, device) and rfftfreq(n, d, device): `fft_freq_point` on the call's image."""
-    var fname =_op_name(op)
+    var fname =fft_op_name(op)
     if len(args) != 3:
         raise Error("TypeError: mojolearn.fft." + fname + " takes (n, d, device)")
     var route = _route(args[2], fname,context)
     var n = _index(args[0], "n")
-    if n < 1 or n > FFT_MAX_N:
-        raise Error("ValueError: mojolearn.fft." + fname + ": n must be a positive integer up to 2**30, got "
-                    + String(n))
     var b = _b()
     var d = Float64(py=py_call(b.float, args[1]))
-    if d == Float64(0):
-        raise Error("ZeroDivisionError: mojolearn.fft." + fname + ": d must not be zero")
-    var real = op == FFT_DOOR_RFFTFREQ
-    var count = n // 2 + 1 if real else n
-    var positive = count if real else (n - 1) // 2 + 1
-    # numpy forms 1 / (n d) once and multiplies; here it is formed in float64 on the host and rounded once to
-    # float32, the one word both columns multiply by.
-    var val = Float32(Float64(1) / (Float64(n) * d))
-    var words = List[Int64]()
-    words.append(Int64(FFT_OP_FREQ))
-    words.append(0)
-    words.append(0)
-    words.append(Int64(n))
-    words.append(Int64(count))
-    words.append(Int64(positive))
-    words.append(Int64(Int(bitcast[DType.uint32](val))))
-    var output = _output(PythonObject(None), [count], False, False, fname,context)
+    var words = fft_freq_words(op, n, d)
+    var output = _output(PythonObject(None), [Int(words[4])], False, False, fname,context)
     return _job(words^, route, Optional[_Input](None), output^, 0)
 
 
 def _shift(op: Int, args: PythonObject, context: PythonObject) raises -> FftJob:
     """fftshift(x, axes, device) and ifftshift(x, axes, device) on an array of any rank: a complex input moves
     whole (re, im) pairs and returns complex; a real one returns float32."""
-    var fname =_op_name(op)
+    var fname =fft_op_name(op)
     if len(args) != 3:
         raise Error("TypeError: mojolearn.fft." + fname + " takes (x, axes, device)")
     var route = _route(args[2], fname,context)
     var input = _admit_input(args[0], _WANT_ANY, False, fname,context)
-    var rank = len(input.dims)
-    var shifts = List[Int](length=rank, fill=0)
+    var has_axes = not (args[1] is None)
     var axes = List[Int]()
-    if args[1] is None:
-        for i in range(rank):  # driver-loop: over the array's axes
-            axes.append(i)
-    else:
+    if has_axes:
         var b = _b()
         if py_type(args[1]) is b.tuple or py_type(args[1]) is b.list:
-            var given = _int_list(args[1], "axes")
-            for i in range(len(given)):  # driver-loop: over the caller's axes
-                axes.append(given[i])
+            axes = _int_list(args[1], "axes")
         else:
             axes.append(_index(args[1], "axes"))
-    for i in range(len(axes)):  # driver-loop: over the shifted axes
-        var a = axes[i] + rank if axes[i] < 0 else axes[i]
-        if a < 0 or a >= rank:
-            raise Error("ValueError: axis " + String(axes[i]) + " is out of bounds for array of dimension "
-                        + String(rank))
-        var d = input.dims[a]
-        var by = d // 2 if op == FFT_DOOR_FFTSHIFT else d - d // 2
-        shifts[a] = (shifts[a] + by) % d
-    # the kernel rolls float32 words: a complex input is its pairs, a last axis of 2 that is never shifted
-    var wrank = rank if input.real else rank + 1
-    var words = List[Int64]()
-    words.append(Int64(FFT_OP_SHIFT))
-    words.append(0)
-    words.append(0)
-    words.append(Int64(wrank))
-    for i in range(rank):  # driver-loop: over the array's axes
-        words.append(Int64(input.dims[i]))
-    if not input.real:
-        words.append(2)
-    for i in range(rank):  # driver-loop: over the array's axes
-        words.append(Int64(shifts[i]))
-    if not input.real:
-        words.append(0)
+    var words = fft_shift_words(op, input.real, input.dims, has_axes, axes)
     var output = _output(PythonObject(None), input.dims, not input.real, False, fname,context)
     var addr = input.buf.addr
     return _job(words^, route, Optional[_Input](input^), output^, addr)
