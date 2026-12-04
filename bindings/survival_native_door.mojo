@@ -14,7 +14,6 @@ Kaplan-Meier and the log-rank tests run on the host cores or the GPU image (`sur
 since lane gpu-owed, 2026-12-02: survival/km_device.mojo, survival/km_words.mojo's units on both columns). No module
 state.
 """
-from std.memory import unsafe_memcpy, unsafe_memset_zero
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr
@@ -30,6 +29,10 @@ from survival.run import (
     KM_OUT_EXHAUSTED, KM_OUT_WORDS,
 )
 from survival.common import normal_quantile
+from survival.door_run import (
+    surv_km_at_kind, surv_km_at_width, surv_check_probabilities, surv_check_groups, surv_join, surv_group_codes,
+    surv_check_label_count, surv_check_group_count,
+)
 from survival.common import F64P, I32P, any_not_positive, any_after
 from survival.km import (
     KM_TABLE_COLUMNS,
@@ -209,8 +212,7 @@ def survival_km_at(args: PythonObject, context: PythonObject) raises -> PythonOb
     if fitted_timeline is None:
         raise Error("ValueError: This KaplanMeierFitter instance is not fitted yet. Call 'fit' first.")
     var kind = Int(py=py_call(b.int, args[2]))
-    if kind < KM_AT_SURVIVAL or kind > KM_AT_RISK_COUNTS:
-        raise Error("RuntimeError: unknown Kaplan-Meier read " + String(kind))
+    surv_km_at_kind(kind)  # RUN (survival/door_run.mojo)
     var interpolate = Bool(py=py_call(b.bool, args[3]))
     var times = _vec(fitted_timeline, who, "timeline_", context)
     var curve = _vec(family_raw_get(model, "survival_function_"), who, "survival_function_", context)
@@ -220,11 +222,8 @@ def survival_km_at(args: PythonObject, context: PythonObject) raises -> PythonOb
     var table_ptr = F64P(unsafe_from_address=Int(py=classical_address(table)))
     var xs = _vec(args[1], who, "times" if kind != KM_AT_PERCENTILE else "p", context, True)
     if kind == KM_AT_PERCENTILE:
-        var check = xs.ptr()
-        for j in range(xs.n):  # small-loop(the caller's probabilities: an admission check)
-            if not (check[j] >= 0.0 and check[j] <= 1.0):
-                raise Error("ValueError: KaplanMeierFitter: p must be in [0, 1]")
-    var width = 3 if kind == KM_AT_RISK_COUNTS else 1
+        surv_check_probabilities(xs.ptr(), xs.n)  # RUN
+    var width = surv_km_at_width(kind)  # RUN
     var out_values = List[Float64](length=xs.n * width, fill=0.0)
     var dst = F64P(unsafe_from_address=Int(out_values.unsafe_ptr()))
     var times_ptr = times.ptr()
@@ -334,12 +333,9 @@ def survival_logrank(args: PythonObject, context: PythonObject) raises -> Python
     var dur = _vec(args[1], who, "event_durations", context)
     var n = dur.n
     var labels = classical_encode_labels(args[2], context)
-    if labels.n != n:
-        raise Error("ValueError: multivariate_logrank_test: groups has " + String(labels.n) + " labels for "
-                    + String(n) + " durations")
+    surv_check_label_count(labels.n, n)  # RUN (survival/door_run.mojo)
     var k = Int(py=py_call(b.len, labels.classes))
-    if k < 2:
-        raise Error("ValueError: multivariate_logrank_test: groups must hold at least two different labels")
+    surv_check_group_count(k)  # RUN
     var ev = _events(args[3], n, who, "event_observed", context)
     var wt = _weights(args[4], n, who, "weights", context)
     var t0 = _t0(args[5], b)
@@ -362,16 +358,6 @@ def survival_logrank(args: PythonObject, context: PythonObject) raises -> Python
     return result
 
 
-def _join(a: _Vec, b_vec: _Vec, na: Int, nb: Int) -> List[Float64]:
-    """The two groups' words end to end (a missing input is ones)."""
-    var joined = List[Float64](length=na + nb, fill=1.0)
-    if a.address != 0:
-        unsafe_memcpy(dest=joined.unsafe_ptr(), src=a.ptr(), count=na)
-    if b_vec.address != 0:
-        unsafe_memcpy(dest=joined.unsafe_ptr() + na, src=b_vec.ptr(), count=nb)
-    return joined^
-
-
 def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """logrank_test: args = (result, durations_A, durations_B, event_observed_A, event_observed_B, t_0, weights_A,
     weights_B, weightings, p, q, device)."""
@@ -384,8 +370,7 @@ def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> Py
     var db = _vec(args[2], who, "durations_B", context)
     var na = da.n
     var nb = db.n
-    if na < 1 or nb < 1:
-        raise Error("ValueError: logrank_test: each group needs at least one subject")
+    surv_check_groups(na, nb)  # RUN (survival/door_run.mojo)
     var ea = _events(args[3], na, who, "event_observed_A", context)
     var eb = _events(args[4], nb, who, "event_observed_B", context)
     var t0 = _t0(args[5], b)
@@ -394,12 +379,11 @@ def survival_logrank_two(args: PythonObject, context: PythonObject) raises -> Py
     var weighting = _weighting(args[8], b)
     var pq = _fh(weighting, args[9], args[10], b)
     var n = na + nb
-    var dur = _join(da, db, na, nb)
-    var ev = _join(ea, eb, na, nb)
-    var wt = _join(wa, wb, na, nb)
-    # group codes: A is 0, B is 1 (a fill and one zeroing of A's words)
-    var codes = List[Int32](length=n, fill=Int32(1))
-    unsafe_memset_zero(codes.unsafe_ptr(), na)
+    # RUN: the joined words and the group codes (A 0, B 1).
+    var dur = surv_join(da.address, db.address, na, nb)
+    var ev = surv_join(ea.address, eb.address, na, nb)
+    var wt = surv_join(wa.address, wb.address, na, nb)
+    var codes = surv_group_codes(na, nb)
     var dur_ptr = F64P(unsafe_from_address=Int(dur.unsafe_ptr()))
     var ev_ptr = F64P(unsafe_from_address=Int(ev.unsafe_ptr()))
     var wt_ptr = F64P(unsafe_from_address=Int(wt.unsafe_ptr()))
