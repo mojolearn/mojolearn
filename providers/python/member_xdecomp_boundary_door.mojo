@@ -3080,13 +3080,20 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
 # (`_lle_state`). `_knn` and `reg` are read per call, as the old transform did.
 
 
+def _mani_hold(context: PythonObject) raises -> PythonObject:
+    """The context a manifold estimator's held owner is kept and found under: the entry's SHARED context
+    (bindings/manifold_native_pack.mojo makes an operation-local copy per call, which no later call `is`, so a
+    hold keyed on it never hit and every transform imported again). One dictionary read per operation."""
+    return py_item(context, mani_keys()[].k_family_mani_shared)
+
+
 def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, kind: Int, count: Int,
     helper_word: Int, context: PythonObject, mut pins: PythonObject) raises -> MemberPlan:
     """The manifold member plan (LLE `helper_word` XDECOMP_LLE_HELPER_WORD, MDS -1) for the estimator's image (`binding`, the route owner): the held state's when it was
     made for this binding (a refit resolves nothing), else resolved ONCE with what the old door's `_mani_kit` /
     `mk_image` read (`_mani_route`: the image and the helper image words). No scope transport: a public door never
     passes a scope (the old door had none). `pins` receives what keeps the route's images loaded."""
-    var prior = member_held_route_plan(model, binding, context)
+    var prior = member_held_route_plan(model, binding, _mani_hold(context))
     if prior.published and prior.plan.kind == kind:
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         return prior.plan.copy()
@@ -3162,14 +3169,14 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
         raise e^
     if not fit:
         var kept: List[Int] = [_rp_field_address(py_get(fields, "embedding_"))]
-        return member_held_view_keep(model, binding, context, pins, plan, state, kept^, List[Float64]())
+        return member_held_view_keep(model, binding, _mani_hold(context), pins, plan, state, kept^, List[Float64]())
     try:
         embedding = _mani_public(em, context)  # the old `mk_out2`: one copy, as before
     except e:
         member_free(plan, call)
         raise e^
     var views: List[Int] = [_rp_field_address(embedding)]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    var owner = member_held_view_keep(model, binding, _mani_hold(context), pins, plan, state, views^, List[Float64]())
     py_setitem(fields, "numeric_mode_", settings.mode)
     py_setitem(fields, "embedding_m_", _mani_owner(em))
     py_setitem(fields, "embedding_", embedding)
@@ -3232,7 +3239,7 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     classical_connect_numpy(context)
     var bt = builtin_types()
     var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_embedding_))]
-    var held = member_held_view(model, binding, context, views, List[Float64]())
+    var held = member_held_view(model, binding, _mani_hold(context), views, List[Float64]())
     var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
     var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
     if not held.published:
@@ -3362,7 +3369,7 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         member_free(plan, out)
         raise error^
     var views: List[Int] = [dis.data, em.data]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    var owner = member_held_view_keep(model, binding, _mani_hold(context), pins, plan, state, views^, List[Float64]())
     var output = context["output_context"]
     var dissimilarity = member_view_array(owner, dis.data, dis.rows, dis.cols, "<f4", output)
     var embedding = member_view_array(owner, em.data, em.rows, em.cols, "<f4", output)
