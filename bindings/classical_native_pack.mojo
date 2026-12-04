@@ -4,6 +4,7 @@
 from providers.python.device_route_boundary_door import archive_load_device
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
+from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.sequential_description_unpack import sequential_fields
 from providers.python.linear_parameter_boundary_unpack import classical_ridge_parameters
@@ -182,9 +183,7 @@ def classical_family_door_call(door: Int, nk: UnsafePointer[ClassicalKeys, MutUn
 
 def classical_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var request = PythonObject(from_borrowed=args_ptr)
-        if len(request) != 4:
-            raise Error("TypeError: classical_native_call requires model, operation, arguments and context")
+        var request = c_entry_args(args_ptr, 4, "TypeError: classical_native_call requires model, operation, arguments and context")
         # The one admission record of this public call: modules, the entry
         # family, the model fields and the layout verdict are admitted once
         # here and passed by reference to the helpers below.

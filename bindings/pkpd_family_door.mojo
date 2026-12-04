@@ -11,6 +11,7 @@ at index 3) is the one it ran. No module state.
 """
 from std.python import PythonObject
 from std.python._cpython import PyObjectPtr
+from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
 from bindings.py_balanced import py_type
 from bindings.admitted_call_door import AdmittedCall
@@ -22,9 +23,7 @@ def x_pkpd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPt
     """`x_pkpd_call(model, op, args, context)`: one public pharmacometrics numerics call (UNPACK, RUN, PACK in the
     door)."""
     try:
-        var request = PythonObject(from_borrowed=args_ptr)
-        if len(request) != 4:
-            raise Error("TypeError: x_pkpd_call requires model, operation, arguments and context")
+        var request = c_entry_args(args_ptr, 4, "TypeError: x_pkpd_call requires model, operation, arguments and context")
         # the linalg door's admission of the same four arguments: an exact int word and a context dictionary
         var call = AdmittedCall()
         var b = call.builtins()
