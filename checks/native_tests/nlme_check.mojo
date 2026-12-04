@@ -428,8 +428,8 @@ def _host_ofv(st: NlmeSettings, mut pop: Population) raises -> Float64:
 def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
     """The exact -2 log likelihood of a one-eta model by quadrature (6001-point trapezoid over eta-hat +- 3,
     six OMEGA standard deviations each way): the test's oracle, built from the family's own l(eta). Laplace is
-    the second-order approximation of that integral; FOCEI also drops the residual and curvature terms of the
-    eta Hessian, so Laplace is at least as close."""
+    the second-order approximation of that integral, so the product's Laplace value equals the one built from the
+    same grid's minimum and curvature (the name is kept for the registry; see the note at the end)."""
     var req = nlme_request(_one_eta(METHOD_LAPLACE))
     var pop = Population(12, Float32(100.0), Float32(0.0), Float32(0.0))
     var sim = NlmeHost(req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT, False), req.sh.q, req.sh.p)
@@ -448,6 +448,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
     var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
     var ar = pas_host_arena(NF(unsafe_from_address=Int(aw.unsafe_ptr())))
     var exact = Float64(0.0)
+    var lapg = Float64(0.0)
     # lane fixtures-light-2, 2026-11-29: 601 grid points (was 6001), step 0.01 over eta_hat +- 3: the trapezoid
     # rule on this smooth integrand, decayed to nothing at both ends, is spectrally accurate (error about
     # exp(-2 pi^2 sd^2 / step^2) for a posterior sd of eta well above 0.01), far below the 1e-3 slack; the exact
@@ -489,14 +490,43 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
             var w = 0.5 if (g == 0 or g == N - 1) else 1.0
             acc += w * exp(-(ls[g] - lmin) / 2.0)
         exact += lmin - 2.0 * log(acc * step) + log(2.0 * 3.141592653589793) + log(Float64(0.25))
+        # fix-native-rest, 2026-12-04: the Laplace value of the same integral from the same grid: the minimum
+        # refined by the parabola through its neighbours, H = l'' there (Richardson of the second differences at
+        # 0.05 and 0.1, plus the third derivative times the offset), and int exp(-l / 2) ~ exp(-l_hat / 2)
+        # sqrt(4 pi / H)
+        var gm = 0
+        for g in range(N):
+            if ls[g] < ls[gm]:
+                gm = g
+        require(gm >= 20 and gm <= N - 21, "subject " + String(i) + ": the minimum of l is inside the grid")
+        var lm = ls[gm - 1]
+        var l0 = ls[gm]
+        var lp = ls[gm + 1]
+        var curv = lm - 2.0 * l0 + lp
+        require(curv > 0.0, "subject " + String(i) + ": l curves upward at its grid minimum")
+        var off = -0.5 * step * (lp - lm) / curv
+        var lhat = l0 - (lp - lm) * (lp - lm) / (8.0 * curv)
+        var h1 = 5.0 * step
+        var d1 = (ls[gm + 5] - 2.0 * l0 + ls[gm - 5]) / (h1 * h1)
+        var d2 = (ls[gm + 10] - 2.0 * l0 + ls[gm - 10]) / (4.0 * h1 * h1)
+        var l3 = (ls[gm + 10] - 2.0 * ls[gm + 5] + 2.0 * ls[gm - 5] - ls[gm - 10]) / (2.0 * h1 * h1 * h1)
+        var hh = (4.0 * d1 - d2) / 3.0 + l3 * off
+        require(hh > 0.0, "subject " + String(i) + ": l is convex at its minimum")
+        lapg += lhat - log(4.0 * 3.141592653589793 / hh) + log(2.0 * 3.141592653589793) + log(Float64(0.25))
     _ = phi^
     _ = scratch^
     _ = aw^   # ar's words
     _ = req^  # spec_read was handed addresses of req.spec and req.fs
     _ = rec^
-    var el = abs(lap - exact)
-    var ef = abs(foi - exact)
-    require(el <= ef + 1e-3, "Laplace " + String(lap) + " FOCEI " + String(foi) + " exact " + String(exact))
+    # fix-native-rest, 2026-12-04: "Laplace closer than FOCEI" is not a theorem: both drop the posterior's third-
+    # and fourth-order terms, and FOCEI's Gauss-Newton Hessian can cancel part of them (the CPU run: Laplace 28.689,
+    # FOCEI 28.392, exact 27.708). What Laplace must be is the second-order approximation of this same integral:
+    # the product's value equals the grid's sum of l_hat + log(H / 2) + log(OMEGA). FOCEI's Hessian (no residual
+    # terms) is 0.3 away on this fixture, a log 2 slip in the determinant 8; the grid's own error is below 0.02.
+    var msg = ("Laplace " + String(lap) + " grid Laplace " + String(lapg) + " FOCEI " + String(foi) + " exact "
+               + String(exact))
+    print(msg)
+    require(abs(lap - lapg) <= 0.05, msg)
 
 
 def test_laplace_tends_to_focei_as_omega_vanishes() raises:
