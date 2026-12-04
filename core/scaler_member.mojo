@@ -287,7 +287,16 @@ def _fit(slot: _Slot, call: _Call) raises:
         transformed = _fit_rows(slot, call, calls, held, n, d, weight)
         if call[].fit_output == MEMBER_OP_TRANSFORM and not transformed:
             # The training rows' transform reads the same rows (no second take).
-            _transform_held(slot, call, held, False)
+            try:
+                _transform_held(slot, call, held, False)
+            finally:
+                # Result word (MinMaxScaler's public adapter reads it, success or failure): 1.0 when the derived
+                # rows of the fitted pair were built here and passed both statistic checks. The public door ran
+                # its transform in exactly this case and froze min_ / scale_ there; the combined call
+                # (`transformed`) built no rows and froze nothing. Once per fit_transform, outside every loop.
+                if len(slot[].rows) != 0 and scaler_transform_rows_valid(
+                        _F32P(unsafe_from_address=Int(slot[].rows.unsafe_ptr())), slot[].features):
+                    call[].value = 1.0
     finally:
         seq_rows_close(call, held)
     _ = held^  # the gathered words live past the run
