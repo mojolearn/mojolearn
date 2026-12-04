@@ -49,12 +49,16 @@ owns a `List` that has to be moved out of a field (AGENTS.md part 6, moving a ne
 | B1 scalars | `bindings/py_scalars.mojo` | `builtin_types()` (int, float, bool, str, list held for the process: one slot fetch), `read_bool`, `read_int`, `read_int_or`, `read_float`, `read_str_choice` | per-family `_int/_float/_truth/_word` (741 defs) and the per-call `native_loaded_module("builtins")` + `b.int` reads |
 | B2 arrays | `core/array_desc.mojo` (`ArrayDesc`, Python-free), `bindings/py_array_desc.mojo` (`PinnedArray`, `pinned_xprep`, `pinned_dense_f32`) | address, shape, element strides, dtype, finite verdict; the owner pin beside it; owners moved in, never copied | the `values[3]`, `values[4]` reads and the untyped record tuples handed around |
 | B3 errors | `bindings/py_error_raise.mojo` | `native_error_raise(error, classes)`, `native_error_raise_ctx(error, classes, args_ptr, at)` with `ERR_*` bits: the door states the classes its old ladder raised; every other prefix is ValueError with its text, as before | 418 ladder rungs in 105 files |
-| B5 entry trivia | `bindings/py_entry_common.mojo` | `entry_host_numeric_mode/vendor/column/sabotage`: one body each; a host entry registers them under its own names with literal `def_function[...]("<name>")` lines (so tools/mojo_registrations.py still reads them) | 4 bodies per host entry (`_mojolearn_runtime_prep_host` converted) |
+| B5 entry trivia | `bindings/py_entry_common.mojo` | `entry_numeric_mode`, `entry_host_numeric_mode`, `entry_vendor` (COMPILED_VENDOR), `entry_host_vendor`, `entry_host_column`, `entry_host_sabotage`, `entry_flag[FLAG]` (a family's compile-time sabotage flag): one body each; every entry registers them under its own names with literal `def_function[...]("<name>")` lines (so tools/mojo_registrations.py still reads them) | 622 per-entry bodies in 164 entries (lane typed-core-L8; codemod `tools/ops/typed_core_entry_trivia.py --check`); 2 stay (byte LM host's runtime flag, metrics' `umap_numeric_mode_binding` named by a comment) |
+| B10 C entry | `bindings/py_c_entry.mojo` | `c_entry_args(packed, arity, words)`: the borrow, the arity read, the refusal text; the entry keeps its own try/except and reporter | the 3-line borrow + `len(args) != N` check (486 sites; the x_sequence pair's 23 converted, the family doors' are lanes 1-7's) |
 | B6 keys | `tools/gen_keys_table.py` + `tools/keys_tables/<family>.keys` | one spec line per name or operation; the tool writes field, None and fill; `--check` fails a table that differs from its spec | the three hand-written copies of each name in 40 `*_keys_unpack.mojo` |
 
-Not done here, owned by the follow-up lanes: B4 refusal words (wording must stay per family), B7 GPU/host twin
-entries, B8 pack helpers, B9 `require_fitted`, B10 the C-entry wrapper, and the GPU entries' trivia
-(`COMPILED_VENDOR`, the device column).
+Not done here, owned by the follow-up lanes: B4 refusal words (wording must stay per family), B8 pack helpers, B9
+`require_fitted`. B7 (GPU/host twin entries) is open: the identical-text twin bodies (x_neighbors 78 defs / 814 lines,
+x_cnn 42, x_sequence 31, decomp 13, ...) call the same names bound to different modules (`x_neighbors/device_ops` vs
+`host_ops`, `pca_fit_host` vs `pca_fit_host_run`); only ~70 lines read nothing column-specific. Sharing the rest needs a
+compile-time op selector (one module the twin imports, binding each op name to its column's module) that only a compile
+can show builds on the host column without the device modules; the integrator decides it with the first -O0 check.
 
 Hot path (AGENTS.md "No refactor adds cost on a hot path"): every handle (keys, builtin types) is one slot fetch per
 door call, fetched outside loops and passed down by pointer; readers are `@always_inline` pointer compares; owners
