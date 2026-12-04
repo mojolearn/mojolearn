@@ -298,7 +298,9 @@ def _mc_price(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var where = mcrisk_price_where(kind)
     var o = _option_scalars(args, 1, where, b)
     # mc_asian passes its `average` in the barrier_type slot; it is read for kind 1 only
-    var average = _str(args[9], "average", where, b) if kind == 1 else String("")
+    var average = String("")
+    if kind == 1:
+        average = _str(args[9], "average", where, b)
     kind = mcrisk_price_kind(kind, average, where)
     var barrier = 0.0
     var rebate = 0.0
