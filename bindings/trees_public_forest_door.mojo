@@ -50,7 +50,6 @@ from bindings.trees_public_inputs_run import (
 from bindings.admitted_input_unpack import (
     AdmittedX,
     admit_f32,
-    admit_weight_words,
     admitted_words,
     admitted_array,
     admitted_vector,
@@ -641,21 +640,6 @@ def forest_export_handle(key: EntryRef, handle: Int, selection: String,
 # the door reads once per fit. Not an experiment arm: git revert of that commit restores them.
 
 
-def _launch_on(key: EntryRef, fit: ForestFit, x: AdmittedXView, args: ForestFitArgs, device_scan: Bool,
-               context: PythonObject) raises -> PythonObject:
-    """One fit launch and its export, through the image's native entry `key`
-    (resolved once per fit): the typed fit core (`forest_fit_core`, XF_FIT)
-    on the request `forest_request` built (RUN), then the owned export
-    copied into the model Arrays (PACK)."""
-    var selection = forest_export_selection()
-    var handle = forest_fit_core(key, fit.classifier, fit.rowmajor_ok and x.c_order, args, device_scan)
-    return forest_export_handle(key, handle, selection, context)
-
-
-# `forest_fit_dart_member` (the DART member's XF_FIT_DART fit and export) moved
-# to bindings/trees_dart_rounds_run.mojo `_member_fit` (lane py-trees, 2026-11-14).
-
-
 # ------------------------------------------------------------- fit params
 
 
@@ -1005,28 +989,11 @@ def _finite_or_refuse(x: AdmittedX, device_scan: Bool, context: PythonObject) ra
         raise Error(TREES_NONFINITE)
 
 
-def _rf_fit_arrays(fields: PythonObject, config: ForestConfig, x: AdmittedX, y_addr: Int, y_rows: Int,
-                   classes: Int, fit: ForestFit, rf: PythonObject,
-                   context: PythonObject) raises -> PythonObject:
-    """`_RandomForestBase._fit_arrays` on X already in the entry's layout
-    (`_x_for`): the length and finiteness checks, the request, the launch
-    and the model export. Returns the fit result tuple."""
-    _y_rows_check(y_rows, x.rows)
-    var key = forest_key(rf)
-    var device_scan = (xf_caps(key) & XF_CAP_DEVICE_SCAN) != 0
-    _finite_or_refuse(x, device_scan, context)
-    # `fit_loop_` (lane alm-forest): the image writes the tree loop's two
-    # words here (XF_W_LOOP); -1 until it does. On this frame, no heap.
-    var loop_words: Array[Int, 2] = [-1, -1]
-    var timed = fit.copy()
-    timed.loop = Int(loop_words.unsafe_ptr())
-    var request = forest_request(config, key, x.rows, x.cols, classes, x.address, y_addr, timed, False)
-    var result = _launch_on(key, timed, x.view(), request, device_scan, context)
-    _rf_fit_notices(result[5], context)
-    _store_model(fields, result, x.cols)
-    forest_fit_loop_store(fields, loop_words[0], loop_words[1])
-    _ = loop_words  # written through its address by the fit above
-    return result
+# TOMBSTONE (wave 4h, lane typed-core-L3): the tree-ID shard fit door (`forest_fit`, `rf_fit`, `et_fit`,
+# `_rf_fit_classifier`, `_rf_fit_regressor`, `_rf_fit_arrays`, `_et_fit_arrays`, `_launch_on`) is deleted: a shard
+# fit runs the forest member with FM_FLAG_TREE_START (providers/python/member_tree_boundary_door.mojo
+# `_forest_member_fit`, the shard refusals moved in their order; core/forest_member_run.mojo). Code recoverable
+# at the parent of the commit that removed it.
 
 
 def _rf_fit_notices(meta: PythonObject, context: PythonObject) raises:
@@ -1039,112 +1006,12 @@ def _rf_fit_notices(meta: PythonObject, context: PythonObject) raises:
     rf_fit_notices_word(Int(py=meta[2]), context)
 
 
-def rf_fit(model: PythonObject, args: PythonObject, kind: String, context: PythonObject) raises -> PythonObject:
-    """RandomForest*/DecisionTree*(splitter='best') `_fit_with_tree_start` (a tree-ID shard; a complete fit
-    runs the forest member)."""
-    var b = trees_builtins()
-    var X = args[0]
-    var y = args[1]
-    var sample_weight = args[2]
-    var importances_request = args[3]
-    var tree_start = args[4]
-    if not _is_bool(importances_request):
-        raise Error("feature_importances must be a boolean fit-output request")
-    var importances = _truthy(importances_request)
-    var fields = forest_refresh(model, kind, context)
-    var mode = forest_capture_mode(fields, context)
-    var rf = trees_table(context, mode, "_mojolearn_rf")
-    var nk = trees_keys()
-    var config = forest_config(fields, py_item(fields, nk[].k__cfg), kind, not _classifier(kind), context)
-    if _classifier(kind):
-        return _rf_fit_classifier(model, fields, config, X, y, sample_weight, importances, tree_start, mode, rf, context)
-    return _rf_fit_regressor(model, fields, config, X, y, sample_weight, importances, tree_start, mode, rf, context)
-
-
-def _rf_fit_classifier(model: PythonObject, fields: PythonObject, config: ForestConfig, X: PythonObject, y: PythonObject,
-                       sample_weight: PythonObject, importances: Bool, tree_start: PythonObject, mode: String,
-                       rf: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = trees_builtins()
-    var labels = trees_encode_labels(y, labels_scope(model, context))
-    var nk = trees_keys()
-    py_setitem(fields, nk[].k_classes_, labels.classes)
-    var k = len(labels.classes)
-    py_setitem(fields, nk[].k_n_classes_, PythonObject(k))
-    if k < 2:
-        raise Error("y has fewer than 2 classes")
-    var xtrees = trees_table(context, mode, "_mojolearn_x_trees")
-    var class_weight = py_get(fields, nk[].k_class_weight)
-    var weights: Optional[AdmittedX] = None
-    if sample_weight is not None:
-        weights = trees_weighted_rows(sample_weight, class_weight, labels, xtrees, context)
-    elif class_weight is not None:
-        weights = trees_class_rows_only(class_weight, labels, xtrees, context)
-    var names = Python.tuple("oob_decision_function_", "oob_score_", "feature_importances_")
-    for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
-        _ = py_call(fields.pop, names[i], PythonObject(None))
-    var y_addr = trees_address(labels.codes)
-    # A tree-ID shard (the only fit this door still runs; every complete fit runs the forest member,
-    # providers/python/member_tree_boundary_door.mojo `tree_public_fit`, lane typed-core-L3 wave 4d).
-    if config.oob_score or importances:
-        raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
-    var fit = ForestFit(True, weights=0 if not weights else weights.value().address,
-                        tree_start=Int(py=tree_start))
-    _ = _rf_fit_arrays(fields, config, _x_for(X, False, context), y_addr, labels.n, k, fit, rf, context)
-    _ = labels  # retain shard labels through the address-only fit
-    _ = weights^
-    return model
-
-
 def _reduce(addr: Int, count: Int, what: Int, context: PythonObject) raises -> PythonObject:
     """`Array.min()` / `max()` of a float32 vector: the core helper
     `reduce_stat` (0 min, 1 max), sequential in storage order."""
     # call-table: base helper (`_buffer._native`, sibling lane); left as a py_call
     return py_call_typed(trees_helper(context, "reduce_stat"), PythonObject(addr), PythonObject(0),
                          PythonObject(count), PythonObject(what))
-
-
-def _rf_fit_regressor(model: PythonObject, fields: PythonObject, config: ForestConfig, X: PythonObject, y: PythonObject,
-                      sample_weight: PythonObject, importances: Bool, tree_start: PythonObject, mode: String,
-                      rf: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = trees_keys()
-    var y32 = admit_f32(y, 1, "y", context, finite=False)
-    _target_check(y32.view(), config, context)
-    var names = Python.tuple("oob_prediction_", "oob_score_", "feature_importances_")
-    for i in range(3):  # driver-loop: over fixed call structure, small-loop(names): the three requested-output attribute names
-        _ = py_call(fields.pop, names[i], PythonObject(None))
-    # A tree-ID shard (the only fit this door still runs; see `_rf_fit_classifier`).
-    if sample_weight is not None:
-        raise Error("NotImplementedError: sample_weight is not implemented together with oob_score "
-                    + "or a tree-ID shard")
-    if config.oob_score or importances:
-        raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
-    _ = _rf_fit_arrays(fields, config, _x_for(X, False, context), y32.address, y32.rows, 0,
-                       ForestFit(False, tree_start=Int(py=tree_start)), rf, context)
-    _ = y32^
-    return model
-
-
-def _et_fit_arrays(fields: PythonObject, config: ForestConfig, unweighted: Bool, X: PythonObject, y_addr: Int,
-                   y_rows: Int, classes: Int, fit: ForestFit, et: PythonObject,
-                   context: PythonObject) raises:
-    """`_ExtraTreesBase._fit_arrays`: X in the entry's layout, the length
-    and finiteness checks, the request (`unweighted`: a fit whose class
-    weights travel as row weights), the launch, the export and the fitted
-    state with its four extra-trees fields."""
-    var x = _x_for(X, fit.rowmajor_ok, context)
-    _y_rows_check(y_rows, x.rows)
-    var key = forest_key(et)
-    var device_scan = (xf_caps(key) & XF_CAP_DEVICE_SCAN) != 0
-    _finite_or_refuse(x, device_scan, context)
-    # `fit_loop_` (lane alm-forest), as `_rf_fit_arrays`.
-    var loop_words: Array[Int, 2] = [-1, -1]
-    var timed = fit.copy()
-    timed.loop = Int(loop_words.unsafe_ptr())
-    var request = forest_request(config, key, x.rows, x.cols, classes, x.address, y_addr, timed, unweighted)
-    var result = _launch_on(key, timed, x.view(), request, device_scan, context)
-    forest_et_store_fit(fields, result, x.cols)
-    forest_fit_loop_store(fields, loop_words[0], loop_words[1])
-    _ = loop_words  # written through its address by the fit above
 
 
 def forest_et_store_fit(fields: PythonObject, result: PythonObject, cols: Int) raises:
@@ -1161,60 +1028,6 @@ def forest_et_store_fit(fields: PythonObject, result: PythonObject, cols: Int) r
     py_setitem(fields, nk[].k_max_features_, _int(meta[4]))
     var bootstrap_rows = _int(meta[5])
     py_setitem(fields, nk[].k__n_samples_bootstrap, bootstrap_rows if Int(py=bootstrap_rows) != 0 else PythonObject(None))
-
-
-def et_fit(model: PythonObject, args: PythonObject, kind: String, context: PythonObject) raises -> PythonObject:
-    """ExtraTrees* `_fit_with_tree_start` (a tree-ID shard; a complete fit runs the ExtraTrees member)."""
-    var b = trees_builtins()
-    var X = args[0]
-    var y = args[1]
-    var sample_weight = args[2]
-    var tree_start = args[4]
-    var fields = forest_refresh(model, kind, context)
-    var mode = forest_capture_mode(fields, context)
-    var et = trees_table(context, mode, "_mojolearn_trees")
-    var nk = trees_keys()
-    var cfg = py_item(fields, nk[].k__cfg)
-    var config = forest_config(fields, cfg, kind, not _classifier(kind), context)
-    if _classifier(kind):
-        var labels = trees_encode_labels(y, labels_scope(model, context))
-        py_setitem(fields, nk[].k_classes_, labels.classes)
-        var k = len(labels.classes)
-        py_setitem(fields, nk[].k_n_classes_, PythonObject(k))
-        # `codes.astype('<f4')`: the ET classifier reads float32 class codes.
-        var codes = admitted_vector(labels.n, "<f4", context)
-        trees_cast(trees_address(labels.codes), "<i4", trees_address(codes), "<f4", labels.n, context)
-        _ = codes  # keep the Python object alive through the native call above
-        var class_weight = py_item(cfg, nk[].k_class_weight)
-        if sample_weight is not None or class_weight is not None:
-            var xtrees = trees_table(context, mode, "_mojolearn_x_trees")
-            var weights = trees_weighted_rows(sample_weight, class_weight, labels, xtrees, context)
-            _et_fit_arrays(fields, config, True, X, trees_address(codes), labels.n, k,
-                           ForestFit(True, weights=weights.address, tree_start=Int(py=tree_start)), et, context)
-            _ = codes  # keep the Python object alive through the native call above
-            _ = weights  # keep the Python object alive through the native call above
-            _ = weights^
-            return model
-        _et_fit_arrays(fields, config, False, X, trees_address(codes), labels.n, k,
-                       ForestFit(True, tree_start=Int(py=tree_start)), et, context)
-        _ = codes  # keep the Python object alive through the native call above
-        _ = codes^
-        return model
-    var y32 = admit_f32(y, 1, "y", context, finite=False)
-    _target_check(y32.view(), config, context)
-    if sample_weight is not None:
-        var weights = admit_weight_words(sample_weight, y32.rows, context)
-        _et_fit_arrays(fields, config, False, X, y32.address, y32.rows, 0,
-                       ForestFit(False, weights=weights.address, tree_start=Int(py=tree_start)), et, context)
-        _ = y32  # keep the Python object alive through the native call above
-        _ = weights  # keep the Python object alive through the native call above
-        _ = weights^
-        return model
-    _et_fit_arrays(fields, config, False, X, y32.address, y32.rows, 0,
-                   ForestFit(False, tree_start=Int(py=tree_start)), et, context)
-    _ = y32  # keep the Python object alive through the native call above
-    _ = y32^
-    return model
 
 
 def forest_dt_random_inner(model: PythonObject, kind: String, context: PythonObject) raises -> PythonObject:
@@ -1263,25 +1076,6 @@ def forest_dt_random_adopt(model: PythonObject, inner: PythonObject) raises:
     if py_contains(inner_fields, nk[].k_classes_):
         py_setitem(fields, nk[].k_classes_, py_item(inner_fields, nk[].k_classes_))
         py_setitem(fields, nk[].k_n_classes_, PythonObject(len(py_item(inner_fields, nk[].k_classes_))))
-
-
-def forest_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A tree-ID shard fit (`_fit_with_tree_start`: `tree_start` = args[4], never None here) of a
-    RandomForest*, ExtraTrees* or splitter='best' DecisionTree*. Every complete fit, and every fit of a
-    random-splitter tree, runs the class's forest member (providers/python/member_tree_boundary_door.mojo
-    `tree_public_fit`; lane typed-core-L3 wave 4d deleted this door's complete-fit branches and
-    `dt_random_fit`, recoverable at 980643ae25)."""
-    var kind = forest_kind(model, context)
-    # A refit releases the previous fit's kept snapshots now (the holder dict
-    # the fit replaced did the same), not at the next predict.
-    trees_resident_forget(model_identity_key(model))
-    var result: PythonObject
-    if _family(kind) == "et":
-        result = et_fit(model, args, kind, context)
-    else:
-        result = rf_fit(model, args, kind, context)
-    _report_engine(model, context)
-    return result
 
 
 # ------------------------------------------------------ tree-range shards
