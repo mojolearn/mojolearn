@@ -61,6 +61,7 @@ from bindings.tsvd_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
+from bindings.py_c_entry import c_entry_args
 
 #: x_decomp/tsqr_core.mojo TS_MAX_N (`_linalg_impl._TS_MAX_N`): the widest X the TSQR takes
 comptime _TS_MAX_N = 512
@@ -724,9 +725,7 @@ def tsvd_inverse_transform(model: PythonObject, source: PythonObject, context: P
 
 def tsvd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 4:
-            raise Error("TypeError: tsvd_native_call requires model, operation, arguments and connected context")
+        var call = c_entry_args(args_ptr, 4, "TypeError: tsvd_native_call requires model, operation, arguments and connected context")
         var model = call[0]
         var b = native_loaded_module("builtins")
         if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:

@@ -23,6 +23,7 @@ from core.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT, RI
 from core.linear_metadata import linear_vendor_code
 from x_decomp.descriptor_schema import XD_ABI_NAME, XD_OPERATION_COUNT
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
+from bindings.py_c_entry import c_entry_args
 
 
 @fieldwise_init
@@ -75,9 +76,7 @@ def linear_entry_connect_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C")
     # refusal as a plain Exception carrying the label, smoke 2026-11-15
     # test_linear_entry_table_boundary::test_import_connector_*).
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 4:
-            raise Error("TypeError: linear_entry_connection_v1 takes family, mode, vendor and factory entries")
+        var args = c_entry_args(args_ptr, 4, "TypeError: linear_entry_connection_v1 takes family, mode, vendor and factory entries")
         return linear_entry_connect(args[0], args[1], args[2], args[3]).steal_data()
     except error:
         if String(error).startswith("TypeError:"):

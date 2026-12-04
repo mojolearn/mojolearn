@@ -38,6 +38,7 @@ from bindings.scaler_route_unpack import (
     ScalerHeld, SCALER_CAP_TRANSPORT, SCALER_CAP_KERNEL, SCALER_CAP_KERNEL_DIRECT, SCALER_CAP_STANDARD_FIT,
 )
 from bindings.py_balanced import py_item
+from bindings.py_c_entry import c_entry_args
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _TYPES = UnsafePointer[BuiltinTypes, MutUntrackedOrigin]
@@ -422,9 +423,7 @@ def scaler_fit(model: PythonObject, source: PythonObject, weight_source: PythonO
 
 def scaler_fit_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var args = PythonObject(from_borrowed=args_ptr)
-        if len(args) != 5:
-            raise Error("TypeError: StandardScaler.fit requires model, X, y, sample_weight and context")
+        var args = c_entry_args(args_ptr, 5, "TypeError: StandardScaler.fit requires model, X, y, sample_weight and context")
         classical_check_layout(args[0], args[4])
         # The estimator's route (bindings/scaler_route_unpack.mojo): the
         # process's context, the CPU one of `device="cpu"`, or an explicit Host*

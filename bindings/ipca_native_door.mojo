@@ -34,6 +34,7 @@ from bindings.ipca_descriptor_boundary_door import (
 from x_decomp.ipca_descriptor_boundary_run import ipca_resident
 from bindings.decomp_device_route_door import decomp_device_admit, decomp_route_clear
 from bindings.ipca_owner_boundary_door import ipca_owner_drop, ipca_owner_adopt, ipca_owner_cached, ipca_owner_operand, ipca_owner_handle
+from bindings.py_c_entry import c_entry_args
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -335,9 +336,7 @@ def _ipca_dispatch(model: PythonObject, operation: String, args: PythonObject, c
 
 def ipca_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
-        var call = PythonObject(from_borrowed=args_ptr)
-        if len(call) != 4:
-            raise Error("TypeError: ipca_native_call requires model, operation, arguments and connected context")
+        var call = c_entry_args(args_ptr, 4, "TypeError: ipca_native_call requires model, operation, arguments and connected context")
         var model = call[0]
         var b = native_loaded_module("builtins")
         if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:
