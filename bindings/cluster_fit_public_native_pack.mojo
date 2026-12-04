@@ -35,15 +35,18 @@ from core.kmeans_variants_api import VariantsResultSlot
 from bindings.kmeans_variants_boundary_door import VariantsPackedResult, variants_connection
 from core.cluster_centroid_fit_api import CentroidFitResultSlot
 from bindings.cluster_centroid_fit_boundary_door import CentroidPackedResult
-from core.optics_fit_api import OpticsFitResultSlot
-from bindings.optics_fit_boundary_door import OpticsPackedResult
-from cluster.cluster_fit_door_run import optics_hierarchy_rows, bisect_tree_rows, cluster_fit_unknown_code
+from std.python._cpython import GILReleased
+from bindings.py_balanced import py_fields
+from bindings.classical_arrays_door import classical_address
+from bindings.member_owner_unpack import MemberOwner
+from providers.python.member_xcluster_boundary_door import optics_member_admit_x, xcluster_member_pack
+from core.member_abi import MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT
+from cluster.cluster_fit_door_run import bisect_tree_rows, cluster_fit_unknown_code
 from bindings.cluster_public_native_pack import cluster_operation
 from bindings.family_common_array_pack import _xc_array
 from bindings.cluster_fit_public_native_unpack import (
     _set, _attr,
     meanshift_fit_stage, meanshift_fit_call,
-    optics_fit_stage, optics_fit_call,
     bisect_fit_stage, bisect_fit_call,
     affinity_fit_stage, affinity_fit_call,
     minibatch_fit_stage, minibatch_fit_call, minibatch_partial_stage, minibatch_partial_call,
@@ -71,21 +74,32 @@ def meanshift_fit(model: PythonObject, binding: PythonObject, source: PythonObje
 # ---------------------------------------------------------------- OPTICS
 def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
                context: PythonObject) raises:
-    """`OPTICS.fit(X)`."""
-    var stage = optics_fit_stage(model, source, context)
-    var result = OpticsFitResultSlot()
-    optics_fit_call(binding, stage, result)
-    var n = stage.n
-    var packed = OpticsPackedResult(result)
-    _set(model, "core_distances_", _xc_array(packed.core_distances, Python.tuple(n), "<f4", "f", context))
-    _set(model, "reachability_", _xc_array(packed.reachability, Python.tuple(n), "<f4", "f", context))
-    _set(model, "ordering_", _xc_array(packed.ordering, Python.tuple(n), "<i4", "i", context))
-    _set(model, "predecessor_", _xc_array(packed.predecessor, Python.tuple(n), "<i4", "i", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    if stage.is_xi:
-        var rows = optics_hierarchy_rows(len(result.storage[0].hierarchy))
-        _set(model, "cluster_hierarchy_", _xc_array(packed.hierarchy, Python.tuple(rows, 2), "<i4", "i", context))
-    _set(model, "n_features_in_", PythonObject(stage.d))
+    """`OPTICS.fit(X)`, ADAPTER ONLY over the OPTICS member (lane
+    typed-core-L4 wave 3; x_cluster/xcluster_member.mojo kind 3, the same
+    OPTICS entry `optics_fit_native_api_v1` of the same x_cluster `binding`).
+    UNPACK: providers/python/member_xcluster_boundary_door.mojo
+    `optics_member_admit_x` (the class's reads and refusals in its order, X
+    admitted finite once, the route from the binding the lifecycle resolved);
+    RUN: one member FIT on the borrowed X with the GIL released, as the old
+    door released it around the entry; PACK: `xcluster_member_pack` (the same
+    names, dtypes, shapes and order; one copy per fitted array, as the old
+    door's `array.array` results). The member state is this fit's own and is
+    freed here: OPTICS has no query, so nothing is held between calls."""
+    var owner = MemberOwner()
+    var x = optics_member_admit_x(model, binding, source, context, owner)
+    var call = member_new(owner.plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), Int(py=x.shape[0]), Int(py=x.shape[1]))
+        with GILReleased(Python()):
+            _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+        _ = x  # the borrowed X stays alive through the fit above
+        # The OPTICS pack reads no builtins module (its `b` is for the kinds that
+        # read one): no lookup of it here.
+        xcluster_member_pack(model, py_fields(model), context, PythonObject(None), owner.plan, call.state)
+    finally:
+        member_free(owner.plan, call)
+    _ = x
+    _ = owner.published  # the owner's pins keep the images loaded through the calls above
 
 
 # ---------------------------------------------------------------- BisectingKMeans
