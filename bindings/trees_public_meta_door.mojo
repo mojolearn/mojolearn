@@ -159,7 +159,7 @@ from providers.python.neural_descriptor_pyapi_door import (
 from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT
 from bindings.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from xtrees.glue_calls import (
-    xt_accumulate, xt_accumulate_cols, xt_scatter, xt_device_folds, xt_transpose_f64,
+    xt_accumulate, xt_scatter, xt_device_folds, xt_transpose_f64,
     xt_stack_w64, xt_rows_any_unset, xt_indicator_codes, xt_binary_proba, xt_normalize_rows,
     xt_platt_apply_strided, xt_isotonic_predict_strided, xt_complement_pairs,
     xt_ovr_assemble, xt_calibrated_proba, xt_scale,
@@ -462,15 +462,9 @@ def _one_col(xt: PythonObject, p: AdmittedXView, j: Int, context: PythonObject) 
 # ------------------------------------------------------------- x_trees glue
 
 
-def _acc_cols_w(xt: PythonObject, acc: PythonObject, x: PythonObject, cols: PythonObject, n: Int, k: Int,
-                weight: Float64, context: PythonObject) raises:
-    var xa = admit_f32(x, 2, "sub-estimator output", context, finite=False)
-    var glue = _xr(xt)
-    _ = xt_accumulate_cols(glue, trees_address(acc), xa.address, trees_address(cols), n, k,
-                           Int(py=cols.shape[0]), weight)
-    _ = cols
-    _ = xa  # keep the Python object alive through the native call above
-    _ = xa^
+# REMOVED (audit A7, wave 5; dead code, no caller in any .mojo or .py file): `_acc_cols_w`, `_predict32`,
+# `_has_buffer` (the voting / multi-output door routes that called them were replaced by their native RUNs);
+# recoverable at e6c31eb7bc.
 
 
 def _acc_w(xt: PythonObject, acc: PythonObject, x: PythonObject, n: Int, weight: Float64,
@@ -1117,16 +1111,6 @@ def _member_scores(member: PythonObject, method: String, X: PythonObject, contex
         if native is not None:
             return native
     return meta_member_call(member, method, Python.tuple(X), context)
-
-
-def _predict32(member: PythonObject, X: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A fitted regressor member's float32 predictions of X: through its held
-    native member state when its family serves it, else its internal
-    float32 predict door (`meta_member_call`)."""
-    var native = _member_native(member, X, MEMBER_OP_PREDICT, False, context)
-    if native is not None:
-        return native
-    return meta_member_call(member, Python.tuple(X), context)
 
 
 def _repeat(value: PythonObject, m: Int) raises -> PythonObject:
@@ -3046,16 +3030,6 @@ def _multioutput_regressor_predict(model: PythonObject, X: PythonObject, context
     _vote_run_x(model, X, mx, _VOTE_BLOCK, False, False, 1, PythonObject(None), _xr(xt), trees_address(out), 0, m,
                 context)
     return trees_reshape(out, Python.tuple(n, m), context)
-
-
-def _has_buffer(value: PythonObject) raises -> Bool:
-    """`_buffer._has_buffer`: `memoryview(value)` succeeds."""
-    try:
-        var view = py_call(trees_builtins().memoryview, value)
-        _ = py_call(view.release)
-        return True
-    except:
-        return False
 
 
 def _label_columns(Y: PythonObject, xt: PythonObject, context: PythonObject) raises -> PythonObject:
