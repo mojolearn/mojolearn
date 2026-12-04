@@ -1,0 +1,15 @@
+Binarizer.oracle
+MaxAbsScaler.oracle
+MinMaxScaler.oracle
+Normalizer.oracle
+PolynomialFeatures.oracle
+PowerTransformer.oracle
+QuantileTransformer.oracle
+RobustScaler.oracle
+SimpleImputer.oracle
+StandardScaler.oracle
+chi2.oracle
+f_classif.oracle
+f_regression.oracle
+r_regression.oracle
+rankdata.oracle
