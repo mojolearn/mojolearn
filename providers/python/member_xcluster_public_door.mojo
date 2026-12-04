@@ -43,7 +43,15 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_fields, py_get
 from cluster.cluster_fit_door_run import (
     cluster_rows_cover, cluster_n_init_positive, meanshift_seed_features, meanshift_bandwidth_refused,
+    affinity_damping_refused, affinity_iterations_positive, affinity_similarity_square, affinity_preference_rows,
 )
+from bindings.affinity_preference_boundary_door import affinity_preference_prepare
+from core.affinity_preference_plan import AffinityPreferencePlan
+from bindings.py_scalars import builtin_types
+from bindings.family_common_unpack import family_isinstance, family_str, FAMILY_I32P
+from core.admitted_weights import admitted_fill
+from bindings.perf2_shared_fitted_field_pack import native_fitted_get
+from bindings.py_balanced import py_type
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call
 from bindings.cluster_fit_public_native_unpack import _truthy
@@ -51,13 +59,14 @@ from core.kmeans_variants_api import VARIANTS_CAP_RESIDENT
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_SCORE, MEMBER_OP_EXPORT,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_SEEDS_LENT,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT,
 )
 from core.member_families import MEMBER_FAMILY_XCLUSTER
 from providers.python.member_xcluster_boundary_door import _variants_route_bound, xcluster_member_state
 
 comptime _KIND_BISECT = 1
 comptime _KIND_MEANSHIFT = 2
+comptime _KIND_AFFINITY = 4
 comptime BISECT_PUBLIC_FIT = 0
 comptime BISECT_PUBLIC_FIT_PREDICT = 1
 comptime BISECT_PUBLIC_FIT_TRANSFORM = 2
@@ -427,4 +436,185 @@ def meanshift_public_predict(model: PythonObject, binding: PythonObject, source:
         _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     _ = held.keeper
     _ = x
+    return destination
+
+
+# ---------------------------------------------------------------- AffinityPropagation
+def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, pins: PythonObject, fit: Bool, precomputed: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner and point
+    cluster_centers_ (not for a precomputed fit, as `affinity_fit`) at a view
+    of its centers block (frozen on an image that keeps the centers
+    resident); `fit`: first cluster_centers_indices_, labels_,
+    affinity_matrix_, message_diag_ (views), n_iter_ and n_features_in_, in
+    `affinity_fit`'s order. Returns the owner."""
+    var call = MemberCall(plan.route, state)
+    var centers_address = 0
+    var k = 0
+    var d = 0
+    var exemplars_address = 0
+    var m = 0
+    var labels_address = 0
+    var n = 0
+    var matrix_address = 0
+    var messages_address = 0
+    var message_count = 0
+    var iterations = 0
+    try:
+        _xc_export(plan, call, MEMBER_BLOCK_FAMILY)
+        centers_address = call.dst.data
+        k = call.dst.rows
+        d = call.dst.cols
+        if fit:
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 5)
+            exemplars_address = call.dst.data
+            m = call.dst.cols
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 1)
+            labels_address = call.dst.data
+            n = call.dst.cols
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 6)
+            matrix_address = call.dst.data
+            _xc_export(plan, call, MEMBER_BLOCK_FAMILY + 7)
+            messages_address = call.dst.data
+            message_count = call.dst.cols
+            _xc_export(plan, call, MEMBER_BLOCK_SCALARS)
+            iterations = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0])
+    except error:
+        member_free(plan, call)
+        raise error^
+    # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict reads it): a view, compared (-1: a precomputed fit
+    # publishes none). Every other array is a view no query reads, not compared; n_iter_, n_features_in_ copied.
+    var views: List[Int] = [-1 if precomputed else centers_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    if fit:
+        _set(model, "cluster_centers_indices_", member_family_view(owner, exemplars_address, m, 0, "<i4", False,
+            context))
+        _set(model, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context))
+        _set(model, "affinity_matrix_", member_family_view(owner, matrix_address, n, n, "<f4", False, context))
+        _set(model, "message_diag_", member_family_view(owner, messages_address, message_count, 0, "<f4", False,
+            context))
+        _set(model, "n_iter_", PythonObject(iterations))
+        _set(model, "n_features_in_", PythonObject(n if precomputed else d))
+    if not precomputed:
+        var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
+        _set(model, "cluster_centers_", member_family_view(owner, centers_address, k, d, "<f4", frozen, context))
+    return owner
+
+
+def affinity_public_fit(model: PythonObject, binding: PythonObject, source: PythonObject, predict: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`AffinityPropagation.fit(X)` (the model) or `fit_predict` (`predict`:
+    the labels_ view). UNPACK in `affinity_fit_stage`'s order and words
+    (affinity, damping, the two iteration counts, X, the square similarity
+    check, preference with its one-per-sample check, max_iter,
+    convergence_iter, random_state, damping again); a per-sample preference
+    LENT by pointer (MEMBER_PREF_LENT: no copy into the words); a NEW member
+    state fitted with the GIL released; PACK as views."""
+    var affinity = _attr(model, "affinity")
+    if not _one_of(affinity, "euclidean", "precomputed"):
+        raise Error("affinity must be 'euclidean' or 'precomputed', got " + family_repr(affinity))
+    var damping_field = _attr(model, "damping")
+    if affinity_damping_refused(Float64(py=_float(damping_field))):
+        raise Error("damping must be in [0.5, 1), got " + family_str(damping_field))
+    affinity_iterations_positive(Int(py=_int(_attr(model, "max_iter"))))
+    affinity_iterations_positive(Int(py=_int(_attr(model, "convergence_iter"))))
+    var x = _f32(source, "X", context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var precomputed = _eq(affinity, PythonObject("precomputed"))
+    affinity_similarity_square(precomputed, n, d)
+    var per_sample = AffinityPreferencePlan()
+    var mode = 0
+    var scalar = Float64(0.0)
+    var preference = _attr(model, "preference")
+    if preference is not None:
+        var b = builtin_types()
+        if family_isinstance(preference, Python.tuple(b[].t_int, b[].t_float)):
+            mode = 1
+            scalar = Float64(py=_float(preference))
+        else:
+            per_sample = affinity_preference_prepare(preference, context)
+            affinity_preference_rows(per_sample.count, n)
+            mode = 2
+    var max_iter = Int(py=_int(_attr(model, "max_iter")))
+    var convergence = Int(py=_int(_attr(model, "convergence_iter")))
+    var seed = _seed(_attr(model, "random_state"))
+    var damping = Float64(py=_float(damping_field))
+    var pins = PythonObject(None)
+    var plan = _xc_public_plan(model, binding, context, _KIND_AFFINITY, True, pins)
+    var words: List[Float64] = [Float64(_KIND_AFFINITY), damping, Float64(max_iter), Float64(convergence),
+        bitcast[DType.float64](Int64(seed)), Float64(mode), scalar]
+    if precomputed or mode == 2:
+        # The precomputed flag word and a zero data count: the preference words are lent, never copied in.
+        words.append(1.0 if precomputed else 0.0)
+        words.append(0.0)
+    plan.params = words^
+    var span = per_sample.span()
+    var call = member_new(plan)
+    var py = Python()
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        if mode == 2:
+            call.flags = MEMBER_PREF_LENT
+            call.y = MemberMatrix(span.address if span.count > 0 else 0, 1 if span.count > 0 else 0, span.count)
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The borrowed X and preference words stay alive through the fit above.
+    _ = x
+    _ = per_sample^
+    _ = _affinity_pack_views(model, context, plan, call.state, binding, pins, True, precomputed)
+    if predict:
+        return _attr(model, "labels_")
+    return model
+
+
+def affinity_public_predict(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
+    admitted: Bool) raises -> PythonObject:
+    """`AffinityPropagation.predict(X)`: the old door's reads in its order
+    (labels_ fitted, the current affinity parameter's precomputed refusal,
+    X, then the exemplar rows: none found -> every label -1, no entry), then
+    the held member state (one record read, one address compare; a replaced
+    or loaded cluster_centers_ is imported ONCE and re-pointed) and one
+    member predict."""
+    var mods = NativeModules()
+    var b = builtin_types()
+    _ = _xc_fitted(mods, model, "labels_")
+    var affinity = native_fitted_get(mods, model, "affinity")
+    if py_type(affinity) is b[].t_str and String(affinity) == "precomputed":
+        raise Error("Predict method is not supported when affinity='precomputed'.")
+    var x = _xc_input(mods, model, source, context, admitted)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var centers = native_fitted_get(mods, model, "cluster_centers_")
+    var destination = family_array(Python.tuple(n), "<i4", context)
+    if Int(py=centers.shape[0]) == 0:
+        admitted_fill[DType.int32](FAMILY_I32P(unsafe_from_address=Int(py=classical_address(destination))), n,
+            Int32(-1))
+        return destination
+    var views: List[Int] = [_xc_field_address(centers)]
+    var held = member_held_view(model, binding, context, views, List[Float64]())
+    if not held.published:
+        var pins = PythonObject(None)
+        var plan = _xc_public_plan(model, binding, context, _KIND_AFFINITY, True, pins)
+        # A query reads the centers only; the words are NEW's admissible defaults (not precomputed).
+        var params: List[Float64] = [Float64(_KIND_AFFINITY), 0.5, 1.0, 1.0, 0.0, 0.0, 0.0]
+        plan.params = params^
+        var fields = py_fields(model)
+        var state = xcluster_member_state(model, fields, context, PythonObject(None), plan)
+        held.keeper = _affinity_pack_views(model, context, plan, state, binding, pins, False, False)
+        held.plan = plan^
+        held.state = state
+        held.published = True
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = held.keeper
+    _ = x
+    _ = centers
     return destination

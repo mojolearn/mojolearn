@@ -125,21 +125,8 @@ def centers_query_stage(mut mods: NativeModules, model: PythonObject, source: Py
     return CentersQuery(x=x, centers=centers, n=n, d=d, kind=kind, empty=False)
 
 
-def affinity_query_stage(mut mods: NativeModules, model: PythonObject, source: PythonObject, kind: Int,
-                         context: PythonObject, admitted: Bool) raises -> CentersQuery:
-    """`AffinityPropagation.predict`: the fitted check, the precomputed
-    refusal, X, then the exemplar rows."""
-    var b = builtin_types()
-    _ = _xc_fitted(mods, model, "labels_")
-    var affinity = native_fitted_get(mods, model, "affinity")
-    if py_type(affinity) is b[].t_str and String(affinity) == "precomputed":
-        raise Error("Predict method is not supported when affinity='precomputed'.")
-    var x = _xc_input(mods, model, source, context, admitted)
-    var centers = native_fitted_get(mods, model, "cluster_centers_")
-    var empty = Int(py=centers.shape[0]) == 0
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    return CentersQuery(x=x, centers=centers, n=n, d=d, kind=kind, empty=empty)
+# TOMBSTONE: affinity_query_stage (AffinityPropagation predict's door reads) deleted by lane typed-core-L4 wave 4e:
+# providers/python/member_xcluster_public_door.mojo `affinity_public_predict`; recoverable at its parent commit.
 
 
 def centers_resident(model: PythonObject, binding: PythonObject, centers: PythonObject,

@@ -12,7 +12,6 @@
 from core.kmeans_variants_api import VariantsSpan, MiniBatchFitRequest, MiniBatchPartialRequest
 from core.kmeans_variants_plan import MiniBatchStreamState
 from std.math import isinf
-from core.cluster_centroid_fit_api import AffinityFitRequest
 from core.optics_fit_api import OpticsMetric, OpticsFitRequest
 
 
@@ -139,14 +138,8 @@ def affinity_preference_rows(count: Int, n: Int) raises:
         raise Error("preference must be a scalar or have one value per sample")
 
 
-def affinity_fit_request(source: VariantsSpan, preference: VariantsSpan, n: Int, d: Int, precomputed: Bool,
-                         mode: Int, max_iter: Int, convergence_iter: Int, seed: Int, damping: Float64,
-                         scalar: Float64) -> AffinityFitRequest:
-    """ORDER MATCHES x_cluster/entries.mojo::affinity_entry: n, d,
-    precomputed, preference mode (0 median, 1 scalar, 2 one per sample),
-    max_iter, convergence_iter, seed; damping, the scalar preference."""
-    return AffinityFitRequest(source, preference, n, d, precomputed, mode, max_iter, convergence_iter, seed,
-                              damping, scalar)
+# TOMBSTONE: affinity_fit_request (the AffinityPropagation door's request) deleted by lane typed-core-L4 wave 4e: the
+# x_cluster member builds AffinityFitRequest itself; recoverable at its parent commit.
 
 
 # ------------------------------------------------------------------ OPTICS

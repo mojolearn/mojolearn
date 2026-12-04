@@ -33,8 +33,6 @@ from bindings.harmony_native_door import harmony_fit
 from bindings.flowsom_native_door import som_fit, flowsom_fit
 from core.kmeans_variants_api import VariantsResultSlot
 from bindings.kmeans_variants_boundary_door import VariantsPackedResult, variants_connection
-from core.cluster_centroid_fit_api import CentroidFitResultSlot
-from bindings.cluster_centroid_fit_boundary_door import CentroidPackedResult
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_fields
 from bindings.classical_arrays_door import classical_address
@@ -43,13 +41,12 @@ from providers.python.member_xcluster_boundary_door import optics_member_admit_x
 from core.member_abi import MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT
 from cluster.cluster_fit_door_run import cluster_fit_unknown_code
 from providers.python.member_xcluster_public_door import (
-    bisect_public_fit, meanshift_public_fit, BISECT_PUBLIC_FIT, BISECT_PUBLIC_FIT_PREDICT, BISECT_PUBLIC_FIT_TRANSFORM,
+    bisect_public_fit, meanshift_public_fit, affinity_public_fit, BISECT_PUBLIC_FIT, BISECT_PUBLIC_FIT_PREDICT, BISECT_PUBLIC_FIT_TRANSFORM,
 )
 from bindings.cluster_public_native_pack import cluster_operation
 from bindings.family_common_array_pack import _xc_array
 from bindings.cluster_fit_public_native_unpack import (
     _set, _attr,
-    affinity_fit_stage, affinity_fit_call,
     minibatch_fit_stage, minibatch_fit_call, minibatch_partial_stage, minibatch_partial_call,
 )
 
@@ -100,25 +97,10 @@ def optics_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
 
 
 # ---------------------------------------------------------------- AffinityPropagation
-def affinity_fit(model: PythonObject, binding: PythonObject, source: PythonObject,
-                 context: PythonObject) raises:
-    """`AffinityPropagation.fit(X)`."""
-    var stage = affinity_fit_stage(model, source, context)
-    var result = CentroidFitResultSlot()
-    affinity_fit_call(binding, stage, result)
-    var n = stage.n
-    var d = stage.d
-    var packed = CentroidPackedResult(result, True)
-    var k = len(result.storage[0].center_indices)
-    _set(model, "cluster_centers_indices_", _xc_array(packed.center_indices, Python.tuple(k), "<i4", "i", context))
-    _set(model, "labels_", _xc_array(packed.labels, Python.tuple(n), "<i4", "i", context))
-    _set(model, "affinity_matrix_", _xc_array(packed.affinity, Python.tuple(n, n), "<f4", "f", context))
-    # Observable final availability/responsibility diagonals stay public.
-    _set(model, "message_diag_", _xc_array(packed.message_diagonal, Python.tuple(len(result.storage[0].message_diagonal)), "<f4", "f", context))
-    _set(model, "n_iter_", PythonObject(result.storage[0].iterations))
-    _set(model, "n_features_in_", PythonObject(d))
-    if not stage.precomputed:
-        _set(model, "cluster_centers_", _xc_array(packed.centers, Python.tuple(k, d), "<f4", "f", context))
+# AffinityPropagation.fit and fit_predict are the member adapter (providers/python/member_xcluster_public_door.mojo
+# `affinity_public_fit`, lane typed-core-L4 wave 4e).
+# TOMBSTONE: affinity_fit (the door's own fit: affinity_fit_stage, affinity_fit_call, the packed copies) deleted by
+# lane typed-core-L4 wave 4e; code recoverable at its parent commit.
 
 
 # ---------------------------------------------------------------- MiniBatchKMeans
@@ -224,11 +206,9 @@ def cluster_fit_a_operation(model: PythonObject, operation: Int, args: PythonObj
         optics_fit(model, binding, args[1], context)
         return _attr(model, "labels_")
     if operation == CFA_OPN_FAMILY_CFA_AP_FIT:
-        affinity_fit(model, binding, args[1], context)
-        return model
+        return affinity_public_fit(model, binding, args[1], False, context)
     if operation == CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT:
-        affinity_fit(model, binding, args[1], context)
-        return _attr(model, "labels_")
+        return affinity_public_fit(model, binding, args[1], True, context)
     if operation == CFA_OPN_FAMILY_CFA_HDBSCAN_FIT:
         _ = hdbscan_fit(model, binding, args[1], context)
         return model
