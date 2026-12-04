@@ -13,6 +13,13 @@ RP_V1=${RP_V1:-${RP:-https://rest.runpod.io/v1}}
 RP=${RP:-$RP_V1}
 RP_V2=${RP_V2:-https://api.runpod.io/v2}
 RP_API_VERSION=${RP_API_VERSION:-1}
+# The GraphQL fallback (tools/runpod_graphql.py, 2026-12-03, lane runpod-graphql): when the REST host is
+# unreachable (DNS failure, HTTP 000, 5xx, Cloudflare 530) a list, get or delete is answered through
+# https://api.runpod.io/graphql with the same REST-shaped body, so every check below is unchanged. A create falls
+# back only when the REST request provably never reached RunPod (see decide() there). MOJOLEARN_RUNPOD_VIA=rest
+# turns the fallback off, =graphql skips REST. RP_VIA says which answered the last rp_call.
+RP_GQL=${RP_GQL:-$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/runpod_graphql.py}
+RP_VIA=rest
 
 rp_select_api() {
     case "$1" in
@@ -36,14 +43,25 @@ load_key() {
     return 0
 }
 
-rp_call() {  # METHOD URL [json file]; sets RP_CODE, body in $TMPD/rp.body
+rp_call() {  # METHOD URL [json file]; sets RP_CODE and RP_VIA, body in $TMPD/rp.body
     : > "$TMPD/rp.body"
-    if [ -n "${3:-}" ]; then
+    RP_VIA=rest; _rp_exit=0
+    if [ "${MOJOLEARN_RUNPOD_VIA:-auto}" = graphql ]; then
+        RP_CODE=000; _rp_exit=6
+    elif [ -n "${3:-}" ]; then
         RP_CODE=$(curl -K "$CURLRC" --max-time 60 -o "$TMPD/rp.body" -w '%{http_code}' -X "$1" \
-            -H 'Content-Type: application/json' --data-binary "@$3" "$2" 2>>"$TMPD/curl.err") || RP_CODE=000
+            -H 'Content-Type: application/json' --data-binary "@$3" "$2" 2>>"$TMPD/curl.err") || _rp_exit=$?
     else
-        RP_CODE=$(curl -K "$CURLRC" --max-time 60 -o "$TMPD/rp.body" -w '%{http_code}' -X "$1" "$2" 2>>"$TMPD/curl.err") || RP_CODE=000
+        RP_CODE=$(curl -K "$CURLRC" --max-time 60 -o "$TMPD/rp.body" -w '%{http_code}' -X "$1" "$2" 2>>"$TMPD/curl.err") || _rp_exit=$?
     fi
+    [ "$_rp_exit" = 0 ] || RP_CODE=000
+    case "$RP_CODE" in 2*|3*|4*) return 0 ;; esac
+    if python3 "$RP_GQL" decide "$1" "$RP_CODE" "$_rp_exit" "$2" 2>>"$TMPD/curl.err"; then
+        echo "rp_call: REST $1 $2 -> HTTP $RP_CODE (curl exit $_rp_exit); answered through GraphQL" >> "$TMPD/curl.err"
+        RP_CODE=$(python3 "$RP_GQL" --curlrc "$CURLRC" rest "$1" "$2" "$TMPD/rp.body" ${3:+"$3"} 2>>"$TMPD/curl.err") || RP_CODE=000
+        RP_VIA=graphql
+    fi
+    return 0
 }
 
 rp_py() {  # python over the parsed body `d` (a list becomes {"items": [...]})
@@ -132,8 +150,21 @@ delete_pod() {
     done
 }
 
+# pod_token_check_cmd POD_ID: the shell a caller runs ON the pod (over ssh) to prove the watchdog's credential
+# answers: prints TOKEN_GET_<http code>. REST GET first; when REST gives no 200 (2026-12-04: rest.runpod.io
+# NXDOMAIN) the same credential reads the pod through GraphQL (tools/runpod_graphql.py's endpoint), and only a
+# GraphQL answer that names this pod counts as 200. Plain curl: the pod may have no python.
+pod_token_check_cmd() {
+    case "$1" in ''|*[!A-Za-z0-9_-]*) echo "echo TOKEN_GET_000"; return 1 ;; esac
+    sed -e "s|@POD@|$1|g" -e "s|@RP@|$RP|g" -e "s|@GQL@|${MOJOLEARN_RUNPOD_GRAPHQL:-https://api.runpod.io/graphql}|g" <<'TOKEN_EOF'
+c=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' -K /tmp/mojolearn-lease.curlrc @RP@/pods/@POD@); if [ "$c" != 200 ]; then g=$(curl -s --max-time 20 -X POST -H 'Content-Type: application/json' -K /tmp/mojolearn-lease.curlrc --data-binary '{"query":"query { pod(input: {podId: \"@POD@\"}) { id } }"}' @GQL@); if printf '%s' "$g" | grep -q '"id": *"@POD@"'; then echo "TOKEN_VIA_GRAPHQL (REST $c)"; c=200; fi; fi; echo TOKEN_GET_$c
+TOKEN_EOF
+}
+
 write_deadman() {  # dir seconds; composes and checks, never arms
     ( umask 077; mkdir -p "$1"; if [ -f "$CURLRC" ]; then cp "$CURLRC" "$1/curlrc"; else : > "$1/curlrc"; fi )
+    # the GraphQL fallback travels with the dead-man: a worktree removed later cannot take it away
+    cp "$RP_GQL" "$1/runpod_graphql.py" || return 1
     cat > "$1/deadman.sh" <<'DM_EOF'
 #!/bin/sh
 # tools/runpod_pod_lib.sh's Mac dead-man: ends the pod if the runner is gone.
@@ -160,12 +191,24 @@ else:
     print('yes' if any(p['id'] == sys.argv[3] for p in pods) else 'no')
 PODS
 }
+# api METHOD URL OUTFILE: prints the HTTP code. REST first; when REST is unreachable the copy of
+# tools/runpod_graphql.py beside this script answers through GraphQL with the same REST-shaped body.
+api() {
+    rc=0
+    c=$(curl -K "$D/curlrc" --connect-timeout 10 --max-time 30 -o "$3" -w '%{http_code}' -X "$1" "$2" 2>>"$D/deadman.log") || rc=$?
+    [ "$rc" = 0 ] || c=000
+    if [ -f "$D/runpod_graphql.py" ] && python3 "$D/runpod_graphql.py" decide "$1" "$c" "$rc" "$2" 2>>"$D/deadman.log"; then
+        c=$(python3 "$D/runpod_graphql.py" --curlrc "$D/curlrc" rest "$1" "$2" "$3" 2>>"$D/deadman.log") || c=000
+        echo "$(date -u +%FT%TZ) REST unreachable (curl exit $rc); $1 $2 through GraphQL -> $c" >> "$D/deadman.log"
+    fi
+    printf '%s' "$c"
+}
 ids=""
 [ -s "$D/pod_id.txt" ] && ids="$(cat "$D/pod_id.txt")"
 attempt=0
 while [ "$attempt" -lt 8 ]; do
     attempt=$((attempt + 1))
-    code=$(curl -K "$D/curlrc" --connect-timeout 10 --max-time 30 -o "$D/pods.json" -w '%{http_code}' "@RP@/pods" 2>>"$D/deadman.log") || code=000
+    code=$(api GET "@RP@/pods" "$D/pods.json")
     case "$code" in 2*) ;; *) sleep 15; continue ;; esac
     matched=$(read_pods byname "@NAME@" 2>>"$D/deadman.log") || {
         # A partial listing cannot locate an unknown create or prove absence.
@@ -182,14 +225,14 @@ while [ "$attempt" -lt 8 ]; do
     gone=1
     for id in $ids; do
         listed=$(read_pods hasid "$id" 2>>"$D/deadman.log") || listed=unknown
-        state_code=$(curl -K "$D/curlrc" --connect-timeout 10 --max-time 30 -o "$D/pod.json" -w '%{http_code}' "@RP@/pods/$id" 2>>"$D/deadman.log") || state_code=000
+        state_code=$(api GET "@RP@/pods/$id" "$D/pod.json")
         state=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("status") or d.get("desiredStatus", ""))' "$D/pod.json" 2>/dev/null) || state=unknown
         if [ "$listed" = no ] && { [ "$state_code" = 404 ] || { [ "$state_code" = 200 ] && [ "$state" = TERMINATED ]; }; }; then
             continue
         fi
         gone=0
         for u in "@RP@/pods/$id" "@RPV2@/pods/$id"; do
-            c=$(curl -K "$D/curlrc" --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' -X DELETE "$u" 2>>"$D/deadman.log") || c=000
+            c=$(api DELETE "$u" "$D/delete.json")
             echo "$(date -u +%FT%TZ) DELETE $u -> $c" >> "$D/deadman.log"
             case "$c" in 2*|404) break ;; esac
         done

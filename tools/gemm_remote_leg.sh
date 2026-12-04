@@ -469,6 +469,10 @@ RP_HOST_V1="${MOJOLEARN_RUNPOD_API_HOST_V1:-https://rest.runpod.io}"
 # this is set. That separation is deliberate: the layer that survives this
 # Mac must not depend on an environment variable set on this Mac.
 RP_PODS_PATH="${MOJOLEARN_RUNPOD_PODS_PATH:-/v1/pods}"
+# The shared GraphQL fallback (2026-12-04: rest.runpod.io NXDOMAIN). rp_call below and the Mac dead-man answer a
+# list, get, create or delete through https://api.runpod.io/graphql when REST is unreachable, with the same
+# REST-shaped body; tools/runpod_graphql.py decides when (a create only when REST provably never got the request).
+LEG_GQL="$(cd "$(dirname "$0")" && pwd)/runpod_graphql.py"
 # The guard's lease directory, mirrored (not owned) so a terminate can leave
 # `check` and `list` telling the truth afterwards.
 LEASE_DIR="${MOJOLEARN_LEASE_DIR:-bench/results/runpod_leases}"
@@ -1354,11 +1358,18 @@ rp_call() {
     if [ -n "$_d" ]; then
         RP_CODE=$(curl -K "$CURLRC" -o "$RP_BODY" -w '%{http_code}' \
             -X "$_m" -H 'Content-Type: application/json' \
-            --data-binary "@$_d" "$_url" 2>>"$TMPD/curl.err") || RP_CODE=000
+            --data-binary "@$_d" "$_url" 2>>"$TMPD/curl.err") || _rpx=$?
     else
         RP_CODE=$(curl -K "$CURLRC" -o "$RP_BODY" -w '%{http_code}' \
-            -X "$_m" "$_url" 2>>"$TMPD/curl.err") || RP_CODE=000
+            -X "$_m" "$_url" 2>>"$TMPD/curl.err") || _rpx=$?
     fi
+    [ "${_rpx:-0}" = 0 ] || RP_CODE=000
+    case "$RP_CODE" in 2*|3*|4*) [ "${MOJOLEARN_RUNPOD_VIA:-auto}" = graphql ] || { _rpx=0; return 0; } ;; esac
+    if python3 "$LEG_GQL" decide "$_m" "$RP_CODE" "${_rpx:-0}" "$_url" 2>>"$TMPD/curl.err"; then
+        echo "rp_call: REST $_m $_url -> HTTP $RP_CODE; answered through GraphQL" >> "$TMPD/curl.err"
+        RP_CODE=$(python3 "$LEG_GQL" --curlrc "$CURLRC" rest "$_m" "$_url" "$RP_BODY" ${_d:+"$_d"} 2>>"$TMPD/curl.err") || RP_CODE=000
+    fi
+    _rpx=0
     return 0
 }
 
@@ -2523,8 +2534,20 @@ _log="$D/deadman.log"
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) dead-man firing for @PODNAME@" >> "$_log"
 _ids=""
 if [ -s "$D/pod_id.txt" ]; then _ids="$(cat "$D/pod_id.txt")"; fi
+# REST unreachable -> GraphQL, through the copy of tools/runpod_graphql.py beside this script
+gql() {  # METHOD URL OUT REST_CODE REST_CURL_EXIT -> prints the code to use
+    if [ -f "$D/runpod_graphql.py" ] && @PY@ "$D/runpod_graphql.py" decide "$1" "$4" "$5" "$2" 2>>"$_log"; then
+        _g=$(@PY@ "$D/runpod_graphql.py" --curlrc "$D/curlrc" rest "$1" "$2" "$3" 2>>"$_log") || _g=000
+        echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $1 $2 through GraphQL -> $_g" >> "$_log"
+        printf '%s' "$_g"
+    else
+        printf '%s' "$4"
+    fi
+}
 if [ -z "$_ids" ]; then
-    curl -K "$D/curlrc" -o "$D/pods.json" -X GET "@HOST@@PODSPATH@" >> "$_log" 2>&1
+    _x=0; _c="$(curl -K "$D/curlrc" -o "$D/pods.json" -w '%{http_code}' -X GET "@HOST@@PODSPATH@" 2>>"$_log")" || _x=$?
+    [ "$_x" = 0 ] || _c=000
+    gql GET "@HOST@@PODSPATH@" "$D/pods.json" "$_c" "$_x" > /dev/null
     _ids="$(@PY@ "$D/byname.py" "$D/pods.json" "@PODNAME@")"
 fi
 if [ -z "$_ids" ]; then
@@ -2532,8 +2555,10 @@ if [ -z "$_ids" ]; then
 else
     for _id in $_ids; do
         for _u in "@HOST@@PODSPATH@/$_id" "@HOSTV1@/v1/pods/$_id"; do
-            _c="$(curl -K "$D/curlrc" -o /dev/null -w '%{http_code}' -X DELETE "$_u" 2>>"$_log")"
+            _x=0; _c="$(curl -K "$D/curlrc" -o /dev/null -w '%{http_code}' -X DELETE "$_u" 2>>"$_log")" || _x=$?
+            [ "$_x" = 0 ] || _c=000
             echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) DELETE $_u -> $_c" >> "$_log"
+            _c="$(gql DELETE "$_u" "$D/delete.json" "$_c" "$_x")"
             case "$_c" in 2*|404) break ;; esac
         done
     done
@@ -2545,6 +2570,7 @@ DEADMAN_EOF
     # The by-name parser is a FILE rather than a heredoc inside the script
     # above, because a heredoc nested in a heredoc is how a generator quietly
     # ships a body that ends early. One file, one job, and `sh -n` can see it.
+    cp "$LEG_GQL" "$_dmd/runpod_graphql.py" || { echo "  cannot copy the GraphQL fallback beside the dead-man"; return 1; }
     cat > "$_dmd/byname.py" <<'BYNAME_EOF'
 import json, sys
 try:

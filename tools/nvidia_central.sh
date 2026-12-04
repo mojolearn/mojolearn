@@ -181,9 +181,17 @@ reconcile() {
     for k in $(live_pods); do
         pod_env $k
         rp_call GET "$RP/pods/$POD_ID"
-        # the v1 host unreachable (000) is not an answer: ask the v2 host (see api_gone in the watcher, 2026-11-20)
+        # the v1 host unreachable (000) is not an answer: ask the v2 host (see api_gone in the watcher, 2026-11-20);
+        # rp_call itself answers through GraphQL when REST is unreachable (tools/runpod_graphql.py)
         [ "$RP_CODE" = 404 ] || [ "$RP_CODE" = 200 ] || rp_call GET "$RP_V2/pods/$POD_ID"
-        if [ "$RP_CODE" = 404 ] || [ "$(rp_py status)" = TERMINATED ]; then retire $k "gone per the RunPod API"; fi
+        if [ "$RP_CODE" = 404 ] || [ "$(rp_py status)" = TERMINATED ]; then
+            # a GraphQL answer retires only when the complete listing also lacks the pod (verify_gone's rule)
+            if [ "$RP_VIA" = graphql ]; then
+                rp_call GET "$RP_V2/pods"
+                { [ "$RP_CODE" = 200 ] && [ "$(rp_py listingvalid)" = yes ] && [ "$(rp_py hasid "$POD_ID")" = no ]; } || continue
+            fi
+            retire $k "gone per the RunPod API"
+        fi
     done
 }
 retire() {  # <key> <why>
@@ -218,6 +226,7 @@ start_watch() {  # <key>
     pod_env $k
     w="$d/watch-$(date +%s)"; mkdir -p "$w"
     ( umask 077; if [ -s "$d/deadman/curlrc" ]; then cp "$d/deadman/curlrc" "$w/curlrc"; elif [ -s "$CURLRC" ]; then cp "$CURLRC" "$w/curlrc"; else : > "$w/curlrc"; fi )
+    cp "$ROOT/tools/runpod_graphql.py" "$w/runpod_graphql.py" || die "cannot copy the GraphQL fallback beside the watcher"
     cat > "$w/watch.sh" <<'WATCH'
 #!/bin/bash
 # tools/nvidia_central.sh's Mac watcher for one shared NVIDIA pod.
@@ -229,12 +238,25 @@ api_gone() {
     [ "@NO_API@" = 1 ] && return 1
     # Both API hosts are asked (2026-11-20: rest.runpod.io answered 000 from this Mac for hours while the v2 host said
     # 404; a deleted pod then stayed "up" in the state and `up` rented nothing). 404 or TERMINATED from either = gone.
-    local c u
+    local c u answered=0
     for u in "@RP@/pods/@POD@" "@RPV2@/pods/@POD@"; do
         c=$(curl -s -m 30 -K "$W/curlrc" -o "$W/pod.json" -w '%{http_code}' "$u")
         [ "$c" = 404 ] && return 0
         [ "$c" = 200 ] && grep -q -E '"(desiredStatus|status)": *"TERMINATED"' "$W/pod.json" && return 0
+        case "$c" in 2*|4*) answered=1 ;; esac
     done
+    [ "$answered" = 0 ] && python3 "$W/runpod_graphql.py" decide GET 000 6 "@RPV2@/pods/@POD@" 2>> "$W/watch.log" || return 1
+    # Neither REST host answered (2026-12-04: rest.runpod.io NXDOMAIN): ask GraphQL through the copy of
+    # tools/runpod_graphql.py beside this script. Gone there needs BOTH the pod read null/TERMINATED AND the pod
+    # absent from a valid complete listing, the rule tools/runpod_pod_lib.sh verify_gone applies.
+    c=$(python3 "$W/runpod_graphql.py" --curlrc "$W/curlrc" rest GET "@RPV2@/pods/@POD@" "$W/pod.json" 2>> "$W/watch.log") || c=000
+    if [ "$c" = 404 ] || { [ "$c" = 200 ] && grep -q -E '"(desiredStatus|status)": *"TERMINATED"' "$W/pod.json"; }; then
+        c=$(python3 "$W/runpod_graphql.py" --curlrc "$W/curlrc" rest GET "@RPV2@/pods" "$W/pods.json" 2>> "$W/watch.log") || c=000
+        [ "$c" = 200 ] && python3 -c 'import json, sys
+d = json.load(open(sys.argv[1])); pods = d.get("pods")
+ok = isinstance(pods, list) and (d.get("pagination") or {}).get("hasNextPage") is False
+sys.exit(0 if ok and all(p.get("id") != sys.argv[2] for p in pods) else 1)' "$W/pods.json" "@POD@" && return 0
+    fi
     return 1
 }
 retire() { [ -d "@D@" ] && mv "@D@" "@D@.down-$(date -u +%Y%m%dT%H%M%SZ)"; log "state retired: $1"; exit 0; }
@@ -245,6 +267,14 @@ delete_pod() {
         c=$(curl -s -m 60 -K "$W/curlrc" -o /dev/null -w '%{http_code}' -X DELETE "$u"); log "DELETE $u -> $c"
         case "$c" in 2*|404) break ;; esac
     done
+    case "$c" in
+        2*|4*) ;;
+        *)  # no REST host answered: terminate through GraphQL (tools/runpod_graphql.py, copied beside this script)
+            if python3 "$W/runpod_graphql.py" decide DELETE 000 6 "@RPV2@/pods/@POD@" 2>> "$W/watch.log"; then
+                c=$(python3 "$W/runpod_graphql.py" --curlrc "$W/curlrc" rest DELETE "@RPV2@/pods/@POD@" "$W/delete.json" 2>> "$W/watch.log") || c=000
+                log "DELETE @POD@ through GraphQL -> $c"
+            fi ;;
+    esac
     for i in 1 2 3 4 5 6 7 8; do api_gone && retire "deleted by the watcher ($1)"; sleep 10; done
     log "@POD@ NOT CONFIRMED GONE after the delete; retrying next round"
 }

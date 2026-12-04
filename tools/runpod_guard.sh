@@ -223,6 +223,14 @@ for u in \"https://api.runpod.io/v2/pods/POD_PLACEHOLDER\" \
     echo \"\$(date -u +%FT%TZ) DELETE \$u -> \$code\" >> /tmp/mojolearn-lease.out
     case \"\$code\" in 2*) exit 0 ;; esac
 done
+# Neither REST host took it (2026-12-04: rest.runpod.io NXDOMAIN): GraphQL podTerminate, the mutation
+# tools/runpod_graphql.py sends. Plain curl, the pod may have no python; any errors member is a failure.
+code=\$(curl -s -o /tmp/mojolearn-lease.gql -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+        -K /tmp/mojolearn-lease.curlrc \
+        --data-binary '{\"query\":\"mutation { podTerminate(input: {podId: \\\"POD_PLACEHOLDER\\\"}) }\"}' \
+        https://api.runpod.io/graphql)
+echo \"\$(date -u +%FT%TZ) GraphQL podTerminate -> \$code\" >> /tmp/mojolearn-lease.out
+if [ \"\$code\" = 200 ] && grep -q '\"podTerminate\"' /tmp/mojolearn-lease.gql && ! grep -q '\"errors\"' /tmp/mojolearn-lease.gql; then exit 0; fi
 echo \"\$(date -u +%FT%TZ) ALL DELETE ENDPOINTS FAILED\" >> /tmp/mojolearn-lease.out
 WATCHDOG
         sed -i \"s/SECONDS_PLACEHOLDER/$secs/g; s/POD_PLACEHOLDER/$pod/g\" \
@@ -340,8 +348,12 @@ reap_one() {
     # the `rm` branch of that spelling returns non-zero and the `||` fires,
     # so a SUCCESSFUL terminate reports FAILED. A pipeline's status is its
     # last command's and an && chain's is the last thing that ran.
+    # REST first; when REST is unreachable, GraphQL through tools/runpod_graphql.py (2026-12-04)
     if curl -fsS -X DELETE "https://api.runpod.io/v2/pods/$_pod" \
-            -K "$GUARD_CURLRC" >/dev/null; then
+            -K "$GUARD_CURLRC" >/dev/null ||
+       { _gc=$(python3 "$HERE/runpod_graphql.py" --curlrc "$GUARD_CURLRC" rest DELETE \
+                   "https://api.runpod.io/v2/pods/$_pod" "$GUARD_CURLRC.gql" 2>/dev/null); rm -f "$GUARD_CURLRC.gql"
+         echo "  REST DELETE failed; GraphQL podTerminate -> $_gc"; [ "$_gc" = 200 ]; }; then
         echo "  terminated"
         if [ -n "$_f" ]; then rm -f "$_f"; fi
     else

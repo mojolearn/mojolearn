@@ -43,7 +43,9 @@ class Cleanup(unittest.TestCase):
         config=root/'curlrc';config.write_text('credential-sentinel-do-not-print')
         env={**os.environ,'CASE':case,'STATE_FILE':str(root/'deleted'),
              'PATH':str(binaries)+os.pathsep+os.environ['PATH'],
-             'TMPD':str(root),'CURLRC':str(config),'POD_NAME':'fixture','LIB':str(ROOT/'tools/runpod_pod_lib.sh')}
+             'TMPD':str(root),'CURLRC':str(config),'POD_NAME':'fixture','LIB':str(ROOT/'tools/runpod_pod_lib.sh'),
+             # these fixtures are the REST contract; the GraphQL fallback has its own in test_runpod_graphql.py
+             'MOJOLEARN_RUNPOD_VIA':'rest'}
         if case.startswith('v2-'):
             env.update(RP='https://api.runpod.io/v2', RP_API_VERSION='2')
         return root,env

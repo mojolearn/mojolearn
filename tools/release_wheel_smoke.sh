@@ -931,7 +931,7 @@ PYREFUSAL
     if ! MOJOLEARN_LEASE_DIR="$OUT/lease" with_timeout 180 sh "$ROOT/tools/runpod_guard.sh" arm "$POD_ID" "$SSH_TARGET" "$LEASE" > "$OUT/arm.log" 2>&1; then
         sed 's/^/    /' "$OUT/arm.log"; die "ARM REFUSED; the pod is not used"
     fi
-    with_timeout 60 ssh $SSH_OPTS $SSH_TARGET "p=\$(cat /tmp/mojolearn-lease.pid 2>/dev/null); kill -0 \"\$p\" 2>/dev/null && echo WATCHDOG_ALIVE pid=\$p; curl -s --max-time 20 -o /dev/null -w 'TOKEN_GET_%{http_code}\n' -K /tmp/mojolearn-lease.curlrc $RP/pods/$POD_ID" > "$OUT/watchdog_check.txt" 2>&1
+    with_timeout 60 ssh $SSH_OPTS $SSH_TARGET "p=\$(cat /tmp/mojolearn-lease.pid 2>/dev/null); kill -0 \"\$p\" 2>/dev/null && echo WATCHDOG_ALIVE pid=\$p; $(pod_token_check_cmd "$POD_ID")" > "$OUT/watchdog_check.txt" 2>&1
     sed 's/^/    /' "$OUT/watchdog_check.txt"
     grep -q WATCHDOG_ALIVE "$OUT/watchdog_check.txt" && grep -q TOKEN_GET_200 "$OUT/watchdog_check.txt" \
         || die "the on-pod watchdog is not alive or its token does not answer 200"
