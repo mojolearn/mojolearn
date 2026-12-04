@@ -260,6 +260,7 @@ def _fdr(c: OracleCase) raises -> List[List[Float64]]:
     _ = len(src)
     _ = len(a)
     _ = len(pw)
+    _ = src^
     var out = List[List[Float64]]()
     out.append(dst^)
     return out^
@@ -291,6 +292,7 @@ def _multipletests(c: OracleCase) raises -> List[List[Float64]]:
     _ = len(src)
     _ = len(a)
     _ = len(pw)
+    _ = src^
     if status[0] != 0:
         raise Error("RuntimeError:  oops - should not be here")
     var reject = List[Float64](length=m, fill=0.0)

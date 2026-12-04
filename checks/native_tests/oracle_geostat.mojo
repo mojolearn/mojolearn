@@ -30,6 +30,7 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
                             c.word("WHICH", 0), len(h), Int(h.unsafe_ptr()), Int(dst.unsafe_ptr()))
         var w = q.write()
         run_host(w.address(), w.count())
+        _ = w^
         _ = len(h)
         res.append(widen(dst))
         return res^
@@ -49,6 +50,7 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
                              Int(gamma.unsafe_ptr()), Int(mean_h.unsafe_ptr()), Int(pairs.unsafe_ptr()))
         var w = q.write()
         run_host(w.address(), w.count())
+        _ = w^
         _ = len(pos)
         _ = len(z)
         _ = len(edges)
