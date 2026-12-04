@@ -27,6 +27,7 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type
 from bindings.py_attr import py_attr
+from bindings.py_scalars import builtin_types
 from bindings.tensor_view import base_format, shape_text
 from bindings.admitted_input_unpack import (
     AdmittedBuf, AdmittedTypedPin, admit_view, admitted_typed_c, admitted_unfilled,
@@ -35,14 +36,14 @@ from bindings.admitted_input_run import admitted_view_kind
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from providers.python.function_device_boundary_door import function_device_admit
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device, _selected_mode
-from pde.pde_body import (
-    PDE_BC_PERIODIC, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, PDE_SW_PERIODIC, PDE_SW_WALL, PDE_SW_EXTRAP,
-)
 from pde.pde_plan import (
     PdeRequest, PDE_OP_HEAT, PDE_OP_ADVECTION, PDE_OP_WAVE, PDE_OP_SHALLOW_WATER, PDE_OP_POISSON_SPECTRAL,
-    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_HEAT_CG, PDE_ADV_UPWIND,
-    PDE_ADV_LAX_WENDROFF, PDE_SW_FIXED, PDE_SW_ADAPTIVE, pde_request_heat, pde_request_advection, pde_request_wave,
-    pde_request_shallow_water, pde_request_spectral, pde_request_heat_spectral, pde_request_burgers,
+    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL,
+)
+from pde.pde_run import (
+    pde_where, pde_op_name, pde_finite, pde_positive, pde_nonnegative, pde_count, pde_bc_code, pde_sw_bc_code,
+    pde_heat_scheme, pde_adv_scheme, pde_check_shape, pde_same_shape, pde_run_here, pde_heat_plan,
+    pde_advection_plan, pde_wave_plan, pde_shallow_water_plan, pde_spectral_plan, pde_burgers_plan,
 )
 from bindings.py_error_raise import native_error_raise, ERR_IMPORT, ERR_RUNTIME, ERR_TYPE
 
@@ -54,82 +55,51 @@ comptime _OWN_MODE = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL els
 #: The fewest points per axis a finite-difference grid takes (a node and its two neighbours).
 comptime _FD_MIN_POINTS = 3
 
-#: The largest point count of one field (every index is an Int32 kernel argument).
-comptime _MAX_POINTS = 1 << 30
-
 
 def _b() raises -> PythonObject:
     return native_loaded_module("builtins")
 
 
-def _op_name(op: Int) -> String:
-    if op == PDE_OP_HEAT:
-        return "heat"
-    if op == PDE_OP_ADVECTION:
-        return "advection"
-    if op == PDE_OP_WAVE:
-        return "wave"
-    if op == PDE_OP_SHALLOW_WATER:
-        return "shallow_water"
-    if op == PDE_OP_POISSON_SPECTRAL:
-        return "spectral_poisson"
-    if op == PDE_OP_HEAT_SPECTRAL:
-        return "spectral_heat"
-    if op == PDE_OP_BURGERS_SPECTRAL:
-        return "spectral_burgers"
-    return "unknown"
+# ---------------------------------------------------------------- UNPACK: the argument words
+# Each reader type-checks and reads one argument; the value refusal is RUN's (pde/pde_run.mojo), made right after
+# the read, where the old reader made it, so the first bad argument is refused in the same words as before.
 
 
-# ---------------------------------------------------------------- the argument words
-
-
-def _where(fname: String) -> String:
-    return "mojolearn.pde." + fname + ": "
+def _number(value: PythonObject, name: String, fname: String) raises -> Float64:
+    """`float(value)`, refused in words for a bool or a non-number."""
+    var bt = builtin_types()
+    if py_type(value) is bt[].t_bool:
+        raise Error("TypeError: " + pde_where(fname) + name + " must be a number, not bool")
+    try:
+        return Float64(py=py_call(bt[].t_float, value))
+    except:
+        raise Error("TypeError: " + pde_where(fname) + name + " must be a number, got "
+                    + String(py_call(_b().repr, value)))
 
 
 def _float(value: PythonObject, name: String, fname: String) raises -> Float64:
-    """`float(value)`, refused in words for a non-number or a non-finite value."""
-    var b = _b()
-    if py_type(value) is b.bool:
-        raise Error("TypeError: " + _where(fname) + name + " must be a number, not bool")
-    var v: Float64
-    try:
-        v = Float64(py=py_call(b.float, value))
-    except:
-        raise Error("TypeError: " + _where(fname) + name + " must be a number, got " + String(py_call(b.repr, value)))
-    if not (v - v == 0.0):  # NaN and the infinities (inf - inf is NaN)
-        raise Error("ValueError: " + _where(fname) + name + " must be finite, got " + String(v))
-    return v
+    return pde_finite(_number(value, name, fname), name, fname)
 
 
 def _positive(value: PythonObject, name: String, fname: String) raises -> Float64:
-    var v = _float(value, name, fname)
-    if not (v > 0.0):
-        raise Error("ValueError: " + _where(fname) + name + " must be > 0, got " + String(v))
-    return v
+    return pde_positive(_float(value, name, fname), name, fname)
 
 
 def _nonnegative(value: PythonObject, name: String, fname: String) raises -> Float64:
-    var v = _float(value, name, fname)
-    if v < 0.0:
-        raise Error("ValueError: " + _where(fname) + name + " must be >= 0, got " + String(v))
-    return v
+    return pde_nonnegative(_float(value, name, fname), name, fname)
 
 
 def _count(value: PythonObject, name: String, fname: String, minimum: Int) raises -> Int:
-    """`operator.index(value)` of at least `minimum`, refused in words (a bool is not a count)."""
-    var b = _b()
-    if py_type(value) is b.bool:
-        raise Error("TypeError: " + _where(fname) + name + " must be an integer, not bool")
+    """`operator.index(value)` (a bool is not a count), refused in words; RUN refuses one below `minimum`."""
+    if py_type(value) is builtin_types()[].t_bool:
+        raise Error("TypeError: " + pde_where(fname) + name + " must be an integer, not bool")
     var n: Int
     try:
         n = Int(py=py_call(native_loaded_module("operator").index, value))
     except:
-        raise Error("TypeError: " + _where(fname) + name + " must be an integer, got "
-                    + String(py_call(b.repr, value)))
-    if n < minimum:
-        raise Error("ValueError: " + _where(fname) + name + " must be >= " + String(minimum) + ", got " + String(n))
-    return n
+        raise Error("TypeError: " + pde_where(fname) + name + " must be an integer, got "
+                    + String(py_call(_b().repr, value)))
+    return pde_count(n, name, fname, minimum)
 
 
 def _per_axis(value: PythonObject, rank: Int, name: String, fname: String, positive: Bool) raises -> List[Float64]:
@@ -139,7 +109,7 @@ def _per_axis(value: PythonObject, rank: Int, name: String, fname: String, posit
     var cls = py_type(value)
     if cls is b.tuple or cls is b.list:
         if len(value) != rank:
-            raise Error("ValueError: " + _where(fname) + name + " has " + String(len(value))
+            raise Error("ValueError: " + pde_where(fname) + name + " has " + String(len(value))
                         + " entries; the field has " + String(rank) + " axes")
         for i in range(rank):  # driver-loop: over the field's axes
             y_out.append(_positive(value[i], name, fname) if positive else _float(value[i], name, fname))
@@ -151,68 +121,26 @@ def _per_axis(value: PythonObject, rank: Int, name: String, fname: String, posit
 
 
 def _word(value: PythonObject, name: String, fname: String) raises -> String:
-    var b = _b()
-    if py_type(value) is not b.str:
-        raise Error("TypeError: " + _where(fname) + name + " must be a string, got " + String(py_call(b.repr, value)))
+    if py_type(value) is not builtin_types()[].t_str:
+        raise Error("TypeError: " + pde_where(fname) + name + " must be a string, got "
+                    + String(py_call(_b().repr, value)))
     return String(py=value)
 
 
-def _bc(value: PythonObject, fname: String) raises -> Int:
-    var s = _word(value, "bc", fname)
-    if s == "periodic":
-        return PDE_BC_PERIODIC
-    if s == "dirichlet":
-        return PDE_BC_DIRICHLET
-    if s == "neumann":
-        return PDE_BC_NEUMANN
-    raise Error("ValueError: " + _where(fname) + "bc must be 'periodic', 'dirichlet' or 'neumann', got '" + s + "'")
-
-
-def _sw_bc(value: PythonObject, fname: String) raises -> Int:
-    var s = _word(value, "bc", fname)
-    if s == "periodic":
-        return PDE_SW_PERIODIC
-    if s == "wall":
-        return PDE_SW_WALL
-    if s == "extrap":
-        return PDE_SW_EXTRAP
-    raise Error("ValueError: " + _where(fname) + "bc must be 'periodic', 'wall' or 'extrap', got '" + s + "'")
-
-
-# ---------------------------------------------------------------- the fields
+# ---------------------------------------------------------------- UNPACK: the fields
 
 
 def _field(source: PythonObject, name: String, fname: String, context: PythonObject, min_points: Int,
            max_rank: Int) raises -> AdmittedBuf:
-    """A real field of rank 1 .. max_rank with at least `min_points` points on every axis, as float32 C-order
-    words: borrowed when it already is, else converted once."""
+    """A real field as float32 C-order words: borrowed when it already is, else converted once. RUN refuses its
+    shape (`pde_check_shape`: rank 1 .. max_rank, at least `min_points` points on every axis)."""
     var hold = AdmittedTypedPin()
     var view = admit_view(source, name, context, hold)
     if base_format(view.fmt).startswith("Z") or (view.is_array and view.dtype.startswith("<c")):
-        raise Error("TypeError: " + _where(fname) + name + " is complex; the solvers take real float32 fields")
-    var rank = len(view.shape)
-    if rank < 1 or rank > max_rank:
-        raise Error("ValueError: " + _where(fname) + name + " must have 1 to " + String(max_rank)
-                    + " axes, got shape " + shape_text(view.shape))
-    var count = 1
-    for i in range(rank):  # driver-loop: over the field's axes
-        if view.shape[i] < min_points:
-            raise Error("ValueError: " + _where(fname) + name + " needs at least " + String(min_points)
-                        + " points on every axis, got shape " + shape_text(view.shape))
-        count *= view.shape[i]
-    if count > _MAX_POINTS:
-        raise Error("ValueError: " + _where(fname) + name + " has more than 2**30 points")
+        raise Error("TypeError: " + pde_where(fname) + name + " is complex; the solvers take real float32 fields")
+    pde_check_shape(view.shape, name, fname, min_points, max_rank)
     _ = admitted_view_kind(view, name)  # a numeric buffer, refused in words otherwise
     return admitted_typed_c(view, hold^, "<f4", name, context)
-
-
-def _same_shape(a: List[Int], b: List[Int]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # driver-loop: over the axes
-        if a[i] != b[i]:
-            return False
-    return True
 
 
 # ---------------------------------------------------------------- the job (UNPACK's product, RUN's input)
@@ -253,11 +181,14 @@ struct PdeJob(Movable):
 
 
 def _route(device_word: PythonObject, fname: String, context: PythonObject, mut job: PdeJob) raises:
-    """UNPACK of `device`, once per call: this image (no Python call) when the call's device is the installation's
-    and its numeric mode is this image's; else the compiled image that runs it."""
+    """UNPACK of `device`, once per call; RUN (`pde_run_here`) decides this image (no Python call) or the compiled
+    image that runs it. The mode is read only when the device leaves the choice to it, as before."""
     var b = _b()
     var device = function_device_admit(device_word, "mojolearn.pde." + fname, True, True, context, b)
-    if not device.host_beside and _selected_mode(b, PythonObject(None), context) == _OWN_MODE:
+    var own_mode = False
+    if not device.host_beside:
+        own_mode = _selected_mode(b, PythonObject(None), context) == _OWN_MODE
+    if pde_run_here(device.host_beside, own_mode):
         job.run_here = True
         return
     job.run_here = False
@@ -282,7 +213,7 @@ def _finish_request(var r: PdeRequest, mut job: PdeJob):
     job.words = r.words()
 
 
-# ---------------------------------------------------------------- the operations
+# ---------------------------------------------------------------- the operations: UNPACK, then RUN's plan
 
 
 def _heat(args: PythonObject, context: PythonObject) raises -> PdeJob:
@@ -299,25 +230,11 @@ def _heat(args: PythonObject, context: PythonObject) raises -> PdeJob:
     var dt = _positive(args[2], "dt", fname)
     var steps = _count(args[3], "steps", fname, 0)
     var dx = _per_axis(args[4], rank, "dx", fname, True)
-    var bc = _bc(args[5], fname)
+    var bc = pde_bc_code(_word(args[5], "bc", fname), fname)
     var g = _float(args[6], "bc_value", fname)
-    var m = _word(args[7], "method", fname)
-    var scheme: Int
-    if m == "explicit":
-        scheme = PDE_HEAT_EXPLICIT
-    elif m == "jacobi":
-        scheme = PDE_HEAT_JACOBI
-    elif m == "cg":
-        scheme = PDE_HEAT_CG
-    else:
-        raise Error("ValueError: " + _where(fname) + "method must be 'explicit', 'jacobi' or 'cg', got '" + m + "'")
+    var scheme = pde_heat_scheme(_word(args[7], "method", fname), fname)
     var iters = _count(args[8], "iterations", fname, 1)
-    var r = PdeRequest(PDE_OP_HEAT, u.shape)
-    r.bc = bc
-    r.steps = steps
-    r.iters = iters
-    r.scheme = scheme
-    pde_request_heat(r, diffusivity, dt, dx, g)
+    var r = pde_heat_plan(u.shape, diffusivity, dt, steps, dx, bc, g, scheme, iters)
     r.in0 = u.addr
     r.out0 = _output(u.shape, context, job.out0)
     job.in0 = Optional[AdmittedBuf](u^)
@@ -339,21 +256,10 @@ def _advection(args: PythonObject, context: PythonObject) raises -> PdeJob:
     var dt = _positive(args[2], "dt", fname)
     var steps = _count(args[3], "steps", fname, 0)
     var dx = _per_axis(args[4], rank, "dx", fname, True)
-    var bc = _bc(args[5], fname)
+    var bc = pde_bc_code(_word(args[5], "bc", fname), fname)
     var g = _float(args[6], "bc_value", fname)
-    var sname = _word(args[7], "scheme", fname)
-    var scheme: Int
-    if sname == "upwind":
-        scheme = PDE_ADV_UPWIND
-    elif sname == "lax-wendroff":
-        scheme = PDE_ADV_LAX_WENDROFF
-    else:
-        raise Error("ValueError: " + _where(fname) + "scheme must be 'upwind' or 'lax-wendroff', got '" + sname + "'")
-    var r = PdeRequest(PDE_OP_ADVECTION, u.shape)
-    r.bc = bc
-    r.steps = steps
-    r.scheme = scheme
-    pde_request_advection(r, velocity, dt, dx, g)
+    var scheme = pde_adv_scheme(_word(args[7], "scheme", fname), fname)
+    var r = pde_advection_plan(u.shape, velocity, dt, steps, dx, bc, g, scheme)
     r.in0 = u.addr
     r.out0 = _output(u.shape, context, job.out0)
     job.in0 = Optional[AdmittedBuf](u^)
@@ -374,17 +280,14 @@ def _wave(args: PythonObject, context: PythonObject) raises -> PdeJob:
     var dt = _positive(args[2], "dt", fname)
     var steps = _count(args[3], "steps", fname, 0)
     var dx = _per_axis(args[4], rank, "dx", fname, True)
-    var bc = _bc(args[6], fname)
+    var bc = pde_bc_code(_word(args[6], "bc", fname), fname)
     var g = _float(args[7], "bc_value", fname)
-    var r = PdeRequest(PDE_OP_WAVE, u.shape)
-    r.bc = bc
-    r.steps = steps
-    pde_request_wave(r, speed, dt, dx, g)
+    var r = pde_wave_plan(u.shape, speed, dt, steps, dx, bc, g)
     r.in0 = u.addr
     if args[5] is not None:
         var v = _field(args[5], "v0", fname, context, _FD_MIN_POINTS, 3)
-        if not _same_shape(v.shape, u.shape):
-            raise Error("ValueError: " + _where(fname) + "v0 has shape " + shape_text(v.shape) + "; u0 has shape "
+        if not pde_same_shape(v.shape, u.shape):
+            raise Error("ValueError: " + pde_where(fname) + "v0 has shape " + shape_text(v.shape) + "; u0 has shape "
                         + shape_text(u.shape))
         r.in1 = v.addr
         job.in1 = Optional[AdmittedBuf](v^)
@@ -404,12 +307,12 @@ def _shallow_water(args: PythonObject, context: PythonObject) raises -> PdeJob:
     _route(args[10], fname, context, job)
     var h = _field(args[0], "h", fname, context, 2, 2)
     if len(h.shape) != 2:
-        raise Error("ValueError: " + _where(fname) + "h must be a 2-D field (ny, nx), got shape "
+        raise Error("ValueError: " + pde_where(fname) + "h must be a 2-D field (ny, nx), got shape "
                     + shape_text(h.shape))
     var hu = _field(args[1], "hu", fname, context, 2, 2)
     var hv = _field(args[2], "hv", fname, context, 2, 2)
-    if not _same_shape(hu.shape, h.shape) or not _same_shape(hv.shape, h.shape):
-        raise Error("ValueError: " + _where(fname) + "h, hu and hv must have one shape, got "
+    if not pde_same_shape(hu.shape, h.shape) or not pde_same_shape(hv.shape, h.shape):
+        raise Error("ValueError: " + pde_where(fname) + "h, hu and hv must have one shape, got "
                     + shape_text(h.shape) + ", " + shape_text(hu.shape) + " and " + shape_text(hv.shape))
     var adaptive = args[3] is None
     var dt = 0.0 if adaptive else _positive(args[3], "dt", fname)
@@ -418,12 +321,8 @@ def _shallow_water(args: PythonObject, context: PythonObject) raises -> PdeJob:
     var dx = _positive(args[6], "dx", fname)
     var dy = _positive(args[7], "dy", fname)
     var grav = _positive(args[8], "grav", fname)
-    var bc = _sw_bc(args[9], fname)
-    var r = PdeRequest(PDE_OP_SHALLOW_WATER, h.shape)
-    r.bc = bc
-    r.steps = steps
-    r.scheme = PDE_SW_ADAPTIVE if adaptive else PDE_SW_FIXED
-    pde_request_shallow_water(r, grav, dx, dy, dt, cfl)
+    var bc = pde_sw_bc_code(_word(args[9], "bc", fname), fname)
+    var r = pde_shallow_water_plan(h.shape, adaptive, dt, cfl, steps, dx, dy, grav, bc)
     r.in0 = h.addr
     r.in1 = hu.addr
     r.in2 = hv.addr
@@ -442,7 +341,7 @@ def _shallow_water(args: PythonObject, context: PythonObject) raises -> PdeJob:
 
 def _spectral(op: Int, args: PythonObject, context: PythonObject) raises -> PdeJob:
     """spectral_poisson: args = (f, length, device); spectral_heat: args = (u0, diffusivity, t, length, device)."""
-    var fname = _op_name(op)
+    var fname = pde_op_name(op)
     var heat = op == PDE_OP_HEAT_SPECTRAL
     if len(args) != (5 if heat else 3):
         var shape = String(" takes (u0, diffusivity, t, length, device)") if heat else String(
@@ -453,12 +352,12 @@ def _spectral(op: Int, args: PythonObject, context: PythonObject) raises -> PdeJ
     var u = _field(args[0], String("u0") if heat else String("f"), fname, context, 1, 3)
     var rank = len(u.shape)
     var length = _per_axis(args[3 if heat else 1], rank, "length", fname, True)
-    var r = PdeRequest(op, u.shape)
+    var diffusivity = 0.0
+    var t = 0.0
     if heat:
-        pde_request_heat_spectral(r, length, _nonnegative(args[1], "diffusivity", fname),
-                                  _nonnegative(args[2], "t", fname))
-    else:
-        pde_request_spectral(r, length)
+        diffusivity = _nonnegative(args[1], "diffusivity", fname)
+        t = _nonnegative(args[2], "t", fname)
+    var r = pde_spectral_plan(op, u.shape, length, diffusivity, t)
     r.in0 = u.addr
     r.out0 = _output(u.shape, context, job.out0)
     job.in0 = Optional[AdmittedBuf](u^)
@@ -474,10 +373,12 @@ def _burgers(args: PythonObject, context: PythonObject) raises -> PdeJob:
     var job = PdeJob(PDE_OP_BURGERS_SPECTRAL)
     _route(args[5], fname, context, job)
     var u = _field(args[0], "u0", fname, context, 2, 1)
-    var r = PdeRequest(PDE_OP_BURGERS_SPECTRAL, u.shape)
-    r.steps = _count(args[3], "steps", fname, 0)
-    pde_request_burgers(r, _positive(args[4], "length", fname), _nonnegative(args[1], "viscosity", fname),
-                        _positive(args[2], "dt", fname))
+    var steps = _count(args[3], "steps", fname, 0)
+    # The old order of the reads: steps, length, viscosity, dt.
+    var length = _positive(args[4], "length", fname)
+    var viscosity = _nonnegative(args[1], "viscosity", fname)
+    var dt = _positive(args[2], "dt", fname)
+    var r = pde_burgers_plan(u.shape, steps, length, viscosity, dt)
     r.in0 = u.addr
     r.out0 = _output(u.shape, context, job.out0)
     job.in0 = Optional[AdmittedBuf](u^)
