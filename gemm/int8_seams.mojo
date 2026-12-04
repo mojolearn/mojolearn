@@ -5,8 +5,8 @@ lane oracle-G3, 2026-12-04.
 
 They were `quantize_int8_value` and `dequant_int8_pinned` of checks/numerics.mojo, which every int8 path imports;
 they live in the gemm area now, with the out-of-range fix below, so the fix rebuilds the low-bit bindings only
-(checks/numerics.mojo is reached by 166 build scripts; its two copies are owed a deletion in the next wave that
-rebuilds it, and nothing imports them any more). Every int8 path (the host oracle, the device flat, parallel,
+(checks/numerics.mojo is reached by 166 build scripts; its two old copies were deleted by lane oracle-G3b,
+2026-12-04). Every int8 path (the host oracle, the device flat, parallel,
 matrix-unit and Apple chunk plans) calls these two functions, so every column changes together.
 
 THE FIX (checks/oracle_fixtures/linalg/quantize_int8.oracle, dequantize_int8.oracle, matmul_int8.oracle):
