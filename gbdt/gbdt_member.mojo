@@ -189,6 +189,13 @@ comptime _INDEX_SPAN = 16777216
 comptime _BLOCKS = 6
 comptime _SCALARS = 9
 #: the image's predict modes (bindings/trees_public_gbdt_door.mojo `_PREDICT_*`)
+#: X IN COLUMN-MAJOR (lane typed-core-L3, wave 4e): a PREDICT / PREDICT_PROBA / DECISION / SCORE whose
+#: `call.flags` has `GB_FLAG_X_COLUMN_MAJOR` gives `call.x` (rows x features) as column-major float32 words,
+#: the layout `GradientBoosting.predict`'s own door admits for anything but a C-order float32 X
+#: (`trees_forest_x`: one cast-and-transpose pass): the resident model reads it as it is (row_major False)
+#: and the per-call parse reads it with no second transpose. Family-local flag; off (every older caller),
+#: X is row-major as before.
+comptime GB_FLAG_X_COLUMN_MAJOR = 137438953472
 comptime _PREDICT_RAW = 0
 comptime _PREDICT_SOFTMAX = 1
 comptime _PREDICT_SIGMOID = 2
@@ -1648,27 +1655,40 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
     var rows = call[].x.rows
     var handle = _resident(slot, entry)
     var coded = len(slot[].cat_map) > 0
+    # GB_FLAG_X_COLUMN_MAJOR: the caller's X is already column-major (the door's own admission layout).
+    var given_cm = (call[].flags & GB_FLAG_X_COLUMN_MAJOR) != 0
     if handle >= 0 and not coded:
-        return xg_resident_predict(entry, handle, call[].x.data, rows, dst, mode, True)
-    var cm = _column_major(call[].x.data, rows, call[].x.cols)
+        return xg_resident_predict(entry, handle, call[].x.data, rows, dst, mode, not given_cm)
+    if given_cm and not coded:
+        return _apply_text(slot, entry, mode, call[].x.data, rows, dst)
+    var cm: List[Float32]
+    if given_cm:
+        # The categorical codes are written over a copy: the caller's X is only read.
+        cm = List[Float32](length=max(rows * call[].x.cols, 1), fill=0.0)
+        unsafe_memcpy(dest=cm.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=rows * call[].x.cols)
+    else:
+        cm = _column_major(call[].x.data, rows, call[].x.cols)
     if coded:
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
         if handle >= 0:
             var wrote = xg_resident_predict(entry, handle, Int(cm.unsafe_ptr()), rows, dst, mode, False)
             _ = len(cm)
             return wrote
-    var text = Int(slot[].text.unsafe_ptr())
-    var nbytes = slot[].text.byte_length()
-    var width: Int
-    if mode == _PREDICT_RAW and slot[].dim == 1:
-        var wrote = xg_predict(entry, text, nbytes, Int(cm.unsafe_ptr()), rows, dst)
-        if wrote != rows:
-            raise Error("RuntimeError: mojolearn: predict wrote " + String(wrote) + " of " + String(rows) + " rows")
-        width = 1
-    else:
-        width = xg_predict_multi(entry, text, nbytes, Int(cm.unsafe_ptr()), rows, dst, mode)
+    var width = _apply_text(slot, entry, mode, Int(cm.unsafe_ptr()), rows, dst)
     _ = len(cm)
     return width
+
+
+def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, dst: Int) raises -> Int:
+    """The per-call parse of the model text over the column-major X at `cm`; the width per row written."""
+    var text = Int(slot[].text.unsafe_ptr())
+    var nbytes = slot[].text.byte_length()
+    if mode == _PREDICT_RAW and slot[].dim == 1:
+        var wrote = xg_predict(entry, text, nbytes, cm, rows, dst)
+        if wrote != rows:
+            raise Error("RuntimeError: mojolearn: predict wrote " + String(wrote) + " of " + String(rows) + " rows")
+        return 1
+    return xg_predict_multi(entry, text, nbytes, cm, rows, dst, mode)
 
 
 def _binary_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) raises:
