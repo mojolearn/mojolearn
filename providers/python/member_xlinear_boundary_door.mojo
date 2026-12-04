@@ -2008,9 +2008,14 @@ def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, sourc
     if x.rows == 0:
         return Python.tuple(mean, std)
     var link = _int(stored_link)
-    var held = _xl_regressor_hold(model, fields, link, entries, context)
-    if not _xl_posterior_same(fields, held, ard, s_source, offset_source):
-        held = _xl_regressor_import(model, fields, link, entries, context)
+    var held: MemberHeldView
+    try:
+        held = _xl_regressor_hold(model, fields, link, entries, context)
+        if not _xl_posterior_same(fields, held, ard, s_source, offset_source):
+            held = _xl_regressor_import(model, fields, link, entries, context)
+    except error:
+        _xl_posterior_refuse(error^, model, fields, ard, s_source, offset_source, x.cols)
+        return Python.tuple(mean, std)  # unreachable: the refusal always raises
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.y = MemberMatrix(labels_address(mean), x.rows, 1)
@@ -2021,10 +2026,47 @@ def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT_STD, call)
     except error:
-        _xl_refuse_as_model(error^, model)
+        _xl_posterior_refuse(error^, model, fields, ard, s_source, offset_source, x.cols)
     _ = x
     _ = held.keeper
     return Python.tuple(mean, std)
+
+
+def _xl_posterior_refuse(var error: Error, model: PythonObject, fields: PythonObject, ard: Bool,
+    s_source: PythonObject, offset_source: PythonObject, d: Int) raises:
+    """FAILURE PATH ONLY (lane typed-core-L1 audit, 2026-12-04): the old
+    door's posterior refusals of predict(return_std=True) in its order and
+    words (`xl_bayes_predict_std` at f2ed0dbf1e): X_offset_, then lambda_
+    (ARD) or the factor (BayesianRidge) against n_features_in_, then ARD's
+    sigma_ against the kept features. The member's import and PREDICT_STD
+    refuse the same faults in their own words (or as "holds no posterior");
+    this restores the public ones. Nothing runs on success."""
+    var nk = x_linear_keys()
+    var name = _name(model)
+    var sizes_read = True
+    var offset_size = 0
+    var other_size = 0
+    var s_size = 0
+    try:
+        offset_size = Int(py=offset_source.size)
+        s_size = Int(py=s_source.size)
+        if ard:
+            other_size = Int(py=py_item(fields, nk[].k_lambda_).size)
+        else:
+            var ev = py_get(fields, nk[].k__bayes_ev)
+            other_size = d if ev is None else Int(py=ev.size)
+    except:
+        sizes_read = False
+    if sizes_read:
+        if offset_size != d:
+            raise Error("ValueError: mojolearn " + name + ": X_offset_ does not match n_features_in_")
+        if ard and other_size != d:
+            raise Error("ValueError: mojolearn " + name + ": lambda_ does not match n_features_in_")
+        if not ard and (other_size != d or s_size != d * d):
+            raise Error("ValueError: mojolearn " + name + ": the posterior factor does not match n_features_in_")
+    if String(error).endswith("member state's sigma_ does not match its kept features"):
+        raise Error("ValueError: mojolearn " + name + ": sigma_ does not match the kept features")
+    _xl_refuse_as_model(error^, model)
 
 
 # ------------------------------------------------- RidgeClassifier (wave 4f)
