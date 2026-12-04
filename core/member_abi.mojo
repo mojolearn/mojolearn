@@ -335,6 +335,16 @@ comptime MEMBER_PREDICT_SPAN = 8192
 #: from them (one epoch), a first PARTIAL_FIT starting fresh. 0 (the
 #: default): no checkpoint is kept and PARTIAL_FIT is refused, as before.
 comptime MEMBER_FIT_CHECKPOINT = 67108864
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_PARTIAL_FIT / MEMBER_OP_PREDICT /
+#: MEMBER_OP_PREDICT_PROBA / MEMBER_OP_IMPORT of a kind whose estimator has
+#: fit and predict options beyond the NEW words (lane typed-core-L7, wave
+#: 4e): THE ESTIMATOR'S OPTIONS. `call.params` (`param_count` words) holds
+#: the kind's option words for this one call (the kind documents them:
+#: directions, per-step output, lent addresses of lengths, weights, initial
+#: states, validation data), read during the call only; FIT keeps the
+#: option-dependent blocks (validation curve, loop record) as EXPORT blocks.
+#: 0 (the default): `call.params` keeps its meaning (words to renew).
+comptime MEMBER_FIT_OPTIONS = 134217728
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
