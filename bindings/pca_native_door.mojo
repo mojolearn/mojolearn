@@ -15,8 +15,9 @@ from providers.python.linear_metadata_boundary_door import classical_is_fitted
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.pca_metadata_unpack import pca_dictionary, pca_fields, pca_entries
 from bindings.pca_metadata_pack import pca_initialize, pca_get_params, pca_set_params
-from bindings.pca_fit_native_door import pca_fit_operation
-from bindings.pca_query_native_unpack import pca_query_operation
+# Lane typed-core-L5 wave 4e: fit, fit_transform, transform and inverse_transform run over the decomposition
+# member with the view hold (providers/python/member_decomposition_boundary_door.mojo `pca_public_*`).
+from providers.python.member_decomposition_boundary_door import pca_public_fit, pca_public_query
 from x_decomp.pca_descriptor_boundary_run import pca_mode, pca_vendor
 from bindings.pca_archive_pack import pca_archive_save, pca_archive_load
 from bindings.pca_keys_unpack import (
@@ -79,10 +80,10 @@ def pca_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
             # The query's native PCA provider owns sparse/pandas/Torch and
             # ordinary buffer admission. Sequential's narrower generic
             # admission must not preempt those supported native paths.
-            result = pca_query_operation(model, args[0], operation == PCA_OPN_INVERSE_TRANSFORM, context)
+            result = pca_public_query(model, args[0], operation == PCA_OPN_INVERSE_TRANSFORM, context)
             return result.steal_data()
         if operation == PCA_OPN_FIT or operation == PCA_OPN_FIT_TRANSFORM:
-            result = pca_fit_operation(model, args, operation == PCA_OPN_FIT_TRANSFORM, context)
+            result = pca_public_fit(model, args, operation == PCA_OPN_FIT_TRANSFORM, context)
             return result.steal_data()
         # Archive paths use the strict shared native path/file admission;
         # other legacy operations retain their existing generic admission.

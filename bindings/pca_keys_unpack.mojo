@@ -73,7 +73,6 @@ struct PcaKeys(Defaultable, Movable):
     var k_pca_class: PythonObject
     var k_pca_dictionary_descriptor: PythonObject
     var k_pca_fit_scalar_context: PythonObject
-    var k_pca_fold_factory: PythonObject
     var k_pca_parameters: PythonObject
     var k_pca_state: PythonObject
     var k_power_iteration_normalizer: PythonObject
@@ -134,7 +133,6 @@ struct PcaKeys(Defaultable, Movable):
         self.k_pca_class = PythonObject(None)
         self.k_pca_dictionary_descriptor = PythonObject(None)
         self.k_pca_fit_scalar_context = PythonObject(None)
-        self.k_pca_fold_factory = PythonObject(None)
         self.k_pca_parameters = PythonObject(None)
         self.k_pca_state = PythonObject(None)
         self.k_power_iteration_normalizer = PythonObject(None)
@@ -199,7 +197,6 @@ def _pca_keys_fill(nk: UnsafePointer[PcaKeys, MutUntrackedOrigin]) raises:
     nk[].k_pca_class = py_key("pca_class")
     nk[].k_pca_dictionary_descriptor = py_key("pca_dictionary_descriptor")
     nk[].k_pca_fit_scalar_context = py_key("pca_fit_scalar_context")
-    nk[].k_pca_fold_factory = py_key("pca_fold_factory")
     nk[].k_pca_parameters = py_key("pca_parameters")
     nk[].k_pca_state = py_key("pca_state")
     nk[].k_power_iteration_normalizer = py_key("power_iteration_normalizer")
