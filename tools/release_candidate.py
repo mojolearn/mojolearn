@@ -127,11 +127,19 @@ STEPS = ("reuse-plan", "linux-builds", "linux-wait", "linux-assemble", "linux-pa
 APPLE_STEPS = ("macos-build",)
 #: The exit status of a build whose Linux wheels are packed and whose Apple wheel failed.
 APPLE_FAILED_EXIT = 3
+#: THE FULL NATIVE CHECKS OF AN A SET (Andrew, 2026-12-04; lane ci-native-checks; tools/release_native_checks.py):
+#: native-checks.yml suite=checks (the CPU column) for the commit, dispatched at the start beside the Linux legs and
+#: waited for with them; the build's result says "native checks P/N" with the failing names and candidate.json
+#: records it (`native_checks`). A measurement build reports and never refuses on it (a release refuses to
+#: publish). The run id is in state.json `native_checks`; a resume reuses the run of the same commit. Not for a B
+#: arm (the checks compile the source without build defines, which the A set already ran) nor the pack runner.
+NATIVE_STEPS = ("native-checks",)
 
 
 def run_steps(a, defines, release):
     """The Release steps this build runs, in STEP_TABLE order: STEPS, plus APPLE_STEPS for an A set."""
-    want = set(STEPS) | (set(APPLE_STEPS) if not (defines or a.pack_here or a.no_apple) else set())
+    want = set(STEPS) | (set(APPLE_STEPS) if not (defines or a.pack_here or a.no_apple) else set()) \
+        | (set(NATIVE_STEPS) if not (defines or a.pack_here) else set())
     return [s for s, _, _, _ in release.STEP_TABLE if s in want]
 VENDORS = ("nvidia", "amd")
 #: --record DEVICE: the release steps that record that device's column (and its device checks) alone, on this build's
@@ -712,11 +720,22 @@ def write_candidate(a, r, release, C, work, cand, vendors, version, defines, lab
                manifests=manifests, refs_before=before, refs_after=after, made=release.now(),
                pack=pack_record(r.state.get("remote_pack"), a.pack_here),
                over_pypi_limit=over_limit_record(final),
+               native_checks=(r.recorded("native-checks") or {}).get("native_checks"),
                **({"base": reused_from_base(plan)} if plan and (plan.get("previous") or {}).get("base") else {}),
                **(untimed_record(plan, targets) if plan else {}))
     release.write_json(final / "candidate.json", doc)
     print(f"measurement build: {final}/candidate.json")
     return 0
+
+
+def native_checks_line(r):
+    """The build result's native-checks line: the step's recorded verdict ("native checks P/N; ... failing names"),
+    or why there is none (the step failed or never ran)."""
+    rec = r.recorded("native-checks")
+    if rec:
+        return str(rec.get("result", ""))
+    why = ((r.state.get("failures") or {}).get("native-checks") or {}).get("error")
+    return "native checks: NOT KNOWN (" + (str(why)[:300] if why else "the step did not run") + ")"
 
 
 def over_limit_record(final):
@@ -976,6 +995,9 @@ def main(argv=None, release=None):
             print("measurement build: APPLE BUILD FAILED (the Linux wheels are packed and recorded): "
                   + "; ".join(f"{k}: {str(v)[:300]}" for k, v in apple_failed.items()))
             rc = 0
+    native = native_checks_line(r) if set(NATIVE_STEPS) & set(steps) and not a.dry_run else None
+    if native:
+        print(f"measurement build: {native}")
     plan = r.plan() if defines else None
     if plan:
         print(arm_summary(owed_arm or label, plan))
