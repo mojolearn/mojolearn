@@ -306,7 +306,7 @@ comptime MEMBER_X_UNTESTED = 4
 #: series x observations, kept BORROWED (the caller pins it for the state's
 #: life, as its public `_y`); PREDICT: `dst` is series x horizon. 0 (the
 #: default): observations x series, copied at FIT, as before.
-comptime MEMBER_SERIES_MAJOR = 8
+comptime MEMBER_SERIES_MAJOR = 32
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
