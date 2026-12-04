@@ -105,7 +105,11 @@ def lle_iterate[E: Exec](
         X = k.mm(X, Vt, False, True)
         Y = take_want(X, p, a.nc)
         var sw = take_want(S, p, a.nc)
-        if it >= 2 and Float64(sel_fold(SEL_MAX, sw.p(), 0, sw.n())) <= a.floor:
+        var top = Float64(0)
+        if it >= 2:
+            top = Float64(sel_fold(SEL_MAX, sw.p(), 0, sw.n()))
+        _ = sw^  # sel_fold reads sw through sw.p(): freed only after it (Mojo frees a local at its last named use)
+        if it >= 2 and top <= a.floor:
             return 1
         if have_prev:
             var Em = k.ew2(OP_SUB, Y, k.mm(prev, k.mm(prev, Y, True, False), False, False))
