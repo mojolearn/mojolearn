@@ -33,6 +33,41 @@ def member_family_view(pin: PythonObject, address: Int, rows: Int, cols: Int, ty
     or "<i4" (four-byte words)."""
     var itemsize = 4
     var count = rows * (1 if cols == 0 else cols)
+    var shape = Python.tuple(rows) if cols == 0 else Python.tuple(rows, cols)
+    var strides = Python.tuple(itemsize) if cols == 0 else Python.tuple(cols * itemsize, itemsize)
+    return _family_view(pin, address, count, shape, strides, 1 if cols == 0 else 2, typestr, readonly, context)
+
+
+def member_family_view_shape(pin: PythonObject, address: Int, shape: List[Int], typestr: String, readonly: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`member_family_view` of rank 1 to 3 (lane typed-core-L4 wave 4g: the
+    mixtures' k x d x d precision factors and by-type covariances): a C-order
+    view of `shape` over a member state's EXPORT block, pinned by `pin`."""
+    var itemsize = 4
+    var rank = len(shape)
+    var dims: PythonObject
+    var strides: PythonObject
+    var count: Int
+    if rank == 1:
+        count = shape[0]
+        dims = Python.tuple(shape[0])
+        strides = Python.tuple(itemsize)
+    elif rank == 2:
+        count = shape[0] * shape[1]
+        dims = Python.tuple(shape[0], shape[1])
+        strides = Python.tuple(shape[1] * itemsize, itemsize)
+    elif rank == 3:
+        count = shape[0] * shape[1] * shape[2]
+        dims = Python.tuple(shape[0], shape[1], shape[2])
+        strides = Python.tuple(shape[1] * shape[2] * itemsize, shape[2] * itemsize, itemsize)
+    else:
+        raise Error("RuntimeError: mojolearn: a fitted view has rank 1 to 3")
+    return _family_view(pin, address, count, dims, strides, rank, typestr, readonly, context)
+
+
+def _family_view(pin: PythonObject, address: Int, count: Int, shape: PythonObject, strides: PythonObject, ndim: Int,
+    typestr: String, readonly: Bool, context: PythonObject) raises -> PythonObject:
+    var itemsize = 4
     var nbytes = count * itemsize
     if address == 0 and nbytes != 0:
         raise Error("RuntimeError: mojolearn: a fitted block has no words")
@@ -40,8 +75,6 @@ def member_family_view(pin: PythonObject, address: Int, rows: Int, cols: Int, ty
     var ck = classical_keys()
     var cls = py_item(context, ck[].k_array_class)
     _ = array_storage_admit(cls, cls, py_item(context, ck[].k_array_storage_slots), "Array native output")
-    var shape = Python.tuple(rows) if cols == 0 else Python.tuple(rows, cols)
-    var strides = Python.tuple(itemsize) if cols == 0 else Python.tuple(cols * itemsize, itemsize)
     var array = native_storage_allocate(cls)
     py_setattr(array, "_store", PythonObject(None))
     py_setattr(array, "_base", PythonObject(None))
@@ -51,7 +84,7 @@ def member_family_view(pin: PythonObject, address: Int, rows: Int, cols: Int, ty
     py_setattr(array, "_readonly", PythonObject(readonly))
     py_setattr(array, "shape", shape)
     py_setattr(array, "dtype", PythonObject(typestr))
-    py_setattr(array, "ndim", PythonObject(1 if cols == 0 else 2))
+    py_setattr(array, "ndim", PythonObject(ndim))
     py_setattr(array, "size", PythonObject(count))
     py_setattr(array, "nbytes", PythonObject(nbytes))
     py_setattr(array, "itemsize", PythonObject(itemsize))
