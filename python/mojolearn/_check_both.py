@@ -711,11 +711,19 @@ def _cpu_answered(ml, cpu):
 def _route_of(est):
     """What the estimator itself says it runs on: its `device` parameter as
     given (None: this installation's device) and the vendor of the compiled
-    binary it uses (`vendor_used`)."""
-    try:
-        used = est.vendor_used()
-    except Exception as exc:
-        used = f"unknown ({type(exc).__name__})"
+    binary it uses (`vendor_used`). A class with no `vendor_used` (one
+    whose only mixin is CheckMixin: AalenJohansenFitter, FineGrayFitter,
+    IPWEstimator, LogisticRegressionPropensityModel, ...) has no read-back:
+    its vendor is None, and `_require_sides` then asks for the loaded CPU
+    binary instead (lane verify-fix, 2026-12-04: such a class read
+    "unknown (AttributeError)" and every check of it was NOT RUN)."""
+    if not callable(getattr(est, "vendor_used", None)):
+        used = None
+    else:
+        try:
+            used = est.vendor_used()
+        except Exception as exc:
+            used = f"unknown ({type(exc).__name__})"
     try:
         device = est.get_params(deep=False).get("device")
     except Exception:
@@ -788,16 +796,21 @@ def _cap_rows(fit, max_rows):
             max_rows, rows)
 
 
+def _read_back(side):
+    """True when the side's route names the binary's vendor (`_route_of`: None for a class with no read-back)."""
+    return "route" in side and side["route"].get("vendor_used") is not None
+
+
 def _require_sides(ml, gpu, cpu):
     """Refuse a check whose sides did not run where they say. With both sides
     and both routes: `_require_two_devices`. With the CPU side alone (an
     installation without a GPU): the CPU side's route must be the CPU binary.
     With a GPU side and a CPU model loaded through `host_model` (no route): a
     CPU binary must have answered."""
-    if gpu is not None and "route" in gpu and "route" in cpu:
+    if gpu is not None and _read_back(gpu) and _read_back(cpu):
         _require_two_devices(ml, gpu, cpu)
         return
-    if "route" in cpu and cpu["route"]["vendor_used"] != "cpu":
+    if _read_back(cpu) and cpu["route"]["vendor_used"] != "cpu":
         raise NotChecked(f"the CPU side ran on {cpu['route']['vendor_used']}, not the CPU binary, so device='cpu' "
                          "did not select it")
     if gpu is not None and not _cpu_answered(ml, cpu):
@@ -975,7 +988,9 @@ def environment_lines(env):
     if route:
         given = route.get("device")
         shown = "device=None (this installation's device)" if given is None else f"device={given!r}"
-        lines.append(f"  route     {shown} in this process, binary vendor {route.get('vendor_used')}")
+        used = route.get("vendor_used")
+        used = "not read back (the class has no vendor_used)" if used is None else used
+        lines.append(f"  route     {shown} in this process, binary vendor {used}")
     lines.append(f"  wheel     mojolearn {env.get('version')}, {env.get('mode')} mode")
     lines.append(f"  binaries  {where} ({binaries.get('loaded', 0)} loaded)")
     return lines

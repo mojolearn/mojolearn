@@ -217,7 +217,7 @@ def _(ml, X, yc, yr, Xh=None):
 @lane("fn-lowbit-unpack")
 def _(ml, X, yc, yr, Xh=None):
     """mojolearn.lowbit.unpack (`materialize`), the dict form no lane called (lane fault-verify, 2026-12-02; RECORD
-    OWED): two 16 x 8 float32 projection weights and a 1-D bias from the hashed stream, packed to bf16 and to int8
+    OWED): two 16 x 8 float32 projection weights and a 1-D bias from the hashed stream, packed to bfloat16 and to int8
     (`lowbit.pack`), then unpacked; the part is each float32 tensor in name order and the stored format, and the bias
     must come back unchanged (a non-packed tensor passes through). Both sides. Arms: fv-lowbit-unpack-from-bf16-cpu
     (cpu), fv-lowbit-unpack-gemm-lowbit (gpu)."""
@@ -225,7 +225,9 @@ def _(ml, X, yc, yr, Xh=None):
          "b.weight": _hw((16, 8), "fn-lowbit-unpack:b", -2.0, 2.0),
          "a.bias": _hw((16,), "fn-lowbit-unpack:c", -1.0, 1.0)}
     parts = {}
-    for fmt in ("bf16", "int8"):  # driver-loop: over the two storage formats
+    # lane verify-fix (2026-12-04): the product's spelling is 'bfloat16' (lowbit.pack's fmt; 'bf16' is refused as an
+    # unknown format, so the lane was REFUSED on every side)
+    for fmt in ("bfloat16", "int8"):  # driver-loop: over the two storage formats
         out, stored = ml.lowbit.unpack(ml.lowbit.pack(w, fmt))
         if not np.array_equal(np.asarray(out["a.bias"]), w["a.bias"]):
             raise AssertionError(f"fn-lowbit-unpack: the unpacked bias moved ({fmt})")

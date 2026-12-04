@@ -106,6 +106,15 @@ NON_COMPUTING = frozenset((
     # no device"). Lane cross-vendor-fold (arms-all-api-2) read NoDevice on state_hash on both sides (verify smoke of
     # 4ee0bc99c7, L40S and Apple); the folds beside them, fold_pair and ordered_fold, take device= and carry the side
     "state_hash", "trainer_state_hash",
+    # lane verify-fix (2026-12-04; verify smoke of e548b8bab7, CPU): names that take no device by design and read
+    # NoDevice through the view. The particle filters' state-space models hold parameters only (python/mojolearn/
+    # _seqmc_pf.py: "nothing in them is called during a run"; the ParticleFilter that reads them carries the side):
+    # lanes fn-seqmc-*, generic-*-seqmc. OverlapResult is the result container overlap_diagnostics returns (as
+    # BootstrapResult): generic-*-causal, check-generic-causal. `digest` reads a fitted model's or a result's hash
+    # where that object lives: fn-survival-digest-*, fn-mcrisk-copula-digest, fn-mixedmodels-explicit, nlme-digest.
+    "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace",
+    "OverlapResult",
+    "digest",
 ))
 
 

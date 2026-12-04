@@ -972,7 +972,18 @@ def _mi_affine_transform(args: PythonObject, context: PythonObject) raises -> Py
     else:
         raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim) or (ndim + 1, "
                     + "ndim + 1)")
-    if not homogeneous:
+    if not homogeneous and classical_is_array(args[3], context):
+        # a mojolearn Array offset (register_rigid and register_affine return one): its words, admitted as float32
+        # like the matrix (the item path below took it for a scalar and refused it: "scalar model state requires
+        # native values"; lane verify-fix, 2026-12-04, lane fn-medimg-registration). Float32 of each word, as below.
+        var ob = _mi_admit_image(args[3], "offset", where, context)
+        if len(ob.shape) != 1 or ob.shape[0] != rank:
+            raise Error("RuntimeError: " + where + ": offset must have one value per axis")
+        var ow = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ob.addr)
+        for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+            words[rank * rank + i] = ow[i]
+        _ = ob^
+    elif not homogeneous:
         var off = _mi_items(args[3], "offset", where, context)
         if len(off) == 1 and not _mi_is_seq(args[3], context):
             var o = _mi_real(off[0], "offset", where, context)

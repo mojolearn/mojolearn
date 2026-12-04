@@ -60,6 +60,10 @@ def _functions_arrays(v, out):
     elif isinstance(v, (tuple, list)):
         for item in v:  # glue: a result tuple's members, in order
             _functions_arrays(item, out)
+    elif isinstance(v, (str, np.str_)):
+        # lane verify-fix (2026-12-04): text (solve_qp's info.status "solved") as its UTF-8 bytes, the spelling of a
+        # dict key above; np.asarray made a <U array, which `_h` refuses (fn-optimize-qp was REFUSED on every side)
+        out.append(np.frombuffer(str(v).encode("utf-8"), dtype=np.uint8))
     elif isinstance(v, (bool, np.bool_)):
         out.append(np.asarray([int(v)], dtype=np.uint8))
     elif isinstance(v, (int, np.integer)):

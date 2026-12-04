@@ -34,7 +34,7 @@ from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
 from autograd.model_ops import OP_AGM_NEXT_TOKEN  # lane p090n-bytelm
 from core.cast_in import CAST_KIND_SIGNED, CastIn
-from autograd.cast_ops import gather_labels_device, upload_cast, validation_codes
+from autograd.cast_ops import gather_labels_device, upload_cast, upload_cast_i32, validation_codes
 # Description version 2 (lane ag-rankn-python, plan AUTOGRAD_RANKN (git history)
 # section 5): per-sample input shapes of any rank and the shape layers.
 from autograd.rankn import RN_MAX_RANK, ShapeN
@@ -1731,10 +1731,15 @@ def _fused_codes(cfg: FitConfig) -> Bool:
 def _token_ids[E: Exec](mut ex: E, Y: CastIn, N: Int, T: Int, dst: FP, what: String) raises:
     """dst (N * T float values) = the int32 token ids of Y (N, T), exactly (OP_ONE_HOT's code-value form). No scan
     of the ids (lane p090n-sambafix): the masked head form is chosen once a fit by compile's ignore_index."""
-    if Y.count() != N * T or Y.kind != CAST_KIND_SIGNED or Y.itemsize != 4 or not Y.is_c_order():
-        raise Error(what + " must be the (n_samples, " + String(T) + ") C-contiguous int32 token ids")
+    # lane verify-fix (2026-12-04): a strided int32 view (`ids[:, 1:]`, the next-token targets of a window) is read
+    # through upload_cast_i32: one upload of its span and one OP_CAST_I32 launch (the same int32 words); C order stays
+    # one plain upload. It was refused ("C-contiguous int32 token ids"), which python/mojolearn/tests/
+    # test_language_model_boundary.py (a strided y equals its copy) and lanes sequence-language-model /
+    # sequence-composed-state contradict. Bits unchanged.
+    if Y.count() != N * T or Y.kind != CAST_KIND_SIGNED or Y.itemsize != 4:
+        raise Error(what + " must be the (n_samples, " + String(T) + ") int32 token ids")
     var ids = ex.alloc(N * T)
-    ex.upload(ids, FP(unsafe_from_address=Y.addr), N * T)
+    upload_cast_i32(ex, ids, Y, what)
     var oh = Args()
     oh.p0 = ids
     oh.p1 = dst

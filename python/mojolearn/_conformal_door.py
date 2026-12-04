@@ -47,6 +47,14 @@ def _connect():
     from ._native_labels_bridge import label_context
     context = _state_context()
     context.update(label_context())
+    # the classifier label class a wrapped classifier's classes_ is (bindings/conformal_estimator_door.mojo
+    # `class_codes_of` copies it as a plain list through bindings/label_admission_native_pack.mojo), with the class
+    # metadata that copy checks; lane verify-fix, 2026-12-04
+    from . import _native_family_bridge
+    shared = _native_family_bridge.shared_context()
+    context.update(classifier_labels_class=shared["classifier_labels_class"],
+                   classifier_labels_namespace=shared["classifier_labels_namespace"],
+                   classifier_labels_mro=shared["classifier_labels_mro"])
     try:
         module = _backend.load_host_module("_mojolearn_x_conformal_host")  # import-time: the family's host binding
         entry = module.x_conformal_call
