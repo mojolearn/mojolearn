@@ -184,6 +184,7 @@ from x_linear.door_run import (
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
 )
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
+from core.member_abi import MEMBER_CODES_ADMITTED
 from core.member_abi import MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_X_FOLD_GIVEN, MEMBER_HOME_DEVICE
 from core.admitted_refusals import door_rows_refuse
 from x_linear.door_run import (
@@ -1613,10 +1614,13 @@ def _cls_fit(slot: _SlotP, call: _CallP) raises:
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
     var d = call[].x.cols
-    _codes_view(call[].y, n, "y", estimator)
     var k = call[].classes
-    if k < 2:
-        raise Error("mojolearn " + estimator + ": y has one class")
+    # MEMBER_CODES_ADMITTED (lane typed-core-L1 wave 4g): the public door
+    # encoded the codes and refused one class; these two repeats are skipped.
+    if (call[].flags & MEMBER_CODES_ADMITTED) == 0:
+        _codes_view(call[].y, n, "y", estimator)
+        if k < 2:
+            raise Error("mojolearn " + estimator + ": y has one class")
     var outputs = 1 if k == 2 else k
     if _kind(slot) == XL_MEMBER_LOGISTIC_CV:
         var words = slot[].params.copy()

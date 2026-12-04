@@ -1871,6 +1871,17 @@ def _xl_refuse_as_model(var error: Error, model: PythonObject) raises:
     var text = String(error)
     if text.startswith("Input X contains NaN or infinity ("):
         raise Error(admitted_finite_wording(_name(model)))
+    # RidgeCV's split route (lane typed-core-L1 wave 4g): the old door's
+    # split checks (x_linear/door_run.mojo `xl_cv_roles_run`,
+    # `xl_cv_roles_limit`) named the estimator's own class; the member names
+    # its kind, so those wordings are raised again with `_name(model)`
+    var kind_words = "mojolearn RidgeCV: "
+    if text.startswith("mojolearn RidgeCV: a cv split ") or text.startswith("mojolearn RidgeCV: every cv split "):
+        raise Error("mojolearn " + _name(model) + ": " + String(text[byte=kind_words.byte_length():text.byte_length()]))
+    var limit_words = "NotImplementedError: mojolearn RidgeCV: "
+    if text.startswith("NotImplementedError: mojolearn RidgeCV: cv splits that are not a partition"):
+        raise Error("NotImplementedError: mojolearn " + _name(model) + ": "
+            + String(text[byte=limit_words.byte_length():text.byte_length()]))
     var singular = "mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
     if not text.startswith(singular):
         # RidgeClassifier's (lane typed-core-L1 wave 4f): the old
@@ -2057,7 +2068,9 @@ def xl_ridge_classifier_public_fit(model: PythonObject, args: PythonObject, entr
         w_keep = w.array
         w_addr = w.address
         _ = w^
-    var flags = 0
+    # the codes and their count are the door's own (encoded and refused
+    # above): the member does not repeat the two checks
+    var flags = MEMBER_CODES_ADMITTED
     var table = PythonObject(None)
     var class_weight = py_item(fields, nk[].k_class_weight)
     if class_weight is not None:
@@ -2065,7 +2078,7 @@ def xl_ridge_classifier_public_fit(model: PythonObject, args: PythonObject, entr
         # 'balanced' from the unweighted class counts: the door's table
         var weights = xl_class_weights_unpack(class_weight, labels.classes, context)
         table = weights[0]
-        flags = MEMBER_CW_GIVEN | (MEMBER_CW_GIVEN_BALANCED if weights[1] else 0)
+        flags |= MEMBER_CW_GIVEN | (MEMBER_CW_GIVEN_BALANCED if weights[1] else 0)
     var plan = _xl_public_plan(model, entries, context)
     plan.params = words^
     var view = x.view()
