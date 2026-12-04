@@ -187,6 +187,11 @@ comptime FM_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 6
 #: asked, or an imported state). Family-local flag; off, a fit asks nothing (every older caller).
 comptime FM_FLAG_FIT_LOOP = 1048576
 comptime FM_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 7
+#: ONE CLASS (lane typed-core-L3, wave 4d): an ExtraTrees classifier FIT whose `call.flags` has `FM_FLAG_ONE_CLASS`
+#: takes any class count, as the ExtraTrees classifier's own fit door (`et_fit` checks no class count; the image
+#: fits the codes it is given). Family-local flag; off (every older caller), a fit refuses fewer than 2 classes
+#: as before. The RF layout ignores it (its door refuses fewer than 2 classes itself).
+comptime FM_FLAG_ONE_CLASS = 2097152
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -951,7 +956,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if slot[].classifier:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
         classes = call[].classes
-        if classes < 2:
+        if classes < 2 and not (slot[].et and (call[].flags & FM_FLAG_ONE_CLASS) != 0):
             raise Error("ValueError: y has fewer than 2 classes")
     else:
         _dense(call[].y, MEMBER_F32, "y", estimator)
