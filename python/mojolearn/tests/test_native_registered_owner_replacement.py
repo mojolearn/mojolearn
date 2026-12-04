@@ -12,15 +12,7 @@ import mojolearn as ml
 
 
 def _resident_model(family):
-    if family == "kmeans":
-        x = np.array([[0, 0], [1, 0], [2, 0], [10, 0], [11, 0], [12, 0]], dtype=np.float32)
-        model = ml.KMeans(
-            n_clusters=2, init="array", init_centroids=np.array([[0, 0], [10, 0]], dtype=np.float32),
-            n_init=1, max_iter=10, random_state=7, numeric_mode="identical",
-        ).fit(x)
-        model.predict(x)
-        field, parameter, replacement = "_resident_holder", "max_iter", 5
-    elif family == "kde":
+    if family == "kde":
         x = np.array([[1, 2], [3, 4], [5, 6]], dtype=np.float32)
         model = ml.KernelDensity(bandwidth=0.75, numeric_mode="identical").fit(x)
         model.score_samples(x)
@@ -89,15 +81,26 @@ def test_native_looking_python_type_is_not_registered(name, has_finalizer):
 
 
 def _hidden_array_pin():
-    model, owner, field, parameter, replacement = _resident_model("kmeans")
+    # KMeans keeps its fitted state in the one held member owner
+    # (MemberHeldOwner, bindings/member_held_owner_unpack.mojo): the public
+    # `cluster_centers_` is a view of the state's exported block and that
+    # view's `_pin` is the owner. The owner sits in the model's record, not in
+    # an instance field, so the reset reaches it through the view only.
+    x = np.array([[0, 0], [1, 0], [2, 0], [10, 0], [11, 0], [12, 0]], dtype=np.float32)
+    model = ml.KMeans(
+        n_clusters=2, init="array", init_centroids=np.array([[0, 0], [10, 0]], dtype=np.float32),
+        n_init=1, max_iter=10, random_state=7, numeric_mode="identical",
+    ).fit(x)
+    model.predict(x)
     from mojolearn._array import Array
 
     centers = model.cluster_centers_
     assert type(centers) is Array
-    # Only the native owner's private centers pin now reaches this Array
-    # during reset. The new public value is independently owned/admissible.
-    model.cluster_centers_ = np.asarray(centers).copy()
-    return model, owner, field, parameter, replacement, centers
+    owner = centers._pin
+    if owner is None:
+        pytest.skip("kmeans held member owner requires a member-capable installed image")
+    assert type(owner).__name__ == "MemberHeldOwner"
+    return model, owner, "cluster_centers_", "max_iter", 5, centers
 
 
 def test_native_owner_does_not_hide_an_unsafe_retained_array_pin():
@@ -117,20 +120,24 @@ def test_native_owner_does_not_hide_an_unsafe_retained_array_pin():
         with pytest.raises(TypeError, match="native.*(owner|parameter|release)"):
             model.set_params(**{parameter: replacement})
         assert getattr(model, parameter) == previous
-        assert vars(model)[field] is owner
+        assert vars(model)[field] is centers
         assert calls == []
     finally:
         centers._pin = old_pin
+    assert centers._pin is owner
 
 
 def test_native_owner_pin_cycle_keeps_existing_recursion_bound():
     model, owner, field, parameter, replacement, centers = _hidden_array_pin()
     old_pin, previous = centers._pin, getattr(model, parameter)
-    centers._pin = owner
+    # The held owner's own pins never reach its views, so the cycle is the
+    # view pinning itself through a list (the bound, not a Python recursion).
+    centers._pin = [centers]
     try:
         with pytest.raises(TypeError, match="owner nesting exceeds the native bound"):
             model.set_params(**{parameter: replacement})
         assert getattr(model, parameter) == previous
-        assert vars(model)[field] is owner
+        assert vars(model)[field] is centers
     finally:
         centers._pin = old_pin
+    assert centers._pin is owner
