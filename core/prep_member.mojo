@@ -486,6 +486,34 @@ def prep_power_dst_arena(n: Int, d: Int, standardize: Bool, anchored: Bool, rout
     return PrepDstArena(host, out)
 
 
+def prep_imputer_dst_arena(n: Int, d: Int, mark: Bool, fill_words: Int, kept: Int, indicators: Int,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one SimpleImputer transform (its `_imputer_transform`, before lane pyout-w4g-L6): the
+    words `imputer_transform_stage` lays out on an EncProgram, in its order: X, the marked X (a numeric
+    missing_values: its one word, then n x d), the fill vector, the kept columns' list (one word at least), the
+    filled kept block and, with indicator columns, their list, the mask block and the joined output (the image's
+    output region when large: `words` 0, `out` 0, the caller hands the door's output store). Past the Int32 bound
+    `out` is -1 (the member refuses in the door's words before it touches dst). Pure arithmetic."""
+    var host = n * d
+    if mark:
+        host += 1 + n * d
+    host += max(fill_words, 0) + max(kept, 1)
+    var out = host
+    host += n * kept
+    if indicators > 0:
+        host += indicators + n * indicators
+        var total = n * (kept + indicators)
+        if total >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0:
+            if host + total > _INT32_BOUND:
+                return PrepDstArena(0, -1)
+            return PrepDstArena(0, 0)
+        out = host
+        host += total
+    if host > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    return PrepDstArena(host, out)
+
+
 def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
     """Checks `call.dst` (the caller's arena under MEMBER_DST_ARENA when the
     layout has one, else the n x d output) and says which it is."""
@@ -1574,7 +1602,8 @@ def _enc_run(call: _Call, mut prog: EncProgram, second: Int, output: Int, scoped
     return _enc_run(call, prog, seconds, output, scoped)
 
 
-def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int, scoped: Bool = True) raises -> HostZeroArena:
+def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int, scoped: Bool = True,
+    at: Int = 0) raises -> HostZeroArena:
     """The encode door's `EncProg.run_caps` over the member's own input
     records: owner 0 is the caller's X (`_x_record`: resident in the caller's
     scope, gathered by the fold's row index, or put on the device when the
@@ -1602,9 +1631,10 @@ def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int,
     var host = prog.host
     var scratch = prog.scratch_size
     var device_scratch = scratch > 0 and (call[].route.flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
-    var arena = HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
-    _execute_ranges(call, arena, host, scratch, output if prog.out_words > 0 else 0, prog.out_words,
-        prog.stage_words(), inputs, prog.inout_ranges)
+    # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
+    var arena = HostZeroArena(unallocated=True) if at != 0 else HostZeroArena(max(host + (0 if device_scratch else scratch), 1))
+    _execute_at(call, at if at != 0 else Int(arena.unsafe_ptr()), host, scratch,
+        output if prog.out_words > 0 else 0, prog.out_words, prog.stage_words(), inputs, prog.inout_ranges)
     _ = held^  # the fold words X's record addresses live past the run
     return arena^
 
@@ -2070,20 +2100,50 @@ def _fit_imputer(slot: _Slot, call: _Call) raises:
 def _transform_imputer(slot: _Slot, call: _Call) raises:
     """The door's `_imputer_transform`: `imputer_transform_stage` (the filled
     kept columns, then the indicator columns), its output region straight
-    into the caller's dst when the image has one and the output is large."""
-    var cols = len(slot[].extra) + len(slot[].anchor)
-    _apply_begin(slot, call, cols)
+    into the caller's dst when the image has one and the output is large; under
+    MEMBER_DST_ARENA in the caller's arena (lane pyout-w4g-L6: the door's layout,
+    `prep_imputer_dst_arena`; no copy). The missing_values words are the
+    caller's current ones (`call.params` [2], [3] when it passes the kind's
+    words: the public door read `missing_values` per transform), else the
+    state's."""
+    var estimator = _name(slot)
+    var kept = len(slot[].extra)
+    var indicators = len(slot[].anchor)
+    var cols = kept + indicators
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var mark = slot[].words[2] != 0.0
+    var missing = slot[].words[3]
+    if call[].param_count == PREP_IMPUTER_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_IMPUTER):
+            mark = given_words[2] != 0.0
+            missing = given_words[3]
+    var layout = prep_imputer_dst_arena(n, d, mark, len(slot[].scale), kept, indicators, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != cols:
+        raise Error("ValueError: the output buffer holds " + String(cols) + " values per row of X")
     if n * cols == 0:
         return
     var prog = EncProgram(slot[].words[9] != 0.0)
-    var request = ImputerApply(n, d, 0, slot[].words[2] != 0.0, slot[].words[3], 1, len(slot[].scale),
+    var request = ImputerApply(n, d, 0, mark, missing, 1, len(slot[].scale),
         _index_words(slot[].extra), _index_words(slot[].anchor))
     var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
     var out = imputer_transform_stage(prog, request, region)
-    var arena = _enc_run(call, prog, Int(slot[].scale.unsafe_ptr()), call[].dst.data)
-    if prog.out_words == 0:
+    var seconds: List[Int] = [Int(slot[].scale.unsafe_ptr())]
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * cols)
     _ = arena^
@@ -2887,6 +2947,11 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # program is `_power_program` over local words (the binding words from the parameter words) and its
             # Box-Cox refusal reads the arena; its RUN `_run_layout` / `_execute_at`, the transport the door's
             # `_run_layout` and `xprep_run_caps` ran inside their GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_IMPUTER:
+            # SimpleImputer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its programs
+            # are the typed `imputer_fit_stage` / `imputer_transform_stage` over local words (EncProgram) and its RUN
+            # `_enc_run`, the transport the door's `EncProg.run_caps` (`xprep_run_records`) ran inside its GIL release.
             mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_QUANTILE:
             # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its
