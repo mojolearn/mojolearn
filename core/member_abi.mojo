@@ -301,6 +301,13 @@ comptime MEMBER_IMPORT_DONE = 2
 #: words, bindings/admitted_input_run.mojo `admitted_finite_entry_refuse`).
 #: 0 (the default; every caller that admitted X finite): no test, no scan.
 comptime MEMBER_X_UNTESTED = 4
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L2,
+#: wave 4b): the caller already ran the estimator's own admission tests of X
+#: (its public door's finite test where that door scans, a kernel's value
+#: rule such as chi2's non-negative input, gamma='scale''s cell count). A
+#: member that tests X itself (MEMBER_CAN_TEST_ROWS) runs the view checks
+#: only and does not scan X again. 0 (the default): the member tests as before.
+comptime MEMBER_X_TESTED = 16384
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
