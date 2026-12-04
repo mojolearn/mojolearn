@@ -159,7 +159,8 @@ def query_oracle(driver: TSVDNativeDriver, source: List[Float32], state: TSVDFit
 
 def fixture(estimator: TSVDNativeDriver, decomp: TSVDNativeDriver, unit: Int, host: Bool) raises:
     if unit == 0:
-        require(decomp.metadata(0) == 1 and decomp.metadata(2) == (34 if host else 6),
+        # capabilities: RANDOMIZED (2) | HOST (32) or TSQR (4), | CSR (64, lane sc-sparse-pca-1, both columns)
+        require(decomp.metadata(0) == 1 and decomp.metadata(2) == (98 if host else 70),
                 "TSVD decomposition mode/capability metadata")
         var vendor = decomp.metadata(1)
         require(vendor == 1 if host else (vendor >= 2 and vendor <= 4), "TSVD decomposition vendor")

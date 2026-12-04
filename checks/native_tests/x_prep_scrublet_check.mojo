@@ -192,9 +192,10 @@ def test_table_layouts() raises:
     require(_refused(PCA_OP_FIT_DEVICE_X, aa, 3, aa, 3, ff, 0, rr, 1), "the owned check accepted the device-view id")
     require(not _refused(PCA_OP_FIT_DEVICE_X, aa, 3, aa, 3, ff, 0, rr, 2), "the device-view spans refused")
     require(_refused(PCA_OP_FIT_DEVICE_X, aa, 9, aa, 6, ff, 1, rr, 2), "the device-view check accepted 9 addresses")
-    # the neighbors table: SEARCH and the fold prepare keep their ids; the device-view search is the last id
+    # the neighbors table: SEARCH and the fold prepare keep their ids; the device-view search keeps 15 (the radius
+    # votes of lane radius-est-1 were appended after it: 18 operations)
     require(NB_OP_SEARCH == 9 and NB_OP_INDEX_PREPARE_FOLD == 14 and NB_OP_SEARCH_DEVICE == 15
-            and NB_OPERATION_COUNT == 16, "neighbors operation ids")
+            and NB_OPERATION_COUNT == 18, "neighbors operation ids")
     require(not _refused(NB_OP_SEARCH, aa, 4, aa, 7, ff, 1, rr, 3), "SEARCH's spans refused")
     require(not _refused(NB_OP_SEARCH_DEVICE, aa, 4, aa, 5, ff, 0, rr, 3), "SEARCH_DEVICE's spans refused")
     require(_refused(NB_OP_SEARCH_DEVICE, aa, 4, aa, 7, ff, 1, rr, 3), "SEARCH_DEVICE with SEARCH's spans accepted")
