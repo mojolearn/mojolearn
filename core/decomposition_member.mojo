@@ -26,7 +26,9 @@ MEMBER_OP_NEW parameters (Float64 words, 9):
   [1] n_components: -1 None (min(n_samples, n_features)), else the count
   [2] keep mode (PCA): 0 the count in [1], 1 a fraction in (0, 1) ([3]), 2 'mle'
   [3] the fraction (keep mode 1)
-  [4] solver: 0 covariance ('auto', 'covariance_eigh', 'jacobi'), 1 'full', 2 'randomized'
+  [4] solver: 0 covariance ('auto', 'covariance_eigh', 'jacobi'), 1 'full', 2 'randomized', 3 'auto' named
+      (lane typed-core-L5, wave 4d: a dense X fits it as 0; a CSR X takes the sparse rule's 'auto',
+      `pca_csr_plan`); every existing caller sends 0 for 'auto'
   [5] whiten (PCA): 0 / 1
   [6] n_oversamples (randomized)
   [7] power iterations (randomized; PCA iterated_power, TruncatedSVD n_iter): -1 'auto'
@@ -92,6 +94,10 @@ from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_targe
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
 from core.host_parallel import host_widen_index_i64
 from core.tsvd_native_api import TSVD_FOLD
+from core.tsvd_csr_api import (
+    TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
+)
+from core.member_abi import MEMBER_X_CSR
 from bindings.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
     arena_store_take_rows, arena_scope_floor,
@@ -135,6 +141,12 @@ comptime DECOMP_ROUTE_XD_STORE = 2097152
 #: one cached X per scope serves both).
 comptime DECOMP_XD_STORE_PREFIX = "x_decomp"
 
+
+#: 'auto' on a CSR X takes the exact covariance solver while d * d is at most this many words (2^26: a 256 MB
+#: covariance workspace; d up to 8192). A memory bound on the d x d matrix, from the size of the input in
+#: front of the door, never a dataset shape (moved here from bindings/pca_csr_fit_door.mojo, lane typed-core-L5).
+comptime PCA_CSR_COV_AUTO_WORDS = 1 << 26
+comptime DECOMP_SOLVER_AUTO = 3
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -553,8 +565,133 @@ def _fit_checks(call: _Call, estimator: String) raises:
         member_unsupported(estimator, call[].fit_output)
 
 
+def pca_csr_exact(solver: Int, cols: Int) -> Bool:
+    """RUN: the CSR fit's path (bindings/pca_csr_fit_door.mojo's rule): the exact covariance solver unless
+    'randomized', or 'auto' past `PCA_CSR_COV_AUTO_WORDS`."""
+    return solver != 2 and (solver != DECOMP_SOLVER_AUTO or cols * cols <= PCA_CSR_COV_AUTO_WORDS)
+
+
+def pca_csr_plan(solver: Int, whiten: Bool, keep_mode: Int, requested: Int, rows: Int, cols: Int) raises -> Int:
+    """RUN, the CSR rule of the PCA door (lane sc-sparse-pca-1, moved here by lane typed-core-L5 wave 4d; the
+    caller has already tested the CSR's rows ascending, `csr_rows_ascending`): the component count of a CSR fit,
+    or 0 when the caller densifies as before (svd_solver 'full', whiten, a fraction or 'mle', or 'auto' past the
+    covariance bound asked for min(n_samples, n_features) components or more). `solver` is NEW word [4] (3
+    'auto'), `requested` NEW word [1] (-1 None). Refuses in the CSR door's words and order."""
+    if whiten or keep_mode != 0 or solver == 1:
+        return 0
+    var exact = pca_csr_exact(solver, cols)
+    if rows < 2 or (not exact and cols < 2):
+        raise Error(pca_too_small(rows, cols))
+    var count = min(rows, cols)
+    if requested < 0:
+        if solver == DECOMP_SOLVER_AUTO and not exact:
+            count = min(rows, cols) - 1
+    else:
+        count = requested
+        if count < 1 or count > cols:
+            raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(count))
+    if exact:
+        return count
+    if count >= min(rows, cols):
+        if solver == DECOMP_SOLVER_AUTO:
+            return 0
+        raise Error("svd_solver='randomized' needs n_components < min(n_samples, n_features)")
+    return count
+
+
+def _csr_block(call: _Call, center: Bool, mean: Int, projection: Int, noise: Int) -> Int:
+    """The caller's CSR request block (MEMBER_X_CSR) with the route's words set, as `DecompCsr.request_block`."""
+    var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+    block[TSVD_CSR_CENTER] = 1 if center else 0
+    block[TSVD_CSR_MEAN] = mean
+    block[TSVD_CSR_PROJECTION] = projection
+    block[TSVD_CSR_NOISE] = noise
+    return call[].x.data
+
+
+def _csr_route(call: _Call, estimator: String) raises:
+    if not call[].route.has_second:
+        raise Error("TypeError: a " + estimator + " member reads a CSR X only on a route with the CSR entry")
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + estimator + " member reads a CSR X whole (no row or column index)")
+
+
+def _fit_pca_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR FIT (bindings/pca_csr_fit_door.mojo `pca_csr_fit` / `_pca_csr_publish` and
+    bindings/decomp_csr_door.mojo `decomp_csr_fit`, moved here by lane typed-core-L5 wave 4d): the CSR never
+    densified, on the decomposition image's TruncatedSVD CSR entry (`route.second`); the same request, words
+    and order."""
+    var estimator = String("PCA")
+    _csr_route(call, estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(estimator, call[].fit_output)
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    var solver = Int(slot[].words[4])
+    var count = pca_csr_plan(solver, slot[].words[5] != 0.0, Int(slot[].words[2]), Int(slot[].words[1]), rows, cols)
+    if count == 0:
+        raise Error("TypeError: this PCA fit takes a dense X (pca_csr_plan answered 0: the caller densifies)")
+    var exact = pca_csr_exact(solver, cols)
+    var projection = 0
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _dense(call[].dst, "the projection buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != count:
+            raise Error("ValueError: the projection buffer holds n_components values per row of X")
+        projection = call[].dst.data
+    slot[].clear()
+    slot[].components = List[Float32](length=count * cols, fill=0.0)
+    slot[].mean = List[Float32](length=cols, fill=0.0)
+    slot[].variance = List[Float32](length=count, fill=0.0)
+    slot[].ratio = List[Float32](length=count, fill=0.0)
+    slot[].singular = List[Float32](length=count, fill=0.0)
+    var noise = List[Float64](length=1, fill=0.0)
+    var iterations = Int(slot[].words[7])
+    var block = _csr_block(call, True, Int(slot[].mean.unsafe_ptr()), projection, Int(noise.unsafe_ptr()))
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), Int(slot[].singular.unsafe_ptr()),
+        Int(slot[].variance.unsafe_ptr()), Int(slot[].ratio.unsafe_ptr()), rows, cols, count,
+        0 if exact else Int(slot[].words[6]), 0 if exact else max(iterations, 0), False if exact else iterations < 0,
+        0 if exact else Int(slot[].words[8]), True, TSVD_CSR_COV if exact else TSVD_CSR_FIT, PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    # audit-9: the densified fit this route replaces refused a non-finite sparse X in admit_x's plain words
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+    slot[].keep = count
+    slot[].features = cols
+    slot[].fit_rows = rows
+    slot[].noise = noise[0]
+    slot[].scalars = [noise[0], Float64(count), Float64(cols), Float64(rows)]
+    slot[].fitted = True
+
+
+def _query_pca_csr(slot: _Slot, call: _Call) raises:
+    """THE CSR TRANSFORM of an unwhitened PCA (bindings/pca_query_native_unpack.mojo `_pca_csr_query` and
+    bindings/decomp_csr_door.mojo `decomp_csr_project`, moved here): X W^T - 1 (mean W^T), never densified."""
+    var estimator = String("PCA")
+    _csr_route(call, estimator)
+    if slot[].words[5] != 0.0:
+        raise Error("TypeError: a whitened PCA member transforms a dense X (the caller densifies)")
+    _dense(call[].dst, "the output buffer", estimator)
+    var rows = call[].x.rows
+    if call[].x.cols != slot[].features:
+        raise Error("X has " + String(call[].x.cols) + " features, but " + estimator + " is expecting "
+                    + String(slot[].features) + " features as input.")
+    if call[].dst.rows != rows or call[].dst.cols != slot[].keep:
+        raise Error("ValueError: the output buffer holds " + String(slot[].keep) + " values per row of X")
+    var block = _csr_block(call, False, Int(slot[].mean.unsafe_ptr()), call[].dst.data, 0)
+    var request = TSVDFitRequest(block, Int(slot[].components.unsafe_ptr()), 0, 0, 0, rows, call[].x.cols,
+        slot[].keep, 0, 0, False, 0, True, TSVD_CSR_PROJECT, PCAFoldStore())
+    var result = TSVDNativeDriver(call[].route.second.call).fit(request)
+    if result.finite != 0:
+        raise Error("Input X contains NaN or infinity")
+
+
 def _fit_pca(slot: _Slot, call: _Call) raises:
     var estimator = String("PCA")
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        _fit_pca_csr(slot, call)
+        return
     _fit_checks(call, estimator)
     var route = call[].route
     var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
@@ -745,8 +882,14 @@ def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    if (call[].flags & MEMBER_X_CSR) != 0:
+        if inverse or slot[].kind() != DECOMP_KIND_PCA:
+            raise Error("TypeError: a " + estimator + " member reads a CSR X in a PCA transform only")
+        _query_pca_csr(slot, call)
+        return
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    if call[].x.home != MEMBER_HOME_DEVICE:  # a device-home X is a resident fold (`_rows_device`)
+        _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
     var width_in = slot[].keep if inverse else slot[].features

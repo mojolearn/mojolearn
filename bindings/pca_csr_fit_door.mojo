@@ -48,10 +48,8 @@ from core.device_route import DEVICE_CPU, DEVICE_GPU
 #: (python/mojolearn/_native_pca_bridge.py): the device image's per mode, the CPU image's of `device="cpu"`.
 comptime PCA_CSR_TABLE = "pca_csr_decomp"
 comptime PCA_CSR_CPU_TABLE = "pca_csr_cpu_decomp"
-#: 'auto' on a CSR X takes the exact covariance solver while d * d is at most this many words (2^26: a 256 MB
-#: covariance workspace; d up to 8192). A memory bound on the d x d matrix, from the size of the input in
-#: front of the door, never a dataset shape.
-comptime PCA_CSR_COV_AUTO_WORDS = 1 << 26
+#: 'auto' on a CSR X: the bound lives with the member's CSR rule (core/decomposition_member.mojo).
+from core.decomposition_member import PCA_CSR_COV_AUTO_WORDS
 
 
 def pca_csr_eligible(solver: String, whiten: Bool, requested: PythonObject) raises -> Bool:
