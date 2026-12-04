@@ -1,0 +1,7 @@
+BernoulliNB.oracle
+CategoricalNB.oracle
+ComplementNB.oracle
+GaussianNB.oracle
+LinearDiscriminantAnalysis.oracle
+MultinomialNB.oracle
+QuadraticDiscriminantAnalysis.oracle
