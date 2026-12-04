@@ -21,6 +21,16 @@ from bindings.trees_side_records_unpack import trees_side_get, trees_side_put
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any
 from bindings.py_optional import py_present
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
+from bindings.host_iforest_run import (
+    HostIForestKnob, host_iforest_check_trees, host_iforest_samples_auto, host_iforest_samples_count,
+    host_iforest_samples_fraction, host_iforest_check_depth, host_iforest_features_count, host_iforest_features_fraction,
+    host_iforest_contamination_auto, host_iforest_contamination, host_iforest_check_seed, host_iforest_refuse_option,
+    HOST_IFOREST_WARM_START, HOST_IFOREST_N_JOBS, HOST_IFOREST_VERBOSE, HOST_IFOREST_OUTPUT_TYPE, host_iforest_route,
+    HOST_IFOREST_ROUTE_FOREST, host_iforest_check_width, host_iforest_check_train_shape, host_iforest_check_dims,
+    host_iforest_forest_trees, host_iforest_check_forest_fitted, host_iforest_labels, host_iforest_info_words,
+    host_iforest_widen, host_iforest_token_replaced, host_iforest_forest_token_replaced, host_iforest_offset,
+    host_iforest_max_samples, host_iforest_kernel_error,
+)
 from bindings.py_balanced import py_item
 from std.python._cpython import GILReleased
 from core.entry_table import EntryRef
@@ -75,76 +85,52 @@ def _iforest_resolve(fields: PythonObject, context: PythonObject) raises:
     var names = Python.tuple("n_estimators", "max_samples", "max_depth", "max_features", "bootstrap", "contamination", "random_state", "warm_start", "verbose")
     for i in range(len(names)):  # driver-loop: fixed constructor scalar fields
         host_inference_scalar(fields[names[i]], context, String(names[i]) == "bootstrap" or String(names[i]) == "warm_start" or String(names[i]) == "verbose")
+    # UNPACK reads each stored option in the old order; RUN (bindings/host_iforest_run.mojo) resolves and refuses
+    # it at the same point; the resolved words are written back as before.
     var trees = Int(py=py_call(native_int, py_item(fields, nk[].k_n_estimators)))
-    if trees < 1:
-        raise Error("IsolationForest n_estimators must be at least one")
+    host_iforest_check_trees(trees)  # RUN
     var samples = py_item(fields, nk[].k_max_samples)
+    var samples_knob = HostIForestKnob(0, 0, 0.0)
     if py_type(samples) is bt[].t_str:
-        if String(py_call(samples.lower)) != "auto":
-            raise Error("IsolationForest max_samples must be auto, a positive integer or a fraction")
-        py_setitem(fields, nk[].k__max_samples_mode, 0)
-        py_setitem(fields, nk[].k__max_samples_int, 256)
-        py_setitem(fields, nk[].k__max_samples_frac, 1.0)
+        samples_knob = host_iforest_samples_auto(String(py_call(samples.lower)) == "auto")  # RUN
     elif _one_of(py_type(samples), py_get(context, nk[].k_bool_types, Python.tuple(bt[].t_bool))):
         raise Error("IsolationForest max_samples cannot be a bool")
     elif _one_of(py_type(samples), py_item(context, nk[].k_integer_types)):
-        var count = Int(py=py_call(native_int, samples))
-        if count < 1:
-            raise Error("IsolationForest max_samples must be positive")
-        py_setitem(fields, nk[].k__max_samples_mode, 1)
-        py_setitem(fields, nk[].k__max_samples_int, count)
-        py_setitem(fields, nk[].k__max_samples_frac, 1.0)
+        samples_knob = host_iforest_samples_count(Int(py=py_call(native_int, samples)))  # RUN
     else:
-        var fraction = Float64(py=py_call(native_float, samples))
-        if not (fraction > 0.0 and fraction <= 1.0):
-            raise Error("IsolationForest fractional max_samples must be in (0, 1]")
-        py_setitem(fields, nk[].k__max_samples_mode, 2)
-        py_setitem(fields, nk[].k__max_samples_int, 256)
-        py_setitem(fields, nk[].k__max_samples_frac, fraction)
+        samples_knob = host_iforest_samples_fraction(Float64(py=py_call(native_float, samples)))  # RUN
+    py_setitem(fields, nk[].k__max_samples_mode, samples_knob.mode)
+    py_setitem(fields, nk[].k__max_samples_int, samples_knob.count)
+    py_setitem(fields, nk[].k__max_samples_frac, samples_knob.fraction)
     var depth = -1 if py_item(fields, nk[].k_max_depth) is None else Int(py=py_call(native_int, py_item(fields, nk[].k_max_depth)))
     py_setitem(fields, nk[].k__max_depth, depth)
-    if py_item(fields, nk[].k_max_depth) is not None and depth < 1:
-        raise Error("IsolationForest max_depth must be None or positive")
+    host_iforest_check_depth(py_item(fields, nk[].k_max_depth) is not None, depth)  # RUN
     var features = py_item(fields, nk[].k_max_features)
     if _one_of(py_type(features), py_get(context, nk[].k_bool_types, Python.tuple(bt[].t_bool))):
         raise Error("IsolationForest max_features cannot be a bool")
+    var features_knob = HostIForestKnob(0, 0, 0.0)
     if _one_of(py_type(features), py_item(context, nk[].k_integer_types)):
-        var count = Int(py=py_call(native_int, features))
-        if count < 1:
-            raise Error("IsolationForest integer max_features must be positive")
-        py_setitem(fields, nk[].k__max_features_mode, 1)
-        py_setitem(fields, nk[].k__max_features_int, count)
-        py_setitem(fields, nk[].k__max_features_frac, 1.0)
+        features_knob = host_iforest_features_count(Int(py=py_call(native_int, features)))  # RUN
     else:
-        var fraction = Float64(py=py_call(native_float, features))
-        if not (fraction > 0.0 and fraction <= 1.0):
-            raise Error("IsolationForest fractional max_features must be in (0, 1]")
-        py_setitem(fields, nk[].k__max_features_mode, 0)
-        py_setitem(fields, nk[].k__max_features_int, 0)
-        py_setitem(fields, nk[].k__max_features_frac, fraction)
+        features_knob = host_iforest_features_fraction(Float64(py=py_call(native_float, features)))  # RUN
+    py_setitem(fields, nk[].k__max_features_mode, features_knob.mode)
+    py_setitem(fields, nk[].k__max_features_int, features_knob.count)
+    py_setitem(fields, nk[].k__max_features_frac, features_knob.fraction)
     var contamination = py_item(fields, nk[].k_contamination)
     if py_type(contamination) is bt[].t_str:
-        if String(py_call(contamination.lower)) != "auto":
-            raise Error("IsolationForest contamination must be auto or in (0, .5]")
+        host_iforest_contamination_auto(String(py_call(contamination.lower)) == "auto")  # RUN
         py_setitem(fields, nk[].k__contamination_auto, True)
         py_setitem(fields, nk[].k__contamination, 0.0)
     else:
-        var fraction = Float64(py=py_call(native_float, contamination))
-        if not (fraction > 0.0 and fraction <= 0.5):
-            raise Error("IsolationForest contamination must be auto or in (0, .5]")
+        var fraction = host_iforest_contamination(Float64(py=py_call(native_float, contamination)))  # RUN
         py_setitem(fields, nk[].k__contamination_auto, False)
         py_setitem(fields, nk[].k__contamination, fraction)
     var seed = 0 if py_item(fields, nk[].k_random_state) is None else Int(py=py_call(native_int, py_item(fields, nk[].k_random_state)))
-    if seed < 0 or seed > 4294967295:
-        raise Error("IsolationForest random_state must fit uint32")
-    if Bool(py=py_item(fields, nk[].k_warm_start)):
-        raise Error("NotImplementedError: IsolationForest warm_start is not supported")
-    if py_item(fields, nk[].k_n_jobs) is not None:
-        raise Error("NotImplementedError: IsolationForest n_jobs is not supported")
-    if Bool(py=py_item(fields, nk[].k_verbose)):
-        raise Error("NotImplementedError: IsolationForest verbose is not supported")
-    if py_item(fields, nk[].k_output_type) is not None:
-        raise Error("NotImplementedError: IsolationForest output_type is not supported")
+    host_iforest_check_seed(seed)  # RUN
+    host_iforest_refuse_option(HOST_IFOREST_WARM_START, Bool(py=py_item(fields, nk[].k_warm_start)))  # RUN
+    host_iforest_refuse_option(HOST_IFOREST_N_JOBS, py_item(fields, nk[].k_n_jobs) is not None)  # RUN
+    host_iforest_refuse_option(HOST_IFOREST_VERBOSE, Bool(py=py_item(fields, nk[].k_verbose)))  # RUN
+    host_iforest_refuse_option(HOST_IFOREST_OUTPUT_TYPE, py_item(fields, nk[].k_output_type) is not None)  # RUN
     py_setitem(fields, nk[].k__n_estimators, trees)
     py_setitem(fields, nk[].k__bootstrap, Bool(py=py_item(fields, nk[].k_bootstrap)))
     py_setitem(fields, nk[].k__seed, seed)
@@ -268,9 +254,8 @@ def _host_forest_words(forest: PythonObject, context: PythonObject) raises -> Py
         _ = py_call(views.append, view)
         sizes.append(Int(py=view.size))
     var total = sizes[1]
-    if sizes[0] < 2 or sizes[2] != total or sizes[3] != total or sizes[4] != total:
-        raise Error("IsolationForest saved forest arrays do not have matching lengths")
-    _ = py_call(words.append, PythonObject(sizes[0] - 1))
+    var trees = host_iforest_forest_trees(sizes[0], total, sizes[2], sizes[3], sizes[4])  # RUN
+    _ = py_call(words.append, PythonObject(trees))
     _ = py_call(words.append, PythonObject(total))
     return Python.tuple(words, views)
 
@@ -287,9 +272,9 @@ def _host_forest_inference(model: PythonObject, fields: PythonObject, query: Pyt
     var forest = py_item(fields, nk[].k__if_forest)
     var unpacked = _host_forest_words(forest, context)
     var entry = _kernel_entry("iforest_resident_release", context)
-    if not py_contains(fields, nk[].k_max_samples_) or not py_contains(fields, nk[].k_offset_):
-        raise Error("IsolationForest saved forest lacks its fitted offset_ or max_samples_")
-    var out = host_archive_typed(Python.tuple(rows), "<i4" if want == 2 else "<f4", py_item(context, nk[].k_output_context))
+    host_iforest_check_forest_fitted(py_contains(fields, nk[].k_max_samples_), py_contains(fields, nk[].k_offset_))  # RUN
+    var labels = host_iforest_labels(want)  # RUN
+    var out = host_archive_typed(Python.tuple(rows), "<i4" if labels else "<f4", py_item(context, nk[].k_output_context))
     var info = host_archive_typed(Python.tuple(4), "<f8", py_item(context, nk[].k_output_context))
     var resident = _host_resident_entries(entry, context)
     var record = Optional[PythonObject]()
@@ -305,7 +290,7 @@ def _host_forest_inference(model: PythonObject, fields: PythonObject, query: Pyt
     var out_address = Int(py=classical_address(out))
     var request = IFForestRunRequest(
         IFForestSpans(Int(py=w[0]), Int(py=w[1]), Int(py=w[2]), Int(py=w[3]), Int(py=w[4]), Int(py=w[5]), Int(py=w[6])),
-        Int(py=classical_address(query)), out_address if want != 2 else 0, out_address if want == 2 else 0,
+        Int(py=classical_address(query)), out_address if not labels else 0, out_address if labels else 0,
         Int(py=classical_address(info)), features, rows, Int(py=py_call(bt[].t_int, py_item(fields, nk[].k_max_samples_))),
         Float64(py=py_call(bt[].t_float, py_item(fields, nk[].k_offset_))), want, held,
     )
@@ -315,21 +300,16 @@ def _host_forest_inference(model: PythonObject, fields: PythonObject, query: Pyt
         with GILReleased(Python()):
             _ = if_entry_forest_run(host_iforest_entry(), request)
     except error:
-        var text = String(error)
-        if ("NaN" in text or "Infinit" in text or "infinit" in text
-                or "nonfinite" in text or "non-finite" in text
-                or "not finite" in text or "requires finite" in text or "must be finite" in text):
-            raise Error("Input X contains NaN or infinity (" + String(name) + ": " + text + ")")
-        raise Error("HostIForestKernelError: " + text)
+        raise Error(host_iforest_kernel_error(String(error), String(name)))  # RUN
     _ = unpacked  # keep the forest views alive through the native call above
     _ = query
     if resident is not None:
         var token = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(info)))[3])
-        if token != 0 and (token != held or not same):
+        if host_iforest_forest_token_replaced(token, held, same):  # RUN
             var lifetime = record.value()[2] if Bool(record) and token == Int(py=record.value()[0]) else trees_resident_new(resident[0], token)
             _ = trees_side_put(_HOST_TOKEN_SLOT, model, Python.list(PythonObject(token), forest, lifetime))
     _ = info^
-    if want != 2 and public:
+    if host_iforest_widen(want, public):  # RUN
         out = host_tree_wide(out, context)
     return classical_input(out, context, "isolation forest result") if public and py_get(context, nk[].k_ndarray) is not None else out
 
@@ -341,21 +321,19 @@ def host_iforest_inference(model: PythonObject, fields: PythonObject, source: Py
     var name = py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, py_type(model))
     if host_sparse_format(source).byte_length() > 0:
         raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to a dense numpy array. (" + String(name) + " takes dense X only.)")
-    var forest_only = not py_contains(fields, nk[].k__x) and py_contains(fields, nk[].k__if_forest)
-    if not py_contains(fields, nk[].k__x) and not forest_only:
-        raise Error("IsolationForest requires fit before scoring")
+    var has_train = py_contains(fields, nk[].k__x)
+    var forest_only = host_iforest_route(has_train, not has_train and py_contains(fields, nk[].k__if_forest)) == HOST_IFOREST_ROUTE_FOREST  # RUN
     var query = _svc_input(source, context)
     var rows = Int(py=query.shape[0])
     var features = Int(py=py_item(fields, nk[].k_n_features_in_))
-    if Int(py=query.shape[1]) != features:
-        raise Error("IsolationForest query width differs from fitted dimensions")
+    host_iforest_check_width(Int(py=query.shape[1]), features)  # RUN
     if not Bool(py=py_get(fields, nk[].k__mojolearn_fitting, False)):
         host_inference_feature_names(model, fields, context)
     if forest_only:
         return _host_forest_inference(model, fields, query, rows, features, want, name, context, public)
     var train = classical_input(py_item(fields, nk[].k__x), context, "IsolationForest fitted samples")
-    if Int(py=train.ndim) != 2 or Int(py=train.shape[1]) != features:
-        raise Error("IsolationForest fitted sample shape differs from fitted dimensions")
+    var train_ndim = Int(py=train.ndim)
+    host_iforest_check_train_shape(train_ndim, Int(py=train.shape[1]) if train_ndim == 2 else -1, features)  # RUN
     if not classical_is_f32(train, context) or (not classical_is_array(train, context) and not Bool(py=train.dtype.isnative)):
         raise Error("IsolationForest fitted samples require native float32 storage")
     # edge-hunt-trees (2026-12-02): the run reads `request.train` as row-major words (IFRunRequest carries no layout
@@ -367,9 +345,9 @@ def host_iforest_inference(model: PythonObject, fields: PythonObject, source: Py
     if not classical_c_order(train, context):
         train = _kde_cast(train, context, "IsolationForest fitted samples")
     var count = Int(py=train.shape[0])
-    if features < 1 or count < 1 or count > 2147483647 // features:
-        raise Error("IsolationForest fitted dimensions exceed native indexing")
-    var out = host_archive_typed(Python.tuple(rows), "<i4" if want == 2 else "<f4", py_item(context, nk[].k_output_context))
+    host_iforest_check_dims(features, count)  # RUN
+    var labels = host_iforest_labels(want)  # RUN
+    var out = host_archive_typed(Python.tuple(rows), "<i4" if labels else "<f4", py_item(context, nk[].k_output_context))
     if not py_contains(fields, nk[].k__seed):
         _iforest_resolve(fields, context)
     var request = host_iforest_request(fields, count, features, rows, want)
@@ -386,28 +364,23 @@ def host_iforest_inference(model: PythonObject, fields: PythonObject, source: Py
             held = Int(py=record.value()[0])
         request.resident = True
         request.token = held
-    var info = host_archive_typed(Python.tuple(3 if resident is None else 4), "<f8", py_item(context, nk[].k_output_context))
+    var info = host_archive_typed(Python.tuple(host_iforest_info_words(resident is not None)), "<f8", py_item(context, nk[].k_output_context))  # RUN
     request.train = Int(py=classical_address(train))
     request.query = Int(py=classical_address(query))
-    request.out_f32 = Int(py=classical_address(out)) if want != 2 else 0
-    request.out_i32 = Int(py=classical_address(out)) if want == 2 else 0
+    request.out_f32 = Int(py=classical_address(out)) if not labels else 0
+    request.out_i32 = Int(py=classical_address(out)) if labels else 0
     request.info = Int(py=classical_address(info))
     try:
         host_iforest_run(host_iforest_entry(), request)
     except error:
-        var text = String(error)
-        if ("NaN" in text or "Infinit" in text or "infinit" in text
-                or "nonfinite" in text or "non-finite" in text
-                or "not finite" in text or "requires finite" in text or "must be finite" in text):
-            raise Error("Input X contains NaN or infinity (" + String(name) + ": " + text + ")")
-        raise Error("HostIForestKernelError: " + text)
+        raise Error(host_iforest_kernel_error(String(error), String(name)))  # RUN
     _ = train^
     _ = query^
-    py_setitem(fields, nk[].k_offset_, Float64(Float32(classical_f64(info, 0))))
-    py_setitem(fields, nk[].k_max_samples_, Int(classical_f64(info, 1)))
+    py_setitem(fields, nk[].k_offset_, host_iforest_offset(classical_f64(info, 0)))  # RUN
+    py_setitem(fields, nk[].k_max_samples_, host_iforest_max_samples(classical_f64(info, 1)))  # RUN
     if resident is not None:
         var token = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(info)))[3])
-        if token != held or not same_train:
+        if host_iforest_token_replaced(token, held, same_train):  # RUN
             # A fresh forest replaced the held one (the store also evicts
             # past its cap). Replacing the record drops the old lifetime,
             # which releases the old token; a reissued equal token keeps its
@@ -416,6 +389,6 @@ def host_iforest_inference(model: PythonObject, fields: PythonObject, source: Py
             var lifetime = record.value()[2] if Bool(record) and token == Int(py=record.value()[0]) else trees_resident_new(resident[0], token)
             _ = trees_side_put(_HOST_TOKEN_SLOT, model, Python.list(PythonObject(token), py_item(fields, nk[].k__x), lifetime))
     _ = info^
-    if want != 2 and public:
+    if host_iforest_widen(want, public):  # RUN
         out = host_tree_wide(out, context)
     return classical_input(out, context, "isolation forest result") if public and py_get(context, nk[].k_ndarray) is not None else out
