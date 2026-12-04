@@ -76,7 +76,8 @@ XL_HAS_SLOT_X a row index selects the fold's rows of the whole X on the device a
 reads THE FOLD X WORD (`_fold_op`, core/member_fold_x.mojo; a RidgeCV fit with a splitter cv takes each split's
 rows from the fold slot on the device, lane vdf-scope-linear3); y, THE GIVEN y and the weights are taken bitwise through the index on the host. PREDICT writes the prediction as float32,
 rows x 1: link(X @ coef + intercept) for kinds 0..2, X @ coef + intercept
-for the others. SCORE is R^2 of that prediction (unweighted; a weighted score
+for the others; with MEMBER_X_UNTESTED the decision entry tests X's words and
+a non-finite X is refused in scikit-learn's words. SCORE is R^2 of that prediction (unweighted; a weighted score
 is not published). A GLM's targets outside its loss's range are refused after
 the fit, in the estimator's words.
 
@@ -178,8 +179,9 @@ from x_linear.door_run import (
     xl_logcv_fit_run, xl_isotonic_fit_run, xl_class_fit_run,
     ALGO_RIDGE, xl_run_block, XlRidgeCvRequest, xl_ridge_out, xl_ridge_singular, xl_ridge_cv_plain_run,
     xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_r2_run, xl_lbfgs_work,
-    XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held,
+    XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
 )
+from core.member_abi import MEMBER_X_UNTESTED
 from x_linear.door_run import (
     XlSplitWords, xl_cv_fold_ids_run, xl_cv_roles_limit, xl_cv_roles_run, XlRidgeSplitsOut, xl_ridge_cv_splits_run,
     xl_ridge_cv_choose_run, XL_RIDGE_SPLITS_EMPTY, XL_RIDGE_SPLITS_SINGULAR, XL_RIDGE_SPLITS_ERROR,
@@ -1196,8 +1198,20 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
         _isotonic_into(slot, call, dst)
         return
     var link = LINK_EXP if _kind(slot) <= 2 and slot[].params[3] == 1.0 else LINK_IDENTITY
+    # MEMBER_X_UNTESTED (lane typed-core-L1, wave 4c): the caller deferred X's
+    # finite test, as the public regressor predict deferred it to this
+    # decision entry (bindings/x_linear_common_unpack.mojo `_xl_status`): one
+    # int32 status word, made only then (the door made one Array word only
+    # then), and the same refusal (`xl_run_status_refuse`) after the entry.
+    var status = List[Int32]()
+    var status_at = 0
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        status = List[Int32](length=1, fill=0)
+        status_at = Int(status.unsafe_ptr())
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data,
-        Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, 1, link, True, 0, 0, 0, 0))
+        Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, 1, link, True, 0, 0, 0, status_at))
+    xl_run_status_refuse(status_at, estimator)
+    _ = len(status)
 
 
 def _predict(slot: _SlotP, call: _CallP) raises:

@@ -33,6 +33,7 @@ from bindings.x_linear_route_unpack import xl_route_numeric_mode_used
 from bindings.x_linear_common_unpack import _b, _truth, _name, _xl_scope, xl_intercept_words, _float, _xl_words
 from bindings.x_linear_cd_unpack import xl_cd_host_prediction_unpack
 from providers.python.member_cd_boundary_door import xl_cd_public_fit, xl_cd_public_predict
+from providers.python.member_xlinear_boundary_door import xl_glm_public_fit, xl_glm_public_predict
 from std.python import PythonObject
 from bindings.py_balanced import py_setitem
 from bindings.x_linear_keys_unpack import x_linear_keys
@@ -64,11 +65,11 @@ from bindings.x_linear_isotonic_pack import xl_isotonic_fit_pack, xl_isotonic_tr
 from x_linear.door_run import xl_huber_fit_run
 from x_linear.door_run import XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_decision_run, xl_bayes_sigma_run
 from bindings.x_linear_regressors_unpack import (
-    xl_fit_glm_unpack, xl_fit_huber_unpack, xl_fit_bayes_unpack, xl_fit_ard_unpack, xl_fit_lars_unpack,
+    xl_fit_huber_unpack, xl_fit_bayes_unpack, xl_fit_ard_unpack, xl_fit_lars_unpack,
     xl_fit_quantile_unpack,
 )
 from bindings.x_linear_regressors_pack import (
-    xl_fit_glm_pack, xl_fit_huber_pack, xl_fit_bayes_pack, xl_fit_ard_pack, xl_fit_lars_pack, xl_fit_quantile_pack,
+    xl_fit_huber_pack, xl_fit_bayes_pack, xl_fit_ard_pack, xl_fit_lars_pack, xl_fit_quantile_pack,
 )
 from bindings.x_linear_sgd_unpack import (
     xl_fit_sgd_regressor_unpack, xl_fit_one_class_unpack, xl_fit_sgd_classifier_unpack,
@@ -154,19 +155,19 @@ def _xl_infer_x(model: PythonObject, fields: PythonObject, source: PythonObject,
     return x^
 
 
-def xl_regressor_predict_unpack(model: PythonObject, args: PythonObject, entries: XLinearOps,
-                                context: PythonObject) raises -> XlDecision:
+def xl_regressor_predict_unpack(model: PythonObject, fields: PythonObject, source: PythonObject,
+                                stored: PythonObject, entries: XLinearOps, context: PythonObject) raises -> XlDecision:
     """`_LinearRegressorMixin.predict(X)`: link(X @ coef^T + intercept),
-    (n,) for one target. (BayesianRidge's and ARDRegression's
-    return_std=True is `xl_bayes_predict_std`'s.)"""
+    (n,) for one target, of a regressor not yet on its member. `stored` is
+    the fields' `_link` the caller read (None: the class's). (BayesianRidge's
+    and ARDRegression's return_std=True is `xl_bayes_predict_std`'s.)"""
     var nk = x_linear_keys()
-    var fields = py_fields(model)
-    var x = _xl_infer_x(model, fields, args[0], entries, context)
-    var stored = py_get(fields, nk[].k__link)
-    if stored is None:
-        stored = _attr(model, "_link", PythonObject(LINK_IDENTITY))
+    var x = _xl_infer_x(model, fields, source, entries, context)
+    var link = stored
+    if link is None:
+        link = _attr(model, "_link", PythonObject(LINK_IDENTITY))
     return xl_decision_build(XL_OP_DECISION, x.view(), x.array, py_item(fields, nk[].k_coef_),
-                             py_item(fields, nk[].k_intercept_), _int(stored), True, False, 0, 0, 0, entries, context)
+                             py_item(fields, nk[].k_intercept_), _int(link), True, False, 0, 0, 0, entries, context)
 
 
 def xl_decision_function_unpack(model: PythonObject, source: PythonObject, entries: XLinearOps,
@@ -346,7 +347,17 @@ def xl_regressor_predict(model: PythonObject, args: PythonObject, entries: XLine
     (`xl_bayes_predict_std`)."""
     if len(args) > 1 and _truth(args[1]):
         return xl_bayes_predict_std(model, args, entries, context)
-    var call = xl_regressor_predict_unpack(model, args, entries, context)
+    var nk = x_linear_keys()
+    var fields = py_fields(model)
+    var stored = py_get(fields, nk[].k__link)
+    if stored is not None:
+        # A fitted GLM (Poisson, Gamma, Tweedie: only their fit writes
+        # `_link`): UNPACK -> the held XLinear member state's PREDICT -> PACK
+        # (providers/python/member_xlinear_boundary_door.mojo, lane
+        # typed-core-L1 wave 4c). The same one fields read and one `_link`
+        # read as before decide it.
+        return xl_glm_public_predict(model, fields, args[0], stored, entries, context)
+    var call = xl_regressor_predict_unpack(model, fields, args[0], stored, entries, context)
     xl_decision_released(call)
     return xl_scores_pack(model, call)
 
@@ -367,7 +378,7 @@ def xl_bayes_predict_std(model: PythonObject, args: PythonObject, entries: XLine
     var nk = x_linear_keys()
     var fields = py_fields(model)
     var name = _name(model)
-    var call = xl_regressor_predict_unpack(model, Python.tuple(args[0]), entries, context)
+    var call = xl_regressor_predict_unpack(model, fields, args[0], py_get(fields, nk[].k__link), entries, context)
     var threshold = py_get(fields, nk[].k_threshold_lambda)
     var ard = threshold is not None
     var s_source = py_get(fields, nk[].k_sigma_ if ard else nk[].k__bayes_v)
@@ -511,11 +522,10 @@ def xl_classifier_score(model: PythonObject, args: PythonObject, entries: XLinea
 
 
 def xl_fit_glm(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:
-    """`_GLMBase.fit(X, y, sample_weight)`: Poisson, Gamma and Tweedie."""
-    var fields = py_fields(model)
-    var call = xl_fit_glm_unpack(model, fields, args, entries, context)
-    xl_fit_released(call, model)
-    return xl_fit_glm_pack(model, fields, call, context)
+    """`_GLMBase.fit(X, y, sample_weight)`: Poisson, Gamma and Tweedie:
+    UNPACK -> the XLinear member's FIT -> PACK as views
+    (providers/python/member_xlinear_boundary_door.mojo `xl_glm_public_fit`)."""
+    return xl_glm_public_fit(model, args, entries, context)
 
 
 def xl_fit_huber(model: PythonObject, args: PythonObject, entries: XLinearOps, context: PythonObject) raises -> PythonObject:

@@ -27,21 +27,11 @@ def _xl_set_linear(fields: PythonObject, out_buf: PythonObject, d: Int, context:
     py_setitem(fields, nk[].k_intercept_, _xl_float(out_buf, d))
 
 
-def xl_fit_glm_pack(model: PythonObject, fields: PythonObject, call: XlFit, context: PythonObject) raises -> PythonObject:
-    """`_GLMBase.fit`: refuse targets outside the loss's range (the word
-    after n_iter), then publish `coef_`, `intercept_`, `n_iter_`,
-    `n_features_in_` and the prediction's link `_link`."""
-    var nk = x_linear_keys()
-    var d = call.request.d
-    if _xl_word(call.result, d + 2) < 0:
-        var loss_name = _class_attr(model, "_loss_name")
-        raise Error("Some value(s) of y are out of the valid range of the loss '"
-                    + (_str(loss_name) if _truth(loss_name) else String("HalfTweedieLoss")) + "'.")
-    _xl_set_linear(fields, call.result, d, context)
-    py_setitem(fields, nk[].k_n_iter_, PythonObject(_xl_count(call.result, d + 1)))
-    py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    py_setitem(fields, nk[].k__link, PythonObject(LINK_EXP if call.request.ip[2] == 1 else LINK_IDENTITY))
-    return model
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_glm_pack` is
+# deleted: the GLM's fitted attributes are views of its XLinear member state
+# (providers/python/member_xlinear_boundary_door.mojo `_xl_glm_pack_views`, same
+# attributes in the same order; the out-of-range refusal is the member's, in the
+# same words). Code recoverable at f2b535acaf.
 
 
 def _xl_huber_mask(flags: PythonObject, address: Int, count: Int) raises -> PythonObject:

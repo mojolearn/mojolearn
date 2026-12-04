@@ -66,34 +66,11 @@ def _xl_tweedie_link(fields: PythonObject) raises -> Int:
     raise Error("mojolearn TweedieRegressor: link must be 'auto', 'identity' or 'log'")
 
 
-def xl_fit_glm_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
-                      context: PythonObject) raises -> XlFit:
-    """`_GLMBase.fit(X, y, sample_weight)`: Poisson, Gamma and Tweedie."""
-    var nk = x_linear_keys()
-    var name = _name(model)
-    if not py_contains(Python.tuple("lbfgs", "newton-cholesky"), py_item(fields, nk[].k_solver)):
-        raise Error("mojolearn " + name + ": solver must be 'lbfgs' or 'newton-cholesky'")
-    if _truth(py_item(fields, nk[].k_warm_start)):
-        raise Error("mojolearn " + name + ": warm_start is not implemented")
-    if not _ge(py_item(fields, nk[].k_alpha), PythonObject(0)):
-        raise Error("mojolearn " + name + ": alpha must be >= 0")
-    xl_ops_require(entries)
-    var x = _xl_matrix(args[0], name, context)
-    var n = x.rows
-    var d = x.cols
-    var y = _xl_vector(args[1], n, context)
-    # TweedieRegressor reads its own power and link; Poisson and Gamma fix
-    # them (`_power`, log link)
-    var tweedie = py_contains(fields, nk[].k_power) and py_contains(fields, nk[].k_link)
-    var link = _xl_tweedie_link(fields) if tweedie else 1
-    var power = _float(py_item(fields, nk[].k_power)) if tweedie else _float(_class_attr(model, "_power"))
-    var has_sw = 0
-    var yy = _xl_with_weights(y, args[2], n, has_sw, context)
-    var ip: List[Int] = [_int(py_item(fields, nk[].k_max_iter)), 1 if _truth(py_item(fields, nk[].k_fit_intercept)) else 0, link, has_sw]
-    var fp: List[Float64] = [power, _float(py_item(fields, nk[].k_alpha)), _float(py_item(fields, nk[].k_tol))]
-    var sz = xl_fit_sizes(ALGO_GLM, n, d, False)
-    return xl_fit_build(entries, ALGO_GLM, x.address, n * d, n, d, x.array, yy.address, yy.rows, yy.array, ip^, fp^,
-                        sz.out, sz.fw, sz.iw, context)
+# TOMBSTONE (lane typed-core-L1, wave 4c, 2026-12-04): `xl_fit_glm_unpack` is
+# deleted: PoissonRegressor / GammaRegressor / TweedieRegressor fit through the
+# XLinear member (providers/python/member_xlinear_boundary_door.mojo
+# `xl_glm_public_fit`, same refusals in the same order, same request words in
+# core/xlinear_member.mojo `_fit`). Code recoverable at f2b535acaf.
 
 
 def xl_fit_huber_unpack(model: PythonObject, fields: PythonObject, args: PythonObject, entries: XLinearOps,
