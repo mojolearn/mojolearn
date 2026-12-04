@@ -317,6 +317,10 @@ comptime PREP_KBINS_HEADER = 11
 comptime PREP_KBINS_ONEHOT = 0
 comptime PREP_KBINS_ONEHOT_DENSE = 1
 comptime PREP_KBINS_ORDINAL = 2
+# Call flag (FIT with sample_weight; lane pyout-w4h-L6, the shared value 2^47 as a Prep-family word): `call.weights`
+# holds one weight per row of the fold (`call.row_index`), as the public door's sample_weight did, not the whole X's.
+# Default off: a native caller's weights are the whole X's and are gathered by the fold's rows.
+comptime PREP_WEIGHTS_OF_ROWS = 140737488355328
 comptime PREP_KIND_SPLINE = 9
 #: SplineTransformer's fixed words; `words[12] * words[13]` given knot words follow.
 comptime PREP_SPLINE_HEADER = 14
@@ -509,6 +513,34 @@ def prep_imputer_dst_arena(n: Int, d: Int, mark: Bool, fill_words: Int, kept: In
             return PrepDstArena(0, 0)
         out = host
         host += total
+    if host > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    return PrepDstArena(host, out)
+
+
+def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, onehot: Bool, total: Int,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one KBinsDiscretizer transform (its `_kbins_transform`, before lane pyout-w4h-L6): the
+    words `kbins_transform_stage` lays out on an EncProgram, in its order: X, the fitted edges, the fitted edge
+    counts (an empty one: no words), the n x d codes (ordinal: the output) and, one-hot, the block starts (one word
+    at least) and the n x `total` one-hot output (the image's output region when large: `words` 0, `out` 0, the
+    caller hands the door's output store). Past the Int32 bound `out` is -1 (the member refuses in the door's words
+    before it touches dst). Pure arithmetic."""
+    var host = n * d + max(edges_words, 0) + max(counts_words, 0)
+    var codes = host
+    host += n * d
+    if not onehot:
+        if host > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        return PrepDstArena(host, codes)
+    host += max(d, 1)
+    var words = n * total
+    if words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0:
+        if host + words > _INT32_BOUND:
+            return PrepDstArena(0, -1)
+        return PrepDstArena(0, 0)
+    var out = host
+    host += words
     if host > _INT32_BOUND:
         return PrepDstArena(0, -1)
     return PrepDstArena(host, out)
@@ -1704,12 +1736,16 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
         return out^
     if not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1:
         raise Error("member ABI: a " + estimator + " member reads sample_weight as a dense host float32 vector")
-    if call[].weights.rows != call[].x.rows:
+    # PREP_WEIGHTS_OF_ROWS: the weights are the fold's own rows (one per row of call.row_index; the public door's
+    # sample_weight, aligned with the X it was given), never gathered.
+    var own_rows = (call[].flags & PREP_WEIGHTS_OF_ROWS) != 0 and call[].row_index.rows > 0
+    var expect = call[].row_index.rows if own_rows else call[].x.rows
+    if call[].weights.rows != expect:
         raise Error("mojolearn: sample_weight has " + String(call[].weights.rows) + " entries; X has "
-                    + String(call[].x.rows) + " rows")
+                    + String(expect) + " rows")
     out.given = True
     out.address = call[].weights.data
-    if call[].row_index.rows > 0:
+    if call[].row_index.rows > 0 and not own_rows:
         out.fold = _fold_weights(call)
         out.address = Int(out.fold.unsafe_ptr())
     var check = EncProgram(work)
@@ -1839,22 +1875,49 @@ def _fit_kbins(slot: _Slot, call: _Call) raises:
 def _transform_kbins(slot: _Slot, call: _Call) raises:
     """The encode door's `_kbins_transform`: `kbins_transform_stage` (the
     codes, then the one-hot blocks), its output region straight into the
-    caller's dst when the image has one and the output is large."""
-    var cols = _kbins_cols(slot) if slot[].fitted else 0
-    _apply_begin(slot, call, cols)
-    var n = _rows(call)
+    caller's dst when the image has one and the output is large; under
+    MEMBER_DST_ARENA in the caller's arena (lane pyout-w4h-L6: the door's
+    layout, `prep_kbins_dst_arena`; no copy). The encode word is the caller's
+    current one (`call.params` [1] when it passes the kind's words: the public
+    door read `encode` per transform), else the state's."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    var onehot = slot[].words[1] != Float64(PREP_KBINS_ORDINAL)
+    if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_KBINS):
+            onehot = given_words[1] != Float64(PREP_KBINS_ORDINAL)
     var d = slot[].features
+    var widths = _kbins_widths(slot) if onehot else List[Int]()
+    var cols = d
+    if onehot:
+        cols = 0
+        for j in range(len(widths)):  # driver-loop: over the fitted per-column bin counts
+            cols += widths[j]
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var n = _rows(call)
+    var layout = prep_kbins_dst_arena(n, d, len(slot[].center), len(slot[].scale), onehot, cols, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != cols:
+        raise Error("ValueError: the output buffer holds " + String(cols) + " values per row of X")
     if n * cols == 0:
         return
-    var onehot = slot[].words[1] != Float64(PREP_KBINS_ORDINAL)
-    var widths = _kbins_widths(slot) if onehot else List[Int]()
     var prog = EncProgram(slot[].words[7] != 0.0)
     var request = KBinsApply(n, d, 0, 1, len(slot[].center), 2, len(slot[].scale), Int(slot[].scalars[1]), onehot,
                              widths^)
     var result = kbins_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
-    var arena = _enc_run(call, prog, seconds, call[].dst.data)
-    if prog.out_words == 0:
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
+    if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + result, count=n * cols)
     _ = arena^
@@ -2954,6 +3017,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # SimpleImputer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its programs
             # are the typed `imputer_fit_stage` / `imputer_transform_stage` over local words (EncProgram) and its RUN
             # `_enc_run`, the transport the door's `EncProg.run_caps` (`xprep_run_records`) ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_KBINS:
+            # KBinsDiscretizer (lane pyout-w4h-L6; its public door runs this member): its fit and transform are the
+            # typed `kbins_fit_stage` / `kbins_transform_stage` (and the weights' `enc_weights_stage`) over local
+            # words (EncProgram) and its RUN `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its
+            # GIL release.
             mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_QUANTILE:
             # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its
