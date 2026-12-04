@@ -366,6 +366,14 @@ comptime MEMBER_CW_GIVEN_BALANCED = 2199023255552   # only with MEMBER_CW_GIVEN
 #: admission's wording; the member's own row-index route is not taken. Only a
 #: kind that documents it reads it; 0 (the default): no change.
 comptime MEMBER_X_FOLD_GIVEN = 4398046511104
+#: `call.flags` of MEMBER_OP_FIT (appended, lane typed-core-L1 wave 4g; the
+#: value 35184372088832 is this lane's): THE CALLER ADMITTED THE CLASS CODES.
+#: `call.y` is the int32 codes the estimator's public door encoded (dense
+#: host, one per row of the fit) and `call.classes` their count, which the
+#: door already refused below two; a classifier kind that documents it skips
+#: its own two repeats of those checks. Only a kind that documents it reads
+#: it; 0 (the default, every existing caller): the member checks them.
+comptime MEMBER_CODES_ADMITTED = 35184372088832
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
