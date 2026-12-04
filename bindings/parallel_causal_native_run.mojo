@@ -218,3 +218,21 @@ def causal_run_embeds(device: Int, embed_device: Int) -> Bool:
 def causal_run_final(next_layer: Int, layers: Int, device: Int, head_device: Int) -> Bool:
     """The head rides in the last run when that run is on the head's device."""
     return next_layer == layers and device == head_device
+
+
+def causal_norm_rows(size: Int, width: Int) -> Int:
+    """Rows of a worker's RMS-norm input: its elements over the model width
+    (typed-core L6b; was `x.size // d_model` inline in the worker)."""
+    return size // width
+
+
+def causal_primitive_device_at(embedding: Bool, devices: Int) -> Int:
+    """The layer-device slot a top-level primitive runs on: the embedding on
+    the first layer's device, every other primitive (the head) on the last."""
+    return 0 if embedding else devices - 1
+
+
+def causal_block_uses_options(kind: String) -> Bool:
+    """A transformer plan's blocks are built from its `block_options`; every
+    other kind from its `block_kwargs`."""
+    return kind == "transformer"

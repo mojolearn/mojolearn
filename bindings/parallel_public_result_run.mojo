@@ -17,6 +17,18 @@ def parallel_result_widens(kind: String, method: String) -> Bool:
     return False
 
 
+def parallel_result_widen_ndarray(widen: Bool, kind: String, itemsize: Int) -> Bool:
+    """A NumPy result is widened when its driver answers float64 and it is a
+    floating block narrower than float64 (typed-core L6b: was in PACK)."""
+    return widen and kind == "f" and itemsize < 8
+
+
+def parallel_result_widen_array(widen: Bool, dtype: String) -> Bool:
+    """A mojolearn Array result is widened when its driver answers float64 and
+    it is float32 (typed-core L6b: was in PACK)."""
+    return widen and dtype == "<f4"
+
+
 def parallel_result_widen(src: Int, dst: Int, count: Int) raises:
     """float32 block at `src` to the float64 block at `dst`, `count` elements
     in storage order (`core/admitted_cast_elements.mojo`: element tasks across

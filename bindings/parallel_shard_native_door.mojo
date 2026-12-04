@@ -111,10 +111,14 @@ from bindings.parallel_shard_common_run import (
     PARALLEL_SHARD_WORKER_OPN_SHARD_RELEASE,
     PARALLEL_SHARD_WORKER_OPN_SHARD_STORE,
 )
+from bindings.parallel_shard_common_run import shard_wave_end, shard_worker_of
 from bindings.parallel_shard_common_run import shard_read_shift, shard_faults_take, shard_store_token, shard_faults_arm, shard_sabotage_arm, shard_width_admit, shard_batch_admit
 from bindings.parallel_shard_native_run import (
     shard_mode_identical, shard_identical_admit, shard_fitted_admit, shard_positive_admit, shard_features_admit,
-    shard_envelope_admit, rbf_features_admit, rbf_part_admit, scaler_input_admit, scaler_weight_admit,
+    shard_envelope_admit, shard_member_host, shard_store_once,
+    scaler_result_method, gpc_ovr_columns, gpc_predict_plan, forest_rebased_length, reference_ids_code,
+    reference_block_k, reference_block_bytes, query_ranges_nonempty, ivf_parts_count, ivf_part_start,
+    ivf_map_address, ivf_cosine_finalize, rbf_features_admit, rbf_part_admit, scaler_input_admit, scaler_weight_admit,
     scaler_fit_mode_admit, scaler_block_admit, gpc_mode_kind_admit, gpc_mode_defaults, gpc_mode_admit,
     gpc_labels_admit, gpc_method_admit, gpc_features_admit, gpc_rows_admit, forest_count_admit,
     forest_offsets_admit, reference_algorithm_admit, reference_knn_admit, reference_k_admit, reference_cell_limit,
@@ -259,13 +263,12 @@ def _member_host(fields: PythonObject) raises -> Bool:
     the process's vendor word is the base image's recorded table key (0 CPU
     only, where 'cpu' is the installation's device and its own pool is
     already the host one), read only for a member that says 'cpu'."""
-    if not member_says_cpu(fields, shard_b()):
-        return False
-    var key = py_get(_t("table_keys"), PythonObject("base"))
-    if key is not None:
-        if Int(py=key[1]) == 0:
-            return False
-    return True
+    # UNPACK reads the words (the key only for a member that says 'cpu', as
+    # before); the route is RUN's `shard_member_host`.
+    var says_cpu = member_says_cpu(fields, shard_b())
+    var key = py_get(_t("table_keys"), PythonObject("base")) if says_cpu else PythonObject(None)
+    var has_key = key is not None
+    return shard_member_host(says_cpu, has_key, Int(py=key[1]) if has_key else -1)
 
 
 def _pool_host(pool: PythonObject) raises -> Bool:
@@ -317,7 +320,7 @@ def _transform_rbf_sampler(args: PythonObject) raises -> PythonObject:
     # worker builds its model once for the call (`shard_stored_model`); it
     # rode with every row block, and every block rebuilt the model, before
     # 2026-11-21. With at most one block per worker the state rides with it.
-    var stored = len(ranges) // 2 > n_devices
+    var stored = shard_store_once(len(ranges) // 2, n_devices)
     var token = shard_store_token() if stored else String("")
     var carried = Python.tuple(shard_stored_ref(token, 0)) if stored else state
     var requests = shard_wave()
@@ -560,12 +563,7 @@ def _fit_gpc(args: PythonObject) raises -> PythonObject:
     var classes = encoded.classes
     var codes = encoded.codes
     gpc_labels_admit(Int(py=codes.size), Int(py=x.shape[0]), len(classes))
-    var columns = b.list()
-    if len(classes) == 2:
-        _ = py_call(columns.append, PythonObject(1))
-    else:
-        for k in range(len(classes)):  # driver-loop: over the one-vs-rest classes
-            _ = py_call(columns.append, PythonObject(k))
+    var columns = gpc_ovr_columns(len(classes))
     var nk = parallel_keys()
     var arrays = gp_kernel_arrays_transport(py_item(work, nk[].k__kernel), context)
     var carried = b.list()
@@ -575,17 +573,17 @@ def _fit_gpc(args: PythonObject) raises -> PythonObject:
     var n_devices = shard_devices(args[3])
     # N452 (lane ne2-i-j): with more class columns than workers, X and the
     # codes go to each worker once (`shard_run_stored`), not once per column
-    var stored = len(columns) > n_devices
+    var stored = shard_store_once(len(columns), n_devices)
     var token = shard_store_token() if stored else String("")
     var requests = shard_wave()
     for i in range(len(columns)):  # driver-loop: one worker request per class column
         if stored:
             requests.add(PARALLEL_SHARD_WORKER_OPN_GPC_CLASS_FIT, Python.tuple(carried, max_iter),
                                                       Python.tuple(shard_stored_ref(token, 0), shard_stored_ref(token, 1),
-                                                                   columns[i]))
+                                                                   PythonObject(columns[i])))
         else:
             requests.add(PARALLEL_SHARD_WORKER_OPN_GPC_CLASS_FIT, Python.tuple(carried, max_iter),
-                                                      Python.tuple(x, codes, columns[i]))
+                                                      Python.tuple(x, codes, PythonObject(columns[i])))
     var parts = (shard_run_stored(Python.tuple(x, codes), token, requests, args[3], _CHILD, host) if stored
                  else shard_run(requests, args[3], _CHILD, host))
     var fits = GPCFitPublication(len(parts))
@@ -621,12 +619,8 @@ def _predict_gpc(args: PythonObject) raises -> PythonObject:
     var q = admit_family(args[1], 2, "X", context).array
     var nk = parallel_keys()
     gpc_features_admit(Int(py=q.shape[1]), Int(py=py_item(fields, nk[].k_n_features_in_)))
-    var proba_method = String(method) == "predict_proba"
-    var n_classes = Int(py=py_item(fields, nk[].k_n_classes_))
-    var want_proba = proba_method or n_classes > 2
-    var out_kind = 0
-    if n_classes == 2:
-        out_kind = 2 if proba_method else 1
+    var plan = gpc_predict_plan(String(method) == "predict_proba", Int(py=py_item(fields, nk[].k_n_classes_)))
+    var proba_method = plan.proba
     var arrays = gp_kernel_arrays_transport(py_item(work, nk[].k__kernel), context)
     var carried = b.list()
     for i in range(len(arrays)):  # small-loop(the kernel's five packed arrays and words)
@@ -635,23 +629,23 @@ def _predict_gpc(args: PythonObject) raises -> PythonObject:
     var n_devices = shard_devices(args[2])
     # N452 (lane ne2-i-j): with more fitted classes than workers, X_train_
     # and the query rows go to each worker once (`shard_run_stored`)
-    var stored = len(fits) > n_devices
+    var stored = shard_store_once(len(fits), n_devices)
     var token = shard_store_token() if stored else String("")
     var requests = shard_wave()
     for i in range(len(fits)):  # driver-loop: one worker request per fitted class
         var fit_state = shard_state(py_fields(fits[i]), b.frozenset(), context)
         if stored:
             requests.add(PARALLEL_SHARD_WORKER_OPN_GPC_CLASS_PREDICT, Python.tuple(carried, shard_stored_ref(token, 0), fit_state),
-                                                      Python.tuple(shard_stored_ref(token, 1), want_proba, out_kind))
+                                                      Python.tuple(shard_stored_ref(token, 1), plan.want_proba, plan.out_kind))
         else:
             requests.add(PARALLEL_SHARD_WORKER_OPN_GPC_CLASS_PREDICT, Python.tuple(carried, py_item(fields, nk[].k_X_train_), fit_state),
-                                                      Python.tuple(q, want_proba, out_kind))
+                                                      Python.tuple(q, plan.want_proba, plan.out_kind))
     var columns = (shard_run_stored(Python.tuple(py_item(fields, nk[].k_X_train_), q), token, requests, args[2], _CHILD, host) if stored
                    else shard_run(requests, args[2], _CHILD, host))
     var n_star = Int(py=q.shape[0])
     for i in range(len(columns)):  # driver-loop: checks one result column per class
         gpc_rows_admit(Int(py=columns[i].shape[0]), n_star)
-    if n_classes == 2:
+    if plan.binary:
         if proba_method:
             return columns[0]
         return gp_decode_labels(py_item(fields, nk[].k_classes_), columns[0], _worker_binding("_mojolearn", host), context)
@@ -720,7 +714,7 @@ def _fit_forest(args: PythonObject) raises -> PythonObject:
     var n_devices = shard_devices(args[3])
     # N452 (lane ne2-i-j): with more tree ranges than workers, X, y and the
     # weights go to each worker once (`shard_run_stored`), not once per range
-    var stored = len(ranges) // 2 > n_devices
+    var stored = shard_store_once(len(ranges) // 2, n_devices)
     var token = shard_store_token() if stored else String("")
     var weighted = plan.weights is not None
     var payload = Python.tuple(x, plan.y, plan.weights) if weighted else Python.tuple(x, plan.y)
@@ -783,7 +777,7 @@ def _rebase_offsets(arrays: PythonObject, key: EntryRef, context: PythonObject) 
     for p in range(len(parts)):  # driver-loop: one size word per tree range
         lp[p] = Int64(Int(py=parts[p].shape[0]))
     _ = lens  # keep the Python object alive through the native call above
-    var n_out = 1 + n_raw - len(parts)
+    var n_out = forest_rebased_length(n_raw, len(parts))
     var out = shard_array("<i4", Python.tuple(n_out), n_out, context)
     var raw_addr = Int(py=classical_address(raw))
     var lens_addr = Int(py=classical_address(lens))
@@ -1097,7 +1091,7 @@ def _reference_query(args: PythonObject) raises -> PythonObject:
         var store_wave = 0
         while store_wave < n_ranges:  # driver-loop: over waves of len(devices) reference blocks
             var stores = shard_wave()
-            for r in range(store_wave, min(store_wave + n_devices, n_ranges)):  # driver-loop: one store per reference block
+            for r in range(store_wave, shard_wave_end(store_wave, n_devices, n_ranges)):  # driver-loop: one store per reference block
                 stores.add(PARALLEL_SHARD_WORKER_OPN_REFERENCE_STORE, PythonObject(None), Python.tuple(tokens[r], params, blocks[r]))
             _ = _map(pool, stores)
             store_wave += n_devices
@@ -1108,11 +1102,9 @@ def _reference_query(args: PythonObject) raises -> PythonObject:
             var wave = 0
             while wave < n_ranges:  # driver-loop: over waves of len(devices) reference blocks
                 var requests = shard_wave()
-                for r in range(wave, min(wave + n_devices, n_ranges)):  # driver-loop: one request per reference block
-                    var start = ranges[2 * r]
-                    var stop = ranges[2 * r + 1]
+                for r in range(wave, shard_wave_end(wave, n_devices, n_ranges)):  # driver-loop: one request per reference block
                     requests.add(PARALLEL_SHARD_WORKER_OPN_REFERENCE_QUERY, PythonObject(None), Python.tuple(
-                        tokens[r], query, min(k, stop - start)))
+                        tokens[r], query, reference_block_k(k, ranges[2 * r], ranges[2 * r + 1])))
                 _ = py_call(parts.extend, _map(pool, requests))
                 wave += n_devices
 
@@ -1138,8 +1130,8 @@ def _reference_query(args: PythonObject) raises -> PythonObject:
                 py_setitem(record, nk[].k_query_end, end)
                 py_setitem(record, nk[].k_reference_start, ranges[2 * r])
                 py_setitem(record, nk[].k_reference_end, ranges[2 * r + 1])
-                py_setitem(record, nk[].k_reference_bytes, (ranges[2 * r + 1] - ranges[2 * r]) * d * 4)
-                py_setitem(record, nk[].k_device, PythonObject(devices[r % n_devices]))
+                py_setitem(record, nk[].k_reference_bytes, reference_block_bytes(ranges[2 * r], ranges[2 * r + 1], d))
+                py_setitem(record, nk[].k_device, PythonObject(devices[shard_worker_of(r, n_devices)]))
                 _ = py_call(diagnostics.append, record)
             first = end
     finally:
@@ -1172,7 +1164,7 @@ def _merge_candidates(parts: PythonObject, ranges: List[Int], n_queries: Int, k:
         if ids_dtype != "<i8":
             reference_ids_admit(ids_dtype)
             var wide = shard_array("<i8", py_call(b.tuple, ids.shape), Int(py=ids.size), context)
-            var code = HP_I32 if ids_dtype == "<i4" else HP_U32
+            var code = reference_ids_code(ids_dtype)
             _ = cast_elements(Int(py=classical_address(ids)), code, Int(py=classical_address(wide)), HP_I64,
                               Int(py=ids.size))
             _ = wide  # keep the Python object alive through the native call above
@@ -1210,7 +1202,7 @@ def _release_reference(pool: PythonObject, tokens: PythonObject, workers: Int) r
         var wave = 0
         while wave < len(tokens):  # driver-loop: over waves of len(devices) stored blocks
             var releases = shard_wave()
-            for r in range(wave, min(wave + workers, len(tokens))):  # driver-loop: one release per stored block
+            for r in range(wave, shard_wave_end(wave, workers, len(tokens))):  # driver-loop: one release per stored block
                 releases.add(PARALLEL_SHARD_WORKER_OPN_RELEASE, PythonObject(None), Python.tuple(tokens[r]))
             _ = _map(pool, releases)
             wave += workers
@@ -1319,9 +1311,7 @@ def _parallel_queries(args: PythonObject) raises -> PythonObject:
     shard_features_admit(Int(py=data.shape[1]), Int(py=py_item(fields, nk[].k_n_features_in_)))
     var n = Int(py=data.shape[0])
     var ranges = shard_ranges(n, py_item(holder, nk[].k_rows_per_shard), "rows_per_shard", "")
-    if len(ranges) == 0:
-        ranges.append(0)
-        ranges.append(0)
+    query_ranges_nonempty(ranges)
     var state = shard_state(fields, b.frozenset(Python.list("_resident", "_resident_holder")), context)
     # Lanes a7b / a8b keep a borrowed float32 C-order X as the fitted rows
     # (`_index` is then the caller's NumPy array), which the worker codec does
@@ -1413,7 +1403,7 @@ def _parallel_queries(args: PythonObject) raises -> PythonObject:
         var record = b.dict()
         py_setitem(record, nk[].k_start, ranges[2 * r])
         py_setitem(record, nk[].k_end, ranges[2 * r + 1])
-        py_setitem(record, nk[].k_device, PythonObject(devices[r % workers]))
+        py_setitem(record, nk[].k_device, PythonObject(devices[shard_worker_of(r, workers)]))
         _ = py_call(record.update, results[r][1])
         _ = py_call(diagnostics.append, record)
     var output = _join(outputs, String(method) == "radius_neighbors", context)
@@ -1445,7 +1435,7 @@ def _ivf_from_index(args: PythonObject) raises -> PythonObject:
     _ = shard_devices(args[2])
     var all_devices = py_call(b.tuple, args[2])
     _ = shard_devices(all_devices)
-    var parts_count = min(len(all_devices), n)
+    var parts_count = ivf_parts_count(len(all_devices), n)
     var soff = shard_array("<i4", Python.tuple(parts_count, n_lists + 1), parts_count * (n_lists + 1), context)
     var local_all = shard_array("<i4", Python.tuple(n), n, context)
     var map_all = shard_array("<i4", Python.tuple(n), n, context)
@@ -1492,8 +1482,8 @@ def _ivf_from_index(args: PythonObject) raises -> PythonObject:
                                                            "list_indices_", "list_offsets_", "n_rows_")), context)
     py_setitem(base, nk[].k_numeric_mode, "identical")
     for part in range(parts_count):  # driver-loop: one stored shard per device
-        var lo = part * n // parts_count
-        var hi = (part + 1) * n // parts_count
+        var lo = ivf_part_start(part, n, parts_count)
+        var hi = ivf_part_start(part + 1, n, parts_count)
         var state = py_call(b.dict, base)
         py_setitem(state, nk[].k_n_rows_, hi - lo)
         py_setitem(state, nk[].k_list_offsets_, shard_row_vector(soff, part, context))
@@ -1567,7 +1557,7 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
             addrs.append(counts_addr)
             # The shard's global-id map: its address and rows are the owner's words (an empty map
             # passes the counts address, as before, so the merge never sees a null pointer).
-            addrs.append(rec[].map_addrs[i] if rec[].map_rows[i] > 0 else counts_addr)
+            addrs.append(ivf_map_address(rec[].map_rows[i], rec[].map_addrs[i], counts_addr))
             sizes.append(rec[].map_rows[i])
         var status = 0
         with GILReleased(Python()):
@@ -1577,7 +1567,7 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
         _ = ids  # keep the Python object alive through the native call above
         _ = counts  # keep the Python object alive through the native call above
         ivf_merge_admit(status)
-        if rec[].metric == 1:
+        if ivf_cosine_finalize(rec[].metric):
             var result_addr = Int(py=classical_address(result))
             var metric = rec[].metric
             with GILReleased(Python()):
@@ -1768,8 +1758,7 @@ def parallel_shard_call(operation: Int, name: PythonObject, args: PythonObject) 
         return _fit_scaler(args)
     if operation == PARALLEL_SHARD_OPN_TRANSFORM_SCALER:
         var result = _transform_scaler(args)
-        return parallel_public_result(result, "inverse_transform" if Bool(py=args[4]) else "transform",
-                                      PythonObject(None), _ctx())
+        return parallel_public_result(result, scaler_result_method(Bool(py=args[4])), PythonObject(None), _ctx())
     if operation == PARALLEL_SHARD_OPN_FIT_GAUSSIAN_PROCESS_CLASSIFIER:
         return _fit_gpc(args)
     if operation == PARALLEL_SHARD_OPN_PREDICT_GAUSSIAN_PROCESS_CLASSIFIER:

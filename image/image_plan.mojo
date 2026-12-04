@@ -33,6 +33,7 @@ largest passing label; lane ref-gaps-2), stage 1 thresholded `>= 0.5`, stage 2 `
 from image.resample_body import (
     IMG_MAX_RANK, IMG_NPAD, IMG_MODE_NEAREST, IMG_MODE_GRID_CONSTANT, IMG_RULE_GRID, IMG_RULE_ALIGNED,
     IMG_MODE_WRAP, IMG_MODE_REFLECT, IMG_MODE_MIRROR, IMG_MODE_CONSTANT, IMG_MODE_GRID_WRAP,
+    IMG_FMODE_NEAREST, IMG_FMODE_WRAP, IMG_FMODE_REFLECT, IMG_FMODE_MIRROR, IMG_FMODE_CONSTANT,
     IW_RANK, IW_MODE, IW_RULE, IW_NPAD, IW_PIL, IW_IN, IW_OUT, IW_ACT, IW_ORD, IW_CDIM, IW_LEN, FW_CVAL, FW_SCALE,
     FW_LEN,
 )
@@ -455,3 +456,80 @@ def img_spline_ints(in_d: List[Int], order: Int, mode: Int, mask: Int) -> List[I
     ints.append(mask)
     img_dims_words(ints, in_d)
     return ints^
+
+
+# ---------------------------------------------------------------------------------------------------- the door's
+# typed rules (typed-core L6b): moved out of bindings/x_image_door.mojo (same expressions).
+
+def img_skimage_mode(m: String, where: String, mut fmode: Int) raises -> Int:
+    """skimage `_to_ndimage_mode` (the numpy.pad names) with scipy's grid modes, and its filter mode."""
+    if m == "constant":
+        fmode = IMG_FMODE_CONSTANT
+        return IMG_MODE_GRID_CONSTANT
+    if m == "edge":
+        fmode = IMG_FMODE_NEAREST
+        return IMG_MODE_NEAREST
+    if m == "symmetric":
+        fmode = IMG_FMODE_REFLECT
+        return IMG_MODE_REFLECT
+    if m == "reflect":
+        fmode = IMG_FMODE_MIRROR
+        return IMG_MODE_MIRROR
+    if m == "wrap":
+        fmode = IMG_FMODE_WRAP
+        return IMG_MODE_GRID_WRAP
+    raise Error("ValueError: " + where + ": Unknown mode, or cannot translate mode. The mode should be one of"
+                + " 'constant', 'edge', 'symmetric', 'reflect', or 'wrap'. Got " + m)
+
+
+def img_lowres_axes(spacing: List[Float64]) -> List[Int]:
+    """nnU-Net `get_lowres_axis`: the axes whose spacing is the largest (max / s == 1)."""
+    var m = spacing[0]
+    for a in range(len(spacing)):  # small-loop(the spatial axes)
+        if spacing[a] > m:
+            m = spacing[a]
+    var out = List[Int]()
+    for a in range(len(spacing)):  # small-loop(the spatial axes)
+        if m / spacing[a] == Float64(1):
+            out.append(a)
+    return out^
+
+
+def img_anisotropic(spacing: List[Float64], thr: Float64) -> Bool:
+    """nnU-Net `get_do_separate_z`: max(spacing) / min(spacing) > threshold."""
+    var lo = spacing[0]
+    var hi = spacing[0]
+    for a in range(len(spacing)):  # small-loop(the spatial axes)
+        if spacing[a] < lo:
+            lo = spacing[a]
+        if spacing[a] > hi:
+            hi = spacing[a]
+    return hi / lo > thr
+
+
+def img_spacing_length(current: Float64, target: Float64, n: Int) -> Int:
+    """nnU-Net compute_new_shape: int(round(old_spacing / new_spacing * old_shape)), at least 1."""
+    var m = img_round_half_even((current / target) * Float64(n))
+    return m if m > 1 else 1
+
+
+def img_separate_z(forced_given: Bool, forced: Bool, current: List[Float64], target: List[Float64], thr: Float64,
+                   spatial: Int) -> Int:
+    """nnU-Net's separate-z rule: the spatial index of the one low-resolution axis resampled on its own, or -1.
+    A caller's `force_separate_z` decides when given (`forced` is read only then); otherwise an anisotropic
+    current, then target, spacing. Two or three low-resolution axes resample together; a 2-D image has no z."""
+    var sep = False
+    var axes = List[Int]()
+    if forced_given:
+        sep = forced
+        if sep:
+            axes = img_lowres_axes(current)
+    elif img_anisotropic(current, thr):
+        sep = True
+        axes = img_lowres_axes(current)
+    elif img_anisotropic(target, thr):
+        sep = True
+        axes = img_lowres_axes(target)
+    if sep and (len(axes) != 1 or spatial != 3):
+        sep = False
+    return axes[0] if sep else -1

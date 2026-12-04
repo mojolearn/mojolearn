@@ -73,6 +73,7 @@ from bindings.parallel_neighbor_worker_run import (
     neighbor_radius_offsets_admit, neighbor_class_sets_admit, neighbor_ivf_features_admit,
     neighbor_ivf_mode_admit, neighbor_ivf_metric_admit, neighbor_ivf_counts_admit, neighbor_ivf_binding_admit,
     neighbor_ivf_data_admit, neighbor_ivf_lists_admit,
+    NEIGHBOR_VOTE_REGRESS, neighbor_knn_rbc, neighbor_ids_dtype, neighbor_vote_route,
 )
 
 
@@ -158,7 +159,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
     # across public calls or shard requests; mutable/released inputs re-admit.
     var query_pin = ArrayPin()
     var query = knn_admit_x(source, model, context, query_pin)
-    var rbc = String(py_item(fields, nk[].k_algorithm)) == "rbc"
+    var rbc = neighbor_knn_rbc(String(py_item(fields, nk[].k_algorithm)))
     var cls_name = String(py_type(model).__name__)
     # UNPACK: every public value once, into the typed request of
     # neighbors/neighbors_knn_run.mojo. RUN is that module (no Python import):
@@ -174,7 +175,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
     var return_distance = _flag(distance_arg, "return_distance", context)
     var nq = query.shape[0]
     var dist = family_array(Python.tuple(nq, k), "<f4", context)
-    var ids = family_array(Python.tuple(nq, k), "<i4" if rbc else "<u4", context)
+    var ids = family_array(Python.tuple(nq, k), neighbor_ids_dtype(rbc), context)
     var dist_address = Int(py=classical_address(dist))
     var ids_address = Int(py=classical_address(ids))
     # Lane a7b: a borrowed query is tested behind the resident entry's upload
@@ -385,7 +386,12 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
     var distances_address = Int(py=classical_address(distances))
     var indices_address = Int(py=classical_address(indices))
     var targets_address = Int(py=classical_address(targets))
-    if py_type(model) is py_item(tables, nk[].k_knr_class) and method == "predict":
+    var cls = py_type(model)
+    # The class tests are UNPACK (two identity compares, the classifier one
+    # read only when not a regressor's predict, as before); the route is RUN's.
+    var regressor = cls is py_item(tables, nk[].k_knr_class)
+    var classifier = False if (regressor and method == "predict") else cls is py_item(tables, nk[].k_knc_class)
+    if neighbor_vote_route(regressor, classifier, method) == NEIGHBOR_VOTE_REGRESS:
         var out = family_array(Python.tuple(nq, outputs), "<f4", context)
         var out_address = Int(py=classical_address(out))
         with GILReleased(Python()):
@@ -395,8 +401,6 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
         _ = distances
         _ = indices
         return out if Bool(py=py_item(fields, nk[].k_outputs_2d_)) else labels_reshape(out, Python.tuple(nq), context)
-    if py_type(model) is not py_item(tables, nk[].k_knc_class) or (method != "predict" and method != "predict_proba"):
-        raise Error("ValueError: unsupported reference-sharded vote")
     var classes = py_item(fields, nk[].k__classes_list)
     var total = 0
     var class_counts = List[Int](capacity=len(classes))

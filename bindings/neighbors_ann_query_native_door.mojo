@@ -17,6 +17,7 @@ from x_ann.neighbors_ann_query_run import (
     ann_check_query_features, cagra_check_search, ivf_check_search, pq_check_search, pq_check_code_dims,
     cagra_seed_word, ann_check_stored_shape, ann_check_stored_strides, ann_mask_refusal, ann_mask_fill_ones,
     ann_mask_from_bytes, ann_search_plan, ann_handle_addresses, ann_full_addresses, ann_filter_params,
+    ann_device_codes, ann_search_full_mask, ann_search_operation,
 )
 from bindings.admitted_family_door import admit_family_meta
 from providers.python.array_metadata_pyapi_door import ArrayPin
@@ -395,7 +396,10 @@ def neighbors_ann_search(model: PythonObject, kind: Int, args: PythonObject,
     var fields = _fields(model)
     var binding = args[0]
     var owner = ann_search_owner(kind)
-    var device_codes = kind == 0 and py_contains(fields, "_device_codes") and not py_contains(fields, "codes_")
+    # UNPACK reads the two field tests only for IVF-PQ, as before; RUN decides.
+    var pq_kind = kind == 0
+    var device_codes = ann_device_codes(kind, pq_kind and py_contains(fields, "_device_codes"),
+                                        pq_kind and py_contains(fields, "codes_"))
     if device_codes and fields["_device_codes"] is not PythonObject(True):
         raise Error("TypeError: resident ANN codes marker must be the native true value")
     if not py_contains(fields, "graph_" if kind == ANN_SEARCH_CAGRA else "codes_") and not device_codes:
@@ -464,12 +468,13 @@ def neighbors_ann_search(model: PythonObject, kind: Int, args: PythonObject,
         # GIL held: the resident registry (see the module note).
         _ = ann_index_search_call(entry, handle_word, addrs, plan.search_params)
     else:
-        if kind != ANN_SEARCH_CAGRA and mask is None:
+        if ann_search_full_mask(kind, mask is not None):
             mask = _mask(PythonObject(None), n, owner, context)
         var mask_address = 0 if mask is None else Int(py=classical_address(mask))
         var addrs = ann_full_addresses(kind, _addresses(arrays), mask_address, q_address, distances_address,
                                        indices_address, candidates_address)
-        var operation = ANN_OP_IVF_PQ_SEARCH if kind == 0 else (ANN_OP_IVF_SQ_SEARCH if kind == 1 else (ANN_OP_IVF_RABITQ_SEARCH if kind == 2 else ANN_OP_CAGRA_SEARCH))
+        var operation = ann_search_operation(kind, ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH,
+                                             ANN_OP_CAGRA_SEARCH)
         with GILReleased(Python()):
             _ = ann_search_call(entry, operation, addrs, plan.full_params)
     # The queries' finite status word (0 when a cast tested them already).

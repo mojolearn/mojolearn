@@ -11,7 +11,11 @@ before; checks/native_tests/oracle_fft.mojo calls the same functions with a fixt
 """
 from std.math import sqrt
 from std.memory import bitcast
-from x_fft.fft_plan import FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_MAX_N
+from x_fft.fft_plan import (
+    FFT_OP_TRANSFORM, FFT_OP_SHIFT, FFT_OP_FREQ, FFT_MAX_N, FFT_OP_SHT_FORWARD, FFT_OP_SHT_INVERSE,
+    FFT_OP_VSHT_FORWARD, FFT_OP_VSHT_INVERSE,
+)
+from x_fft.sht_plan import SHT_GRID_EQUIANGULAR, SHT_GRID_LOBATTO
 
 comptime FFT_DOOR_FFT = 1
 comptime FFT_DOOR_IFFT = 2
@@ -293,3 +297,85 @@ def fft_shift_words(op: Int, in_real: Bool, dims: List[Int], has_axes: Bool,
     if not in_real:
         words.append(0)
     return words^
+
+
+# ---------------------------------------------------------------- the spherical harmonic transforms (typed-core L6b)
+# The construction's size defaults and refusals and the call's operation, shape and scale words, moved out of
+# bindings/x_fft_door.mojo `_sht_init` / `_sht_apply` (same expressions); checks/native_tests/oracle_sht.mojo
+# builds its program words with the same functions.
+
+@fieldwise_init
+struct ShtSizes(ImplicitlyCopyable, Movable):
+    var lmax: Int
+    var mmax: Int
+
+
+def fft_sht_extent_admit(nlat: Int, nlon: Int) raises:
+    if nlat < 1 or nlon < 1:
+        raise Error("ValueError: mojolearn.fft: nlat and nlon must be positive, got " + String(nlat) + " and "
+                    + String(nlon))
+
+
+def fft_sht_sizes(nlat: Int, nlon: Int, lmax_given: Int, mmax_given: Int, grid: Int) raises -> ShtSizes:
+    """torch_harmonics' defaults (torch_harmonics/sht.py:92,97,103,111 and :197-215): `lmax or nlat`, but
+    `lmax or nlat - 1` on the Lobatto grid (its quadrature is exact to degree 2 * nlat - 3); `mmax or nlon // 2 + 1`.
+    0 (or an absent word, which UNPACK reads as 0) takes the default, as `or` does there; then the range refusals."""
+    var lmax = lmax_given
+    var mmax = mmax_given
+    if lmax == 0:
+        lmax = nlat - 1 if grid == SHT_GRID_LOBATTO else nlat
+    if mmax == 0:
+        mmax = nlon // 2 + 1
+    if lmax < 1:
+        raise Error("ValueError: mojolearn.fft: lmax must be positive, got " + String(lmax))
+    if mmax < 1 or mmax > nlon // 2 + 1:
+        raise Error("ValueError: mojolearn.fft: mmax must be between 1 and nlon // 2 + 1 = " + String(nlon // 2 + 1)
+                    + ", got " + String(mmax))
+    return ShtSizes(lmax, mmax)
+
+
+def fft_sht_table_admit(grid: Int, nlat: Int, vector: Bool, lmax: Int, mmax: Int) raises:
+    """The grid's latitude floor and the table's word bound (two planes for a vector transform)."""
+    if (grid == SHT_GRID_EQUIANGULAR or grid == SHT_GRID_LOBATTO) and nlat < 2:
+        raise Error("ValueError: mojolearn.fft: an equiangular or Lobatto grid needs at least 2 latitudes")
+    var planes = 2 if vector else 1
+    if planes * mmax * lmax * nlat > FFT_MAX_N:
+        raise Error("ValueError: mojolearn.fft: the transform's table of mmax x lmax x nlat words is above 2**30")
+
+
+def fft_sht_name(inverse: Bool, vector: Bool) -> String:
+    """The public class name a spherical transform's words use."""
+    if vector:
+        return String("InverseRealVectorSHT") if inverse else String("RealVectorSHT")
+    return String("InverseRealSHT") if inverse else String("RealSHT")
+
+
+def fft_sht_op(inverse: Bool, vector: Bool) -> Int:
+    if vector:
+        return FFT_OP_VSHT_INVERSE if inverse else FFT_OP_VSHT_FORWARD
+    return FFT_OP_SHT_INVERSE if inverse else FFT_OP_SHT_FORWARD
+
+
+def fft_sht_scale(inverse: Bool, nlon: Int) -> Float32:
+    """torch-harmonics' 2 pi rfft(norm="forward") of a forward transform: one factor 2 pi / nlon, formed in float64
+    and rounded once; 1 for an inverse transform."""
+    var scale = Float32(1)
+    if not inverse:
+        scale = Float32(Float64(6.283185307179586) / Float64(nlon))
+    return scale
+
+
+def fft_sht_output_shape(lead: List[Int], vector: Bool, inverse: Bool, nlat: Int, nlon: Int, lmax: Int,
+                         mmax: Int) -> List[Int]:
+    """The output's shape: the input's leading (batch) axes, the component axis of a vector transform, then
+    (nlat, nlon) fields or (lmax, mmax) coefficients."""
+    var shape = lead.copy()
+    if vector:
+        shape.append(2)
+    if inverse:
+        shape.append(nlat)
+        shape.append(nlon)
+    else:
+        shape.append(lmax)
+        shape.append(mmax)
+    return shape^
