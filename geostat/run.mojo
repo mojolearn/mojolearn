@@ -625,6 +625,17 @@ def prep_angle(angle: Float32) -> Tuple[Float32, Float32]:
     return (identical_cos(a), identical_sin(a))
 
 
+def standard_bin_count(n: Int) -> Int:
+    """GSTools 1.5's `_sturges` for `standard_bins` without `bin_no`: ceil(2 log2 n + 1), in exact integers as the
+    smallest c with 2^c >= n^2, plus one (lane oracle-G2b, 2026-12-04: was ceil(log2 n) + 1 in the door; a decision
+    from the count only, the same word on every column)."""
+    var c = 0
+    var n2 = n * n
+    while (1 << c) < n2:
+        c += 1
+    return c + 1
+
+
 # ================================================================ the host column
 
 
