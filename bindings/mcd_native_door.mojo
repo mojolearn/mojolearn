@@ -303,8 +303,8 @@ def elliptic_score(model: PythonObject, args: PythonObject, envelope: Bool, cont
 def mcd_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var call = c_entry_args(args_ptr, 4, "TypeError: mcd_native_call requires model, operation, arguments and connected context")
-        var b = native_loaded_module("builtins")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple or py_type(call[3]) is not b.dict:
+        var b = builtin_types()
+        if py_type(call[1]) is not b[].t_str or py_type(call[2]) is not b[].t_tuple or py_type(call[3]) is not b[].t_dict:
             raise Error("TypeError: native MinCovDet requires an operation, an argument tuple and its context")
         var context = call[3]
         classical_connect_numpy(context)

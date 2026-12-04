@@ -47,12 +47,12 @@ from bindings.py_balanced import py_item
 
 
 def _fields(model: PythonObject, plan: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native parallel drivers refuse Python metaclass hooks")
     var nk = parallel_keys()
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     if len(ancestry) != len(py_item(plan, nk[].k_mro)):
         raise Error("TypeError: parallel estimator class ancestry changed")
     for i in range(len(ancestry)):  # driver-loop: fixed class metadata
@@ -60,13 +60,13 @@ def _fields(model: PythonObject, plan: PythonObject) raises -> PythonObject:
             raise Error("TypeError: parallel estimator class ancestry changed")
     var hooks = py_item(plan, nk[].k_hooks)
     for i in range(len(hooks)):  # driver-loop: fixed native storage identities
-        var row = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, hooks[i][0])
+        var row = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, hooks[i][0])
         if py_get(row, hooks[i][1]) is not hooks[i][2]:
             raise Error("TypeError: parallel estimator methods or storage hooks changed")
     var fields = py_call(py_item(plan, nk[].k_fields_get), model, cls)
-    var keys = py_call(b.list, fields)
+    var keys = py_call(b[].t_list, fields)
     for i in range(len(keys)):  # driver-loop: keys before dictionary lookup
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: parallel estimator state requires exact string keys")
     return fields
 
@@ -103,13 +103,13 @@ def _module(meta: PythonObject, name: PythonObject, mode: PythonObject) raises -
 
 
 def _modules(meta: PythonObject, names: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var result = Python.list()
     var nk = parallel_keys()
     if not Bool(py=py_item(meta, nk[].k_cpu_only)):
         for i in range(len(names)):  # driver-loop: the owner's fixed binding list
             var module = py_item(py_item(meta, nk[].k_modules)[names[i]], nk[].k_identical)
-            if py_type(module) is b.str:
+            if py_type(module) is b[].t_str:
                 # Match plan_bindings' optional-module refusals. A readable
                 # mode mismatch or invalid native export must still stop the
                 # operation even if another listed module is available.
@@ -118,7 +118,7 @@ def _modules(meta: PythonObject, names: PythonObject) raises -> PythonObject:
                     raise Error(error)
             else:
                 _ = py_call(result.append, module)
-    return py_call(b.tuple, result)
+    return py_call(b[].t_tuple, result)
 
 
 struct ParallelForestOwner(Movable, Writable):

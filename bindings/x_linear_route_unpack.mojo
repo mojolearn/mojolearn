@@ -37,6 +37,7 @@ one it had.
 Resolution is a metadata operation with no independent numerical work to
 split; it runs at an estimator's first operation, never per row."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_item
 from core.mode_answer import MODE_FAMILY_LINEAR, answer_mode_word
@@ -317,11 +318,11 @@ def xl_host_only(model: PythonObject) raises -> Bool:
     var record = class_record(mods, _XL_HOST_ONLY_SLOT, cls)
     if record is not None:
         return Bool(py=record)
-    var b = native_loaded_module("builtins")
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var b = builtin_types()
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var found = False
     for k in range(len(mro)):  # driver-loop: over the model class's MRO
-        var class_fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, mro[k])
+        var class_fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, mro[k])
         if py_get(class_fields, nk[].k__HOST_INFERENCE_ONLY) is not None:
             found = True
             break

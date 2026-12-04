@@ -101,10 +101,10 @@ def decomp_is_a(model: PythonObject, cls: PythonObject) raises -> Bool:
 def decomp_class_attr(model: PythonObject, name: String) raises -> PythonObject:
     """A class attribute (a fixed estimator constant such as `_deflation`),
     read from the class dictionaries along the MRO, None when absent."""
-    var b = native_loaded_module("builtins")
-    var mro = py_call(b.type.__dict__["__mro__"].__get__, py_type(model))
+    var b = builtin_types()
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, py_type(model))
     for k in range(len(mro)):  # driver-loop: over the model class's MRO
-        var fields = py_call(b.type.__dict__["__dict__"].__get__, mro[k])
+        var fields = py_call(b[].t_type.__dict__["__dict__"].__get__, mro[k])
         if py_contains(fields, PythonObject(name)):
             return fields[name]
     return PythonObject(None)

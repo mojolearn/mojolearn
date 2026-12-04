@@ -90,6 +90,7 @@
 # - Numerics: none. The bytes reaching a kernel are the same float32 C-order
 #   bytes as before; the finite and sign tests are predicates.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_type_module_unpack import native_type_module
 from bindings.admitted_call_door import AdmittedCall, admitted_input_dense, ADMITTED_ITEM_F32
@@ -355,7 +356,7 @@ def admit_x(source: PythonObject, ndim: Int, name: String, context: PythonObject
         var held_row = admitted_held_index(source)
         if held_row >= 0 and (not finite or defer_finite or admitted_held_verify(held_row)):
             return source
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var prepared = source
     if not admitted:
         classical_admit_value(source, context)
@@ -387,7 +388,7 @@ def admit_x(source: PythonObject, ndim: Int, name: String, context: PythonObject
         nd = Int(py=value.ndim)
         rows = 1 if nd == 0 else Int(py=value.shape[0])
         cols = 1 if nd < 2 else Int(py=value.shape[1])
-        var column_source = py_type(source) is not b.list and py_type(source) is not b.tuple and py_type(source) is not b.memoryview
+        var column_source = py_type(source) is not b[].t_list and py_type(source) is not b[].t_tuple and py_type(source) is not b[].t_memoryview
         column = admitted_f32_column(ndim, nd, cols, column_target, column_source)
         if ndim >= 0 and nd != ndim and not column:
             # The product's one rank refusal (as admit_x_unrecorded below), with
@@ -581,12 +582,12 @@ def classical_refuse_sparse(source: PythonObject, est: String) raises:
     # p3-labels-metrics: this runs twice per classical call (the door and
     # the X check); an exact list or tuple is never sparse, and the module
     # name is tested as a native string (no Python startswith call).
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(source)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         return
     var module = native_type_module(cls)
-    if py_type(module) is b.str and String(py=module).startswith("scipy.sparse"):
+    if py_type(module) is b[].t_str and String(py=module).startswith("scipy.sparse"):
         raise Error("TypeError: Sparse data was passed for X, but dense data is required. Use '.toarray()' to convert to a dense numpy array. (" + est + " takes dense X only.)")
 
 
@@ -616,7 +617,7 @@ def _x_shape_unpack(view: PythonObject, est: String, context: PythonObject,
     var status = admitted_x_shape_error(nd, rows, cols, admitted_numeric_kind(kind), kind == "c", classical)
     if status:
         var shape = _repr(view.shape) if (status >= 2 and status <= 5) or status == 7 else String("")
-        var format = _repr(py_call(native_loaded_module("builtins").memoryview, view).format) if status == 6 else String("")
+        var format = _repr(py_call(builtin_types()[].t_memoryview, view).format) if status == 6 else String("")
         admitted_x_shape_refuse(status, nd, shape, format, est)
     return AdmittedInputShape(nd, rows, cols)
 
@@ -794,11 +795,11 @@ def admit_y(source: PythonObject, rows: Int, est: String, context: PythonObject,
     and is raveled), finite and as long as X; the C-order float32 vector the
     kernels read."""
     admitted_target_present(source is not None, est)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var view = classical_view(source, context, "y", admitted)
     var nd = Int(py=view.ndim)
     var cols = 1 if nd < 2 else Int(py=view.shape[1])
-    var column_source = py_type(source) is not b.list and py_type(source) is not b.tuple and py_type(source) is not b.memoryview
+    var column_source = py_type(source) is not b[].t_list and py_type(source) is not b[].t_tuple and py_type(source) is not b[].t_memoryview
     var plan = admitted_target_plan(nd, cols, column_source, classical_kind(view, context) == "c", est)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var y = Optional[PythonObject]()
@@ -952,7 +953,7 @@ def admitted_shape_tuple(shape: List[Int]) raises -> PythonObject:
     var dims = Python.list()
     for i in range(len(shape)):  # driver-loop: over shape words
         _ = py_call(dims.append, PythonObject(shape[i]))
-    return py_call(native_loaded_module("builtins").tuple, dims)
+    return py_call(builtin_types()[].t_tuple, dims)
 
 
 def admitted_zeros(shape: List[Int], typestr: String, context: PythonObject) raises -> AdmittedBuf:
@@ -985,8 +986,8 @@ def admitted_typed_exporter(value: PythonObject, context: PythonObject, depth: I
     if depth > 64:
         raise Error("TypeError: native linalg buffer owner nesting exceeds its bound")
     var cls = py_type(value)
-    var b = native_loaded_module("builtins")
-    if cls is b.memoryview:
+    var b = builtin_types()
+    if cls is b[].t_memoryview:
         var owner = value.obj
         if owner is not None:
             admitted_typed_exporter(owner, context, depth + 1)
@@ -1303,7 +1304,7 @@ def _snapshot_array_alias(value: PythonObject, context: PythonObject) raises -> 
     var cls = context["array_class"]
     var fields = context["array_fields"]
     var array_alias = native_storage_allocate(cls)
-    var names = py_call(native_loaded_module("builtins").list, fields)
+    var names = py_call(builtin_types()[].t_list, fields)
     for i in range(len(names)):  # driver-loop: over the fixed Array slot names
         var name = names[i]
         py_setattr(array_alias, String(py=name), py_call(fields[name], value, cls))

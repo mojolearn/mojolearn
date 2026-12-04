@@ -31,7 +31,6 @@ each of them (`_need_sealed`): its fingerprint is record lengths only, which oth
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_setitem, py_setattr, py_item
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_json_door import native_path
 from providers.python.batch_source_class_door import (
     batch_source_class_connect, batch_source_class_ready, batch_source_is_handle,
@@ -232,7 +231,7 @@ def batch_source_restore(source: PythonObject, part: ProgramTrainingSource, who:
 
 def _state_dict(source: PythonObject) raises -> PythonObject:
     var spec = batch_source_spec(source)
-    var out = native_loaded_module("builtins").dict()
+    var out = builtin_types()[].t_dict()
     py_setitem(out, PythonObject("format"), PythonObject(BATCH_SOURCE_FORMAT))
     py_setitem(out, PythonObject("epoch"), PythonObject(spec.epoch))
     py_setitem(out, PythonObject("consumed"), PythonObject(spec.consumed))
@@ -244,7 +243,7 @@ def _state_dict(source: PythonObject) raises -> PythonObject:
     var names = Python.list()
     for k in range(len(spec.inputs)):  # small-loop(inputs: the source's input fields)
         _ = py_call(names.append, PythonObject(batch_source_field_name(spec.inputs[k])))
-    py_setitem(out, PythonObject("inputs"), py_call(native_loaded_module("builtins").tuple, names))
+    py_setitem(out, PythonObject("inputs"), py_call(builtin_types()[].t_tuple, names))
     if spec.target != 0:
         py_setitem(out, PythonObject("target"), PythonObject(batch_source_field_name(spec.target)))
     else:
@@ -254,12 +253,12 @@ def _state_dict(source: PythonObject) raises -> PythonObject:
 
 
 def _load_state_dict(source: PythonObject, state: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(state) is not b.dict or len(state) != 11:
+    var b = builtin_types()
+    if py_type(state) is not b[].t_dict or len(state) != 11:
         raise Error("TypeError: BatchSource.load_state_dict takes the dict state_dict returns")
     var spec = batch_source_spec(source)
     var fmt = py_item(state, PythonObject("format"))
-    if py_type(fmt) is not b.str or String(py=fmt) != BATCH_SOURCE_FORMAT:
+    if py_type(fmt) is not b[].t_str or String(py=fmt) != BATCH_SOURCE_FORMAT:
         raise Error("ValueError: BatchSource.load_state_dict: the state's format words are not '"
                     + BATCH_SOURCE_FORMAT + "'")
     var part = ProgramTrainingSource()
@@ -272,15 +271,15 @@ def _load_state_dict(source: PythonObject, state: PythonObject) raises:
     part.bucket = _int(py_item(state, PythonObject("bucket_batches")), "bucket_batches", 1)
     part.shuffle = _flag(py_item(state, PythonObject("shuffle")), "shuffle")
     var names = py_item(state, PythonObject("inputs"))
-    if py_type(names) is not b.tuple or len(names) < 1 or len(names) > 64:
+    if py_type(names) is not b[].t_tuple or len(names) < 1 or len(names) > 64:
         raise Error("TypeError: BatchSource.load_state_dict: the state's inputs must be a tuple of field names")
     for k in range(len(names)):  # small-loop(names: the saved input fields)
-        if py_type(names[k]) is not b.str:
+        if py_type(names[k]) is not b[].t_str:
             raise Error("TypeError: BatchSource.load_state_dict: a field name must be a str")
         part.inputs.append(batch_source_field(String(py=names[k])))
     var saved_target = py_item(state, PythonObject("target"))
     if saved_target is not None:
-        if py_type(saved_target) is not b.str or batch_source_field(String(py=saved_target)) != BS_FIELD_TARGETS:
+        if py_type(saved_target) is not b[].t_str or batch_source_field(String(py=saved_target)) != BS_FIELD_TARGETS:
             raise Error("ValueError: BatchSource.load_state_dict: the state's target must be 'targets' or None")
         part.target = BS_FIELD_TARGETS
     if not _flag(py_item(state, PythonObject("sealed")), "sealed"):
@@ -295,27 +294,27 @@ def _load_state_dict(source: PythonObject, state: PythonObject) raises:
 def _open(source: PythonObject, args: PythonObject) raises:
     """BatchSource(path, batch_size, inputs, target, shuffle, seed, bucket_batches): admit, open once (every
     header and offset table checked, the fingerprint taken), close, and write the handle's words."""
-    var b = native_loaded_module("builtins")
-    if py_type(args) is not b.tuple or len(args) != 7:
+    var b = builtin_types()
+    if py_type(args) is not b[].t_tuple or len(args) != 7:
         raise Error("TypeError: BatchSource takes path, batch_size, inputs, target, shuffle, seed, bucket_batches")
     batch_source_admit(source)
     var spec = BatchSourceSpec()
     spec.path = String(py=native_path(args[0]))
     spec.batch = _int(args[1], "batch_size", 1)
     var names = args[2]
-    if py_type(names) is not b.tuple and py_type(names) is not b.list:
+    if py_type(names) is not b[].t_tuple and py_type(names) is not b[].t_list:
         raise Error("TypeError: BatchSource: inputs must be a tuple of field names")
     if len(names) < 1:
         raise Error("ValueError: BatchSource: inputs names at least one field")
     var codes = Python.list()
     for k in range(len(names)):  # small-loop(names: the requested fields)
-        if py_type(names[k]) is not b.str:
+        if py_type(names[k]) is not b[].t_str:
             raise Error("TypeError: BatchSource: a field name must be a str")
         var code = batch_source_field(String(py=names[k]))
         spec.inputs.append(code)
         _ = py_call(codes.append, PythonObject(code))
     if args[3] is not None:
-        if py_type(args[3]) is not b.str:
+        if py_type(args[3]) is not b[].t_str:
             raise Error("TypeError: BatchSource: target must be 'targets' or None")
         if batch_source_field(String(py=args[3])) != BS_FIELD_TARGETS:
             raise Error("ValueError: BatchSource: target must be 'targets' or None")
@@ -332,7 +331,7 @@ def _open(source: PythonObject, args: PythonObject) raises:
     var src = batch_source_open(spec^)
     src.close()
     _drop_owner(source)  # a reopened handle: an owner of its former words is not its source
-    py_setattr(source, "_spec", Python.tuple(PythonObject(path), PythonObject(batch), py_call(b.tuple, codes),
+    py_setattr(source, "_spec", Python.tuple(PythonObject(path), PythonObject(batch), py_call(b[].t_tuple, codes),
                                             PythonObject(target), PythonObject(shuffle), _word_out(seed),
                                             PythonObject(bucket), _word_out(src.fingerprint),
                                             PythonObject(src.sealed)))
@@ -360,8 +359,8 @@ def _next_records(source: PythonObject) raises -> PythonObject:
 def batch_source_call_py(op: PythonObject, source: PythonObject, args: PythonObject) raises -> PythonObject:
     """The one binding entry of BatchSource: "connect" (import time: the exact class), "open", "state_dict",
     "load_state_dict", "next_records", "seal" (args (path,); `source` is the class, not a handle)."""
-    var b = native_loaded_module("builtins")
-    if py_type(op) is not b.str:
+    var b = builtin_types()
+    if py_type(op) is not b[].t_str:
         raise Error("TypeError: BatchSource operation must be a str")
     var name = String(py=op)
     if name == "connect":
@@ -378,7 +377,7 @@ def batch_source_call_py(op: PythonObject, source: PythonObject, args: PythonObj
     if name == "next_records":
         return _next_records(source)
     if name == "seal":
-        if py_type(args) is not b.tuple or len(args) != 1:
+        if py_type(args) is not b[].t_tuple or len(args) != 1:
             raise Error("TypeError: BatchSource.seal takes the shard directory")
         return PythonObject(batch_source_seal(String(py=native_path(args[0]))))
     raise Error("ValueError: unknown BatchSource operation " + name)

@@ -4,8 +4,9 @@
 # decomp_c, which admits the model by its connected class and dispatches the
 # operation to the class's native file (bindings/ica_native.mojo, ...).
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_c_entry import c_entry_args
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import ExceptionType, raise_python_exception
@@ -37,9 +38,9 @@ comptime _DECOMP_FAMILY_SLOT = "decomp_family_class_v1"
 
 def _family(model: PythonObject, context: PythonObject) raises -> String:
     """The connected class the model's MRO holds ('' for none)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(model)
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         return ""
     var classes = context["decomp_classes"]
     # One weak record per class (p3 ranks 411, 421): the answer is reused
@@ -51,8 +52,8 @@ def _family(model: PythonObject, context: PythonObject) raises -> String:
     var held = prepared_get(mods, _DECOMP_FAMILY_SLOT, cls)
     if held is not None and held[0] is classes:
         return String(py=held[1])
-    var mro = py_call(b.type.__dict__["__mro__"].__get__, cls)
-    var names = py_call(b.list, classes.keys())
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
+    var names = py_call(b[].t_list, classes.keys())
     var found = String("")
     for k in range(len(mro)):  # driver-loop: over the model class's MRO
         for j in range(len(names)):  # driver-loop: over the connected classes
@@ -220,13 +221,13 @@ def decomp_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPt
     try:
         var call = c_entry_args(args_ptr, 4, "TypeError: decomp_native_call requires model, operation, arguments and connected context")
         var model = call[0]
-        var b = native_loaded_module("builtins")
-        if py_type(call[1]) is not b.str or py_type(call[2]) is not b.tuple:
+        var b = builtin_types()
+        if py_type(call[1]) is not b[].t_str or py_type(call[2]) is not b[].t_tuple:
             raise Error("TypeError: native decomposition operation and argument tuple are required")
         var operation = String(call[1])
         var args = call[2]
         var context = call[3]
-        if py_type(context) is not b.dict:
+        if py_type(context) is not b[].t_dict:
             raise Error("TypeError: native decomposition requires connected context")
         var family = _family(model, context)
         if family == "":

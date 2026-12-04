@@ -179,7 +179,7 @@ def _ann_empty(count: Int, typestr: String, context: PythonObject) raises -> Pyt
 def _ann_view(other: PythonObject, shape: PythonObject, context: PythonObject) raises -> PythonObject:
     """`other.reshape(shape)` of a C-order Array (`Array._view_of`): the
     same memory under a new shape, `other` kept alive through `_base`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var rank = len(shape)
     var dims = List[Int](capacity=rank)
     for k in range(rank):  # driver-loop: over array rank metadata
@@ -199,14 +199,14 @@ def _ann_view(other: PythonObject, shape: PythonObject, context: PythonObject) r
     py_setattr(view, "_mv", other._mv)
     py_setattr(view, "_addr", other._addr)
     py_setattr(view, "_readonly", other._readonly)
-    py_setattr(view, "shape", py_call(b.tuple, shape))
+    py_setattr(view, "shape", py_call(b[].t_tuple, shape))
     py_setattr(view, "dtype", other.dtype)
     py_setattr(view, "ndim", PythonObject(rank))
     py_setattr(view, "size", PythonObject(size))
     py_setattr(view, "itemsize", PythonObject(item))
     py_setattr(view, "nbytes", PythonObject(size * item))
     py_setattr(view, "order", PythonObject("C"))
-    py_setattr(view, "strides", py_call(b.tuple, strides))
+    py_setattr(view, "strides", py_call(b[].t_tuple, strides))
     return view
 
 
@@ -1175,7 +1175,7 @@ def neighbors_ann_operation(model: PythonObject, operation: String, var args: Py
         var fields = _fields(model)
         if py_contains(fields, "_device_codes"):
             _ = ann_pq_materialize(model, context)
-        var state = py_call(native_loaded_module("builtins").dict, fields)
+        var state = py_call(builtin_types()[].t_dict, fields)
         _ = py_call(state.pop, "_resident", PythonObject(None))
         _ = py_call(state.pop, "_device_codes", PythonObject(None))
         return state

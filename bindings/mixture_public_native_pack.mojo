@@ -18,10 +18,10 @@
 # inputs, same order: the bits do not move.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setattr, py_fields, py_setitem, py_item
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.family_raw_attr_unpack import family_raw_has
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -506,8 +506,8 @@ def mixture_operation(model: PythonObject, operation: Int, args: PythonObject,
 def _gmm_public_initialize(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = svm_keys()
     var names = py_item(context, nk[].k_gmm_public_parameters)
-    var b = native_loaded_module("builtins")
-    if py_type(names) is not b.tuple or py_type(values) is not b.tuple:
+    var b = builtin_types()
+    if py_type(names) is not b[].t_tuple or py_type(values) is not b[].t_tuple:
         raise Error("TypeError: GaussianMixture requires its connected constructor tuples")
     var fields = py_fields(model)
     # `device` is the constructor's last value. It is not one of the
@@ -524,7 +524,7 @@ def _gmm_public_initialize(model: PythonObject, values: PythonObject, context: P
     var device = values[count]
     var replacements = Python.list()
     for i in range(len(names)):  # driver-loop: fixed public constructor parameter schema
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: GaussianMixture parameter names require exact strings")
         var value = values[i]
         if String(names[i]) == "numeric_mode" and value is None:
@@ -549,7 +549,7 @@ def _gmm_public_output(value: PythonObject, context: PythonObject) raises -> Pyt
         var out = Python.list()
         for i in range(len(value)):  # driver-loop: returned sample arrays, not their numerical elements
             _ = py_call(out.append, _gmm_public_output(value[i], context))
-        return py_call(native_loaded_module("builtins").tuple, out)
+        return py_call(builtin_types()[].t_tuple, out)
     return value
 
 

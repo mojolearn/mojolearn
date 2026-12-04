@@ -500,7 +500,7 @@ def _transformer_decode_block(block: PythonObject, context: PythonObject, weight
     # Retained decode sessions do not reread changed weights. Capture only
     # current configuration/profile metadata, preserving that ownership rule.
     var fields = neural_block_fields(block, context)
-    var snapshot = py_call(native_loaded_module("builtins").dict, fields)
+    var snapshot = py_call(builtin_types()[].t_dict, fields)
     py_setitem(snapshot, "_opts_tail", neural_metadata_snapshot(fields["_opts_tail"]))
     return snapshot
 
@@ -508,7 +508,7 @@ def _transformer_decode_block(block: PythonObject, context: PythonObject, weight
 def _transformer_decode_state_fields(state: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
     var names = Python.tuple("batch_size", "n_kv_heads", "head_dim", "max_tokens", "cached_tokens", "window", "k_cache", "v_cache", "arithmetic_profile", "_resident_session")
     var live = _transformer_fields(state, context["generation_classes"][2]["transformer"], names)
-    var slots = py_call(native_loaded_module("builtins").dict, live)
+    var slots = py_call(builtin_types()[].t_dict, live)
     # Old serialized states may omit window when no sliding window is used.
     if not py_contains(slots, "window"):
         py_setitem(slots, "window", PythonObject(0))
@@ -1125,8 +1125,8 @@ def transformer_decode_native_call(operation: String, values: PythonObject, cont
 def transformer_decode_native_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     try:
         var args = PythonObject(from_borrowed=args_ptr)
-        var bi = native_loaded_module("builtins")
-        if len(args) != 3 or py_type(args[0]) is not bi.str or py_type(args[1]) is not bi.tuple or py_type(args[2]) is not bi.dict:
+        var bi = builtin_types()
+        if len(args) != 3 or py_type(args[0]) is not bi[].t_str or py_type(args[1]) is not bi[].t_tuple or py_type(args[2]) is not bi[].t_dict:
             raise Error("TypeError: Transformer decode operation requires native connection arguments")
         var result = transformer_decode_native_call(String(args[0]), args[1], args[2])
         return result.steal_data()

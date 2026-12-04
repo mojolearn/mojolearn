@@ -177,8 +177,8 @@ def _any_f32_view(view: PythonObject, name: String, context: PythonObject) raise
         raise Error("TypeError: " + name + " must be in native byte order")
     if classical_is_f32(view, context) and classical_c_order(view, context):
         return view
-    var b = native_loaded_module("builtins")
-    var result = family_array(py_call(b.tuple, view.shape), "<f4", context)
+    var b = builtin_types()
+    var result = family_array(py_call(b[].t_tuple, view.shape), "<f4", context)
     var rows = Int(py=view.shape[nd - 2])
     var cols = Int(py=view.shape[nd - 1])
     var s0 = Int(py=view.strides[nd - 2])
@@ -818,12 +818,12 @@ def _bgmm_score(model: PythonObject, binding: PythonObject, source: PythonObject
 def _gmm_public_ext(ext: PythonObject, context: PythonObject, releasing: Bool) raises:
     if ext is None:
         return
-    var b = native_loaded_module("builtins")
-    if py_type(ext) is not b.dict:
+    var b = builtin_types()
+    if py_type(ext) is not b[].t_dict:
         raise Error("TypeError: GaussianMixture extension state requires its native dictionary")
-    var keys = py_call(b.list, ext)
+    var keys = py_call(b[].t_list, ext)
     for i in range(len(keys)):  # driver-loop: exact extension-state keys before hashing or indexing
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: GaussianMixture state keys require exact strings")
     var nk = svm_keys()
     for i in range(len(keys)):  # driver-loop: native scalar and buffer state, never an arbitrary input protocol
@@ -831,7 +831,7 @@ def _gmm_public_ext(ext: PythonObject, context: PythonObject, releasing: Bool) r
         if releasing:
             native_release_admit(ext[keys[i]], context)
     var key = py_item(ext, nk[].k_key)
-    if py_type(key) is not b.tuple or len(key) != 3:
+    if py_type(key) is not b[].t_tuple or len(key) != 3:
         raise Error("TypeError: GaussianMixture extension key requires its native scalar tuple")
     for i in range(len(key)):  # driver-loop: component count, feature count and covariance spelling
         host_inference_scalar(key[i], context)

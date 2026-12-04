@@ -34,7 +34,8 @@ storage keeps the per-call upload (lease 0). No content hash anywhere.
 Nothing here computes on data.
 """
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import NativeModules, native_loaded_module
+from bindings.py_scalars import builtin_types
+from bindings.native_loaded_module_door import NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put, prepared_drop
 from bindings.py_model_records import model_generation
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
@@ -69,15 +70,15 @@ def _record_matches(record: PythonObject, binding: PythonObject, generation: Int
     """The record's lease when it was taken for exactly this binding, this
     generation and these array objects; else 0. Never raises on a record of
     another shape (the caller replaces it)."""
-    var b = native_loaded_module("builtins")
-    if py_type(record) is not b.tuple or len(record) != 5:
+    var b = builtin_types()
+    if py_type(record) is not b[].t_tuple or len(record) != 5:
         return 0
-    if record[2] is not binding or py_type(record[1]) is not b.int or py_type(record[3]) is not b.int:
+    if record[2] is not binding or py_type(record[1]) is not b[].t_int or py_type(record[3]) is not b[].t_int:
         return 0
     if Int(py=record[3]) != generation:
         return 0
     var held = record[4]
-    if py_type(held) is not b.tuple or len(held) != len(mirrors):
+    if py_type(held) is not b[].t_tuple or len(held) != len(mirrors):
         return 0
     for i in range(len(mirrors)):  # small-loop(the model's mirrored fitted arrays: a handful)
         if held[i] is not mirrors[i]:
@@ -111,10 +112,10 @@ def fitted_resident_lease(model: PythonObject, slot: String, binding: PythonObje
             return 0
     for i in range(len(mirrors)):  # small-loop(the model's mirrored fitted arrays: a handful)
         _ = fitted_freeze_any(mirrors[i])
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var opened = py_call(opener)
     var lease = Int(py=opened[1])
-    var kept = Python.tuple(opened[0], opened[1], binding, PythonObject(generation), py_call(b.tuple, mirrors))
+    var kept = Python.tuple(opened[0], opened[1], binding, PythonObject(generation), py_call(b[].t_tuple, mirrors))
     # Replacing the record drops the previous lease object (its copies go).
     # Where the model takes no weak reference the record is not kept: the
     # lease object dies with this call's locals and the predict entry falls

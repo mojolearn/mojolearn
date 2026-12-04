@@ -5,7 +5,6 @@ from std.math import isfinite
 from std.python import PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_transport_door import _transport_json
 from bindings.classical_pandas_door import classical_admit_value
 
@@ -28,39 +27,39 @@ def training_f32_scalar(value: PythonObject, name: String, context: PythonObject
 
 
 def training_json_walk(value: PythonObject, depth: Int, mut budget: Int, where: String) raises:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     budget -= 1
     if depth > 8 or budget < 0:
         raise Error(where + " is too complex")
     var cls = py_type(value)
-    if cls is bi.dict:
+    if cls is bi[].t_dict:
         if len(value) > 128:
             raise Error(where + " object is too large")
-        var keys = py_call(bi.list, value)
+        var keys = py_call(bi[].t_list, value)
         for i in range(len(keys)):  # small-loop(at most128 bounded metadata keys)
-            if py_type(keys[i]) is not bi.str or len(keys[i]) > 2048:
+            if py_type(keys[i]) is not bi[].t_str or len(keys[i]) > 2048:
                 raise Error(where + " keys must be bounded strings")
             training_json_walk(value[keys[i]], depth + 1, budget, where)
-    elif cls is bi.list:
+    elif cls is bi[].t_list:
         if len(value) > 128:
             raise Error(where + " list is too large")
         for i in range(len(value)):  # small-loop(at most128 bounded metadata values)
             training_json_walk(value[i], depth + 1, budget, where)
-    elif cls is bi.str:
+    elif cls is bi[].t_str:
         if len(value) > 2048:
             raise Error(where + " string is too large")
-    elif cls is bi.int:
+    elif cls is bi[].t_int:
         if Int(py=py_call(value.bit_length)) > 4096:
             raise Error(where + " integer is too large")
-    elif value is not None and cls is not bi.float and cls is not bi.bool:
+    elif value is not None and cls is not bi[].t_float and cls is not bi[].t_bool:
         raise Error(where + " must contain JSON values")
 
 
 def training_schedule_json(value: PythonObject, budget: Int, byte_limit: Int,
                            where: String, context: PythonObject) raises -> String:
     classical_admit_value(value, context)
-    var bi = native_loaded_module("builtins")
-    if py_type(value) is not bi.dict or len(value) == 0:
+    var bi = builtin_types()
+    if py_type(value) is not bi[].t_dict or len(value) == 0:
         raise Error(where + " must be a nonempty JSON object")
     var left = budget
     training_json_walk(value, 0, left, where)

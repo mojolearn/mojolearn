@@ -25,7 +25,7 @@
 # across the host's cores, a typed load per item, the finite test in the same
 # pass). Numerics: none; the same float32 words reach the same kernels.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_arrays_door import classical_input, classical_address, classical_cast_kind
@@ -58,7 +58,7 @@ def admitted_array_f32(shape: PythonObject, count: Int, context: PythonObject) r
     model. `context` is an arena Array context (as `tsa_array` takes)."""
     # Audit R7 / REGRESSIONS C3: tsa_array zero-filled an array.array store
     # that the cast then overwrote in full.
-    var store = native_scratch_bytes(count * 4) if count > 0 else py_call(native_loaded_module("builtins").bytearray)
+    var store = native_scratch_bytes(count * 4) if count > 0 else py_call(builtin_types()[].t_bytearray)
     var view = py_call(py_call(native_buffer_view(store).cast, "B").cast, "f")
     return _array(shape, "<f4", view, store, PythonObject(None), context, PythonObject(None))
 
@@ -122,7 +122,7 @@ def admit_nd_owned_f32(source: PythonObject, dims: List[Int], name: String,
         count *= dims[axis]
         native_strides.append(Int(py=strides[axis]))
         _ = py_call(output_shape.append, dims[axis])
-    output_shape = py_call(native_loaded_module("builtins").tuple, output_shape)
+    output_shape = py_call(builtin_types()[].t_tuple, output_shape)
     if count < 0 or count > 9223372036854775807 // 4:
         raise Error("ValueError: " + name + " exceeds native indexing bounds")
     var result = admitted_array_f32(output_shape, count, context)

@@ -69,7 +69,7 @@ struct _StoredArray(Copyable, Movable):
         for axis in self.shape:  # driver-loop: over (saved array rank)
             _ = py_call(shape.append, axis)
         return Python.tuple(py_call(native_loaded_module("builtins").id, self.value),
-                            self.address, py_call(native_loaded_module("builtins").tuple, shape))
+                            self.address, py_call(builtin_types()[].t_tuple, shape))
 
 
 def _int(fields: PythonObject, name: String, owner: String) raises -> Int:
@@ -139,10 +139,10 @@ def _stored_all(model: PythonObject, fields: PythonObject, names: List[String], 
     the captured owners and addresses instead of re-admitting each array and
     re-reading its shape, dtype, itemsize, strides and address slots."""
     var mods = NativeModules()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var record = prepared_get(mods, _ANN_STORED_SLOT, model)
     var count = len(names)
-    var hit = record is not None and py_type(record) is b.tuple and len(record) == 4 * count
+    var hit = record is not None and py_type(record) is b[].t_tuple and len(record) == 4 * count
     if hit:
         for i in range(count):  # driver-loop: over (fixed saved-array schema)
             if record[4 * i] is not py_get(fields, names[i]):
@@ -172,26 +172,26 @@ def _stored_all(model: PythonObject, fields: PythonObject, names: List[String], 
         _ = py_call(stamp.append, arrays[i].value)
         _ = py_call(stamp.append, arrays[i].owner)
         _ = py_call(stamp.append, arrays[i].address)
-        _ = py_call(stamp.append, py_call(b.tuple, words))
-    prepared_put(mods, _ANN_STORED_SLOT, model, py_call(b.tuple, stamp))
+        _ = py_call(stamp.append, py_call(b[].t_tuple, words))
+    prepared_put(mods, _ANN_STORED_SLOT, model, py_call(b[].t_tuple, stamp))
     return arrays^
 
 
 def _mask(source: PythonObject, n: Int, owner: String, context: PythonObject) raises -> PythonObject:
     var result = family_array(Python.tuple(n), "<i4", context)
     var dest_address = Int(py=classical_address(result))
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var refusal = ann_mask_refusal(owner, n)
     if source is None:
         ann_mask_fill_ones(dest_address, n)
         return result
     classical_admit_value(source, context)
-    if py_type(source) is b.list or py_type(source) is b.tuple:
+    if py_type(source) is b[].t_list or py_type(source) is b[].t_tuple:
         if len(source) != n:
             raise Error(refusal)
         var dest = FAMILY_I32P(unsafe_from_address=dest_address)
         for i in range(n):  # cpu-route: explicit boolean input admission and copy
-            if py_type(source[i]) is not b.bool:
+            if py_type(source[i]) is not b[].t_bool:
                 raise Error(refusal)
             dest[i] = 1 if Bool(py=source[i]) else 0
         return result
@@ -320,7 +320,7 @@ def ann_pq_materialize(model: PythonObject, context: PythonObject) raises -> Pyt
     for i in range(4):  # driver-loop: over (PQ's four non-code array keys)
         _ = py_call(arrays.append, key[0][i])
     _ = py_call(arrays.append, exported.key())
-    var replacement = Python.tuple(py_call(native_loaded_module("builtins").tuple, arrays), key[1])
+    var replacement = Python.tuple(py_call(builtin_types()[].t_tuple, arrays), key[1])
     py_setitem(fields, "_resident", Python.tuple(replacement, cached[1], cached[2]))
     return exported.value
 

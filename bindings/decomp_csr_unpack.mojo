@@ -19,7 +19,7 @@ longer than it are read up to it. Bounds: the entry count and both
 dimensions fit int32 (the offsets are int32 words, as the other sparse
 estimators' CSR admission)."""
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_get, py_type, py_item
 from bindings.classical_pandas_door import _pd_type_fields
 from bindings.host_rest_keys_unpack import host_rest_keys
@@ -81,20 +81,20 @@ struct DecompCsr(Movable):
     def __init__(out self, source: PythonObject, est: String, context: PythonObject) raises:
         """Admit the exact SciPy CSR `source` (the door read its format)."""
         var nk = host_rest_keys()
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         self.ptr_copy = List[Int32]()
         self.idx_copy = List[Int32]()
         self.val_copy = List[Float32]()
         self.block = List[Int](length=TSVD_CSR_WORDS, fill=0)
         if host_sparse_format(source) != "csr":
             raise Error("TypeError: " + est + ": the sparse route reads an exact SciPy CSR container")
-        var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(source))
+        var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(source))
         for i in range(len(mro)):  # driver-loop: refuse sparse finalizers before acquiring storage owners
             if py_get(_pd_type_fields(mro[i]), nk[].k___del__) is not None:
                 raise Error("TypeError: sparse storage cannot use Python finalizers")
         var fields = py_call(py_item(py_type(Python.dict()).__dict__, nk[].k_copy), _sparse_fields(source))
         var shape = py_item(fields, nk[].k__shape)
-        if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int or py_type(shape[1]) is not b.int:
+        if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int or py_type(shape[1]) is not b[].t_int:
             raise Error("sparse input must have a native two-dimensional shape")
         self.rows = Int(py=shape[0])
         self.cols = Int(py=shape[1])

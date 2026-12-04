@@ -42,6 +42,7 @@ from providers.python.estimator_binding_pyapi_door import estimator_arguments, e
 from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_public_begin, neighbors_public_end, neighbors_public_finish, neighbors_public_refusal
 from core.hotpath_impl import HpStat
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from core.neighbors_entry_table import (
     NeighborsEntryKey, NbFold, neighbors_ops_entry, nb_index_prepare_call, nb_index_release_call,
@@ -1566,7 +1567,7 @@ def neighbors_knn_operation(model: PythonObject, operation: String, args: Python
         return _dist_params(model, context)
     if operation == "family_xn_knn_getstate":
         var fields = _fields(model)
-        var state = py_call(native_loaded_module("builtins").dict, fields)
+        var state = py_call(builtin_types()[].t_dict, fields)
         _ = py_call(state.pop, "_resident", PythonObject(None))
         _ = py_call(state.pop, "_resident_holder", PythonObject(None))
         return state

@@ -9,7 +9,6 @@
 # (formatted natively, as `str(int)` formats them).
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_fields
 from bindings.classical_attributes_door import classical_connect_numpy, _type_mro
 from bindings.classical_validate_unpack import classical_view
@@ -18,8 +17,8 @@ from providers.python.array_metadata_pyapi_door import array_shape_once
 
 
 def _class_name(model: PythonObject) raises -> String:
-    var b = native_loaded_module("builtins")
-    return String(py_call(b.type.__dict__["__name__"].__get__, py_type(model)))
+    var b = builtin_types()
+    return String(py_call(b[].t_type.__dict__["__name__"].__get__, py_type(model)))
 
 
 def _missing(model: PythonObject, name: String) raises -> String:
@@ -59,7 +58,7 @@ def _is_str(value: PythonObject) raises -> Bool:
 def _names_in(model: PythonObject, fields: PythonObject, source: PythonObject,
               context: PythonObject) raises -> List[String]:
     """`_feature_names_in(est, input_features)`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var d = _int_value(_fitted(model, fields, "n_features_in_"), context)
     var names = List[String]()
     if source is None:
@@ -70,13 +69,13 @@ def _names_in(model: PythonObject, fields: PythonObject, source: PythonObject,
     var items = source
     if cls is py_get(context, "ndarray") and py_get(context, "ndarray") is not None:
         items = py_call(cls.__dict__["tolist"], source)
-    elif cls is not b.list and cls is not b.tuple:
+    elif cls is not b[].t_list and cls is not b[].t_tuple:
         raise Error("TypeError: input_features must be None, a list, a tuple or a NumPy array of str")
-    if py_type(items) is not b.list and py_type(items) is not b.tuple:
+    if py_type(items) is not b[].t_list and py_type(items) is not b[].t_tuple:
         raise Error("TypeError: input_features must be a one-dimensional sequence of str")
     for i in range(len(items)):  # driver-loop: finished public feature-name metadata over the given names
         var item = items[i]
-        if py_type(item) is b.int:
+        if py_type(item) is b[].t_int:
             names.append(String(Int(py=item)))
         elif _is_str(item):
             names.append(String(py=item))

@@ -71,9 +71,9 @@ def p3_decode_list(classes: PythonObject, codes_addr: Int, width: Int, n: Int) r
     references). A negative code counts from the end, as Python indexing
     does. None when a code is out of range (the caller's Python indexing
     then raises its own IndexError)."""
-    var b = native_loaded_module("builtins")
-    var is_tuple = p3_type_word(classes._obj_ptr) == Int(b.tuple._obj_ptr)
-    if not is_tuple and p3_type_word(classes._obj_ptr) != Int(b.list._obj_ptr):
+    var b = builtin_types()
+    var is_tuple = p3_type_word(classes._obj_ptr) == Int(b[].t_tuple._obj_ptr)
+    if not is_tuple and p3_type_word(classes._obj_ptr) != Int(b[].t_list._obj_ptr):
         raise Error("TypeError: class labels require an exact native list or tuple")
     var k = len(classes)
     # Check every code first, so a refusal leaves nothing half built.
@@ -104,11 +104,11 @@ def p3_interleave_columns(columns: PythonObject, n: Int) raises -> PythonObject:
     Nones, then one C extended-slice assignment per column
     (`flat[j::m] = columns[j]`): the label objects themselves, no loop over
     labels here (lane i3-move-data-loops)."""
-    var b = native_loaded_module("builtins")
-    if p3_type_word(columns._obj_ptr) != Int(b.list._obj_ptr):
+    var b = builtin_types()
+    if p3_type_word(columns._obj_ptr) != Int(b[].t_list._obj_ptr):
         raise Error("TypeError: label columns require an exact native list")
-    var list_word = Int(b.list._obj_ptr)
-    var tuple_word = Int(b.tuple._obj_ptr)
+    var list_word = Int(b[].t_list._obj_ptr)
+    var tuple_word = Int(b[].t_tuple._obj_ptr)
     var m = len(columns)
     for j in range(m):  # driver-loop: over the m columns (exact class and length)
         var col = PythonObject(from_borrowed=p3_item(columns, j, False))
@@ -118,7 +118,7 @@ def p3_interleave_columns(columns: PythonObject, n: Int) raises -> PythonObject:
     var result = py_call(native_loaded_module("operator").mul, Python.list(PythonObject(None)), PythonObject(n * m))
     for j in range(m):  # driver-loop: over the m columns (one C slice assignment each)
         var col = PythonObject(from_borrowed=p3_item(columns, j, False))
-        py_setitem(result, py_call(b.slice, PythonObject(j), PythonObject(None), PythonObject(m)), col)
+        py_setitem(result, py_call(b[].t_slice, PythonObject(j), PythonObject(None), PythonObject(m)), col)
     _ = columns  # keep the columns alive through the borrowed reads above
     return result
 
@@ -292,8 +292,8 @@ def p3_dict_codes(index: PythonObject, values: PythonObject, address: Int, missi
     read and one C dict probe per item: the item's own hash and equality
     run in C for the admitted label classes, exactly as the Python lookup
     ran them."""
-    var b = native_loaded_module("builtins")
-    var is_tuple = p3_type_word(values._obj_ptr) == Int(b.tuple._obj_ptr)
+    var b = builtin_types()
+    var is_tuple = p3_type_word(values._obj_ptr) == Int(b[].t_tuple._obj_ptr)
     ref cpy = Python().cpython()
     var t = cpython_table()
     var out = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
@@ -324,11 +324,11 @@ def p3_integral_list(labels: PythonObject, bool_types: PythonObject) raises -> P
     (PyObject_IsTrue), other integer scalars their exact int value
     (PyNumber_Index, the scalar's C slot). `bool_types` is the connected
     tuple of NumPy bool classes, or None. One presized list, C calls only."""
-    var b = native_loaded_module("builtins")
-    var is_tuple = p3_type_word(labels._obj_ptr) == Int(b.tuple._obj_ptr)
+    var b = builtin_types()
+    var is_tuple = p3_type_word(labels._obj_ptr) == Int(b[].t_tuple._obj_ptr)
     var n = len(labels)
-    var int_word = Int(b.int._obj_ptr)
-    var bool_word = Int(b.bool._obj_ptr)
+    var int_word = Int(b[].t_int._obj_ptr)
+    var bool_word = Int(b[].t_bool._obj_ptr)
     var bools = List[Int]()
     if bool_types is not None:
         for j in range(len(bool_types)):  # driver-loop: over the connected bool classes
