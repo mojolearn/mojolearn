@@ -1324,20 +1324,6 @@ def _splits(xt: PythonObject, cv: PythonObject, X: PythonObject, y: PythonObject
     return out
 
 
-def _meta_rows_check(X: PythonObject, n_y: Int, context: PythonObject) raises:
-    """The row check `_splits` makes first (audit A7, wave 5), for the META route of a Stacking fit, which
-    runs no `_splits`: X's row count (a DeviceRows fold's own, no host word read; else
-    `msel_input_count`, X not admitted) against y's `n_y`, refused in `_splits`' words. Once per fit, as
-    the old door's `_splits` counted it."""
-    var x_rows = X
-    if door_is_device_rows(X, context):
-        x_rows = py_call(trees_builtins().range, PythonObject(DoorRows(X, context).rows))
-    var n_x = msel_input_count(x_rows, prep_native_context(context))
-    if n_x != n_y:
-        raise Error("Found input variables with inconsistent numbers of samples: [" + String(n_x) + ", "
-                    + String(n_y) + "]")
-
-
 # ------------------------------------------------------------------ Voting
 
 
@@ -1481,11 +1467,11 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
     var meta_context = adm.context
     var n = mx.base_rows
     var targets = codes
-    if not classifier and codes is None:
+    if not classifier:
         targets = _f32_array(y, 1, "y", context)
-    # scikit-learn's check_consistent_length (audit A7, wave 5): a regressor's float32 y (`codes`: a caller
-    # that converted it already, Stacking), and now a classifier's codes, whose length the old Voting /
-    # OneVsRest doors never compared with X's (the member then read past them). One compare per fit.
+    # scikit-learn's check_consistent_length: a regressor's float32 y, and (audit A7, wave 5) a classifier's
+    # codes, whose length the old Voting / OneVsRest doors never compared with X's (the member then read
+    # past them; Calibrated checks first in its own words). One compare per fit.
     if _rows(targets) != mx.n:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
                     + String(mx.n) + ", " + String(_rows(targets)) + "]")
@@ -2621,58 +2607,9 @@ def _stacking_transform(model: PythonObject, X: PythonObject, context: PythonObj
     return trees_reshape(meta, Python.tuple(n, width), context)
 
 
-def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, X: PythonObject, codes: PythonObject,
-                         y: PythonObject, sample_weight: PythonObject, classifier: Bool,
-                         context: PythonObject) raises:
-    """THE META ROUTE of a Stacking fit (lane typed-core-L7, wave 4h): the
-    door's checks before any fit (the final estimator is a member, the
-    ensemble's device, every member and the final take the weights), X
-    admitted once (`_meta_x_fit`), the door's resident scope (`_stacking_fit`)
-    entered around ONE META FIT (`_meta_member_fit`: the stack's cv folds,
-    every base on every row and on each fold's train rows, the meta features
-    and the final estimator, core/ensemble_member.mojo `_fit_stack`). The cv
-    folds are the META's (THE SPLITTER CV): the door's `_splits` is not run.
-    `adm`: the caller's published META admission (`_meta_fit_admit`, wave
-    4i: made before X was admitted; an unpublished one takes the clone-set
-    route `_stacking_fit`, which then reads X once itself).
-
-    Per site: loop = one public fit; old = one splitter run, (folds + 1) member
-    sets of the bases plus one of the final, each admitting its clones; new =
-    one META admission walking the same members, the same folds inside the
-    META FIT; no added call, copy or scan."""
-    var owner = _owner(model)
-    var nk = trees_keys()
-    # X first, then the final estimator's and the device's checks, as the old door's `_stacking_fit` read
-    # them (audit A7, wave 5: wave 4h read X last).
-    var mx = _meta_x_fit(X, context)
-    var active = _active(_attr(model, nk[].k_estimators, PythonObject(None)), owner, context)
-    var final = _attr(model, nk[].k_final_estimator, PythonObject(None))
-    if final is None:
-        final = prep_estimator_clone(py_item(py_item(context, nk[].k_native_estimator_defaults),
-                                             nk[].k_LogisticRegression if classifier else nk[].k_Ridge), context)
-    _require_member(final, owner, context)
-    var all_names = py_call(trees_builtins().list, active.names)
-    var all_ests = py_call(trees_builtins().list, active.ests)
-    _ = py_call(all_names.append, PythonObject("final_estimator"))
-    _ = py_call(all_ests.append, final)
-    var device = py_get(py_fields(model), "device")
-    var origin = meta_device_origin(model, device)
-    meta_members_device(device, all_ests, owner, origin, context, trees_builtins())
-    var sw = _member_weights(all_names, all_ests, sample_weight, mx.n, context)
-    # The old door's empty member list, set before any fit (audit A7, wave 5: a failed fit leaves it).
-    _set(model, "estimators_", Python.list())
-    var mctx = PythonObject(None)
-    var scope = PythonObject(None)
-    if _meta_rows_resident(mx.x, mx.base_rows, mx.d, context):
-        mctx = prep_native_context(context)
-        if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
-            scope = _cal_scope_open(mctx)
-    var classes = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
-    try:
-        _meta_member_fit(adm, model, py_fields(model), classifier, mx, codes, y, sw, classes, active, context)
-    finally:
-        if scope is not None:
-            _cal_scope_close(scope, mctx)
+# TOMBSTONE (plain door path, no define): `_stacking_member_fit` (the Stacking fit's META route, lane
+# typed-core-L7 wave 4h) deleted 2026-12-04 by audit A7 (wave 5): the public Stacking fit is the door's
+# route again (`_stacking_classifier_fit`, the reason there); code recoverable at 0eaddd17c7.
 
 
 def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
@@ -2682,14 +2619,13 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
     _set(model, "_binary", PythonObject(k == 2))
-    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted by either route.
-    var adm = _meta_fit_admit(model, py_fields(model), labels.classes, context)
-    if adm.owner.published:
-        # The old door's `_splits` compared X's and y's rows first, in its words (audit A7, wave 5: the
-        # META route had dropped that check, so the FIT read past a short y).
-        _meta_rows_check(X, labels.n, context)
-        _stacking_member_fit(adm, model, X, labels.codes, y, sample_weight, True, context)
-        return model
+    # RESTORED (audit A7, wave 5): the public fit is the door's route again, the one route. Waves 4h / 4i sent
+    # it to ONE META FIT (core/ensemble_member.mojo `_fit_stack`), which lacks this route's measured parts:
+    # THE FOLD ROWS BY NUMBER inside the resident scope (`_meta_rows_resident`: every GPU-context fit), the
+    # test rows read by number (`_stack_place_indexed`) and THE FOLD IN PLACE; `_fit_stack` gathered a
+    # fold's X whole, offered no scope or pin to its nested fits and gathered each fold's test rows on the
+    # host. It also skipped `_splits`' X / y row check. The META route returns when `_fit_stack` carries
+    # those routes (the resume list, w5-audit-L7-RESULT.md).
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()
     var splits = _splits(xt, _attr(model, nk[].k_cv, PythonObject(None)), X, y, labels.n, labels.codes, True, k, context)
@@ -2702,15 +2638,8 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
 def _stacking_regressor_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                             context: PythonObject) raises -> PythonObject:
     _stacking_validate(model, context)
-    # THE META ADMISSION (wave 4i): from the configuration alone, before X is admitted by either route.
-    var adm = _meta_fit_admit(model, py_fields(model), PythonObject(None), context)
+    # RESTORED (audit A7, wave 5): the door's route, the one route (see `_stacking_classifier_fit`).
     var y32 = _f32_array(y, 1, "y", context)
-    if adm.owner.published:
-        # y's words, then the old door's `_splits` row check, in its words, before X (audit A7, wave 5); the
-        # converted y goes on to the FIT (`_meta_member_fit` converts nothing again).
-        _meta_rows_check(X, _rows(y32), context)
-        _stacking_member_fit(adm, model, X, y32, y, sample_weight, False, context)
-        return model
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()
     var splits = _splits(xt, _attr(model, nk[].k_cv, PythonObject(None)), X, y, _rows(y32), PythonObject(None), True, 0,
