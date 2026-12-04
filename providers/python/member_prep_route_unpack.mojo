@@ -32,6 +32,10 @@ from bindings.py_balanced import py_call
 from bindings.py_typed_call import py_call_typed
 from bindings.prep_stateless_words_unpack import _int_like as stateless_int_like
 from bindings.prep_encode_words_unpack import _kbins_strategy as enc_kbins_strategy, kbins_sample_words as enc_kbins_sample
+from bindings.prep_encode_words_unpack import (
+    _spline_checks as enc_spline_checks, _extrapolation as enc_extrapolation, _spline_fused as enc_spline_fused,
+    _knot_rows as enc_knot_rows, _f32 as enc_f32,
+)
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_arrays_door import classical_address
 from core.prep_member import (
@@ -41,6 +45,7 @@ from core.prep_member import (
     PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_ANCHOR_KIND,
     PREP_KIND_IMPUTER, PREP_IMPUTER_PARAM_COUNT,
     PREP_KIND_KBINS, PREP_KBINS_HEADER, PREP_KBINS_ONEHOT, PREP_KBINS_ONEHOT_DENSE, PREP_KBINS_ORDINAL,
+    PREP_KIND_SPLINE, PREP_SPLINE_HEADER,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
 )
 from core.member_abi import (
@@ -334,7 +339,8 @@ def prep_import_vector(plan: MemberPlan, mut call: MemberCall, source: PythonObj
 def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, serving: Bool = False,
     standardize: Bool = True) raises -> Int:
     # QuantileTransformer / PowerTransformer: the attributes the stateless door's transform reads (the boundary's
-    # `_fitted_state` branches for these two kinds). `serving` (the public adapter's transform miss; lane pyout-w4h-L6):
+    # `_fitted_state` branches for these two kinds). `serving` (the public adapter's transform miss; lane pyout-w4h-L6;
+    # QuantileTransformer's quantiles_ not imported, lane pyout-w4i-L6):
     # PowerTransformer's vectors are imported as the door's `_power_apply` read them: lambdas_ always, _mean / _scale
     # when `standardize` (the caller's current word), _pt_anchor / _pt_anchor_kind when _pt_anchor is set (READ);
     # the others UNREAD (an empty block where unusable, the member refuses standardize on a state without them).
@@ -348,15 +354,19 @@ def prep_quantile_power_state(fields: PythonObject, context: PythonObject, plan:
             var nq = Int(scalars[1])
             prep_import_vector(plan, call, fields["_q"], PREP_BLOCK_CENTER, nq * d, context)
             prep_import_vector(plan, call, fields["references_"], PREP_BLOCK_SCALE, nq, context)
-            # quantiles_ is (n_quantiles_, features): read as a C-order float32 matrix.
-            var quantiles = scaler_input(fields["quantiles_"], 2, True, context)
-            if Int(py=quantiles.size) != nq * d:
-                raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
-            call.block = PREP_BLOCK_EXTRA
-            call.flags = 0
-            call.x = MemberMatrix(Int(py=classical_address(quantiles)), 1, nq * d)
-            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-            _ = quantiles
+            # quantiles_ is (n_quantiles_, features): read as a C-order float32 matrix. A serving import (the public
+            # adapter's transform miss; lane pyout-w4i-L6) skips it: the door's transform never read quantiles_, the
+            # member's transforms never read the block, and the adapter's miss PACK leaves the field as it was (the
+            # state's EXTRA block stays empty).
+            if not serving:
+                var quantiles = scaler_input(fields["quantiles_"], 2, True, context)
+                if Int(py=quantiles.size) != nq * d:
+                    raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
+                call.block = PREP_BLOCK_EXTRA
+                call.flags = 0
+                call.x = MemberMatrix(Int(py=classical_address(quantiles)), 1, nq * d)
+                _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+                _ = quantiles
         else:
             if not serving:
                 prep_import_vector(plan, call, fields["lambdas_"], PREP_BLOCK_EXTRA, d, context)
@@ -532,6 +542,81 @@ def prep_kbins_state(fields: PythonObject, context: PythonObject, plan: MemberPl
         var how = PREP_IMPORT_READ if serving else PREP_IMPORT_EXACT
         prep_import_vector(plan, call, fields["_edges"], PREP_BLOCK_CENTER, d * stride, context, how)
         prep_import_vector(plan, call, fields["_ne"], PREP_BLOCK_SCALE, d, context, how)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# Lane pyout-w4i-L6: the boundary's `_spline_admit` / `_spline_state`, moved unchanged.
+def prep_spline_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    # The boundary's admission: the selection on the process's default mode, then `prep_spline_admit_on`.
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    prep_spline_admit_on(model, fields, context, owner, mode, scaler_entries(model, mode, context))
+
+
+def prep_spline_admit_on(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner,
+    mode: PythonObject, entries: PythonObject) raises:
+    # Lane pyout-w4i-L6: the moved `_spline_admit` body on the caller's selection (`mode`, `entries`: the public
+    # adapter resolves them once per fit, as the door's `_spline_fit` did).
+    # The encode door's `_spline_fit` UNPACK, in its order, read once here
+    # (the door per fit): `_spline_checks`, the extrapolation, the degree,
+    # the knots argument (the user's rows as float32 words; their shape and
+    # order are checked at the fit, where the feature count is known).
+    var b = builtin_types()
+    enc_spline_checks(fields)
+    var extrap_field = fields["extrapolation"]
+    var extrap = enc_extrapolation(extrap_field)
+    var words = List[Float64](length=PREP_SPLINE_HEADER, fill=0.0)
+    words[0] = Float64(PREP_KIND_SPLINE)
+    words[1] = Float64(Int(py=py_call_typed(b[].t_int, fields["degree"])))
+    words[4] = Float64(extrap)
+    words[5] = 1.0 if String(extrap_field) == "error" else 0.0
+    words[6] = 1.0 if String(fields["handle_missing"]) == "error" else 0.0
+    words[7] = 1.0 if enc_truth(fields["include_bias"]) else 0.0
+    words[11] = 1.0 if String(fields["order"]) == "F" else 0.0
+    var knots_arg = fields["knots"]
+    if enc_is_str(knots_arg):
+        var knot_kind = String(knots_arg)
+        if knot_kind != "uniform" and knot_kind != "quantile":
+            raise Error("mojolearn: invalid knots " + stateless_repr(knots_arg))
+        words[2] = 1.0 if knot_kind == "quantile" else 2.0
+        words[3] = Float64(Int(py=py_call_typed(b[].t_int, fields["n_knots"])))
+    else:
+        var rows = enc_knot_rows(knots_arg, context)
+        var r = len(rows)
+        var c = len(rows[0]) if r > 0 else 0
+        for i in range(r):  # driver-loop: over the user knots rows
+            if len(rows[i]) != c:
+                c = -1
+        words[2] = 0.0
+        words[12] = Float64(r)
+        words[13] = Float64(c)
+        if c > 0:
+            for i in range(r):  # driver-loop: over the user knots rows
+                for j in range(c):  # driver-loop: over one user knots row
+                    words.append(Float64(enc_f32(rows[i][j])))
+    words[8] = 1.0 if enc_spline_fused(mode, entries) else 0.0
+    words[9] = 1.0 if (stateless_fam(mode, entries) & IDN_STATS_BLOCKED) != 0 else 0.0
+    words[10] = 1.0 if xprep_r3("work") else 0.0
+    prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
+    owner.plan.params = words^
+
+
+def prep_spline_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    # The attributes the encode door's `_spline_transform` reads.
+    var d = prep_int_field(fields, "n_features_in_")
+    var nk = prep_int_field(fields, "_nk")
+    var k = prep_int_field(fields, "_k")
+    var scalars: List[Float64] = [Float64(d), Float64(nk), Float64(k), Float64(prep_int_field(fields, "n_features_out_"))]
+    var call = member_new(plan)
+    try:
+        prep_import_vector(plan, call, fields["_knots"], PREP_BLOCK_CENTER, d * (nk + 2 * k), context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE

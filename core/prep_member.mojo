@@ -249,7 +249,7 @@ from x_prep.prep_stateless_native_run import (
     _quantile_program, _power_program,
 )
 from core.preprocessing_program import prep_program_stage as _stage
-from bindings.prep_encode_prog_run import EncProgram
+from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -321,6 +321,15 @@ comptime PREP_KBINS_ORDINAL = 2
 # holds one weight per row of the fold (`call.row_index`), as the public door's sample_weight did, not the whole X's.
 # Default off: a native caller's weights are the whole X's and are gathered by the fold's rows.
 comptime PREP_WEIGHTS_OF_ROWS = 140737488355328
+# Call flag (KBinsDiscretizer TRANSFORM / INVERSE_TRANSFORM; lane pyout-w4i-L6, the shared value 2^48 as a Prep-family
+# word): `call.params` holds the kind's words with `words[8]` = m and then the caller's CURRENT m n_bins_ entries (the
+# public door read n_bins_ per call for the one-hot widths and the inverse's code bounds, so a user edit behaves as
+# before). Default off: the widths are the fitted edge counts less one (the state's).
+comptime PREP_KBINS_WIDTHS_GIVEN = 281474976710656
+# The same Prep-family bit read by SplineTransformer (kind 9) TRANSFORM only (lane pyout-w4i-L6): `call.params` holds
+# the kind's words (words[12] = words[13] = 0, no knot words) and then the caller's CURRENT 2 d knot limits, `_lo`
+# then `_hi` (the public door read them per transform for extrapolation='error'). Default off: the fitted knots'.
+comptime PREP_SPLINE_LIMITS_GIVEN = PREP_KBINS_WIDTHS_GIVEN
 comptime PREP_KIND_SPLINE = 9
 #: SplineTransformer's fixed words; `words[12] * words[13]` given knot words follow.
 comptime PREP_SPLINE_HEADER = 14
@@ -519,13 +528,14 @@ def prep_imputer_dst_arena(n: Int, d: Int, mark: Bool, fill_words: Int, kept: In
 
 
 def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, onehot: Bool, total: Int,
-    route_flags: Int) -> PrepDstArena:
+    route_flags: Int, blocks: Int = -1) -> PrepDstArena:
     """The door's arena of one KBinsDiscretizer transform (its `_kbins_transform`, before lane pyout-w4h-L6): the
     words `kbins_transform_stage` lays out on an EncProgram, in its order: X, the fitted edges, the fitted edge
     counts (an empty one: no words), the n x d codes (ordinal: the output) and, one-hot, the block starts (one word
     at least) and the n x `total` one-hot output (the image's output region when large: `words` 0, `out` 0, the
     caller hands the door's output store). Past the Int32 bound `out` is -1 (the member refuses in the door's words
-    before it touches dst). Pure arithmetic."""
+    before it touches dst). `blocks`: the one-hot widths' entries (the n_bins_ the door read; -1: d). Pure
+    arithmetic."""
     var host = n * d + max(edges_words, 0) + max(counts_words, 0)
     var codes = host
     host += n * d
@@ -533,7 +543,7 @@ def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, on
         if host > _INT32_BOUND:
             return PrepDstArena(0, -1)
         return PrepDstArena(host, codes)
-    host += max(d, 1)
+    host += max(d if blocks < 0 else blocks, 1)
     var words = n * total
     if words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0:
         if host + words > _INT32_BOUND:
@@ -543,6 +553,70 @@ def prep_kbins_dst_arena(n: Int, d: Int, edges_words: Int, counts_words: Int, on
     host += words
     if host > _INT32_BOUND:
         return PrepDstArena(0, -1)
+    return PrepDstArena(host, out)
+
+
+def prep_kbins_inverse_dst_arena(n: Int, cols: Int, d: Int, edges_words: Int, ordinal: Bool,
+    route_flags: Int) -> PrepDstArena:
+    """The door's arena of one KBinsDiscretizer inverse_transform (its `_kbins_inverse`, before lane pyout-w4i-L6):
+    the words `kbins_inverse_stage` lays out on an EncProgram, in its order, for an n x `cols` X and `d` columns
+    (the given n_bins_ entries): X; ordinal: the n x d codes, the missing slots (d words, one at least), the two
+    zero words, the widths (d, one at least); one-hot: the block starts and widths (d words each, one at least),
+    the codes; then the n x d centers (the image's output region when large: `words` 0, `out` 0, the member runs
+    in its own arena as the door did and the caller hands the door's output store), the fitted edges, and
+    `enc_bad_rows_stages`' words (flags, rows, the chunk counts, the total). Past the Int32 bound `out` is -1.
+    Pure arithmetic."""
+    var host = n * cols
+    var slots = max(d, 1)
+    if ordinal:
+        host += n * d + slots + 2 + slots
+    else:
+        host += slots + slots + n * d
+    var words = n * d
+    var region = words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var out = host
+    if not region:
+        host += words
+    host += max(edges_words, 0)
+    var chunks = enc_sel_chunks(n)
+    host += n + n + chunks[1] + 1
+    if host + (words if region else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if region:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out)
+
+
+def prep_spline_dst_arena(n: Int, d: Int, knots_words: Int, features: Int, check: Bool, blocked: Bool,
+    work_on: Bool, fortran: Bool, route_flags: Int) -> PrepDstArena:
+    """The door's arena of one SplineTransformer transform (its `_spline_transform`, before lane pyout-w4i-L6): the
+    words `spline_transform_stage` lays out on an EncProgram, in its order: X, the fitted knots, the n x `features`
+    block (order 'F': host words; else the image's output region when large), col_stats' six rows of d, with
+    `check` on the blocked route (`blocked`: the fused or the blocked statistics word) its partial sums (device
+    scratch under `work_on` below the scratch span, else host words), and, order 'F', the transposed block (the
+    output region when large). `out` is the output's offset (order 'F': the transposed block). An output in the
+    region: `words` 0, `out` 0 (the member runs in its own arena as the door did and the caller hands the door's
+    output store). Past the Int32 bound `out` is -1. Pure arithmetic."""
+    var total = n * features
+    var region = total >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = n * d + max(knots_words, 0)
+    var out = host
+    if fortran or not region:
+        host += total
+    host += 6 * d
+    if check and blocked:
+        var nb = (n + ENC_ROW_BLOCK - 1) // ENC_ROW_BLOCK
+        var part = 5 * nb * d
+        if not work_on or part >= SCRATCH_SPAN:
+            host += part
+    if fortran and total > 0:
+        out = host
+        if not region:
+            host += total
+    if host + (total if region else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if region:
+        return PrepDstArena(0, 0)
     return PrepDstArena(host, out)
 
 
@@ -1786,6 +1860,24 @@ def _kbins_method(strategy: Int) -> String:
     return String("normal_unbiased")
 
 
+def _kbins_given_widths(call: _Call, mut widths: List[Int]) raises -> Bool:
+    """Under PREP_KBINS_WIDTHS_GIVEN: `widths` = the caller's current n_bins_
+    entries (`call.params` past the kind's words; the public door read them
+    per call) and True; else False and `widths` untouched."""
+    if (call[].flags & PREP_KBINS_WIDTHS_GIVEN) == 0:
+        return False
+    if call[].params == 0 or call[].param_count < PREP_KBINS_HEADER:
+        raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and the n_bins_ entries")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var m = Int(w[8])
+    if w[0] != Float64(PREP_KIND_KBINS) or m < 0 or call[].param_count != PREP_KBINS_HEADER + m:
+        raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and words[8] n_bins_ entries")
+    widths = List[Int](capacity=m)
+    for j in range(m):  # driver-loop: over the given per-column bin counts (feature metadata)
+        widths.append(Int(w[PREP_KBINS_HEADER + j]))
+    return True
+
+
 def _kbins_widths(slot: _Slot) -> List[Int]:
     # n_bins_: each column's edge count less one.
     var widths = List[Int](capacity=len(slot[].scale))
@@ -1879,7 +1971,10 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
     MEMBER_DST_ARENA in the caller's arena (lane pyout-w4h-L6: the door's
     layout, `prep_kbins_dst_arena`; no copy). The encode word is the caller's
     current one (`call.params` [1] when it passes the kind's words: the public
-    door read `encode` per transform), else the state's."""
+    door read `encode` per transform), else the state's. The one-hot widths
+    are the caller's current n_bins_ under PREP_KBINS_WIDTHS_GIVEN (lane
+    pyout-w4i-L6: the door read them per transform; all of them are summed
+    and laid out as its program did), else the fitted edge counts less one."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
@@ -1889,7 +1984,17 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
         if given_words[0] == Float64(PREP_KIND_KBINS):
             onehot = given_words[1] != Float64(PREP_KBINS_ORDINAL)
     var d = slot[].features
-    var widths = _kbins_widths(slot) if onehot else List[Int]()
+    var widths = List[Int]()
+    var blocks = -1
+    if onehot:
+        if _kbins_given_widths(call, widths):
+            blocks = len(widths)
+            if blocks < d:
+                # The door's block starts held one word per entry and its one-hot stage read d of them.
+                raise Error("mojolearn: n_bins_ holds " + String(blocks) + " entries; " + estimator
+                            + " was fitted with " + String(d) + " features")
+        else:
+            widths = _kbins_widths(slot)
     var cols = d
     if onehot:
         cols = 0
@@ -1902,7 +2007,8 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
-    var layout = prep_kbins_dst_arena(n, d, len(slot[].center), len(slot[].scale), onehot, cols, call[].route.flags)
+    var layout = prep_kbins_dst_arena(n, d, len(slot[].center), len(slot[].scale), onehot, cols, call[].route.flags,
+        blocks)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
     if given:
         if call[].dst.rows != 1 or call[].dst.cols != layout.words:
@@ -1927,43 +2033,75 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
 def _inverse_kbins(slot: _Slot, call: _Call) raises:
     """The encode door's `_kbins_inverse`: codes (ordinal) or one-hot blocks
     back to the bin centers; rows naming no bin refused in the door's words
-    (the first ten)."""
+    (the first ten). Under MEMBER_DST_ARENA in the caller's arena (lane
+    pyout-w4i-L6: the door's layout, `prep_kbins_inverse_dst_arena`; the
+    centers stay there, no copy; the refusal reads the bad rows there). The
+    encode word is the caller's current one (`call.params` [1] when it passes
+    the kind's words: the public door read `encode` per call), else the
+    state's. Under PREP_KBINS_WIDTHS_GIVEN the code bounds / one-hot widths
+    and the output's columns are the caller's current n_bins_ entries (the
+    door's `d = len(n_bins_)`), else the fitted edge counts less one."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
+    var ordinal = slot[].words[1] == Float64(PREP_KBINS_ORDINAL)
+    if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_KBINS):
+            ordinal = given_words[1] == Float64(PREP_KBINS_ORDINAL)
+    var widths = List[Int]()
     var d = slot[].features
+    if _kbins_given_widths(call, widths):
+        # The door's columns are the n_bins_ entries it read (lane pyout-w4i-L6); more than the fitted features
+        # made its kernel read past `_edges`.
+        if len(widths) > d:
+            raise Error("mojolearn: n_bins_ holds " + String(len(widths)) + " entries; " + estimator
+                        + " was fitted with " + String(d) + " features")
+        d = len(widths)
+    else:
+        widths = _kbins_widths(slot)
     var n = _rows(call)
     var cols = call[].x.cols
-    var ordinal = slot[].words[1] == Float64(PREP_KBINS_ORDINAL)
     var why = String("hold codes that name no bin")
     if ordinal:
-        if cols != d:
+        if cols != slot[].features:
             raise Error("mojolearn: X has " + String(cols) + " features, " + estimator + " was fitted with "
-                        + String(d))
+                        + String(slot[].features))
     else:
-        var total = _kbins_cols(slot)
+        var total = 0
+        for j in range(len(widths)):  # driver-loop: over the per-column bin counts (feature metadata)
+            total += widths[j]
         if cols != total:
             raise Error("mojolearn: X has " + String(cols) + " columns, expected " + String(total))
         why = "can not be inverted because they contain all zeros"
-    if call[].dst.rows != n or call[].dst.cols != d:
+    var layout = prep_kbins_inverse_dst_arena(n, cols, d, len(slot[].center), ordinal, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != d:
         raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
     if n == 0:
         return
     var prog = EncProgram(slot[].words[7] != 0.0)
-    var request = KBinsInverse(n, cols, 0, ordinal, _kbins_widths(slot), 1, len(slot[].center), Int(slot[].scalars[1]))
+    var request = KBinsInverse(n, cols, 0, ordinal, widths^, 1, len(slot[].center), Int(slot[].scalars[1]))
     var plan = kbins_inverse_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
-    var arena = _enc_run(call, prog, Int(slot[].center.unsafe_ptr()), call[].dst.data)
+    var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    var k = _iword(arena, plan.bad_count)
+    # The words the run wrote: the caller's arena (MEMBER_DST_ARENA) or the member's own.
+    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data if given else Int(
+        arena.unsafe_ptr()))
+    var k = Int(words[plan.bad_count])
     if k > 0:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
-            text += (", " if i > 0 else "") + String(_iword(arena, plan.bad_rows + i))
+            text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
         raise Error("mojolearn: samples " + text + "] " + why)
-    if prog.out_words == 0:
+    if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.centers, count=n * d)
     _ = arena^
@@ -2074,39 +2212,82 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     """The encode door's `_spline_transform`: spline_apply over the fitted
     knots (the column statistics staged when a refusal reads them), the
     refusals in its words, the C-order block into the caller's dst (its
-    output region when the image has one and the block is large; order 'F'
-    is the caller's layout: no transpose stage)."""
+    output region when the image has one and the block is large). Lane
+    pyout-w4i-L6: the extrapolation, handle_missing, include_bias and route
+    words are the caller's current ones (`call.params` when it passes the
+    kind's words: the public door read them per transform), else the
+    state's; under PREP_SPLINE_LIMITS_GIVEN the knot limits are the caller's
+    `_lo` / `_hi`; under MEMBER_DST_F_ORDER the door's transpose stage writes
+    the output column-major; under MEMBER_DST_ARENA the run is in the
+    caller's arena (the door's layout, `prep_spline_dst_arena`; no copy)."""
+    var estimator = _name(slot)
     var features = Int(slot[].scalars[3]) if slot[].fitted else 0
-    _apply_begin(slot, call, features)
-    var n = _rows(call)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
-    if n * features == 0:
-        return
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var n = _rows(call)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var limits = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=0)
+    var limits_given = False
+    if call[].param_count >= PREP_SPLINE_HEADER and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_SPLINE):
+            w = given_words
+            if (call[].flags & PREP_SPLINE_LIMITS_GIVEN) != 0:
+                if call[].param_count != PREP_SPLINE_HEADER + 2 * d:
+                    raise Error("member ABI: PREP_SPLINE_LIMITS_GIVEN takes the kind's words and 2 d knot limits")
+                limits = given_words + PREP_SPLINE_HEADER
+                limits_given = True
     var nk = Int(slot[].scalars[1])
     var k = Int(slot[].scalars[2])
     var extrap_error = w[5] != 0.0
     var missing_error = w[6] != 0.0
     var check = extrap_error or missing_error
-    var prog = EncProgram(w[10] != 0.0)
-    var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[4]), features, w[7] != 0.0, False, check,
-                              check and w[8] != 0.0, check and w[9] != 0.0)
+    var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
+    var work_on = w[10] != 0.0
+    var layout = prep_spline_dst_arena(n, d, len(slot[].center), features, check, w[8] != 0.0 or w[9] != 0.0,
+        work_on, fortran, call[].route.flags)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if given:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != features:
+        raise Error("ValueError: the output buffer holds " + String(features) + " values per row of X")
+    if n * features == 0:
+        return
+    var prog = EncProgram(work_on)
+    var request = SplineApply(n, d, 0, 1, len(slot[].center), nk, k, Int(w[4]), features, w[7] != 0.0, fortran,
+                              check, check and w[8] != 0.0, check and w[9] != 0.0)
     var plan = spline_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
-    var arena = _enc_run(call, prog, Int(slot[].center.unsafe_ptr()), call[].dst.data)
+    var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
+    var arena = _enc_run(call, prog, seconds, call[].dst.data, True, call[].dst.data if given else 0)
     _ = len(prog.consts_f)  # the program's own input words live past the run
+    # The words the run wrote: the caller's arena (MEMBER_DST_ARENA) or the member's own.
+    var ap = _F32P(unsafe_from_address=call[].dst.data if given else Int(arena.unsafe_ptr()))
     if missing_error:
-        _spline_no_nan(arena, plan.stats, d, n)
+        for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
+            if Int(ap[plan.stats + j]) != n:
+                raise Error("mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
+                            + "error in this case (handle_missing='error'). To avoid this error, set "
+                            + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
+                            + "no missing values in X.")
     if extrap_error:
-        var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
         var wd = nk + 2 * k
         for j in range(d):  # driver-loop: over the per-column knot limits (feature metadata)
-            var low = Float64(slot[].center[j * wd + k])
-            var high = Float64(slot[].center[j * wd + k + nk - 1])
+            var low = limits[j] if limits_given else Float64(slot[].center[j * wd + k])
+            var high = limits[d + j] if limits_given else Float64(slot[].center[j * wd + k + nk - 1])
             if Float64(ap[plan.stats + 3 * d + j]) < low or Float64(ap[plan.stats + 4 * d + j]) > high:
                 raise Error("mojolearn: X contains values beyond the limits of the knots")
-    if prog.out_words == 0:
+    if prog.out_words == 0 and not given:
+        var at = plan.transposed if fortran else plan.applied
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.applied, count=n * features)
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + at, count=n * features)
     _ = arena^
 
 
@@ -2811,13 +2992,16 @@ def _import(slot: _Slot, call: _Call) raises:
         complete = complete and nout >= 0 and len(slot[].scale) == nout + 1 and len(slot[].center) >= 1
     elif kind == PREP_KIND_QUANTILE:
         var nq = Int(slot[].scalars[1])
+        # quantiles_ (extra) is never read by a transform: a serving import leaves it empty (lane pyout-w4i-L6;
+        # the old door's transform accepted any quantiles_).
         complete = (complete and nq >= 1 and len(slot[].center) == nq * d and len(slot[].scale) == nq
-                    and len(slot[].extra) == nq * d)
+                    and (len(slot[].extra) == nq * d or len(slot[].extra) == 0))
     elif kind == PREP_KIND_IMPUTER:
         # statistics_ (center) is never read by the transform: a serving import of an unusable one is an empty
-        # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_).
-        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d
-                    and len(slot[].extra) <= d and len(slot[].anchor) <= d)
+        # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_). `_keep` / `_indicator`
+        # (extra / anchor) may hold any number of entries, repeats included, as the door's transform took them
+        # (lane pyout-w4i-L6); each is a column of X (the import's range check).
+        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d)
     elif kind == PREP_KIND_SPLINE:
         var nk = Int(slot[].scalars[1])
         var k = Int(slot[].scalars[2])
@@ -3023,6 +3207,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # typed `kbins_fit_stage` / `kbins_transform_stage` (and the weights' `enc_weights_stage`) over local
             # words (EncProgram) and its RUN `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its
             # GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_SPLINE:
+            # SplineTransformer (lane pyout-w4i-L6; its public door runs this member): the same three facts. Its fit
+            # and transform are the typed `spline_fit_stage` / `spline_transform_stage` (and the weights'
+            # `enc_weights_stage`) over local words (EncProgram) and its RUN `_enc_run`, the transport the door's
+            # `EncProg.run_caps` ran inside its GIL release.
             mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_QUANTILE:
             # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its

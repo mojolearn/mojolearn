@@ -18,6 +18,7 @@ from bindings.scaler_door_unpack import _ptr, _input
 # Lane pyout-w4f-L6: the word helpers and the F-order output builder moved unchanged to a leaf (the Prep member
 # admission leaf and the PolynomialFeatures adapter import them without a module cycle).
 from bindings.prep_stateless_words_unpack import _repr
+from bindings.prep_stateless_words_unpack import _support_columns
 # Lane pyout-w4g-L6: `_fam` (and `_pt_flags`, `quantile_subsample_rows`, now read by the admission leaf only) moved
 # unchanged to the same leaf.
 from bindings.prep_stateless_words_unpack import _fam
@@ -36,7 +37,6 @@ from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
 from bindings.prep_stateless_route_unpack import stateless_route_context, stateless_entries, stateless_caps
 from bindings.prep_owner_route_unpack import prep_context_vendor_used, prep_context_numeric_mode_used
 from core.entry_table import entry_ref_unresolved
-from bindings.py_cpython_table import cpython_table
 from bindings.prep_support_native_pack import prep_support
 from bindings.prep_normalizer_lifecycle_pack import normalizer_transform
 from bindings.prep_normalizer_fit_pack import normalizer_fit
@@ -153,30 +153,8 @@ def _variance_fit(model: PythonObject, values: PythonObject, context: PythonObje
     py_setitem(fields, "n_features_in_", d)
 
 
-def _support_columns(mask_value: PythonObject) raises -> List[Int]:
-    """The kept column indices of a fitted support mask. An exact list or
-    tuple of exact bools (what fit stores) is read through its C storage by
-    pointer (no Python call per feature, no list copy, p3-prep); any other
-    item takes its truth test, any other container a list() copy first."""
-    var b = builtin_types()
-    var mask = mask_value
-    var kind = py_type(mask)
-    if kind is not b[].t_list and kind is not b[].t_tuple:
-        mask = py_call(b[].t_list, mask_value)
-        kind = b[].t_list
-    var is_list = kind is b[].t_list
-    var table = cpython_table()
-    var true_ptr = PythonObject(True)._obj_ptr
-    var false_ptr = PythonObject(False)._obj_ptr
-    var keep = List[Int]()
-    for j in range(len(mask)):  # driver-loop: over the fitted support mask (feature metadata)
-        var raw = table[].PyList_GetItem(mask._obj_ptr, j) if is_list else table[].PyTuple_GetItem(mask._obj_ptr, j)
-        if raw == true_ptr:
-            keep.append(j)
-        elif raw != false_ptr and Bool(py=PythonObject(from_borrowed=raw)):
-            keep.append(j)
-    _ = mask^
-    return keep^
+# Lane pyout-w4i-L6: `_support_columns` moved unchanged to bindings/prep_stateless_words_unpack.mojo (imported
+# back), for the selector adapter.
 
 
 def _select_keep(model: PythonObject, fields: PythonObject, values: PythonObject) raises -> List[Int]:

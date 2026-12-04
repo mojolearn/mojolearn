@@ -7,7 +7,8 @@ a module cycle (AGENTS.md part 6). Its importers: the stateless, encode and iter
 boundary, the PolynomialFeatures adapter."""
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.py_balanced import py_call, py_get
+from bindings.py_balanced import py_call, py_get, py_type
+from bindings.py_cpython_table import cpython_table
 from bindings.classical_arrays_door import classical_wrap_array
 from bindings.py_scalars import builtin_types
 from bindings.prep_entry_cache_unpack import prep_entry_word
@@ -85,3 +86,31 @@ def quantile_subsample_rows(subsample: PythonObject) raises -> Int:
         raise Error("ValueError: The 'subsample' parameter of QuantileTransformer must be an int in the range "
                     + "[1, inf) or None. Got " + _repr(subsample) + " instead.")
     return rows
+
+
+# Lane pyout-w4i-L6: the stateless door's `_support_columns`, moved unchanged (the selector adapter the door calls
+# imports it without a module cycle).
+def _support_columns(mask_value: PythonObject) raises -> List[Int]:
+    """The kept column indices of a fitted support mask. An exact list or
+    tuple of exact bools (what fit stores) is read through its C storage by
+    pointer (no Python call per feature, no list copy, p3-prep); any other
+    item takes its truth test, any other container a list() copy first."""
+    var b = builtin_types()
+    var mask = mask_value
+    var kind = py_type(mask)
+    if kind is not b[].t_list and kind is not b[].t_tuple:
+        mask = py_call(b[].t_list, mask_value)
+        kind = b[].t_list
+    var is_list = kind is b[].t_list
+    var table = cpython_table()
+    var true_ptr = PythonObject(True)._obj_ptr
+    var false_ptr = PythonObject(False)._obj_ptr
+    var keep = List[Int]()
+    for j in range(len(mask)):  # driver-loop: over the fitted support mask (feature metadata)
+        var raw = table[].PyList_GetItem(mask._obj_ptr, j) if is_list else table[].PyTuple_GetItem(mask._obj_ptr, j)
+        if raw == true_ptr:
+            keep.append(j)
+        elif raw != false_ptr and Bool(py=PythonObject(from_borrowed=raw)):
+            keep.append(j)
+    _ = mask^
+    return keep^

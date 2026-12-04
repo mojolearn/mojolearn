@@ -5,11 +5,12 @@ capabilities of an operation (`enc_caps`) and the family bit IDN_STATS_BLOCKED, 
 bindings/prep_encode_native_door.mojo (lane pyout-w4g-L6). A leaf: it imports no preprocessing door and no member
 boundary, so the Prep member admission leaf (providers/python/member_prep_route_unpack.mojo) and the public adapters
 the encode door calls import them without a module cycle (AGENTS.md part 6). The encode door imports them back."""
-from std.python import PythonObject
+from std.python import Python, PythonObject
+from bindings.scaler_door_unpack import _ptr, _input
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_type
 from bindings.prep_stateless_words_unpack import _int_like, _repr
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_c_order
 from core.host_finite_scan import host_all_finite_f32
 from bindings.py_scalars import builtin_types
 from bindings.py_typed_call import py_call_typed
@@ -194,3 +195,115 @@ def _kbins_finite(values: PythonObject) raises:
     var count = Int(py=values[3]) * Int(py=values[4])
     if not host_all_finite_f32(_KB_F32P(unsafe_from_address=Int(py=classical_address(values[1]))), count):
         raise Error("Input X contains NaN or infinity (KBinsDiscretizer).")
+
+
+def kbins_i64_values(value: PythonObject, context: PythonObject) raises -> List[Int]:
+    # A fitted int64 vector's values (`n_bins_.tolist()`): the encode door's `_i64_values`, moved unchanged (lane
+    # pyout-w4i-L6; its one caller, `_kbins_inverse`, is the KBinsDiscretizer adapter's now).
+    if String(value.dtype) != "<i8" or Int(py=value.ndim) != 1 or not classical_c_order(value, context):
+        raise Error("TypeError: a fitted int64 vector must remain a contiguous int64 Array")
+    var count = Int(py=value.size)
+    var source = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(value)))
+    var out = List[Int]()
+    for i in range(count):  # driver-loop: over a fitted per-column vector
+        out.append(Int(source[i]))
+    return out^
+
+# ---------------------------------------------------------------- moved from the encode door (lane pyout-w4i-L6)
+# `_user_values`, `_f32`, `_spline_fused`, `_extrapolation`, `_spline_checks`, `_knot_rows`: moved unchanged from
+# bindings/prep_encode_native_door.mojo (the door imports them back), so the SplineTransformer admission leaf and
+# adapter the door calls import them without a module cycle.
+
+
+def _user_values(value: PythonObject, context: PythonObject) raises -> PythonObject:
+    # A user list argument's values as a Python list (`v.tolist()` for an
+    # array type, a mojolearn Array read as its float32 words).
+    var b = native_loaded_module("builtins")
+    if py_type(value) is context["array_class"]:
+        var out = Python.list()
+        if Int(py=value.size) == 0:
+            return out
+        var flat = _input(value, 1, False, context)
+        var source = _ptr(flat)
+        _ = flat  # keep the Python object alive through the native call above
+        for i in range(Int(py=flat.size)):  # driver-loop: over one user category or drop list
+            _ = py_call(out.append, PythonObject(Float64(source[i])))
+            _ = flat  # keep the Python object alive through the native call above
+        return out
+    if Bool(py=py_call(b.hasattr, value, "tolist")):
+        return py_call(b.list, py_call(value.tolist))
+    return py_call(b.list, value)
+
+
+def _f32(value: PythonObject) raises -> Float32:
+    # array.array("f", [float(v)])[0]
+    return Float32(_float(value))
+
+
+def _spline_fused(mode: PythonObject, entries: PythonObject) raises -> Bool:
+    # `_spline_fused`: the FAST Apple build with -D MOJOLEARN_SPLINE_FAST_FUSED
+    # (it alone exports x_prep_spline_fused).
+    var text = py_call(builtin_types()[].t_str, mode)
+    if String(py_call(py_call(text.strip).lower)) != "fast":
+        return False
+    return py_get(entries, "x_prep_spline_fused") is not None
+
+
+def _extrapolation(value: PythonObject) raises -> Int:
+    # `SplineTransformer._EXTRAP`.
+    if _is_str(value):
+        var text = String(value)
+        if text == "constant":
+            return 0
+        if text == "continue" or text == "error":
+            return 1
+        if text == "linear":
+            return 2
+        if text == "periodic":
+            return 3
+    raise Error("mojolearn: invalid extrapolation " + _repr(value))
+
+
+def _spline_checks(fields: PythonObject) raises:
+    """The parameter refusals `_fit` raised before converting X."""
+    _ = _extrapolation(fields["extrapolation"])
+    var missing = fields["handle_missing"]
+    if not (_is_str(missing) and (String(missing) == "error" or String(missing) == "zeros")):
+        raise Error("mojolearn: invalid handle_missing " + _repr(missing))
+    var order = fields["order"]
+    if not (_is_str(order) and (String(order) == "C" or String(order) == "F")):
+        raise Error("mojolearn: invalid order " + _repr(order))
+    if _truth(fields["sparse_output"]):
+        raise Error("NotImplementedError: mojolearn: SplineTransformer sparse_output is not implemented "
+                    + "(there is no sparse Array)")
+    var k = Int(py=py_call_typed(builtin_types()[].t_int, fields["degree"]))
+    if k < 0 or k > 7:
+        raise Error("mojolearn: SplineTransformer needs 0 <= degree <= 7")
+
+
+def _knot_rows(knots: PythonObject, context: PythonObject) raises -> PythonObject:
+    # The user knots argument's rows, each a Python list of numbers.
+    var b = builtin_types()
+    if py_type(knots) is context["array_class"] and Int(py=knots.ndim) == 2:
+        var rows = Python.list()
+        var r = Int(py=knots.shape[0])
+        var c = Int(py=knots.shape[1])
+        if r * c == 0:
+            for _ in range(r):  # driver-loop: over the user knots rows
+                _ = py_call(rows.append, Python.list())
+            return rows
+        var flat = _input(knots, 2, False, context)
+        var source = _ptr(flat)
+        _ = flat  # keep the Python object alive through the native call above
+        for i in range(r):  # driver-loop: over the user knots rows
+            var row = Python.list()
+            for j in range(c):  # driver-loop: over one user knots row
+                _ = py_call(row.append, PythonObject(Float64(source[i * c + j])))
+                _ = flat  # keep the Python object alive through the native call above
+            _ = py_call(rows.append, row)
+        return rows
+    var outer = _user_values(knots, context)
+    var rows = Python.list()
+    for i in range(len(outer)):  # driver-loop: over the user knots rows
+        _ = py_call(rows.append, _user_values(outer[i], context))
+    return rows

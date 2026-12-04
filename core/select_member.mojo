@@ -88,7 +88,8 @@ from std.memory import unsafe_memcpy, bitcast
 from bindings.x_prep_native_owner_run import XprepRunInput
 from x_prep.prep_stateless_native_run import PrepLayout, OP_GATHER_COLS, _variance_program, _place_scratch
 from core.preprocessing_program import prep_program_stage as _stage
-from core.prep_member import _execute as prep_execute, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
+from core.prep_member import _execute as prep_execute, _execute_at as prep_execute_at, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
+from core.prep_member import PrepDstArena
 from core.prep_member import PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS
 from core.prep_member import _enc_run as prep_enc_run, _x_record as prep_x_record, PrepXHeld
 from core.prep_member import _whole as prep_whole, _rows as prep_rows
@@ -108,7 +109,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64,
+    MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64, MEMBER_DST_ARENA, MEMBER_GIL_DOOR,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -140,6 +141,20 @@ comptime SELECT_BLOCK_SCORES = SELECT_BLOCK_VARIANCES
 comptime SELECT_BLOCK_PVALUES = MEMBER_BLOCK_FAMILY + 2
 
 comptime _INT32_BOUND = 2147483647
+# Call flag (TRANSFORM; lane pyout-w4i-L6, the shared value 2^47 as a Select-family word): `call.params` holds the
+# kind's words and then the caller's CURRENT kept column indices (the public doors read `_mask` per transform, so a
+# user edit behaves as before). Default off: the state's kept columns.
+comptime SELECT_COLUMNS_GIVEN = 140737488355328
+
+
+def select_dst_arena(n: Int, d: Int, k: Int) -> PrepDstArena:
+    """The door's arena of one selector transform (`_select_gather_run`, before lane pyout-w4i-L6): X, the k
+    column index words, the n x k output at `out`. Past the Int32 bound `out` is -1 (the door's refusal). Pure
+    arithmetic."""
+    var host = n * d + k + n * k
+    if host > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    return PrepDstArena(host, n * d + k)
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 
@@ -550,7 +565,10 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
 
 def _transform_select(slot: _Slot, call: _Call) raises:
     """The door's `_select_gather_run`: one gather_cols stage of the kept
-    columns."""
+    columns. Lane pyout-w4i-L6: under SELECT_COLUMNS_GIVEN the kept columns
+    are the caller's current ones (each a column of X); under
+    MEMBER_DST_ARENA the run is in the caller's arena (the door's layout,
+    `select_dst_arena`; the output stays there, no copy)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
@@ -562,8 +580,28 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
-    var k = len(slot[].columns)
-    if call[].dst.rows != n or call[].dst.cols != k:
+    var given_columns = List[Float32]()
+    var given = (call[].flags & SELECT_COLUMNS_GIVEN) != 0
+    if given:
+        var count = len(slot[].words)
+        if call[].params == 0 or call[].param_count < count:
+            raise Error("member ABI: SELECT_COLUMNS_GIVEN takes the kind's words and the kept columns")
+        var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        given_columns = List[Float32](capacity=call[].param_count - count)
+        for i in range(count, call[].param_count):  # driver-loop: over the kept columns (feature metadata)
+            var j = Int(words[i])
+            if j < 0 or j >= d:
+                # the door's gather read outside X's row
+                raise Error("mojolearn: a kept column index is out of range for X's " + String(d) + " features")
+            given_columns.append(Float32(j))
+    var k = len(given_columns) if given else len(slot[].columns)
+    var columns_at = Int(given_columns.unsafe_ptr()) if given else Int(slot[].columns.unsafe_ptr())
+    var layout = select_dst_arena(n, d, k)
+    var in_arena = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
+    if in_arena:
+        if call[].dst.rows != 1 or call[].dst.cols != layout.words:
+            raise Error("ValueError: the caller's arena holds the program's " + String(layout.words) + " host words")
+    elif call[].dst.rows != n or call[].dst.cols != k:
         raise Error("ValueError: the output buffer holds one value per kept column of each row")
     if n * k == 0:
         return  # SelectKBest(k=0): no column is kept
@@ -577,10 +615,16 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     var inputs = List[XprepRunInput](capacity=2)
     var held = PrepXHeld()
     inputs.append(prep_x_record(call, 0, n * d, held, False, _gathers(call[].route.flags)))
-    inputs.append(XprepRunInput(ko, k, Int(slot[].columns.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
+    inputs.append(XprepRunInput(ko, k, columns_at, -1, False, 0, False, 0, 0, 0))
+    if in_arena:
+        prep_execute_at(call, call[].dst.data, host, 0, 0, 0, program, inputs, List[Int]())
+        _ = held^  # the fold words X's record addresses live past the run
+        _ = len(given_columns)  # the given column words live past the run
+        return
     var arena = HostZeroArena(max(host, 1))
     prep_execute(call, arena, host, 0, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
+    _ = len(given_columns)  # the given column words live past the run
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
         src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=n * k)
     _ = arena^
@@ -685,6 +729,12 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         # taken on the device, a pinned X kept in the caller's scope.
         if _gathers(call[].route.flags):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_DOOR; lane pyout-w4i-L6,
+        # the public VarianceThreshold and the selectors' transforms run this member): (1) no operation of the family
+        # touches CPython; (2) its RUN calls are the transport (`prep_execute` / `prep_execute_at` / `prep_enc_run`)
+        # the doors' `xprep_run_caps` / `EncProg.run_caps` ran inside their GIL release, over programs built from
+        # local words; (3) the slot store has its own lock (`_mint` / `_lookup`).
+        mask |= MEMBER_GIL_DOOR
         if call[].state == 0:
             return mask | MEMBER_CAN_CLASSIFIER  # the family's union
         # Kind-exact: f_classif / chi2 read y as class codes.
