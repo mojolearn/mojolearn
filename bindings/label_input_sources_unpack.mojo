@@ -26,9 +26,9 @@
 # label_integer_storage.mojo are unchanged. Callers still admit the container
 # itself (`classical_admit_value`) first, exactly as before.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.label_sequence_source_unpack import label_source_count, label_source_raw
 from std.python._cpython import PyObjectPtr
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get
 
 
@@ -60,12 +60,12 @@ def _labels_list_scalar_kind_source[native: Bool](value: PythonObject, pins: Lis
     LABELS_LIST_OTHER otherwise (empty, nested, mixed, subclasses, any other
     object). Items are read borrowed from the container's C storage and their
     classes compared by pointer, stopping at the first other item."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var is_tuple = False
     comptime if not native:
         var cls = py_type(value)
-        var list_type = b.list
-        var tuple_type = b.tuple
+        var list_type = b[].t_list
+        var tuple_type = b[].t_tuple
         is_tuple = cls is tuple_type
         if cls is not list_type and not is_tuple:
             return LABELS_LIST_OTHER
@@ -73,9 +73,9 @@ def _labels_list_scalar_kind_source[native: Bool](value: PythonObject, pins: Lis
     if n == 0:
         return LABELS_LIST_OTHER
     ref cpy = Python().cpython()
-    var int_type = b.int
-    var float_type = b.float
-    var bool_type = b.bool
+    var int_type = b[].t_int
+    var float_type = b[].t_float
+    var bool_type = b[].t_bool
     var kind = LABELS_LIST_OTHER
     for i in range(n):  # driver-loop: exact list/tuple item classes by pointer, one C read per label
         # p3-labels-metrics: the item read through the process-wide table

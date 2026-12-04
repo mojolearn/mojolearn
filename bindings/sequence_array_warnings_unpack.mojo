@@ -2,6 +2,7 @@
 # Native warning delivery for sequence array-protocol casts.
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.classical_warnings_unpack import _warning_fields, _warning_class_fields, _warning_match, _warning_write
 from bindings.optimizer_public_words_unpack import stash_python_error
@@ -19,7 +20,7 @@ def sequence_array_report(status: Int, settings: PythonObject, context: PythonOb
                           operation: String = "cast", suppress_error: Bool = False) raises:
     var nk = sequence_keys()
     var warning = py_item(context, nk[].k_sequence_array_warnings)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # NumPy reports flags in this order and only once per completed cast,
     # regardless of how many individual elements or fields set the flag.
     var flags: List[Int] = [SEQ_CAST_OVERFLOW, SEQ_CAST_UNDERFLOW, SEQ_CAST_INVALID]
@@ -29,7 +30,7 @@ def sequence_array_report(status: Int, settings: PythonObject, context: PythonOb
         if (status & flags[i]) == 0:
             continue
         var action = settings[PythonObject(names[i])]
-        if py_type(action) is not b.str:
+        if py_type(action) is not b[].t_str:
             raise Error("TypeError: NumPy error-state actions require native strings")
         var mode = String(action)
         var message = descriptions[i] + " encountered in " + operation
@@ -45,8 +46,8 @@ def sequence_array_report(status: Int, settings: PythonObject, context: PythonOb
         elif mode == "log":
             # Native text streams remain supported. The shared writer checks
             # exact native IO/codec identities before reaching their methods.
-            var local = py_call(b.dict, warning)
-            var fields = py_call(b.dict, py_item(warning, nk[].k_warning_sys_fields))
+            var local = py_call(b[].t_dict, warning)
+            var fields = py_call(b[].t_dict, py_item(warning, nk[].k_warning_sys_fields))
             py_setitem(fields, nk[].k_stderr, py_item(settings, nk[].k_call))
             py_setitem(local, nk[].k_warning_sys_fields, fields)
             _warning_write("Warning: " + message + "\n", local)

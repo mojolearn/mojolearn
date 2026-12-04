@@ -34,6 +34,7 @@ and two block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_x, admitted_storage_native
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -229,7 +230,7 @@ def _config_tuple(plan: MemberPlan) raises -> PythonObject:
             _ = py_call(items.append, PythonObject(Int(word)))
         else:
             _ = py_call(items.append, PythonObject(word))
-    return py_call(native_loaded_module("builtins").tuple, items)
+    return py_call(builtin_types()[].t_tuple, items)
 
 
 def _mode_name(plan: MemberPlan) -> String:

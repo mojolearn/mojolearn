@@ -4,6 +4,7 @@
 from bindings.admitted_finite_wording import admitted_finite_wording
 from std.math import isfinite
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family_meta, admit_family_owned_finite
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module
@@ -88,14 +89,14 @@ def _target_length(shape: PythonObject, rows: Int) raises:
 def _list_finite(value: PythonObject, context: PythonObject, name: String, depth: Int = 0) raises:
     if depth > 64:
         raise Error("TypeError: native target containers exceed the supported nesting depth")
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.list or py_type(value) is b.tuple:
+    var b = builtin_types()
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: ignored float targets still preserve their finite-value validation
             _list_finite(value[i], context, name, depth + 1)
         return
     host_inference_scalar(value, context)
     var number = host_inference_primitive_number(value, context)
-    if not isfinite(Float64(py=py_call(b.float, number))):
+    if not isfinite(Float64(py=py_call(b[].t_float, number))):
         raise Error(admitted_finite_wording(name, "y"))
 
 
@@ -117,33 +118,33 @@ def radius_target(source: PythonObject, rows: Int, context: PythonObject, transp
     # a second read of exporter metadata. The returned owner survives fit.
     if source is None:
         return source
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var sparse = host_sparse_format(source)
     if sparse.byte_length() > 0:
         var shape = _sparse_fields(source)["_shape"]
-        if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int:
+        if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int:
             raise Error("TypeError: sparse target shape requires native dimensions")
         _target_length(shape, rows)
         return source
     var cls = py_type(source)
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         _target_length(Python.tuple(len(source)), rows)
         var first = source
         var depth = 0
-        while py_type(first) is b.list or py_type(first) is b.tuple:  # driver-loop: first-element target rank metadata
+        while py_type(first) is b[].t_list or py_type(first) is b[].t_tuple:  # driver-loop: first-element target rank metadata
             if len(first) == 0:
                 return source
             first = first[0]
             depth += 1
             if depth > 64:
                 raise Error("TypeError: native target containers exceed the supported nesting depth")
-        if py_type(first) is b.complex or _complex_scalar(first, context):
+        if py_type(first) is b[].t_complex or _complex_scalar(first, context):
             raise Error("Complex data not supported: " + name + " got a complex y.")
         var number = host_inference_primitive_number(first, context)
-        if py_type(number) is b.float:
+        if py_type(number) is b[].t_float:
             _list_finite(source, context, name)
         return source
-    if cls is b.str or cls is b.bytes or cls is b.int or cls is b.float or cls is b.bool or cls is b.complex:
+    if cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool or cls is b[].t_complex:
         return source  # former describe(y) has no shape for these scalar values
     if _complex_scalar(source, context):
         raise Error("Complex data not supported: " + name + " got a complex y.")
@@ -163,7 +164,7 @@ def radius_target(source: PythonObject, rows: Int, context: PythonObject, transp
             if py_type(manager) is not _pd_class("pandas.core.internals.managers", "BlockManager"):
                 raise Error("TypeError: pandas DataFrame requires native block storage")
             blocks = _pd_get("pandas._libs.internals", "BlockManager", "blocks", manager)
-        if py_type(blocks) is not b.tuple or len(blocks) == 0 or (series and len(blocks) != 1):
+        if py_type(blocks) is not b[].t_tuple or len(blocks) == 0 or (series and len(blocks) != 1):
             raise Error("TypeError: pandas target requires ordinary nonempty block metadata")
         var owners = Python.list(source)
         var column_count = Python.list(PythonObject(0))
@@ -237,7 +238,7 @@ def radius_target(source: PythonObject, rows: Int, context: PythonObject, transp
     var steps = List[Int]()
     var count = 1
     for axis in range(len(shape)):  # small-loop(captured target shape and strides)
-        if py_type(shape[axis]) is not b.int or py_type(strides[axis]) is not b.int:
+        if py_type(shape[axis]) is not b[].t_int or py_type(strides[axis]) is not b[].t_int:
             raise Error("TypeError: target shape and strides require native integers")
         var length = Int(py=shape[axis])
         dimensions.append(length)

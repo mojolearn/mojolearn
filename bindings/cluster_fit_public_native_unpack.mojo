@@ -11,6 +11,7 @@
 # bindings/cluster_fit_public_native_pack.mojo. Same entries, same operands,
 # same order: the bits do not move.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family, admit_family_weights
 from providers.python.array_metadata_pyapi_door import ArrayPin
@@ -66,17 +67,17 @@ def _attr_or_none(model: PythonObject, name: String) raises -> PythonObject:
 
 def _truthy(value: PythonObject) raises -> Bool:
     """`bool(value)`."""
-    return Bool(py=family_call(native_loaded_module("builtins").bool, value))
+    return Bool(py=family_call(builtin_types()[].t_bool, value))
 
 
 def _int(value: PythonObject) raises -> PythonObject:
     """`int(value)`."""
-    return family_call(native_loaded_module("builtins").int, value)
+    return family_call(builtin_types()[].t_int, value)
 
 
 def _float(value: PythonObject) raises -> PythonObject:
     """`float(value)`."""
-    return family_call(native_loaded_module("builtins").float, value)
+    return family_call(builtin_types()[].t_float, value)
 
 
 def _eq(value: PythonObject, other: PythonObject) raises -> Bool:
@@ -118,8 +119,8 @@ def _seed(random_state: PythonObject) raises -> Int:
     low 63 bits."""
     if random_state is None:
         return 0
-    var b = native_loaded_module("builtins")
-    if (py_type(random_state) is not b.int
+    var b = builtin_types()
+    if (py_type(random_state) is not b[].t_int
             or Bool(py=py_call(native_loaded_module("operator").lt, random_state, PythonObject(0)))):
         raise Error("mojolearn: random_state must be None or a non-negative int "
                     + "(the lane's seeded host stream; a RandomState object is not taken)")
@@ -250,11 +251,11 @@ def _optics_metric(model: PythonObject, context: PythonObject) raises -> OpticsM
 def _optics_size(value: PythonObject, n: Int, name: String) raises -> Int:
     """`OPTICS._size`: an int count in [2, n], or a fraction in (0, 1] of n
     (at least 2)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var op = native_loaded_module("operator")
-    if family_isinstance(value, b.bool) or value is None:
+    if family_isinstance(value, b[].t_bool) or value is None:
         raise Error(name + " must be an int >= 2 or a float in (0, 1]")
-    if family_isinstance(value, b.int) or (family_isinstance(value, b.float)
+    if family_isinstance(value, b[].t_int) or (family_isinstance(value, b[].t_float)
                                            and _truthy(family_call(op.gt, value, PythonObject(1)))):
         if (_truthy(family_call(op.ne, _int(value), value)) or _truthy(family_call(op.lt, value, PythonObject(2)))
                 or _truthy(family_call(op.gt, value, PythonObject(n)))):
@@ -440,8 +441,8 @@ def affinity_fit_stage(model: PythonObject, source: PythonObject, context: Pytho
     var scalar = Float64(0.0)
     var preference = _attr(model, "preference")
     if preference is not None:
-        var b = native_loaded_module("builtins")
-        if family_isinstance(preference, Python.tuple(b.int, b.float)):
+        var b = builtin_types()
+        if family_isinstance(preference, Python.tuple(b[].t_int, b[].t_float)):
             mode = 1
             scalar = Float64(py=_float(preference))
         else:

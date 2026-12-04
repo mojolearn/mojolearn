@@ -3,17 +3,17 @@
 # module dictionaries and the existing shared provider defaults. Product calls
 # invoke no Python profile helpers, environment methods or input protocols.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_item
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
-from bindings.optimizer_public_words_unpack import optimizer_python_error, stash_python_error, PYTHON_ERROR_PENDING
+from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.backend_public_native_door import backend_public_operation
 from core.shared_slot import SharedSlot
 from std.sys import is_defined
 from bindings.py_c_entry import c_entry_args
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_VALUE, ERR_NOT_IMPLEMENTED, ERR_DEFAULT_TYPE
 
 # SABOTAGE ARM MOJOLEARN_NUMERIC_PROFILE_SABOTAGE_DROP_SAVED (default off; verify's sabotage registry
 # lists it with lane numeric_profile_parts, case "save and reload with a per-part spec"): the
@@ -23,29 +23,29 @@ comptime NP_SABOTAGE_DROP_SAVED = is_defined["MOJOLEARN_NUMERIC_PROFILE_SABOTAGE
 
 
 def _dict(value: PythonObject, key_bytes: Bool = False) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.dict:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_dict:
         raise Error("TypeError: numeric profile metadata requires ordinary dictionaries")
-    var keys = py_call(b.list, value.keys())
+    var keys = py_call(b[].t_list, value.keys())
     for i in range(len(keys)):  # driver-loop: admit metadata keys before any hashed access
-        if py_type(keys[i]) is not (b.bytes if key_bytes else b.str):
+        if py_type(keys[i]) is not (b[].t_bytes if key_bytes else b[].t_str):
             raise Error("TypeError: numeric profile metadata requires native string keys")
 
 
 def _passive(value: PythonObject, depth: Int = 0) raises:
     if depth > 64:
         raise Error("TypeError: numeric profile metadata nesting is too deep")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if value is None or cls is b.str or cls is b.bytes or cls is b.bool or cls is b.int or cls is b.float:
+    if value is None or cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_bool or cls is b[].t_int or cls is b[].t_float:
         return
-    if cls is b.tuple or cls is b.list:
+    if cls is b[].t_tuple or cls is b[].t_list:
         for i in range(len(value)):  # driver-loop: admit ordinary metadata sequences
             _passive(value[i], depth + 1)
         return
-    if cls is b.dict:
+    if cls is b[].t_dict:
         _dict(value)
-        var values = py_call(b.list, value.values())
+        var values = py_call(b[].t_list, value.values())
         for i in range(len(values)):  # driver-loop: admit ordinary profile registry records
             _passive(values[i], depth + 1)
         return
@@ -53,7 +53,7 @@ def _passive(value: PythonObject, depth: Int = 0) raises:
 
 
 def _str(value: PythonObject, what: String) raises -> String:
-    if py_type(value) is not native_loaded_module("builtins").str:
+    if py_type(value) is not builtin_types()[].t_str:
         raise Error("TypeError: mojolearn: " + what + " must be a profile name (an ordinary str)")
     return String(value)
 
@@ -81,18 +81,18 @@ comptime PROFILE_ADMISSION = SharedSlot[ProfileAdmission, "MojolearnNumericProfi
 def _collect(value: PythonObject, mut dicts: List[PythonObject], depth: Int = 0) raises -> Bool:
     # The dictionaries of an admitted registry. False when it holds a list:
     # a list edit is not observable, so such a registry is walked per call.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    if cls is b.list or depth > 64:
+    if cls is b[].t_list or depth > 64:
         return False
-    if cls is b.tuple:
+    if cls is b[].t_tuple:
         for i in range(len(value)):  # driver-loop: over admitted metadata sequence items
             if not _collect(value[i], dicts, depth + 1):
                 return False
         return True
-    if cls is b.dict:
+    if cls is b[].t_dict:
         dicts.append(value)
-        var values = py_call(b.list, value.values())
+        var values = py_call(b[].t_list, value.values())
         for i in range(len(values)):  # driver-loop: over admitted profile registry records
             if not _collect(values[i], dicts, depth + 1):
                 return False
@@ -141,7 +141,7 @@ def _state_full(context: PythonObject) raises -> PythonObject:
     for i in range(len(names)):  # driver-loop: fixed connected profile registries
         _dict(fields[names[i]])
         _passive(fields[names[i]])
-    if py_type(fields["PARTS"]) is not native_loaded_module("builtins").tuple:
+    if py_type(fields["PARTS"]) is not builtin_types()[].t_tuple:
         raise Error("TypeError: numeric profile parts must be an ordinary tuple")
     _passive(fields["PARTS"])
     if fields["_defaults"] is not context["defaults"]:
@@ -149,17 +149,17 @@ def _state_full(context: PythonObject) raises -> PythonObject:
     var strings = Python.tuple("DEFAULT", "TRAINING_DEFAULT", "BASELINE", "ENV", "STATE_KEY")
     for i in range(len(strings)):  # driver-loop: fixed profile constant admission
         _ = _str(fields[strings[i]], "profile metadata")
-    if py_type(fields["USES"]) is not native_loaded_module("builtins").tuple:
+    if py_type(fields["USES"]) is not builtin_types()[].t_tuple:
         raise Error("TypeError: numeric profile uses must be an ordinary tuple")
     _passive(fields["USES"])
-    if py_type(fields["FAMILIES"]) is not native_loaded_module("builtins").tuple:
+    if py_type(fields["FAMILIES"]) is not builtin_types()[].t_tuple:
         raise Error("TypeError: numeric profile families must be an ordinary tuple")
     _passive(fields["FAMILIES"])
     return fields
 
 
 def _registered(fields: PythonObject) raises -> String:
-    var keys = py_call(native_loaded_module("builtins").list, fields["PROFILES"].keys())
+    var keys = py_call(builtin_types()[].t_list, fields["PROFILES"].keys())
     var result = String()
     for i in range(len(keys)):  # driver-loop: registered profile names in insertion order
         if i > 0:
@@ -186,7 +186,7 @@ def _use(use: PythonObject, fields: PythonObject) raises:
     _passive(use)
     if not py_contains(fields["USES"], use):
         raise Error("ValueError: mojolearn: use must be one of " + _repr(fields["USES"]) + ", got " + _repr(use))
-    if py_type(use) is not native_loaded_module("builtins").str:
+    if py_type(use) is not builtin_types()[].t_str:
         raise Error("TypeError: numeric profile use requires an ordinary string")
 
 
@@ -233,12 +233,12 @@ def _preset_format(preset: PythonObject, part: PythonObject, fields: PythonObjec
 
 
 def _spec(spec: PythonObject, what: String, family: PythonObject, fields: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(spec) is not b.dict:
+    var b = builtin_types()
+    if py_type(spec) is not b[].t_dict:
         return _canonical(spec, what, fields)
-    var keys = py_call(b.list, py_call(spec.keys))
+    var keys = py_call(b[].t_list, py_call(spec.keys))
     for i in range(len(keys)):  # driver-loop: admit the few spec keys before any hashed access
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: mojolearn: " + what + " part names must be ordinary str")
     var preset_key = PythonObject("preset")
     if not py_contains(spec, preset_key):
@@ -290,7 +290,7 @@ def _spec(spec: PythonObject, what: String, family: PythonObject, fields: Python
 
 def _table(spec: PythonObject, fields: PythonObject) raises -> PythonObject:
     # part -> profile for every part of a CANONICAL spec.
-    var is_dict = py_type(spec) is native_loaded_module("builtins").dict
+    var is_dict = py_type(spec) is builtin_types()[].t_dict
     var preset = py_item(spec, PythonObject("preset")) if is_dict else spec
     var parts = fields["PARTS"]
     var table = Python.dict()
@@ -306,13 +306,13 @@ def _table(spec: PythonObject, fields: PythonObject) raises -> PythonObject:
 def _used(spec: PythonObject, fields: PythonObject) raises -> PythonObject:
     # The distinct profiles a CANONICAL spec names: the name itself, or the
     # preset and every profile its parts compute under.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var used = Python.list()
-    if py_type(spec) is not b.dict:
+    if py_type(spec) is not b[].t_dict:
         _ = py_call(used.append, spec)
         return used
     _ = py_call(used.append, py_item(spec, PythonObject("preset")))
-    var values = py_call(b.list, py_call(_table(spec, fields).values))
+    var values = py_call(b[].t_list, py_call(_table(spec, fields).values))
     for i in range(len(values)):  # driver-loop: over the ten parts' profiles
         if not py_contains(used, values[i]):
             _ = py_call(used.append, values[i])
@@ -322,7 +322,7 @@ def _used(spec: PythonObject, fields: PythonObject) raises -> PythonObject:
 def _available_spec(spec: PythonObject, what: String, use: PythonObject, fields: PythonObject) raises -> PythonObject:
     # `_available` for a canonical spec: every profile it names must be
     # available for `use`; a per-part dict is inference only.
-    if py_type(spec) is not native_loaded_module("builtins").dict:
+    if py_type(spec) is not builtin_types()[].t_dict:
         return _available(spec, what, use, fields)
     _use(use, fields)
     if String(use) != "inference":
@@ -354,7 +354,7 @@ def _environment(fields: PythonObject, context: PythonObject) raises -> PythonOb
     var raw = py_get(data, key)
     if raw is None:
         return PythonObject("")
-    if py_type(raw) is not native_loaded_module("builtins").bytes:
+    if py_type(raw) is not builtin_types()[].t_bytes:
         raise Error("TypeError: numeric profile environment storage requires native bytes")
     var address = Int(0)
     var size = Int(0)
@@ -383,9 +383,9 @@ def _default(use: PythonObject, fields: PythonObject, context: PythonObject) rai
 
 
 def _profiles(fields: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var result = Python.list()
-    var names = py_call(b.list, fields["PROFILES"].keys())
+    var names = py_call(b[].t_list, fields["PROFILES"].keys())
     for i in range(len(names)):  # driver-loop: publish the small registered profile metadata table
         var name = names[i]
         var row = fields["PROFILES"][name]
@@ -397,22 +397,22 @@ def _profiles(fields: PythonObject) raises -> PythonObject:
         _ = py_call(record.update, row)
         _dict(row["products"])
         _dict(row["quality"])
-        py_setitem(record, "products", py_call(b.dict, row["products"]))
-        py_setitem(record, "quality", py_call(b.dict, row["quality"]))
+        py_setitem(record, "products", py_call(b[].t_dict, row["products"]))
+        py_setitem(record, "quality", py_call(b[].t_dict, row["quality"]))
         var columns = Python.tuple("computes", "default_for")
         for k in range(len(columns)):  # driver-loop: two family metadata columns
             var value = row[columns[k]]
-            py_setitem(record, columns[k], value if value is None else py_call(b.tuple, value))
+            py_setitem(record, columns[k], value if value is None else py_call(b[].t_tuple, value))
         var measured = py_get(fields["MEASURED"], name, Python.dict())
         _dict(measured)
-        py_setitem(record, "measured", py_call(b.dict, measured))
+        py_setitem(record, "measured", py_call(b[].t_dict, measured))
         _ = py_call(result.append, record)
-    return py_call(b.tuple, result)
+    return py_call(b[].t_tuple, result)
 
 
 def _label(value: PythonObject, what: String) raises -> String:
     # The caller's own label for its keyword (`what`): an exact str only.
-    if py_type(value) is not native_loaded_module("builtins").str:
+    if py_type(value) is not builtin_types()[].t_str:
         raise Error("TypeError: numeric profile " + what + " requires an ordinary str")
     return String(value)
 
@@ -519,7 +519,7 @@ def _resolve(name: PythonObject, what: String, use: PythonObject, family: Python
                                        and _covers(key, family, "default_for", fields)):
             key = fields["BASELINE"]
     else:
-        if py_type(name) is native_loaded_module("builtins").dict:
+        if py_type(name) is builtin_types()[].t_dict:
             # A per-part dict is inference only: refused for a trainer before
             # anything in it is read.
             _use(use, fields)
@@ -565,9 +565,9 @@ def _saved(state: PythonObject, what: String, fields: PythonObject) raises -> Py
     # exact dict is read natively; an admitted built-in value has no `get`
     # and reads as the baseline; any other object would run a Python `get`
     # and is refused.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var saved = PythonObject(None)
-    if py_type(state) is b.dict:
+    if py_type(state) is b[].t_dict:
         saved = py_get(state, fields["STATE_KEY"])
     else:
         try:
@@ -579,7 +579,7 @@ def _saved(state: PythonObject, what: String, fields: PythonObject) raises -> Py
         return fields["BASELINE"]
     comptime if NP_SABOTAGE_DROP_SAVED:
         # The sabotage arm (top of file): a saved per-part dict keeps only its preset.
-        if py_type(saved) is b.dict:
+        if py_type(saved) is b[].t_dict:
             var preset_only = py_get(saved, PythonObject("preset"))
             saved = preset_only
     # A saved spec is a profile name or a per-part dict; both are read back
@@ -602,7 +602,7 @@ def _check_saved(state: PythonObject, profile: PythonObject, what: String, field
 
 def numeric_profile_operation(operation: String, values: PythonObject, context: PythonObject) raises -> PythonObject:
     var fields = _state(context)
-    if py_type(values) is not native_loaded_module("builtins").tuple:
+    if py_type(values) is not builtin_types()[].t_tuple:
         raise Error("TypeError: numeric profile arguments require a native tuple")
     if operation == "profiles" and len(values) == 0:
         return _profiles(fields)
@@ -611,7 +611,7 @@ def numeric_profile_operation(operation: String, values: PythonObject, context: 
         var rows = py_get(fields["MEASURED"], key, Python.dict())
         _dict(rows)
         if values[1] is None:
-            return py_call(native_loaded_module("builtins").dict, rows)
+            return py_call(builtin_types()[].t_dict, rows)
         _passive(values[1])
         return py_get(rows, values[1])
     if operation == "default" and len(values) == 1:
@@ -639,7 +639,7 @@ def numeric_profile_operation(operation: String, values: PythonObject, context: 
         # name unless it is the baseline (an fp32_v1 state gains no bytes).
         var key = _spec(values[0], "numeric_profile", PythonObject(None), fields)
         var field = Python.dict()
-        if py_type(key) is native_loaded_module("builtins").dict:
+        if py_type(key) is builtin_types()[].t_dict:
             py_setitem(field, fields["STATE_KEY"], key)
         elif String(key) != _str(fields["BASELINE"], "profile metadata"):
             py_setitem(field, fields["STATE_KEY"], key)
@@ -661,10 +661,6 @@ def numeric_profile_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
         var operation = _str(args[0], "operation")
         return numeric_profile_operation(operation, args[1], args[2]).steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        # The one ladder (bindings/py_error_raise.mojo): pending, ValueError, NotImplementedError, every other
+        # prefix TypeError (ERR_DEFAULT_TYPE), as this entry's own ladder raised.
+        return native_error_raise(error, ERR_PENDING | ERR_VALUE | ERR_NOT_IMPLEMENTED | ERR_DEFAULT_TYPE)

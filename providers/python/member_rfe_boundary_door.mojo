@@ -31,6 +31,7 @@ dispatch with the 'auto' / attrgetter refusal its first round raises (bindings/p
 `_rfe_meta_base`, lane mf-rfe7: the door's own rounds over the estimator's doors are deleted).
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner, member_mark
 from bindings.member_leaf_boundary_door import (
     member_leaf_admit_serving_labeled, member_leaf_admit_serving, member_leaf_admit_labeled,
@@ -52,7 +53,6 @@ from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_type, 
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_validate_unpack import classical_estimator_name
 from bindings.classical_arrays_door import classical_typed, classical_address
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_stateless_native_door import _words
 from bindings.prep_classify_common_door import cls_mode
@@ -484,7 +484,7 @@ def rfe_publish(fields: PythonObject, final: PythonObject, support: List[Float32
     predict while `_mask` and `estimator_` are still these objects), ranking_ (int64), n_features_,
     numeric_mode_, n_features_in_. `context` is RFE's own (the door's)."""
     var nk = prep_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cc = py_item(context, nk[].k_select_context)
     var d = len(support)
     var mask_list = Python.list()
@@ -499,7 +499,7 @@ def rfe_publish(fields: PythonObject, final: PythonObject, support: List[Float32
     py_setitem(fields, nk[].k__support_k_, PythonObject(len(kept)))
     py_setitem(fields, nk[].k__support_mask_, mask_list)
     py_setitem(fields, nk[].k__estimator_admitted_, final)
-    py_setitem(fields, nk[].k_support_, py_call(b.list, mask_list))
+    py_setitem(fields, nk[].k_support_, py_call(b[].t_list, mask_list))
     # ranking.astype("<i8")
     var ranks = classical_typed(Python.tuple(d), "<i8", py_item(cc, nk[].k_output_context))
     var dst = _I64P(unsafe_from_address=Int(py=classical_address(ranks)))

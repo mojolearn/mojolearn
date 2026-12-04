@@ -16,6 +16,7 @@ ndarray) cannot be frozen this way, so callers keep the per-call upload for it.
 No content hash anywhere. Not noticed: writes through a NumPy view that was
 taken BEFORE the first resident copy (that view keeps its writeable flag)."""
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_type, py_setattr, py_get
 from bindings.native_loaded_module_door import native_loaded_module, native_namespace_string_keys
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
@@ -30,11 +31,11 @@ from bindings.p3nc_fitted_freeze_pack import (
 
 
 def _fitted_class(context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(context) is not b.dict:
+    var b = builtin_types()
+    if py_type(context) is not b[].t_dict:
         raise Error("TypeError: fitted Array context requires an exact dictionary")
     if not dict_keys_admitted(context):
-        if not native_namespace_string_keys(context._obj_ptr, b.str):
+        if not native_namespace_string_keys(context._obj_ptr, b[].t_str):
             raise Error("TypeError: fitted Array context requires native string keys")
         dict_keys_admit(context)
     return context["array_class"]

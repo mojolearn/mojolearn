@@ -69,6 +69,7 @@ and three block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_type
 from bindings.classical_arrays_door import classical_address
@@ -287,14 +288,14 @@ def _learner_admit(model: PythonObject, kind: Float64, run: PythonObject, mut ow
     # one_hot_features, as the estimator holds them (`int` of each, the fit
     # door's `gbdt_category_columns` / `_flags` reads), then their counts.
     var counts = List[Int](length=2, fill=0)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     for which in range(2):  # driver-loop: over fixed call structure, small-loop(lists): the two feature-list arguments
         var values = cat if which == 0 else hot
         if not _truthy(values):
             continue
-        var listed = py_call(b.list, values)
+        var listed = py_call(b[].t_list, values)
         for k in range(len(listed)):  # driver-loop: over the feature-list argument indices
-            words.append(Float64(Int(py=py_call_typed(b.int, listed[k]))))
+            words.append(Float64(Int(py=py_call_typed(b[].t_int, listed[k]))))
         counts[which] = len(listed)
     words.append(Float64(counts[0]))
     words.append(Float64(counts[1]))

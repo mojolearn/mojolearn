@@ -39,6 +39,7 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_array, family_call
@@ -53,7 +54,6 @@ from bindings.gp_classifier_native_door import (
     gpc_validate, gpc_validate_fields, _gpc_ext, _gpc_binary_result, _gpc_set_fitted, GPCFitPublication,
 )
 from bindings.member_owner_unpack import MemberOwner, member_labels_take, member_host_only
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_item, py_setitem, py_fields
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef
@@ -99,8 +99,8 @@ def gp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, contex
     # fit settings (`_kernel`, `_alpha`, ...) they write land in the scratch
     # record, never in the caller's template estimator. PACK writes them into
     # the clone it packs (`_gpr_validate` on the clone).
-    var b_mod = native_loaded_module("builtins")
-    var settings = py_call(b_mod.dict, py_fields(model))
+    var b_mod = builtin_types()
+    var settings = py_call(b_mod[].t_dict, py_fields(model))
     _gpr_validate_fields(settings, context)
     var nk = gp_keys()
     var kernel = py_item(settings, nk[].k__kernel)
@@ -139,7 +139,7 @@ def gp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, contex
     var optimizer = py_item(settings, nk[].k__optimizer)
     var optimize = optimizer is not None and len(free.values) > 0
     var seed_source = py_item(settings, nk[].k__random_state)
-    var bits = gp_seed_word(family_call(b_mod.int, PythonObject(0) if seed_source is None else seed_source))
+    var bits = gp_seed_word(family_call(b_mod[].t_int, PythonObject(0) if seed_source is None else seed_source))
     var normalize = Bool(py=py_item(settings, nk[].k__normalize_y))
     var words = List[Float64](length=12, fill=0.0)
     words[0] = 0.0
@@ -190,7 +190,7 @@ def gp_member_admit(model: PythonObject, fields: PythonObject, kind: Int, contex
         _ = py_call(pins.append, norm.program_provider)
     owner.plan.route = route
     owner.plan.params = words^
-    owner.pins = py_call(b_mod.tuple, pins)
+    owner.pins = py_call(b_mod[].t_tuple, pins)
     _ = packed^
     _ = free^
     return True
@@ -202,8 +202,8 @@ def _gpc_admit(model: PythonObject, context: PythonObject, mut owner: MemberOwne
     (fixed: optimizer=None is the only one admitted) and the GP provider
     entry, in the words of core/gp_member.mojo kind 1."""
     classical_connect_numpy(context)
-    var b_mod = native_loaded_module("builtins")
-    var settings = py_call(b_mod.dict, py_fields(model))
+    var b_mod = builtin_types()
+    var settings = py_call(b_mod[].t_dict, py_fields(model))
     gpc_validate_fields(settings, context)
     var nk = gp_keys()
     # An explicit HostGaussianProcessClassifier (its own host-only word, lane mf-cal3b): the image its own
@@ -291,7 +291,7 @@ def gp_member_pack(model: PythonObject, fields: PythonObject, context: PythonObj
         _gpc_pack(model, fields, context, b, plan, state)
         return
     classical_connect_numpy(context)
-    var b_mod = native_loaded_module("builtins")
+    var b_mod = builtin_types()
     var nk = gp_keys()
     _gpr_validate(model, context)
     var call = MemberCall(plan.route, state)
@@ -325,7 +325,7 @@ def gp_member_pack(model: PythonObject, fields: PythonObject, context: PythonObj
         var theta = _f64_words(plan, call, _B_THETA)
         var runs = _f64_words(plan, call, _B_RUNS)
         var stops = py_item(context, nk[].k_family_gp_opt_stops)
-        if py_type(stops) is not b_mod.tuple and py_type(stops) is not b_mod.list:
+        if py_type(stops) is not b_mod[].t_tuple and py_type(stops) is not b_mod[].t_list:
             raise Error("TypeError: native GP optimizer stop metadata requires an exact sequence")
         for run in range(len(runs) // 4):  # driver-loop: pack public optimizer restart records
             _ = py_call(runs_out.append, Python.tuple(PythonObject(Int(runs[run * 4])),
@@ -509,8 +509,8 @@ def gp_member_state(model: PythonObject, fields: PythonObject, context: PythonOb
         raise Error("ValueError: " + String(_GPR) + ": the fitted L_ and alpha_ do not match X_train_")
     var packed = gp_kernel_arrays(gp_model_kernel(fields), context)
     ref storage = packed.downcast_value_ptr[GPPackedKernel]()[].storage
-    var b_mod = native_loaded_module("builtins")
-    var normalize = Bool(py=py_call(b_mod.bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
+    var b_mod = builtin_types()
+    var normalize = Bool(py=py_call(b_mod[].t_bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
     var scalars = List[Float64](length=_SCALARS, fill=0.0)
     scalars[1] = Float64(n)
     scalars[2] = Float64(d)

@@ -6,6 +6,7 @@
 from std.memory import unsafe_memcpy
 from std.os import getenv
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family_meta
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.classical_arrays_door import classical_address
@@ -284,16 +285,16 @@ def _predicts(settings: AggloSettings, context: PythonObject) raises -> Bool:
 
 def _agglo_fit(fields: PythonObject, settings: AggloSettings, bindings: AggloBindings, x: ArrayMetadata, x_pin: ArrayPin, context: PythonObject) raises:
     """`AgglomerativeClustering.fit(X)`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var options = _agglo_validate(settings, context)
     var connectivity = PythonObject("pairwise") if settings.connectivity is None else settings.connectivity
     agglo_publish(fields, "_connectivity", connectivity, context)
     agglo_publish(fields, "_compute_distances", PythonObject(options.compute_distances), context)
     var prediction_data = settings.prediction_data
-    if py_type(prediction_data) is not b.bool:
+    if py_type(prediction_data) is not b[].t_bool:
         var nk = cluster_keys()
         raise Error("TypeError: mojolearn AgglomerativeClustering: prediction_data must be a "
-                    + "bool, got " + String(py_call(py_item(b.type.__dict__, nk[].k___name__).__get__, py_type(prediction_data))))
+                    + "bool, got " + String(py_call(py_item(b[].t_type.__dict__, nk[].k___name__).__get__, py_type(prediction_data))))
     options.prediction_data = Bool(py=prediction_data)
     # Keep both existing numerical owners and their unchanged route predicate.
     if options.solver_route():
@@ -367,18 +368,18 @@ def cfb_agglo_operation(model: PythonObject, operation: Int, args: PythonObject,
     # Pickle operations transport plain admitted instance dictionaries only.
     if operation == CFB_OPN_FAMILY_CFB_AGGLO_GETSTATE:
         var fields = _fields(model)
-        var state = py_call(native_loaded_module("builtins").dict, fields)
+        var state = py_call(builtin_types()[].t_dict, fields)
         _ = py_call(state.pop, "_resident_holder", PythonObject(None))
         return state
     var nk = cluster_keys()
     if operation == CFB_OPN_FAMILY_CFB_AGGLO_SETSTATE:
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var state = args[0]
-        if py_type(state) is not b.dict:
+        if py_type(state) is not b[].t_dict:
             raise Error("TypeError: hierarchy pickle state requires a native dictionary")
-        var names = py_call(b.list, state.keys())
+        var names = py_call(b[].t_list, state.keys())
         for i in range(len(names)):  # driver-loop: exact restored field names before dictionary update
-            if py_type(names[i]) is not b.str:
+            if py_type(names[i]) is not b[].t_str:
                 raise Error("TypeError: hierarchy pickle field names must be native strings")
         var fields = _fields(model)
         for i in range(len(names)):  # driver-loop: admit replaced public owners before native teardown

@@ -71,6 +71,9 @@ from core.tsvd_native_api import (
 )
 from bindings.pca_exact_run import pca_refusal, pca_too_small
 from x_decomp.tsvd_run import _too_small as tsvd_too_small
+from x_decomp.tsvd_run import (
+    tsvd_component_count, tsvd_randomized_refuse, tsvd_tsqr_route, tsvd_tsqr_refuse, tsvd_exact_route,
+)
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
@@ -132,9 +135,6 @@ comptime DECOMP_ROUTE_XD_STORE = 2097152
 #: one cached X per scope serves both).
 comptime DECOMP_XD_STORE_PREFIX = "x_decomp"
 
-#: x_decomp/tsqr_core.mojo TS_MAX_N: the widest X the TSQR takes (the
-#: TruncatedSVD door's `_tsqr_connection` rule, a kernel width limit).
-comptime _TS_MAX_N = 512
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -632,9 +632,8 @@ def _fit_tsvd(slot: _Slot, call: _Call) raises:
     var cols = call[].x.cols
     if rows < 2 or cols < 2:
         raise Error(tsvd_too_small(rows, cols))
-    var nc = min(rows, cols) if slot[].words[1] < 0.0 else Int(slot[].words[1])
-    if nc < 1 or nc > cols:
-        raise Error("mojolearn n_components must be in [1, " + String(cols) + "], got " + String(nc))
+    var given = not (slot[].words[1] < 0.0)
+    var nc = tsvd_component_count(given, Int(slot[].words[1]) if given else 0, rows, cols)  # RUN, as the door
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the projection buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != nc:
@@ -677,9 +676,7 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
         return
     var flags = route.flags
     if Int(slot[].words[4]) == 2:
-        if not route.has_second or (flags & DECOMP_ROUTE_RANDOMIZED) == 0:
-            raise Error("NotImplementedError: mojolearn TruncatedSVD: this build of _mojolearn_x_decomp does not export "
-                        + "x_decomp_tsvd_randomized; rebuild it with bindings/build_x_decomp.sh")
+        tsvd_randomized_refuse(route.has_second and (flags & DECOMP_ROUTE_RANDOMIZED) != 0)  # RUN, as the door
         var iterations = Int(slot[].words[7])
         request.oversamples = Int(slot[].words[6])
         request.iterations = max(iterations, 0)
@@ -689,20 +686,19 @@ def _fit_tsvd_rows(slot: _Slot, call: _Call, mut held: _Rows, rows: Int, cols: I
         var result = TSVDNativeDriver(route.second.call).fit(request)
         admitted_finite_refuse(result.finite, estimator)
     else:
-        var tsqr = (route.has_second and (flags & (DECOMP_ROUTE_TSQR | DECOMP_ROUTE_TSQR_MISSING)) != 0
-            and cols <= _TS_MAX_N and rows >= cols and nc <= cols)
+        # RUN, as the door's `_tsqr_connection` (cols >= 2 and nc >= 1 hold here: refused above)
+        var tsqr = tsvd_tsqr_route(route.has_second and (flags & (DECOMP_ROUTE_TSQR | DECOMP_ROUTE_TSQR_MISSING)) != 0,
+            rows, cols, nc)
         var driver = TSVDNativeDriver(route.entry.call)
         var explained = True
         if tsqr:
-            if (flags & DECOMP_ROUTE_TSQR) == 0:
-                raise Error("NotImplementedError: mojolearn TruncatedSVD: this build of _mojolearn_x_decomp does not export "
-                            + "x_decomp_tsvd_tsqr; rebuild it with bindings/build_x_decomp.sh")
+            tsvd_tsqr_refuse((flags & DECOMP_ROUTE_TSQR) != 0)  # RUN
             request.route = TSVD_TSQR
             var result = TSVDNativeDriver(route.second.call).fit(request)
             admitted_finite_refuse(result.finite, estimator)
         else:
-            var fused = (flags & DECOMP_ROUTE_FUSED) != 0
-            request.route = TSVD_FUSED if fused else TSVD_GRAM
+            request.route = tsvd_exact_route((flags & DECOMP_ROUTE_FUSED) != 0)  # RUN
+            var fused = request.route == TSVD_FUSED
             var result = driver.fit(request)
             admitted_finite_refuse(result.finite, estimator)
             explained = not fused

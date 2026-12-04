@@ -2,6 +2,7 @@
 # Public lifecycle for the four decomp manifold estimators and TSNE. UMAP's
 # supervised target owner is separate; this envelope validates ignored y.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.manifold_settings_native_door import ManifoldSettings, manifold_fit_only, manifold_fit_transform
@@ -244,13 +245,13 @@ def _target_list_kind(value: PythonObject, context: PythonObject) raises -> Int:
 def manifold_ignored_target(y: PythonObject, rows: Int, name: String, context: PythonObject) raises:
     if y is None:
         return
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(y)
-    if cls is b.int or cls is b.float or cls is b.bool or cls is b.complex or cls is b.str or cls is b.bytes or cls is b.dict:
+    if cls is b[].t_int or cls is b[].t_float or cls is b[].t_bool or cls is b[].t_complex or cls is b[].t_str or cls is b[].t_bytes or cls is b[].t_dict:
         # These exact scalar/non-tabular inputs have no shape in the existing
         # ignored-target contract. No conversion or length protocol is needed.
         return
-    if cls is b.list or cls is b.tuple:
+    if cls is b[].t_list or cls is b[].t_tuple:
         _target_leaves(y, context)
         var kind = _target_list_kind(y, context)
         if kind == 3:
@@ -272,7 +273,7 @@ def manifold_ignored_target(y: PythonObject, rows: Int, name: String, context: P
     var nk = mani_keys()
     if sparse.byte_length() > 0:
         var shape = py_get(_sparse_fields(y), nk[].k__shape)
-        if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int or py_type(shape[1]) is not b.int:
+        if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int or py_type(shape[1]) is not b[].t_int:
             raise Error("TypeError: sparse target storage requires a native two-dimensional shape")
         if Int(py=shape[0]) != rows:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", " + String(Int(py=shape[0])) + "]")

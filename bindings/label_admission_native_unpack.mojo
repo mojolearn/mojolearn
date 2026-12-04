@@ -3,6 +3,7 @@
 # ABC or Python subtype/iteration/conversion hook is part of this boundary.
 from std.collections import Dict
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.native_numpy_metadata_pack import native_numpy_module_fields
@@ -117,23 +118,23 @@ def labels_admit_primitive(value: PythonObject, context: PythonObject) raises ->
 
 
 def _labels_class(context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = context["classifier_labels_class"]
-    if py_type(cls) is not b.type:
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: native class-label output requires connected class metadata")
-    var mro = py_call(b.type.__dict__["__mro__"].__get__, cls)
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
     var ancestry = context["classifier_labels_mro"]
     if len(mro) != len(ancestry):
         raise Error("TypeError: native class-label output ancestry changed")
     for i in range(len(mro)):  # driver-loop: retained ancestry before allocation or releasing old labels
         if mro[i] is not ancestry[i]:
             raise Error("TypeError: native class-label output ancestry changed")
-    var fields = py_call(b.type.__dict__["__dict__"].__get__, cls)
+    var fields = py_call(b[].t_type.__dict__["__dict__"].__get__, cls)
     var connected = context["classifier_labels_namespace"]
-    var names = py_call(b.list, fields)
+    var names = py_call(b[].t_list, fields)
     if len(names) != len(connected):
         raise Error("TypeError: native class-label output metadata changed")
     for i in range(len(names)):  # driver-loop: immutable connected output class metadata
-        if py_type(names[i]) is not b.str or not py_contains(connected, names[i]) or fields[names[i]] is not connected[names[i]]:
+        if py_type(names[i]) is not b[].t_str or not py_contains(connected, names[i]) or fields[names[i]] is not connected[names[i]]:
             raise Error("TypeError: native class-label output cannot invoke modified Python hooks")
     return cls

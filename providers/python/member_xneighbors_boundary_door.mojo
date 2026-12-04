@@ -107,8 +107,9 @@ from bindings.neighbors_graph_native_door import _svgp_gamma, _float_of as _grap
 from core.pcs_native_api import pcs_options
 from bindings.kpca_native_door import (
     _kpca_route, _kpca_decomp_refused, _field as _kp_field, _int as _kp_int, _float as _kp_float,
-    _name as _kp_name, _kernels as _kp_kernels, _kind as _kp_kind, _f32 as _kp_f32,
+    _name as _kp_name, _kind as _kp_kind, _f32 as _kp_f32, kpca_kernel_unpack,
 )
+from bindings.kpca_keys_unpack import kpca_keys
 from bindings.decomp_device_route_door import decomp_route_expected_vendor
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_repr
 from bindings.decomp_truth_boundary_unpack import decomp_truth
@@ -339,19 +340,11 @@ def _kpca_admit(model: PythonObject, fields: PythonObject, b: PythonObject, mut 
     coef0 0, as `kpca_fit` builds its options; a route whose vendor word names
     no accelerator is refused in the loader's words."""
     var kcontext = _kpca_context()
-    var kernel = _kp_field(fields, "kernel")
-    if Bool(py=py_call(b.callable, kernel)):
-        raise Error("NotImplementedError: KernelPCA: callable kernels require a native kernel name")
-    var precomputed = _kp_name(kernel, "precomputed", kcontext)
-    if not py_contains(_kp_kernels(kcontext), kernel) and not precomputed:
-        raise Error("NotImplementedError: KernelPCA: kernel=" + decomp_scalar_repr(kernel, kcontext)
-            + " is not implemented")
-    if decomp_truth(_kp_field(fields, "fit_inverse_transform"), kcontext):
-        raise Error("NotImplementedError: KernelPCA: fit_inverse_transform=True is not implemented (the learned "
-            + "pre-image map that inverse_transform needs); construct KernelPCA with fit_inverse_transform=False")
-    if decomp_truth(_kp_field(fields, "kernel_params"), kcontext):
-        raise Error("NotImplementedError: KernelPCA: kernel_params is not implemented")
-    var gamma_source = _kp_field(fields, "gamma")
+    var kk = kpca_keys()
+    var kernel = _kp_field(fields, kk[].k_kernel)
+    # The door's kernel admission, the same function (bindings/kpca_native_door.mojo `kpca_kernel_unpack`)
+    var precomputed = kpca_kernel_unpack(kernel, fields, b.callable, kcontext, kk)
+    var gamma_source = _kp_field(fields, kk[].k_gamma)
     var gamma_given = gamma_source is not None
     var gamma = _kp_float(gamma_source, kcontext) if gamma_given else 0.0
     var decomp_route = _kpca_route(model, fields, kcontext)
@@ -359,14 +352,14 @@ def _kpca_admit(model: PythonObject, fields: PythonObject, b: PythonObject, mut 
     var decomp = decomp_route.extra
     if decomp < 0:
         decomp = _kpca_decomp_refused(decomp_route, kcontext)
-    var requested_source = _kp_field(fields, "n_components")
+    var requested_source = _kp_field(fields, kk[].k_n_components)
     var requested = -1 if requested_source is None else _kp_int(requested_source, kcontext)
-    var auto = _kp_name(_kp_field(fields, "eigen_solver"), "auto", kcontext)
+    var auto = _kp_name(_kp_field(fields, kk[].k_eigen_solver), "auto", kcontext)
     # A precomputed fit never converts its ignored degree / coef0 fields (`kpca_fit`).
-    var code = KPCA_PRECOMPUTED if precomputed else _kp_kind(kernel, kcontext)
-    var degree = 0 if precomputed else _kp_int(_kp_field(fields, "degree"), kcontext)
-    var coef0 = 0.0 if precomputed else _kp_float(_kp_field(fields, "coef0"), kcontext)
-    var remove_zero = decomp_truth(_kp_field(fields, "remove_zero_eig"), kcontext)
+    var code = KPCA_PRECOMPUTED if precomputed else _kp_kind(kernel, kcontext, kk)
+    var degree = 0 if precomputed else _kp_int(_kp_field(fields, kk[].k_degree), kcontext)
+    var coef0 = 0.0 if precomputed else _kp_float(_kp_field(fields, kk[].k_coef0), kcontext)
+    var remove_zero = decomp_truth(_kp_field(fields, kk[].k_remove_zero_eig), kcontext)
     var vendor_word = decomp_route_expected_vendor(decomp_route.device, kcontext)
     var vendor = device_vendor_code(vendor_word)
     if vendor < 0:
@@ -928,7 +921,8 @@ def _kpca_block(call: MemberCall, kcontext: PythonObject, vector: Bool) raises -
     holding the exported block."""
     var rows = call.dst.rows
     var cols = call.dst.cols
-    var array = _kp_f32(cols if vector else rows, 0 if vector else cols, kcontext, vector)
+    # one keys-slot fetch per block (was a str build of "output_context" per block)
+    var array = _kp_f32(cols if vector else rows, 0 if vector else cols, kcontext, kpca_keys(), vector)
     if rows * cols > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(py=classical_address(array))),
             src=_F32P(unsafe_from_address=call.dst.data), count=rows * cols)

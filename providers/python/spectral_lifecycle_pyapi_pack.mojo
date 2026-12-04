@@ -3,7 +3,7 @@
 # The PACK half of the former `providers/python/spectral_lifecycle_pyapi.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `providers/python/spectral_lifecycle_pyapi_unpack.mojo`.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.classical_attributes_door import _type_mro
@@ -17,10 +17,10 @@ from providers.python.classical_family_admission_pyapi_unpack import classical_f
 def spectral_admit(model: PythonObject, clustering: Bool, replacing: Bool,
                    context: PythonObject) raises -> PythonObject:
     var fields = classical_family_admit(model)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var names = context["spectral_clustering_parameters"] if clustering else context["spectral_embedding_parameters"]
     for i in range(len(names)):  # driver-loop: fixed consumed scalar configuration before comparisons/hash/conversion
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: spectral parameter schema requires exact names")
         var key = String(py=names[i])
         var value = family_raw_get_or(model, key, PythonObject(None)) if key == "numeric_mode" else family_raw_get(model, key)
@@ -45,10 +45,10 @@ def spectral_admit(model: PythonObject, clustering: Bool, replacing: Bool,
             classical_admit_value(fields[key], context)
             if replacing:
                 native_release_admit(fields[key], context)
-    if py_type(py_get(fields, "_mojolearn_fitting", PythonObject(0))) is not b.int:
+    if py_type(py_get(fields, "_mojolearn_fitting", PythonObject(0))) is not b[].t_int:
         raise Error("TypeError: spectral fitting depth requires an exact integer")
     var fitted = py_get(fields, "_mojolearn_fitted", PythonObject(False))
-    if py_type(fitted) is not b.bool and py_type(fitted) is not b.int:
+    if py_type(fitted) is not b[].t_bool and py_type(fitted) is not b[].t_int:
         raise Error("TypeError: spectral fitted state requires a native boolean or integer")
     var ancestry = _type_mro(py_type(model))
     for i in range(len(ancestry)):  # driver-loop: no completion callback may execute from native fit

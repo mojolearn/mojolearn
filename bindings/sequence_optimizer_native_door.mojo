@@ -7,6 +7,7 @@ from bindings.mode_answer_door import answer_mode_object
 from core.mode_answer import MODE_FAMILY_NEURAL
 from std.memory import bitcast
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.optimizer_container_boundary_unpack import OptimizerInputOwners
 from bindings.py_balanced import py_call, py_type, py_fields, py_get, py_setitem
 from bindings.optimizer_real_unpack import optimizer_real
@@ -80,28 +81,28 @@ def seq_class(owner: PythonObject, context: PythonObject) raises -> Int:
 
 
 def seq_binding(mode: PythonObject, context: PythonObject, binding: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = sequence_keys()
     var bindings = py_item(context, nk[].k_sequence_bindings)
     if binding is not None:
         for name in ["identical", "fast"]:  # driver-loop: over two compiled numeric-mode owners
             var entry = bindings[PythonObject(name)]
-            if py_type(entry) is b.dict and binding is py_item(entry, nk[].k_module):
+            if py_type(entry) is b[].t_dict and binding is py_item(entry, nk[].k_module):
                 return entry
         var extra = py_get(context, nk[].k_sequence_extra_bindings, Python.tuple())
         for i in range(len(extra)):  # driver-loop: fixed connected native buffer owners
-            if py_type(extra[i]) is b.dict and binding is py_item(extra[i], nk[].k_module):
+            if py_type(extra[i]) is b[].t_dict and binding is py_item(extra[i], nk[].k_module):
                 return extra[i]
         # lane vdf-seq: the CPU identical image a device="cpu" owner runs
         # beside a GPU set (reached only after the two modes and the extra
         # owners missed: no cost on any other call)
         var cpu = py_get(context, nk[].k_sequence_bindings_cpu)
-        if cpu is not None and py_type(cpu) is b.dict and binding is py_item(cpu, nk[].k_module):
+        if cpu is not None and py_type(cpu) is b[].t_dict and binding is py_item(cpu, nk[].k_module):
             return cpu
         raise Error("TypeError: sequence device/state requires its connected native binding")
     var selected = py_item(py_item(context, nk[].k_backend), nk[].k__DEFAULT_MODE) if mode is None else mode
     opt_scalar(selected, context)
-    if py_type(selected) is not b.str:
+    if py_type(selected) is not b[].t_str:
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     selected = py_call(py_call(selected.strip).lower)
     var selected_word = String(selected)
@@ -109,7 +110,7 @@ def seq_binding(mode: PythonObject, context: PythonObject, binding: PythonObject
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     answer_mode_object(selected, selected_word, MODE_FAMILY_NEURAL)
     var entries = bindings[selected]
-    if py_type(entries) is b.str:
+    if py_type(entries) is b[].t_str:
         raise Error("ImportError: " + String(entries))
     return entries
 
@@ -152,12 +153,12 @@ def seq_binding_cpu(mode: PythonObject, context: PythonObject) raises -> PythonO
     runs it). Refused in the words recorded at that load where the image is
     missing; it never returns the device cells in its place. Called once per
     public function call or once per construction, never per step."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = sequence_keys()
     var word = mode
     if word is None:
         word = py_item(py_item(context, nk[].k_backend), nk[].k__DEFAULT_MODE)
-    if py_type(word) is not b.str or String(py=py_call(py_call(word.strip).lower)) != "identical":
+    if py_type(word) is not b[].t_str or String(py=py_call(py_call(word.strip).lower)) != "identical":
         device_cpu_fast()
     var cells = py_get(context, nk[].k_sequence_bindings_cpu)
     if cells is None:
@@ -166,7 +167,7 @@ def seq_binding_cpu(mode: PythonObject, context: PythonObject) raises -> PythonO
     if cells is None:
         raise Error("ImportError: device='cpu' needs the CPU identical sequence image beside the GPU set, "
             + "which is not connected in this installation")
-    if py_type(cells) is b.str:
+    if py_type(cells) is b[].t_str:
         raise Error(String(cells))
     return cells
 
@@ -212,9 +213,9 @@ def seq_device(value: PythonObject, context: PythonObject) raises -> Bool:
 
 
 def seq_list(value: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.list or py_type(value) is b.tuple:
-        return py_call(b.list, value)
+    var b = builtin_types()
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
+        return py_call(b[].t_list, value)
     if not seq_device(value, context):
         opt_value(value, context)
     return Python.list(value)
@@ -316,8 +317,8 @@ def seq_cast(value: PythonObject, context: PythonObject, target: Int = -1) raise
 
 def seq_pair(value: PythonObject, context: PythonObject) raises -> PythonObject:
     opt_value(value, context)
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.list or py_type(value) is b.tuple:
+    var b = builtin_types()
+    if py_type(value) is b[].t_list or py_type(value) is b[].t_tuple:
         opt_scalar(value, context)
         if len(value) != 2:
             raise Error("ValueError: optimizer configuration requires two values")
@@ -330,7 +331,7 @@ def seq_pair(value: PythonObject, context: PythonObject) raises -> PythonObject:
         raise Error("ValueError: optimizer configuration requires two values")
     # Native ndarray/Array scalar reads cannot call user conversion hooks.
     if classical_is_array(source, input):
-        var packed = py_call(native_loaded_module("builtins").memoryview, source._store)
+        var packed = py_call(builtin_types()[].t_memoryview, source._store)
         return Python.tuple(packed[0], packed[1])
     return Python.tuple(source[0], source[1])
 
@@ -338,15 +339,15 @@ def seq_pair(value: PythonObject, context: PythonObject) raises -> PythonObject:
 def seq_fields(owner: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = seq_class(owner, context)
     var fields = py_fields(owner)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     # Key admission kept per dictionary under the dict watcher
     # (bindings/native_class_admission.mojo); Python 3.10/3.11 scan per call.
-    if py_type(fields) is not b.dict or not dict_keys_admitted(fields):
-        var keys = py_call(b.list, fields)
+    if py_type(fields) is not b[].t_dict or not dict_keys_admitted(fields):
+        var keys = py_call(b[].t_list, fields)
         for i in range(len(keys)):  # driver-loop: over stored owner field names before native dictionary lookups
-            if py_type(keys[i]) is not b.str:
+            if py_type(keys[i]) is not b[].t_str:
                 raise Error("TypeError: sequence optimizer metadata requires native string keys")
-        if py_type(fields) is b.dict:
+        if py_type(fields) is b[].t_dict:
             dict_keys_admit(fields)
     for name in ["numeric_mode", "lr", "n_total", "_kind", "_flags", "_fp", "beta2_decay", "d", "weight_decay", "eps", "betas", "max_grad_norm"]:  # driver-loop: over fixed native optimizer configuration fields
         opt_scalar(py_get(fields, PythonObject(name)), context)
@@ -359,12 +360,12 @@ def seq_fields(owner: PythonObject, context: PythonObject) raises -> PythonObjec
 
 def seq_slots(fields: PythonObject, kind: Int, context: PythonObject, mut buffer_pins: OptimizerInputOwners, padded: Bool = False) raises -> PythonObject:
     var result = Python.list()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = sequence_keys()
     if kind == 5:
         var states = py_item(fields, nk[].k__af_state)
         var params = py_item(fields, nk[].k_params)
-        if (py_type(states) is not b.list and py_type(states) is not b.tuple) or len(states) != len(params):
+        if (py_type(states) is not b[].t_list and py_type(states) is not b[].t_tuple) or len(states) != len(params):
             raise Error("ValueError: Adafactor state must have one native dictionary per parameter")
         for i in range(len(states)):  # driver-loop: over factored state slots per parameter tensor
             var state = states[i]
@@ -380,7 +381,7 @@ def seq_slots(fields: PythonObject, kind: Int, context: PythonObject, mut buffer
     else:
         var states = py_item(fields, nk[].k__state)
         var expected = 2 if kind == 6 else 3
-        if (py_type(states) is not b.list and py_type(states) is not b.tuple) or len(states) != expected:
+        if (py_type(states) is not b[].t_list and py_type(states) is not b[].t_tuple) or len(states) != expected:
             raise Error("ValueError: sequence optimizer state slot count changed")
         for i in range(expected):  # driver-loop: over two or three optimizer state slots
             _ = py_call(result.append, seq_addr(states[i], Int(py=py_item(fields, nk[].k_n_total)), context, buffer_pins))
@@ -745,7 +746,7 @@ def sequence_optimizer_operation(operation: Int, owner: PythonObject, values: Py
         var kind = seq_class(owner, context)
         if operation == OPTIMIZER_OPN_SEQ_SCHEDULE or operation == OPTIMIZER_OPN_SEQ_SCHEDULE_SET:
             return seq_schedule_attach(operation, owner, values, kind, context)
-        var b = native_loaded_module("builtins")
+        var b = builtin_types()
         var nk = sequence_keys()
         if operation == OPTIMIZER_OPN_SEQ_WORD or operation == OPTIMIZER_OPN_SEQ_WORD_SET:
             # One state word reads or writes only the `_words` buffer: admit the
@@ -753,12 +754,12 @@ def sequence_optimizer_operation(operation: Int, owner: PythonObject, values: Py
             # tensor admission), not the whole optimizer, its binding, the params
             # list and the handle buffer.
             var word_fields = py_fields(owner)
-            if py_type(word_fields) is not b.dict or not dict_keys_admitted(word_fields):
-                var keys = py_call(b.list, word_fields)
+            if py_type(word_fields) is not b[].t_dict or not dict_keys_admitted(word_fields):
+                var keys = py_call(b[].t_list, word_fields)
                 for i in range(len(keys)):  # driver-loop: over stored owner field names before native dictionary lookups
-                    if py_type(keys[i]) is not b.str:
+                    if py_type(keys[i]) is not b[].t_str:
                         raise Error("TypeError: sequence optimizer metadata requires native string keys")
-                if py_type(word_fields) is b.dict:
+                if py_type(word_fields) is b[].t_dict:
                     dict_keys_admit(word_fields)
             var word_ptr = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=seq_addr(py_item(word_fields, nk[].k__words), 9, context, buffer_pins, True))
             opt_scalar(values, context)
@@ -766,7 +767,7 @@ def sequence_optimizer_operation(operation: Int, owner: PythonObject, values: Py
             if word_index < 0 or word_index >= 9:
                 raise Error("ValueError: optimizer word index out of range")
             if operation == OPTIMIZER_OPN_SEQ_WORD_SET:
-                word_ptr[word_index] = Int64(Int(py=py_call(b.int, values[1])))
+                word_ptr[word_index] = Int64(Int(py=py_call(b[].t_int, values[1])))
                 return PythonObject(None)
             return PythonObject(word_ptr[word_index] != 0) if Bool(py=values[1]) else PythonObject(Int(word_ptr[word_index]))
         var fields = py_fields(owner) if operation == OPTIMIZER_OPN_SEQ_FINALIZE else seq_fields(owner, context)
@@ -798,7 +799,7 @@ def sequence_optimizer_operation(operation: Int, owner: PythonObject, values: Py
             if index < 0 or index >= 9:
                 raise Error("ValueError: optimizer word index out of range")
             if operation == OPTIMIZER_OPN_SEQ_WORD_SET:
-                w[index] = Int64(Int(py=py_call(b.int, values[1])))
+                w[index] = Int64(Int(py=py_call(b[].t_int, values[1])))
                 return PythonObject(None)
             return PythonObject(w[index] != 0) if Bool(py=values[1]) else PythonObject(Int(w[index]))
         if operation == OPTIMIZER_OPN_SEQ_FINALIZE:
@@ -818,7 +819,7 @@ def sequence_optimizer_operation(operation: Int, owner: PythonObject, values: Py
             return PythonObject(Int(hp[0]))
         if operation == OPTIMIZER_OPN_SEQ_STATE_SET:
             opt_value(values[0], context)
-            var proposed = py_call(b.dict, fields)
+            var proposed = py_call(b[].t_dict, fields)
             py_setitem(proposed, "_af_state" if kind == 5 else "_state", values[0])
             _ = seq_slots(proposed, kind, context, buffer_pins)
             py_setitem(fields, "_af_state" if kind == 5 else "_state", values[0])
@@ -868,22 +869,22 @@ def sequence_optimizer_operation(operation: Int, owner: PythonObject, values: Py
                 opt_scalar(py_item(state, nk[].k_t), context)
                 opt_scalar(py_item(state, nk[].k_lr), context)
                 var saved = py_item(state, nk[].k_state)
-                if py_type(saved) is not b.list and py_type(saved) is not b.tuple:
+                if py_type(saved) is not b[].t_list and py_type(saved) is not b[].t_tuple:
                     raise Error("TypeError: checkpoint state requires a native list or tuple")
                 for i in range(min(k, len(saved))):  # driver-loop: over checkpoint source buffer owners
                     _ = py_call(out.append, seq_cast(saved[i], context, n))
-                t = Int(py=py_call(b.int, py_item(state, nk[].k_t)))
+                t = Int(py=py_call(b[].t_int, py_item(state, nk[].k_t)))
                 var scalar_state = py_get(state, nk[].k_scalars)
                 sc_given = scalar_state is not None
                 if sc_given:
-                    if (py_type(scalar_state) is not b.list and py_type(scalar_state) is not b.tuple) or len(scalar_state) != 2:
+                    if (py_type(scalar_state) is not b[].t_list and py_type(scalar_state) is not b[].t_tuple) or len(scalar_state) != 2:
                         raise Error("TypeError: checkpoint scalars require a native pair")
                     opt_scalar(scalar_state[0], context)
-                    sc_t = Int(py=py_call(b.int, scalar_state[0]))
+                    sc_t = Int(py=py_call(b[].t_int, scalar_state[0]))
                     sc = seq_cast(scalar_state[1], context, sc_len)
                 else:
                     sc = py_item(fields, nk[].k__sc)
-                py_setitem(fields, nk[].k_lr, py_call(b.float, py_item(state, nk[].k_lr)))
+                py_setitem(fields, nk[].k_lr, py_call(b[].t_float, py_item(state, nk[].k_lr)))
             var addrs = List[Int]()
             for i in range(len(slots)):  # driver-loop: over optimizer state slot addresses
                 addrs.append(Int(py=slots[i]))
@@ -898,7 +899,7 @@ def sequence_optimizer_operation(operation: Int, owner: PythonObject, values: Py
             _ = sc
             if operation == OPTIMIZER_OPN_SEQ_IMPORT:
                 return owner
-            return Python.dict(t=Int(w[0]), lr=py_item(fields, nk[].k_lr), state=out, options=py_call(b.dict, py_get(fields, nk[].k_options, Python.dict())), scalars=Python.tuple(Int(w[1]), sc))
+            return Python.dict(t=Int(w[0]), lr=py_item(fields, nk[].k_lr), state=out, options=py_call(b[].t_dict, py_get(fields, nk[].k_options, Python.dict())), scalars=Python.tuple(Int(w[1]), sc))
         raise Error("TypeError: unknown sequence optimizer native operation")
     finally:
         _ = buffer_pins^

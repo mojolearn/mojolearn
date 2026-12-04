@@ -31,6 +31,7 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_call, py_contains, py_get, py_item, py_setitem, py_type
 from bindings.classical_arrays_door import classical_address, classical_typed
@@ -139,7 +140,7 @@ def _admit_discrete(model: PythonObject, fields: PythonObject, kind: Int, contex
         if mc is not None:
             if Bool(py=py_call(native_loaded_module("builtins").isinstance, mc, py_item(context, nk[].k_integral_type))):
                 min_mode = 1
-                min_value = Float64(Int(py=py_call(native_loaded_module("builtins").int, mc)))
+                min_value = Float64(Int(py=py_call(builtin_types()[].t_int, mc)))
             else:
                 min_mode = 2
                 var listed = float_list(mc, context)
@@ -334,8 +335,8 @@ def naive_bayes_member_state(model: PythonObject, fields: PythonObject, context:
             or (gaussian and not py_contains(fields, "epsilon_"))):
         raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
                     + "arguments before using this estimator.")
-    var bi = native_loaded_module("builtins")
-    if py_type(fields["n_features_in_"]) is not bi.int:
+    var bi = builtin_types()
+    if py_type(fields["n_features_in_"]) is not bi[].t_int:
         raise Error("TypeError: " + who + " n_features_in_ must be a native integer")
     var d = Int(py=fields["n_features_in_"])
     var K = Int(py=f32_input(fields[PythonObject(sized)], context).size)
@@ -382,8 +383,8 @@ def _cat_state(plan: MemberPlan, fields: PythonObject, context: PythonObject) ra
         if not py_contains(fields, PythonObject(names[i])):
             raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
                         + "arguments before using this estimator.")
-    var bi = native_loaded_module("builtins")
-    if py_type(fields["n_features_in_"]) is not bi.int or py_type(fields["_cmax"]) is not bi.int:
+    var bi = builtin_types()
+    if py_type(fields["n_features_in_"]) is not bi[].t_int or py_type(fields["_cmax"]) is not bi[].t_int:
         raise Error("TypeError: " + who + " n_features_in_ and _cmax must be native integers")
     var d = Int(py=fields["n_features_in_"])
     var cmax = Int(py=fields["_cmax"])

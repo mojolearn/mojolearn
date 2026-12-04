@@ -8,6 +8,7 @@
 # method classification is RUN's (cluster/cluster_public_lifecycle_run.mojo).
 from bindings.py_cpython_table import cpython_table
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields, py_item
 from bindings.mode_metadata_native_door import _fields, _class_fields
@@ -35,9 +36,9 @@ from bindings.cluster_keys_unpack import cluster_keys
 def _scalar_state(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
     if depth > 8:
         raise Error("TypeError: cluster scalar state exceeds its native nesting depth")
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(value)
-    if kind is b.tuple or kind is b.list:
+    if kind is b[].t_tuple or kind is b[].t_list:
         for i in range(len(value)):  # driver-loop: native partial-fit seed and scalar state words
             _scalar_state(value[i], context, depth + 1)
     else:
@@ -177,7 +178,7 @@ def _admit_model(model: PythonObject, context: PythonObject, mut direct: Bool) r
 
 
 def _admit_replaced_state(model: PythonObject, fields: PythonObject, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var ancestry = _type_mro(py_type(model))
     # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
     var found_names = Optional[PythonObject]()
@@ -190,10 +191,10 @@ def _admit_replaced_state(model: PythonObject, fields: PythonObject, context: Py
     var names = PythonObject(None)
     if found_names:
         names = found_names.value()
-    if py_type(names) is not b.tuple:
+    if py_type(names) is not b[].t_tuple:
         raise Error("TypeError: cluster refit requires its native replaced-field schema")
     for i in range(len(names)):  # driver-loop: prior fitted owners before any numerical/state mutation
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: cluster fitted-field names require exact strings")
         if py_contains(fields, names[i]):
             native_release_admit(fields[names[i]], context)

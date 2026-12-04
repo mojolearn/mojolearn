@@ -265,6 +265,10 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.ocsvm_resident_api import OcResidentDriver
 from core.ocsvm_plan import oc_take_rows_into
 from core.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
+from x_decomp.kpca_run import (
+    _f32_scalar, kpca_gamma, kpca_check_precomputed_fit, kpca_check_precomputed_query, kpca_check_query_features,
+    kpca_query_fused,
+)
 from core.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
 from neighbors.chi2_run import (
     Achi2FitRequest, Achi2Request, achi2_fit_run, achi2_interval_check, achi2_transform_run,
@@ -1722,9 +1726,7 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
 # ------------------------------------------------------------ KernelPCA
 
 
-def _f32_scalar(value: Float64) -> Float64:
-    # x_decomp/kpca_run.mojo `_f32_scalar`: the float32 rounding the door applies.
-    return Float64(Float32(value))
+# `_f32_scalar` (a copy of x_decomp/kpca_run.mojo's) is gone: imported from there (lane typed-core-L1 wave 2).
 
 
 def _kp_neighbor(call: _CallPtr) -> KPCANeighborDriver:
@@ -1746,12 +1748,11 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
     var features = call[].x.cols
-    if slot[].kp_kernel == KPCA_PRECOMPUTED and rows != features:
-        # `kpca_fit`'s words, after X's admission and before its route (lane mf-nbr6).
-        raise Error("Precomputed matrix must be a square matrix.")
+    # `kpca_fit`'s RUN, after X's admission and before its route (lane mf-nbr6)
+    kpca_check_precomputed_fit(slot[].kp_kernel == KPCA_PRECOMPUTED, rows, features)
     if not call[].route.has_second or not call[].route.has_third:
         raise Error("member ABI: a KernelPCA member needs the route's eigensolver entries (second, third)")
-    var gamma = _f32_scalar(1.0 / Float64(features) if not slot[].kp_gamma_given else slot[].kp_gamma_value)
+    var gamma = kpca_gamma(slot[].kp_gamma_given, slot[].kp_gamma_value, features)  # RUN, as the door
     var near = _kp_neighbor(call)
     var decomp = KPCANativeDriver(call[].route.second.call)
     var reduction = call[].route.third.call
@@ -1809,13 +1810,10 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: mojolearn: call fit before transform")
     _whole(call, estimator)
     _dense(call[].x, MEMBER_F32, "X", estimator)
-    if slot[].kp_kernel == KPCA_PRECOMPUTED:
-        # `kpca_transform`: a precomputed query holds one column per fitted row.
-        if call[].x.cols != slot[].rows:
-            raise Error("KernelPCA: a precomputed kernel needs " + String(slot[].rows)
-                + " columns (the fitted rows), got " + String(call[].x.cols))
-    elif call[].x.cols != slot[].features:
-        raise Error("KernelPCA: query and fitted input feature counts differ")
+    # `kpca_transform`'s RUN: a precomputed query holds one column per fitted row, else the fitted width
+    var precomputed = slot[].kp_kernel == KPCA_PRECOMPUTED
+    kpca_check_precomputed_query(precomputed, call[].x.cols, slot[].rows)
+    kpca_check_query_features(precomputed, call[].x.cols, slot[].features)
     var rows = call[].x.rows
     var count = slot[].kp_kept
     _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
@@ -1829,7 +1827,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].kp_alphas_ready = True
     var options = KPCAKernelOptions(slot[].kp_kernel, slot[].kp_degree, slot[].kp_gamma, slot[].kp_coef0)
     var alphas = Int(slot[].kp_alphas.unsafe_ptr())
-    if rows != 0 and count != 0:
+    if kpca_query_fused(rows, count):  # RUN, as the door
         near.fused_query(KPCAQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].kp_columns.unsafe_ptr()),
             Int(slot[].kp_total.unsafe_ptr()), alphas, call[].dst.data, rows, slot[].rows, call[].x.cols, count,
             options^))

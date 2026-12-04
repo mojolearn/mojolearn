@@ -22,9 +22,9 @@ SERIAL BY NATURE: one member's admission or publication (a few record reads,
 the support list over the features); a caller runs its members in parallel.
 """
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.classical_arrays_door import classical_address
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_setitem, py_contains, py_get
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_stateless_native_door import _support_columns as select_support_columns
@@ -61,7 +61,7 @@ def select_member_admit(model: PythonObject, fields: PythonObject, kind: Int, co
     var words = List[Float64](length=SELECT_VARIANCE_PARAM_COUNT, fill=0.0)
     words[0] = Float64(SELECT_KIND_VARIANCE)
     # The door's float(threshold) (`_f64_input`), read once (the door per fit).
-    words[1] = Float64(py=py_call(native_loaded_module("builtins").float, fields["threshold"]))
+    words[1] = Float64(py=py_call(builtin_types()[].t_float, fields["threshold"]))
     # `_fam`: the identical binding's family switches, 0 on another tier.
     words[2] = Float64(prep_entry_word(entries, "x_prep_idn_fam")) if String(mode) == "identical" else 0.0
     words[3] = 1.0 if xprep_r3("work") else 0.0
@@ -72,7 +72,7 @@ def select_member_admit(model: PythonObject, fields: PythonObject, kind: Int, co
 
 def _kbest_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
     # The encode door's `_select_fit` UNPACK, read once here (the door per fit).
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var builtin = py_get(context["prep_encode_scores"], fields["score_func"])
     if builtin is None:
         raise Error("TypeError: mojolearn: SelectKBest score_func must be f_classif, chi2, f_regression, "
@@ -98,7 +98,7 @@ def _kbest_admit(model: PythonObject, fields: PythonObject, context: PythonObjec
     if not keep_all:
         # The door's int(k); any integer, a negative one too: the member's fit
         # raises the door's range words after the scores, as the door's fit.
-        k = Int(py=py_call_typed(b.int, k_arg))
+        k = Int(py=py_call_typed(b[].t_int, k_arg))
     var mode = context["backend_fields"]["_DEFAULT_MODE"]
     var entries = scaler_entries(model, mode, context)
     var words = List[Float64](length=SELECT_KBEST_PARAM_COUNT, fill=0.0)
@@ -159,7 +159,7 @@ def select_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     var estimator = String("SelectKBest") if kbest else String("VarianceThreshold")
     if not py_contains(fields, "n_features_in_") or not py_contains(fields, "_mask"):
         raise Error("NotFittedError: this member is not fitted yet")
-    if py_type(fields["n_features_in_"]) is not native_loaded_module("builtins").int:
+    if py_type(fields["n_features_in_"]) is not builtin_types()[].t_int:
         raise Error("TypeError: " + estimator + " n_features_in_ must be a native integer")
     var d = Int(py=fields["n_features_in_"])
     var keep = select_support_columns(fields["_mask"])

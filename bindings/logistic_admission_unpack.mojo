@@ -2,7 +2,7 @@
 # Fixed LogisticRegression metadata; never invoke ParamsMixin, a Python
 # constructor, user scalar/protocol hooks, or mutable class descriptors.
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.classical_pandas_door import classical_admit_value
@@ -22,16 +22,16 @@ def _parameter(name: PythonObject, value: PythonObject, context: PythonObject, c
         # already refuses Python hooks; the scalar check runs when a value is
         # consumed (fit, predict, ...).
         return
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = logistic_keys()
     if String(name) == "class_weight" and _one_of(py_type(value), py_item(context, nk[].k_mapping_types)):
-        var keys = py_call(b.list, value)
+        var keys = py_call(b[].t_list, value)
         for i in range(len(keys)):  # driver-loop: native scalar class labels and scalar weights only
             _parameter(PythonObject("class label"), keys[i], context)
             _parameter(PythonObject("class weight"), value[keys[i]], context)
         return
     var cls = py_type(value)
-    if value is not None and cls is not b.str and cls is not b.bool and cls is not b.int and cls is not b.float and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
+    if value is not None and cls is not b[].t_str and cls is not b[].t_bool and cls is not b[].t_int and cls is not b[].t_float and not _one_of(cls, py_item(context, nk[].k_scalar_types)):
         raise Error("TypeError: LogisticRegression parameter " + String(name) + " requires native scalar configuration without conversion hooks")
 
 

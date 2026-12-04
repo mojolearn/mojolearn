@@ -3,7 +3,6 @@
 # here. The preprocessing and x_prep kernels and their order are unchanged.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
-from bindings.native_loaded_module_door import native_loaded_module
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import raise_python_exception
 from bindings.py_scalars import builtin_types, read_int
@@ -391,10 +390,10 @@ def minmax_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         var args = all[2]
         var root = all[3]
         var context = root
-        var b = native_loaded_module("builtins")
-        var is_class = py_type(model) is b.type
+        var b = builtin_types()
+        var is_class = py_type(model) is b[].t_type
         var cls = model if is_class else py_type(model)
-        if py_type(cls) is not b.type:
+        if py_type(cls) is not b[].t_type:
             raise Error("TypeError: native MinMaxScaler refuses Python metaclass hooks")
         if not is_class and (operation == MINMAX_OPN_FIT or operation == MINMAX_OPN_PARTIAL_FIT
                 or operation == MINMAX_OPN_FIT_TRANSFORM or operation == MINMAX_OPN_TRANSFORM):
@@ -436,12 +435,12 @@ def minmax_lifecycle_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> 
         elif operation == MINMAX_OPN_SET_PARAMS:
             var fields = _fields(model)
             var options = args[0]
-            if py_type(options) is not b.dict:
+            if py_type(options) is not b[].t_dict:
                 raise Error("TypeError: MinMaxScaler parameters require an ordinary keyword dictionary")
-            var names = py_call(b.list,options)
+            var names = py_call(b[].t_list,options)
             var known = Python.tuple(nk[].k_feature_range,nk[].k_copy,nk[].k_clip,nk[].k_numeric_mode,nk[].k_device)
             for k in range(len(names)):  # driver-loop: proposed estimator parameter names
-                if py_type(names[k]) is not b.str or not py_contains(known,names[k]):
+                if py_type(names[k]) is not b[].t_str or not py_contains(known,names[k]):
                     raise Error("Invalid MinMaxScaler parameters")
             if len(names):
                 var device = py_get(options,nk[].k_device,py_get(fields, nk[].k_device))

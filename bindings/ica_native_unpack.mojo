@@ -10,6 +10,7 @@
 # CPU image for `device="cpu"`), the GIL released; PACK stores the fitted
 # fields. No Python parameter list and no Python-callable driver entry.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_get, py_type, py_fields, py_setitem, py_contains
 from std.python._cpython import GILReleased
@@ -43,7 +44,7 @@ def _whiten_code(whiten: PythonObject) raises -> Int:
 
 def ica_fit(model: PythonObject, source: PythonObject, project: Bool, context: PythonObject) raises -> PythonObject:
     """`FastICA._fit(X, project)`: self, or the sources with `project`."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     decomp_set_mode(fields, context)
     var entry = decomp_entries_ref(

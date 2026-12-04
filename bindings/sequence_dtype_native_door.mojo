@@ -3,6 +3,7 @@
 from bindings.p3_array_arena_records_unpack import P3_DICT_STR_INT, p3_dict_admitted, p3_dict_admit
 from bindings.native_loaded_module_door import native_loaded_module
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_fields, py_get, py_setitem, py_contains
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
 from bindings.sequence_string_storage_door import sequence_string_class, sequence_string_admit
@@ -81,8 +82,8 @@ def sequence_dtype_instance(value: PythonObject, classes: PythonObject) raises -
 
 
 def sequence_dtype_integer(value: PythonObject, classes: PythonObject, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.int or py_type(value) is b.bool:
+    var b = builtin_types()
+    if py_type(value) is b[].t_int or py_type(value) is b[].t_bool:
         return
     for i in range(len(classes)):  # driver-loop: admit native integer metadata before index conversion
         if py_type(value) is classes[i][1]:
@@ -94,9 +95,9 @@ def sequence_dtype_integer(value: PythonObject, classes: PythonObject, context: 
 
 
 def sequence_dtype_dimension(value: PythonObject, classes: PythonObject, context: PythonObject) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(value)
-    if value is None or kind is b.str or kind is b.bytes or kind is b.float or kind is b.complex or kind is b.list or kind is b.tuple or kind is b.dict:
+    if value is None or kind is b[].t_str or kind is b[].t_bytes or kind is b[].t_float or kind is b[].t_complex or kind is b[].t_list or kind is b[].t_tuple or kind is b[].t_dict:
         raise Error("ValueError: invalid shape in fixed-type tuple.")
     for i in range(len(classes)):  # driver-loop: reject native non-integer scalar dimensions without protocol calls
         if kind is classes[i][1]:
@@ -109,11 +110,11 @@ def sequence_dtype_dimension(value: PythonObject, classes: PythonObject, context
 
 
 def sequence_dtype_shape(value: PythonObject, classes: PythonObject, context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is b.tuple or py_type(value) is b.list:
+    var b = builtin_types()
+    if py_type(value) is b[].t_tuple or py_type(value) is b[].t_list:
         for i in range(len(value)):  # driver-loop: validate dtype subarray dimensions
             sequence_dtype_dimension(value[i], classes, context)
-        return py_call(b.tuple, value)
+        return py_call(b[].t_tuple, value)
     else:
         sequence_dtype_dimension(value, classes, context)
         return Python.tuple(value)
@@ -141,28 +142,28 @@ def sequence_dtype_allocation_shape(shape: PythonObject, dtype: PythonObject, co
     # immutable builtin MemoryError.__new__, fill the native instance dictionary
     # and preserve the exception triple without invoking either Python method.
     # This rejects impossible storage before asking the ndarray allocator.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var base = sequence_array_category("MemoryError")
     var nk = sequence_keys()
     var module = py_get(py_item(context, nk[].k_modules), "numpy.core._exceptions")
     if module is None or py_type(module) is not py_item(context, nk[].k_module_type):
         raise Error("TypeError: negative dtype storage requires NumPy's native exception metadata")
     var category = py_get(py_fields(module), nk[].k__ArrayMemoryError)
-    if category is None or py_type(category) is not b.type:
+    if category is None or py_type(category) is not b[].t_type:
         raise Error("TypeError: array allocation exceptions require an ordinary native class layout")
-    var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, category)
-    var keys = py_call(b.list, fields)
+    var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, category)
+    var keys = py_call(b[].t_list, fields)
     for i in range(len(keys)):  # driver-loop: refuse foreign class keys before any class dictionary lookup
-        if py_type(keys[i]) is not b.str:
+        if py_type(keys[i]) is not b[].t_str:
             raise Error("TypeError: array allocation exceptions require native class dictionary keys")
-    var bases = py_call(b.type.__getattribute__, category, "__bases__")
+    var bases = py_call(b[].t_type.__getattribute__, category, "__bases__")
     if len(bases) != 1 or bases[0] is not base:
         raise Error("TypeError: array allocation exceptions require the native MemoryError base")
     var module_name = py_get(fields, nk[].k___module__)
-    if py_type(module_name) is not b.str:
+    if py_type(module_name) is not b[].t_str:
         raise Error("TypeError: array allocation exceptions require native module-name metadata")
-    var qualified_name = py_call(b.type.__getattribute__, category, "__qualname__")
-    if py_type(qualified_name) is not b.str:
+    var qualified_name = py_call(b[].t_type.__getattribute__, category, "__qualname__")
+    if py_type(qualified_name) is not b[].t_str:
         raise Error("TypeError: array allocation exceptions require native qualified-name metadata")
     if module_name != PythonObject("numpy.core._exceptions") or qualified_name != PythonObject("_ArrayMemoryError"):
         raise Error("TypeError: array allocation exceptions require NumPy's exception identity")
@@ -181,9 +182,9 @@ def sequence_dtype_allocation_shape(shape: PythonObject, dtype: PythonObject, co
 
 def sequence_dtype_pair(base: PythonObject, shape: PythonObject, classes: PythonObject,
                         context: PythonObject, aligned: Bool) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var dtype = native_numpy_dtype(context)
-    var scalar = py_type(shape) is not b.list and py_type(shape) is not b.tuple
+    var scalar = py_type(shape) is not b[].t_list and py_type(shape) is not b[].t_tuple
     var dimensions = sequence_dtype_shape(shape, classes, context)
     if scalar:
         var kind = String(base.kind)
@@ -192,16 +193,16 @@ def sequence_dtype_pair(base: PythonObject, shape: PythonObject, classes: Python
             # subarray shape. Construct the same native descriptor directly;
             # passing a scalar in a dtype tuple invokes npy_ctypes_check.
             var limit = 2147483647 // 4 if kind == "U" else 2147483647
-            if py_type(shape) is b.bool or shape > PythonObject(limit):
+            if py_type(shape) is b[].t_bool or shape > PythonObject(limit):
                 raise Error("ValueError: invalid itemsize in generic type tuple")
             if shape < PythonObject(0) and sequence_dtype_version(context) >= 0x02000000:
                 raise Error("ValueError: invalid itemsize in generic type tuple")
             var spelling = String(base.byteorder) + kind + String(Int(py=shape))
             var metadata = base.metadata
             if metadata is not None:
-                return sequence_dtype_create(PythonObject(spelling), context, aligned, py_call(b.dict, metadata))
+                return sequence_dtype_create(PythonObject(spelling), context, aligned, py_call(b[].t_dict, metadata))
             return sequence_dtype_create(PythonObject(spelling), context, aligned)
-        if py_type(shape) is not b.bool and shape == PythonObject(1):
+        if py_type(shape) is not b[].t_bool and shape == PythonObject(1):
             if sequence_dtype_version(context) < 0x02000000:
                 var nk = sequence_keys()
                 var warning = py_item(context, nk[].k_sequence_array_warnings)
@@ -213,11 +214,11 @@ def sequence_dtype_pair(base: PythonObject, shape: PythonObject, classes: Python
 
 
 def sequence_dtype_title(value: PythonObject, depth: Int = 0) raises:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(value)
-    if value is None or kind is b.str or kind is b.bytes or kind is b.int or kind is b.bool or kind is b.float or kind is b.complex:
+    if value is None or kind is b[].t_str or kind is b[].t_bytes or kind is b[].t_int or kind is b[].t_bool or kind is b[].t_float or kind is b[].t_complex:
         return
-    if kind is b.tuple and depth < 64:
+    if kind is b[].t_tuple and depth < 64:
         for i in range(len(value)):  # driver-loop: validate native compound field titles before hashing
             sequence_dtype_title(value[i], depth + 1)
         return
@@ -225,23 +226,23 @@ def sequence_dtype_title(value: PythonObject, depth: Int = 0) raises:
 
 
 def sequence_dtype_text(value: PythonObject, classes: PythonObject, context: PythonObject, depth: Int, aligned: Bool) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var dtype = native_numpy_dtype(context)
-    var text = value if py_type(value) is b.str else py_call(b.bytes.decode, value, "ascii", "strict")
+    var text = value if py_type(value) is b[].t_str else py_call(b[].t_bytes.decode, value, "ascii", "strict")
     var nk = sequence_keys()
     var aliases = py_item(py_fields(py_item(py_item(context, nk[].k_modules), nk[].k_numpy)), nk[].k_sctypeDict)
-    if py_type(aliases) is not b.dict:
+    if py_type(aliases) is not b[].t_dict:
         raise Error("TypeError: dtype aliases require native dictionary metadata")
     # p3-array-arena: the alias keys are walked once per dictionary state
     # (dictionary watcher, Python >= 3.12), not on every normalization.
     if not p3_dict_admitted(P3_DICT_STR_INT, aliases):
-        var keys = py_call(b.list, aliases)
+        var keys = py_call(b[].t_list, aliases)
         for i in range(len(keys)):  # driver-loop: validate alias keys before native dictionary lookup
             # NumPy 1.26's registry includes integer type numbers beside names.
             # Exact builtin int/str hashing and equality cannot invoke user hooks;
             # subclasses or other keys must still refuse before looking up text.
             var key_type = py_type(keys[i])
-            if key_type is not b.str and key_type is not b.int:
+            if key_type is not b[].t_str and key_type is not b[].t_int:
                 raise Error("TypeError: dtype aliases require native string or integer keys")
         p3_dict_admit(P3_DICT_STR_INT, aliases)
     var mapped = py_get(aliases, text)
@@ -307,16 +308,16 @@ def sequence_dtype_text(value: PythonObject, classes: PythonObject, context: Pyt
             var shape = PythonObject(0)
             if tuple_shape:
                 var dimensions = Python.list()
-                var parts = py_call(b.str.split, PythonObject(repeats), ",")
+                var parts = py_call(b[].t_str.split, PythonObject(repeats), ",")
                 for i in range(len(parts)):  # driver-loop: parse native integer shape metadata
-                    var part = py_call(b.str.strip, parts[i])
+                    var part = py_call(b[].t_str.strip, parts[i])
                     if len(part) > 0:
-                        py_call(dimensions.append, py_call(b.int, part))
+                        py_call(dimensions.append, py_call(b[].t_int, part))
                     elif i + 1 < len(parts):
                         sequence_dtype_syntax(PythonObject(String(raw_repeats.strip())))
-                shape = py_call(b.tuple, dimensions)
+                shape = py_call(b[].t_tuple, dimensions)
             else:
-                shape = py_call(b.int, PythonObject(repeats))
+                shape = py_call(b[].t_int, PythonObject(repeats))
             var shaped = sequence_dtype_pair(base, shape, classes, context, aligned)
             base = shaped^
         py_call(formats.append, base)
@@ -329,10 +330,10 @@ def sequence_dtype_text(value: PythonObject, classes: PythonObject, context: Pyt
 
 
 def sequence_dtype_dict(value: PythonObject, classes: PythonObject, context: PythonObject, depth: Int, aligned: Bool) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    var keys = py_call(b.list, value)
+    var b = builtin_types()
+    var keys = py_call(b[].t_list, value)
     for i in range(len(keys)):  # driver-loop: validate keys before any schema lookup
-        if py_type(keys[i]) is not b.str and not (py_type(keys[i]) is b.int and Int(py=keys[i]) == -1):
+        if py_type(keys[i]) is not b[].t_str and not (py_type(keys[i]) is b[].t_int and Int(py=keys[i]) == -1):
             raise Error("TypeError: dtype schema keys require native field names")
     var result = Python.dict()
     var names = Python.list()
@@ -346,26 +347,26 @@ def sequence_dtype_dict(value: PythonObject, classes: PythonObject, context: Pyt
     if native_fields:
         var requested_align = py_get(value, nk[].k_aligned)
         if requested_align is not None:
-            if py_type(requested_align) is not b.bool and py_type(requested_align) is not b.int:
+            if py_type(requested_align) is not b[].t_bool and py_type(requested_align) is not b[].t_int:
                 raise Error("TypeError: dtype alignment requires a native boolean")
             alignment = Bool(py=requested_align)
         ordered = py_item(value, nk[].k_names)
     if ordered is None:
         ordered = keys
-    if py_type(ordered) is not b.list and py_type(ordered) is not b.tuple:
+    if py_type(ordered) is not b[].t_list and py_type(ordered) is not b[].t_tuple:
         raise Error("TypeError: dtype names require a native sequence")
     if native_fields:
         var specs = py_item(value, nk[].k_formats)
-        if (py_type(specs) is not b.list and py_type(specs) is not b.tuple) or len(specs) != len(ordered):
+        if (py_type(specs) is not b[].t_list and py_type(specs) is not b[].t_tuple) or len(specs) != len(ordered):
             raise Error("ValueError: dtype names and formats must have equal lengths")
         for field in ["offsets", "titles"]:  # driver-loop: validate optional native field metadata lengths
             if py_contains(value, PythonObject(field)):
                 var items = value[PythonObject(field)]
-                if (py_type(items) is not b.list and py_type(items) is not b.tuple) or len(items) != len(ordered):
+                if (py_type(items) is not b[].t_list and py_type(items) is not b[].t_tuple) or len(items) != len(ordered):
                     raise Error("ValueError: dtype field metadata must have equal lengths")
     for i in range(len(ordered)):  # driver-loop: normalize explicit field layouts without _usefields
         var name = ordered[i]
-        if py_type(name) is not b.str:
+        if py_type(name) is not b[].t_str:
             raise Error("TypeError: dtype field names require native strings")
         var format = PythonObject(None)
         # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
@@ -373,22 +374,22 @@ def sequence_dtype_dict(value: PythonObject, classes: PythonObject, context: Pyt
         var title = PythonObject(None)
         if native_fields:
             var specs = py_item(value, nk[].k_formats)
-            if py_type(specs) is not b.list and py_type(specs) is not b.tuple:
+            if py_type(specs) is not b[].t_list and py_type(specs) is not b[].t_tuple:
                 raise Error("TypeError: dtype formats require a native sequence")
             format = specs[i]
             if py_contains(value, nk[].k_offsets):
                 var explicit_offsets = py_item(value, nk[].k_offsets)
-                if py_type(explicit_offsets) is not b.list and py_type(explicit_offsets) is not b.tuple:
+                if py_type(explicit_offsets) is not b[].t_list and py_type(explicit_offsets) is not b[].t_tuple:
                     raise Error("TypeError: dtype offsets require a native sequence")
                 offset = py_present(explicit_offsets[i])
             if py_contains(value, nk[].k_titles):
                 var explicit_titles = py_item(value, nk[].k_titles)
-                if py_type(explicit_titles) is not b.list and py_type(explicit_titles) is not b.tuple:
+                if py_type(explicit_titles) is not b[].t_list and py_type(explicit_titles) is not b[].t_tuple:
                     raise Error("TypeError: dtype titles require a native sequence")
                 title = explicit_titles[i]
         else:
             var spec = value[name]
-            if py_type(spec) is not b.tuple or (len(spec) != 2 and len(spec) != 3):
+            if py_type(spec) is not b[].t_tuple or (len(spec) != 2 and len(spec) != 3):
                 raise Error("ValueError: dtype field requires a 2- or 3-tuple")
             format = spec[0]
             offset = py_present(spec[1])

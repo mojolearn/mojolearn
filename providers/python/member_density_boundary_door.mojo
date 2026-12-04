@@ -36,6 +36,7 @@ reads and block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
 from bindings.classical_arrays_door import classical_address, classical_c_bytes
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -96,7 +97,7 @@ def _kde_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var metric_field = py_get(fields, PythonObject("metric"), PythonObject(None))
     var kernel = _code(kernel_field, kernels)
     var metric = _code(metric_field, metrics)
-    var bandwidth = Float64(py=py_call(native_loaded_module("builtins").float,
+    var bandwidth = Float64(py=py_call(builtin_types()[].t_float,
         py_get(fields, PythonObject("bandwidth"), PythonObject(None))))
     # An explicit Host* class (its own host-only word, lane mf-iterimp3b): the host image its own methods
     # bind (`estimator_member_binding`); any other class: the estimator's binding route, as before.

@@ -1,0 +1,26 @@
+# KernelPCA (bindings/kpca_native_door.mojo; the member admission providers/python/member_xneighbors_boundary_door.mojo `_kpca_admit`): every name they read or write, once (lane typed-core-L1 wave 2). The public operations dispatch in bindings/decomp_native_door.mojo (decomp family): no op codes here.
+family  kpca
+struct  KpcaKeys
+slot    MojolearnKpcaKeysV1
+prefix  KPCA
+key     _DEFAULT_MODE
+key     _fit_X
+key     _fit_all
+key     _fit_cols
+key     _gamma
+key     backend_fields
+key     coef0
+key     degree
+key     eigen_solver
+key     eigenvalues_
+key     eigenvectors_
+key     fit_inverse_transform
+key     gamma
+key     kernel
+key     kernel_params
+key     kpca_kernels
+key     n_components
+key     n_features_in_
+key     numeric_mode
+key     output_context
+key     remove_zero_eig
