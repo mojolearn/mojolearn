@@ -22,9 +22,14 @@ How a row is filled (static: the package is read with `ast`, never imported):
   library named in the docstring (scipy..., sklearn..., statsmodels, lifelines, scanpy, torch, ...); else a
   same-named scikit-learn estimator or function, a same-named SciPy function of the matching module, a same-named
   torch.nn / torch.optim class; else none, with the group's reason and invariant.
-- oracle: `done` (a fixture file and a Mojo oracle check exist), `owed` (a reference exists, no fixture yet),
-  `invariant` (no reference: the invariant column says what to check instead).
-- lane_group: the follow-up lanes' split, families packed into N groups (default 7) balanced by owed names.
+- oracle: `done` (a fixture file and its family's Mojo oracle check checks/native_tests/oracle_<family>.mojo
+  exist), `owed` (a reference exists, no fixture yet, or a fixture whose family check is not written: the
+  native_entry column says `[fixture: ...; check owed]`), `invariant` (no reference: the invariant column says
+  what to check instead), `invariant-done` (a Mojo oracle check declares the name on a line
+  `# oracle-invariant: <public name> ...`; lane oracle-G4, 2026-12-04: the status source).
+- lane_group: the follow-up lanes' split, families packed into N groups (default 7) balanced by owed names; a
+  family listed in tools/oracle/lane_groups.tsv keeps the group pinned there (the split the oracle-G<k> lanes were
+  given), so a row turning done does not move the other families between groups.
 
 The files are independent units: the source files are parsed in a process pool sized by the host's cores.
 """
@@ -44,6 +49,8 @@ PKG = ROOT / "python" / "mojolearn"
 SNAPSHOT = ROOT / "tools" / "oracle" / "public_api_0.9.1.json"
 OUT = ROOT / "tools" / "oracle" / "endpoint_map.tsv"
 FIXTURES = ROOT / "checks" / "oracle_fixtures"
+CHECKS = ROOT / "checks" / "native_tests"
+PINNED = ROOT / "tools" / "oracle" / "lane_groups.tsv"
 
 # The paper's family rows (paper/gen_api_appendix.py of the paper repository, release 0.9.1), copied so this tool
 # reads nothing outside this repository: the module a name loads from decides its group unless BY_NAME lists it.
@@ -280,6 +287,29 @@ def fixture_refs():
     return out
 
 
+def invariant_done():
+    """public name -> the Mojo oracle check that declares its invariant (`# oracle-invariant: <name> ...`)."""
+    out = {}
+    for path in sorted(CHECKS.glob("oracle_*.mojo")):
+        for line in path.read_text().splitlines():
+            if line.startswith("# oracle-invariant:"):
+                for name in line.split(":", 1)[1].split():
+                    out[name] = str(path.relative_to(ROOT))
+    return out
+
+
+def pinned_groups():
+    """family -> group pinned for the oracle-G<k> lanes (tools/oracle/lane_groups.tsv), {} when absent."""
+    if not PINNED.exists():
+        return {}
+    out = {}
+    for line in PINNED.read_text().splitlines():
+        if line and not line.startswith("#"):
+            fam, group = line.split("\t")
+            out[fam] = group
+    return out
+
+
 SUBMODULE_SCIPY = {"fft": "fft", "signal": "signal", "linalg": "linalg", "linalg_fast": "linalg",
                    "optimize": "optimize"}
 
@@ -350,6 +380,7 @@ def build(n_groups, jobs):
             by_name.setdefault(name, []).append((rel, info))
     idx = reference_index()
     fixtures = fixture_refs()
+    invariants = invariant_done()
     census = census_entries()
     rows = []
     for e in snap["names"]:
@@ -385,8 +416,12 @@ def build(n_groups, jobs):
         oracle, invariant = "owed", ""
         if public in fixtures:
             fam, ref, path = fixtures[public]
-            reference, how, oracle = ref, "fixture", "done"
-            native += f" [oracle: {path}]"
+            reference, how = ref, "fixture"
+            if (CHECKS / f"oracle_{fam}.mojo").exists():
+                oracle = "done"
+                native += f" [oracle: {path}]"
+            else:
+                native += f" [fixture: {path}; check owed]"
         else:
             reference, how = find_reference(e, doc, idx)
             if kind == "alias":
@@ -406,17 +441,28 @@ def build(n_groups, jobs):
                 oracle = "invariant"
             if reference is None:
                 reference = "none: " + why
+            if oracle == "invariant" and public in invariants:
+                oracle = "invariant-done"
+                native += f" [invariant: {invariants[public]}]"
         rows.append({"name": f"{sub}.{name}" if sub else name, "public": public, "kind": kind,
                      "family": group or "unassigned", "defined_at": defined or "unresolved",
                      "reference": reference, "reference_found_by": how or "-", "native_entry": native,
                      "oracle": oracle, "invariant": invariant or "-", "lane_group": ""})
     owed = {}
     for r in rows:
-        if r["oracle"] != "done":
+        if r["oracle"] not in ("done", "invariant-done"):
             owed[r["family"]] = owed.get(r["family"], 0) + 1
     assign, order = balance(owed, n_groups)
+    assign.update(pinned_groups())
     for r in rows:
-        r["lane_group"] = "done" if r["oracle"] == "done" else assign[r["family"]]
+        r["lane_group"] = "done" if r["oracle"] in ("done", "invariant-done") else assign[r["family"]]
+    # the groups as assigned (pinned or balanced): their open names and families, for the summary
+    groups = {}
+    for fam, c in owed.items():
+        g = groups.setdefault(assign[fam], [0, []])
+        g[0] += c
+        g[1].append(fam)
+    order = [groups[g] for g in sorted(groups, key=lambda g: int(g[1:]) if g[1:].isdigit() else 99)]
     return rows, order, snap
 
 

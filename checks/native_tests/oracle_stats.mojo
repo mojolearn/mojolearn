@@ -257,7 +257,7 @@ def _fdr(c: OracleCase) raises -> List[List[Float64]]:
     var a: List[Int] = [Int(src.unsafe_ptr()), Int(dst.unsafe_ptr())]
     var pw: List[Int] = [m, d, si, sc, method, Int(bitcast[DType.int64](cm))]
     sc_padjust_host(_IntP(unsafe_from_address=Int(a.unsafe_ptr())), _IntP(unsafe_from_address=Int(pw.unsafe_ptr())))
-    _ = len(src)
+    _ = src^
     _ = len(a)
     _ = len(pw)
     var out = List[List[Float64]]()
@@ -288,7 +288,7 @@ def _multipletests(c: OracleCase) raises -> List[List[Float64]]:
     var pw: List[Int] = [m, method, maxiter, flags, Int(bitcast[DType.int64](alpha)), Int(bitcast[DType.int64](cm)),
                          Int(bitcast[DType.int64](levels[0])), Int(bitcast[DType.int64](levels[1]))]
     sc_multitest_host(_IntP(unsafe_from_address=Int(a.unsafe_ptr())), _IntP(unsafe_from_address=Int(pw.unsafe_ptr())))
-    _ = len(src)
+    _ = src^
     _ = len(a)
     _ = len(pw)
     if status[0] != 0:
