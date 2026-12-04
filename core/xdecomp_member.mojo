@@ -136,14 +136,22 @@ MEMBER_OP_NEW parameters, NMF (12):
   [0] kind: 3 NMF
   [1] n_components: -1 None or 'auto' (n_features at fit), else the count
   [2] init: -1 None (nndsvda when n_components <= min(rows, features), else
-      random, at fit), 0 random, 1 nndsvd, 2 nndsvda, 3 nndsvdar ('custom'
-      takes W and H: refused at admission, not a member)
+      random, at fit), 0 random, 1 nndsvd, 2 nndsvda, 3 nndsvdar, 4 'custom'
+      (NMF_INIT_GIVEN, wave 4c: the fit reads W in `call.y`, n x n_components,
+      and H in `call.weights`, n_components x features, host float32, as the
+      public door admitted them; n_components is H's rows; a pipeline's
+      admission still refuses 'custom')
   [3] solver: 0 'cd', 1 'mu'     [4] beta: 2 frobenius, 1 kullback-leibler, 0 itakura-saito
   [5] max_iter   [6] tol   [7] alpha_W   [8] alpha_H (alpha_W for 'same')
   [9] l1_ratio   [10] shuffle 0 / 1   [11] seed: random_state & 0xFFFFFFFF, 0 for None
 NMF blocks: 0 `MEMBER_BLOCK_SCALARS` float64 [n_components_, n_features_in_,
-n_iter_, reconstruction_err_]; 1 `XDECOMP_BLOCK_COMPONENTS` float32
+n_iter_, reconstruction_err_, the solver loop's nanoseconds (fit_loop_; 0
+when imported from four words)]; 1 `XDECOMP_BLOCK_COMPONENTS` float32
 n_components_ x n_features_in_ (components_).
+NMF calls (wave 4c): `MEMBER_X_FINITE` on FIT / TRANSFORM skips the entry's
+finite test (the caller's admission found X finite); a TRANSFORM with
+`call.param_count` 12 runs with `call.params` (the caller's current settings,
+read per call as the public door reads them) instead of the NEW words.
 
 Route slots read (IncrementalPCA): `entry` the x_decomp image's
 IncrementalPCA entry; `flags` bit XDECOMP_ROUTE_RESIDENT (the entry keeps
@@ -232,7 +240,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED
+from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -253,8 +261,8 @@ from x_decomp.fa_native_run import (
     fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
 )
 from x_decomp.nmf import NmfArgs
-from x_decomp.nmf_owner import NMF_INIT_NNDSVDAR, NMF_TRANSFORM
-from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features
+from x_decomp.nmf_owner import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM
+from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -742,11 +750,15 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
 # ---------------------------------------------------------------- NMF
 
 
-def _nmf_args(slot: _Slot, rows: Int, features: Int, update_h: Bool) -> NmfArgs:
-    # The door's `_regs` (scaled by this call's rows) and `NmfArgs`.
-    var regs = nmf_regularization(rows, features, slot[].words[7], slot[].words[8], slot[].words[9])
-    return NmfArgs(slot[].words[4], update_h, Int(slot[].words[5]), slot[].words[6], regs.l1w, regs.l1h,
-        regs.l2w, regs.l2h, slot[].words[10] != 0.0, Int(slot[].words[11]))
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+def _nmf_args(words: _F64P, rows: Int, features: Int, update_h: Bool) -> NmfArgs:
+    # The door's `_regs` (scaled by this call's rows) and `NmfArgs`, from the 12 NMF words (the state's NEW
+    # words, or a TRANSFORM's `call.params`: no copy either way).
+    var regs = nmf_regularization(rows, features, words[7], words[8], words[9])
+    return NmfArgs(words[4], update_h, Int(words[5]), words[6], regs.l1w, regs.l1h,
+        regs.l2w, regs.l2h, words[10] != 0.0, Int(words[11]))
 
 
 def _fit_nmf(slot: _Slot, call: _Call) raises:
@@ -766,19 +778,33 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     place."""
     var estimator = _name(slot)
     _dense(call[].x, "X", estimator)
-    if call[].weights.rows > 0:
+    var init = Int(slot[].words[2])
+    var given = init == NMF_INIT_GIVEN
+    # init='custom' (NMF_INIT_GIVEN, wave 4c): W in `call.y`, H in `call.weights` (the door's admitted W and H,
+    # read by address as the door's request reads them); any other init takes no weights.
+    if call[].weights.rows > 0 and not given:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(estimator, call[].fit_output)
     var n = held.n
     var d = call[].x.cols
-    var nc_auto = slot[].words[1] < 0.0
-    var nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
-    var init = Int(slot[].words[2])
-    if init > NMF_INIT_NNDSVDAR:
-        raise Error("member ABI: unknown NMF init code " + String(init))
-    # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
-    init = nmf_fit_init(init, nc, n, d)
+    var nc: Int
+    var w_given = -1
+    var h_given = -1
+    if given:
+        _dense(call[].y, "W", estimator)
+        _dense(call[].weights, "H", estimator)
+        # RUN: the door's custom shape check; n_components is H's rows
+        nc = nmf_check_custom(n, d, call[].y.rows, call[].y.cols, call[].weights.rows, call[].weights.cols)
+        w_given = call[].y.data
+        h_given = call[].weights.data
+    else:
+        var nc_auto = slot[].words[1] < 0.0
+        nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
+        if init > NMF_INIT_NNDSVDAR:
+            raise Error("member ABI: unknown NMF init code " + String(init))
+        # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
+        init = nmf_fit_init(init, nc, n, d)
     var w_output = 0
     var w_scratch = List[Float32]()
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -794,14 +820,20 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].clear()
     slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     var h_output = _address(slot, 0)
-    var request = nmf_fit_request(held.x, -1, -1, w_output, h_output, n, d, nc, init,
-        Int(slot[].words[3]), _nmf_args(slot, n, d, True), True)
+    # MEMBER_X_FINITE (wave 4c): the caller's admission found X finite, no entry test (the door's
+    # `not admitted.finite`); 0 tests as before.
+    var test = (call[].flags & MEMBER_X_FINITE) == 0
+    var request = nmf_fit_request(held.x, w_given, h_given, w_output, h_output, n, d, nc, init,
+        Int(slot[].words[3]), _nmf_args(_F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr())), n, d, True),
+        test)
     var result = NMFNativeDriver(call[].route.entry.call).fit(request)
     _ = w_scratch^
-    admitted_finite_refuse(result.finite, estimator)
+    if test:
+        admitted_finite_refuse(result.finite, estimator)
     slot[].count = nc
     slot[].features = d
-    slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error]
+    # word 4 (wave 4c): the solver loop's nanoseconds, the door's `fit_loop_` (result.loop_ns)
+    slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error, Float64(result.loop_ns)]
     slot[].fitted = True
 
 
@@ -848,10 +880,20 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     if len(slot[].blocks) < 2:
         slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
     var scratch = _address(slot, 1)
+    # The settings of this transform (wave 4c): the caller's current words in `call.params` when given (the
+    # door read them per call), else the state's NEW words.
+    var words_at = Int(slot[].words.unsafe_ptr())
+    if call[].param_count != 0:
+        if call[].param_count != XDECOMP_NMF_PARAM_COUNT:
+            raise Error("member ABI: an NMF transform takes 12 parameter words")
+        words_at = call[].params
+    var words = _F64P(unsafe_from_address=words_at)
+    var test = (call[].flags & MEMBER_X_FINITE) == 0
     var request = NMFFitRequest(held.x, scratch, _address(slot, 0), call[].dst.data, scratch, rows, d, nc,
-        NMF_TRANSFORM, Int(slot[].words[3]), _nmf_args(slot, rows, d, False), True)
+        NMF_TRANSFORM, Int(words[3]), _nmf_args(words, rows, d, False), test)
     var result = driver.fit(request)
-    admitted_finite_refuse(result.finite, estimator)
+    if test:
+        admitted_finite_refuse(result.finite, estimator)
 
 
 def _export_nmf(slot: _Slot, call: _Call) raises:
@@ -877,11 +919,13 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
         slot[].clear()
         slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _NMF_SCALARS:
-            raise Error("member ABI: the NMF scalars block is four host float64 words")
+        var given = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or (given != _NMF_SCALARS and given != _NMF_SCALARS + 1):
+            raise Error("member ABI: the NMF scalars block is four (or five) host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
-        slot[].scalars = List[Float64](length=_NMF_SCALARS, fill=0.0)
-        for index in range(_NMF_SCALARS):  # driver-loop: four fitted scalars
+        # word 4, the fit's loop nanoseconds (wave 4c), is 0 when not given
+        slot[].scalars = List[Float64](length=_NMF_SCALARS + 1, fill=0.0)
+        for index in range(given):  # driver-loop: four or five fitted scalars
             slot[].scalars[index] = source[index]
     elif block == XDECOMP_BLOCK_COMPONENTS:
         var size = call[].x.rows * call[].x.cols
@@ -894,7 +938,7 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: an NMF member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != _NMF_SCALARS:
+    if len(slot[].scalars) != _NMF_SCALARS + 1:
         raise Error("member ABI: a fitted NMF state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
