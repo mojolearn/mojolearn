@@ -202,30 +202,42 @@ def prep_poly_state(fields: PythonObject, context: PythonObject, plan: MemberPla
 # Lane pyout-w4g-L6: the boundary's QuantileTransformer / PowerTransformer admission, its fitted-field readers
 # (`_int_field`, `_import_vector`) and its `_fitted_state` quantile / power branches, moved here unchanged so the
 # public adapters the stateless door calls import them without a module cycle (the boundary imports them back).
-def prep_quantile_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
-    mut owner: MemberOwner) raises -> Bool:
-    # The door's `_quantile_fit` reads, once here (the door per fit).
+def prep_quantile_words(fields: PythonObject, mode: PythonObject, entries: PythonObject,
+    n_all: Int) raises -> List[Float64]:
+    # QuantileTransformer's parameter words, read with the door's `_quantile_fit` checks in its order (after X's
+    # admission and the selection on `mode`): output_distribution, subsample, random_state ONLY when the fit's
+    # `n_all` rows are subsampled (the door read it only then; `n_all` < 0, the boundary's admission without X: always),
+    # n_quantiles (lane pyout-w4g-L6, from the boundary's `_quantile_admit`).
     var b = builtin_types()
     var distribution = fields["output_distribution"]
     if py_type(distribution) is not b[].t_str or (String(distribution) != "uniform" and String(distribution) != "normal"):
         raise Error("mojolearn: invalid output_distribution " + stateless_repr(distribution))
-    var mode = context["backend_fields"]["_DEFAULT_MODE"]
-    var entries = stateless_entries(model, mode, context)
     var words = List[Float64](length=PREP_QUANTILE_PARAM_COUNT, fill=0.0)
     words[0] = Float64(PREP_KIND_QUANTILE)
     words[1] = 1.0 if String(distribution) == "normal" else 0.0
+    # The door's own subsample read (scikit-learn's refusal below 1).
+    var subsample = quantile_subsample_rows(fields["subsample"])
+    words[3] = Float64(subsample)
+    if n_all < 0 or (subsample >= 0 and n_all > subsample):
+        var state = fields["random_state"]
+        var seed = PythonObject(0) if state is None else py_call(b[].t_int, state)
+        var mask = PythonObject(0xFFFFFFFF)
+        words[4] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask)))
+        words[5] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"],
+            seed, PythonObject(32)), mask)))
     # max(1, n_quantiles): the door's max(1, min(n_quantiles, n)) is unchanged by it.
     words[2] = Float64(max(1, Int(py=py_call(b[].t_int, fields["n_quantiles"]))))
-    # The door's own subsample read (scikit-learn's refusal below 1).
-    words[3] = Float64(quantile_subsample_rows(fields["subsample"]))
-    var state = fields["random_state"]
-    var seed = PythonObject(0) if state is None else py_call(b[].t_int, state)
-    var mask = PythonObject(0xFFFFFFFF)
-    words[4] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], seed, mask)))
-    words[5] = Float64(Int(py=py_call(b[].t_int.__dict__["__and__"], py_call(b[].t_int.__dict__["__rshift__"], seed,
-        PythonObject(32)), mask)))
     words[6] = Float64(stateless_fam(mode, entries))
     words[7] = 1.0 if xprep_r3("work") else 0.0
+    return words^
+
+
+def prep_quantile_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
+    mut owner: MemberOwner) raises -> Bool:
+    # The door's `_quantile_fit` reads, once here (the door per fit): the selection on the default mode, the words.
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = stateless_entries(model, mode, context)
+    var words = prep_quantile_words(fields, mode, entries, -1)
     prep_route_admit(model, entries, context, owner, stateless_caps(model, entries), False)
     owner.plan.params = words^
     return True

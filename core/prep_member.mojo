@@ -453,6 +453,22 @@ def prep_poly_dst_arena(n: Int, d: Int, index_words: Int, start_words: Int, fort
     return PrepDstArena(host, out + words if transpose else out)
 
 
+def prep_quantile_dst_arena(n: Int, d: Int, nq: Int, route_flags: Int) -> PrepDstArena:
+    """The door's arena of one QuantileTransformer transform or inverse_transform (its `_quantile_apply`, before lane
+    pyout-w4g-L6): X, `_q` (nq x d), references_ (nq), then the n x d output; a large output goes to the image's
+    output region (`words` 0, `out` 0: the caller hands the door's n x d output store). Past the Int32 bound `out` is
+    -1 (the member refuses in the door's words before it touches dst). Pure arithmetic."""
+    var words = n * d
+    var out = words + nq * d + nq
+    var dev_out = words >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    var host = out + (0 if dev_out else words)
+    if host + (words if dev_out else 0) > _INT32_BOUND:
+        return PrepDstArena(0, -1)
+    if dev_out:
+        return PrepDstArena(0, 0)
+    return PrepDstArena(host, out)
+
+
 def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
     """Checks `call.dst` (the caller's arena under MEMBER_DST_ARENA when the
     layout has one, else the n x d output) and says which it is."""
@@ -1364,14 +1380,30 @@ def _fit_quantile(slot: _Slot, call: _Call) raises:
 
 
 def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
-    """The door's `_quantile_apply`: one qt_apply / qt_inverse stage."""
-    _apply_begin(slot, call, slot[].features)
+    """The door's `_quantile_apply`: one qt_apply / qt_inverse stage, into the caller's n x d dst, or in the caller's
+    arena under MEMBER_DST_ARENA (lane pyout-w4g-L6: the door's layout, `prep_quantile_dst_arena`; no copy)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
     var n = _rows(call)
     var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
     var nq = Int(slot[].scalars[1])
+    var given = _dst_arena_given(call, prep_quantile_dst_arena(n, d, nq, call[].route.flags), n, d, estimator)
     if len(slot[].center) != nq * d or len(slot[].scale) != nq:
         raise Error("RuntimeError: QuantileTransformer fitted quantiles do not match n_quantiles_")
-    var normal = slot[].words[1] != 0.0
+    # output_distribution is the caller's current word (`call.params` [1] when it passes the kind's words: the public
+    # door read it per transform, and set_params may change it after fit), else the state's (lane pyout-w4g-L6).
+    var normal_word = slot[].words[1]
+    if call[].param_count == PREP_QUANTILE_PARAM_COUNT and call[].params != 0:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_QUANTILE):
+            normal_word = given_words[1]
+    var normal = normal_word != 0.0
     var words = n * d
     var qo = words
     var ro = qo + nq * d
@@ -1387,12 +1419,13 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     inputs.append(XprepRunInput(ro, nq, Int(slot[].scale.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     var program = List[Int32]()
     _stage(program, OP_QT_INVERSE if inverse else OP_QT_APPLY, words, 0, n, d, qo, nq, ro, 1 if normal else 0, out)
-    var arena = HostZeroArena(max(host, 1))
+    var arena = HostZeroArena(unallocated=True) if given else HostZeroArena(max(host, 1))
     # A large output comes back through the image's output region straight
     # into the caller's buffer (the door's output store).
-    _execute(call, arena, host, 0, call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs)
+    _execute_at(call, call[].dst.data if given else Int(arena.unsafe_ptr()), host, 0,
+                call[].dst.data if dev_out else 0, words if dev_out else 0, program, inputs, List[Int]())
     _ = held^  # the fold words X's record addresses live past the run
-    if not dev_out:
+    if not given and not dev_out:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + out, count=words)
     _ = arena^
@@ -2811,6 +2844,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # fit builds the term table from local words (`_poly_terms`, no CPython); its transform's program is
             # `_stage` over local words and its RUN the transport `_execute_at`, which the door's `xprep_run_caps`
             # ran inside its GIL release.
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_QUANTILE:
+            # QuantileTransformer (lane pyout-w4g-L6; its public door runs this member): the same three facts. Its
+            # fit's programs are `_stage` / `_quantile_program` over local words (the seed words from the parameter
+            # words, no CPython) and its RUN `_run_layout` / `_execute_at`, the transport the door's `_run_layout`
+            # and `xprep_run_caps` ran inside their GIL release.
             mask |= MEMBER_GIL_DOOR
         if _invertible(held[].kind()):
             mask |= MEMBER_CAN_INVERSE_TRANSFORM
