@@ -5,16 +5,15 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_item
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit
-from bindings.optimizer_public_words_unpack import optimizer_python_error, stash_python_error, PYTHON_ERROR_PENDING
+from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.backend_public_native_door import backend_public_operation
 from core.shared_slot import SharedSlot
 from std.sys import is_defined
 from bindings.py_c_entry import c_entry_args
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_VALUE, ERR_NOT_IMPLEMENTED, ERR_DEFAULT_TYPE
 
 # SABOTAGE ARM MOJOLEARN_NUMERIC_PROFILE_SABOTAGE_DROP_SAVED (default off; verify's sabotage registry
 # lists it with lane numeric_profile_parts, case "save and reload with a per-part spec"): the
@@ -662,10 +661,6 @@ def numeric_profile_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> P
         var operation = _str(args[0], "operation")
         return numeric_profile_operation(operation, args[1], args[2]).steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("NotImplementedError:"):
-            return raise_python_exception(error_without_class(error, "NotImplementedError"), ExceptionType("PyExc_NotImplementedError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        # The one ladder (bindings/py_error_raise.mojo): pending, ValueError, NotImplementedError, every other
+        # prefix TypeError (ERR_DEFAULT_TYPE), as this entry's own ladder raised.
+        return native_error_raise(error, ERR_PENDING | ERR_VALUE | ERR_NOT_IMPLEMENTED | ERR_DEFAULT_TYPE)

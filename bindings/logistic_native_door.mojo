@@ -24,11 +24,12 @@
 # operation tests the device, builds a mode word or reads an entry table.
 from bindings.py_error_raise import (
     native_error_raise, ERR_PENDING, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_KEY, ERR_ATTRIBUTE, ERR_IMPORT, ERR_RUNTIME,
+    ERR_ZERO_DIVISION, ERR_OVERFLOW,
 )
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
+from std.python.bindings import raise_python_exception
 from bindings.causal_exception_unpack import causal_set_exception
 from bindings.native_error_class import error_without_class
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
@@ -101,7 +102,7 @@ from bindings.py_balanced import py_item
 
 
 #: The classes logistic_c raised through its ladder (besides NotFittedError, ZeroDivisionError, OverflowError).
-comptime _LOGISTIC_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_KEY | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME
+comptime _LOGISTIC_ERRORS = ERR_PENDING | ERR_TYPE | ERR_NOT_IMPLEMENTED | ERR_KEY | ERR_ATTRIBUTE | ERR_IMPORT | ERR_RUNTIME | ERR_ZERO_DIVISION | ERR_OVERFLOW
 
 def host_logistic_score_predict(model: PythonObject, source: PythonObject,
                                 error_context: PythonObject) raises -> PythonObject:
@@ -732,10 +733,6 @@ def logistic_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
                 return causal_set_exception(error_without_class(error, "NotFittedError"), cls._obj_ptr)
             except nested:
                 return raise_python_exception(nested)
-        # The two classes the shared ladder does not name, then the one ladder (bindings/py_error_raise.mojo) with
-        # the classes this entry's own ladder raised; every other prefix is ValueError, as before.
-        if String(error).startswith("ZeroDivisionError:"):
-            return raise_python_exception(error_without_class(error, "ZeroDivisionError"), ExceptionType("PyExc_ZeroDivisionError"))
-        if String(error).startswith("OverflowError:"):
-            return raise_python_exception(error_without_class(error, "OverflowError"), ExceptionType("PyExc_OverflowError"))
+        # The one ladder (bindings/py_error_raise.mojo) with the classes this entry's own ladder raised (incl.
+        # ZeroDivisionError and OverflowError); every other prefix is ValueError, as before.
         return native_error_raise(error, _LOGISTIC_ERRORS)

@@ -7,19 +7,17 @@
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
-from bindings.native_error_class import error_without_class
 from bindings.native_instance_item_pack import native_instance_item
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.mode_metadata_native_door import _fields, _class_fields
 from bindings.params_setter_native_door import _release_admit
 from bindings.params_metadata_native_door import _connected_plan, _resolved
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from providers.python.device_route_boundary_door import device_admit, device_route_clear
 from bindings.py_c_entry import c_entry_args
+from bindings.py_error_raise import native_error_raise, ERR_PENDING, ERR_VALUE, ERR_RUNTIME, ERR_ATTRIBUTE, ERR_DEFAULT_TYPE
 
 
 def _constructor_plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -202,12 +200,6 @@ def linear_constructor_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -
         var result = _initialize(args[0], args[1], args[2], args[3])
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING:
-            return optimizer_python_error(error)
-        if String(error).startswith("ValueError:"):
-            return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
-        if String(error).startswith("RuntimeError:"):
-            return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-        if String(error).startswith("AttributeError:"):
-            return raise_python_exception(error_without_class(error, "AttributeError"), ExceptionType("PyExc_AttributeError"))
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
+        # The one ladder (bindings/py_error_raise.mojo): pending, ValueError, RuntimeError, AttributeError, every
+        # other prefix TypeError (ERR_DEFAULT_TYPE), as this entry's own ladder raised.
+        return native_error_raise(error, ERR_PENDING | ERR_VALUE | ERR_RUNTIME | ERR_ATTRIBUTE | ERR_DEFAULT_TYPE)
