@@ -370,7 +370,8 @@ def f2i_unit(t: Int, f: FP, q: IP):
 
 def binarize_unit(t: Int, f: FP, q: IP):
     """q = [X, count, THR, OUT]; t = element: 1 when X > THR, else 0; a NaN
-    input is copied (sklearn's Binarizer leaves it)."""
+    input is copied (Mojolearn's documented behaviour: scikit-learn 1.9.1's
+    Binarizer refuses NaN; checks/oracle_fixtures/prep/Binarizer.oracle)."""
     var x = raw(f, p(q, 0) + t)
     if is_nan(x):
         f.unsafe_store(p(q, 3) + t, x)

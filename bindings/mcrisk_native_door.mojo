@@ -26,6 +26,8 @@ from providers.python.neural_descriptor_pyapi_door import (
 )
 from mcrisk.api import MC_ABI, MC_COUNT, McDriver
 from mcrisk.bs import BS_WHAT_MAX
+from mcrisk.risk import mc_tail_count
+from mcrisk.copula import copula_check_theta
 from core.host_finite_scan import host_all_finite_f32
 
 comptime _BINDING = "_mojolearn_mcrisk"
@@ -507,15 +509,6 @@ def _all_finite(buf: AdmittedBuf, count: Int, name: String, where: String) raise
         raise Error("ValueError: " + where + ": " + name + " must be finite (no NaN or infinity)")
 
 
-def _tail_count(n: Int, confidence: Float64, where: String) raises -> Int:
-    """k = max(1, floor(n (1 - confidence) + 1e-9)): the tail's scenario count (mcrisk/risk.mojo), once, in
-    float64 on the host."""
-    if not (confidence > 0.0 and confidence < 1.0):
-        raise Error("ValueError: " + where + ": confidence must be in (0, 1)")
-    var k = Int(Float64(n) * (1.0 - confidence) + 1e-9)
-    return k if k >= 1 else 1
-
-
 def _risk_result(which: Int, ns: PythonObject, var_v: PythonObject, es_v: PythonObject, k: Int) raises -> PythonObject:
     if which == 1:
         return var_v
@@ -540,7 +533,7 @@ def _mc_var(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if m < 1:
         raise Error("ValueError: " + where + ": pnl has no portfolio column")
     _all_finite(x, n * m, "pnl", where)
-    var k = _tail_count(n, _float(args[1], b), where)
+    var k = mc_tail_count(n, _float(args[1], b), where)
     var out_shape = List[Int](length=1, fill=m)
     var var_buf = admitted_zeros(out_shape, "<f4", context)
     var es_buf = admitted_zeros(out_shape, "<f4", context)
@@ -585,7 +578,7 @@ def _mc_mcvar(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var n = _int(args[4], b)
     if n < 1 or n > 0xFFFFFFFF:
         raise Error("ValueError: " + where + ": n_scenarios must be between 1 and 2**32 - 1")
-    var k = _tail_count(n, _float(args[3], b), where)
+    var k = mc_tail_count(n, _float(args[3], b), where)
     var dname = _str(args[5], "distribution", where, b)
     var dist = 0
     var df = 0.0
@@ -742,10 +735,7 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
                 raise Error("ValueError: " + where + ": theta is required")
             var theta = _float(theta_in, b)
             _finite(theta, "theta", where)
-            if family == 3 and not (theta >= 1.0):
-                raise Error("ValueError: " + where + ": theta must be at least 1")
-            if family != 3 and not (theta > 0.0):
-                raise Error("ValueError: " + where + ": theta must be positive")
+            copula_check_theta(family, task, theta, where)
             raw.append(Float32(theta))
     else:
         raw.append(Float32(0))

@@ -32,6 +32,7 @@ largest passing label; lane ref-gaps-2), stage 1 thresholded `>= 0.5`, stage 2 `
 """
 from image.resample_body import (
     IMG_MAX_RANK, IMG_NPAD, IMG_MODE_NEAREST, IMG_MODE_GRID_CONSTANT, IMG_RULE_GRID, IMG_RULE_ALIGNED,
+    IMG_MODE_WRAP, IMG_MODE_REFLECT, IMG_MODE_MIRROR, IMG_MODE_CONSTANT, IMG_MODE_GRID_WRAP,
     IW_RANK, IW_MODE, IW_RULE, IW_NPAD, IW_PIL, IW_IN, IW_OUT, IW_ACT, IW_ORD, IW_CDIM, IW_LEN, FW_CVAL, FW_SCALE,
     FW_LEN,
 )
@@ -328,3 +329,129 @@ def img_pil_ksize(n_in: Int, n_out: Int, box0: Float32, box1: Float32, support: 
     if Float64(c) < sup:
         c += 1
     return c * 2 + 1
+
+
+# ---------------------------------------------------------------------------------------------------- the scipy requests
+# The typed words of zoom, map_coordinates, spline_filter and spline_filter1d, formed ONCE per call from the admitted
+# values (the door bindings/x_image_door.mojo calls these; so does the oracle check
+# checks/native_tests/oracle_image.mojo). Lane oracle-G7, 2026-12-04: moved out of the door's inline code, the same
+# words in the same order.
+
+
+def img_scipy_mode_word(m: String) -> Int:
+    """scipy.ndimage's boundary mode name as its IMG_MODE_* word ('grid-mirror' is 'reflect'); -1 for an unknown
+    name (the door refuses it with the caller's value)."""
+    if m == "nearest":
+        return IMG_MODE_NEAREST
+    if m == "wrap":
+        return IMG_MODE_WRAP
+    if m == "reflect" or m == "grid-mirror":
+        return IMG_MODE_REFLECT
+    if m == "mirror":
+        return IMG_MODE_MIRROR
+    if m == "constant":
+        return IMG_MODE_CONSTANT
+    if m == "grid-wrap":
+        return IMG_MODE_GRID_WRAP
+    if m == "grid-constant":
+        return IMG_MODE_GRID_CONSTANT
+    return -1
+
+
+def img_round_half_even(x: Float64) -> Int:
+    """Python's round() of a non-negative float64 (half to even)."""
+    var r = Int(x)
+    var d = x - Float64(r)
+    if d > Float64(0.5):
+        return r + 1
+    if d < Float64(0.5):
+        return r
+    return r if r % 2 == 0 else r + 1
+
+
+def img_identity_ok(order: Int, prefilter: Bool, mode: Int) -> Bool:
+    """Whether an axis whose length does not change may be read as the identity (exactly the interpolating
+    spline at the grid points): order <= 1, or a prefiltered spline, in every mode but scipy's legacy 'wrap'
+    (its prefilter assumes a mirror boundary its taps do not follow, so even a unit zoom changes the edges)."""
+    return (order <= 1 or prefilter) and mode != IMG_MODE_WRAP
+
+
+def img_dims_words(mut ints: List[Int], d: List[Int]):
+    for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+        ints.append(d[a] if a < len(d) else 1)
+
+
+def img_zoom_out_dims(in_d: List[Int], zooms: List[Float64], where: String) raises -> List[Int]:
+    """scipy.ndimage.zoom's output shape: round(n * zoom) per axis (half to even), refused when a zoom is not
+    positive or an axis would be empty."""
+    var out_d = List[Int]()
+    for a in range(len(in_d)):  # small-loop(rank <= IMG_MAX_RANK)
+        if not (zooms[a] > Float64(0)):
+            raise Error("ValueError: " + where + ": zoom must be positive, got " + String(zooms[a]))
+        var n = img_round_half_even(Float64(in_d[a]) * zooms[a])
+        if n < 1:
+            raise Error("ValueError: " + where + ": zoom " + String(zooms[a]) + " gives an empty axis " + String(a))
+        out_d.append(n)
+    return out_d^
+
+
+def img_zoom_ints(in_d: List[Int], out_d: List[Int], order: Int, mode: Int, grid: Bool, prefilter: Bool) -> List[Int]:
+    """IMG_OP_ZOOM's integer words for scipy.ndimage.zoom (no clip, no Gaussian, one pass)."""
+    var rank = len(in_d)
+    var ints = List[Int]()
+    ints.append(rank)
+    ints.append(mode)
+    ints.append(IMG_RULE_GRID if grid else IMG_RULE_ALIGNED)
+    ints.append(1 if prefilter else 0)
+    ints.append(0)  # no clip
+    ints.append(0)
+    ints.append(0)
+    ints.append(1)
+    ints.append(mode)
+    ints.append(0)
+    img_dims_words(ints, in_d)
+    img_dims_words(ints, out_d)
+    img_dims_words(ints, out_d)
+    for a in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+        if a >= rank or (in_d[a] == out_d[a] and img_identity_ok(order, prefilter, mode)):
+            ints.append(-1)
+        else:
+            ints.append(order)
+    for _ in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+        ints.append(-1)
+    return ints^
+
+
+def img_zoom_floats(cval: Float64) -> List[Float64]:
+    """IMG_OP_ZOOM's float words for scipy.ndimage.zoom: cval, unit scale, no shift, no Gaussian."""
+    var floats = List[Float64]()
+    floats.append(cval)
+    floats.append(Float64(1))
+    floats.append(Float64(0))
+    for _ in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
+        floats.append(Float64(0))
+    return floats^
+
+
+def img_map_ints(in_d: List[Int], npts: Int, order: Int, mode: Int, prefilter: Bool) -> List[Int]:
+    """IMG_OP_MAP_COORDINATES's integer words."""
+    var ints = List[Int]()
+    ints.append(len(in_d))
+    ints.append(mode)
+    ints.append(order)
+    ints.append(1 if prefilter else 0)
+    ints.append(npts)
+    img_dims_words(ints, in_d)
+    return ints^
+
+
+def img_spline_ints(in_d: List[Int], order: Int, mode: Int, mask: Int) -> List[Int]:
+    """IMG_OP_SPLINE_FILTER's integer words: `mask` the filtered axes (all of them for spline_filter, one bit for
+    spline_filter1d)."""
+    var ints = List[Int]()
+    ints.append(len(in_d))
+    ints.append(mode)
+    ints.append(order)
+    ints.append(mask)
+    img_dims_words(ints, in_d)
+    return ints^

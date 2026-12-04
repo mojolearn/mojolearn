@@ -180,7 +180,7 @@ removes an entire fold from the document.
 | `T_OTHER` | `ftz(identical_div(EPS, Float32(V)))`, host, once | **YES** |
 | `T_TARGET` | `ftz(ONE_MINUS_EPS + T_OTHER)`, host, once | **YES** |
 | reduction | `NONE`, `SUM` or `MEAN` | no |
-| `divisor` | `Float32(count)` for MEAN, `Float32(num_items)` or `+1.0` for SUM | **YES**, its PRODUCER is frozen, 4.5 |
+| `divisor` | `Float32(num_items)` when supplied (SUM or MEAN), else `Float32(count)` for MEAN and `+1.0` for SUM | **YES**, its PRODUCER is frozen, 4.5 |
 | `N` | free, a launch shape | no |
 | per-class weights | **none, refused** | **YES** |
 
@@ -443,6 +443,7 @@ REFERENCE.** Sabotage `L_MEAN_RECIPROCAL_MUL`.
 | `SUM`, no `num_items_in_batch` | `Float32(1.0)`, and the division IS SPELLED |
 | `SUM` with `num_items_in_batch` | `Float32(num_items)` |
 | `MEAN` | `Float32(count)`, the number of rows whose target is not `ignore_index` |
+| `MEAN` with `num_items_in_batch` | `Float32(num_items)` (Hugging Face's `fixed_cross_entropy`; oracle fix 2026-12-04) |
 
 The SUM divide by exactly `1.0` is bitwise inert at every value the
 accumulator can hold, and is spelled anyway so there is ONE code path and no
