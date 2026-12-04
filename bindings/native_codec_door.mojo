@@ -71,21 +71,21 @@ def codec_initialize(array_cls: PythonObject, bf16_cls: PythonObject, int8_cls: 
 
 
 def _codec_text(value: PythonObject) raises -> String:
-    if py_type(value) is not native_loaded_module("builtins").str:
+    if py_type(value) is not builtin_types()[].t_str:
         raise Error("codec: metadata tags require exact strings")
     return String(value)
 
 
 def _codec_keys(value: PythonObject, strings_only: Bool = False) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    if py_type(value) is not bi.dict:
+    var bi = builtin_types()
+    if py_type(value) is not bi[].t_dict:
         raise Error("codec: metadata requires an exact dictionary")
-    var keys = py_call(bi.list, value.keys())
+    var keys = py_call(bi[].t_list, value.keys())
     # Check the complete key set before any lookup. Otherwise a later foreign
     # colliding key could run __eq__ when an earlier ordinary key is read.
     for i in range(len(keys)):  # driver-loop: admit all dictionary keys before reading values
         var cls = py_type(keys[i])
-        if cls is not bi.str and (strings_only or (cls is not bi.int and cls is not bi.bool)):
+        if cls is not bi[].t_str and (strings_only or (cls is not bi[].t_int and cls is not bi[].t_bool)):
             raise Error("codec: dictionary keys require exact string or integer metadata")
     return keys
 
@@ -523,17 +523,17 @@ def codec_unpack(descriptor: PythonObject, payload: PythonObject, max_bytes: Int
 def codec_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
     var args = PythonObject(from_borrowed=args_ptr)
     try:
-        var bi = native_loaded_module("builtins")
-        if py_type(args) is not bi.tuple or len(args) != 2:
+        var bi = builtin_types()
+        if py_type(args) is not bi[].t_tuple or len(args) != 2:
             raise Error("codec: operation requires a name and native argument sequence")
         # The exact-str refusal of _codec_text, then one lookup of the
         # caller's own str (no String copy, no compare chain).
-        if py_type(args[0]) is not bi.str:
+        if py_type(args[0]) is not bi[].t_str:
             raise Error("codec: metadata tags require exact strings")
         var nk = native_keys()
         var operation = py_op_code(nk[].ops_codec, args[0])
         var values = args[1]
-        if py_type(values) is not bi.tuple and py_type(values) is not bi.list:
+        if py_type(values) is not bi[].t_tuple and py_type(values) is not bi[].t_list:
             raise Error("codec: arguments require an exact tuple or list")
         var result = PythonObject(None)
         if operation == NATIVE_CODEC_OPN_INITIALIZE:

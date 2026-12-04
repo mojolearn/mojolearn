@@ -5,8 +5,8 @@
 # `byte_file_read` / `byte_file_write`), the GIL released: no Python file
 # object, no `os` call, no Python model/helper runs.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from bindings.native_json_door import native_json_parse_unique
 from bindings.native_transport_door import _transport_json
@@ -28,8 +28,8 @@ def _canonical(value: PythonObject) raises -> PythonObject:
 
 
 def byte_json_payload(encoded: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    if py_type(encoded) is not bi.bytes:
+    var bi = builtin_types()
+    if py_type(encoded) is not bi[].t_bytes:
         raise Error("TypeError: Byte-LM checkpoint capture must be immutable bytes")
     if len(encoded) > BYTE_JSON_LIMIT:
         raise Error("Byte-LM checkpoint exceeds 2 MiB")
@@ -38,56 +38,56 @@ def byte_json_payload(encoded: PythonObject) raises -> PythonObject:
         envelope = native_json_parse_unique(encoded)
     except:
         raise Error("Byte-LM checkpoint is not valid bounded JSON")
-    if (py_type(envelope) is not bi.dict or len(envelope) != 3
+    if (py_type(envelope) is not bi[].t_dict or len(envelope) != 3
             or not py_contains(envelope, "payload") or not py_contains(envelope, "payload_sha256")
             or not Bool(py=py_get(envelope, "schema") == PythonObject(BYTE_JSON_SCHEMA))):
         raise Error("Byte-LM checkpoint schema mismatch")
     var payload = envelope["payload"]
     if not Bool(py=sha256_hexdigest(_canonical(payload)) == envelope["payload_sha256"]):
         raise Error("Byte-LM checkpoint integrity mismatch")
-    if py_type(payload) is not bi.dict:
+    if py_type(payload) is not bi[].t_dict:
         raise Error("Byte-LM checkpoint payload must be an object")
     return payload
 
 
 def byte_json_arrays(payload: PythonObject, total: Int, tensors: Int) raises:
-    var bi = native_loaded_module("builtins")
+    var bi = builtin_types()
     var names = [String("parameters"), String("m"), String("v"), String("flags")]
     for i in range(4):  # driver-loop: over the four checkpoint tensor descriptors
         var descriptor = py_get(payload, names[i])
         var cells = tensors if i == 3 else total
         var dtype = PythonObject("<i4" if i == 3 else "<f4")
-        if (py_type(descriptor) is not bi.dict or len(descriptor) != 3
+        if (py_type(descriptor) is not bi[].t_dict or len(descriptor) != 3
                 or not Bool(py=py_get(descriptor, "dtype") == dtype)
                 or not Bool(py=py_get(descriptor, "shape") == Python.list(cells))
-                or py_type(py_get(descriptor, "hex")) is not bi.str
+                or py_type(py_get(descriptor, "hex")) is not bi[].t_str
                 or len(descriptor["hex"]) != cells * 8):
             raise Error("Byte-LM checkpoint tensor descriptor mismatch")
         var raw = PythonObject(None)
         try:
-            raw = py_call(bi.bytes.fromhex, descriptor["hex"])
+            raw = py_call(bi[].t_bytes.fromhex, descriptor["hex"])
         except:
             raise Error("Byte-LM checkpoint tensor is not hexadecimal")
         if len(raw) != cells * 4:
             raise Error("Byte-LM checkpoint tensor byte count mismatch")
         var array = generation_array([cells], "i" if i == 3 else "f")
         var target = byte_checkpoint_raw(array, i == 3)
-        py_setitem(target, py_call(bi.slice, PythonObject(None), PythonObject(None)), raw)
+        py_setitem(target, py_call(bi[].t_slice, PythonObject(None), PythonObject(None)), raw)
         py_setitem(payload, names[i], array)
 
 
 def byte_json_encode(state: PythonObject) raises -> PythonObject:
-    var bi = native_loaded_module("builtins")
-    var payload = py_call(bi.dict, state)
+    var bi = builtin_types()
+    var payload = py_call(bi[].t_dict, state)
     var names = [String("parameters"), String("m"), String("v"), String("flags")]
     for i in range(4):  # driver-loop: over four detached checkpoint tensor owners
         var raw = byte_checkpoint_raw(state[names[i]], i == 3)
-        var descriptor = bi.dict()
+        var descriptor = bi[].t_dict()
         py_setitem(descriptor, "dtype", PythonObject("<i4" if i == 3 else "<f4"))
         py_setitem(descriptor, "shape", Python.list(len(raw) // 4))
         py_setitem(descriptor, "hex", py_call(raw.hex))
         py_setitem(payload, names[i], descriptor)
-    var envelope = bi.dict()
+    var envelope = bi[].t_dict()
     py_setitem(envelope, "schema", PythonObject(BYTE_JSON_SCHEMA))
     py_setitem(envelope, "payload", payload)
     py_setitem(envelope, "payload_sha256", sha256_hexdigest(_canonical(payload)))

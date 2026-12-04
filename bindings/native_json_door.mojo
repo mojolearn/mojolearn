@@ -4,6 +4,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_buffer_address_unpack import native_buffer_address
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_cpython_table import cpython_table
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem
@@ -258,7 +259,7 @@ def native_json_read(path: PythonObject) raises -> PythonObject:
     # One bytearray of the file's size, filled by one memcpy (it was one
     # Python append call per file byte).
     var n = len(bytes)
-    var raw = py_call(native_loaded_module("builtins").bytearray, PythonObject(n))
+    var raw = py_call(builtin_types()[].t_bytearray, PythonObject(n))
     if n > 0:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=native_buffer_address(raw)),
                src=bytes.unsafe_ptr(), count=n)
@@ -268,10 +269,10 @@ def native_json_read(path: PythonObject) raises -> PythonObject:
 
 def native_path(value: PythonObject) raises -> PythonObject:
     """Read standard path storage without invoking caller path protocols."""
-    var bi = native_loaded_module("builtins")
-    if py_type(value) is bi.str:
+    var bi = builtin_types()
+    if py_type(value) is bi[].t_str:
         return value
-    if py_type(value) is bi.bytes:
+    if py_type(value) is bi[].t_bytes:
         return py_call(value.decode, "utf-8", "surrogateescape")
     var cls = py_type(value)
     var path_connection = native_loaded_module("mojolearn._native_loaded_modules")
@@ -285,7 +286,7 @@ def native_path(value: PythonObject) raises -> PythonObject:
     # Optional, not a PythonObject(None) sentinel: its presence is the old `found` flag (modular/modular#7546).
     var stored = Optional[PythonObject]()
     var member_type = native_loaded_module("types").MemberDescriptorType
-    var mro = py_call(bi.type.__getattribute__, cls, "__mro__")
+    var mro = py_call(bi[].t_type.__getattribute__, cls, "__mro__")
     # object.__getattribute__ still invokes a replaced property. Read only a
     # real native slot descriptor from the admitted path hierarchy instead.
     for storage in range(2):  # small-loop(the two path storage field names)
@@ -297,7 +298,7 @@ def native_path(value: PythonObject) raises -> PythonObject:
                 known = known or base is bases[j]
             if not known:
                 raise Error("TypeError: Python path inheritance callbacks are unsupported")
-            var namespace = py_call(bi.type.__getattribute__, base, "__dict__")
+            var namespace = py_call(bi[].t_type.__getattribute__, base, "__dict__")
             if py_contains(namespace, field):
                 var descriptor = namespace[field]
                 if py_type(descriptor) is not member_type:
@@ -309,13 +310,13 @@ def native_path(value: PythonObject) raises -> PythonObject:
     if not stored:
         raise Error("TypeError: path requires native component storage")
     var parts = stored.value()
-    if py_type(parts) is not bi.list and py_type(parts) is not bi.tuple:
+    if py_type(parts) is not bi[].t_list and py_type(parts) is not bi[].t_tuple:
         raise Error("TypeError: path components require native storage")
     # Optional, not a PythonObject read and reassigned in a loop (modular/modular#7546 pattern; runtime-fix-save-forest sweep).
     var joined = Optional[PythonObject](PythonObject(""))
     for i in range(len(parts)):  # driver-loop: over stored filesystem path components
         var part = parts[i]
-        if py_type(part) is not bi.str:
+        if py_type(part) is not bi[].t_str:
             raise Error("TypeError: path components require native strings")
         if Bool(py=py_call(part.startswith, "/")) or len(joined.value()) == 0:
             joined = part

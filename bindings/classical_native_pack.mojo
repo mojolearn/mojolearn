@@ -3,6 +3,7 @@
 # migration; this private entry is exercised directly by strict audit tests.
 from providers.python.device_route_boundary_door import archive_load_device
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_c_entry import c_entry_args
 from bindings.classical_error_boundary_pack import classical_python_error
@@ -38,7 +39,7 @@ from bindings.classical_pandas_door import classical_admit_value, classical_admi
 # Restore: experiments/removed/P1_NATIVE_SKLEARN_TAGS.patch.
 from bindings.classical_validate_unpack import classical_refuse_sparse, classical_estimator_name, classical_weight_refusal
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
+from bindings.native_loaded_module_door import NativeModules
 from bindings.admitted_call_door import AdmittedCall
 from core.linear_metadata import linear_vendor_name, linear_constructor_check, linear_constructor_device
 from providers.python.linear_route_boundary_door import linear_route_call, linear_device_admit
@@ -77,14 +78,14 @@ def operation_code_names() raises -> PythonObject:
             # and never passed by code: the codes Python maps end here.
             break
         _ = py_call(names.append, PythonObject(table[].names[i]))
-    return py_call(native_loaded_module("builtins").tuple, names)
+    return py_call(builtin_types()[].t_tuple, names)
 
 
 def classical_door_sets() raises -> PythonObject:
     """The door set of every glue family (bindings/native_operation_codes.mojo `classical_glue_doors`) as a dict
     {family name: tuple of `OP_DOOR_*` numbers}, read once per process by
     python/mojolearn/_native_classical_bridge.py `connect_doors` (lane family-door-1, 2026-11-28)."""
-    var tuple_type = native_loaded_module("builtins").tuple
+    var tuple_type = builtin_types()[].t_tuple
     var sets = Python.dict()
     for i in range(CLASSICAL_GLUE_FAMILIES):  # driver-loop: over the fixed glue families, once per process
         var family = classical_glue_family(i)

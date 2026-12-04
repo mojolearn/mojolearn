@@ -12,25 +12,25 @@ comptime COLUMN_WARNING = "A column-vector y was passed when a 1d array was expe
 
 
 def _warning_fields(value: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(value) is not b.dict:
+    var b = builtin_types()
+    if py_type(value) is not b[].t_dict:
         raise Error("TypeError: warning metadata requires native dictionaries")
-    var keys = py_call(b.list, value.keys())
+    var keys = py_call(b[].t_list, value.keys())
     for k in range(len(keys)):  # driver-loop: over native warning metadata keys before indexed access
-        if py_type(keys[k]) is not b.str:
+        if py_type(keys[k]) is not b[].t_str:
             raise Error("TypeError: warning metadata keys must be native strings")
     return value
 
 
 def _warning_class_fields(cls: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
-    if py_type(cls) is not b.type:
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
         raise Error("TypeError: warning classes require the native metaclass")
     var nk = classical_keys()
-    var fields = py_call(py_item(b.type.__dict__, nk[].k___dict__).__get__, cls)
-    var keys = py_call(b.list,fields)
+    var fields = py_call(py_item(b[].t_type.__dict__, nk[].k___dict__).__get__, cls)
+    var keys = py_call(b[].t_list,fields)
     for k in range(len(keys)):  # driver-loop: class metadata keys precede lookup that could invoke Python equality
-        if py_type(keys[k]) is not b.str:
+        if py_type(keys[k]) is not b[].t_str:
             raise Error("TypeError: warning class metadata keys must be native strings")
     return fields
 
@@ -54,17 +54,17 @@ def _warning_admit_category(cls: PythonObject, context: PythonObject) raises:
     # Every category, including a supplied UserWarning, must be admitted
     # before reading its metadata or constructing a warning instance.
     # A C exception entry can otherwise invoke Python subclass hooks.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     _ = _warning_class_fields(cls)
     var nk = classical_keys()
-    var mro = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     var warning = False
     var names = Python.tuple("__new__", "__init__", "__str__", "__getattribute__")
     for j in range(len(mro)):  # driver-loop: over the warning exception ancestry
         warning = warning or mro[j] is py_item(context, nk[].k_warning_base)
         if py_get(_warning_class_fields(mro[j]), nk[].k___del__) is not None:
             raise Error("TypeError: custom warning finalizers are not native")
-    if not warning or py_type(py_call(b.type.__getattribute__,cls,"__name__")) is not b.str:
+    if not warning or py_type(py_call(b[].t_type.__getattribute__,cls,"__name__")) is not b[].t_str:
         raise Error("TypeError: warning category names and ancestry must be native metadata")
     for k in range(len(names)):  # driver-loop: over standard native exception slots
         # Optional, not a PythonObject(None) sentinel (modular/modular#7546).

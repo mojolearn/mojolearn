@@ -39,13 +39,13 @@ from bindings.cluster_keys_unpack import cluster_keys
 
 
 def _schema(context: PythonObject) raises -> PythonObject:
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = cluster_keys()
     var names = py_item(context, nk[].k_hdbscan_public_parameters)
-    if py_type(names) is not b.tuple:
+    if py_type(names) is not b[].t_tuple:
         raise Error("TypeError: HDBSCAN constructor schema requires its native tuple")
     for i in range(len(names)):  # driver-loop: exact fixed parameter names before hashing or lookup
-        if py_type(names[i]) is not b.str:
+        if py_type(names[i]) is not b[].t_str:
             raise Error("TypeError: HDBSCAN parameter names require exact strings")
     return names
 

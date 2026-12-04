@@ -622,7 +622,7 @@ def _rp_index_values(categories: PythonObject, context: PythonObject) raises -> 
     var category_values = PythonObject(None)
     if category_class is _pd_class("pandas.core.indexes.range", "RangeIndex"):
         var stored_range = py_get(_pd_fields(categories), nk[].k__range)
-        if py_type(stored_range) is not py_type(py_call(native_loaded_module("builtins").range, 0)):
+        if py_type(stored_range) is not py_type(py_call(builtin_types()[].t_range, 0)):
             raise Error("TypeError: categorical RangeIndex requires native range storage")
         category_values = _rp_new(Python.tuple(len(stored_range)), PythonObject("i8"), context)
         var range_array = _RPArray(category_values, context)
@@ -811,15 +811,15 @@ def _rp_sparse_field(value: PythonObject, name: String) raises -> PythonObject:
     # Caller already admitted exact IntIndex/BlockIndex. Public Cython fields
     # may be inherited from SparseIndex; inspect descriptors without attribute
     # resolution or a sparse index conversion method.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var cls = py_type(value)
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, cls)
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
     for i in range(len(ancestry)):  # driver-loop: resolve only native field descriptors on the admitted index hierarchy
         var owner = ancestry[i]
         var descriptor = py_get(_pd_type_fields(owner), name)
         if descriptor is None:
             continue
-        if (py_type(descriptor) is not py_type(b.memoryview.obj) and py_type(descriptor) is not py_type(b.slice.start)) or descriptor.__objclass__ is not owner:
+        if (py_type(descriptor) is not py_type(b[].t_memoryview.obj) and py_type(descriptor) is not py_type(b[].t_slice.start)) or descriptor.__objclass__ is not owner:
             raise Error("TypeError: pandas sparse metadata requires its native field descriptor")
         return py_call(descriptor.__get__, value, cls)
     raise Error("TypeError: pandas sparse metadata field is unavailable")
@@ -907,14 +907,14 @@ def _rp_sparse_fill_array(value: PythonObject, context: PythonObject) raises -> 
     var cls = py_type(value)
     if _rp_temporal_scalar(value):
         return _rp_temporal_scalar_array(value, context)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var dtype = String()
     var real = UInt64(0)
     var imaginary = UInt64(0)
-    if cls is b.bool:
+    if cls is b[].t_bool:
         dtype = "b1"
         real = UInt64(Bool(py=value))
-    elif cls is b.int:
+    elif cls is b[].t_int:
         ref cpy = Python().cpython()
         var overflow = Int32(0)
         var number = cpy.lib.get_function[Int64]("PyLong_AsLongLongAndOverflow")(value._obj_ptr, MutPointer(to=overflow))
@@ -933,10 +933,10 @@ def _rp_sparse_fill_array(value: PythonObject, context: PythonObject) raises -> 
         else:
             dtype = "f8"
             real = bitcast[DType.uint64](Float64(py=value))
-    elif cls is b.float:
+    elif cls is b[].t_float:
         dtype = "f8"
         real = bitcast[DType.uint64](Float64(py=value))
-    elif cls is b.complex:
+    elif cls is b[].t_complex:
         dtype = "c16"
         # These are exact builtin complex C getsets, not application protocols.
         real = bitcast[DType.uint64](Float64(py=value.real))
@@ -1897,7 +1897,7 @@ def resample_pandas_array(value: PythonObject, context: PythonObject) raises -> 
     var dtype = native_numpy_dtype(context)
     var ndarray = native_numpy_type("ndarray", context)
     var view = py_get(_pd_type_fields(ndarray), nk[].k_view)
-    if py_type(view) is not py_type(py_item(native_loaded_module("builtins").list.__dict__, nk[].k_copy)) or view.__objclass__ is not ndarray:
+    if py_type(view) is not py_type(py_item(builtin_types()[].t_list.__dict__, nk[].k_copy)) or view.__objclass__ is not ndarray:
         raise Error("TypeError: pandas snapshots require the native ndarray.view descriptor")
     var table = _rp_static(dtype, ndarray, view, context)
     var local = Python.dict(ndarray=ndarray, modules=py_item(context, nk[].k_modules),
@@ -1937,7 +1937,7 @@ def _rp_static(dtype: PythonObject, ndarray: PythonObject, view: PythonObject, c
     var numeric = Python.tuple("i1", "u1", "i2", "u2", "i4", "u4", "i8", "u8", "q", "Q", "l", "L", "f2", "f4", "f8", "g")
     for i in range(len(numeric)):  # driver-loop: the numerical Interval endpoint types, once per NumPy identity
         py_call(interval_types.append, py_call(dtype, numeric[i]).type)
-    var table = Python.tuple(dtype, ndarray, view, classes, scalars, _rp_api(dtype), py_call(native_loaded_module("builtins").tuple, interval_types))
+    var table = Python.tuple(dtype, ndarray, view, classes, scalars, _rp_api(dtype), py_call(builtin_types()[].t_tuple, interval_types))
     py_setitem(context, nk[].k_resample_pandas_static, table)
     return table
 

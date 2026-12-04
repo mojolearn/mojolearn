@@ -5,9 +5,9 @@
 # y; inconsistent lengths; the sample_weight shape. The checks themselves are
 # the one admission path, bindings/admitted_input_unpack.mojo; these are its
 # classical names.
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.admitted_call_door import AdmittedCall
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type
 # The one admission path (lane consol-a0-admission): the X, y and
 # sample_weight checks live in bindings/admitted_input_unpack.mojo; these names are
@@ -27,8 +27,8 @@ from bindings.admitted_input_run import RESHAPE_HINT
 
 
 def classical_estimator_name(model: PythonObject) raises -> String:
-    var b = native_loaded_module("builtins")
-    var cls = model if py_type(model) is b.type else py_type(model)
+    var b = builtin_types()
+    var cls = model if py_type(model) is b[].t_type else py_type(model)
     return String(cls.__name__)
 
 

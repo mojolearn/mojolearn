@@ -8,6 +8,7 @@
 # Python lists the entries of a module without the provider take.
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from providers.python.neural_descriptor_pyapi_door import (
     neural_descriptor_adopt, neural_descriptor_resource_close, neural_descriptor_entry,
@@ -137,7 +138,7 @@ def km_rbf_fit_pack(u: KmUnpacked, weights: PythonObject, offset: PythonObject, 
 
 
 def km_getstate(model: PythonObject) raises -> PythonObject:
-    var state = py_call(native_loaded_module("builtins").dict, _fields(model))
+    var state = py_call(builtin_types()[].t_dict, _fields(model))
     _ = py_call(state.pop, PythonObject(_HOLDER), PythonObject(None))
     _ = py_call(state.pop, "_native_kernel_method_provider", PythonObject(None))
     return state
@@ -145,7 +146,7 @@ def km_getstate(model: PythonObject) raises -> PythonObject:
 
 def km_setstate(model: PythonObject, state: PythonObject) raises:
     var fields = _fields(model)
-    if py_type(state) is not native_loaded_module("builtins").dict:
+    if py_type(state) is not builtin_types()[].t_dict:
         raise Error("TypeError: kernel state requires an ordinary native dictionary")
     _string_keys(state)
     _ = py_call(fields.update, state)
@@ -173,9 +174,9 @@ def km_resident_release(model: PythonObject, release: String) raises:
     """Drop the resident handle, if held, through the minting binding's
     `release` entry. Quiet on a binding that cannot be reached any more and
     on a handle already released (a copied instance)."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var holder = py_get(py_fields(model), PythonObject(_HOLDER), PythonObject(None))
-    if holder is None or py_type(holder) is not b.dict:
+    if holder is None or py_type(holder) is not b[].t_dict:
         return
     var nk = svm_keys()
     var held = py_get(holder, nk[].k_index, PythonObject(None))
@@ -228,18 +229,18 @@ def km_resident_hit(model: PythonObject, route: KmRoute, prepare: PythonObject,
             return -1
     elif (route.flags & 1) == 0:
         return -1
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var holder = py_get(py_fields(model), PythonObject(_HOLDER), PythonObject(None))
-    if holder is None or py_type(holder) is not b.dict:
+    if holder is None or py_type(holder) is not b[].t_dict:
         return -1
     var nk = svm_keys()
     var held = py_get(holder, nk[].k_index, PythonObject(None))
-    if held is None or py_type(held) is not b.tuple or (len(held) != 3 and len(held) != 5):
+    if held is None or py_type(held) is not b[].t_tuple or (len(held) != 3 and len(held) != 5):
         return -1
     var key = held[0]
-    if py_type(key) is not b.tuple or len(key) != 5 or py_type(held[1]) is not b.int:
+    if py_type(key) is not b[].t_tuple or len(key) != 5 or py_type(held[1]) is not b[].t_int:
         return -1
-    if py_type(key[2]) is not b.int or py_type(key[3]) is not b.int or py_type(key[4]) is not b.int:
+    if py_type(key[2]) is not b[].t_int or py_type(key[3]) is not b[].t_int or py_type(key[4]) is not b[].t_int:
         return -1
     if (key[0] is x_fit_obj and key[1] is dual_obj and held[2] is route.binding
             and Int(py=key[3]) == d and Int(py=key[4]) == t and t >= 1
@@ -283,10 +284,10 @@ def km_resident_state(model: PythonObject, route: KmRoute, prepare: PythonObject
             return (KM_RESIDENT_NONE, 0)
     elif (route.flags & 1) == 0:
         return (KM_RESIDENT_NONE, 0)
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var fields = py_fields(model)
     var holder = py_get(fields, PythonObject(_HOLDER), PythonObject(None))
-    if holder is None or py_type(holder) is not b.dict:
+    if holder is None or py_type(holder) is not b[].t_dict:
         holder = Python.dict()
         py_setitem(fields, _HOLDER, holder)
     var nk = svm_keys()

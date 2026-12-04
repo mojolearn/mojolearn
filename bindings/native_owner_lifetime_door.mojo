@@ -5,6 +5,7 @@
 # fields until every replaced owner passes. Identical retained owners need no
 # release admission. This helper never mutates or frees the admitted value.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
 from bindings.native_numpy_metadata_unpack import native_numpy_dtype
@@ -233,10 +234,10 @@ def _frame_output_method(cls: PythonObject) raises -> Bool:
     """True for `mojolearn._frame_output.FrameOutputMethod`: its own namespace
     names that module and holds the marker True (class metadata only; no
     instance protocol runs)."""
-    var b = native_loaded_module("builtins")
-    var namespace = py_call(py_item(b.type.__dict__, PythonObject("__dict__")).__get__, cls)
+    var b = builtin_types()
+    var namespace = py_call(py_item(b[].t_type.__dict__, PythonObject("__dict__")).__get__, cls)
     var module = py_call(namespace.get, PythonObject("__module__"))
-    if py_type(module) is not b.str or String(module) != "mojolearn._frame_output":
+    if py_type(module) is not b[].t_str or String(module) != "mojolearn._frame_output":
         return False
     return py_call(namespace.get, PythonObject("_mojolearn_frame_output")) is PythonObject(True)
 

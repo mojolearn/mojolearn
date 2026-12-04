@@ -28,6 +28,7 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_label_codes import NativeLabelCodes
 from bindings.classical_labels_run import _native_code, _encode_code, _LabelsCodeSource, _NativeLabelCodes
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr, py_fields
 from bindings.py_attr import py_attr
 from std.python._cpython import PyObjectPtr, GILReleased
@@ -271,7 +272,7 @@ def labels_reshape(array: PythonObject, shape: PythonObject, context: PythonObje
     # uninitialised bytearray of admitted_family.admitted_array, which has no
     # `itemsize`: the new Array shares the source's store, typed view and
     # address, and only the shape, strides and rank are new.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var rank = len(shape)
     var size = 1
     for k in range(rank):  # driver-loop: over array rank metadata
@@ -295,13 +296,13 @@ def labels_reshape(array: PythonObject, shape: PythonObject, context: PythonObje
     py_setattr(out, "_mv", array._mv)
     py_setattr(out, "_addr", array._addr)
     py_setattr(out, "_readonly", PythonObject(False))
-    py_setattr(out, "shape", py_call(b.tuple, shape))
+    py_setattr(out, "shape", py_call(b[].t_tuple, shape))
     py_setattr(out, "dtype", array.dtype)
     py_setattr(out, "ndim", PythonObject(rank))
     py_setattr(out, "size", PythonObject(size))
     py_setattr(out, "nbytes", PythonObject(size * item))
     py_setattr(out, "itemsize", PythonObject(item))
-    py_setattr(out, "strides", py_call(b.tuple, strides))
+    py_setattr(out, "strides", py_call(b[].t_tuple, strides))
     py_setattr(out, "order", PythonObject("C"))
     return out
 

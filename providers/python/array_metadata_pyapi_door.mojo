@@ -4,8 +4,8 @@
 # Callers first admit supported native types and capture shape once, preserving
 # their API-specific rank/emptiness refusals before dtype admission.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type
-from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_is_array, classical_address
 from core.cast_in import CastIn, cast_in_kind, NPY_HALF, NPY_FLOAT, NPY_DOUBLE, CAST_KIND_FLOAT
 # The typed view lives in core/ (no Python); doors import it from here or there.
@@ -37,7 +37,7 @@ def array_python_shape(view: ArrayMetadata) raises -> PythonObject:
     var result = Python.list()
     for dimension in view.shape:  # driver-loop: over captured native shape words
         _ = py_call(result.append, dimension)
-    return py_call(native_loaded_module("builtins").tuple, result)
+    return py_call(builtin_types()[].t_tuple, result)
 
 
 def array_slot_once(value: PythonObject, name: String, context: PythonObject) raises -> PythonObject:

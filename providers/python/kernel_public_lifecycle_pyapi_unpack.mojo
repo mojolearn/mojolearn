@@ -2,6 +2,7 @@
 # Kernel public lifecycle formerly owned by _mode's Python decorators. The
 # numerical owner retains operation-local input descriptors through completion.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.math import isfinite
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_fields
@@ -173,11 +174,11 @@ def kernel_public_ignored_target(source: PythonObject, rows: Int, context: Pytho
     # numeric values and column-vector warnings, without coercing strings.
     if source is None:
         return
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = svm_keys()
     if host_sparse_format(source).byte_length() > 0:
         var shape = py_item(_sparse_fields(source), nk[].k__shape)
-        if py_type(shape) is not b.tuple or len(shape) != 2 or py_type(shape[0]) is not b.int:
+        if py_type(shape) is not b[].t_tuple or len(shape) != 2 or py_type(shape[0]) is not b[].t_int:
             raise Error("TypeError: sparse target shape requires native dimensions")
         if Int(py=shape[0]) != rows:
             raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
@@ -229,7 +230,7 @@ def kernel_public_ignored_target(source: PythonObject, rows: Int, context: Pytho
         var flat = _flatten_labels(source, context)
         classical_admit_value(flat, context)
         for i in range(len(flat)):  # driver-loop: admitted label storage, never Python element protocols
-            if py_type(flat[i]) is b.complex:
+            if py_type(flat[i]) is b[].t_complex:
                 raise Error("ValueError: Complex data not supported: kernel method got a complex y.")
             host_inference_scalar(flat[i], context)
             if metric_is_real(flat[i], context) and not metric_is_integral(flat[i], context):

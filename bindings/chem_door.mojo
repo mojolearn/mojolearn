@@ -15,6 +15,7 @@ No module state.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import GILReleased
 from bindings.native_loaded_module_door import NativeModules, native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
@@ -355,7 +356,7 @@ def chem_descriptor_names() raises -> PythonObject:
     var names = Python.list()
     for k in range(DESC_COUNT):  # driver-loop: over the fixed descriptor columns
         _ = py_call(names.append, PythonObject(desc_name(k)))
-    return py_call(native_loaded_module("builtins").tuple, names)
+    return py_call(builtin_types()[].t_tuple, names)
 
 
 def chem_descriptors(args: PythonObject, context: PythonObject) raises -> PythonObject:

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Import-connected resampling binding selection inside the public operation.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from bindings.py_balanced import py_call, py_type
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
@@ -91,9 +92,9 @@ def resample_result_initialize(args: PythonObject, context: PythonObject) raises
     from bindings.classical_attributes_door import classical_connect_numpy
     from bindings.py_attr import py_attr
     from bindings.native_loaded_module_door import native_loaded_module
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var model = args[0]
-    if py_type(args[1]) is not b.str:
+    if py_type(args[1]) is not b[].t_str:
         raise Error("TypeError: resampling result kind must be a native string")
     var kind = String(args[1])
     var classes = py_item(context, nk[].k_family_rs_result_classes)
@@ -117,7 +118,7 @@ def resample_result_initialize(args: PythonObject, context: PythonObject) raises
     if index == 0:
         for i in range(4):  # driver-loop: fixed BootstrapResult fields
             py_call(replacements.append, args[i + 2])
-        var interval = py_call(b.tuple.__new__, resample_result_layout(3, context), Python.tuple(args[6], args[7]))
+        var interval = py_call(b[].t_tuple.__new__, resample_result_layout(3, context), Python.tuple(args[6], args[7]))
         py_call(replacements.append, interval)
         py_call(replacements.append, args[8])
         py_call(replacements.append, args[9])
@@ -139,9 +140,9 @@ def resample_result_initialize(args: PythonObject, context: PythonObject) raises
             if py_get(interval_fields, nk[].k___del__) is not None:
                 raise Error("TypeError: resampling result replacement cannot release interval finalizers")
             native_release_weakrefs(previous, context)
-            var count = Int(py=py_call(py_attr(b.tuple, "__len__"), previous))
+            var count = Int(py=py_call(py_attr(b[].t_tuple, "__len__"), previous))
             for j in range(count):  # driver-loop: native interval elements can own callback-bearing values
-                native_release_admit(py_call(py_attr(b.tuple, "__getitem__"), previous, j), context)
+                native_release_admit(py_call(py_attr(b[].t_tuple, "__getitem__"), previous, j), context)
         else:
             native_release_admit(previous, context)
     for i in range(len(names)):  # driver-loop: commit only after all old owners passed release admission

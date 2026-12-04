@@ -10,6 +10,7 @@
 # (kernel_methods/native_call_run.mojo).
 from core.mode_answer import MODE_FAMILY_KERNEL, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.admitted_family_door import admit_family_meta, admit_family_weights
 from bindings.native_caller_frame_pack import native_frame_globals
@@ -281,7 +282,7 @@ def _km_route(binding: PythonObject, native: PythonObject) raises -> KmRoute:
 def km_extension(fields: PythonObject, binding: PythonObject, where: String, context: PythonObject) raises -> KmRoute:
     """`_KernelMethodBase._extension`: the binary's own compile-time mode
     must be the one requested. Answers the route of this operation."""
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var nk = svm_keys()
     var want = py_get(fields, nk[].k_numeric_mode, PythonObject(None))
     if want is None:
@@ -300,7 +301,7 @@ def km_extension(fields: PythonObject, binding: PythonObject, where: String, con
     # once it agreed with a requested mode, the check is skipped for that
     # binding and mode (a side record weak-keyed by the binding).
     var checked = trees_side_get(_KM_MODE_SLOT, binding)
-    if (checked is not None and py_type(checked) is b.tuple and len(checked) == 2 and py_contains(checked[0], want)
+    if (checked is not None and py_type(checked) is b[].t_tuple and len(checked) == 2 and py_contains(checked[0], want)
             and ((native is None and checked[1] is None) or (native is not None and checked[1] is native))):
         return _km_route(binding, native)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
@@ -315,7 +316,7 @@ def km_extension(fields: PythonObject, binding: PythonObject, where: String, con
         var wanted = py_get(codes, want, PythonObject(None))
         if wanted is None or Int(py=wanted) != got:
             var owner_name = py_get(py_fields(binding), nk[].k___name__, PythonObject("kernel methods binding"))
-            if py_type(owner_name) is not b.str:
+            if py_type(owner_name) is not b[].t_str:
                 raise Error("TypeError: kernel methods binding name must be a native string")
             raise Error("RuntimeError: mojolearn " + where + ": numeric_mode=" + family_repr(want) + " was requested "
                         + "but " + String(owner_name) + " reports compile-time mode code "

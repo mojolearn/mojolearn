@@ -179,7 +179,7 @@ def _tuple(values: List[Int]) raises -> PythonObject:
     var items = Python.list()
     for i in range(len(values)):  # driver-loop: over array rank metadata
         _ = py_call(items.append, PythonObject(values[i]))
-    return py_call(native_loaded_module("builtins").tuple, items)
+    return py_call(builtin_types()[].t_tuple, items)
 
 
 # COMPLEX64 RESULTS (lane fft-3, 2026-11-29). mojolearn.fft returns complex results as Arrays of dtype '<c8'
@@ -328,10 +328,10 @@ def _part(a: PythonObject, which: Int, context: PythonObject) raises -> PythonOb
     """The real (0) or imaginary (1) parts of a complex64 Array as a new C-order float32 Array of its shape, the
     words copied bit for bit by one strided memoryview read in C (lane fft-3)."""
     var nk = array_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var c = _as_c(a, context)
     var pairs = _call(_call(c._mv.cast, PythonObject("B")).cast, PythonObject("f"))
-    var part = _call(_attr(pairs, "__getitem__"), _call(b.slice, PythonObject(which), PythonObject(None), PythonObject(2)))
+    var part = _call(_attr(pairs, "__getitem__"), _call(b[].t_slice, PythonObject(which), PythonObject(None), PythonObject(2)))
     var store = _call(py_item(context, nk[].k_array_type), PythonObject("f"))
     _ = _call(store.frombytes, _call(part.tobytes))
     return _owned(store, c.shape, "<f4", "C", context)
@@ -381,8 +381,8 @@ def _reorder(a: PythonObject, src_order: String, target: PythonObject, context: 
     """`_reorder`: the elements of `a` into `target` in the other layout."""
     var shape = _ints(a.shape)
     if len(shape) <= 1 or Int(py=a.size) == 0:
-        var b = native_loaded_module("builtins")
-        _ = _call(_attr(native_buffer_view(target), "__setitem__"), _call(b.slice, PythonObject(None)), a._mv)
+        var b = builtin_types()
+        _ = _call(_attr(native_buffer_view(target), "__setitem__"), _call(b[].t_slice, PythonObject(None)), a._mv)
         return
     var cs = _c_strides(shape, 1)
     var fs = _f_strides(shape, 1)
@@ -411,8 +411,8 @@ def _admit(a: PythonObject, context: PythonObject) raises:
     # needs no ancestry walk; a subclass keeps the MRO check.
     if py_type(a) is py_item(context, nk[].k_array_class):
         return
-    var b = native_loaded_module("builtins")
-    var ancestry = py_call(py_item(b.type.__dict__, nk[].k___mro__).__get__, py_type(a))
+    var b = builtin_types()
+    var ancestry = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, py_type(a))
     for i in range(len(ancestry)):  # driver-loop: the connected Array class in the instance's ancestry
         if ancestry[i] is py_item(context, nk[].k_array_class):
             return
@@ -755,7 +755,7 @@ def _from_flat_as(cls: PythonObject, flat: PythonObject, shape: PythonObject, dt
                   context: PythonObject) raises -> PythonObject:
     """`Array._from_flat`: a C-order Array of Python values."""
     var nk = array_keys()
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var code = _code(dtype, context)
     var store = PythonObject(None)
     if dtype == "<f2":
@@ -763,7 +763,7 @@ def _from_flat_as(cls: PythonObject, flat: PythonObject, shape: PythonObject, dt
         if len(flat) > 0:
             var arguments = Python.list(PythonObject("<" + String(len(flat)) + "e"))
             _ = _call(arguments.extend, flat)
-            _ = _call(store.frombytes, _call_tuple(py_item(context, nk[].k_struct_pack), _call(b.tuple, arguments)))
+            _ = _call(store.frombytes, _call_tuple(py_item(context, nk[].k_struct_pack), _call(b[].t_tuple, arguments)))
     else:
         try:
             store = py_call_typed(py_item(context, nk[].k_array_type), code, flat)
@@ -787,18 +787,18 @@ def _flatten_fast(nested: PythonObject, context: PythonObject) raises -> PythonO
     # set(map(type)) over Python objects. Same answers: the scalar and row
     # classes are the exact members of the connected sets (int, float, bool;
     # list, tuple), so a subclass still takes the general reader.
-    var b = native_loaded_module("builtins")
+    var b = builtin_types()
     var kind = py_type(nested)
-    if (kind is not b.list and kind is not b.tuple) or len(nested) == 0:
+    if (kind is not b[].t_list and kind is not b[].t_tuple) or len(nested) == 0:
         return PythonObject(None)
     ref cpy = Python().cpython()
     var scalars = _member_addresses(py_item(context, nk[].k_scalar_type_set))
     var row_types = _member_addresses(py_item(context, nk[].k_row_type_set))
-    var list_class = Int(b.list._obj_ptr)
+    var list_class = Int(b[].t_list._obj_ptr)
     var get_list = cpy.lib.get_function[PyObjectPtr]("PyList_GetItem")
     var get_tuple = cpy.lib.get_function[PyObjectPtr]("PyTuple_GetItem")
     var n = len(nested)
-    var outer_list = kind is b.list
+    var outer_list = kind is b[].t_list
     var all_scalar = True
     var all_rows = True
     for i in range(n):  # driver-loop: classify each top-level item by its exact class address
@@ -812,7 +812,7 @@ def _flatten_fast(nested: PythonObject, context: PythonObject) raises -> PythonO
         if not all_scalar and not all_rows:
             return PythonObject(None)
     if all_scalar:
-        return Python.tuple(Python.tuple(PythonObject(n)), _call(b.list, nested))
+        return Python.tuple(Python.tuple(PythonObject(n)), _call(b[].t_list, nested))
     var width = -1
     for i in range(n):  # driver-loop: one equal-width check over the exact rows
         var row = PythonObject(from_borrowed=get_list(nested._obj_ptr, i) if outer_list else get_tuple(nested._obj_ptr, i))
@@ -1022,7 +1022,7 @@ def _sum(a: PythonObject, context: PythonObject) raises -> PythonObject:
         if _is_int(dtype):
             return PythonObject(0)
         if dtype == _C8:
-            return _call(native_loaded_module("builtins").complex, PythonObject(0.0), PythonObject(0.0))
+            return _call(builtin_types()[].t_complex, PythonObject(0.0), PythonObject(0.0))
         return PythonObject(0.0)
     var stat = _helper("reduce_stat", size, context)
     var code = py_get(py_item(context, nk[].k_native_codes), a.dtype)
@@ -1030,7 +1030,7 @@ def _sum(a: PythonObject, context: PythonObject) raises -> PythonObject:
         if code is None and dtype == _C8:
             # lane fft-3: complex(sum of the real parts, sum of the imaginary parts), each the float sum in storage
             # order of the float32 parts
-            return _call(native_loaded_module("builtins").complex, _sum(_part(a, 0, context), context),
+            return _call(builtin_types()[].t_complex, _sum(_part(a, 0, context), context),
                          _sum(_part(a, 1, context), context))
         var failure = _rebuild("reduce_stat")
         raise failure^
@@ -1105,8 +1105,8 @@ def _exact_in(given: PythonObject, dtype: String, context: PythonObject) raises 
 def _zero_flags(size: Int, context: PythonObject) raises -> PythonObject:
     """`array.array("B", bytes(size))`."""
     var nk = array_keys()
-    var b = native_loaded_module("builtins")
-    return _call(py_item(context, nk[].k_array_type), PythonObject("B"), _call(b.bytes, PythonObject(size)))
+    var b = builtin_types()
+    return _call(py_item(context, nk[].k_array_type), PythonObject("B"), _call(b[].t_bytes, PythonObject(size)))
 
 
 def _equal(a: PythonObject, other: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1314,16 +1314,16 @@ def _set_state(a: PythonObject, state: PythonObject, context: PythonObject) rais
     order, readonly)` from `_reduce_protocol`. A writable Array gets its own
     `array.array` store; a read-only one stays a read-only view of the bytes."""
     var nk = array_keys()
-    var b = native_loaded_module("builtins")
-    if py_type(state) is not b.tuple or len(state) != 5:
+    var b = builtin_types()
+    if py_type(state) is not b[].t_tuple or len(state) != 5:
         raise Error("TypeError: mojolearn: an Array pickle state is (bytes, shape, dtype, order, readonly)")
-    if py_type(state[1]) is not b.tuple:
+    if py_type(state[1]) is not b[].t_tuple:
         raise Error("TypeError: mojolearn: an Array pickle state carries its shape as a tuple")
     var dtype = String(state[2])
     var order = String(state[3])
     var code = _code(dtype, context)
     if _truth(state[4]):
-        var flat = array_from_buffer(py_item(context, nk[].k_array_class), _call(_call(b.memoryview, state[0]).cast, code), context)
+        var flat = array_from_buffer(py_item(context, nk[].k_array_class), _call(_call(b[].t_memoryview, state[0]).cast, code), context)
         _view_into(a, flat, state[1], dtype, order, context)
         return PythonObject(None)
     var store = _call(py_item(context, nk[].k_array_type), code)
@@ -1536,7 +1536,7 @@ def array_native_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
         # an Array (or the Array class) never is; the operation arguments
         # sit at 3.. in both.
         var first = args[1]
-        if py_type(first) is native_loaded_module("builtins").dict:
+        if py_type(first) is builtin_types()[].t_dict:
             var bound = _dispatch(op, args[2], first, args)
             return bound.steal_data()
         var result = _dispatch(op, first, args[2], args)

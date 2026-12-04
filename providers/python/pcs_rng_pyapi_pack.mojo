@@ -13,6 +13,7 @@
 # RandomStates and NumPy's supported state/reseed/set_bit_generator APIs are in
 # this contract. We neither inspect private object layouts nor repair them.
 from std.python import Python, PythonObject
+from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from std.sys import size_of
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
@@ -117,13 +118,13 @@ def _pcs_connect(context: PythonObject) raises -> PythonObject:
 def pcs_seed(seed: PythonObject, context: PythonObject) raises -> PythonObject:
     comptime assert size_of[PCSStatePointer]() == size_of[Int](), "NumPy bitgen_t requires pointer-sized Int"
     comptime assert size_of[PCSNextUInt32]() == size_of[PCSStatePointer](), "NumPy bitgen_t requires pointer-sized native function pointers"
-    var b = native_loaded_module("builtins")
-    if py_type(seed) is b.int:
+    var b = builtin_types()
+    if py_type(seed) is b[].t_int:
         return seed
     var record = py_get(context, "family_pcs_rng")
     if record is None:
         record = _pcs_connect(context)
-    if py_type(record) is not b.dict:
+    if py_type(record) is not b[].t_dict:
         raise Error("TypeError: PCS RNG admission requires its natively connected metadata")
     var state = seed
     var module = py_get(native_loaded_module("sys").modules, "numpy.random.mtrand")
