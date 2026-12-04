@@ -648,7 +648,7 @@ DEBT = {
     'providers/python/member_kernel_svm_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 4},
-    'providers/python/member_prep_boundary_door.mojo': {'native_loaded_module': 13},
+    'providers/python/member_prep_boundary_door.mojo': {'native_loaded_module': 12},
     'providers/python/member_qn_regressor_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/member_rfe_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_scaler_boundary_door.mojo': {'native_loaded_module': 1},
