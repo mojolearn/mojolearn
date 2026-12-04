@@ -11,6 +11,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_ann.ops_entry_device_fit import (
@@ -260,14 +261,6 @@ def ivf_rabitq_search_binding(addrs: PythonObject, params: PythonObject) raises 
 # Restore: git apply experiments/removed/dead_entries_x_ann.patch
 
 
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def _publish_ann_ops(module: PythonObject) raises:
     # The device column of the ANN operations table
     # (core/neighbors_entry_table_ann.mojo): the ANN search owner
@@ -316,8 +309,8 @@ def build__mojolearn_x_ann() -> PythonObject:
             # Restore: git apply experiments/removed/MOJOLEARN_IVF_PQ_RESIDENT_FIT_OFF.expdel2-01-base.patch
             m.def_function[ivf_pq_build_resident_binding]("x_ann_ivf_pq_build_resident")
             m.def_function[x_ann_index_export_codes_binding]("x_ann_index_export_codes")
-        m.def_function[numeric_mode_binding]("x_ann_numeric_mode")
-        m.def_function[vendor_binding]("x_ann_vendor")
+        m.def_function[entry_numeric_mode]("x_ann_numeric_mode")
+        m.def_function[entry_vendor]("x_ann_vendor")
         var published_module = m.finalize()
         _publish_ann_ops(published_module)
         comptime if IVF_PQ_RESIDENT_FIT:

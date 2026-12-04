@@ -8,20 +8,9 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
 from pharmadev.pharmadev_device import PHARMADEV_DEVICE_API
-
-
-def pharmadev_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def pharmadev_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def pharmadev_native_api_v1_binding() raises -> PythonObject:
@@ -36,8 +25,8 @@ def build__mojolearn_pharmadev() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_pharmadev")
-        m.def_function[pharmadev_vendor_binding]("pharmadev_vendor")
-        m.def_function[pharmadev_numeric_mode_binding]("pharmadev_numeric_mode")
+        m.def_function[entry_vendor]("pharmadev_vendor")
+        m.def_function[entry_numeric_mode]("pharmadev_numeric_mode")
         m.def_function[pharmadev_native_api_v1_binding]("pharmadev_native_api_v1")
         return m.finalize()
     except e:

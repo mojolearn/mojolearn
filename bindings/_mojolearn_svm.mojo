@@ -56,6 +56,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.vendor import COMPILED_VENDOR
 from svm.native_descriptor_dispatch import SVC_NATIVE_API
@@ -63,7 +64,7 @@ from svm.kernel_svm_member import kernel_svm_member_publish
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from svm.svr_native_device import SVR_DEVICE_API
 from svm.svc_native_device import SVC_DEVICE_API
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 # cgfin-c-svm: the epilogues, Platt, the shuffle and the row glue run on
 # the device (the CPU binding runs svm/host/svc_proba.mojo's host twin)
 from providers.python.svm_impl_svc_epilogue_pyapi_door import (
@@ -115,16 +116,6 @@ def svc_device_api_binding() raises -> PythonObject:
     and the resident query the kernel SVM door runs without a Python call."""
     var table = SVC_DEVICE_API.get_or_create_ptr()
     return neural_descriptor_capsule(table[].name, table[].entries)
-
-
-def svm_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL. The same shape as `gbdt_numeric_mode`, and for
-    the same reason: the wrapper reads it once and refuses to run if the
-    binary it loaded disagrees with the mode the package asked for. A
-    wrong-arm measurement that is correctly labelled by accident is the
-    failure this prevents."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def _c_rows(params: PythonObject, slot: Int, n_rows: Int, who: String) raises -> List[Float32]:
@@ -645,21 +636,8 @@ def svr_predict_resident_binding(
     return Python.list(Int(words[0]), Int(words[1]))
 
 
-
-def svm_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-
 
 
 def svm_scale_gamma_limbs_binding(
@@ -699,8 +677,8 @@ def build__mojolearn_svm() -> PythonObject:
         m.def_function[device_plan_log_binding]("device_plan_log")
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-        m.def_function[svm_vendor_binding]("svm_vendor")
-        m.def_function[svm_numeric_mode_binding]("svm_numeric_mode")
+        m.def_function[entry_vendor]("svm_vendor")
+        m.def_function[entry_numeric_mode]("svm_numeric_mode")
         m.def_function[svc_fit_binding]("svc_fit")
         m.def_function[svm_native_api_binding]("svm_binary_api_v1")
         m.def_function[svr_native_api_binding]("svr_native_api_v1")

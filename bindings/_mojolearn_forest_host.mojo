@@ -68,6 +68,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call as _balanced_call, py_type as _exact_type
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from bindings.host_helpers_pack import (
     all_finite_f32_binding,
@@ -83,7 +84,7 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, identical_exp64
+from checks.numerics import identical_exp64
 from ensemble.forest_host_groves import FOREST_GROVES_SABOTAGE
 from ensemble.forest_host_predict import (
     FOREST_HOST_SABOTAGE,
@@ -124,33 +125,6 @@ def _index(value: PythonObject) raises -> Int:
     return Int(py=_balanced_call(operator_module.index, value))
 
 
-def forest_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def forest_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def forest_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD (the CPU training
-    lane, 2026-09-13). Until COLUMN_CPU existed a host build fell through to
-    COLUMN_APPLE, and a matched hash under that fallthrough was luck for the
-    rows the byte LM reaches and would have been Apple's kNN repairs for a
-    host fit. `bindings/build_forest_host.sh` passes -D MOJOLEARN_COLUMN_CPU;
-    a build that reaches this file any other way stops here with the column
-    it got. The assert lives in this function because Mojo takes a
-    `comptime assert` inside a function body only, and PyInit registers this
-    function, so it is compiled in every build of the module."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "forest host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_forest_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `forest_host_detected_column` read-back. The 2026-09-13 phase 0
 # witness returned the name of the kernel matrix's detected column, which folds
 # to the GPU of the machine that ran the build, so the 0.8.5 CPU training
@@ -159,34 +133,6 @@ def forest_host_column_binding() raises -> PythonObject:
 # name and the build id) and packaging/linux/pack_wheel.py refused the wheel.
 # A vendor-neutral binary must not depend on the builder's accelerator; the
 # comptime assert above is the load-bearing check and needs no such witness.
-
-
-def forest_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary carries ANY of its sabotage arms on purpose.
-
-    BOTH arms, not just `FOREST_HOST_SABOTAGE`. The CTR arm
-    (`-D MOJOLEARN_GBDT_CTR_HOST_SABOTAGE=1`, `core/gbdt_host_ctr.mojo`) is
-    also exported on its own as `forest_host_gbdt_ctr_sabotage`, and until
-    2026-09-16 this read-back ignored it. A binding built with the CTR define
-    therefore recorded `sabotage: false` in a column's `host.families`, so the
-    column could not witness its own arm, and `_backend`'s
-    MOJOLEARN_HOST_ALLOW_SABOTAGE guard never fired for it either. The
-    committed column
-    `bench/results/identity_break/2026-09-15_gbdt-ctr-tables/cpu-x86-ctr-sabotage.json`
-    is classified as a PRODUCTION column by any reader that trusts this flag,
-    which is how the sabotage audit found it. The arm itself is
-    real and was watched to fail; what was missing is the read-back, and a
-    column that misreports which binary produced it undermines every verdict
-    read from it. `python/mojolearn/_forest_host.py` already ORs the two when
-    it decides whether to refuse the load; this makes the column say the same.
-    """
-    return PythonObject(FOREST_HOST_SABOTAGE or GBDT_CTR_HOST_SABOTAGE or FOREST_GROVES_SABOTAGE)
-
-
-def forest_host_groves_sabotage_binding() raises -> PythonObject:
-    """Whether this binary folds the 32 grove lanes in lane order on purpose
-    (DEVIATION 2961, `-D MOJOLEARN_FOREST_GROVES_SABOTAGE=1`)."""
-    return PythonObject(FOREST_GROVES_SABOTAGE)
 
 
 def _words(values: PythonObject) raises -> List[Int]:
@@ -300,11 +246,6 @@ def forest_host_gbdt_expand_ctr_binding(
     return PythonObject(wrote)
 
 
-def forest_host_gbdt_ctr_sabotage_binding() raises -> PythonObject:
-    """Whether this binary rotates every CTR table's counts on purpose."""
-    return PythonObject(GBDT_CTR_HOST_SABOTAGE)
-
-
 # TOMBSTONE: forest_host_gbdt_sigmoid (dead native entry: no live caller; ensemble.py calls forest_host_gbdt_sigmoid_pair) deleted 2026-10-26 by 65616e765; code recoverable at 485ba9cc1.
 # Restore: git apply experiments/removed/forest_host_gbdt_sigmoid.patch
 
@@ -334,14 +275,14 @@ def build__mojolearn_forest_host() -> PythonObject:
     comptime assert TREES_GUARDS_OK, "invalid integrated experiment configuration (trees guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_forest_host")
-        module.def_function[forest_host_numeric_mode_binding]("forest_host_numeric_mode")
-        module.def_function[forest_host_vendor_binding]("forest_host_vendor")
-        module.def_function[forest_host_column_binding]("forest_host_column")
-        module.def_function[forest_host_sabotage_binding]("forest_host_sabotage")
+        module.def_function[entry_numeric_mode]("forest_host_numeric_mode")
+        module.def_function[entry_host_vendor]("forest_host_vendor")
+        module.def_function[entry_host_column]("forest_host_column")
+        module.def_function[entry_flag[FOREST_HOST_SABOTAGE or GBDT_CTR_HOST_SABOTAGE or FOREST_GROVES_SABOTAGE]]("forest_host_sabotage")
         module.def_function[forest_host_rf_predict_proba_binding]("forest_host_rf_predict_proba")
         module.def_function[forest_host_rf_predict_reg_binding]("forest_host_rf_predict_reg")
         module.def_function[forest_host_et_predict_binding]("forest_host_et_predict")
-        module.def_function[forest_host_groves_sabotage_binding]("forest_host_groves_sabotage")
+        module.def_function[entry_flag[FOREST_GROVES_SABOTAGE]]("forest_host_groves_sabotage")
         module.def_function[forest_host_groves_prepare_binding]("forest_host_groves_prepare")
         module.def_function[forest_host_groves_predict_binding]("forest_host_groves_predict")
         module.def_function[forest_host_groves_release_binding]("forest_host_groves_release")
@@ -350,7 +291,7 @@ def build__mojolearn_forest_host() -> PythonObject:
         # Restore: git apply experiments/removed/forest_host_gbdt_sigmoid.patch
         module.def_function[forest_host_gbdt_sigmoid_pair_binding]("forest_host_gbdt_sigmoid_pair")
         module.def_function[forest_host_gbdt_expand_ctr_binding]("forest_host_gbdt_expand_ctr")
-        module.def_function[forest_host_gbdt_ctr_sabotage_binding]("forest_host_gbdt_ctr_sabotage")
+        module.def_function[entry_flag[GBDT_CTR_HOST_SABOTAGE]]("forest_host_gbdt_ctr_sabotage")
         module.def_function[all_finite_f32_binding]("all_finite_f32")
         module.def_function[all_finite_f64_binding]("all_finite_f64")
         module.def_function[cast_f64_to_f32_binding]("cast_f64_to_f32")

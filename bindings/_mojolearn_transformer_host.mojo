@@ -34,6 +34,7 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_caps
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 
 from core.hostptr import copy_f32, f32_ptr, read_f32
 from checks.kernel_matrix import (
@@ -41,7 +42,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from transformer.checks.transformer_fixture import TransformerWeights
 from transformer.host.transformer_block_host import (
     TRANSFORMER_HOST_SABOTAGE,
@@ -100,47 +100,12 @@ from transformer.transformer_host_binding_impl import (
 )
 
 
-def transformer_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "transformer host: IDENTICAL only; pass -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-        " (bindings/build_transformer_host.sh does)"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def transformer_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def transformer_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu"."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "transformer host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_transformer_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def transformer_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every GEMM leaf descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(TRANSFORMER_HOST_SABOTAGE)
-
-
-def transformer_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
 # TOMBSTONE: MOJOLEARN_IDN_ATTN_SOFTMAX=2 (slower) deleted 2026-10-10 by c1bf9d832; code recoverable at ca25d9321.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ATTN_SOFTMAX-arm2.patch
 
 
 # TOMBSTONE: transformer_attention_profile, transformer_session_info, transformer_decode_session_info and the backward timing entries (dead native entries: no live caller) deleted 2026-10-26 by 79853ceba; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_transformer.patch
-
-
-def transformer_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def _addrs(addrs: PythonObject, n: Int, what: String) raises -> List[Int]:
@@ -344,7 +309,6 @@ def transformer_backward_binding(
     return PythonObject(0)
 
 
-
 from transformer.experiments.profile import transformer_arithmetic_profile, transformer_arithmetic_profile_changed
 from transformer.host.neural_entry_host import publish_neural_transformer_host
 
@@ -390,12 +354,12 @@ def build__mojolearn_transformer_host() -> PythonObject:
         module.def_function[transformer_block_api_binding]("transformer_block_api_v1")
         module.def_function[transformer_arithmetic_profile_changed_binding]("transformer_arithmetic_profile_changed")
         module.def_function[transformer_arithmetic_profile_binding]("transformer_arithmetic_profile")
-        module.def_function[transformer_host_numeric_mode_binding]("transformer_host_numeric_mode")
-        module.def_function[transformer_host_vendor_binding]("transformer_host_vendor")
-        module.def_function[transformer_host_column_binding]("transformer_host_column")
-        module.def_function[transformer_host_sabotage_binding]("transformer_host_sabotage")
-        module.def_function[transformer_vendor_binding]("transformer_vendor")
-        module.def_function[transformer_numeric_mode_binding]("transformer_numeric_mode")
+        module.def_function[entry_host_numeric_mode]("transformer_host_numeric_mode")
+        module.def_function[entry_host_vendor]("transformer_host_vendor")
+        module.def_function[entry_host_column]("transformer_host_column")
+        module.def_function[entry_flag[TRANSFORMER_HOST_SABOTAGE]]("transformer_host_sabotage")
+        module.def_function[entry_host_vendor]("transformer_vendor")
+        module.def_function[entry_numeric_mode]("transformer_numeric_mode")
         # TOMBSTONE: transformer_attention_profile, transformer_session_info, transformer_decode_session_info and the backward timing entries (dead native entries: no live caller) deleted 2026-10-26 by 79853ceba; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_transformer.patch
         module.def_function[transformer_forward_binding]("transformer_forward")

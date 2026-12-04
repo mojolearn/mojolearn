@@ -78,6 +78,7 @@ from bindings.sha256_door import sha256_hexdigest
 from bindings.py_balanced import py_call, py_contains, py_get, py_setattr, py_setitem, py_type
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder, ExceptionType, raise_python_exception
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.native_error_class import error_without_class
 from std.sys.compile import is_defined
 
@@ -136,7 +137,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from tokenizer.encoding import (
     GPT2_ENDOFTEXT,
     GPT2_PAT_STR,
@@ -261,8 +261,6 @@ def optimizer_finalize_binding(owner: PythonObject) raises -> PythonObject:
 # Optimizer finalization uses its typed control and retained provider owner.
 
 
-
-
 def optimizer_finalize_descriptor_binding(context: PythonObject, owner: PythonObject) raises -> PythonObject:
     return optimizer_finalize_binding(owner)
 
@@ -286,42 +284,10 @@ def _flag(value: PythonObject, name: String) raises -> Bool:
     return Bool(py=value)
 
 
-def tokenizer_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def tokenizer_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def tokenizer_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "tokenizer host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_tokenizer_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `tokenizer_host_detected_column` read-back, for the reason
 # 8d16ce2f removed it from the forest and byte LM host bindings: the detected
 # column folds to the GPU of the machine that ran the build. The comptime
 # assert above is the check.
-
-
-def tokenizer_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary is a negative-control build: encode's ids in
-    reverse order (-D MOJOLEARN_TOKENIZER_HOST_SABOTAGE=1), ids swapped
-    across batch boundaries (-D MOJOLEARN_TOKENIZER_BATCH_SABOTAGE=1) or
-    the trainer's tie-break reversed (-D MOJOLEARN_BPE_TRAINER_SABOTAGE=1)."""
-    return PythonObject(
-        TOKENIZER_HOST_SABOTAGE
-        or TOKENIZER_BATCH_SABOTAGE
-        or BPE_TRAINER_SABOTAGE
-    )
 
 
 def tokenizer_host_runtime_classical_abi_binding() raises -> PythonObject:
@@ -1157,10 +1123,10 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         # next_stream), beside its draws (bindings/generator_draw_native_door.mojo).
         module.def_py_c_function(generator_state_c, "generator_state")
         module.def_py_c_function(user_objects_c, "user_objects_native_call")
-        module.def_function[tokenizer_host_numeric_mode_binding]("tokenizer_host_numeric_mode")
-        module.def_function[tokenizer_host_vendor_binding]("tokenizer_host_vendor")
-        module.def_function[tokenizer_host_column_binding]("tokenizer_host_column")
-        module.def_function[tokenizer_host_sabotage_binding]("tokenizer_host_sabotage")
+        module.def_function[entry_numeric_mode]("tokenizer_host_numeric_mode")
+        module.def_function[entry_host_vendor]("tokenizer_host_vendor")
+        module.def_function[entry_host_column]("tokenizer_host_column")
+        module.def_function[entry_flag[TOKENIZER_HOST_SABOTAGE or TOKENIZER_BATCH_SABOTAGE or BPE_TRAINER_SABOTAGE]]("tokenizer_host_sabotage")
         module.def_function[tokenizer_host_runtime_classical_abi_binding]("tokenizer_host_runtime_classical_abi")
         _ = module.add_type[BpeHandle]("_BpeHandle")
         module.def_function[bpe_load_binding]("bpe_load")

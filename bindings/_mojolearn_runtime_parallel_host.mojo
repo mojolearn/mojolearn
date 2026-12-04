@@ -9,8 +9,7 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
 from bindings.native_transport_door import transport_initialize
 from bindings.parallel_shard_native_door import parallel_shard_c, ParallelIvfOwner, ParallelNeighborOwner
@@ -34,28 +33,6 @@ from bindings.classical_parallel_door import classical_parallel_c
 from bindings.parallel_public_native_door import ParallelForestOwner
 
 comptime RUNTIME_PARALLEL_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_parallel_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime parallel host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_parallel_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_parallel_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime parallel host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_parallel_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_PARALLEL_SABOTAGE)
 
 
 # Registered by this owner, the one that allocates it (moved here from
@@ -176,10 +153,10 @@ def build__mojolearn_runtime_parallel_host() -> PythonObject:
         register_remotestatelifetime(module)
         # The lifetime owner of ExponentialSmoothing's resident device copy, allocated by tsa_native_call.
         register_tsa_hw_resident_owner(module)
-        module.def_function[runtime_parallel_host_numeric_mode_binding]("runtime_parallel_host_numeric_mode")
-        module.def_function[runtime_parallel_host_vendor_binding]("runtime_parallel_host_vendor")
-        module.def_function[runtime_parallel_host_column_binding]("runtime_parallel_host_column")
-        module.def_function[runtime_parallel_host_sabotage_binding]("runtime_parallel_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_parallel_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_parallel_host_vendor")
+        module.def_function[entry_host_column]("runtime_parallel_host_column")
+        module.def_function[entry_flag[RUNTIME_PARALLEL_SABOTAGE]]("runtime_parallel_host_sabotage")
         # Owner identities need the finalized type objects (Mojo 1.2 creates
         # them in finalize(); see bindings/native_owner_registry.mojo).
         var published = module.finalize()

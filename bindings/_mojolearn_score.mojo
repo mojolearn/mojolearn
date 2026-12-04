@@ -58,6 +58,7 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -69,21 +70,6 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_setattr
 from core.neighbors_entry_table import neighbors_vendor_word
 from metrics.r2_slot_device import r2_slot_run
-
-
-def score_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL; the same read-back as `metrics_numeric_mode`."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def score_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none' (`checks/vendor.mojo`), as `metrics_vendor` answers for
-    the metrics binding. `python/mojolearn/_backend.py` refuses at import
-    when this disagrees with the vendor directory the set was loaded from;
-    the sequence bridge reads it for the R^2 table's vendor word."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def _score_words(values: PythonObject) raises -> List[Int]:
@@ -135,8 +121,8 @@ def build__mojolearn_score() -> PythonObject:
         # R^2 for native callers in other modules (core/metrics_entry_table.mojo), published at module init as
         # the metrics binding published it; a build with no GPU vendor ("none") publishes nothing.
         publish_metrics_r2_device()
-        m.def_function[score_vendor_binding]("score_vendor")
-        m.def_function[score_numeric_mode_binding]("score_numeric_mode")
+        m.def_function[entry_vendor]("score_vendor")
+        m.def_function[entry_numeric_mode]("score_numeric_mode")
         m.def_function[accuracy_score_binding]("accuracy_score")
         m.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
         m.def_function[r2_score_binding]("r2_score")

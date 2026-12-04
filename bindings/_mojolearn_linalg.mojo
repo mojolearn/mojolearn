@@ -64,11 +64,11 @@ from std.time import perf_counter_ns
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from gemm.linalg_dispatch import LINALG_NATIVE_TABLE
 from gemm.linalg_native import _f32_ptr, _dev_f32, _dev_u16, _dev_i8, _dev_i32, _refuse_lowbit_shape, _LowbitSlot, _LOWBIT_POOL, _lowbit_run, _lowbit_tick, gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
 
-from checks.vendor import COMPILED_VENDOR
 
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
@@ -127,7 +127,6 @@ from gemm.checks.gemm_int15 import (
 )
 from gemm.contract import INT15_MAX_K, INT15_PROFILE_VERSION, OP_NN, OP_NT, OP_TN
 from max.gpu.host import DeviceBuffer
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from bindings.apple_fast_bf16_public_door import (
     initialize_fast_bf16_boundary,
     fast_bf16_available_binding,
@@ -138,13 +137,6 @@ from bindings.apple_fast_bf16_public_door import (
     public_fast_from_bf16_binding,
 )
 from gemm.causal_entry_device import publish_causal_linalg_device
-
-
-
-def linalg_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST,
-    1 IDENTICAL."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def linalg_profile_version_binding() raises -> PythonObject:
@@ -207,29 +199,12 @@ def gemm_binding(
     return PythonObject(result)
 
 
-def linalg_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
-
 # ===========================================================================
 # THE LOW-BIT PROFILES (lane/identical-lowbit-inference, 2026-09-17)
 # gemm/IDENTICAL_LOWBIT_CONTRACT.md. Same conventions as `gemm_binding`:
 # output address first, scalars in one `params` list whose order is written
 # out on both sides in the same words, the GIL released around the device.
 # ===========================================================================
-
-
-
-
-
 
 
 def gemm_bf16_binding(
@@ -338,7 +313,6 @@ def gemm_fused_binding(
         with GILReleased(Python()):
             gemm_fused_run(c_address, a_address, b_address, bias_address, resid_address, m, n, k, op, epi)
         return PythonObject(m * n)
-
 
 
 def quantize_int8_binding(
@@ -509,7 +483,6 @@ def from_bf16_binding(
     return PythonObject(result)
 
 
-
 def from_f16_binding(
     dst_addr: PythonObject, src_addr: PythonObject, params: PythonObject
 ) raises -> PythonObject:
@@ -653,12 +626,12 @@ def build__mojolearn_linalg() -> PythonObject:
         # entries remain for their other callers and the boundary tests.
         publish_causal_linalg_device()
         m.def_function[linalg_native_api_v1_binding]("linalg_native_api_v1")
-        m.def_function[linalg_vendor_binding]("linalg_vendor")
+        m.def_function[entry_vendor]("linalg_vendor")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[gemm_binding]("gemm")
-        m.def_function[linalg_numeric_mode_binding]("linalg_numeric_mode")
+        m.def_function[entry_numeric_mode]("linalg_numeric_mode")
         m.def_function[linalg_profile_version_binding](
             "linalg_profile_version"
         )

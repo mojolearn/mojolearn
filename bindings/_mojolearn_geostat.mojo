@@ -14,8 +14,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from geostat.device import run_device
 
 
@@ -34,21 +33,13 @@ def x_geostat_run_binding(words: PythonObject, count: PythonObject) raises -> Py
     return PythonObject(None)
 
 
-def x_geostat_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_geostat_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def build__mojolearn_geostat() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_geostat")
         m.def_function[x_geostat_run_binding]("x_geostat_run")
-        m.def_function[x_geostat_numeric_mode_binding]("geostat_numeric_mode")
-        m.def_function[x_geostat_vendor_binding]("geostat_vendor")
+        m.def_function[entry_numeric_mode]("geostat_numeric_mode")
+        m.def_function[entry_vendor]("geostat_vendor")
         return m.finalize()
     except e:
         abort(String("failed to create _mojolearn_geostat: ", e))

@@ -27,8 +27,8 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from spectral.host.spectral_oracle import (
     SPECTRAL_ORACLE_HOST_SABOTAGE,
@@ -36,48 +36,6 @@ from spectral.host.spectral_oracle import (
 from spectral.host.spectral_predict_host import (
     SPECTRAL_PREDICT_HOST_SABOTAGE,
 )
-
-
-def spectral_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def spectral_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def spectral_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_spectral_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "spectral host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_spectral_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def spectral_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary was built with -D MOJOLEARN_HOST_SABOTAGE=1 (the
-    gate's negative control): the spectral recluster seeded one draw off and
-    spectral predict's first non-trivial embedding column negated (also alone
-    under -D MOJOLEARN_SPECTRAL_PREDICT_SABOTAGE=1); the metrics host binding's
-    probe answered these with the metric and UMAP perturbations until lane
-    binding-split-3."""
-    return PythonObject(SPECTRAL_ORACLE_HOST_SABOTAGE or SPECTRAL_PREDICT_HOST_SABOTAGE)
-
-
-def spectral_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
-def spectral_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 from core.shared_slot import SharedSlot
@@ -104,12 +62,12 @@ def build__mojolearn_spectral_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_spectral_host")
         module.def_function[spectral_native_api_v1_binding]("spectral_native_api_v1")
-        module.def_function[spectral_host_numeric_mode_binding]("spectral_host_numeric_mode")
-        module.def_function[spectral_host_vendor_binding]("spectral_host_vendor")
-        module.def_function[spectral_host_column_binding]("spectral_host_column")
-        module.def_function[spectral_host_sabotage_binding]("spectral_host_sabotage")
-        module.def_function[spectral_vendor_binding]("spectral_vendor")
-        module.def_function[spectral_numeric_mode_binding]("spectral_numeric_mode")
+        module.def_function[entry_numeric_mode]("spectral_host_numeric_mode")
+        module.def_function[entry_host_vendor]("spectral_host_vendor")
+        module.def_function[entry_host_column]("spectral_host_column")
+        module.def_function[entry_flag[SPECTRAL_ORACLE_HOST_SABOTAGE or SPECTRAL_PREDICT_HOST_SABOTAGE]]("spectral_host_sabotage")
+        module.def_function[entry_host_vendor]("spectral_vendor")
+        module.def_function[entry_numeric_mode]("spectral_numeric_mode")
         var published_module = module.finalize()
         # SpectralClustering's member entry (spectral/spectral_member.mojo): its predict runs on this
         # image's spectral queries.

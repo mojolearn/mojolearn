@@ -13,8 +13,7 @@ from bindings.py_cpython_table import cpython_table
 comptime _TPFLAGS_LIST_SUBCLASS = UInt64(1) << 25  # Py_TPFLAGS_LIST_SUBCLASS
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 # TOMBSTONE: MOJOLEARN_NN14_BOUNDED_IM2COL (opt-in arm, default off; record EXP:1943 read) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 9418a556ae.
 # Restore: git apply experiments/removed/MOJOLEARN_NN14_BOUNDED_IM2COL.expdel2-25-neural.patch.
 
@@ -280,23 +279,6 @@ def adam_binding(w_addr: PythonObject, g_addr: PythonObject, mv_addr: PythonObje
     return PythonObject(n)
 
 
-def x_cnn_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_cnn_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_cnn_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_cnn host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_cnn_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_CNN_HOST_SABOTAGE)
-
-
 # DEVIATION 5718: resident arrays. On the CPU a resident array is a host
 # allocation and its handle is its address, so the `_r` entries are the
 # ordinary entries (the GPU binding's `_r` entries read device addresses).
@@ -361,10 +343,6 @@ def neural_tape_budget_binding() raises -> PythonObject:
 
 def neural_numerical_profile_binding() raises -> PythonObject:
     return PythonObject(neural_numerical_profile())
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
 
 
 # ------------------------------------------------ the table operations' Python entries
@@ -563,14 +541,14 @@ def build__mojolearn_x_cnn_host() -> PythonObject:
         # the native entry the CNN layer doors call (core/xcnn_entry_table.mojo)
         publish_x_cnn_host_entries()
         var m = PythonModuleBuilder("_mojolearn_x_cnn_host")
-        m.def_function[x_cnn_host_numeric_mode_binding]("x_cnn_host_numeric_mode")
-        m.def_function[x_cnn_host_vendor_binding]("x_cnn_host_vendor")
-        m.def_function[x_cnn_host_column_binding]("x_cnn_host_column")
+        m.def_function[entry_numeric_mode]("x_cnn_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_cnn_host_vendor")
+        m.def_function[entry_host_column]("x_cnn_host_column")
         m.def_function[csr_build_host_binding]("x_cnn_csr_build")
         m.def_function[gcn_loops_host_binding]("x_cnn_gcn_loops")
         m.def_function[perm_gather_host_binding]("x_cnn_perm_gather")
         m.def_function[vals_t_host_binding]("x_cnn_vals_t")
-        m.def_function[x_cnn_host_sabotage_binding]("x_cnn_host_sabotage")
+        m.def_function[entry_flag[X_CNN_HOST_SABOTAGE]]("x_cnn_host_sabotage")
         m.def_function[gemm_binding]("x_cnn_gemm")
         m.def_function[conv2d_forward_binding]("x_cnn_conv2d_forward")
         m.def_function[conv2d_backward_binding]("x_cnn_conv2d_backward")
@@ -602,7 +580,7 @@ def build__mojolearn_x_cnn_host() -> PythonObject:
         m.def_function[sage_backward_t_binding]("x_cnn_sage_backward_t")
         # TOMBSTONE: x_cnn_conv_block_forward / _backward (non-resident) and the host x_cnn_numeric_mode alias (dead native entries: every caller uses the _r entries / x_cnn_host_numeric_mode) deleted 2026-10-26 by 352103272; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_cnn.patch
-        m.def_function[vendor_binding]("x_cnn_vendor")
+        m.def_function[entry_host_vendor]("x_cnn_vendor")
         m.def_function[res_alloc_binding]("x_cnn_res_alloc")
         m.def_function[res_free_binding]("x_cnn_res_free")
         m.def_function[res_upload_binding]("x_cnn_res_upload")

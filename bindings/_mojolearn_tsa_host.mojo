@@ -43,6 +43,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call as _balanced_call
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from checks.kernel_matrix import (
@@ -51,7 +52,6 @@ from checks.kernel_matrix import (
     column_name,
 )
 
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from holtwinters.holtwinters_host_predict_impl import HW_PREDICT_SABOTAGE
 from holtwinters.host.hw_oracle import (
     HW_ORACLE_HOST_SABOTAGE,
@@ -67,38 +67,10 @@ from tsa.checks.kpss_oracle import KPSS_ORACLE_HOST_SABOTAGE
 from tsa.tsa_ops_host import publish_tsa_hw_ops_host
 
 
-def tsa_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def tsa_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def tsa_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_tsa_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "tsa host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_tsa_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `tsa_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build, so its name would land
 # in the vendor-neutral binary. The comptime assert above is the check.
-
-
-def tsa_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary splits the SSE fused multiply-add and walks the
-    KPSS series sums descending on purpose (-D MOJOLEARN_HOST_SABOTAGE=1,
-    the gate's negative control; one define, every arm, the lowest-bit flip
-    of `bindings/holtwinters_host_predict.mojo` included)."""
-    return PythonObject(HW_ORACLE_HOST_SABOTAGE or KPSS_ORACLE_HOST_SABOTAGE or KPSS_DECISION_SABOTAGE or HW_PREDICT_SABOTAGE)
 
 
 # The GPU binding's names, same contract.
@@ -112,10 +84,10 @@ def build__mojolearn_tsa_host() -> PythonObject:
     comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_tsa_host")
-        module.def_function[tsa_host_numeric_mode_binding]("tsa_host_numeric_mode")
-        module.def_function[tsa_host_vendor_binding]("tsa_host_vendor")
-        module.def_function[tsa_host_column_binding]("tsa_host_column")
-        module.def_function[tsa_host_sabotage_binding]("tsa_host_sabotage")
+        module.def_function[entry_numeric_mode]("tsa_host_numeric_mode")
+        module.def_function[entry_host_vendor]("tsa_host_vendor")
+        module.def_function[entry_host_column]("tsa_host_column")
+        module.def_function[entry_flag[HW_ORACLE_HOST_SABOTAGE or KPSS_ORACLE_HOST_SABOTAGE or KPSS_DECISION_SABOTAGE or HW_PREDICT_SABOTAGE]]("tsa_host_sabotage")
         # TOMBSTONE: hdbscan_host_predict_sabotage and the host tsa_vendor aliases (dead native entries: the host loader reads <prefix>_sabotage / <prefix>_vendor) deleted 2026-10-26 by 2013bdd1e; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_host_aliases.patch
         # TOMBSTONE: dead Python exports holtwinters_fit, holtwinters_forecast, holtwinters_predict (no product caller: the ExponentialSmoothing owner reaches these kernels through the published Holt-Winters operations table, core/tsa_entry_table.mojo; lane dw-forecast-tail) deleted 2026-11-21; code recoverable at 8e1fedd052.

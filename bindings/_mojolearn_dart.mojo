@@ -26,21 +26,11 @@ from core.experiment_guards_trees import TREES_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from xtrees.glue_runs import x_trees_glue_vendor
 from xtrees.dart_runs_device import publish_x_trees_dart_device
 from gbdt.dart_member import dart_member_publish_image
-
-
-def dart_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL, as `x_trees_numeric_mode` answers for the x_trees binding."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def dart_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # ---- DART (round, predict and the kept forest): no Python entries since lane
@@ -59,8 +49,8 @@ def build__mojolearn_dart() -> PythonObject:
     comptime assert TREES_GUARDS_OK, "invalid integrated experiment configuration (trees guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_dart")
-        m.def_function[dart_numeric_mode_binding]("dart_numeric_mode")
-        m.def_function[dart_vendor_binding]("dart_vendor")
+        m.def_function[entry_numeric_mode]("dart_numeric_mode")
+        m.def_function[entry_vendor]("dart_vendor")
         # The DART entry (round under DART_DEVICE, predict and kept forest always).
         publish_x_trees_dart_device(x_trees_glue_vendor(COMPILED_VENDOR))
         dart_member_publish_image(x_trees_glue_vendor(COMPILED_VENDOR))

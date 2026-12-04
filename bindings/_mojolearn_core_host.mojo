@@ -92,6 +92,7 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_call as _balanced_call
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
 
 from bindings.host_helpers_pack import (
@@ -233,48 +234,10 @@ def _index(value: PythonObject) raises -> Int:
     return Int(py=_balanced_call(operator_module.index, value))
 
 
-def core_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def core_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def core_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_core_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "core host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_core_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `core_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build, so its name would land
 # in the vendor-neutral binary. The comptime assert above is the check.
-
-
-def core_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary was built with -D MOJOLEARN_HOST_SABOTAGE=1: the
-    helpers are untouched by it (byte moves have no fold), the three k-NN
-    entries walk every distance chain descending under it and the k-means
-    fit adds one unit to every quantized centroid-sum cell (the gate's
-    negative control); refused outside the gate as one set."""
-    # lane/python-hotpath: -D MOJOLEARN_HOTPATH_SABOTAGE=1 sabotages ONLY the
-    # helpers of bindings/hotpath_helpers.mojo (so a divergence under it is
-    # theirs and not the k-NN fold's), and is refused outside the gate the
-    # same way, by being reported here.
-    return PythonObject(
-        CORE_HOST_SABOTAGE_DEFINE
-        or KNN_HOST_SABOTAGE
-        or KMEANS_ORACLE_HOST_SABOTAGE
-        or HOTPATH_SABOTAGE
-    )
 
 
 # The activity record (lane fx-verify-trace, 2026-11-20): verification
@@ -330,22 +293,12 @@ def activity_end_binding() raises -> PythonObject:
 # The base binding's names, same contract.
 
 
-def mojolearn_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
 def mojolearn_mode_policy_mask_binding() raises -> PythonObject:
     """The mode policy rows this binary was compiled with
     (`checks/mode_policy.mojo`): bit i set = row i relaxed. 0 in every
     identical build. Read by `python -m mojolearn verify`, which refuses an
     identical set that reports anything else."""
     return PythonObject(Int(mode_policy_mask()))
-
-
-def mojolearn_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 # TOMBSTONE: the core host transpose_f32 / cast_colmajor_f64_to_f32 exports deleted 2026-11-23 on lane/sab-host-missed-cls (no product caller); code recoverable at 4519097d38.
@@ -937,14 +890,14 @@ def build__mojolearn_core_host() -> PythonObject:
         module.def_function[spectral_preparation_native_api_v1_binding]("spectral_preparation_native_api_v1")
         # TOMBSTONE: LABELS_NATIVE_API_V1_V2 registrations deleted 2026-11-12 by round2-fixes-2; code recoverable at 8c8e62f56b. Restore: git apply experiments/removed/LABELS_NATIVE_API_V1_V2.patch
         module.def_function[labels_native_api_v3_binding]("labels_native_api_v3")
-        module.def_function[core_host_numeric_mode_binding]("core_host_numeric_mode")
-        module.def_function[core_host_vendor_binding]("core_host_vendor")
-        module.def_function[core_host_column_binding]("core_host_column")
-        module.def_function[core_host_sabotage_binding]("core_host_sabotage")
+        module.def_function[entry_numeric_mode]("core_host_numeric_mode")
+        module.def_function[entry_host_vendor]("core_host_vendor")
+        module.def_function[entry_host_column]("core_host_column")
+        module.def_function[entry_flag[CORE_HOST_SABOTAGE_DEFINE or KNN_HOST_SABOTAGE or KMEANS_ORACLE_HOST_SABOTAGE or HOTPATH_SABOTAGE]]("core_host_sabotage")
         module.def_function[activity_begin_binding]("activity_begin")
         module.def_function[activity_end_binding]("activity_end")
-        module.def_function[mojolearn_vendor_binding]("mojolearn_vendor")
-        module.def_function[mojolearn_numeric_mode_binding]("mojolearn_numeric_mode")
+        module.def_function[entry_host_vendor]("mojolearn_vendor")
+        module.def_function[entry_numeric_mode]("mojolearn_numeric_mode")
         module.def_function[mojolearn_mode_policy_mask_binding]("mojolearn_mode_policy_mask")
         module.def_function[knn_search_binding]("knn_search")
         module.def_function[knn_classify_binding]("knn_classify")

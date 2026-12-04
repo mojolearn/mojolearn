@@ -10,12 +10,12 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from core.shared_slot import SharedSlot
 from core.scaler_native_api import PrepProgramAPI
 from x_prep.transport_host import publish_x_prep_transport_host
 from x_prep.prep_program_native_host import PrepProgramHostKernels
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_prep.common import X_PREP_HOST_SABOTAGE
 from x_prep.host.program import run_program_host
@@ -50,31 +50,6 @@ def run_binding(arena_addr: PythonObject, arena_len: PythonObject, prog_addr: Py
     with GILReleased(Python()):
         run_program_host(fa, n, qa, s)
     return PythonObject(s)
-
-
-def x_prep_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_prep_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_prep_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_prep host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_prep_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_PREP_HOST_SABOTAGE)
-
-
-def x_prep_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_prep_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
 
 
 def _seed(v: PythonObject) raises -> UInt64:
@@ -176,13 +151,13 @@ def build__mojolearn_x_prep_host() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_prep_host")
         m.def_function[x_prep_native_api_v1_binding]("x_prep_native_api_v1")
-        m.def_function[x_prep_host_numeric_mode_binding]("x_prep_host_numeric_mode")
-        m.def_function[x_prep_host_vendor_binding]("x_prep_host_vendor")
-        m.def_function[x_prep_host_column_binding]("x_prep_host_column")
-        m.def_function[x_prep_host_sabotage_binding]("x_prep_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_prep_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_prep_host_vendor")
+        m.def_function[entry_host_column]("x_prep_host_column")
+        m.def_function[entry_flag[X_PREP_HOST_SABOTAGE]]("x_prep_host_sabotage")
         m.def_function[run_binding]("x_prep_run")
-        m.def_function[x_prep_numeric_mode_binding]("x_prep_numeric_mode")
-        m.def_function[x_prep_vendor_binding]("x_prep_vendor")
+        m.def_function[entry_numeric_mode]("x_prep_numeric_mode")
+        m.def_function[entry_host_vendor]("x_prep_vendor")
         # TOMBSTONE: x_prep_calib_folds, x_prep_maxabs_pool, x_prep_py2mojo (dead native entries: constant / reach probes nothing reads) deleted 2026-10-26 by bb4259d55; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_prep.patch
         # lane idn-int-prep: the host column runs the same programs as the

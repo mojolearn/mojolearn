@@ -11,6 +11,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from core.shared_slot import SharedSlot
 from core.scaler_native_api import PrepProgramAPI
 from x_prep.transport_device import publish_x_prep_transport_device
@@ -182,14 +183,6 @@ def maxabs_fit_direct_binding(x_addr: PythonObject, out_addr: PythonObject, ints
     with GILReleased(Python()):
         maxabs_fit_direct(xa, n, d, oa)
     return PythonObject(2 * d)
-
-
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 #: lane/apple-fast-prep (2026-10-02): the encoders' category fit takes the
@@ -386,8 +379,8 @@ def build__mojolearn_x_prep() -> PythonObject:
             m.def_function[maxabs_fit_direct_binding]("x_prep_maxabs_fit_direct")
         # TOMBSTONE: x_prep_calib_folds, x_prep_maxabs_pool, x_prep_py2mojo (dead native entries: constant / reach probes nothing reads) deleted 2026-10-26 by bb4259d55; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_prep.patch
-        m.def_function[numeric_mode_binding]("x_prep_numeric_mode")
-        m.def_function[vendor_binding]("x_prep_vendor")
+        m.def_function[entry_numeric_mode]("x_prep_numeric_mode")
+        m.def_function[entry_vendor]("x_prep_vendor")
         comptime if X_PREP_FAST_UNIQUE:
             m.def_function[fast_unique_binding]("x_prep_fast_unique")
         comptime if SPLINE_FAST_FUSED:

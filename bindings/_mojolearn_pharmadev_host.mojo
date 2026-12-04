@@ -10,51 +10,14 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from pharmadev.pharmadev_host import PHARMADEV_HOST_API
 from pharmadev.pharmadev_host_run import PD_HOST_SABOTAGE
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from bindings.pharmadev_family_door import x_pharmadev_c
-
-
-def pharmadev_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "pharmadev host: this binding compiles the IDENTICAL tier only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def pharmadev_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def pharmadev_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`: "cpu", or this does not build."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "pharmadev host: this binding compiles the CPU column only; pass -D MOJOLEARN_COLUMN_CPU"
-        " (bindings/build_pharmadev_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def pharmadev_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary flips the lowest bit of every unit's first output word on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(PD_HOST_SABOTAGE)
-
-
-def pharmadev_vendor_binding() raises -> PythonObject:
-    """"cpu": this binary computes on the host."""
-    return PythonObject(String("cpu"))
-
-
-def pharmadev_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def pharmadev_native_api_v1_binding() raises -> PythonObject:
@@ -71,12 +34,12 @@ def build__mojolearn_pharmadev_host() -> PythonObject:
         # (bindings/admitted_input_unpack.mojo, once per process either way).
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_pharmadev_c, "x_pharmadev_call")
-        m.def_function[pharmadev_host_numeric_mode_binding]("pharmadev_host_numeric_mode")
-        m.def_function[pharmadev_host_vendor_binding]("pharmadev_host_vendor")
-        m.def_function[pharmadev_host_column_binding]("pharmadev_host_column")
-        m.def_function[pharmadev_host_sabotage_binding]("pharmadev_host_sabotage")
-        m.def_function[pharmadev_vendor_binding]("pharmadev_vendor")
-        m.def_function[pharmadev_numeric_mode_binding]("pharmadev_numeric_mode")
+        m.def_function[entry_host_numeric_mode]("pharmadev_host_numeric_mode")
+        m.def_function[entry_host_vendor]("pharmadev_host_vendor")
+        m.def_function[entry_host_column]("pharmadev_host_column")
+        m.def_function[entry_flag[PD_HOST_SABOTAGE]]("pharmadev_host_sabotage")
+        m.def_function[entry_host_vendor]("pharmadev_vendor")
+        m.def_function[entry_numeric_mode]("pharmadev_numeric_mode")
         m.def_function[pharmadev_native_api_v1_binding]("pharmadev_native_api_v1")
         # The pin's owner inspection needs the finalized type (bindings/admitted_buffer_pin_owner_unpack.mojo); once
         # per import.

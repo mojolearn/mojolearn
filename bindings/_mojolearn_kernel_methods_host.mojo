@@ -41,6 +41,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
 from checks.kernel_matrix import (
@@ -70,40 +71,6 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_caps
 def kernel_methods_api_v1_binding() raises -> PythonObject:
     var api = KERNEL_METHOD_HOST_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
-
-def kernel_methods_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def kernel_methods_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def kernel_methods_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "kernel_methods host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_kernel_methods_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def kernel_methods_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every GEMM leaf descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(GEMM_ORACLE_HOST_SABOTAGE)
-
-
-def kernel_methods_vendor_binding() raises -> PythonObject:
-    """"cpu", the read-back `_backend.vendor()` expects on a CPU-only
-    install."""
-    return PythonObject(String("cpu"))
-
-
-def kernel_methods_numeric_mode_binding() raises -> PythonObject:
-    """The build's tier code; a host binding is IDENTICAL only, so 1."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 # ===========================================================================
@@ -360,12 +327,12 @@ def build__mojolearn_kernel_methods_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_kernel_methods_host")
         module.def_function[kernel_methods_api_v1_binding]("kernel_methods_api_v1")
-        module.def_function[kernel_methods_host_numeric_mode_binding]("kernel_methods_host_numeric_mode")
-        module.def_function[kernel_methods_host_vendor_binding]("kernel_methods_host_vendor")
-        module.def_function[kernel_methods_host_column_binding]("kernel_methods_host_column")
-        module.def_function[kernel_methods_host_sabotage_binding]("kernel_methods_host_sabotage")
-        module.def_function[kernel_methods_vendor_binding]("kernel_methods_vendor")
-        module.def_function[kernel_methods_numeric_mode_binding]("kernel_methods_numeric_mode")
+        module.def_function[entry_numeric_mode]("kernel_methods_host_numeric_mode")
+        module.def_function[entry_host_vendor]("kernel_methods_host_vendor")
+        module.def_function[entry_host_column]("kernel_methods_host_column")
+        module.def_function[entry_flag[GEMM_ORACLE_HOST_SABOTAGE]]("kernel_methods_host_sabotage")
+        module.def_function[entry_host_vendor]("kernel_methods_vendor")
+        module.def_function[entry_numeric_mode]("kernel_methods_numeric_mode")
         module.def_function[kernel_ridge_fit_binding]("kernel_ridge_fit")
         module.def_function[kernel_ridge_predict_binding]("kernel_ridge_predict")
         module.def_function[nystroem_fit_binding]("nystroem_fit")

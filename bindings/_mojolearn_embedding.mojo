@@ -33,6 +33,7 @@ from core.hostptr import f32_ptr, i32_ptr
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
@@ -66,16 +67,6 @@ from core.neural_entry_table import (
 # TOMBSTONE: MOJOLEARN_IDN_EMB_SCAN_DEFERRED (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
 # Tried: the default-on deferred dY non-finite scan of the resident embedding backward (EMB_SCAN_DEFERRED, lane neural-io-2: scan and partials queued ahead of the fold, read after the one final wait). Its _OFF arm, the eager scans kept here, WON: embedding NV 2.70 -> 2.28 ms (0.84x) / AMD 2.09 -> 1.94 ms (0.92x) with _OFF (nv2 v1056 -> v1059, amd a1156 -> a1159), digest 2753e61a unchanged. The eager scans are the only path; both defines are refused.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_EMB_SCAN_DEFERRED.patch; record in docs/TOMBSTONES.md.
-
-
-def embedding_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def embedding_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def embedding_table_release_binding(token_obj: PythonObject) raises -> PythonObject:
@@ -398,8 +389,8 @@ def build__mojolearn_embedding() -> PythonObject:
         # Neural-blocks entry table (core/neural_entry_table.mojo); the Python
         # entries remain for their other callers and the boundary tests.
         publish_neural_embedding_device()
-        m.def_function[embedding_vendor_binding]("embedding_vendor")
-        m.def_function[embedding_numeric_mode_binding]("embedding_numeric_mode")
+        m.def_function[entry_vendor]("embedding_vendor")
+        m.def_function[entry_numeric_mode]("embedding_numeric_mode")
         m.def_function[embedding_forward_binding]("embedding_forward")
         m.def_function[embedding_backward_binding]("embedding_backward")
         m.def_function[embedding_table_release_binding]("embedding_table_release")

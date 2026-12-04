@@ -57,6 +57,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.memory import unsafe_memcpy
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
@@ -120,53 +121,13 @@ from gaussian_process.host.sample_y_oracle import gpr_host_predict_cov, gpr_host
 from gaussian_process.host.gpc_oracle import gpc_host_fit
 
 
-def gp_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def gp_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def gp_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "gp host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_gp_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `gp_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build. The comptime assert
 # above is the check.
 
 
-def gp_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks the scaled distance's feature axis
-    descending on purpose (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative
-    control; `gpr_oracle.mojo::GPR_ORACLE_HOST_SABOTAGE`)."""
-    return PythonObject(GPR_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def gp_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
-def gp_numeric_mode_binding() raises -> PythonObject:
-    """The build's tier code; `_gp_impl.py::_extension` and
-    `_cholesky_impl.py` refuse a binary that disagrees with the requested
-    mode. A host binding is IDENTICAL only, so this answers 1."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def gpr_fit_binding(
@@ -614,12 +575,12 @@ def build__mojolearn_gp_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_gp_host")
         module.def_function[gp_native_api_v1_binding]("gp_native_api_v1")
-        module.def_function[gp_host_numeric_mode_binding]("gp_host_numeric_mode")
-        module.def_function[gp_host_vendor_binding]("gp_host_vendor")
-        module.def_function[gp_host_column_binding]("gp_host_column")
-        module.def_function[gp_host_sabotage_binding]("gp_host_sabotage")
-        module.def_function[gp_vendor_binding]("gp_vendor")
-        module.def_function[gp_numeric_mode_binding]("gp_numeric_mode")
+        module.def_function[entry_numeric_mode]("gp_host_numeric_mode")
+        module.def_function[entry_host_vendor]("gp_host_vendor")
+        module.def_function[entry_host_column]("gp_host_column")
+        module.def_function[entry_flag[GPR_ORACLE_HOST_SABOTAGE]]("gp_host_sabotage")
+        module.def_function[entry_host_vendor]("gp_vendor")
+        module.def_function[entry_numeric_mode]("gp_numeric_mode")
         module.def_function[gpr_fit_binding]("gpr_fit")
         module.def_function[gpr_predict_binding]("gpr_predict")
         module.def_function[gpr_sample_y_binding]("gpr_sample_y")

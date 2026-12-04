@@ -11,10 +11,9 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.sys.compile import is_defined
 from bindings.classical_cluster_door import classical_cluster_c
 from bindings.kmeans_owner_boundary_door import KMeansResidentOwner, kmeans_resident_owner_pins
@@ -25,28 +24,6 @@ from bindings.agglo_native_boundary_door import AggloReferenceOwner, AggloHolder
 from bindings.kde_admission_boundary_unpack import KDEAdmissionOwner
 
 comptime RUNTIME_CLUSTER_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_cluster_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime cluster host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_cluster_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_cluster_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime cluster host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_cluster_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_CLUSTER_SABOTAGE)
 
 
 def register_hdbscan_query_record(mut module: PythonModuleBuilder) raises:
@@ -162,10 +139,10 @@ def build__mojolearn_runtime_cluster_host() -> PythonObject:
         register_AggloReferenceOwner(module)
         register_AggloHolder(module)
         module.def_py_c_function(classical_cluster_c, "family_cluster_native_call")
-        module.def_function[runtime_cluster_host_numeric_mode_binding]("runtime_cluster_host_numeric_mode")
-        module.def_function[runtime_cluster_host_vendor_binding]("runtime_cluster_host_vendor")
-        module.def_function[runtime_cluster_host_column_binding]("runtime_cluster_host_column")
-        module.def_function[runtime_cluster_host_sabotage_binding]("runtime_cluster_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_cluster_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_cluster_host_vendor")
+        module.def_function[entry_host_column]("runtime_cluster_host_column")
+        module.def_function[entry_flag[RUNTIME_CLUSTER_SABOTAGE]]("runtime_cluster_host_sabotage")
         # Owner identities need the finalized type objects (Mojo 1.2 creates
         # them in finalize(); see bindings/native_owner_registry.mojo).
         var published = module.finalize()

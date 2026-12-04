@@ -23,14 +23,12 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.core_py2mojo_rows_pyapi_pack import py2mojo_rows_device_binding
 from core.py2mojo_linear import py2mojo_linear_flags
 from x_linear.device import linear_ctx as _p2m_ctx
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.sys.compile import is_defined
-from checks.numerics import NUMERIC_IDENTICAL
 
 
 def best_alpha_binding(scores_addr: PythonObject, n: PythonObject) raises -> PythonObject:
@@ -114,14 +112,6 @@ def decision_binding(x_addr: PythonObject, wb_addr: PythonObject, dims: PythonOb
 # Restore: git apply experiments/removed/dead_entries_x_linear.patch
 
 
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def py2mojo_rows_binding(mode: PythonObject, src_addr: PythonObject, dst_addr: PythonObject,
                          params: PythonObject) raises -> PythonObject:
     """lane/apple-fast-py2mojo-linear: per-row probability glue on the
@@ -152,10 +142,10 @@ def build__mojolearn_x_linear() -> PythonObject:
         # TOMBSTONE: x_linear_glm_ydom, x_linear_cls1_flags (dead native entries: constant / switch-word probes nothing reads) deleted 2026-10-26 by 44fc3b5bb; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_linear.patch
         m.def_function[decision_binding]("x_linear_decision")
-        m.def_function[numeric_mode_binding]("x_linear_numeric_mode")
+        m.def_function[entry_numeric_mode]("x_linear_numeric_mode")
         # TOMBSTONE: x_linear_glm_ydom, x_linear_cls1_flags (dead native entries: constant / switch-word probes nothing reads) deleted 2026-10-26 by 44fc3b5bb; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_linear.patch
-        m.def_function[vendor_binding]("x_linear_vendor")
+        m.def_function[entry_vendor]("x_linear_vendor")
         m.def_function[py2mojo_rows_binding]("py2mojo_rows")
         m.def_function[py2mojo_linear_flags_binding]("py2mojo_linear_flags")
         var published_module = m.finalize()

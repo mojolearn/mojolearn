@@ -74,6 +74,7 @@ from core.numeric_profile_parts_sabotage import np_entry_parts
 from training.mojolearn_neural_host_impl import _opt_read, _write, _run_forward, _run_decode_steps, _m1_weights, _mamba1_run, _m2_weights, _mamba2_run, _m3_weights, _mamba3_run
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from core.hostptr import copy_f32, f32_ptr, read_f32, read_i32
 from checks.kernel_matrix import (
@@ -81,7 +82,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from training.samba_entry_table_neural_host import publish_samba_neural_host_primitives
 from gemm.contract import GEMM_ORACLE_HOST_SABOTAGE
 from gemm.host.neural_gemm import gemm_oracle
@@ -207,12 +207,6 @@ def _params_tail(params: PythonObject, n: Int, what: String) raises -> List[Int]
     return out^
 
 
-
-
-
-
-
-
 def neural_primitives_api_binding() raises -> PythonObject:
     var api = NATIVE_HOST_PRIMITIVE_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
@@ -231,31 +225,6 @@ def transformer_block_api_binding() raises -> PythonObject:
 def mamba_block_api_binding() raises -> PythonObject:
     var api = NATIVE_HOST_MAMBA_BLOCK_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
-
-
-def neural_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "neural host: IDENTICAL only; pass -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-        " (bindings/build_neural_host.sh does)"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def neural_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def neural_host_column_binding() raises -> PythonObject:
-    """THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "neural host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_neural_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def neural_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(GEMM_ORACLE_HOST_SABOTAGE)
 
 
 # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
@@ -313,8 +282,6 @@ def transformer_forward_fresh_binding(
 # spelling, which is what makes "a step equals the prefill" a property of
 # the arithmetic rather than of two implementations agreeing by luck.
 # ---------------------------------------------------------------------------
-
-
 
 
 def transformer_forward_binding(
@@ -451,10 +418,6 @@ def _shape3(params: PythonObject, n: Int, what: String) raises -> List[Int]:
     return out^
 
 
-
-
-
-
 # TOMBSTONE: mamba1_session_info, mamba1_forward_fresh, mamba2_forward_fresh (dead native entries: no live caller) deleted 2026-10-26 by 391118b63; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_mamba.patch
 
@@ -483,10 +446,6 @@ def mamba1_decode_step_binding(addrs: PythonObject, params: PythonObject) raises
     with GILReleased(Python()):
         _mamba1_run(a, b, 1, dm, position)
     return PythonObject(0)
-
-
-
-
 
 
 def mamba2_forward_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -531,10 +490,6 @@ def mamba2_decode_step_binding(addrs: PythonObject, params: PythonObject) raises
     with GILReleased(Python()):
         out_len = _mamba2_run(a, b, 1, dm, q0, dt_lo, dt_hi)
     return PythonObject(out_len)
-
-
-
-
 
 
 def mamba3_forward_fresh_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -652,10 +607,10 @@ def build__mojolearn_neural_host() -> PythonObject:
         module.def_function[transformer_block_api_binding]("transformer_block_api_v1")
         module.def_function[mamba_block_api_binding]("mamba_block_api_v1")
         module.def_function[sha256_hex_binding]("sha256_hex")
-        module.def_function[neural_host_numeric_mode_binding]("neural_host_numeric_mode")
-        module.def_function[neural_host_vendor_binding]("neural_host_vendor")
-        module.def_function[neural_host_column_binding]("neural_host_column")
-        module.def_function[neural_host_sabotage_binding]("neural_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("neural_host_numeric_mode")
+        module.def_function[entry_host_vendor]("neural_host_vendor")
+        module.def_function[entry_host_column]("neural_host_column")
+        module.def_function[entry_flag[GEMM_ORACLE_HOST_SABOTAGE]]("neural_host_sabotage")
         module.def_function[transformer_forward_fresh_binding]("transformer_forward_fresh")
         module.def_function[transformer_forward_binding]("transformer_forward")
         module.def_function[transformer_forward_int15_binding]("transformer_forward_int15")

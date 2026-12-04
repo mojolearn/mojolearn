@@ -10,9 +10,8 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.native_process_pool_type_door import register_process_pool_owner
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.sys.compile import is_defined
 from bindings.native_transport_door import transport_initialize
 from bindings.transformer_public_native_door import transformer_public_c
@@ -59,28 +58,6 @@ def causal_lm_parameters_form_c[form: Int](py_self: PyObjectPtr, args_ptr: PyObj
         return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
 
 comptime RUNTIME_NEURAL_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_neural_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime neural host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_neural_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_neural_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime neural host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_neural_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_NEURAL_SABOTAGE)
 
 
 def build__mojolearn_runtime_neural_host() -> PythonObject:
@@ -141,10 +118,10 @@ def build__mojolearn_runtime_neural_host() -> PythonObject:
         module.def_py_c_function(causal_public_c[15], "causal_state_init")
         module.def_py_c_function(causal_public_c[16], "causal_lm_repr")
         module.def_py_c_function(causal_public_c[17], "causal_state_repr")
-        module.def_function[runtime_neural_host_numeric_mode_binding]("runtime_neural_host_numeric_mode")
-        module.def_function[runtime_neural_host_vendor_binding]("runtime_neural_host_vendor")
-        module.def_function[runtime_neural_host_column_binding]("runtime_neural_host_column")
-        module.def_function[runtime_neural_host_sabotage_binding]("runtime_neural_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_neural_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_neural_host_vendor")
+        module.def_function[entry_host_column]("runtime_neural_host_column")
+        module.def_function[entry_flag[RUNTIME_NEURAL_SABOTAGE]]("runtime_neural_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_neural_host: ", error))

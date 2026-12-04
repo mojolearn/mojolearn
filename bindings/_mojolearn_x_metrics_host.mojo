@@ -11,12 +11,11 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.memory import bitcast
 from x_metrics.epilogue import expected_mi, row_sum_range
 from x_metrics.epilogue import scatter_rows, encode_small_i64, first_rows_i32
 from x_metrics.epilogue import expected_mi_tasks, row_sum_range_tasks
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_metrics.common import X_METRICS_HOST_SABOTAGE, IP
 from x_metrics.host.program import run_program_host
 from x_metrics.host.out_ranges_impl import check_out_ranges
@@ -64,31 +63,6 @@ def run_out_binding(arena_addr: PythonObject, arena_len: PythonObject, prog_addr
 # length out. Each raises on any case its Python fallback decides.
 
 
-def x_metrics_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_metrics_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_metrics_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_metrics host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_metrics_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_METRICS_HOST_SABOTAGE)
-
-
-def x_metrics_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_metrics_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
 # TOMBSTONE: x_metrics_dev_put/_free/_live/_take_rows, x_metrics_py2mojo_core, x_metrics_idn_fam2 (dead native entries: no public call reaches them) deleted 2026-10-26 by c209716bf; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_x_metrics.patch
 
@@ -102,15 +76,15 @@ def build__mojolearn_x_metrics_host() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_metrics_host")
-        m.def_function[x_metrics_host_numeric_mode_binding]("x_metrics_host_numeric_mode")
-        m.def_function[x_metrics_host_vendor_binding]("x_metrics_host_vendor")
-        m.def_function[x_metrics_host_column_binding]("x_metrics_host_column")
-        m.def_function[x_metrics_host_sabotage_binding]("x_metrics_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_metrics_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_metrics_host_vendor")
+        m.def_function[entry_host_column]("x_metrics_host_column")
+        m.def_function[entry_flag[X_METRICS_HOST_SABOTAGE]]("x_metrics_host_sabotage")
         m.def_function[run_binding]("x_metrics_run")
         m.def_function[metrics_program_native_api_v1_binding]("metrics_program_native_api_v1")
         m.def_function[run_out_binding]("x_metrics_run_out")
-        m.def_function[x_metrics_numeric_mode_binding]("x_metrics_numeric_mode")
-        m.def_function[x_metrics_vendor_binding]("x_metrics_vendor")
+        m.def_function[entry_numeric_mode]("x_metrics_numeric_mode")
+        m.def_function[entry_host_vendor]("x_metrics_vendor")
         # TOMBSTONE: x_metrics_dev_put/_free/_live/_take_rows, x_metrics_py2mojo_core, x_metrics_idn_fam2 (dead native entries: no public call reaches them) deleted 2026-10-26 by c209716bf; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_metrics.patch
         var published_module = m.finalize()

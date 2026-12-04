@@ -30,6 +30,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 # `_index`: the estimators host binding's, now the leaf both import (lane binding-split-2).
 from bindings.host_estimators_index_unpack import _index
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -55,52 +56,7 @@ from kde.host.kde_oracle import KDE_ORACLE_HOST_SABOTAGE
 from dbscan.density_host_impl import labeled_reference_predict_host_run
 
 
-def density_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def density_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def density_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_density_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "density host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_density_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def density_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary sums every logsumexp row, increments the first final
-    DBSCAN label and walks every dot product descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control; the estimators
-    host binding's answer for the density arithmetic it carried)."""
-    return PythonObject(
-        KDE_ORACLE_HOST_SABOTAGE
-        or CLASSICAL_HOST_SABOTAGE
-        or DBSCAN_ORACLE_HOST_SABOTAGE
-        or LABELED_PREDICT_HOST_SABOTAGE
-    )
-
-
 # The GPU binding's names, same contract.
-
-
-def density_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def density_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
 
 
 def kde_score_samples_binding(
@@ -268,8 +224,6 @@ def kde_native_api_v1_binding() raises -> PythonObject:
     return neural_descriptor_capsule(api[].name, api[].entries)
 
 
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_density_host.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -277,12 +231,12 @@ def build__mojolearn_density_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_density_host")
-        module.def_function[density_host_numeric_mode_binding]("density_host_numeric_mode")
-        module.def_function[density_host_vendor_binding]("density_host_vendor")
-        module.def_function[density_host_column_binding]("density_host_column")
-        module.def_function[density_host_sabotage_binding]("density_host_sabotage")
-        module.def_function[density_vendor_binding]("density_vendor")
-        module.def_function[density_numeric_mode_binding]("density_numeric_mode")
+        module.def_function[entry_numeric_mode]("density_host_numeric_mode")
+        module.def_function[entry_host_vendor]("density_host_vendor")
+        module.def_function[entry_host_column]("density_host_column")
+        module.def_function[entry_flag[KDE_ORACLE_HOST_SABOTAGE or CLASSICAL_HOST_SABOTAGE or DBSCAN_ORACLE_HOST_SABOTAGE or LABELED_PREDICT_HOST_SABOTAGE]]("density_host_sabotage")
+        module.def_function[entry_host_vendor]("density_vendor")
+        module.def_function[entry_numeric_mode]("density_numeric_mode")
         # The estimators host binding's registrations of these entries, in its
         # order (lane binding-split-2 moved them with their bodies).
         module.def_function[kde_score_samples_binding]("kde_score_samples")

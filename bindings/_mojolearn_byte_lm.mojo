@@ -39,6 +39,7 @@ from std.time import perf_counter_ns
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from training.byte_lm_teardown_switch import byte_lm_teardown_with_gil
 from training.byte_lm_binding_impl import (
@@ -56,7 +57,6 @@ from core.step_phase import (
     step_counts_now,
     step_counts_report,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from training.byte_lm_afn import BYTE_LM_FAST_APPLE
 from core.neural_context import neural_ctx
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
@@ -69,7 +69,6 @@ from training.byte_lm_session_ops import (
 )
 from bindings.sha256_door import sha256_hexdigest
 comptime _NEURAL_CTX = BYTE_LM_NEURAL_CTX
-from checks.vendor import COMPILED_VENDOR
 from gemm.checks.gemm_identical import TUNED_STAGE_FTZ, GEMM_REUSE_GROUP_WS
 from training.checks.optimizer_contract import OptimizerConfig
 from training.checks.train_loop import download_f32
@@ -144,14 +143,6 @@ def byte_lm_session_close_binding(session: PythonObject) raises -> PythonObject:
     var owner = session.downcast_value_ptr[ByteLMSession]()
     owner[].close()
     return PythonObject(0)
-
-
-def byte_lm_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def byte_lm_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def byte_lm_profile_binding() raises -> PythonObject:
@@ -657,8 +648,8 @@ def build__mojolearn_byte_lm() -> PythonObject:
         # through the trainer table published below (lane calltable-byte-lm).
         # These Python entries remain only for unconverted callers: the Python
         # session methods of python/mojolearn/_byte_lm_impl.py, tools and tests.
-        module.def_function[byte_lm_numeric_mode_binding]("byte_lm_numeric_mode")
-        module.def_function[byte_lm_vendor_binding]("byte_lm_vendor")
+        module.def_function[entry_numeric_mode]("byte_lm_numeric_mode")
+        module.def_function[entry_vendor]("byte_lm_vendor")
         module.def_function[byte_lm_profile_binding]("byte_lm_profile")
         # TOMBSTONE: byte_lm_run (dead native entry: v1 default-shape ABI, only caller tools/byte_lm_config_binding_check.py, deleted with it) deleted 2026-11-18 by lane/fx-dead-small; code recoverable at 7c1aad6561.
         module.def_function[byte_lm_config_profile_binding]("byte_lm_config_profile")

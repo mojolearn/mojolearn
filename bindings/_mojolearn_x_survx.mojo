@@ -20,8 +20,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from survx.survx_device import survx_run_device
 
 
@@ -40,14 +39,6 @@ def x_survx_run_binding(words: PythonObject, count: PythonObject) raises -> Pyth
     return PythonObject(None)
 
 
-def x_survx_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_survx_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_survx.mojo (the per-binding build)
 # and in the merged roots tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_x_survx() -> PythonObject:
@@ -55,8 +46,8 @@ def build__mojolearn_x_survx() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_survx")
         m.def_function[x_survx_run_binding]("x_survx_run")
-        m.def_function[x_survx_numeric_mode_binding]("x_survx_numeric_mode")
-        m.def_function[x_survx_vendor_binding]("x_survx_vendor")
+        m.def_function[entry_numeric_mode]("x_survx_numeric_mode")
+        m.def_function[entry_vendor]("x_survx_vendor")
         return m.finalize()
     except e:
         abort(String("failed to create _mojolearn_x_survx: ", e))

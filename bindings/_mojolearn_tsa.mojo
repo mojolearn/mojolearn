@@ -46,9 +46,8 @@ from core.experiment_guards_series import SERIES_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
 
 from holtwinters.resident_state import holtwinters_resident_count
 from tsa.tsa_ops_device import publish_tsa_hw_ops_device
@@ -59,26 +58,6 @@ def holtwinters_resident_count_binding() raises -> PythonObject:
     return PythonObject(holtwinters_resident_count())
 
 
-def tsa_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL; the same read-back as `svm_numeric_mode`.
-    box-run-2 (2026-10-05): this binding exported no `*_numeric_mode`, so the
-    wave native import smoke (tools/identical_wave_native_build.py) refused it
-    in both arms. Read-back only; no kernel or bits change."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def tsa_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_tsa.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -86,8 +65,8 @@ def build__mojolearn_tsa() -> PythonObject:
     comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_tsa")
-        m.def_function[tsa_vendor_binding]("tsa_vendor")
-        m.def_function[tsa_numeric_mode_binding]("tsa_numeric_mode")
+        m.def_function[entry_vendor]("tsa_vendor")
+        m.def_function[entry_numeric_mode]("tsa_numeric_mode")
         # TOMBSTONE: dead Python exports holtwinters_fit, holtwinters_forecast, holtwinters_predict (no product caller: the ExponentialSmoothing owner reaches these kernels through the published Holt-Winters operations table, core/tsa_entry_table.mojo; lane dw-forecast-tail) deleted 2026-11-21; code recoverable at 8e1fedd052.
         # Restore: git apply experiments/removed/dead_entries_tsa_hw_calls.patch
         # The in-sample prediction runs on the device (one thread per cell);

@@ -9,8 +9,7 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
 from bindings.native_transport_door import transport_initialize
 from bindings.byte_lm_host_trainer_native_door import byte_lm_host_trainer_c
@@ -21,28 +20,6 @@ from std.python.bindings import lookup_py_type_object
 from bindings.py_type_registry import py_type_absent, py_type_attach
 
 comptime RUNTIME_BYTE_TRAINER_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_byte_trainer_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime byte trainer host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_byte_trainer_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_byte_trainer_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime byte trainer host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_byte_trainer_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_BYTE_TRAINER_SABOTAGE)
 
 
 # Registered by this owner, the one that allocates it (moved here from
@@ -76,10 +53,10 @@ def build__mojolearn_runtime_byte_trainer_host() -> PythonObject:
         # The trainer state handle byte_lm_trainer_call allocates. The resident
         # session is a typed field of that state, no longer a Python object.
         register_bytelmtrainerowner(module)
-        module.def_function[runtime_byte_trainer_host_numeric_mode_binding]("runtime_byte_trainer_host_numeric_mode")
-        module.def_function[runtime_byte_trainer_host_vendor_binding]("runtime_byte_trainer_host_vendor")
-        module.def_function[runtime_byte_trainer_host_column_binding]("runtime_byte_trainer_host_column")
-        module.def_function[runtime_byte_trainer_host_sabotage_binding]("runtime_byte_trainer_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_byte_trainer_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_byte_trainer_host_vendor")
+        module.def_function[entry_host_column]("runtime_byte_trainer_host_column")
+        module.def_function[entry_flag[RUNTIME_BYTE_TRAINER_SABOTAGE]]("runtime_byte_trainer_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_byte_trainer_host: ", error))

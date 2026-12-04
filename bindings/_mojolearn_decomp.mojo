@@ -42,6 +42,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
@@ -565,20 +566,6 @@ def _publish_decomp_pca_ops(module: PythonObject) raises:
     py_setattr(module, "decomp_pca_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
 
-def decomp_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL; the same read-back as `estimators_numeric_mode`."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def decomp_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none' (`checks/vendor.mojo`), as `estimators_vendor` answers for
-    the estimators binding. `python/mojolearn/_backend.py` refuses at import
-    when this disagrees with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def build__mojolearn_decomp() -> PythonObject:
     comptime assert DECOMPOSITION_GUARDS_OK, "invalid integrated experiment configuration (decomposition guards)"
     try:
@@ -586,8 +573,8 @@ def build__mojolearn_decomp() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[decomp_vendor_binding]("decomp_vendor")
-        m.def_function[decomp_numeric_mode_binding]("decomp_numeric_mode")
+        m.def_function[entry_vendor]("decomp_vendor")
+        m.def_function[entry_numeric_mode]("decomp_numeric_mode")
         # The estimators binding's registrations of these entries, in its order
         # (lane binding-split-2 moved them with their bodies).
         m.def_function[pca_fit_binding]("pca_fit")

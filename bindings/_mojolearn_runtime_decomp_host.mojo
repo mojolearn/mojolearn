@@ -10,12 +10,11 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from providers.python.pca_query_cache_pyapi_unpack import PCAQueryCache
 from bindings.tsvd_owner_boundary_unpack import TSVDResidentOwner
 from bindings.ipca_owner_boundary_door import IPCAResidentOwner
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.sys.compile import is_defined
 from bindings.pca_native_door import pca_c
 from bindings.decomp_native_door import decomp_c
@@ -29,28 +28,6 @@ from bindings.ipca_native_door import ipca_c
 from bindings.tsvd_native_door import tsvd_c
 
 comptime RUNTIME_DECOMP_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_decomp_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime decomp host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_decomp_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_decomp_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime decomp host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_decomp_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_DECOMP_SABOTAGE)
 
 
 def register_pca_query_cache(mut module: PythonModuleBuilder) raises:
@@ -106,10 +83,10 @@ def build__mojolearn_runtime_decomp_host() -> PythonObject:
         module.def_py_c_function(jl_c, "jl_native_call")
         module.def_py_c_function(ipca_c, "ipca_native_call")
         module.def_py_c_function(tsvd_c, "tsvd_native_call")
-        module.def_function[runtime_decomp_host_numeric_mode_binding]("runtime_decomp_host_numeric_mode")
-        module.def_function[runtime_decomp_host_vendor_binding]("runtime_decomp_host_vendor")
-        module.def_function[runtime_decomp_host_column_binding]("runtime_decomp_host_column")
-        module.def_function[runtime_decomp_host_sabotage_binding]("runtime_decomp_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_decomp_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_decomp_host_vendor")
+        module.def_function[entry_host_column]("runtime_decomp_host_column")
+        module.def_function[entry_flag[RUNTIME_DECOMP_SABOTAGE]]("runtime_decomp_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_decomp_host: ", error))

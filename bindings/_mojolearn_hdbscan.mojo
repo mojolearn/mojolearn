@@ -29,6 +29,7 @@ from std.python import Python, PythonObject
 from core.hdbscan_query_api import hdbscan_soft_shape_refusal as _soft_shape_refusal
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from hdbscan.native_query_device import HDBSCAN_QUERY_DEVICE_API
 from hdbscan.native_query_device_doors import _hdbscan_predict_run
 from hdbscan.mojolearn_hdbscan_run import (
@@ -42,21 +43,6 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_caps
 from hdbscan.impl.hdbscan_door_impl import hdbscan_fit_door_run, prediction_data_door_run
 
 
-
-from checks.numerics import GLOBAL_NUMERIC_MODE
-from checks.vendor import COMPILED_VENDOR
-
-
-
-
-def hdbscan_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def hdbscan_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
@@ -455,8 +441,8 @@ def build__mojolearn_hdbscan() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[hdbscan_vendor_binding]("hdbscan_vendor")
-        m.def_function[hdbscan_numeric_mode_binding]("hdbscan_numeric_mode")
+        m.def_function[entry_vendor]("hdbscan_vendor")
+        m.def_function[entry_numeric_mode]("hdbscan_numeric_mode")
         m.def_function[hdbscan_fit_binding]("hdbscan_fit")
         m.def_function[hdbscan_fit_native_api_v1_binding]("hdbscan_fit_native_api_v1")
         m.def_function[hdbscan_query_native_api_v1_binding]("hdbscan_query_native_api_v1")

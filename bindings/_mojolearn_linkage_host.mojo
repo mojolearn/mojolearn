@@ -33,6 +33,7 @@ from bindings.host_solver_index_unpack import _index
 from hierarchy.linkage_fit_host_impl import linkage_fit_host_into
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from hierarchy.solver_descriptor_host import HIERARCHY_SOLVER_HOST_API
 from hierarchy.host.linkage_host import LINKAGE_HOST_SABOTAGE
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -43,7 +44,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
 
 
 def hierarchy_solver_native_api_v1_binding() raises -> PythonObject:
@@ -94,46 +94,7 @@ def linkage_fit_binding(
     return PythonObject(-1)
 
 
-def linkage_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def linkage_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def linkage_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_linkage_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "linkage host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_linkage_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def linkage_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary is the gate's negative control
-    (-D MOJOLEARN_HOST_SABOTAGE=1): the linkage host's own arm of that define,
-    `hierarchy/host/linkage_host.mojo::LINKAGE_HOST_SABOTAGE`."""
-    return PythonObject(LINKAGE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def linkage_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
-def linkage_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_linkage_host.mojo
@@ -143,12 +104,12 @@ def build__mojolearn_linkage_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_linkage_host")
-        module.def_function[linkage_host_numeric_mode_binding]("linkage_host_numeric_mode")
-        module.def_function[linkage_host_vendor_binding]("linkage_host_vendor")
-        module.def_function[linkage_host_column_binding]("linkage_host_column")
-        module.def_function[linkage_host_sabotage_binding]("linkage_host_sabotage")
-        module.def_function[linkage_vendor_binding]("linkage_vendor")
-        module.def_function[linkage_numeric_mode_binding]("linkage_numeric_mode")
+        module.def_function[entry_numeric_mode]("linkage_host_numeric_mode")
+        module.def_function[entry_host_vendor]("linkage_host_vendor")
+        module.def_function[entry_host_column]("linkage_host_column")
+        module.def_function[entry_flag[LINKAGE_HOST_SABOTAGE]]("linkage_host_sabotage")
+        module.def_function[entry_host_vendor]("linkage_vendor")
+        module.def_function[entry_numeric_mode]("linkage_numeric_mode")
         module.def_function[linkage_fit_binding]("linkage_fit")
         module.def_function[hierarchy_solver_native_api_v1_binding]("hierarchy_solver_native_api_v1")
         return module.finalize()

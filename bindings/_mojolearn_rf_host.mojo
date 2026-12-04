@@ -65,6 +65,7 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call as _balanced_call, py_type as _exact_type
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from bindings.forest_export_binding_unpack import (
     forest_export_py_list_f64,
@@ -82,7 +83,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from ensemble.forest_host_predict import rf_host_predict, rf_host_trees
 from bindings.forest_host_strict_binding_pack import (
     forest_strict_prepare_host_binding, forest_strict_predict_host_binding, forest_strict_release_host_binding,
@@ -143,50 +143,13 @@ def _index(value: PythonObject) raises -> Int:
     return Int(py=_balanced_call(operator_module.index, value))
 
 
-def rf_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def rf_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def rf_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "rf host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_rf_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
 # There is no `rf_host_detected_column` read-back, for the reason 8d16ce2f
 # removed it from the forest and byte LM host bindings: the detected column
 # folds to the GPU of the machine that ran the build. The comptime assert
 # above is the check.
 
 
-def rf_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary draws every bootstrap row from the next Philox
-    subsequence on purpose (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's
-    negative control; `ensemble/host/rf_oracle.mojo::RF_ORACLE_HOST_SABOTAGE`)."""
-    return PythonObject(RF_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def rf_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
-
-
-def rf_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
 
 
 def _forest_out(forest: RfHostForest) raises -> PythonObject:
@@ -524,12 +487,12 @@ def build__mojolearn_rf_host() -> PythonObject:
         # The families' member entries (core/member_abi.mojo) over this forest entry.
         tree_member_publish_image("cpu")
         forest_member_publish_image("cpu")
-        module.def_function[rf_host_numeric_mode_binding]("rf_host_numeric_mode")
-        module.def_function[rf_host_vendor_binding]("rf_host_vendor")
-        module.def_function[rf_host_column_binding]("rf_host_column")
-        module.def_function[rf_host_sabotage_binding]("rf_host_sabotage")
-        module.def_function[rf_vendor_binding]("rf_vendor")
-        module.def_function[rf_numeric_mode_binding]("rf_numeric_mode")
+        module.def_function[entry_numeric_mode]("rf_host_numeric_mode")
+        module.def_function[entry_host_vendor]("rf_host_vendor")
+        module.def_function[entry_host_column]("rf_host_column")
+        module.def_function[entry_flag[RF_ORACLE_HOST_SABOTAGE]]("rf_host_sabotage")
+        module.def_function[entry_host_vendor]("rf_vendor")
+        module.def_function[entry_numeric_mode]("rf_numeric_mode")
         # TOMBSTONE: the legacy-arm rf/et fits and rf_regressor_fit_session_export (dead native entries: reached only by the deleted MOJOLEARN_FOREST_EXPORT=legacy arm / no caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch
         module.def_function[rf_classifier_fit_export_binding]("rf_classifier_fit_export")

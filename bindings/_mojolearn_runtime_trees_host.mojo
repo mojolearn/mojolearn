@@ -9,34 +9,11 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
 from bindings.classical_trees_door import classical_trees_c
 
 comptime RUNTIME_TREES_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_trees_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime trees host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_trees_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_trees_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime trees host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_trees_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_TREES_SABOTAGE)
 
 
 def build__mojolearn_runtime_trees_host() -> PythonObject:
@@ -44,10 +21,10 @@ def build__mojolearn_runtime_trees_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_runtime_trees_host")
         module.def_py_c_function(classical_trees_c, "trees_native_call")
-        module.def_function[runtime_trees_host_numeric_mode_binding]("runtime_trees_host_numeric_mode")
-        module.def_function[runtime_trees_host_vendor_binding]("runtime_trees_host_vendor")
-        module.def_function[runtime_trees_host_column_binding]("runtime_trees_host_column")
-        module.def_function[runtime_trees_host_sabotage_binding]("runtime_trees_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_trees_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_trees_host_vendor")
+        module.def_function[entry_host_column]("runtime_trees_host_column")
+        module.def_function[entry_flag[RUNTIME_TREES_SABOTAGE]]("runtime_trees_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_trees_host: ", error))

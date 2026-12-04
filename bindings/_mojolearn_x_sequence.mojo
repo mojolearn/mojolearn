@@ -8,6 +8,7 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from std.python._cpython import PyObjectPtr
 from sequence.model_device_dispatch import NATIVE_MODEL_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -125,14 +126,6 @@ from core.shared_slot import SharedSlot
 #: host zero-filled outputs per call removed; same launches, no bit moves).
 # TOMBSTONE: MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF (old path, A/B owed and never run) deleted 2026-11-15 by lane/expdel2-02-base; code recoverable at 193542c352.
 # Restore: git apply experiments/removed/MOJOLEARN_SEQ_MOE_DEVICE_IO_OFF.patch; record in docs/TOMBSTONES.md.
-
-
-def numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def resident_release_binding(owner: PythonObject) raises -> PythonObject:
@@ -776,8 +769,8 @@ def build__mojolearn_x_sequence() -> PythonObject:
         cnn_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
         sequence_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
         forecast_seq_member_publish(Int(GLOBAL_NUMERIC_MODE), xseq_vendor_word(COMPILED_VENDOR), Int(XSEQ_DEVICE_OWNER.get_or_create_ptr()))
-        m.def_function[numeric_mode_binding]("x_sequence_numeric_mode")
-        m.def_function[vendor_binding]("x_sequence_vendor")
+        m.def_function[entry_numeric_mode]("x_sequence_numeric_mode")
+        m.def_function[entry_vendor]("x_sequence_vendor")
         m.def_function[resident_release_binding]("x_sequence_resident_release")
         m.def_function[resident_slots_binding]("x_sequence_resident_slots")
         m.def_function[rnn_fit_binding]("rnn_fit")

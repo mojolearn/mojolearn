@@ -30,11 +30,10 @@ from resample.resample_impl import resample_store_indices
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from resample.host.resample_native import RESAMPLE_NATIVE_TABLE
 
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.resample_statistics import MC_DIMS
 from resample.host.resample_host import (
     RESAMPLE_HOST_SABOTAGE,
@@ -51,49 +50,8 @@ from resample.mojolearn_resample_host_run import (
 )
 
 
-def resample_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "resample host: this binding restates the IDENTICAL arms only;"
-        " bindings/build_host_family.sh passes -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def resample_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def resample_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "resample host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_resample_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def resample_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary shifts every per-replicate and per-chunk tree's
-    chunk boundaries by one value on purpose (-D MOJOLEARN_HOST_SABOTAGE=1,
-    the gate's negative control)."""
-    return PythonObject(RESAMPLE_HOST_SABOTAGE)
-
-
-def resample_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
 # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-
-
-def resample_vendor_binding() raises -> PythonObject:
-    """"cpu": this binary computes on the host."""
-    return PythonObject(String("cpu"))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_resample_host.mojo
@@ -114,14 +72,14 @@ def build__mojolearn_resample_host() -> PythonObject:
     comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_resample_host")
-        m.def_function[resample_host_numeric_mode_binding]("resample_host_numeric_mode")
-        m.def_function[resample_host_vendor_binding]("resample_host_vendor")
-        m.def_function[resample_host_column_binding]("resample_host_column")
-        m.def_function[resample_host_sabotage_binding]("resample_host_sabotage")
-        m.def_function[resample_vendor_binding]("resample_vendor")
+        m.def_function[entry_host_numeric_mode]("resample_host_numeric_mode")
+        m.def_function[entry_host_vendor]("resample_host_vendor")
+        m.def_function[entry_host_column]("resample_host_column")
+        m.def_function[entry_flag[RESAMPLE_HOST_SABOTAGE]]("resample_host_sabotage")
+        m.def_function[entry_host_vendor]("resample_vendor")
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-        m.def_function[resample_numeric_mode_binding]("resample_numeric_mode")
+        m.def_function[entry_numeric_mode]("resample_numeric_mode")
         m.def_function[resample_native_api_v1_binding]("resample_native_api_v1")
         return m.finalize()
     except e:

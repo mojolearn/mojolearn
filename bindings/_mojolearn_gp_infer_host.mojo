@@ -30,6 +30,7 @@ from core.experiment_guards_kernel import KERNEL_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from bindings.gp_host_predict_pack import gpc_ovr_combine_binding, gpc_predict_binding, gpr_predict_binding
 from checks.kernel_matrix import (
@@ -39,37 +40,6 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gaussian_process.host.gpr_oracle import GPR_ORACLE_HOST_SABOTAGE
-
-
-def gp_infer_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def gp_infer_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def gp_infer_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu"."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "gp inference host: this binding compiles the CPU column only;"
-        " pass -D MOJOLEARN_COLUMN_CPU (bindings/build_gp_infer_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def gp_infer_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary was built with -D MOJOLEARN_HOST_SABOTAGE=1, the
-    gate's negative control."""
-    return PythonObject(GPR_ORACLE_HOST_SABOTAGE)
-
-
-def gp_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def gp_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_gp_infer_host.mojo
@@ -102,12 +72,12 @@ def build__mojolearn_gp_infer_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_gp_infer_host")
         module.def_function[gp_native_api_v1_binding]("gp_native_api_v1")
-        module.def_function[gp_infer_host_numeric_mode_binding]("gp_infer_host_numeric_mode")
-        module.def_function[gp_infer_host_vendor_binding]("gp_infer_host_vendor")
-        module.def_function[gp_infer_host_column_binding]("gp_infer_host_column")
-        module.def_function[gp_infer_host_sabotage_binding]("gp_infer_host_sabotage")
-        module.def_function[gp_vendor_binding]("gp_vendor")
-        module.def_function[gp_numeric_mode_binding]("gp_numeric_mode")
+        module.def_function[entry_numeric_mode]("gp_infer_host_numeric_mode")
+        module.def_function[entry_host_vendor]("gp_infer_host_vendor")
+        module.def_function[entry_host_column]("gp_infer_host_column")
+        module.def_function[entry_flag[GPR_ORACLE_HOST_SABOTAGE]]("gp_infer_host_sabotage")
+        module.def_function[entry_host_vendor]("gp_vendor")
+        module.def_function[entry_numeric_mode]("gp_numeric_mode")
         module.def_function[gpr_predict_binding]("gpr_predict")
         module.def_function[gpc_predict_binding]("gpc_predict")
         var published = module.finalize()

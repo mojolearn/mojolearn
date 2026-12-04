@@ -28,6 +28,7 @@ from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from mixture.host.gmm_native_host import GMM_NATIVE_HOST_API
 from mixture.mixture_member import mixture_member_publish
@@ -40,37 +41,6 @@ from checks.kernel_matrix import (
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE
 from bindings.mixture_host_scoring_pack import gmm_sample_binding
-
-
-def mixture_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def mixture_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def mixture_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu"."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "mixture host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_mixture_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def mixture_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary walks every GEMM leaf descending on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(GEMM_ORACLE_HOST_SABOTAGE)
-
-
-def mixture_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def mixture_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def mixture_native_api_v1_binding() raises -> PythonObject:
@@ -90,12 +60,12 @@ def build__mojolearn_mixture_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_mixture_host")
-        module.def_function[mixture_host_numeric_mode_binding]("mixture_host_numeric_mode")
-        module.def_function[mixture_host_vendor_binding]("mixture_host_vendor")
-        module.def_function[mixture_host_column_binding]("mixture_host_column")
-        module.def_function[mixture_host_sabotage_binding]("mixture_host_sabotage")
-        module.def_function[mixture_vendor_binding]("mixture_vendor")
-        module.def_function[mixture_numeric_mode_binding]("mixture_numeric_mode")
+        module.def_function[entry_numeric_mode]("mixture_host_numeric_mode")
+        module.def_function[entry_host_vendor]("mixture_host_vendor")
+        module.def_function[entry_host_column]("mixture_host_column")
+        module.def_function[entry_flag[GEMM_ORACLE_HOST_SABOTAGE]]("mixture_host_sabotage")
+        module.def_function[entry_host_vendor]("mixture_vendor")
+        module.def_function[entry_numeric_mode]("mixture_numeric_mode")
         # TOMBSTONE: the GaussianMixture Python entries gmm_fit, gmm_score_samples, gmm_predict_proba, gmm_predict and gmm_score_bic_aic (dead: the mixture door calls mixture_native_api_v1) deleted 2026-11-11 by 04229c83d5; code recoverable at 04229c83d5^.
         # Restore: git apply experiments/removed/dead_entries_gmm_python.patch
         module.def_function[gmm_sample_binding]("gmm_sample")

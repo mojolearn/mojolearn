@@ -72,6 +72,7 @@ from std.python import Python, PythonObject
 from bindings.sha256_door import sha256_hexdigest
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
@@ -80,7 +81,6 @@ from providers.python.neural_descriptor_pyapi_door import neural_descriptor_caps
 from training.optimizer_native_gpu import OPTIMIZER_NATIVE_GPU_API
 # One process-lifetime DeviceContext per binding and tier (core/neural_context.mojo).
 comptime _NEURAL_CTX = "MojolearnNeuralTrainingContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3"
-from checks.vendor import COMPILED_VENDOR
 from training.samba_entry_table_training import publish_samba_training_primitives
 from max.gpu.host import DeviceContext, HostBuffer
 
@@ -133,33 +133,6 @@ from training.samba_ops import (
 # `samba_resident_enabled` entry; the Samba stack program table publication.)
 from core.philox_neural import neural_rng_host
 from training.causal_entry_device import publish_causal_training_device
-
-
-def training_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL. The same shape as `gbdt_numeric_mode`, and for
-    the same reason: the wrapper reads it once and refuses to run if the
-    binary it loaded disagrees with the mode the package asked for. A
-    wrong-arm measurement that is correctly labelled by accident is the
-    failure this prevents.
-
-    **UNDER FAST THIS LANE HAS NO CONTRACT AT ALL.** `checks/numerics.mojo`
-    compiles the pinned helpers away, so the loss and the optimizer are the
-    same loops spelled in whatever arithmetic the vendor's compiler chose.
-    They still run and they still train; they promise nothing about bits.
-    """
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def training_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back: the answer
-    comes from the binary that actually loaded, never from the directory it
-    sat in or from the environment. `python/mojolearn/_backend.py` refuses at
-    import when this disagrees with the vendor directory the set was loaded
-    from."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # TOMBSTONE: clip_grad_norm, clip_pool_fault_available, optimizer_resident_copy_dev exports (dead native entries: no live caller; clip_grad_norm_ runs optimizer_door_clip) deleted 2026-10-26 by c76141c5c; code recoverable at a88745022.
@@ -926,8 +899,6 @@ def neural_rng_binding(
 # lane/dw-autograd-seq (recoverable at 6184091ce8): the door calls the native table instead.
 
 
-
-
 def residual_dropout_binding(x_addr: PythonObject,residual_addr: PythonObject,
     output_addr: PythonObject,params: PythonObject) raises -> PythonObject:
     var args = residual_dropout_args(params)
@@ -1038,8 +1009,8 @@ def build__mojolearn_training() -> PythonObject:
         # entries remain for their other callers and the boundary tests.
         publish_causal_training_device()
         m.def_function[sha256_hex_binding]("sha256_hex")
-        m.def_function[training_vendor_binding]("training_vendor")
-        m.def_function[training_numeric_mode_binding]("training_numeric_mode")
+        m.def_function[entry_vendor]("training_vendor")
+        m.def_function[entry_numeric_mode]("training_numeric_mode")
         # TOMBSTONE: clip_grad_norm, clip_pool_fault_available, optimizer_resident_copy_dev exports (dead native entries: no live caller; clip_grad_norm_ runs optimizer_door_clip) deleted 2026-10-26 by c76141c5c; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_training.patch
         m.def_function[accumulate_pool_fault_available_binding]("accumulate_pool_fault_available")

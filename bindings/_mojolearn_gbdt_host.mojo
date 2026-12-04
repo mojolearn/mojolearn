@@ -90,6 +90,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
 from core.hostptr import f32_ptr, f64_ptr, u32_ptr
 from bindings.gbdt_fit_boundary_unpack import gbdt_fit_args_py
@@ -134,28 +135,7 @@ from checks.kernel_matrix import (
     column_name,
 )
 from checks.mode_policy import mode_policy_mask
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from gbdt.host.gbdt_oracle import GBDT_ORACLE_HOST_SABOTAGE
-
-
-def gbdt_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def gbdt_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def gbdt_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives in
-    a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_host_family.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "gbdt host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_gbdt_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
 
 
 # There is no `gbdt_host_detected_column` read-back, for the reason 8d16ce2f
@@ -164,21 +144,7 @@ def gbdt_host_column_binding() raises -> PythonObject:
 # above is the check.
 
 
-def gbdt_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary adds 1.0 to the Newton walker's Hessian
-    regularizer and to the RMSE arm's leaf regularizer on purpose
-    (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control;
-    `gbdt/host/gbdt_oracle.mojo::GBDT_ORACLE_HOST_SABOTAGE`)."""
-    return PythonObject(GBDT_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def gbdt_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
 
 
 def gbdt_mode_policy_mask_binding() raises -> PythonObject:
@@ -187,10 +153,6 @@ def gbdt_mode_policy_mask_binding() raises -> PythonObject:
     identical build. Read by `python -m mojolearn verify`, which refuses an
     identical set that reports anything else."""
     return PythonObject(Int(mode_policy_mask()))
-
-
-def gbdt_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def gbdt_fit_binding(
@@ -489,12 +451,12 @@ def build__mojolearn_gbdt_host() -> PythonObject:
         gbdt_entry_publish["MojolearnGbdtEntryOwnerHostV1"]("cpu", gbdt_host_entry_v1)
         # The Gbdt member (gbdt/gbdt_member.mojo), after the gbdt entry.
         gbdt_member_publish_image[_GbdtMemberHostImage]("cpu")
-        module.def_function[gbdt_host_numeric_mode_binding]("gbdt_host_numeric_mode")
-        module.def_function[gbdt_host_vendor_binding]("gbdt_host_vendor")
-        module.def_function[gbdt_host_column_binding]("gbdt_host_column")
-        module.def_function[gbdt_host_sabotage_binding]("gbdt_host_sabotage")
-        module.def_function[gbdt_vendor_binding]("gbdt_vendor")
-        module.def_function[gbdt_numeric_mode_binding]("gbdt_numeric_mode")
+        module.def_function[entry_numeric_mode]("gbdt_host_numeric_mode")
+        module.def_function[entry_host_vendor]("gbdt_host_vendor")
+        module.def_function[entry_host_column]("gbdt_host_column")
+        module.def_function[entry_flag[GBDT_ORACLE_HOST_SABOTAGE]]("gbdt_host_sabotage")
+        module.def_function[entry_host_vendor]("gbdt_vendor")
+        module.def_function[entry_numeric_mode]("gbdt_numeric_mode")
         module.def_function[gbdt_mode_policy_mask_binding]("gbdt_mode_policy_mask")
         module.def_function[gbdt_fit_binding]("gbdt_fit")
         module.def_function[gbdt_model_dim_binding]("gbdt_model_dim")

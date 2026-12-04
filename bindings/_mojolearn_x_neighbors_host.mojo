@@ -23,9 +23,9 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.xneighbors_member import xneighbors_member_publish
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
 from x_neighbors.host_ops import op_softmax64
 from x_neighbors.proba64_nc import NC_PROBA64
 from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE, op_sqdist, op_nan_sqdist, op_l1dist, op_kernel, op_matmul, op_rowsum, op_colsum, op_unary, op_knn_select, op_take_rows, op_take_cols, op_variance, op_lof_lrd, op_lof_score, op_kpca_center, op_scale_div, op_svd_flip, op_kpca_alpha_scale, op_nc_std, op_nc_shrink_d, op_nc_shrink, op_nc_decision, op_softmax, op_log_softmax, op_achi2, op_skew_weights, op_skew_transform, op_absdiff_sum, op_row_normalize, op_lp_clamp, op_ls_clamp, op_knn_impute, op_col_degree, op_ls_laplacian_deg, op_row_all_zero, op_graph_symmetry, op_svgp_var, op_nc_median, op_row_argmax, op_nc_med_std, op_pos_compact, op_p2m_mask_value, op_p2m_zero_cols, op_p2m_nan_indicator, op_p2m_sign_label, op_p2m_relabel, op_p2m_class_counts, op_p2m_const_cols, op_p2m_lp_labels, op_p2m_fill, op_p2m_iota, op_p2m_transpose, op_p2m_transpose_i, op_p2m_row_sort
@@ -61,10 +61,6 @@ def _f(v: PythonObject, k: Int) raises -> Float32:
 
 # TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
-
-
-def x_neighbors_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
 
 
 def sqdist_binding(a_: PythonObject, i_: PythonObject, f_: PythonObject) raises -> PythonObject:
@@ -1123,30 +1119,9 @@ def _add_ops(mut m: PythonModuleBuilder) raises:
     m.def_function[louvain_csr_binding]("xn_louvain_csr")
     # TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
     # Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
-    m.def_function[x_neighbors_numeric_mode_binding]("x_neighbors_numeric_mode")
+    m.def_function[entry_numeric_mode]("x_neighbors_numeric_mode")
     # TOMBSTONE: xn_eigh, xn_knn_graph, x_neighbors_py2mojo_off (dead native entries: no live caller; KernelPCA and LabelPropagation run their own owners) deleted 2026-10-26 by 00d4488cf; code recoverable at a88745022.
     # Restore: git apply experiments/removed/dead_entries_x_neighbors.patch
-
-
-def x_neighbors_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def x_neighbors_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_neighbors_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, "x_neighbors host: pass -D MOJOLEARN_COLUMN_CPU"
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_neighbors_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(X_NEIGHBORS_HOST_SABOTAGE)
-
-
-def x_neighbors_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_neighbors_host.mojo
@@ -1156,12 +1131,12 @@ def build__mojolearn_x_neighbors_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_neighbors_host")
-        m.def_function[x_neighbors_host_numeric_mode_binding]("x_neighbors_host_numeric_mode")
-        m.def_function[x_neighbors_host_vendor_binding]("x_neighbors_host_vendor")
-        m.def_function[x_neighbors_host_column_binding]("x_neighbors_host_column")
-        m.def_function[x_neighbors_host_sabotage_binding]("x_neighbors_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_neighbors_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_neighbors_host_vendor")
+        m.def_function[entry_host_column]("x_neighbors_host_column")
+        m.def_function[entry_flag[X_NEIGHBORS_HOST_SABOTAGE]]("x_neighbors_host_sabotage")
         _add_ops(m)
-        m.def_function[x_neighbors_vendor_binding]("x_neighbors_vendor")
+        m.def_function[entry_host_vendor]("x_neighbors_vendor")
         # TOMBSTONE: x_neighbors_purity_flags (dead native entry: no reader of the PURITY_3/PURITY_6 switch word) deleted 2026-10-26 by 1d3757533; code recoverable at 485ba9cc1.
         # Restore: git apply experiments/removed/x_neighbors_purity_flags.patch
         m.def_function[kpca_resident_binding]("x_neighbors_kpca_resident")

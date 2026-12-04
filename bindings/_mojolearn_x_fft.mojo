@@ -12,8 +12,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.x_fft_door import x_fft_prepare, x_fft_finish, x_fft_python_error, x_fft_run_elsewhere, x_fft_sht_attach
 from bindings.admitted_input_unpack import register_admitted_buffer_pin, AdmittedBufferPin
 from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
@@ -51,14 +50,6 @@ def x_fft_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr
         return x_fft_python_error(error)
 
 
-def x_fft_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_fft_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_fft.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -75,8 +66,8 @@ def build__mojolearn_x_fft() -> PythonObject:
         # (AGENTS.md part 6; the tier is part of the type, x_fft/device/fft_device.mojo)
         _ = m.add_type[XFftShtLease]("_XFftShtLease")
         m.def_function[x_fft_run_binding]("x_fft_run")
-        m.def_function[x_fft_numeric_mode_binding]("x_fft_numeric_mode")
-        m.def_function[x_fft_vendor_binding]("x_fft_vendor")
+        m.def_function[entry_numeric_mode]("x_fft_numeric_mode")
+        m.def_function[entry_vendor]("x_fft_vendor")
         # The pin's owner inspection needs the finalized type (bindings/admitted_buffer_pin_owner_unpack.mojo); once per import.
         var published = m.finalize()
         register_native_owner_type[AdmittedBufferPin[]](published, admitted_buffer_pin_pins)

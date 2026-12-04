@@ -39,6 +39,7 @@ from ensemble.device_finite import FOREST_DEVICE_FINITE
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from forest_inference_binding_door import (
     forest_prepare_gpu_binding, forest_release_gpu_binding,
@@ -771,22 +772,6 @@ comptime RF_DT_DEFAULT_BINS = (
 )
 
 
-def rf_numeric_mode_binding() raises -> PythonObject:
-    """Read the numeric policy compiled into this RF binding."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def rf_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def rf_classifier_fit_shard_binding(x_addr: PythonObject, y_addr: PythonObject,
     params: PythonObject, criterion: PythonObject, tree_start: PythonObject,
     weights_addr: PythonObject) raises -> PythonObject:
@@ -1003,11 +988,11 @@ def build__mojolearn_rf() -> PythonObject:
         # The families' member entries (core/member_abi.mojo) over this forest entry.
         tree_member_publish_image(COMPILED_VENDOR)
         forest_member_publish_image(COMPILED_VENDOR)
-        m.def_function[rf_vendor_binding]("rf_vendor")
+        m.def_function[entry_vendor]("rf_vendor")
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[rf_numeric_mode_binding]("rf_numeric_mode")
+        m.def_function[entry_numeric_mode]("rf_numeric_mode")
         m.def_function[rf_device_finite_scan_binding]("rf_device_finite_scan")
         # TOMBSTONE: the legacy-arm rf fits, rf_regressor_fit_session_export, the forest comparison arms and probes, rf_*_gpu_parallel, rf_fused_bootstrap_gather (dead native entries: no live caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch

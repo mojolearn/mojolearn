@@ -15,21 +15,10 @@ from core.experiment_guards_base import BASE_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from astro.native import ASTRO_NATIVE_TABLE
 from bindings.astro_door import x_astro_c
-
-
-def x_astro_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: 0 FAST, 1 IDENTICAL."""
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_astro_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none', from `checks/vendor.mojo`."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 def x_astro_native_api_v1_binding() raises -> PythonObject:
@@ -45,8 +34,8 @@ def build__mojolearn_x_astro() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_x_astro")
         m.def_py_c_function(x_astro_c, "x_astro_call")
-        m.def_function[x_astro_vendor_binding]("x_astro_vendor")
-        m.def_function[x_astro_numeric_mode_binding]("x_astro_numeric_mode")
+        m.def_function[entry_vendor]("x_astro_vendor")
+        m.def_function[entry_numeric_mode]("x_astro_numeric_mode")
         m.def_function[x_astro_native_api_v1_binding]("astro_native_api_v1")
         return m.finalize()
     except e:

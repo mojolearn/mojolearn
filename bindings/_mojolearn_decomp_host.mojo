@@ -30,6 +30,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 # `_index`: the estimators host binding's, now the leaf both import (lane binding-split-2).
 from bindings.host_estimators_index_unpack import _index
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -82,47 +83,7 @@ from decomposition.decomp_host_impl import (
 )
 
 
-def decomp_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def decomp_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def decomp_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD; the assert lives
-    in a function body PyInit registers, so it is compiled in every build.
-    `bindings/build_decomp_host.sh` passes -D MOJOLEARN_COLUMN_CPU."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "decomp host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_decomp_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def decomp_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary folds the split-K Gram's chunks descending and walks
-    every dot product descending on purpose (-D MOJOLEARN_HOST_SABOTAGE=1, the
-    gate's negative control; the estimators host binding's answer for the PCA
-    and TruncatedSVD arithmetic it carried)."""
-    return PythonObject(CLASSICAL_HOST_SABOTAGE or PCA_ORACLE_HOST_SABOTAGE)
-
-
 # The GPU binding's names, same contract.
-
-
-def decomp_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER as the `NUMERIC_*` code: always 1 here, a host
-    binding is IDENTICAL only (the build script refuses any other)."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def decomp_vendor_binding() raises -> PythonObject:
-    """"cpu". On a CPU-only install `_backend.vendor()` is "cpu" and the
-    read-back cross-check expects that string from every host binding."""
-    return PythonObject(String("cpu"))
 
 
 def pca_fit_binding(
@@ -240,7 +201,6 @@ def tsvd_explained_binding(
         host_pca_validate_first(nr, nf, nc)
         host_tsvd_explained(f32_ptr(x_address), f32_ptr(c_address), ep, rp, nr, nf, nc)
     return PythonObject(0)
-
 
 
 def tsvd_fit_explained_binding(
@@ -563,12 +523,12 @@ def build__mojolearn_decomp_host() -> PythonObject:
     comptime assert DECOMPOSITION_GUARDS_OK, "invalid integrated experiment configuration (decomposition guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_decomp_host")
-        module.def_function[decomp_host_numeric_mode_binding]("decomp_host_numeric_mode")
-        module.def_function[decomp_host_vendor_binding]("decomp_host_vendor")
-        module.def_function[decomp_host_column_binding]("decomp_host_column")
-        module.def_function[decomp_host_sabotage_binding]("decomp_host_sabotage")
-        module.def_function[decomp_vendor_binding]("decomp_vendor")
-        module.def_function[decomp_numeric_mode_binding]("decomp_numeric_mode")
+        module.def_function[entry_numeric_mode]("decomp_host_numeric_mode")
+        module.def_function[entry_host_vendor]("decomp_host_vendor")
+        module.def_function[entry_host_column]("decomp_host_column")
+        module.def_function[entry_flag[CLASSICAL_HOST_SABOTAGE or PCA_ORACLE_HOST_SABOTAGE]]("decomp_host_sabotage")
+        module.def_function[entry_host_vendor]("decomp_vendor")
+        module.def_function[entry_numeric_mode]("decomp_numeric_mode")
         # The estimators host binding's registrations of these entries, in its
         # order (lane binding-split-2 moved them with their bodies).
         module.def_function[pca_fit_binding]("pca_fit")

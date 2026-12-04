@@ -18,6 +18,7 @@ from bindings.p3_lm_tokenizer_cpython_unpack import lm_try_index
 from bindings.py_balanced import py_call as _balanced_call
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
 from core.host_lanes import HostF32Ptr, host_f32_copy, host_f32_uninit
@@ -26,7 +27,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
 # DEVIATION 2680. The GEMM lane's backward sabotage arms, so a build carrying
 # one reads back as a sabotage build rather than as a clean one. Reachable
 # because the host backward routing already calls into this module; the probe
@@ -98,34 +98,6 @@ def _host_config(shape: PythonObject) raises -> ByteConfig:
 def byte_lm_host_native_api_binding() raises -> PythonObject:
     var api = BYTE_HOST_NATIVE_TABLE.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
-
-
-def byte_lm_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def byte_lm_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def byte_lm_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu".
-
-    THE COLUMN IS THE CPU COLUMN, OR THIS DOES NOT BUILD (the CPU training
-    lane, 2026-09-13). This binding compiles gemm/checks/gemm_identical.mojo,
-    which reads the kernel matrix at TARGET_COLUMN; under the old Apple
-    fallthrough every row it reads answered the same value the CPU column
-    answers now (32 lanes, the 32 KB floor, kernel body 0, no hardware ftz),
-    which is why the seven-runner result stands. `bindings/build_byte_lm_host.sh`
-    passes -D MOJOLEARN_COLUMN_CPU; any other column stops here. The assert
-    lives in this function because Mojo takes a `comptime assert` inside a
-    function body only, and PyInit registers this function, so it is compiled
-    in every build of the module."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "byte LM host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_byte_lm_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
 
 
 # There is no `byte_lm_host_detected_column` read-back. The 2026-09-13 phase 0
@@ -283,9 +255,9 @@ def build__mojolearn_byte_lm_host() -> PythonObject:
         register(module)
         module.def_function[byte_lm_host_native_api_binding]("byte_lm_host_api_v1")
         module.def_function[byte_lm_host_arithmetic_suffix_binding]("byte_lm_host_arithmetic_suffix")
-        module.def_function[byte_lm_host_numeric_mode_binding]("byte_lm_host_numeric_mode")
-        module.def_function[byte_lm_host_vendor_binding]("byte_lm_host_vendor")
-        module.def_function[byte_lm_host_column_binding]("byte_lm_host_column")
+        module.def_function[entry_numeric_mode]("byte_lm_host_numeric_mode")
+        module.def_function[entry_host_vendor]("byte_lm_host_vendor")
+        module.def_function[entry_host_column]("byte_lm_host_column")
         module.def_function[byte_lm_host_sabotage_binding]("byte_lm_host_sabotage")
         module.def_function[byte_lm_host_profile_binding]("byte_lm_host_profile")
         module.def_function[byte_lm_host_logits_binding]("byte_lm_host_logits")

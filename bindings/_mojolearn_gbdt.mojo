@@ -61,6 +61,7 @@ from std.python import Python, PythonObject
 from std.sys.compile import is_defined
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.vendor import COMPILED_VENDOR
 from gbdt.gbdt_member import GbdtMemberImage, gbdt_member_publish_image
@@ -115,12 +116,6 @@ def gbdt_mode_policy_mask_binding() raises -> PythonObject:
     identical build. Read by `python -m mojolearn verify`, which refuses an
     identical set that reports anything else."""
     return PythonObject(Int(mode_policy_mask()))
-
-
-def gbdt_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST,
-    1 IDENTICAL."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def gbdt_per_round_paths_binding() raises -> PythonObject:
@@ -428,17 +423,6 @@ def gbdt_resident_predict_native(h: Int, x_address: Int, n_rows: Int, addr: Int,
     return _gbdt_locked_predict(h, xp, n_rows, op32, op64, op64i, mode, row_major)
 
 
-def gbdt_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none'. A compile-time constant folded in from
-    `checks/vendor.mojo`, the same shape as the tier read-back
-    (`gbdt_numeric_mode`): the answer comes from the binary that actually
-    loaded, never from the directory it sat in or from the environment.
-    `python/mojolearn/_backend.py` refuses at import when this disagrees
-    with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 def gbdt_fit_two_level_feature_freq_native(
     x_address: Int, y_address: Int, weights_address: Int, sources_address: Int, n_rows: Int, n_features: Int,
     n_weights: Int, n_sources: Int, learning_rate: Float32, l2_leaf_reg: Float32, seed: Int,
@@ -628,7 +612,7 @@ def build__mojolearn_gbdt() -> PythonObject:
         m.def_function[device_plan_log_binding]("device_plan_log")
         # TOMBSTONE: gbdt_parallel_available, pointwise_parallel_available (dead native entries: constant probes no driver reads) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch
-        m.def_function[gbdt_vendor_binding]("gbdt_vendor")
+        m.def_function[entry_vendor]("gbdt_vendor")
         m.def_function[gbdt_fit_binding]("gbdt_fit")
         # lane/apple-fast-sym-feat: the row-major door and its probe, only
         # in a FAST Apple build with the device quantizer; every other
@@ -640,7 +624,7 @@ def build__mojolearn_gbdt() -> PythonObject:
                 "gbdt_fit_row_major_available"
             )
         m.def_function[gbdt_model_dim_binding]("gbdt_model_dim")
-        m.def_function[gbdt_numeric_mode_binding]("gbdt_numeric_mode")
+        m.def_function[entry_numeric_mode]("gbdt_numeric_mode")
         m.def_function[gbdt_mode_policy_mask_binding]("gbdt_mode_policy_mask")
         m.def_function[gbdt_per_round_paths_binding]("gbdt_per_round_paths")
         # the direct kernel check's two entries (checks/gbdt_binary_prediction_smoke.py)

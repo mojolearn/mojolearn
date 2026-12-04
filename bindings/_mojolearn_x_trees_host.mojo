@@ -12,8 +12,7 @@ from core.experiment_guards_trees import TREES_GUARDS_OK
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from xtrees.glue_runs import publish_x_trees_glue
 # The DART entry and the DART member entry moved to bindings/_mojolearn_dart_host.mojo
 # (lane binding-split-e-1, 2026-11-28), with their two publication lines.
@@ -26,29 +25,6 @@ from xtrees import tree_import_host as import_cpu
 from xtrees import tree_import_shap_host as import_shap_cpu
 from xtrees.shap_host import tree_shap_interactions
 from bindings.x_trees_import_args_unpack import ImportPredictArgs, import_load_args
-
-
-def x_trees_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def x_trees_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def x_trees_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "x_trees host: this binding compiles the CPU column only; pass -D MOJOLEARN_COLUMN_CPU"
-        " (bindings/build_x_trees_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def x_trees_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary was built with -D MOJOLEARN_HOST_SABOTAGE=1 (the
-    gate's negative control: xtrees/ops.mojo `scale_f64` divides by a
-    perturbed divisor). The GPU binding never defines it."""
-    return PythonObject(XTREES_HOST_SABOTAGE)
 
 
 def _shap_forest(forest: PythonObject) raises -> List[Int]:
@@ -240,12 +216,12 @@ def build__mojolearn_x_trees_host() -> PythonObject:
     comptime assert TREES_GUARDS_OK, "invalid integrated experiment configuration (trees guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_x_trees_host")
-        m.def_function[x_trees_host_numeric_mode_binding]("x_trees_host_numeric_mode")
-        m.def_function[x_trees_host_vendor_binding]("x_trees_host_vendor")
-        m.def_function[x_trees_host_column_binding]("x_trees_host_column")
-        m.def_function[x_trees_host_sabotage_binding]("x_trees_host_sabotage")
-        m.def_function[x_trees_host_numeric_mode_binding]("x_trees_numeric_mode")
-        m.def_function[x_trees_host_vendor_binding]("x_trees_vendor")
+        m.def_function[entry_numeric_mode]("x_trees_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_trees_host_vendor")
+        m.def_function[entry_host_column]("x_trees_host_column")
+        m.def_function[entry_flag[XTREES_HOST_SABOTAGE]]("x_trees_host_sabotage")
+        m.def_function[entry_numeric_mode]("x_trees_numeric_mode")
+        m.def_function[entry_host_vendor]("x_trees_vendor")
         # Every GPU-binding name, from the one registration both bindings call.
         register(m)
         # Native publication of the same glue runs (core/trees_entry_table.mojo);

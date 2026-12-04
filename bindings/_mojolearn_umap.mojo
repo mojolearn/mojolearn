@@ -29,6 +29,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -153,10 +154,6 @@ def umap_transform_binding(addrs: PythonObject, params: PythonObject) raises -> 
     return PythonObject(columns)
 
 
-def umap_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
 def _publish_umap_ops(module: PythonObject) raises:
     # The device column of the UMAP operations table
     # (core/neighbors_entry_table_umap.mojo): UMAP's owner
@@ -175,14 +172,6 @@ def _publish_umap_ops(module: PythonObject) raises:
     manifold_member_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(api[].entries.unsafe_ptr()))
 
 
-def umap_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none' (`checks/vendor.mojo`), as `metrics_vendor` answers for
-    the metrics binding. `python/mojolearn/_backend.py` refuses at import
-    when this disagrees with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_umap.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -193,13 +182,13 @@ def build__mojolearn_umap() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[umap_vendor_binding]("umap_vendor")
+        m.def_function[entry_vendor]("umap_vendor")
         # The metrics binding's registrations of these entries, in its order
         # (lane binding-split-3 moved them with their bodies).
         m.def_function[umap_fit_transform_binding]("umap_fit_transform")
         m.def_function[umap_transform_binding]("umap_transform")
         m.def_function[umap_fit_transform_ex_binding]("umap_fit_transform_ex")
-        m.def_function[umap_numeric_mode_binding]("umap_numeric_mode")
+        m.def_function[entry_numeric_mode]("umap_numeric_mode")
         var published_module = m.finalize()
         _publish_umap_ops(published_module)
         # The image's resident store (metrics/metrics_store.mojo, lane vdf-scope-cluster4), published where the

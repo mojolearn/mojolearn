@@ -17,8 +17,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
-from checks.vendor import COMPILED_VENDOR
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from chem.run_device import run_device
 
 
@@ -37,14 +36,6 @@ def chem_run_binding(words: PythonObject, count: PythonObject) raises -> PythonO
     return PythonObject(None)
 
 
-def chem_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(Int(GLOBAL_NUMERIC_MODE))
-
-
-def chem_vendor_binding() raises -> PythonObject:
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_chem.mojo (generated) and in the
 # merged roots tools/merged_bindings.py writes from bindings/merged_groups.json.
 def build__mojolearn_chem() -> PythonObject:
@@ -52,8 +43,8 @@ def build__mojolearn_chem() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_chem")
         m.def_function[chem_run_binding]("chem_run")
-        m.def_function[chem_numeric_mode_binding]("chem_numeric_mode")
-        m.def_function[chem_vendor_binding]("chem_vendor")
+        m.def_function[entry_numeric_mode]("chem_numeric_mode")
+        m.def_function[entry_vendor]("chem_vendor")
         return m.finalize()
     except e:
         abort(String("failed to create _mojolearn_chem: ", e))

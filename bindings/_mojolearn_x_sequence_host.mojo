@@ -12,6 +12,7 @@ from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.python._cpython import PyObjectPtr
 from sequence.model_host_dispatch import NATIVE_MODEL_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -33,8 +34,7 @@ from providers.python.small_mlp_program_pyapi_pack import small_mlp_program_open
 from autograd.small_mlp_program import SMALL_MLP_PROGRAM_OPEN, SMALL_MLP_PROGRAM_SESSIONS
 from providers.python.scvi_pyapi_door import scvi_call_py, scvi_latent_args, scvi_runs_on_host, SCVI_FIT_TRANSFORM  # scvi-2
 
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from sequence.opt_entry_host import publish_seq_opt_host_entries
 from sequence.exec import HostExec
 from sequence.ops import SEQUENCE_HOST_SABOTAGE
@@ -100,29 +100,6 @@ from core.shared_slot import SharedSlot
 # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/SMALL_MLP_TRAINER.patch
 # (`sequence/small_mlp_entry_host.mojo`, the SmallMLPTrainer program's publication in the neural entry table).
-
-
-def host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "x_sequence host: IDENTICAL only; bindings/build_host_family.sh passes"
-        " -D MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "x_sequence host: compiles the CPU column only (-D MOJOLEARN_COLUMN_CPU)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(SEQUENCE_HOST_SABOTAGE)
 
 
 def rnn_fit_binding(addrs: PythonObject, ip: PythonObject, fp: PythonObject) raises -> PythonObject:
@@ -651,12 +628,12 @@ def build__mojolearn_x_sequence_host() -> PythonObject:
         cnn_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(XSEQ_HOST_OWNER.get_or_create_ptr()))
         sequence_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(XSEQ_HOST_OWNER.get_or_create_ptr()))
         forecast_seq_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(XSEQ_HOST_OWNER.get_or_create_ptr()))
-        m.def_function[host_numeric_mode_binding]("x_sequence_host_numeric_mode")
-        m.def_function[host_vendor_binding]("x_sequence_host_vendor")
-        m.def_function[host_column_binding]("x_sequence_host_column")
-        m.def_function[host_sabotage_binding]("x_sequence_host_sabotage")
-        m.def_function[host_numeric_mode_binding]("x_sequence_numeric_mode")
-        m.def_function[host_vendor_binding]("x_sequence_vendor")
+        m.def_function[entry_host_numeric_mode]("x_sequence_host_numeric_mode")
+        m.def_function[entry_host_vendor]("x_sequence_host_vendor")
+        m.def_function[entry_host_column]("x_sequence_host_column")
+        m.def_function[entry_flag[SEQUENCE_HOST_SABOTAGE]]("x_sequence_host_sabotage")
+        m.def_function[entry_host_numeric_mode]("x_sequence_numeric_mode")
+        m.def_function[entry_host_vendor]("x_sequence_vendor")
         m.def_function[rnn_fit_binding]("rnn_fit")
         m.def_function[rnn_predict_binding]("rnn_predict")
         m.def_function[optimizer_step_binding]("optimizer_step")

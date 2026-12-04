@@ -31,6 +31,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from hdbscan.native_query_host import HDBSCAN_QUERY_HOST_API
 from hdbscan.native_fit_host import HDBSCAN_FIT_HOST_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -41,7 +42,6 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     column_name,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.hdbscan_host_predict_pack import (
     hdbscan_all_points_membership_vectors_binding,
     hdbscan_approximate_predict_binding,
@@ -54,37 +54,6 @@ from hdbscan.host.hdbscan_host_oracle import (
 from hdbscan.impl.prediction_data import generate_prediction_data_host
 from hdbscan.host.hdbscan_door_host_impl import hdbscan_fit_host_run, prediction_data_host_run
 from hdbscan.impl.detail.extract import probabilities_from_labels_host
-
-
-def hdbscan_host_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def hdbscan_host_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def hdbscan_host_column_binding() raises -> PythonObject:
-    """`column_name(TARGET_COLUMN)`, the comptime assert's witness: "cpu"."""
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "hdbscan host: this binding compiles the CPU column only; pass"
-        " -D MOJOLEARN_COLUMN_CPU (bindings/build_hdbscan_host.sh does)"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def hdbscan_host_sabotage_binding() raises -> PythonObject:
-    """Whether this binary reads every core distance one neighbor early on
-    purpose (-D MOJOLEARN_HOST_SABOTAGE=1, the gate's negative control)."""
-    return PythonObject(HDBH_HOST_SABOTAGE)
-
-
-def hdbscan_vendor_binding() raises -> PythonObject:
-    return PythonObject(String("cpu"))
-
-
-def hdbscan_numeric_mode_binding() raises -> PythonObject:
-    return PythonObject(GLOBAL_NUMERIC_MODE)
 
 
 def hdbscan_query_native_api_v1_binding() raises -> PythonObject:
@@ -218,12 +187,12 @@ def build__mojolearn_hdbscan_host() -> PythonObject:
     comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         var module = PythonModuleBuilder("_mojolearn_hdbscan_host")
-        module.def_function[hdbscan_host_numeric_mode_binding]("hdbscan_host_numeric_mode")
-        module.def_function[hdbscan_host_vendor_binding]("hdbscan_host_vendor")
-        module.def_function[hdbscan_host_column_binding]("hdbscan_host_column")
-        module.def_function[hdbscan_host_sabotage_binding]("hdbscan_host_sabotage")
-        module.def_function[hdbscan_vendor_binding]("hdbscan_vendor")
-        module.def_function[hdbscan_numeric_mode_binding]("hdbscan_numeric_mode")
+        module.def_function[entry_numeric_mode]("hdbscan_host_numeric_mode")
+        module.def_function[entry_host_vendor]("hdbscan_host_vendor")
+        module.def_function[entry_host_column]("hdbscan_host_column")
+        module.def_function[entry_flag[HDBH_HOST_SABOTAGE]]("hdbscan_host_sabotage")
+        module.def_function[entry_host_vendor]("hdbscan_vendor")
+        module.def_function[entry_numeric_mode]("hdbscan_numeric_mode")
         module.def_function[hdbscan_fit_binding]("hdbscan_fit")
         module.def_function[hdbscan_fit_native_api_v1_binding]("hdbscan_fit_native_api_v1")
         module.def_function[hdbscan_query_native_api_v1_binding]("hdbscan_query_native_api_v1")

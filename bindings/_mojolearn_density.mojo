@@ -47,6 +47,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from bindings.dbscan_core_device_pack import dbscan_core_arrays_device
 
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -439,21 +440,6 @@ def dbscan_core_arrays_binding(
     return dbscan_core_arrays_device(ctx, x_addr, labels_addr, core_addr, params)
 
 
-
-def density_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL; the same read-back as `estimators_numeric_mode`."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def density_vendor_binding() raises -> PythonObject:
-    """THE ACCELERATOR API THIS BINARY WAS COMPILED FOR: 'metal', 'cuda',
-    'hip' or 'none' (`checks/vendor.mojo`), as `estimators_vendor` answers for
-    the estimators binding. `python/mojolearn/_backend.py` refuses at import
-    when this disagrees with the vendor directory the set was loaded from."""
-    return PythonObject(String(COMPILED_VENDOR))
-
-
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_density.mojo
 # (the per-binding build) and in the merged roots tools/merged_bindings.py
 # writes from bindings/merged_groups.json (one shared file per directory set).
@@ -464,8 +450,8 @@ def build__mojolearn_density() -> PythonObject:
         m.def_function[device_plan_enter_binding]("device_plan_enter")
         m.def_function[device_plan_exit_binding]("device_plan_exit")
         m.def_function[device_plan_log_binding]("device_plan_log")
-        m.def_function[density_vendor_binding]("density_vendor")
-        m.def_function[density_numeric_mode_binding]("density_numeric_mode")
+        m.def_function[entry_vendor]("density_vendor")
+        m.def_function[entry_numeric_mode]("density_numeric_mode")
         # The estimators binding's registrations of these entries, in its order
         # (lane binding-split-2 moved them with their bodies).
         m.def_function[dbscan_fit_binding]("dbscan_fit")

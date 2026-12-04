@@ -140,6 +140,7 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased, PyObjectPtr
 from std.python.bindings import PythonModuleBuilder
+from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast, unsafe_memcpy
@@ -155,7 +156,6 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
-from checks.vendor import COMPILED_VENDOR
 from gemm.checks.gemm_backward import ANY_BWD_SABOTAGE as GEMM_ANY_BWD_SABOTAGE
 from gemm.checks.gemm_identical import ANY_SABOTAGE as GEMM_ANY_SABOTAGE
 
@@ -350,23 +350,6 @@ def _read_addrs_tail(
 
 # TOMBSTONE: transformer_attention_profile, transformer_session_info, transformer_decode_session_info and the backward timing entries (dead native entries: no live caller) deleted 2026-10-26 by 79853ceba; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_transformer.patch
-
-
-def transformer_numeric_mode_binding() raises -> PythonObject:
-    """THE BUILD'S TIER, as the `NUMERIC_*` code itself: 0 FAST, 1
-    IDENTICAL. The same shape as `mamba_numeric_mode`
-    and for the same reason: `_transformer_impl.py` reads it once and
-    refuses to run if the binary it loaded disagrees with the mode the
-    package asked for."""
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def transformer_vendor_binding() raises -> PythonObject:
-    """'metal', 'cuda', 'hip' or 'none' -- the accelerator API this
-    binary was compiled for, folded in from `checks/vendor.mojo`. The
-    answer comes from the binary that actually loaded, never from the
-    directory it sat in."""
-    return PythonObject(String(COMPILED_VENDOR))
 
 
 # TOMBSTONE: TRANSFORMER_FORWARD_TAPE_API (DELETED: superseded by the attention step op and the tape rule, lane x6) deleted 2026-11-09 by e49d0ee90d; code recoverable at 4f41e3d67d.
@@ -1029,8 +1012,8 @@ def build__mojolearn_transformer() -> PythonObject:
         publish_causal_transformer_device()
         m.def_function[transformer_arithmetic_profile_changed_binding]("transformer_arithmetic_profile_changed")
         m.def_function[transformer_arithmetic_profile_binding]("transformer_arithmetic_profile")
-        m.def_function[transformer_vendor_binding]("transformer_vendor")
-        m.def_function[transformer_numeric_mode_binding](
+        m.def_function[entry_vendor]("transformer_vendor")
+        m.def_function[entry_numeric_mode](
             "transformer_numeric_mode"
         )
         # TOMBSTONE: transformer_attention_profile, transformer_session_info, transformer_decode_session_info and the backward timing entries (dead native entries: no live caller) deleted 2026-10-26 by 79853ceba; code recoverable at a88745022.

@@ -11,34 +11,11 @@ from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from std.os import abort
 from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
-from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN, column_name
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from std.sys.compile import is_defined
 from bindings.classical_metrics_door import classical_metrics_c
 
 comptime RUNTIME_METRICS_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def runtime_metrics_host_numeric_mode_binding() raises -> PythonObject:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL, (
-        "runtime metrics host requires MOJOLEARN_NUMERIC_IDENTICAL=1"
-    )
-    return PythonObject(GLOBAL_NUMERIC_MODE)
-
-
-def runtime_metrics_host_vendor_binding() raises -> PythonObject:
-    return PythonObject("cpu")
-
-
-def runtime_metrics_host_column_binding() raises -> PythonObject:
-    comptime assert TARGET_COLUMN == COLUMN_CPU, (
-        "runtime metrics host requires MOJOLEARN_COLUMN_CPU"
-    )
-    return PythonObject(column_name(TARGET_COLUMN))
-
-
-def runtime_metrics_host_sabotage_binding() raises -> PythonObject:
-    return PythonObject(RUNTIME_METRICS_SABOTAGE)
 
 
 def build__mojolearn_runtime_metrics_host() -> PythonObject:
@@ -46,10 +23,10 @@ def build__mojolearn_runtime_metrics_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_runtime_metrics_host")
         module.def_py_c_function(classical_metrics_c, "family_metrics_native_call")
-        module.def_function[runtime_metrics_host_numeric_mode_binding]("runtime_metrics_host_numeric_mode")
-        module.def_function[runtime_metrics_host_vendor_binding]("runtime_metrics_host_vendor")
-        module.def_function[runtime_metrics_host_column_binding]("runtime_metrics_host_column")
-        module.def_function[runtime_metrics_host_sabotage_binding]("runtime_metrics_host_sabotage")
+        module.def_function[entry_host_numeric_mode]("runtime_metrics_host_numeric_mode")
+        module.def_function[entry_host_vendor]("runtime_metrics_host_vendor")
+        module.def_function[entry_host_column]("runtime_metrics_host_column")
+        module.def_function[entry_flag[RUNTIME_METRICS_SABOTAGE]]("runtime_metrics_host_sabotage")
         return module.finalize()
     except error:
         abort(String("failed to create _mojolearn_runtime_metrics_host: ", error))
