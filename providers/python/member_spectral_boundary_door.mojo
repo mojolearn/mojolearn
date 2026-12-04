@@ -38,8 +38,8 @@ resident prediction state.
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
-from bindings.cfb_spectral_door import _routed, _sc_validate, SpectralPreparationConnection
-from bindings.cfb_spectral_door import _se_validate
+from bindings.cfb_spectral_admit_unpack import _routed, _sc_validate, SpectralPreparationConnection
+from bindings.cfb_spectral_admit_unpack import _se_validate
 from bindings.family_raw_attr_pack import family_raw_get
 from core.spectral_native_api import SPECTRAL_CAP_DENSE
 from core.spectral_preparation_api import SPECTRAL_PREPARATION_COUNT

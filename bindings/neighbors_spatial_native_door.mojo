@@ -29,7 +29,7 @@ from providers.python.array_metadata_pyapi_door import ArrayPin, ArrayMetadata
 from bindings.py_balanced import py_setitem
 from bindings.neighbors_graph_native_door import _Csr, _csr_lists, _adjacency, _csr_of_dense
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
-from bindings.cfb_spectral_door import _as_i32
+from bindings.cfb_spectral_admit_unpack import _as_i32
 from neighbors.spatial_stats_run import AutocorrRunRequest, AutocorrOutcome, spatial_autocorr_run
 from neighbors.spatial_stats_run import (
     RipleyRunRequest, RipleyOutcome, spatial_ripley_run, NhoodRunRequest, NhoodOutcome, spatial_nhood_run,

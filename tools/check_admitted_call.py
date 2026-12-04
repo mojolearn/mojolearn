@@ -133,7 +133,9 @@ DEBT = {
     # lane typed-core-L4 wave 4d: `_fast_mst` moved to cfb_agglo_validate_unpack (1); `_agglo_x`'s builtins read
     # moved with its warning to member_hierarchy_boundary_door.
     'bindings/cfb_agglo_validate_unpack.mojo': {'native_loaded_module': 1},
-    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 7},
+    # lane typed-core-L4 wave 5: the UNPACK helpers moved unchanged to cfb_spectral_admit_unpack (5 of 7).
+    'bindings/cfb_spectral_admit_unpack.mojo': {'native_loaded_module': 5},
+    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 2},
     'bindings/chem_door.mojo': {'native_loaded_module': 1},
     'bindings/class_weight_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/classical_archive_door.mojo': {'cpython': 5},
