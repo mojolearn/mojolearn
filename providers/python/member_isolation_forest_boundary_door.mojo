@@ -52,7 +52,7 @@ from core.host_parallel_copy import host_parallel_copy_bytes
 from core.iforest_entry import IF_CAP_DEVICE_SCAN, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, if_entry_caps
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
-from core.device_plan import device_plan_current
+from core.device_plan import DevicePlan, device_plan_current, plan_for_single
 from core.iforest_entry import if_entry_ref
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -211,8 +211,9 @@ def isolation_forest_member_state(model: PythonObject, fields: PythonObject, con
 # (a mode switch is a miss: the door's hazard C). The state's forest stays on the device under the member's
 # token (the door's side record `_TOKEN_SLOT` is gone); the owner PINS the training matrix `_x`, which the
 # state borrows (no `member_own`, no copy of X). Keys:
-#   fitted (`_x`): views = [the `_x` object]; no words (the door rewrote `offset_` / `max_samples_` on every
-#     call from the run, so a user write of them never reached a score).
+#   fitted (`_x`): views = [the `_x` object]; words = the thread's device-plan identity (`_plan_words`: a plan
+#     change after fit is a miss, as the door's image read the plan on every run); no fitted scalars (the door
+#     rewrote `offset_` / `max_samples_` on every call from the run, so a user write of them never reached a score).
 #   loaded / unpickled (`_if_forest`): views = [the saved tuple]; words = [offset_, max_samples_] (the door
 #     passed both fields to IF_OP_FOREST_RUN on every call).
 # A miss: `_x` -> a NEW state fitted on `_x` (the door's refit at a token miss: the same request, a fresh
@@ -235,8 +236,31 @@ def _public_route(svm: PythonObject) raises -> DeviceRoute:
     return route^
 
 
+def _thread_plan() raises -> DevicePlan:
+    """The public thread's IsolationForest device plan: what the GPU image's run read on every call
+    (`_iforest_plan`, bindings/_mojolearn_iforest.mojo), read once per public call here."""
+    return device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")
+
+
+def _plan_words(devices: DevicePlan) -> List[Float64]:
+    """THE PLAN IDENTITY in a fitted hold's words: [0] for one device, else [n, id_0 .. id_{n-1}] (the ids
+    `_public_plan` gives a GPU state, rank order). Kept at fit, compared per call, so a device-plan change
+    between fit and a score is a hold miss (a fresh fit on the new plan), as the door's image, which read
+    the plan on every run. The same words on every image (a CPU state ignores the ids: a plan change there
+    costs one refit, nothing else)."""
+    var words = List[Float64]()
+    if devices.single():
+        words.append(0.0)
+        return words^
+    var n = min(devices.count, len(devices.devices))
+    words.append(Float64(n))
+    for k in range(n):  # driver-loop: over the plan's ranks (at most 64)
+        words.append(Float64(devices.devices[k]))
+    return words^
+
+
 def _public_plan(model: PythonObject, fields: PythonObject, svm: PythonObject, fitting: Bool,
-    context: PythonObject) raises -> MemberPlan:
+    context: PythonObject, devices: DevicePlan) raises -> MemberPlan:
     """The member plan of this estimator's iforest table: the held one (a refit resolves nothing), else
     resolved ONCE here. `fitting`: the NEW words from the estimator's request (`_request`: its checks when the
     instance was never validated, as the door's run) and the public thread's device plan (what the image read
@@ -264,7 +288,6 @@ def _public_plan(model: PythonObject, fields: PythonObject, svm: PythonObject, f
         r.contamination,
     ]
     if plan.route.vendor != 0:
-        var devices = device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")
         if not devices.single():
             var ids = List[Int](capacity=devices.count)
             for k in range(min(devices.count, len(devices.devices))):  # driver-loop: over the plan's ranks
@@ -330,10 +353,12 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
     if trained:
         var train = py_item(fields, nk[].k__x)
         var views: List[Int] = [Int(train._obj_ptr)]
-        var held = member_held_view(model, svm, context, views, List[Float64]())
+        var devices = _thread_plan()
+        var words = _plan_words(devices)
+        var held = member_held_view(model, svm, context, views, words)
         if held.published:
             return held^
-        var plan = _public_plan(model, fields, svm, True, context)
+        var plan = _public_plan(model, fields, svm, True, context, devices)
         var train_x = _train_words(train, context)
         var call = member_new(plan)
         call.x = MemberMatrix(train_x.address, train_x.rows, train_x.cols, MEMBER_F32)
@@ -348,7 +373,7 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
         var state = call.state
         # The state borrows `_x` (or the copy `_train_words` made of a non-C-order one): the owner pins both.
         held.keeper = _public_keep(model, svm, context, Python.list(svm, context, train, train_x.array), plan, state,
-                                   views^, List[Float64]())
+                                   views^, words^)
         held.plan = plan^
         held.state = state
         held.published = True
@@ -362,7 +387,7 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
     var held = member_held_view(model, svm, context, views, words)
     if held.published:
         return held^
-    var plan = _public_plan(model, fields, svm, False, context)
+    var plan = _public_plan(model, fields, svm, False, context, plan_for_single())
     var n_features = Int(py=py_call(bi.int, py_item(fields, nk[].k_n_features_in_)))
     var state = _forest_state(plan, forest, offset, max_samples, n_features, context)
     held.keeper = _public_keep(model, svm, context, Python.list(svm, context), plan, state, views^, words^)
@@ -498,7 +523,8 @@ def _public_fit(model: PythonObject, X: PythonObject, want: Int, context: Python
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(x.cols))
     # RUN: a NEW member state fitted on the training matrix (`fit`: one fresh forest scored on one row, kept
     # resident; `fit_predict`: one fresh forest that scores X), the GIL released as the door's run.
-    var plan = _public_plan(model, fields, svm, True, context)
+    var devices = _thread_plan()
+    var plan = _public_plan(model, fields, svm, True, context, devices)
     # The previous fit's state (and its resident forest) goes before this fit runs, as the door released its
     # token record first (`_release` above dropped only a legacy record): one forest on the device at a time.
     member_held_drop(model)
@@ -541,7 +567,7 @@ def _public_fit(model: PythonObject, X: PythonObject, want: Int, context: Python
         raise error^
     # HOLD: the owner pins the training matrix the state borrows (never `member_own`).
     var views: List[Int] = [Int(train._obj_ptr)]
-    _ = _public_keep(model, svm, context, Python.list(svm, context, train), plan, state, views^, List[Float64]())
+    _ = _public_keep(model, svm, context, Python.list(svm, context, train), plan, state, views^, _plan_words(devices))
     return model if want < 0 else out
 
 
