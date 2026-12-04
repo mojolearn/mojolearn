@@ -93,7 +93,9 @@ from cluster.cfb_agglo_run import (
 )
 from core.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, agglo_linkage_code
 from core.dbscan_native_api import DBSCAN_CAP_RESIDENT
-from core.member_abi import member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_CONN_BORROWED
+from core.member_abi import (
+    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_CONN_BORROWED, MEMBER_REFS_LENT,
+)
 from core.member_families import MEMBER_FAMILY_HIERARCHY
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, array_metadata_once, array_shape_once
 from providers.python.hierarchy_connectivity_pyapi_door import HierarchyConnectivity
@@ -301,9 +303,9 @@ def _options(plan: MemberPlan) -> AggloOptions:
         plan.params[7] != 0.0, plan.params[8] != 0.0, Int(plan.params[9]))
 
 
-def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises:
+def _export(plan: MemberPlan, mut call: MemberCall, block: Int, flags: Int = 0) raises:
     call.block = block
-    call.flags = 0
+    call.flags = flags
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
 
 
@@ -519,11 +521,15 @@ def _agglo_view(owner: PythonObject, address: Int, rows: Int, cols: Int, typestr
 
 
 def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
-    state: Int, estimators: PythonObject, pins: PythonObject, options: AggloOptions, fit: Bool) raises -> PythonObject:
+    state: Int, estimators: PythonObject, pins: PythonObject, options: AggloOptions, fit: Bool,
+    x_lent: PythonObject) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
     write) and publish its blocks as views. `fit`: what `_agglo_legacy` or
     `_agglo_x` published, in that route's order; else (the hold's import)
-    labels_ and _fit_X re-pointed to the new state's views. Returns the owner."""
+    labels_ and _fit_X re-pointed to the new state's views. `x_lent`: the fit's
+    cast X (the admission's own buffer) or None: its rows are the state's
+    reference rows (MEMBER_REFS_LENT, no copy) and the owner pins it, as
+    `_fit_copy` reused it. Returns the owner."""
     var call = MemberCall(plan.route, state)
     var clusters = 0
     var rounds = 0
@@ -549,8 +555,9 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
         _export(plan, call, MEMBER_BLOCK_FAMILY + 1)
         children_address = call.dst.data
         merges = call.dst.rows
-        # The reference rows: the state copies the borrowed X once here (the old `_fit_copy`).
-        _export(plan, call, MEMBER_BLOCK_FAMILY + 2)
+        # The reference rows, as the old `_fit_copy`: a cast X (the admission's own buffer) is answered as the
+        # view, no copy (MEMBER_REFS_LENT); a caller-owned X is copied once by the state here.
+        _export(plan, call, MEMBER_BLOCK_FAMILY + 2, MEMBER_REFS_LENT if x_lent is not None else 0)
         refs_address = call.dst.data
         ref_rows = call.dst.rows
         d = call.dst.cols
@@ -561,7 +568,9 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
         member_free(plan, call)
         raise error^
     var views: List[Int] = [labels_address, refs_address if ref_rows > 0 else -1]
-    var owner = member_held_view_keep(model, estimators, context, pins, plan, state, views^, List[Float64]())
+    # A lent cast X is pinned by the owner for the state's life (it reads those rows); none kept: no pin.
+    var kept = pins + Python.tuple(x_lent) if (x_lent is not None and ref_rows > 0) else pins
+    var owner = member_held_view_keep(model, estimators, context, kept, plan, state, views^, List[Float64]())
     var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context)
     var fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context) if ref_rows > 0 else PythonObject(None)
     if not fit:
@@ -676,7 +685,9 @@ def agglo_public_fit(model: PythonObject, fields: PythonObject, settings: AggloS
     _ = aux^
     _ = x_snapshot
     _ = x_pin.keep
-    _ = _agglo_pack_views(model, fields, context, plan, call.state, estimators, pins, options, True)
+    # `_fit_copy`'s rule: a cast-created X (`x_snapshot.copied`) is the admission's own buffer, lent to the state.
+    var x_lent = x_pin.keep if x_snapshot.copied else PythonObject(None)
+    _ = _agglo_pack_views(model, fields, context, plan, call.state, estimators, pins, options, True, x_lent)
 
 
 def _agglo_hold(model: PythonObject, fields: PythonObject, refs_source: PythonObject, estimators: PythonObject,
@@ -718,7 +729,8 @@ def _agglo_hold(model: PythonObject, fields: PythonObject, refs_source: PythonOb
     var options = _options(plan)
     var pins = Python.tuple(head[0], head[1], PythonObject(None), PythonObject(None), PythonObject(None),
         PythonObject(None))
-    var owner = _agglo_pack_views(model, fields, context, plan, state, estimators, pins, options, False)
+    var owner = _agglo_pack_views(model, fields, context, plan, state, estimators, pins, options, False,
+        PythonObject(None))
     held.plan = plan^
     held.state = state
     held.keeper = owner
