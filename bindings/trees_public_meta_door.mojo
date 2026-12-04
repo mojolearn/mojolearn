@@ -128,7 +128,7 @@ from std.python._cpython import GILReleased
 from std.ffi import c_int, external_call
 from bindings.native_array_storage_door import native_array_from_values
 from bindings.msel_inputs_unpack import msel_admit, msel_input_count
-from bindings.trees_meta_admission_door import meta_admit_configuration, meta_member_refused, meta_member_refused_keep
+from bindings.trees_meta_admission_door import meta_admit_configuration
 # THE META ROUTE (lane typed-core-L7, wave 4h).
 from bindings.member_boundary_door import member_admit_labeled
 from bindings.member_owner_unpack import MemberOwner, member_labels_hold
@@ -1381,18 +1381,17 @@ struct _MetaAdmitted(Movable):
 
 def _meta_fit_admit(model: PythonObject, fields: PythonObject, classes: PythonObject,
                     context: PythonObject) raises -> _MetaAdmitted:
-    """THE META ADMISSION of a vote / stack / unit fit from the estimator's configuration alone (wave 4i):
-    no X, y or weights are read, so it runs BEFORE X is admitted and the one admitted X is handed to the
-    route that runs. `classes`: the labels the codes stand for (None: a regressor). An answer it does not
-    serve is kept (`meta_member_refused_keep`, on the configuration's generation stamp and its identity
-    record), so a later fit of the same configuration makes no second admission: a side read, then the
-    door's route. An admission that raises answers unpublished (not kept: the caller raises the words).
+    """THE META ADMISSION of a vote / unit fit from the estimator's configuration alone (wave 4i): no X, y
+    or weights are read. `classes`: the labels the codes stand for (None: a regressor). An answer it does not
+    serve, or an admission that raises, answers unpublished: the caller raises the refusal's words.
+    REMOVED (audit A7, wave 5): the cached refusal (`meta_member_refused` / `_keep` on a generation stamp,
+    an identity record or the model's member record). It served Stacking's door fallback; every caller left
+    raises on a refusal, so it saved nothing on a success path, and on Python 3.10 / 3.11 a member fixed in
+    place without set_params kept the stale refusal, so a now-valid fit raised "no native member fit".
 
     Per site: loop = one public fit; old = the clone admissions of the door's member set; new = one META
-    admission walking the same members (then cached when refused); no added X read."""
+    admission walking the same members; no added X read."""
     var b = trees_builtins()
-    if meta_member_refused(model):
-        return _MetaAdmitted(MemberOwner(), PythonObject(None))
     var plan = prep_estimator_plan(model, context)
     if plan is None or py_get(plan, "member") is None:
         return _MetaAdmitted(MemberOwner(), PythonObject(None))
@@ -1404,8 +1403,6 @@ def _meta_fit_admit(model: PythonObject, fields: PythonObject, classes: PythonOb
         var refused = _MetaAdmitted(MemberOwner(), meta_context)
         refused.failure = String(error)  # failure path only: the words the caller may raise
         return refused^
-    if not owner.published:
-        meta_member_refused_keep(model, context)
     return _MetaAdmitted(owner^, meta_context)
 
 
