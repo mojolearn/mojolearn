@@ -9,7 +9,7 @@
 # core/kmeans_variants_api.mojo, core/cluster_centroid_fit_api.mojo and
 # core/optics_fit_api.mojo; this file builds their requests. Every
 # iteration, batch, bisection and seed loop runs inside the entry.
-from core.kmeans_variants_api import VariantsSpan, BisectFitRequest, MiniBatchFitRequest, MiniBatchPartialRequest
+from core.kmeans_variants_api import VariantsSpan, MiniBatchFitRequest, MiniBatchPartialRequest
 from core.kmeans_variants_plan import MiniBatchStreamState
 from std.math import isinf
 from core.cluster_centroid_fit_api import MeanShiftFitRequest, AffinityFitRequest
@@ -96,18 +96,8 @@ def cluster_fit_unknown_code(operation: Int) raises:
 
 
 # --------------------------------------------------------- BisectingKMeans
-def bisect_fit_request(source: VariantsSpan, weights: VariantsSpan, n: Int, d: Int, k: Int, n_init: Int,
-                       random_init: Bool, max_iter: Int, seed: Int, largest_cluster: Bool,
-                       tolerance: Float64) -> BisectFitRequest:
-    """The bisecting fit's typed request (core/kmeans_variants_api.mojo
-    `bisect_fit` lays out its words)."""
-    return BisectFitRequest(source, weights, n, d, k, n_init, random_init, max_iter, seed, largest_cluster,
-                            tolerance)
-
-
-def bisect_tree_rows(words: Int) -> Int:
-    """The bisection tree's node count: three int32 words per node."""
-    return words // 3
+# TOMBSTONE: bisect_fit_request and bisect_tree_rows (the BisectingKMeans door's request and tree row count) deleted
+# by lane typed-core-L4 wave 4e: the x_cluster member builds BisectFitRequest itself; recoverable at its parent commit.
 
 
 # --------------------------------------------------------------- MeanShift

@@ -30,8 +30,15 @@ from bindings.family_common_pack import family_array
 from providers.python.member_hierarchy_boundary_door import agglo_xc_predict
 from bindings.cluster_public_native_unpack import (
     CentersQuery, centers_query_stage, affinity_query_stage, centers_resident, centers_resident_call,
-    centers_query_call, bisect_query_stage, bisect_query_call,
+    centers_query_call,
 )
+from bindings.family_common_unpack import family_isinstance
+from bindings.cluster_keys_unpack import cluster_keys
+from bindings.py_balanced import py_item
+from providers.python.member_bisect_boundary_door import (
+    bisect_public_query, BISECT_PUBLIC_PREDICT, BISECT_PUBLIC_TRANSFORM, BISECT_PUBLIC_SCORE,
+)
+from bindings.operation_names_xc import XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM
 from cluster.cluster_door_run import (
     XC_RES_PREDICT, XC_RES_SCORE, XC_RES_TRANSFORM,
     cluster_query_variants, cluster_query_kind, cluster_unknown_code,
@@ -84,16 +91,24 @@ def cluster_operation(model: PythonObject, operation: Int, args: PythonObject,
     if operation == XC_OPN_FAMILY_XC_AGGLO_PREDICT:
         return agglo_xc_predict(model, binding, args[1], context)
     if cluster_query_variants(operation):
+        # `_CentersMixin.transform` / `score` of a BisectingKMeans: its member adapter (lane typed-core-L4 wave
+        # 4e). MiniBatchKMeans keeps this door; the one class test is the old fit door's (`_centers_fit`).
+        # BisectingKMeans overrides predict (the tree descent below), so its variants predict is not public.
+        if operation != XC_OPN_FAMILY_XC_VARIANTS_PREDICT:
+            var nk = cluster_keys()
+            if not family_isinstance(model, py_item(context, nk[].k_family_cfa_minibatch)):
+                return bisect_public_query(model, binding, args[1],
+                    BISECT_PUBLIC_TRANSFORM if operation == XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM else BISECT_PUBLIC_SCORE,
+                    context, x_admitted)
         var stage = centers_query_stage(mods, model, args[1], cluster_query_kind(operation), context, x_admitted)
         return _centers_query(model, binding, stage, context)
     if operation == XC_OPN_FAMILY_XC_PREDICT:
         var stage = centers_query_stage(mods, model, args[1], XC_RES_PREDICT, context, x_admitted)
         return _centers_query(model, binding, stage, context)
     if operation == XC_OPN_FAMILY_XC_BISECT_PREDICT:
-        var stage = bisect_query_stage(mods, model, args[1], context, x_admitted)
-        var result = VariantsResultSlot()
-        bisect_query_call(binding, stage, result)
-        return _xc_array(variants_pack_i32(result.storage[0].labels), Python.tuple(stage.n), "<i4", "i", context)
+        # The tree descent, RUN by the held member state (lane typed-core-L4 wave 4e).
+        # TOMBSTONE: bisect_query_stage / bisect_query_call (the per-call tree reads and copies) deleted.
+        return bisect_public_query(model, binding, args[1], BISECT_PUBLIC_PREDICT, context, x_admitted)
     if operation == XC_OPN_FAMILY_XC_AP_PREDICT:
         var stage = affinity_query_stage(mods, model, args[1], XC_RES_PREDICT, context, x_admitted)
         if stage.empty:

@@ -8,7 +8,7 @@
 # refusal at the place the compare stood, so the refusal order is unchanged.
 # The numerical work is the typed driver call of core/kmeans_variants_api.mojo
 # (KMeansVariantsDriver).
-from core.kmeans_variants_api import VariantsSpan, VariantsQueryRequest, BisectPredictRequest
+from core.kmeans_variants_api import VariantsSpan, VariantsQueryRequest
 from bindings.operation_names_xc import (
     XC_OPN_FAMILY_XC_VARIANTS_PREDICT, XC_OPN_FAMILY_XC_VARIANTS_TRANSFORM, XC_OPN_FAMILY_XC_VARIANTS_SCORE,
 )
@@ -65,10 +65,8 @@ def cluster_query_request(source: VariantsSpan, centers: VariantsSpan, n: Int, k
     return VariantsQueryRequest(source, centers, n, k, d, kind == XC_RES_SCORE)
 
 
-def cluster_bisect_request(source: VariantsSpan, centers: VariantsSpan, nodes_address: Int, words: Int,
-                           n: Int, d: Int) -> BisectPredictRequest:
-    """The tree descent's typed request; an empty tree has no address."""
-    return BisectPredictRequest(source, centers, VariantsSpan(nodes_address if words else 0, words), n, d)
+# TOMBSTONE: cluster_bisect_request (the BisectingKMeans door's tree-descent request) deleted by lane typed-core-L4
+# wave 4e: the x_cluster member builds BisectPredictRequest itself; recoverable at its parent commit.
 
 
 def cluster_resident_bytes(clusters: Int, features: Int) -> Int:

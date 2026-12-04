@@ -35,7 +35,7 @@ from bindings.family_common_unpack import FAMILY_F32P, family_nonfinite
 from bindings.cluster_keys_unpack import cluster_keys
 from cluster.cluster_door_run import (
     XC_RES_TRANSFORM,
-    cluster_features_text, cluster_node_words, cluster_query_request, cluster_bisect_request,
+    cluster_features_text, cluster_query_request,
     cluster_resident_bytes,
 )
 
@@ -205,51 +205,6 @@ def centers_query_call(binding: PythonObject, stage: CentersQuery, context: Pyth
 
 
 # ------------------------------------------------------- bisection descent
-@fieldwise_init
-struct BisectQuery(Movable):
-    """BisectingKMeans `predict` as typed values. `x`, the tree's node field,
-    its C-order bytes and the tree centers are pinned through the call;
-    `words` is the node table's int32 count."""
-    var x: PythonObject
-    var node_source: PythonObject
-    var nodes: PythonObject
-    var centers: PythonObject
-    var n: Int
-    var d: Int
-    var words: Int
-
-
-def bisect_query_stage(mut mods: NativeModules, model: PythonObject, source: PythonObject,
-                       context: PythonObject, admitted: Bool) raises -> BisectQuery:
-    """The fitted check, X, then the tree."""
-    var nk = cluster_keys()
-    _ = _xc_fitted(mods, model, "cluster_centers_")
-    var x = _xc_input(mods, model, source, context, admitted)
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var fields = py_fields(model)
-    var node_source = py_item(fields, nk[].k_tree_nodes_)
-    # Preserve the existing raw C-order byte interpretation, including
-    # rebound storage. The extra array('i') and boxed Int list disappear.
-    var nodes = classical_c_bytes(node_source, "tree_nodes_", context)
-    var words = cluster_node_words(len(nodes))
-    var centers = py_item(fields, nk[].k__tree_centers)
-    return BisectQuery(x=x, node_source=node_source, nodes=nodes, centers=centers, n=n, d=d, words=words)
-
-
-def bisect_query_call(binding: PythonObject, stage: BisectQuery, mut result: VariantsResultSlot) raises:
-    """The tree descent on the typed transport."""
-    var connection = variants_connection(binding)
-    var center_span = variants_span(stage.centers)
-    var source_span = variants_span(stage.x)
-    var address = native_buffer_address(stage.nodes) if stage.words else 0
-    var request = cluster_bisect_request(source_span, center_span, address, stage.words, stage.n, stage.d)
-    try:
-        with GILReleased(Python()):
-            connection.driver.bisect_predict(request, result)
-    finally:
-        _ = connection.provider
-        _ = stage.node_source
-        _ = stage.nodes
-        _ = stage.centers
-        _ = stage.x
+# TOMBSTONE: BisectQuery, bisect_query_stage, bisect_query_call (BisectingKMeans predict's per-call tree reads and
+# typed call) deleted by lane typed-core-L4 wave 4e: providers/python/member_bisect_boundary_door.mojo
+# `bisect_public_query` (the held x_cluster member state); recoverable at its parent commit.
