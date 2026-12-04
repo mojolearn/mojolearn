@@ -258,10 +258,10 @@ DEBT = {
     'bindings/logistic_query_boundary_pack.mojo': {'cpython': 1},
     'bindings/logistic_query_boundary_unpack.mojo': {'cpython': 1},
     'bindings/lr_schedule_block_door.mojo': {'cpython': 3},
-    'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 5},  # -1: `_lle_fit` deleted (wave 4h)
+    'bindings/mani_decomp_native_door.mojo': {'native_loaded_module': 4},  # -1: `_lle_fit` deleted (wave 4h); -1: `_iso_fit` (wave 4i)
     'bindings/mani_kit_door.mojo': {'native_loaded_module': 2},
     'bindings/mani_tsne_native_unpack.mojo': {'native_loaded_module': 2},
-    'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 7},
+    'bindings/mani_umap_native_door.mojo': {'native_loaded_module': 4},  # -3: the fit / transform moved to the member door (wave 4i)
     'bindings/manifold_errors_native_unpack.mojo': {'cpython': 2, 'native_loaded_module': 2},
     'bindings/manifold_lifecycle_native_door.mojo': {'native_loaded_module': 3},
     'bindings/manifold_native_pack.mojo': {'native_loaded_module': 2},
@@ -538,7 +538,7 @@ DEBT = {
     # `agglo_xc_predict`'s builtins read (was cluster_native_door `_agglo_predict`).
     'providers/python/member_hierarchy_boundary_door.mojo': {'native_loaded_module': 4},
     'providers/python/member_kernel_svm_boundary_door.mojo': {'native_loaded_module': 1},
-    'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 1},
+    'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 4},  # +3: UMAP's public door (wave 4i)
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_rnn_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
@@ -548,7 +548,7 @@ DEBT = {
     # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
     # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
     'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
-    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 7},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h)
+    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 8},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h); +1: Isomap's disconnected-graph warning from the deleted `_iso_fit` (wave 4i)
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/neighbors_public_lifecycle_pyapi_door.mojo': {'native_loaded_module': 1},

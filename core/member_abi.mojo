@@ -592,6 +592,8 @@ comptime MEMBER_FIT_CHECKPOINT = 67108864
 #: option-dependent blocks (validation curve, loop record) as EXPORT blocks.
 #: 0 (the default): `call.params` keeps its meaning (words to renew).
 comptime MEMBER_FIT_OPTIONS = 134217728
+#: public door). Bit 2^56 likewise: core/xdecomp_member.mojo `XDECOMP_ISO_RECON` (Isomap
+#: reconstruction_error, wave 4i). Next free: 2^57.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0

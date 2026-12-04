@@ -233,12 +233,12 @@ the family's.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.ipca_native_api import (
-    IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds,
+    IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds, IPCAPartialRequest, IPCAPrevious,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_PARTIAL_FIT,
     MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES,
     MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_CAN_PREDICT, MEMBER_CAN_DECISION, MEMBER_I32,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
@@ -262,7 +262,7 @@ from core.decomp_factor_api import (
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
-from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse
+from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse, ipca_reads_previous
 from x_decomp.fa_native_run import (
     fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
 )
@@ -282,7 +282,7 @@ from bindings.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from bindings.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
-    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY,
+    LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
 )
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -344,6 +344,18 @@ comptime XDECOMP_MDS_PARAM_COUNT = 14
 #: mds_fit_run's start snapshot exactly as the door passed it (MDS_INIT_ARRAY, ndim 2): no copy into the words;
 #: NEW word [9] is then not read. 0 (the default): the start is NEW word [9] (classical_mds or random).
 comptime XDECOMP_MDS_INIT_LENT = 8589934592
+#: `call.flags` of an Isomap MEMBER_OP_TRANSFORM (lane typed-core-L5, wave 4i; family-local, noted in
+#: core/member_abi.mojo), default off: `Isomap.reconstruction_error()` (bindings/mani_decomp_native_door.mojo
+#: `_iso_reconstruction_error`, recoverable at the parent of the switch commit): the same
+#: `iso_reconstruction_error_run` over the state's _Kc and eigenvalues_m_ blocks on the same image, X unread, the
+#: error written as one Float64 at `call.dst.data`. Without it a transform is a transform, as before.
+comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
+#: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
+#: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
+#: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
+#: components_ / singular_values_ / mean_ / var_, which the public door publishes as that state's views). The
+#: batch is fitted into THIS (new) state; the previous state is read only (its resident copies lent as ids).
+comptime XDECOMP_IPCA_PARTIAL_WORDS = 3
 
 comptime XDECOMP_BLOCK_COMPONENTS = MEMBER_BLOCK_FAMILY
 comptime XDECOMP_BLOCK_SINGULAR = MEMBER_BLOCK_FAMILY + 1
@@ -718,6 +730,71 @@ def _fit_ipca_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         _query_rows(slot, call, False, held)
 
 
+def _partial_ipca(slot: _Slot, call: _Call) raises:
+    """`IncrementalPCA.partial_fit` (bindings/ipca_native_door.mojo `ipca_partial_fit`, recoverable at the parent of
+    the switch commit): IPCA_PARTIAL over this call's X with the previous state's blocks (and, on the resident
+    route, its kept device copies as the request's ids) into this state's six new rooms; this state keeps the
+    result (and the kept device copies) as a fit does. The previous state is read only."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].param_count != XDECOMP_IPCA_PARTIAL_WORDS or not call[].params:
+        raise Error("member ABI: an IncrementalPCA partial_fit takes three words (n_components, n_samples_seen, "
+            + "the previous state)")
+    var w = _F64P(unsafe_from_address=call[].params)
+    var requested = -1 if w[0] < 0.0 else Int(w[0])
+    var seen = Int(w[1])
+    var previous_state = Int(w[2])
+    var held = _rows(call, estimator)
+    try:
+        var rows = held.n
+        var cols = call[].x.cols
+        var route = call[].route
+        var resident = (route.flags & XDECOMP_ROUTE_RESIDENT) != 0
+        # The door's six rooms (core/ipca_native_state.mojo IPCAOutputRoom), new: the previous state's stay its own.
+        var blocks = List[List[Float32]]()
+        blocks.append(List[Float32](length=max(cols * cols, 1), fill=Float32(0)))
+        for _ in range(5):  # driver-loop: five vector outputs
+            blocks.append(List[Float32](length=max(cols, 1), fill=Float32(0)))
+        var outputs = IPCAOutputs(Int(blocks[0].unsafe_ptr()), Int(blocks[1].unsafe_ptr()),
+            Int(blocks[2].unsafe_ptr()), Int(blocks[3].unsafe_ptr()), Int(blocks[4].unsafe_ptr()),
+            Int(blocks[5].unsafe_ptr()))
+        var dummy = Int(blocks[0].unsafe_ptr())
+        var previous = IPCAPrevious(dummy, dummy, dummy, dummy)
+        var previous_count = 0
+        var previous_features = cols
+        var ids = IPCAStateIds()
+        if ipca_reads_previous(seen):  # RUN, as the door
+            if previous_state == 0:
+                raise Error("member ABI: an IncrementalPCA partial_fit after the first batch reads the previous state")
+            var prior = _Slot(unsafe_from_address=_lookup(previous_state, False))
+            if not prior[].fitted or prior[].kind() != XDECOMP_KIND_IPCA:
+                raise Error("NotFittedError: the previous IncrementalPCA state is not fitted")
+            previous_count = prior[].count
+            previous_features = prior[].features
+            previous = IPCAPrevious(_address(prior, 0), _address(prior, 1), _address(prior, 2), _address(prior, 3))
+            if resident:
+                for k in range(4):  # driver-loop: the four prior-state device copies the door's owners lent
+                    ids.values[k] = prior[].handles[k]
+        var driver = IPCANativeDriver(route.entry.call)
+        var result = driver.partial(IPCAPartialRequest(held.x, rows, cols, requested, seen, previous_count,
+            previous_features, previous, outputs^, resident, ids^, resident))
+        _release(slot)
+        slot[].clear()
+        slot[].blocks = blocks^
+        if result.kept:
+            for k in range(_HANDLES):  # driver-loop: five resident state handles
+                slot[].handles[k] = result.state.values[k]
+            slot[].handle_entry = route.entry
+        slot[].count = result.count
+        slot[].features = cols
+        slot[].scalars = [Float64(result.count), Float64(cols), Float64(seen + rows), result.noise, 0.0]
+        slot[].fitted = True
+    finally:
+        seq_rows_close(call, held)
+
+
 def _prepared(slot: _Slot, call: _Call, k: Int, block: Int, count: Int) raises -> Int:
     """The resident handle of one fitted block: the fit's kept copy, else
     prepared once (the door's `ipca_owner_operand`), else -1 (per call)."""
@@ -764,7 +841,8 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
     var width = features if inverse else count
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the output buffer holds " + String(width) + " values per row of X")
-    var whiten = slot[].words[2] != 0.0
+    # wave 4i: whiten from a caller's `call.params` (the kind's four words), as the public door read it per call
+    var whiten = _kit_words(slot, call)[2] != 0.0
     var resident = (call[].route.flags & XDECOMP_ROUTE_RESIDENT) != 0
     var ids = IPCAStateIds()
     if resident:
@@ -2567,13 +2645,28 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
 def _query_iso(slot: _Slot, call: _Call) raises:
     """`_iso_transform`: the embedding of the caller's rows (n_neighbors
     models; a radius model reads its radius and the radius text its
-    refusal names, lane mf-nbr6)."""
+    refusal names, lane mf-nbr6). Wave 4i: a caller's `call.params` (the
+    kind's words, any radius text) gives `_knn` [4], `_kind` [5], `_pw` [6]
+    and the radius words [9 .. 11] read now, as the public door read them per
+    call (a set_params of radius takes effect with no import); 0: the NEW
+    words, every existing caller unchanged. XDECOMP_ISO_RECON: the
+    reconstruction error instead (`_query_iso_recon`)."""
     var estimator = String("Isomap")
     if not slot[].fitted:
         raise Error("NotFittedError: this Isomap member is not fitted yet")
+    if (call[].flags & XDECOMP_ISO_RECON) != 0:
+        _query_iso_recon(slot, call)
+        return
     _mani_whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _mani_ready(slot)
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    if call[].param_count != 0:
+        if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or not call[].params
+                or call[].param_count != XDECOMP_ISOMAP_PARAM_COUNT
+                + member_words_byte_slots(Int(_F64P(unsafe_from_address=call[].params)[11]))):
+            raise Error("member ABI: an Isomap query takes the kind's words and its radius text")
+        w = _F64P(unsafe_from_address=call[].params)
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
@@ -2583,14 +2676,13 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         st.d = _mani_fitted(slot, call, run, _ISO_D)
         st.col = _mani_fitted(slot, call, run, _ISO_COL)
         st.allm = _mani_fitted(slot, call, run, _ISO_ALL)
-        if slot[].words[9] != 0.0:
-            st.radius = slot[].words[10]
-            st.radius_text = member_words_take_text(Int(slot[].words.unsafe_ptr()), XDECOMP_ISOMAP_PARAM_COUNT,
-                                                    Int(slot[].words[11]))
+        if w[9] != 0.0:
+            st.radius = w[10]
+            st.radius_text = member_words_take_text(Int(w), XDECOMP_ISOMAP_PARAM_COUNT, Int(w[11]))
         else:
-            st.knn = Int(slot[].words[4])
-        st.kind = Int(slot[].words[5])
-        st.pw = slot[].words[6]
+            st.knn = Int(w[4])
+        st.kind = Int(w[5])
+        st.pw = w[6]
         st.iv = _mani_fitted(slot, call, run, _ISO_IV)
         var out = iso_transform_run(run, k, q, st)
         _mani_out(call, run, out, estimator)
@@ -2600,6 +2692,26 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         _mani_keep(slot, call, run, st.allm, _ISO_ALL)
         _mani_keep(slot, call, run, st.iv, _ISO_IV)
         _mani_keep_one(slot, call, run)
+    finally:
+        run.close()
+
+
+def _query_iso_recon(slot: _Slot, call: _Call) raises:
+    """XDECOMP_ISO_RECON: `_iso_reconstruction_error`'s RUN over the state's _Kc and eigenvalues_m_ (the copies
+    the RUN makes for the other side kept, as `mk_keep`); one Float64 to `call.dst.data`."""
+    _mani_ready(slot)
+    if call[].dst.data == 0:
+        raise Error("member ABI: an Isomap reconstruction error is written to call.dst")
+    var run = MRun()
+    try:
+        var k = run.image(_mani_image(slot, call))
+        var kc = _mani_fitted(slot, call, run, _ISO_KC)
+        var values = _mani_fitted(slot, call, run, _ISO_W)
+        var error = iso_reconstruction_error_run(run, k, kc, values)
+        _mani_keep(slot, call, run, kc, _ISO_KC)
+        _mani_keep(slot, call, run, values, _ISO_W)
+        _mani_keep_one(slot, call, run)
+        _F64P(unsafe_from_address=call[].dst.data)[0] = error
     finally:
         run.close()
 
@@ -3229,6 +3341,8 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             _fit_mds(slot, call)
         else:
             _fit_ipca(slot, call)
+    elif kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_PARTIAL_FIT:
+        _partial_ipca(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
         if slot[].words[4] == 0.0:
