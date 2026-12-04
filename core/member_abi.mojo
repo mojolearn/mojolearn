@@ -313,6 +313,12 @@ comptime MEMBER_X_FROM_SPARSE = 16  # 8 is MEMBER_X_F_ORDER (lane L1)
 #: get_covariance, 2 get_precision, each n_features_in_ x n_features_in_).
 #: 0 (the default, every existing caller): an ordinary transform of X.
 comptime MEMBER_DERIVED = 256
+#: `call.flags` of MEMBER_OP_FIT / MEMBER_OP_TRANSFORM (lane typed-core-L5,
+#: wave 4c): the caller's admission already found X finite, so the member's
+#: entry does not test it again (NMF: the public door's `not admitted.finite`
+#: test word). 0 (the default, every existing caller): the member tests X as
+#: it does today.
+comptime MEMBER_X_FINITE = 512
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
@@ -412,6 +418,9 @@ struct MemberCall(Movable):
     var column_index: MemberMatrix
     # MEMBER_OP_NEW: the member's hyperparameters as Float64 words, in the
     # order the family documents beside its entry (address, count).
+    # MEMBER_OP_TRANSFORM (wave 4c): param_count 0 (the default) runs with the
+    # state's NEW words; a kind that documents it (NMF) runs this one call
+    # with the words given here (the caller's current settings).
     var params: Int
     var param_count: Int
     var flags: Int
