@@ -21,8 +21,7 @@ The operation codes belong to this door alone: no existing dispatch chain reads 
 """
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
-from std.python.bindings import ExceptionType, raise_python_exception
-from bindings.native_error_class import error_without_class
+from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_IMPORT
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem
@@ -1120,12 +1119,11 @@ def x_neuralops_finish(var job: NoJob) raises -> PythonObject:
     return result
 
 
+#: The classes this family's errors raise (its ladder before the typed-core conversion: these, else ValueError with
+#: the text; lane typed-core-L5, bindings/py_error_raise.mojo B3).
+comptime _NEURALOPS_ERRORS = ERR_TYPE | ERR_RUNTIME | ERR_IMPORT
+
+
 def x_neuralops_python_error(error: Error) -> PyObjectPtr:
-    var message = String(error)
-    if message.startswith("TypeError:"):
-        return raise_python_exception(error_without_class(error, "TypeError"), ExceptionType.TypeError)
-    if message.startswith("RuntimeError:"):
-        return raise_python_exception(error_without_class(error, "RuntimeError"), ExceptionType("PyExc_RuntimeError"))
-    if message.startswith("ImportError:"):
-        return raise_python_exception(error_without_class(error, "ImportError"), ExceptionType("PyExc_ImportError"))
-    return raise_python_exception(error_without_class(error, "ValueError"), ExceptionType.ValueError)
+    """The Python exception of a family error (the entry bindings call it by this name)."""
+    return native_error_raise(error, _NEURALOPS_ERRORS)
