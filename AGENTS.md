@@ -560,6 +560,16 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   notification, no text file.
 - The tools' own machine records (JSON, logs) may be kept as raw records. Nothing is written from them for people
   to read as a verdict, and no doc is updated to say a check passed or failed.
+- Generators: a tool may write a doc only from facts it reads out of the code (names, versions, option lists, the
+  API reference: `tools/docs_facts.py`, `docs-site/tools/gen_api.py`, `gen_models.py`). No tool writes a status,
+  verdict or coverage report as a committed text file, and no check fails because such a report is stale. A
+  generator that does is deleted together with its output (the release `SUMMARY.md` writer and
+  `tools/verification_matrix.py` were, 2026-12-04).
+- No tests of docs: a test whose only job is to check a doc (that it exists, its rows, its wording, that it is not
+  stale) is deleted with the doc, not kept up to date. A test checks code.
+- No dated result write-ups: a run's result is not written up as Markdown in the repository (bench, docs,
+  experiments, verification and module folders alike). Design docs and contracts state what is pinned and why,
+  never which runs agreed.
 - A check's result is what `python -m mojolearn verify` prints when someone runs it, nothing else.
 
 ### Fix everything before a release (Andrew, 2026-11-08)
