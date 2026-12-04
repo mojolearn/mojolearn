@@ -114,14 +114,25 @@ def _robust_admit(model: PythonObject, fields: PythonObject, context: PythonObje
         if fitted is not None:
             mode = fitted
     var entries = scaler_entries(model, mode, context)
-    prep_robust_fill(model, fields, mode, entries, scaler_route_held(model, entries), context, owner)
+    prep_robust_fill(model, fields, mode, entries, context, owner)
+    prep_robust_route(model, entries, scaler_route_held(model, entries), context, owner)
+
+
+def prep_robust_route(model: PythonObject, entries: PythonObject, held: ScalerHeld, context: PythonObject,
+    mut owner: MemberOwner) raises:
+    """RobustScaler's member route over the image `entries` and its held selection `held` (the transport entry,
+    its capability bits, the image words): fills `owner.plan.route` and `.pins`. Run after `prep_robust_fill`'s
+    refusals, where the admission always resolved it. The public adapter runs it once per estimator and image
+    (lane typed-core-L8 wave 4: a refit on the same `entries` reuses its held plan's route)."""
+    _route_admit(model, entries, context, owner, scaler_held_caps(held), True)
 
 
 def prep_robust_fill(model: PythonObject, fields: PythonObject, mode: PythonObject, entries: PythonObject,
-    held: ScalerHeld, context: PythonObject, mut owner: MemberOwner) raises:
-    """RobustScaler's admission over an image route the caller already resolved (`mode`, `entries` and the held
-    selection `held`: the public door resolves them once for its X admission, lane pyout-L6; `_robust_admit`
-    resolves them for every other caller). Fills `owner.plan.route`, `.params` and `.pins`."""
+    context: PythonObject, mut owner: MemberOwner) raises:
+    """RobustScaler's parameter admission over an image the caller already resolved (`mode`, `entries`: the
+    public door resolves them once for its X admission, lane pyout-L6; `_robust_admit` resolves them for every
+    other caller): the door's reads and refusals in its order. Fills `owner.plan.params`; the route is
+    `prep_robust_route`'s."""
     # The door's UNPACK and RUN (bindings/robust_native_pack.mojo, x_prep/robust_native_run.mojo; lane typed-core-L1):
     # the same admission, refusals and quantile route, in the door's order.
     var nk = robust_keys()
@@ -147,7 +158,6 @@ def prep_robust_fill(model: PythonObject, fields: PythonObject, mode: PythonObje
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XPREP_BLOCKED.patch
     words[7] = 1.0
     words[8] = 1.0 if xprep_r3("work") else 0.0
-    _route_admit(model, entries, context, owner, scaler_held_caps(held), True)
     owner.plan.params = words^
 
 

@@ -19,6 +19,8 @@ The owner frees the state only when the record AND every such array are
 gone. An in-place write to the array writes the state's block: the next
 member predict reads it.
 
+`member_view_array_raw`: the same Array, never wrapped by NumPy.
+
 `cols == 0` makes a 1-D array of `rows` words. `typestr` is "<f4" or "<f8".
 
 SERIAL BY NATURE: one Array per published block, once per fit.
@@ -36,6 +38,21 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     context: PythonObject) raises -> PythonObject:
     """A writable public array over `rows` x `cols` words at `address` (a
     member state's EXPORT block), kept alive by `pin`."""
+    var array = member_view_array_raw(pin, address, rows, cols, typestr, context)
+    if not classical_numpy(context):
+        return array
+    # NumPy as the estimator's old door read it: the context's module table.
+    var nk = classical_keys()
+    var numpy = py_get(py_item(context, nk[].k_modules), nk[].k_numpy)
+    return py_call(numpy.asarray, array)
+
+
+def member_view_array_raw(pin: PythonObject, address: Int, rows: Int, cols: Int, typestr: String,
+    context: PythonObject) raises -> PythonObject:
+    """`member_view_array` without the NumPy view: always the mojolearn
+    `Array` of `context`'s array class (lane typed-core-L8 wave 4: for a door
+    whose fitted arrays were always mojolearn Arrays, e.g. the x_prep doors'
+    `xprep_take` outputs of RobustScaler, whatever NumPy's state)."""
     var itemsize = 8 if typestr == "<f8" else 4
     var count = rows * (1 if cols == 0 else cols)
     var nbytes = count * itemsize
@@ -62,8 +79,4 @@ def member_view_array(pin: PythonObject, address: Int, rows: Int, cols: Int, typ
     py_setattr(array, "itemsize", PythonObject(itemsize))
     py_setattr(array, "strides", strides)
     py_setattr(array, "order", PythonObject("C"))
-    if not classical_numpy(context):
-        return array
-    # NumPy as the estimator's old door read it: the context's module table.
-    var numpy = py_get(py_item(context, nk[].k_modules), nk[].k_numpy)
-    return py_call(numpy.asarray, array)
+    return array
