@@ -78,7 +78,9 @@ two checks are not repeated), `MEMBER_CW_GIVEN` (+ `_BALANCED`: the door's
 own class-weight table in `call.y_given`, in place of word 18 and its
 tail). PREDICT / DECISION / PREDICT_PROBA / SCORE_SAMPLES:
 `MEMBER_X_UNTESTED` (the door deferred X's finite test to the decision
-entry: one status word only then, the same refusal after).
+entry: one status word only then, the same refusal after). PREDICT_PROBA
+also: family flag `SGD_MEMBER_PROBA_ASKED` (the door read the current
+loss='log_loss' on this call; word 19, the fit's loss, is not consulted).
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
@@ -131,6 +133,13 @@ comptime SGD_MEMBER_ONE_CLASS = 5
 # loop's milliseconds] of the last FIT (the public door's `fit_loop_`); not
 # imported (a loaded model has none).
 comptime SGD_MEMBER_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY
+# Family flag of PREDICT_PROBA (lane typed-core-L1 wave 4h; the value
+# 70368744177664 is the coordinator's, 64-bit flag word): the caller read the
+# estimator's CURRENT loss as 'log_loss' on this call (as the old public door
+# did per call), so the probabilities are served whatever loss the state was
+# fitted with (word 19 is not consulted). 0 (the default, every other
+# caller): word 19 decides.
+comptime SGD_MEMBER_PROBA_ASKED = 70368744177664
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -561,7 +570,7 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     rows x classes."""
     if _kind(slot) != SGD_MEMBER_CLASSIFIER:
         member_unsupported(_name(slot), MEMBER_OP_PREDICT_PROBA)
-    if slot[].params[19] == 0.0:
+    if (call[].flags & SGD_MEMBER_PROBA_ASKED) == 0 and slot[].params[19] == 0.0:
         raise Error("AttributeError: probability estimates are not available for this SGDClassifier's loss "
             + "(only loss='log_loss')")
     _query(slot, call)

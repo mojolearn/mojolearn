@@ -103,6 +103,7 @@ from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_OP_PREDICT_PROBA, MEMB
 from core.sgd_member import (
     SGD_MEMBER_REGRESSOR, SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PERCEPTRON,
     SGD_MEMBER_PA_CLASSIFIER, SGD_MEMBER_ONE_CLASS, SGD_MEMBER_PARAMS, SGD_MEMBER_BLOCK_FIT_LOOP,
+    SGD_MEMBER_PROBA_ASKED,
 )
 from providers.python.member_sgd_boundary_door import sgd_member_words, sgd_member_state
 from bindings.x_linear_sgd_unpack import _xl_class_codes
@@ -2401,14 +2402,15 @@ def _xl_sgd_hold(model: PythonObject, fields: PythonObject, offset: Bool, entrie
     return held^
 
 
-def _xl_sgd_query(model: PythonObject, held: MemberHeldView, x: AdmittedX, operation: Int, dst: MemberMatrix) raises:
+def _xl_sgd_query(model: PythonObject, held: MemberHeldView, x: AdmittedX, operation: Int, dst: MemberMatrix,
+    extra_flags: Int = 0) raises:
     """RUN of one held Sgd query over an admitted X (rows > 0) into `dst`,
     the GIL released; X's finite test deferred to the decision entry when
     the admission deferred it (MEMBER_X_UNTESTED)."""
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.dst = dst
-    call.flags = 0 if x.finite else MEMBER_X_UNTESTED
+    call.flags = (0 if x.finite else MEMBER_X_UNTESTED) | extra_flags
     var py = Python()
     try:
         with GILReleased(py):
@@ -2473,7 +2475,11 @@ def xl_sgd_public_proba(model: PythonObject, source: PythonObject, entries: XLin
     var width = 2 if outputs == 1 else outputs
     var result = admitted_array(Python.tuple(x.rows, width), "<f4", context)
     if x.rows > 0:
-        _xl_sgd_query(model, held, x, MEMBER_OP_PREDICT_PROBA, MemberMatrix(labels_address(result), x.rows, width))
+        # the loss was read above on this call, as the old door read it: the
+        # member serves the probabilities whatever loss the state was fitted
+        # with (one int OR, no lookup)
+        _xl_sgd_query(model, held, x, MEMBER_OP_PREDICT_PROBA, MemberMatrix(labels_address(result), x.rows, width),
+            SGD_MEMBER_PROBA_ASKED)
     _ = x
     _ = held.keeper
     return result
