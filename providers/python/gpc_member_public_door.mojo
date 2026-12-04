@@ -72,7 +72,9 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_GP
 from core.native_label_codes import NativeLabelCodes
-from providers.python.gpr_member_public_door import gp_member_route_of, _freeze_view, _field_address
+from providers.python.gpr_member_public_door import (
+    gp_member_route_of, _freeze_view, _field_address, gp_kernel_word, gp_hold_key_keep,
+)
 
 comptime _NAME = "mojolearn GaussianProcessClassifier"
 comptime _GPC = "mojolearn GaussianProcessClassifier"
@@ -335,6 +337,10 @@ def _gpc_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         _gpc_set_fitted(fields, xt, classes, fits, context)
     else:
         py_setitem(fields, nk[].k_X_train_, xt)
+    # The fitted kernel's identity completes the key (no fitted scalar is
+    # read by a query): a user's replacement of `kernel_` is a hold miss.
+    var kernel = gp_model_kernel(fields)
+    gp_hold_key_keep(owner, kernel, Python.tuple(route_pins, x_keep, kernel), List[Float64]())
     return owner
 
 
@@ -394,8 +400,8 @@ def _gpc_fitted(fields: PythonObject) raises:
 def _gpc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state while X_train_ and every fit's
-    y_train_, L_, pi_ and W_sr_ are still its blocks; else (unpickle, clone,
-    an assigned array) the fitted fields imported ONCE (`gpc_member_state`),
+    y_train_, L_, pi_ and W_sr_ are still its blocks and kernel_ the kernel it
+    was kept with; else (unpickle, clone, an assigned array or kernel_) the fitted fields imported ONCE (`gpc_member_state`),
     kept, and the fields re-pointed to the new state's views."""
     var nk = gp_keys()
     var b_mod = builtin_types()
@@ -409,6 +415,7 @@ def _gpc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
             views.append(_field_address(py_get(own, nk[].k_L_)))
             views.append(_field_address(py_get(own, nk[].k_pi_)))
             views.append(_field_address(py_get(own, nk[].k_W_sr_)))
+    views.append(gp_kernel_word(gp_model_kernel(fields)))
     var held = member_held_view(model, binding, context, views, List[Float64]())
     if held.published:
         return held^

@@ -313,6 +313,45 @@ def _field_address(value: PythonObject) -> Int:
         return -1
 
 
+def gp_kernel_word(kernel: PythonObject) -> Int:
+    """The identity of the fitted kernel object as a held view word (THE
+    VIEW HOLD's key): a user's replacement of `kernel_` is another word."""
+    return Int(kernel._obj_ptr)
+
+
+def gp_hold_key_keep(owner: PythonObject, kernel: PythonObject, pins: PythonObject, var words: List[Float64]) raises:
+    """Complete the key of a GP held owner once the fitted fields are
+    published: the identity of the fitted `kernel` (appended after the block
+    addresses), the fitted scalar `words` the queries read, and `pins` (the
+    owner's pins with `kernel` as their last entry, so its address is never
+    another kernel's while held; the route pins stay entry 0). Once per fit or
+    import, never per query."""
+    var native = owner.downcast_value_ptr[MemberHeldOwner]()
+    native[].views.append(gp_kernel_word(kernel))
+    native[].words = words^
+    native[].pins = pins
+
+
+def _gpr_key_words(fields: PythonObject) raises -> List[Float64]:
+    """The fitted scalars the old door read on its queries, as held words:
+    info_, normalize_y_, _y_train_mean / _y_train_std (read only when
+    normalize_y_ is set, as the old `_gpr_normalization`), and the ridge
+    `_alpha` log_marginal_likelihood(theta) refactors with. A user's change of
+    any of them is a hold miss: the next query imports once."""
+    var nk = gp_keys()
+    var b_mod = builtin_types()
+    var normalize = Bool(py=py_call(b_mod[].t_bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
+    var ridge = py_get(fields, nk[].k__alpha, PythonObject(None))
+    var words: List[Float64] = [
+        Float64(Int(py=py_item(fields, nk[].k_info_))),
+        Float64(1.0 if normalize else 0.0),
+        Float64(py=py_item(fields, nk[].k__y_train_mean)) if normalize else 0.0,
+        Float64(py=py_item(fields, nk[].k__y_train_std)) if normalize else 1.0,
+        Float64(py=ridge) if ridge is not None else 0.0,
+    ]
+    return words^
+
+
 def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
     call.block = block
     call.flags = 0
@@ -415,6 +454,8 @@ def _gpr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
             py_setitem(fields, nk[].k_y_train_, yt)
         py_setitem(fields, nk[].k_L_, lf)
         py_setitem(fields, nk[].k_alpha_, dual)
+        var imported = gp_model_kernel(fields)
+        gp_hold_key_keep(owner, imported, Python.tuple(route_pins, x_keep, y_keep, imported), _gpr_key_words(fields))
         return owner
     # `_gpr_fit`'s ridge retries: the private `_alpha` left at the ridge used.
     if alpha_used > Float64(py=py_item(fields, nk[].k__alpha)):
@@ -446,6 +487,7 @@ def _gpr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     py_setitem(fields, nk[].k_log_marginal_likelihood_value_, PythonObject(lml))
     py_setitem(fields, nk[].k__logdet, PythonObject(logdet))
     py_setitem(fields, nk[].k__ydotalpha, PythonObject(ydotalpha))
+    gp_hold_key_keep(owner, kernel_fit, Python.tuple(route_pins, x_keep, y_keep, kernel_fit), _gpr_key_words(fields))
     return owner
 
 
@@ -519,8 +561,9 @@ def _gpr_fitted(fields: PythonObject, message: String) raises:
 def _gpr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state while X_train_, y_train_, L_
-    and alpha_ are still its blocks; else (unpickle, clone, an assigned
-    array) the fitted fields imported ONCE (`gpr_member_state`), kept, and
+    and alpha_ are still its blocks and kernel_ and the fitted scalars the
+    ones it was kept with; else (unpickle, clone, an assigned array, kernel_
+    or a scalar) the fitted fields imported ONCE (`gpr_member_state`), kept, and
     the four fields re-pointed to the new state's views."""
     var nk = gp_keys()
     var views = List[Int]()
@@ -528,7 +571,10 @@ def _gpr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     views.append(_field_address(py_get(fields, nk[].k_y_train_)))
     views.append(_field_address(py_get(fields, nk[].k_L_)))
     views.append(_field_address(py_get(fields, nk[].k_alpha_)))
-    var held = member_held_view(model, binding, context, views, List[Float64]())
+    # The fitted kernel's identity and the fitted scalars (the old door read
+    # them on every query): a user's replacement is a miss, imported once.
+    views.append(gp_kernel_word(gp_model_kernel(fields)))
+    var held = member_held_view(model, binding, context, views, _gpr_key_words(fields))
     if held.published:
         return held^
     var b_mod = builtin_types()
