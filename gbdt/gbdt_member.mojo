@@ -1960,6 +1960,11 @@ def _binary_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) r
     route `_apply` takes), the adapter's finiteness refusal, then the image's
     XG_BINARY transform. X is checked by the caller."""
     var rows = call[].x.rows
+    # The adapter's margins check before any write (wave 5 audit A3): a learner of more than one output column
+    # was refused by the door's `ndim != 1` test in these words (zero rows included); `raw` below holds one
+    # word per row, so the learner's rows x dim scores must never be written into it.
+    if slot[].dim != 1:
+        raise Error("Classifier margins must be finite scalar Float32 values")
     if rows == 0:
         return
     var raw = List[Float32](length=rows, fill=0.0)
