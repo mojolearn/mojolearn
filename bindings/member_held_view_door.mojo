@@ -208,3 +208,15 @@ def member_route_plan(model: PythonObject, plan_key: PythonObject, context: Pyth
     held.keeper = record
     held.published = True
     return held^
+
+
+def member_records_drop(model: PythonObject) raises:
+    """`set_params` changed `model` (bindings/full_reset_params_native_door.mojo,
+    every changing branch): drop its held member state and its resolved member
+    route at once, so a reset model frees its fitted state now (not at its next
+    fit or at its death) and a device move resolves its route again. Two record
+    drops, on set_params only; fit, predict and transform read nothing more.
+    The next call misses and imports or resolves once, as on a first call; a
+    public view of the dropped state still pins it until the view goes."""
+    member_held_drop(model)
+    records_drop(RECORDS_PREPARED, model, MEMBER_ROUTE_SLOT)
