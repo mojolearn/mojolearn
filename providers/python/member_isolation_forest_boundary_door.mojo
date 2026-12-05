@@ -208,6 +208,9 @@ def isolation_forest_member_state(model: PythonObject, fields: PythonObject, con
             call.flags = MEMBER_IMPORT_DONE
             _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = unpacked
+        _ = forest
         member_free(plan, call)
         raise error
     _ = unpacked  # the five forest views stay alive through the imports above
@@ -366,6 +369,8 @@ def _forest_state(plan: MemberPlan, forest: PythonObject, offset: Float64, max_s
             call.flags = MEMBER_IMPORT_DONE
             _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = unpacked
         member_free(plan, call)
         raise error^
     # The admitted views (the buffers the state now reads) join the owner's pins.
@@ -396,6 +401,10 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
             with GILReleased(py):
                 _ = member_call(plan.member, MEMBER_OP_FIT, call)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = train_x
+            _ = train
+            _ = held
             member_free(plan, call)
             raise error^
         var state = call.state
@@ -574,6 +583,14 @@ def _public_fit(model: PythonObject, X: PythonObject, want: Int, context: Python
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = had
+        _ = fields
+        _ = out
+        _ = x
+        _ = svm
+        _ = kept
+        _ = train
         member_free(plan, call)
         var message = String(error)
         if device_scan and ("Input X contains" in message or "does not accept non-finite" in message):
@@ -640,6 +657,8 @@ def _public_score(model: PythonObject, X: PythonObject, want: Int, wide: Bool,
         with GILReleased(py):
             _ = member_call(held.plan.member, _public_operation(want), call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
         _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
         raise error^
     _ = held.keeper  # OBLIGATION 1: the owner (state and plan) stays named past the released window
@@ -682,13 +701,19 @@ def iforest_export_forest(model: PythonObject, context: PythonObject) raises -> 
         var out = family_uninit_array(Python.tuple(blocks[i].rows * blocks[i].cols), _typestr(i), context)
         dests.append(trees_address(out))
         _ = py_call(parts.append, out)
-    with GILReleased(py):
-        for i in range(5):  # driver-loop: over the five fixed forest blocks
-            var count = blocks[i].rows * blocks[i].cols
-            if count > 0:
-                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dests[i]),
-                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=blocks[i].data),
-                              count=count * 4)
+    try:
+        with GILReleased(py):
+            for i in range(5):  # driver-loop: over the five fixed forest blocks
+                var count = blocks[i].rows * blocks[i].cols
+                if count > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dests[i]),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=blocks[i].data),
+                                  count=count * 4)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = parts
+        raise released_error^
     # OBLIGATION 1: the owner stays named past both released windows (the blocks are views of its state).
     _ = held.keeper
     return Python.tuple(parts[0], parts[1], parts[2], parts[3], parts[4])

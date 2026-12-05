@@ -503,6 +503,13 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
         var loop = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
         forest_fit_loop_store(fields, Int(loop[0]), Int(loop[1]))
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = native
+        _ = x
+        _ = labels_codes
+        _ = oob_array
+        _ = importance
         member_free(plan, call)
         raise error^
     _ = x  # the borrowed training words stay alive through the fit above
@@ -704,6 +711,9 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         else:
             _ = member_call(held.plan.member, op, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = result
         _ = held.keeper  # OBLIGATION 1: named on the refusal path too, past the released window
         if public and not x.finite:
             admitted_finite_entry_refuse(error, est)

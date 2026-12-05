@@ -236,13 +236,27 @@ def trees_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyth
         var w = trees_sample_weight_f32(sample_weight, n, "r2_score", context)
         var wa = w.address
         var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
-        with GILReleased(Python()):
-            value = metrics_r2_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+        try:
+            with GILReleased(Python()):
+                value = metrics_r2_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yh
+            _ = w
+            _ = metrics
+            _ = y
+            raise released_error^
         _ = w^  # keep the weights alive through the native call above
     else:
         var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
-        with GILReleased(Python()):
-            value = metrics_r2_default_run(entry, MR_R2, ya, ha, 0, n)
+        try:
+            with GILReleased(Python()):
+                value = metrics_r2_default_run(entry, MR_R2, ya, ha, 0, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yh
+            _ = y
+            raise released_error^
     _ = y^  # keep the inputs alive through the native call above
     _ = yh^
     return value
@@ -300,8 +314,13 @@ def trees_class_codes(target: ScoreLabels, var classes: PythonObject, context: P
             table[d] = Int32(Int(py=py_call(lookup, target.owner.values[index.sorted_rows[d]], missing)))
         row_codes = List[Int32](length=max(n, 1), fill=0)
         var row_address = Int(row_codes.unsafe_ptr())
-        with GILReleased(Python()):
-            score_key_codes(index, target.owner.keys, row_address, True)
+        try:
+            with GILReleased(Python()):
+                score_key_codes(index, target.owner.keys, row_address, True)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = out
+            raise released_error^
         _ = index^
         rows_address = row_address
     labels_gather(context, LABELS_GATHER_I32, Int(table.unsafe_ptr()), k, rows_address, n, trees_address(out))

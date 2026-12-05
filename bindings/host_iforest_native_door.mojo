@@ -300,6 +300,12 @@ def _host_forest_inference(model: PythonObject, fields: PythonObject, query: Pyt
         with GILReleased(Python()):
             _ = if_entry_forest_run(host_iforest_entry(), request)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = unpacked
+        _ = out
+        _ = info
+        _ = resident
+        _ = forest
         raise Error(host_iforest_kernel_error(String(error), String(name)))  # RUN
     _ = unpacked  # keep the forest views alive through the native call above
     _ = query

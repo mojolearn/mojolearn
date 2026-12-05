@@ -144,6 +144,10 @@ def gbdt_predict(model: PythonObject, X: PythonObject, context: PythonObject) ra
         with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = dim
+        _ = x
         _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
         raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
@@ -186,6 +190,10 @@ def gbdt_predict_proba(model: PythonObject, X: PythonObject, context: PythonObje
         with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = width
+        _ = x
+        _ = out
         _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
         raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
@@ -237,6 +245,8 @@ def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonOb
         with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
         _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
         raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
@@ -287,6 +297,9 @@ def _adapter_binary(model: PythonObject, X: PythonObject, probabilities: Bool, c
         with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = output
         _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
         raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above

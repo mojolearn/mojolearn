@@ -127,6 +127,10 @@ def host_forest_public_operation(model: PythonObject, fields: PythonObject, oper
             with GILReleased(Python()):  # the door released the GIL around fh_vote; the member is GIL-free
                 _ = member_call(held.plan.member, op, call)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = vote
+            _ = x
+            _ = family
             _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
             raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above

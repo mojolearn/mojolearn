@@ -1696,6 +1696,11 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             else:
                 _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = wt
+            _ = yt
+            _ = taken
+            _ = b
             _meta_pins_settle(call, pin, y_pin, w_pin, refs_at)
             _meta_column_pins_settle(y_tokens)
             pin = 0
@@ -2007,6 +2012,9 @@ def _vote_run(model: PythonObject, Xa: PythonObject, kind: Int, classifier: Bool
             else:
                 refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
         except e:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = members
+            _ = got
             _vote_close(got)
             raise e^
         if refused == VOTE_ALL_ANSWERED:
@@ -2164,8 +2172,13 @@ def _vote_run_indexed(model: PythonObject, mx: _MetaX, kind: Int, classifier: Bo
             var rows = pin.rows(trees_address(mx.x), mx.base_rows, mx.d, trees_address(mx.draw), mx.n, scope)
             var refused = VOTE_ALL_ANSWERED
             try:
-                with GILReleased(Python()):
-                    refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                try:
+                    with GILReleased(Python()):
+                        refused = meta_vote_dispatch(glue, rows, got.members, kind, soft, k, acc, codes, width)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = got
+                    raise released_error^
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED
@@ -2380,6 +2393,8 @@ def _stack_place(glue: EntryRef, members: PythonObject, kinds: List[Int], Xs: Py
             got.native -= 1
             start = refused
     except e:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = got
         _vote_close(got)
         raise e^
     _vote_close(got)
@@ -2437,9 +2452,14 @@ def _stack_place_indexed(glue: EntryRef, members: PythonObject, kinds: List[Int]
         var place_at = trees_address(place)
         var refused = VOTE_ALL_ANSWERED
         try:
-            with GILReleased(Python()):
-                refused = stack_place_run(glue, rows, got.members, kinds, counts, k, binary, meta, meta_rows, width,
-                                          place_at, 0, widths, 0)
+            try:
+                with GILReleased(Python()):
+                    refused = stack_place_run(glue, rows, got.members, kinds, counts, k, binary, meta, meta_rows, width,
+                                              place_at, 0, widths, 0)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = got
+                raise released_error^
         finally:
             pin.settle()
         placed = refused == VOTE_ALL_ANSWERED
@@ -3298,8 +3318,13 @@ def _ridge_store_predict(members: PythonObject, mr: PythonObject, mx: _MetaX, sc
         var p_icpt = trees_address(mr[1])
         var p_out = trees_address(out)
         var d = mx.d
-        with GILReleased(Python()):
-            rm_predict_slot(rm_key, slot, p_coef, p_icpt, p_out, n, d, outputs)
+        try:
+            with GILReleased(Python()):
+                rm_predict_slot(rm_key, slot, p_coef, p_icpt, p_out, n, d, outputs)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = out
+            raise released_error^
     finally:
         arena_cache_free(store_got[0], slot)
     _ = mr  # keep the coef and intercept stores alive through the native call above
@@ -3336,8 +3361,17 @@ def _multioutput_regressor_predict(model: PythonObject, X: PythonObject, context
         var p_icpt = trees_address(mr[1])
         var p_out = trees_address(out)
         var p_cols = _cols(Xa)
-        with GILReleased(Python()):  # the former ridge_predict_multi export released it
-            rm_predict(rm_key, p_x, p_coef, p_icpt, p_out, n, p_cols, outputs)
+        try:
+            with GILReleased(Python()):  # the former ridge_predict_multi export released it
+                rm_predict(rm_key, p_x, p_coef, p_icpt, p_out, n, p_cols, outputs)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = out
+            _ = xt
+            _ = mr
+            _ = mx
+            _ = Xa
+            raise released_error^
         _ = mr  # keep the coef and intercept stores alive through the native call above
         _ = out  # keep the Python object alive through the native call above
         _ = Xa  # keep the Python object alive through the native call above
@@ -3644,8 +3678,14 @@ def _codes_fold(members: PythonObject, mx: _MetaX, scope: Int, context: PythonOb
             var rows = pin.rows(trees_address(mx.x), mx.base_rows, mx.d, trees_address(mx.draw), mx.n, scope)
             var refused = VOTE_ALL_ANSWERED
             try:
-                with GILReleased(Python()):
-                    refused = multioutput_codes_run(rows, got.members, dst, 0)
+                try:
+                    with GILReleased(Python()):
+                        refused = multioutput_codes_run(rows, got.members, dst, 0)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = out
+                    _ = got
+                    raise released_error^
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED
@@ -3695,6 +3735,9 @@ def _codes_of(members: PythonObject, Xa: PythonObject, context: PythonObject) ra
             got.native -= 1
             start = refused + 1
     except e:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = got
         _vote_close(got)
         raise e^
     _vote_close(got)
@@ -3840,8 +3883,14 @@ def _probas_fold(model: PythonObject, members: PythonObject, ks: List[Int], mx: 
             var rows = pin.rows(trees_address(mx.x), mx.base_rows, mx.d, trees_address(mx.draw), n, scope)
             var refused = VOTE_ALL_ANSWERED
             try:
-                with GILReleased(Python()):
-                    refused = multioutput_proba_run(glue, rows, got.members, ks, accs, 0)
+                try:
+                    with GILReleased(Python()):
+                        refused = multioutput_proba_run(glue, rows, got.members, ks, accs, 0)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = blocks
+                    _ = got
+                    raise released_error^
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED
@@ -3894,6 +3943,9 @@ def _probas_of(model: PythonObject, members: PythonObject, ks: List[Int], Xa: Py
             got.native -= 1
             start = refused
     except e:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = blocks
+        _ = got
         _vote_close(got)
         raise e^
     _vote_close(got)
@@ -4169,6 +4221,8 @@ def _ovr_fused(xt: PythonObject, members: PythonObject, Xa: PythonObject, n: Int
             else:
                 refused = ovr_assemble_run(glue, rows, got.members, at, k, finish, address)
         except e:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = got
             _vote_close(got)
             raise e^
         if refused == VOTE_ALL_ANSWERED:
@@ -4213,8 +4267,13 @@ def _ovr_fused_fold(xt: PythonObject, members: PythonObject, mx: _MetaX, scope: 
             var rows = pin.rows(trees_address(mx.x), mx.base_rows, mx.d, trees_address(mx.draw), n, scope)
             var refused = VOTE_ALL_ANSWERED
             try:
-                with GILReleased(Python()):
-                    refused = ovr_assemble_run(glue, rows, got.members, at, k, finish, address)
+                try:
+                    with GILReleased(Python()):
+                        refused = ovr_assemble_run(glue, rows, got.members, at, k, finish, address)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = got
+                    raise released_error^
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED
@@ -4251,8 +4310,14 @@ def _ovr_binary_fold(xt: PythonObject, member: PythonObject, mx: _MetaX, scope: 
             var rows = pin.rows(trees_address(mx.x), mx.base_rows, mx.d, trees_address(mx.draw), n, scope)
             var refused = VOTE_ALL_ANSWERED
             try:
-                with GILReleased(Python()):
-                    refused = ovr_binary_proba_run(glue, rows, got.members[0], at, address)
+                try:
+                    with GILReleased(Python()):
+                        refused = ovr_binary_proba_run(glue, rows, got.members[0], at, address)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = out
+                    _ = got
+                    raise released_error^
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED
@@ -4856,6 +4921,9 @@ def _calibrated_fused(model: PythonObject, xt: PythonObject, pairs: PythonObject
                                              got.members[refused].class_cols, got.keep, PythonObject(None), context)
             got.native -= 1
     except e:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = acc
+        _ = got
         _vote_close(got)
         raise e^
     _vote_close(got)
@@ -4901,8 +4969,14 @@ def _calibrated_fused_fold(model: PythonObject, xt: PythonObject, pairs: PythonO
             var rows = pin.rows(trees_address(mx.x), mx.base_rows, mx.d, trees_address(mx.draw), n, scope)
             var refused = VOTE_ALL_ANSWERED
             try:
-                with GILReleased(Python()):
-                    refused = calibrated_proba_run(glue, rows, got.members, cal_pairs, cals, k, acc_at)
+                try:
+                    with GILReleased(Python()):
+                        refused = calibrated_proba_run(glue, rows, got.members, cal_pairs, cals, k, acc_at)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = acc
+                    _ = got
+                    raise released_error^
             finally:
                 pin.settle()
             answered = refused == VOTE_ALL_ANSWERED

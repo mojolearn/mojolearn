@@ -397,8 +397,15 @@ def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) 
     var table_at = trees_address(table)
     var narrow_at = trees_address(narrow)
     var out_at = trees_address(out)
-    with GILReleased(Python()):
-        _ = base_gather_i32(bkey, table_at, k, narrow_at, n, out_at)
+    try:
+        with GILReleased(Python()):
+            _ = base_gather_i32(bkey, table_at, k, narrow_at, n, out_at)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = table
+        _ = narrow
+        raise released_error^
     _ = table  # keep the Python object alive through the native call above
     _ = narrow  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
@@ -1107,6 +1114,8 @@ def _bag_predict(members: PythonObject, blocks: PythonObject, classifier: Bool, 
             _bag_refused(got, refused, members, classifier, name, context)
             start = refused
     except e:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = got
         _bag_close(got)
         raise e^
     _bag_close(got)
@@ -1170,6 +1179,13 @@ def _bagging_oob_outputs(xt: PythonObject, fields: PythonObject, x: AdmittedXVie
             _bag_refused(got, refused, members, classifier, name, context)
             start = refused
     except e:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = acc
+        _ = blocks
+        _ = members
+        _ = got
+        _ = oob_rows
+        _ = counts
         _bag_close(got)
         raise e^
     _bag_close(got)
@@ -1527,8 +1543,19 @@ def _ada_native(fields: PythonObject, base: PythonObject, classifier: Bool, x: A
     # (the session ops, fits and walks run bare; ensemble/forest_entry.mojo).
     plan.forest = entry_ref_gil_free(session.key)
     var result = AdaFitResult()
-    with GILReleased(Python()):
-        result = ada_fit_run(plan)
+    try:
+        with GILReleased(Python()):
+            result = ada_fit_run(plan)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = cw_rows
+        _ = template
+        _ = provider
+        _ = memo
+        _ = classes
+        _ = first
+        _ = plan
+        raise released_error^
     _ = x  # RUN read X, the weights and the class rows through their addresses
     _ = w
     _ = cw_rows^
@@ -1688,8 +1715,19 @@ def _ada_members(fields: PythonObject, base: PythonObject, classifier: Bool, x: 
     try:
         # THE GIL: released ONCE around the whole RUN (no Python inside; the
         # forest member is MEMBER_GIL_FREE).
-        with GILReleased(Python()):
-            result = ada_fit_run(plan)
+        try:
+            with GILReleased(Python()):
+                result = ada_fit_run(plan)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = cw_rows
+            _ = template
+            _ = provider
+            _ = classes
+            _ = got
+            _ = staged
+            _ = plan
+            raise released_error^
     finally:
         trees_unstage(staged)
     _ = x  # RUN read X, the weights, the labels and the class rows through their addresses
