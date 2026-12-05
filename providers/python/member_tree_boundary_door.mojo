@@ -10,11 +10,11 @@ It also holds THE PUBLIC DOOR of every forest class (DecisionTree*, RandomForest
 members: see the section below.
 """
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains, py_type
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_public_inputs_door import (
     trees_table, trees_address, trees_encode_labels, trees_decode_labels,
-    trees_class_rows_only, trees_weighted_rows,
+    trees_class_rows_only, trees_weighted_rows, trees_forest_x,
 )
 from bindings.trees_public_inputs_run import TREES_NONFINITE, trees_finite_f32
 from bindings.admitted_input_unpack import (
@@ -46,7 +46,9 @@ from bindings.trees_public_forest_door import (
 from bindings.trees_public_score_door import trees_shape_of, _score_codes, _score_values
 from bindings.forest_config_run import FOREST_FEATURES_REFUSED, _bootstrap_rows
 from xtrees.trees_forest_run import _y_rows_check, trees_check_features
-from bindings.forest_predict_run import ForestState, FOREST_ROUTE_RESIDENT, forest_labels_route
+from bindings.forest_predict_run import (
+    ForestState, FOREST_ROUTE_RESIDENT, FOREST_ROUTE_SEQUENTIAL, forest_labels_route, forest_route,
+)
 from core.forest_calls import xf_caps
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN
 from core.forest_member_run import (
@@ -57,7 +59,7 @@ from core.member_notices import member_notices_take
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
-    MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32, MEMBER_I64,
+    MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_X_F_ORDER,
 )
 from providers.python.forest_member_common_boundary_door import forest_member_route, forest_member_words
 
@@ -409,10 +411,18 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
     if shard:
         start = Int(py=tree_start)
         flags |= FM_FLAG_TREE_START
-    # X: the public door's admitted C-order float32 matrix, borrowed (the member makes the column-major copy
-    # the door's `_x_for` made where the door's fit read X column-major); the y length check, then its finite
+    # X in the layout the door's `_x_for` picked, with its one admission (wave 5 audit A3: the member's own rule
+    # sent a tree-ID shard and an X that is not C-order float32 to the row-major entry, where the door took the
+    # column-major one, and a float64 X paid a C-order cast plus the member's transpose): a fit the door ran
+    # row-major (an RF fit with no weights, importances, out-of-bag outputs or shard; an ExtraTrees fit that is
+    # not a shard) takes `trees_forest_x` (a C-order float32 matrix of more than one row and column borrowed,
+    # anything else ONE column-major float32 copy), every other fit ONE column-major float32 copy; a column-major
+    # X goes to the member as MEMBER_X_F_ORDER (no second copy there). Then the y length check, then the finite
     # test where the image has no device scan and the public door did not test it (`_finite_or_refuse`).
-    var x = admit_f32(X, 2, "X", context, finite=False)
+    var rowmajor = not shard and (et or (not weights and not importances and not config.oob_score))
+    var x = trees_forest_x(X, "X", context) if rowmajor else admit_f32(X, 2, "X", context, order="F", finite=False)
+    if not x.c_order:
+        flags |= MEMBER_X_F_ORDER
     _y_rows_check(y_matrix.rows, x.rows)
     var device_scan = (xf_caps(plan.route.entry) & XF_CAP_DEVICE_SCAN) != 0
     if not device_scan and not trees_finite_known(X) and not trees_finite_f32(x.address, x.rows * x.cols):
@@ -515,6 +525,15 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
         plan.kind = 0 if classifier else 1
         plan.route = forest_member_route(native, et)
         plan.member = member_resolve_family(family, plan.route)
+    # The door's snapshot routes (resident, strict) took only exact mojolearn Arrays (`_snapshot`: "forest model
+    # arrays must have their original flat dtypes"); its sequential walk viewed any buffer. Kept here, once per
+    # miss (wave 5 audit A3); the flat dtypes are checked by the import for every route.
+    if forest_route(groves, xf_caps(plan.route.entry)) != FOREST_ROUTE_SEQUENTIAL:
+        var array_class = py_item(context, classical_keys()[].k_array_class)
+        var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
+        for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
+            if py_type(py_item(fields, names[i])) is not array_class:
+                raise Error("forest model arrays must have their original flat dtypes")
     var owner = MemberOwner()
     if not forest_member_admit_common(model, plan.kind, _forest_prefix(kind), context, owner, caller_rows=True):
         raise Error("RuntimeError: mojolearn: this forest has no member configuration")

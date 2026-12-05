@@ -70,6 +70,7 @@ from bindings.trees_public_gbdt_door import gbdt_public_plan, gbdt_public_route,
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F32, MEMBER_I64,
+    MEMBER_EXPORT_BYTES,
 )
 from bindings.gbdt_importances_pack import gbdt_importances_store, GBDT_IMPORTANCES_FIELD
 from bindings.trees_boost_constructor_native_unpack import tree_constructor_storage
@@ -1619,9 +1620,10 @@ def gbdt_fit_unpack(model: PythonObject, args: PythonObject, context: PythonObje
     return GbdtFitCall(gkey, row_major, fit_args^, n_features, n_eval_rows, classes, x^, ya^, weights^, pins, table)
 
 
-def _export(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+def _export(plan: MemberPlan, state: Int, block: Int, flags: Int = 0) raises -> MemberMatrix:
     var call = MemberCall(plan.route, state)
     call.block = block
+    call.flags = flags
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     return call.dst
 
@@ -1654,7 +1656,8 @@ def gbdt_fit_pack(model: PythonObject, call: GbdtFitCall, plan: MemberPlan, stat
     var best = Int(s[4])
     var stopped = s[5] != 0.0
     var nbytes = Int(s[7])
-    var block = _export(plan, state, MEMBER_BLOCK_FAMILY)
+    # The text's own bytes (MEMBER_EXPORT_BYTES: no int32 copy of the text in the state; one copy into the str).
+    var block = _export(plan, state, MEMBER_BLOCK_FAMILY, MEMBER_EXPORT_BYTES)
     var view = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=block.data), length=nbytes)
     var text = PythonObject(StringSlice(unsafe_from_utf8=view))
     py_setitem(fields, nk[].k_model_, text)

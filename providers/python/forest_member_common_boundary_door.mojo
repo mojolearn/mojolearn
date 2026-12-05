@@ -54,7 +54,7 @@ from std.python import Python, PythonObject
 from bindings.member_owner_unpack import MemberOwner, member_labels_take
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields
 from bindings.admitted_input_unpack import admitted_vector, admitted_array, classical_view, admitted_dtype
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_c_order
 from bindings.trees_public_inputs_door import trees_builtins, trees_table, trees_freeze, trees_address
 from bindings.trees_route_boundary_door import trees_route_context, trees_cpu_context, _process_cpu_only
 from core.member_families import MEMBER_FAMILY_EXTRA_TREES
@@ -315,6 +315,13 @@ def forest_member_state_common(model: PythonObject, context: PythonObject, plan:
         if source is None:
             raise Error("NotFittedError: this member is not fitted yet")
         var view = classical_view(source, context, "forest model")
+        # The estimator's own admission of a model array before it reads its words (the forest door's sequential
+        # vote and snapshot, edge-hunt-trees round 2): the flat export dtype, one dimension, contiguous. Before
+        # (wave 5 audit A3), a restored or reassigned array of another dtype (int64 `_colid`, float64 `_quesval`)
+        # or a strided view was copied in as int32 / float32 words: wrong votes. Once per import, not per row.
+        if (admitted_dtype(view, context) != ("<f4" if _dtype(i) == MEMBER_F32 else "<i4")
+                or Int(py=view.ndim) != 1 or not classical_c_order(view, context)):
+            raise Error("forest model arrays must have their original flat dtypes")
         addresses.append(Int(py=classical_address(view)))
         counts.append(Int(py=view.size))
         views.append(view)
