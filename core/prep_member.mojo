@@ -311,6 +311,7 @@ from bindings.prep_encode_select_run import score_integral_stage
 from bindings.prep_scprep_run import (
     SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
     rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
+    RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
 )
 from x_prep.sc_prep import SP_PRE_NONE
 from bindings.prep_encode_ordinal_run import (
@@ -480,6 +481,16 @@ comptime PREP_SC_COLUMNS_MASK = -1
 #: transform), scalars [n_features_in_, n_samples_seen_].
 comptime PREP_KIND_SC_SCALE = 15
 comptime PREP_SC_SCALE_PARAM_COUNT = 5
+#: RegressOut (lane pyout-w6-L6d; the count-data door's `_regress_fit` / `_regress_transform`). Words [16, the work
+#: region word]. THE COVARIATES are the kind's SECOND GATHERED INPUT (`_enc_run_gathered`): `call.y` their whole
+#: dense host float32 base (rows x n_covariates) and `call.y_pin` its pin, as the door's `xprep_values` record
+#: (`EncProg.own_x`, taken by X's rules: resident in the caller's scope, a fold's rows taken on the device); this
+#: kind reads `call.weights` (it takes no sample weights) as the covariates' fold rows, a dense host int32 / int64
+#: vector of X's row count (rows 0: the whole base, which then has X's row count). State: covariate_mean_ in CENTER,
+#: covariate_scale_ in SCALE, mean_ in EXTRA, the k x d coefficients (coef_ and `_coef`) in ANCHOR, scalars
+#: [n_features_in_, n_covariates_].
+comptime PREP_KIND_SC_REGRESS = 16
+comptime PREP_SC_REGRESS_PARAM_COUNT = 2
 
 comptime PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY
 comptime PREP_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 1
@@ -1129,6 +1140,8 @@ def _kind_name(kind: Int) -> String:
         return String("TotalCountNormalizer")
     if kind == PREP_KIND_SC_SCALE:
         return String("ClippedStandardScaler")
+    if kind == PREP_KIND_SC_REGRESS:
+        return String("RegressOut")
     return String("RobustScaler")
 
 
@@ -1156,13 +1169,15 @@ def _block_count(kind: Int) -> Int:
         return 2  # SCALARS, CENTER (excluded_)
     if kind == PREP_KIND_SC_SCALE:
         return 4  # SCALARS, CENTER (mean_), SCALE (scale_ / std_), EXTRA (var_)
+    if kind == PREP_KIND_SC_REGRESS:
+        return 5  # SCALARS, CENTER (covariate_mean_), SCALE (covariate_scale_), EXTRA (mean_), ANCHOR (coef_)
     return 3
 
 
 def _scalar_count(kind: Int) -> Int:
     if (kind == PREP_KIND_MAXABS or kind == PREP_KIND_POLYNOMIAL or kind == PREP_KIND_QUANTILE
             or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)
-            or kind == PREP_KIND_SC_ROWTOTAL or kind == PREP_KIND_SC_SCALE):
+            or kind == PREP_KIND_SC_ROWTOTAL or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS):
         return 2
     if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
@@ -4299,6 +4314,177 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+# ---------------------------------------------------------------- RegressOut (kind 16, lane pyout-w6-L6d)
+# The count-data door's `_regress_fit` (one program: the covariates' column statistics and standardization, the
+# normal equations' pseudo-inverse, X centred in the residual block, every gene's coefficients; fit_transform the
+# residuals in the same program) and `_regress_transform` (`regress_apply_stage` over the fitted words), the same
+# builders and stages (bindings/prep_scprep_run.mojo). X as `_ScX` (dense owner 0, or the CSR request block's
+# owners 1..3); the covariates the second gathered input (`_ScCov`, owner len(seconds) after X's). The residuals are
+# dense n x d (a CSR X densified by the stage), as the door returned them.
+struct _ScCov(Movable):
+    """RegressOut's covariates (PREP_KIND_SC_REGRESS's note): `call.y` the whole dense host float32 base (rows x
+    `k`), `index` their fold's rows (this kind's `call.weights`; rows 0: the whole base)."""
+    var k: Int
+    var index: MemberMatrix
+
+    def __init__(out self, call: _Call, n: Int, estimator: String) raises:
+        _dense(call[].y, "the covariates", estimator)
+        self.k = call[].y.cols
+        self.index = call[].weights
+        if self.index.rows > 0 and not ((self.index.dtype == MEMBER_I32 or self.index.dtype == MEMBER_I64)
+                                        and self.index.cols == 1 and self.index.dense_host(self.index.dtype)):
+            raise Error("member ABI: a " + estimator + " member reads the covariates' fold rows as a dense host "
+                        + "int32 / int64 vector")
+        # The door's `_Cov` refusals (its UNPACK makes them first; here for a caller that did not), in its words.
+        var rows = self.index.rows if self.index.rows > 0 else call[].y.rows
+        if rows != n:
+            raise Error("ValueError: X has " + String(n) + " rows but the covariates have " + String(rows))
+        if self.k < 1:
+            raise Error("ValueError: RegressOut needs at least one covariate column")
+
+
+def prep_sc_regress_fit_dst_words(x: SpInput, k: Int, work_on: Bool, route_flags: Int) raises -> Int:
+    """The arena of RegressOut's fit_transform program (`regress_fit_stage` with the residuals), as `_enc_run` sizes
+    it (its host words and non-device scratch; residuals in the image's output region are the caller's separate
+    store), built from the same builder the FIT runs (one build per fit_transform, no run); 0 past the Int32
+    bound (the member refuses in the door's words first)."""
+    var prog = EncProgram(work_on)
+    _ = regress_fit_stage(prog, RegressFit(x.copy(), 4 if x.csr else 1, k, True, (route_flags & PREP_ROUTE_OUT) != 0))
+    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
+        return 0
+    return _enc_arena_words(prog, route_flags)
+
+
+def prep_sc_regress_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, k: Int, work_on: Bool, route_flags: Int) -> Int:
+    """The arena of `regress_apply_stage` (the door's `_regress_transform`): the covariates (n x k), the fitted
+    covariate means and deviations (k each), means (d) and coefficients (k x d), the standardized covariates (device
+    scratch under the work change), X (dense, or the CSR buffers), then the n x d residuals when they are not in the
+    image's output region (then the caller's separate store). Pure arithmetic over the builder's allocations; 0
+    past the Int32 bound."""
+    var host = max(n * k, 0) + max(k, 0) + max(k, 0) + max(d, 0) + max(k * d, 0)
+    var scratch = 0
+    if work_on and n * k < SCRATCH_SPAN:
+        scratch = max(n * k, 0)
+    else:
+        host += max(n * k, 0)
+    host += (n + 1 + nnz + nnz) if csr else max(n * d, 0)
+    var count = n * d
+    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    if not region:
+        host += max(count, 0)
+    if host + scratch + (count if region else 0) > _INT32_BOUND:
+        return 0
+    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
+    return host + (0 if device_scratch else scratch)
+
+
+def _fit_sc_regress(slot: _Slot, call: _Call) raises:
+    """The door's `_regress_fit` program (with `fit_output` TRANSFORM the residuals in the same program: in the
+    caller's arena under MEMBER_DST_ARENA, `call.value` their word; in the image's output region the caller's
+    separate store `dst`): covariate_mean_, covariate_scale_, mean_ and the k x d coefficients kept. The door's
+    refusals (the covariates' presence, form, rows and columns) are the caller's UNPACK (`_ScCov` repeats the ones
+    a member can see)."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        raise Error("member ABI: a RegressOut member's FIT takes X and its covariates only")
+    var d = call[].x.cols
+    var sx = _ScX(call, d, estimator)
+    var cov = _ScCov(call, sx.n, estimator)
+    var k = cov.k
+    var residuals = call[].fit_output == MEMBER_OP_TRANSFORM
+    var seconds = sx.seconds.copy()
+    seconds.append(call[].y.data)
+    var cov_owner = len(seconds)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = regress_fit_stage(prog, RegressFit(sx.x.copy(), cov_owner, k, residuals,
+                                                  (call[].route.flags & PREP_ROUTE_OUT) != 0))
+    var count = sx.n * d
+    var given = residuals and (call[].flags & MEMBER_DST_ARENA) != 0
+    if residuals and not given:
+        _dense(call[].dst, "the output buffer", estimator)
+        if call[].dst.rows * call[].dst.cols != count:
+            raise Error("ValueError: the output buffer holds " + String(count) + " values")
+    var at = _enc_arena_at(call, prog, given, estimator, True)
+    if given and prog.out_words > 0:
+        raise Error("member ABI: a RegressOut fit_transform with its residuals in the output region takes the "
+                    + "caller's separate store as dst (no MEMBER_DST_ARENA)")
+    # Residuals in the output region go to the caller's separate store (`dst`, no arena); host-word residuals stay
+    # in the arena (`call.value` their word) or are copied to `dst`.
+    var output = call[].dst.data if residuals and at == 0 else 0
+    var arena = _enc_run_gathered(call, prog, seconds, output, True, at, cov_owner, cov.index)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    var base = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
+    slot[].clear()
+    slot[].center = List[Float32](length=k, fill=Float32(0))
+    slot[].scale = List[Float32](length=k, fill=Float32(0))
+    slot[].extra = List[Float32](length=d, fill=Float32(0))
+    slot[].anchor = List[Float32](length=k * d, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + plan.cmean, count=k)
+    unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=base + plan.cstd, count=k)
+    if d > 0:
+        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=base + plan.xmean, count=d)
+        unsafe_memcpy(dest=slot[].anchor.unsafe_ptr(), src=base + plan.coef, count=k * d)
+    slot[].features = d
+    slot[].scalars = [Float64(d), Float64(k)]
+    slot[].fitted = True
+    if residuals:
+        if given:
+            call[].value = Float64(plan.out)
+        elif prog.out_words == 0 and count > 0:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base + plan.out, count=count)
+    _ = arena^
+
+
+def _transform_sc_regress(slot: _Slot, call: _Call) raises:
+    """The door's `_regress_transform` (`regress_apply_stage`) over the state's fitted words and the caller's
+    covariates, in the caller's arena under MEMBER_DST_ARENA (no copy; `call.value` the residuals' word), else into
+    `dst` (residuals in the image's output region written there directly)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
+                    + " was fitted with " + String(d))
+    var k = Int(slot[].scalars[1])
+    var sx = _ScX(call, d, estimator)
+    var cov = _ScCov(call, sx.n, estimator)
+    if cov.k != k:
+        raise Error("ValueError: the covariates have " + String(cov.k) + " columns, RegressOut was fitted with "
+                    + String(k))
+    var count = sx.n * d
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    if not given and call[].dst.rows * call[].dst.cols != count:
+        raise Error("ValueError: the output buffer holds " + String(count) + " values")
+    var seconds = sx.seconds.copy()
+    seconds.append(call[].y.data)
+    var cov_owner = len(seconds)
+    seconds.append(Int(slot[].center.unsafe_ptr()))
+    seconds.append(Int(slot[].scale.unsafe_ptr()))
+    seconds.append(Int(slot[].extra.unsafe_ptr()))
+    seconds.append(Int(slot[].anchor.unsafe_ptr()))
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var o = regress_apply_stage(prog, RegressApply(sx.x.copy(), cov_owner, k, cov_owner + 1, cov_owner + 2,
+                                                   cov_owner + 3, cov_owner + 4,
+                                                   (call[].route.flags & PREP_ROUTE_OUT) != 0))
+    var at = _enc_arena_at(call, prog, given, estimator, True)
+    if given and prog.out_words > 0:
+        raise Error("member ABI: a RegressOut transform with its residuals in the output region takes the caller's "
+                    + "separate store as dst (no MEMBER_DST_ARENA)")
+    var output = call[].dst.data if at == 0 else 0
+    var arena = _enc_run_gathered(call, prog, seconds, output, True, at, cov_owner, cov.index)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if given:
+        call[].value = Float64(o)
+    elif prog.out_words == 0 and count > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=count)
+    _ = arena^
+
+
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
@@ -4462,7 +4648,7 @@ def _import(slot: _Slot, call: _Call) raises:
     # (`prep_fitted_vector` of 0 words against X's 0); every other kind's X admission refused zero columns before
     # any fitted field was read (bindings/scaler_door_unpack.mojo `_input`: "nonempty two-dimensional input").
     var complete = d >= 1 or (d == 0 and (kind == PREP_KIND_SC_POINTWISE or kind == PREP_KIND_SC_ROWTOTAL
-                                          or kind == PREP_KIND_SC_SCALE))
+                                          or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS))
     if kind == PREP_KIND_MAXABS:
         # max_abs_ (center) is never read by a transform, and a None scale_ is a transform with no divisor (the
         # door's `_maxabs_apply`): either may be an empty block (lane pyout-w6-L6c, the public transform's miss).
@@ -4532,6 +4718,12 @@ def _import(slot: _Slot, call: _Call) raises:
         # never read by a transform).
         complete = (complete and len(slot[].center) == d and len(slot[].scale) == d
                     and (len(slot[].extra) == d or len(slot[].extra) == 0))
+    elif kind == PREP_KIND_SC_REGRESS:
+        # Lane pyout-w6-L6d: covariate_mean_, covariate_scale_ (k words each), mean_ (d) and `_coef` (k x d): every
+        # word the transform reads (the door refused other sizes in its own words before the program).
+        var k = Int(slot[].scalars[1])
+        complete = (complete and k >= 1 and len(slot[].center) == k and len(slot[].scale) == k
+                    and len(slot[].extra) == d and len(slot[].anchor) == k * d)
     elif kind == PREP_KIND_TARGET:
         # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
         # the encodings of X's columns when a user-assigned `categories_` is wider than X; the transform refuses an X
@@ -4666,6 +4858,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_SC_ROWTOTAL_PARAM_COUNT
     if kind == PREP_KIND_SC_SCALE:
         return PREP_SC_SCALE_PARAM_COUNT
+    if kind == PREP_KIND_SC_REGRESS:
+        return PREP_SC_REGRESS_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -4770,6 +4964,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if held[].kind() == PREP_KIND_SC_SCALE:
             # ClippedStandardScaler (lane pyout-w6-L6c; its public door runs this member): the same three facts.
             mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_SC_REGRESS:
+            # RegressOut (lane pyout-w6-L6d; its public door runs this member): the same three facts (its programs
+            # are the typed `regress_fit_stage` / `regress_apply_stage` over local words, its RUN `_enc_run_gathered`,
+            # the transport the count-data door's `EncProg.run` ran inside its GIL release; the covariates' resident
+            # copy goes through the scope's cache with its own lock, as X's).
+            mask |= MEMBER_GIL_DOOR
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
@@ -4861,6 +5061,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_sc_rowtotal(slot, call)
         elif kind == PREP_KIND_SC_SCALE:
             _fit_sc_scale(slot, call)
+        elif kind == PREP_KIND_SC_REGRESS:
+            _fit_sc_regress(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -4892,6 +5094,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_sc_rowtotal(slot, call)
         elif kind == PREP_KIND_SC_SCALE:
             _transform_sc_scale(slot, call)
+        elif kind == PREP_KIND_SC_REGRESS:
+            _transform_sc_regress(slot, call)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
