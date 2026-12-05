@@ -177,6 +177,8 @@ def _chol_admit_state_once(model: PythonObject, fields: PythonObject, context: P
     _chol_admit_state(fields, context)
     if not (py_fields(model) is fields) or not records_stampable(model):
         return
+    # restored by audit lane A1 (wave 5): wave 4f deleted this read while the loop below still reads `b`
+    var b = builtin_types()
     for i in range(7):  # small-loop(fixed Cholesky metadata fields)
         var name = _chol_meta_key(nk, i)
         if py_contains(fields, name):
