@@ -130,9 +130,13 @@ struct MetaIterImpFitBox(Movable):
     var rounds: MetaIterImpOut
     var rounds_is_out: Bool
     var stopped: Bool
+    # A member FIT that raised after its prologue: `fitted` holds the prologue's words (the caller writes the
+    # initial imputer's attributes before it raises, as the door did).
+    var prologue_done: Bool
 
     def __init__(out self, var request: IterImpFit, var member: IterImpMember, has_member: Bool, admitted: Bool,
                  gil: Int):
+        self.prologue_done = False
         self.request = request^
         self.member = member^
         self.has_member = has_member
@@ -181,7 +185,8 @@ comptime _ApplyBoxPtr = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin]
 
 
 def _keep_steps(member: IterImpMember, mut fit: IterImpMemberFit, mut steps: List[IterImpHeldStep]):
-    """The finished steps' states, KEPT by the META state from here (their words in `fit.states` become 0):
+    """The finished steps' states, KEPT by the META state from here (their words stay in `fit.states` for the
+    caller's PACK to read: the caller never frees them, nor calls `iterimp_member_free` on this fit):
     one held step each, its plan the step's as the door's `_member_pack` :647-654 made it (a classifier step:
     its class count, and its -1 marker's code into the plan word `marker_word`), its classes and code type as
     the door's `_held_steps` :934-949 read them back. Never raises."""
@@ -199,8 +204,7 @@ def _keep_steps(member: IterImpMember, mut fit: IterImpMemberFit, mut steps: Lis
         if len(classes) > 0:
             step.classes = classes^
             step.code_dtype = member.code_dtype
-        steps.append(step^)
-        fit.states[s] = 0  # the META state's now
+        steps.append(step^)  # the META state's now
 
 
 def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr, mut steps: List[IterImpHeldStep]) raises:
@@ -238,14 +242,21 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr, mut steps: List[IterImpHe
             box[].fitted = fitted^
             return
         var member = box[].member.copy()
-        if member.classifier:
-            # door `_member` :582-587: the element type of the predicted codes, asked once (two classes stand
-            # in for the steps' counts: the type is the kind's)
-            var two = member.plan.copy()
-            two.classes = 2
-            member.code_dtype = member_output_dtype(two, MEMBER_OP_PREDICT, max(dk - 1, 1), 1, MEMBER_I32)
         var fit = IterImpMemberFit()
-        iterimp_member_rounds(runner, box[].request, plan, fitted, member, fit)
+        try:
+            if member.classifier:
+                # door `_member` :582-587: the element type of the predicted codes, asked once (two classes
+                # stand in for the steps' counts: the type is the kind's)
+                var two = member.plan.copy()
+                two.classes = 2
+                member.code_dtype = member_output_dtype(two, MEMBER_OP_PREDICT, max(dk - 1, 1), 1, MEMBER_I32)
+            iterimp_member_rounds(runner, box[].request, plan, fitted, member, fit)
+        except error:
+            # The door wrote the initial imputer's attributes BEFORE its rounds (`_pack_initial` :716): the
+            # prologue's words go to the caller, which writes them before it raises this error.
+            box[].fitted = fitted^
+            box[].prologue_done = True
+            raise error^
         _keep_steps(member, fit, steps)
         box[].out = _hand(runner, fit.out_handle, fit.out_offset, n, fit.cols)
         box[].member = member^

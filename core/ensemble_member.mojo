@@ -6661,13 +6661,12 @@ def meta_iterimp_keep_result(state: Int, mut out: MetaIterImpOut) raises:
 def meta_iterimp_adopt(state: Int, var steps: List[IterImpHeldStep], gil: Int) raises:
     """THE IMPORT of a supplied estimator's fitted steps (lane ENS2: the caller's miss imports each step's state
     from its estimator's fields once, as the door's `_held_steps` did per transform): the META_ITERIMP `state`
-    owns `steps` from here (also when this raises: they are freed), its GIL bits `gil`."""
+    owns `steps` from here; when this raises it took nothing (the caller frees them), its GIL bits `gil`."""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if slot[].kind != META_ITERIMP:
+        raise Error("member ABI: imported imputation steps go to an IterativeImputer member state")
     _drop_states(slot)
     slot[].ii_steps = steps^
-    if slot[].kind != META_ITERIMP:
-        _drop_states(slot)
-        raise Error("member ABI: imported imputation steps go to an IterativeImputer member state")
     slot[].ii_member = True
     slot[].ii_gil = gil
     slot[].fitted = True
