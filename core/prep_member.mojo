@@ -166,6 +166,15 @@ has a base 0 / 1, [3] the base (log1p) or the cofactor (asinh), [4] R3 work
 region 0 / 1. FIT records the width; TRANSFORM (and asinh's
 INVERSE_TRANSFORM) of dense X or, under MEMBER_X_CSR, a CSR's stored values
 (the note at `_apply_sc_pointwise`); state: SCALARS [n_features_in_] only.
+MEMBER_OP_NEW parameters, TotalCountNormalizer (Float64 words, 8; lane
+pyout-w5-L6): [0] kind 14, [1] target_sum is None (the median) 0 / 1, [2]
+target_sum, [3] exclude_highly_expressed 0 / 1, [4] max_fraction, [5]
+columns: -2 every column, -1 a boolean mask (FIT `call.y`: its d EXCL
+float32 words), k >= 0 indices (FIT `call.y`: k int32 words), [6] R3 work
+region 0 / 1, [7] 0. X dense or CSR (as kind 13). State: SCALARS
+[n_features_in_, target_sum_], `PREP_BLOCK_CENTER` excluded_ (d words).
+TRANSFORM reads target_sum from the caller's words [2] when it passes the
+kind's eight.
 
 MaxAbsScaler's direct fit (`maxabs_fit_direct`, x_prep/fastmaxabs.mojo, the
 measured PREP3_MAXABS route of the public door; lane pyout-w4-L6) is a member
@@ -299,7 +308,10 @@ from bindings.prep_encode_target_run import (
     TargetFit, TargetApply, target_fit_stage, target_transform_stage, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN,
 )
 from bindings.prep_encode_select_run import score_integral_stage
-from bindings.prep_scprep_run import SpInput, log1p_stage, asinh_stage
+from bindings.prep_scprep_run import (
+    SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
+    rowtotal_apply_stage,
+)
 from bindings.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
@@ -437,6 +449,12 @@ comptime PREP_KIND_SC_POINTWISE = 13
 comptime PREP_SC_POINTWISE_PARAM_COUNT = 5
 comptime PREP_SC_LOG1P = 0
 comptime PREP_SC_ASINH = 1
+#: TotalCountNormalizer (lane pyout-w5-L6, wave 5b; the count-data door's `_rowtotal_fit` / `_rowtotal_transform`).
+comptime PREP_KIND_SC_ROWTOTAL = 14
+comptime PREP_SC_ROWTOTAL_PARAM_COUNT = 8
+#: Its columns word [5]: every column / a boolean mask's d EXCL words (`call.y`, float32) / k column indices.
+comptime PREP_SC_COLUMNS_ALL = -2
+comptime PREP_SC_COLUMNS_MASK = -1
 
 comptime PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY
 comptime PREP_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 1
@@ -1056,6 +1074,8 @@ def _kind_name(kind: Int) -> String:
         return String("TargetEncoder")
     if kind == PREP_KIND_SC_POINTWISE:
         return String("Log1pTransformer or ArcsinhTransformer")
+    if kind == PREP_KIND_SC_ROWTOTAL:
+        return String("TotalCountNormalizer")
     return String("RobustScaler")
 
 
@@ -1077,12 +1097,17 @@ def _block_count(kind: Int) -> Int:
         return 9  # block 5 (ANCHOR_KIND) is empty
     if kind == PREP_KIND_TARGET:
         return 5  # SCALARS, CENTER (block), SCALE (sizes), EXTRA (`_enc`), ANCHOR (`_meta`)
+    if kind == PREP_KIND_SC_POINTWISE:
+        return 1
+    if kind == PREP_KIND_SC_ROWTOTAL:
+        return 2  # SCALARS, CENTER (excluded_)
     return 3
 
 
 def _scalar_count(kind: Int) -> Int:
     if (kind == PREP_KIND_MAXABS or kind == PREP_KIND_POLYNOMIAL or kind == PREP_KIND_QUANTILE
-            or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)):
+            or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)
+            or kind == PREP_KIND_SC_ROWTOTAL):
         return 2
     if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
@@ -3728,6 +3753,179 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+struct _ScX(Movable):
+    """X of one count-data operation as the door's `_SpX.own` recorded it: dense (owner 0, the caller's view) or,
+    under MEMBER_X_CSR, the request block's three buffers as owners 1..3 (`seconds`); `count` the output's words
+    (n x d, or nnz)."""
+    var x: SpInput
+    var seconds: List[Int]
+    var n: Int
+    var csr: Bool
+    var count: Int
+
+    def __init__(out self, call: _Call, d: Int, estimator: String) raises:
+        self.csr = (call[].flags & MEMBER_X_CSR) != 0
+        self.n = _rows(call)
+        self.seconds = List[Int]()
+        if self.csr:
+            if call[].row_index.rows > 0:
+                raise Error("member ABI: a CSR X is read whole (no row index)")
+            var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+            self.n = call[].x.rows
+            self.x = SpInput(self.n, d, True, -1, 1, 2, 3, block[3])
+            self.seconds = [block[0], block[1], block[2]]
+            self.count = block[3]
+        else:
+            _dense(call[].x, "X", estimator)
+            self.x = SpInput(self.n, d, False, 0, -1, -1, -1, 0)
+            self.count = self.n * d
+
+
+def prep_sc_rowtotal_fit_dst_words(x: SpInput, columns: Int, n_columns: Int, rule: Bool, max_fraction: Float64,
+    median: Bool, target: Float64, work_on: Bool, route_flags: Int) raises -> Int:
+    """The arena of TotalCountNormalizer's chained fit_transform program (`rowtotal_fit_transform_stage`), as
+    `_enc_run` sizes it, built from the request (one build per fit_transform, no run); 0 past the Int32 bound."""
+    var prog = EncProgram(work_on)
+    _ = rowtotal_fit_transform_stage(prog, RowTotalFit(x.copy(), columns, n_columns, rule, max_fraction, median),
+                                     target, (route_flags & PREP_ROUTE_OUT) != 0)
+    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
+        return 0
+    return _enc_arena_words(prog, route_flags) + prog.out_words
+
+
+def prep_sc_rowtotal_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, work_on: Bool, route_flags: Int) -> Int:
+    """The arena of `rowtotal_apply_stage` (the door's `_rowtotal_transform`): X (dense, or the CSR buffers), the
+    fitted EXCL words, the row totals (device scratch under the work change), the target word, then the output (in
+    the image's output region past the host words when large). Pure arithmetic; 0 past the Int32 bound."""
+    var host = ((n + 1 + nnz + nnz) if csr else n * d) + max(d, 0)
+    var scratch = 0
+    if work_on and n < SCRATCH_SPAN:
+        scratch = n
+    else:
+        host += max(n, 0)
+    host += 1
+    var count = nnz if csr else n * d
+    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    if not region:
+        host += count
+    if host + scratch + (count if region else 0) > _INT32_BOUND:
+        return 0
+    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
+    return host + (0 if device_scratch else scratch) + (count if region else 0)
+
+
+def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
+    """The door's `_rowtotal_fit` program (`rowtotal_fit_stage`; with `fit_output` the chained
+    `rowtotal_fit_transform_stage`, in the caller's arena under MEMBER_DST_ARENA): the EXCL words and the target
+    (the median of the positive row totals when target_sum is None, refused in the door's words when every total is
+    zero). `call.y` the columns' words (a mask's d EXCL float32 words, or k int32 indices: word [5])."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
+        raise Error("member ABI: a TotalCountNormalizer member's FIT takes X and its columns words only")
+    var d = call[].x.cols
+    var sx = _ScX(call, d, estimator)
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var median = w[1] != 0.0
+    var form = Int(w[5])
+    var columns = -1
+    var n_columns = 0
+    var seconds = sx.seconds.copy()
+    if form != PREP_SC_COLUMNS_ALL:
+        var expected = d if form == PREP_SC_COLUMNS_MASK else form
+        if not call[].y.dense_host(MEMBER_F32 if form == PREP_SC_COLUMNS_MASK else MEMBER_I32) or (
+                call[].y.rows * call[].y.cols != max(expected, 1)):
+            raise Error("member ABI: TotalCountNormalizer's columns are its mask's d float32 words or its k int32 "
+                        + "indices (`call.y`)")
+        columns = len(seconds) + 1
+        n_columns = form  # -1: the mask (the builder's n_columns < 0)
+        seconds.append(call[].y.data)
+    var request = RowTotalFit(sx.x.copy(), columns, n_columns, w[3] != 0.0, w[4], median)
+    var prog = EncProgram(w[6] != 0.0)
+    var chain = call[].fit_output == MEMBER_OP_TRANSFORM
+    var excl = 0
+    var med = 0
+    var out = -1
+    if chain:
+        var both = rowtotal_fit_transform_stage(prog, request, w[2], (call[].route.flags & PREP_ROUTE_OUT) != 0)
+        excl = both.excl
+        med = both.median
+        out = both.out
+    else:
+        var plan = rowtotal_fit_stage(prog, request)
+        excl = plan.excl
+        med = plan.median
+    var given = chain and (call[].flags & MEMBER_DST_ARENA) != 0
+    if chain and not given and call[].dst.rows * call[].dst.cols != sx.count:
+        raise Error("ValueError: the output buffer holds " + String(sx.count) + " values")
+    var at = _enc_arena_at(call, prog, given, estimator)
+    var host_words = _enc_arena_words(prog, call[].route.flags)
+    var output = (call[].dst.data if at == 0 else at + 4 * host_words) if chain else 0
+    var arena = _enc_run(call, prog, seconds, output, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    var base = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
+    var target = w[2]
+    if median:
+        var value = base[med]
+        if value != value:
+            raise Error("ValueError: target_sum=None takes the median of the positive row totals, and every row "
+                        + "total is zero")
+        target = Float64(value)
+    slot[].clear()
+    slot[].center = List[Float32](length=d, fill=Float32(0))
+    if d > 0:
+        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + excl, count=d)
+    slot[].features = d
+    slot[].scalars = [Float64(d), target]
+    slot[].fitted = True
+    if chain:
+        if given:
+            call[].value = Float64(host_words if prog.out_words > 0 else out)
+        elif prog.out_words == 0 and sx.count > 0:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base + out, count=sx.count)
+    _ = arena^
+
+
+def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
+    """The door's `_rowtotal_transform` (`rowtotal_apply_stage`) over the state's EXCL words and the caller's
+    current target_sum_ (`call.params` [2] when it passes the kind's words: the door read the field per call), in
+    the caller's arena under MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
+                    + " was fitted with " + String(d))
+    var target = slot[].scalars[1]
+    if call[].params != 0 and call[].param_count == PREP_SC_ROWTOTAL_PARAM_COUNT:
+        var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given_words[0] == Float64(PREP_KIND_SC_ROWTOTAL):
+            target = given_words[2]
+    var sx = _ScX(call, d, estimator)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    if not given and call[].dst.rows * call[].dst.cols != sx.count:
+        raise Error("ValueError: the output buffer holds " + String(sx.count) + " values")
+    var seconds = sx.seconds.copy()
+    seconds.append(Int(slot[].center.unsafe_ptr()))
+    var prog = EncProgram(slot[].words[6] != 0.0)
+    var o = rowtotal_apply_stage(prog, RowTotalApply(sx.x.copy(), len(seconds), target,
+                                                     (call[].route.flags & PREP_ROUTE_OUT) != 0))
+    var at = _enc_arena_at(call, prog, given, estimator)
+    var host_words = _enc_arena_words(prog, call[].route.flags)
+    var output = call[].dst.data if at == 0 else at + 4 * host_words
+    var arena = _enc_run(call, prog, seconds, output, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if given:
+        call[].value = Float64(host_words if prog.out_words > 0 else o)
+    elif prog.out_words == 0 and sx.count > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=sx.count)
+    _ = arena^
+
+
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
@@ -3942,6 +4140,9 @@ def _import(slot: _Slot, call: _Call) raises:
             for j in range(min(len(slot[].anchor), len(sizes))):  # driver-loop: over the fitted drop indices
                 var drop = Int(slot[].anchor[j])
                 complete = complete and drop >= -1 and drop < sizes[j]
+    elif kind == PREP_KIND_SC_ROWTOTAL:
+        # Lane pyout-w5-L6: excluded_ (d words; the transform reads all of them) and target_sum_.
+        complete = complete and len(slot[].center) == d
     elif kind == PREP_KIND_TARGET:
         # Lane pyout-w5-L6: the category block and sizes, `_enc` (d x cmax x T) and `_meta` (T x 2).
         var kmax = Int(slot[].scalars[1])
@@ -4067,6 +4268,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_TARGET_PARAM_COUNT
     if kind == PREP_KIND_SC_POINTWISE:
         return PREP_SC_POINTWISE_PARAM_COUNT
+    if kind == PREP_KIND_SC_ROWTOTAL:
+        return PREP_SC_ROWTOTAL_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -4165,6 +4368,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_GIL_DOOR
             if held[].words[1] == Float64(PREP_SC_ASINH):
                 mask |= MEMBER_CAN_INVERSE_TRANSFORM
+        if held[].kind() == PREP_KIND_SC_ROWTOTAL:
+            # TotalCountNormalizer (lane pyout-w5-L6; its public door runs this member): the same three facts.
+            mask |= MEMBER_GIL_DOOR
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
@@ -4204,6 +4410,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a TargetEncoder member has no infrequent grouping and no drop entries")
         if kind == PREP_KIND_SC_POINTWISE and source[1] != Float64(PREP_SC_LOG1P) and source[1] != Float64(PREP_SC_ASINH):
             raise Error("member ABI: a count-data pointwise member's operation is log1p (0) or asinh (1)")
+        if kind == PREP_KIND_SC_ROWTOTAL and source[5] < Float64(PREP_SC_COLUMNS_ALL):
+            raise Error("member ABI: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
         # an image without them refuses the word here instead of running an empty unit.
         comptime if not CAT_PACK_OPS:
@@ -4250,6 +4458,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_target(slot, call)
         elif kind == PREP_KIND_SC_POINTWISE:
             _fit_sc_pointwise(slot, call)
+        elif kind == PREP_KIND_SC_ROWTOTAL:
+            _fit_sc_rowtotal(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -4277,6 +4487,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_target(slot, call)
         elif kind == PREP_KIND_SC_POINTWISE:
             _apply_sc_pointwise(slot, call, False)
+        elif kind == PREP_KIND_SC_ROWTOTAL:
+            _transform_sc_rowtotal(slot, call)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
