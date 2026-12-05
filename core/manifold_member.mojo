@@ -221,6 +221,16 @@ comptime MANIFOLD_FIT_GRAPH_KEEP = 140737488355328  # 2^47
 #: skips the two SCANS made there (`umap_check_input` of X, `umap_check_init_finite` of the start array) and
 #: repeats only the compares.
 comptime MANIFOLD_FIT_CHECKED = 281474976710656     # 2^48
+#: TRANSFORM, the old door's GIL window over the user's X (wave 7 leftovers; family-local, default off: every other
+#: caller makes one call, as before). The old door (f2ed0dbf1e bindings/mani_umap_native_door.mojo `_umap_transform`
+#: :818-828) made the state test, X's finite scan, the same-input compare and the reused embedding's copy with the
+#: GIL HELD, and released it only around the transform entry. UMAP's public door makes the same two calls:
+#: MANIFOLD_TRANSFORM_CHECK (GIL held) runs everything up to the entry and stops there, answering in
+#: `call.out_cols` 1 when X was the training rows (the fitted embedding copied into `dst`: the call is complete)
+#: and 0 when the entry is still owed; MANIFOLD_TRANSFORM_CHECKED (GIL released) then skips the two scans the
+#: first call made (the finite scan and the same-input compare), repeats only the compares and runs the entry.
+comptime MANIFOLD_TRANSFORM_CHECK = 562949953421312      # 2^49
+comptime MANIFOLD_TRANSFORM_CHECKED = 1125899906842624   # 2^50
 comptime MF_BLOCK_GRAPH = MEMBER_BLOCK_FAMILY + 3
 comptime MF_BLOCK_GRAPH_TARGET = MEMBER_BLOCK_FAMILY + 4
 comptime MF_GRAPH_WORDS = 5
@@ -792,12 +802,19 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
     umap_check_transform_state(slot[].n, nc, slot[].n, nc, d, slot[].features)
     var count = nq * nc
     var host_rows = slot[].rows_addr >= 0 and q_word >= 0
-    if q_word >= 0:
+    # MANIFOLD_TRANSFORM_CHECKED: the caller's GIL-held MANIFOLD_TRANSFORM_CHECK call made both scans below
+    var scanned = (call[].flags & MANIFOLD_TRANSFORM_CHECKED) != 0
+    if q_word >= 0 and not scanned:
         umap_check_transform_input(q_word, nq * d)
-    if host_rows and umap_transform_reuses_fit(q_word, slot[].rows_addr, nq, slot[].n, d):
+    if host_rows and not scanned and umap_transform_reuses_fit(q_word, slot[].rows_addr, nq, slot[].n, d):
         if count > 0:
             unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(),
                 count=count)
+        if (call[].flags & MANIFOLD_TRANSFORM_CHECK) != 0:
+            call[].out_cols = 1  # complete: the fitted embedding, as the old door returned it
+        return
+    if (call[].flags & MANIFOLD_TRANSFORM_CHECK) != 0:
+        call[].out_cols = 0  # the entry is owed: the caller's GIL-released MANIFOLD_TRANSFORM_CHECKED call
         return
     var tail = UMAP_TAIL_LEGACY if cfg.legacy_rates() else UMAP_TAIL_RATES
     if not cfg.default_extras():

@@ -77,6 +77,7 @@ from core.manifold_member import (
     MANIFOLD_INIT_PCA, MANIFOLD_INIT_ARRAY, MANIFOLD_INIT_COMPONENTS, MF_EXACT_WORD,
     MANIFOLD_FIT_IVF, MANIFOLD_FIT_CURVE, MANIFOLD_Y_CODES, MANIFOLD_FIT_GRAPH, MANIFOLD_GRAPH_WORDS,
     MANIFOLD_DST_ZEROED, MF_BLOCK_CURVE, MANIFOLD_GRAPH_OUT, MANIFOLD_GRAPH_OUT_WORDS,
+    MANIFOLD_TRANSFORM_CHECK, MANIFOLD_TRANSFORM_CHECKED,
 )
 # THE GRAPH RECORD (lane LEFT, wave 6): the fit's record for `graph_`, kept by the member state.
 from core.manifold_member import MANIFOLD_FIT_GRAPH_KEEP, MF_BLOCK_GRAPH, MF_BLOCK_GRAPH_TARGET, MF_GRAPH_WORDS
@@ -1013,10 +1014,16 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.source.addr, nq, x.source.cols)
     call.dst = MemberMatrix(Int(py=classical_address(output)), nq, nc)
-    call.flags = MANIFOLD_DST_ZEROED
-    var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    # The old door's window (f2ed0dbf1e `_umap_transform` :818-828): the state test, X's finite scan, the
+    # same-input compare and the reused embedding's copy with the GIL HELD (MANIFOLD_TRANSFORM_CHECK); only the
+    # transform entry with it released (MANIFOLD_TRANSFORM_CHECKED, which skips the two scans made here).
+    call.flags = MANIFOLD_DST_ZEROED | MANIFOLD_TRANSFORM_CHECK
+    _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    if call.out_cols == 0:
+        call.flags = MANIFOLD_DST_ZEROED | MANIFOLD_TRANSFORM_CHECKED
+        var py = Python()
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
     _ = x^
     _ = x_pin^  # the pin held X through RUN
     _ = held.keeper
