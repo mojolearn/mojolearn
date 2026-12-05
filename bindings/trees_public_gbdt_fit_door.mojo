@@ -88,6 +88,8 @@ from gbdt.trees_gbdt_fit_run import (
     gbdt_validate_search_options, gbdt_id_code, gbdt_id_typestr_supported, gbdt_check_group_rows,
 )
 from bindings.trees_keys_unpack import trees_keys
+from bindings.base_helpers_key_unpack import base_helpers_key
+from core.base_helpers_calls import base_gather_i32
 from bindings.operation_names_trees import TREES_OPN_TREES_GBDT_BOOSTING_TYPE, TREES_OPN_TREES_GBDT_LEARNING_RATE
 from bindings.py_balanced import py_item
 from bindings.trees_route_boundary_door import trees_device_admit
@@ -2577,10 +2579,18 @@ def adapter_classifier_fit(model: PythonObject, args: PythonObject, context: Pyt
             tp[i] = Int32(at)
             _ = table  # keep the Python object alive through the native call above
         var mapped = admitted_vector(eval_labels.n, "<i4", context)
-        # call-table: base helper (`_buffer._native`, sibling lane); left as a py_call
-        _ = py_call_typed(trees_helper(context, "gather_i32"), PythonObject(trees_address(table)),
-                          PythonObject(len(eval_kind[1])), PythonObject(trees_address(eval_labels.codes)),
-                          PythonObject(eval_labels.n), PythonObject(trees_address(mapped)))
+        # THE BASE BINDING'S `gather_i32`, typed (audit lane ATB second run): base helper table BH_GATHER_I32, the
+        # function the export `trees_helper(context, "gather_i32")` ran on the same base binding (host gather with
+        # its sabotage arm / device gather), the GIL released as the export released it. Once per fit with eval_set.
+        var bkey = base_helpers_key(py_item(context, nk[].k_trees_helpers))
+        var table_at = trees_address(table)
+        var codes_at = trees_address(eval_labels.codes)
+        var mapped_at = trees_address(mapped)
+        var n_table = len(eval_kind[1])
+        var n_eval = eval_labels.n
+        with GILReleased(Python()):
+            _ = base_gather_i32(bkey, table_at, n_table, codes_at, n_eval, mapped_at)
+        _ = eval_labels  # the encoded codes' owner outlives its raw-address read
         _ = table  # keep the Python object alive through the native call above
         _ = mapped  # keep the Python object alive through the native call above
         var eval_y = admitted_vector(eval_labels.n, "<f4", context)
