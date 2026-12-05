@@ -113,6 +113,7 @@ def _seed64(value: PythonObject) raises -> Tuple[Int, Int]:
     return (lo, hi)
 
 
+@fieldwise_init
 struct KbinsSample(ImplicitlyCopyable, Movable):
     """KBinsDiscretizer's subsample settings as words: `rows` (-1: None),
     the uint64 seed's low / high 32-bit words, and `rng`: random_state is a
