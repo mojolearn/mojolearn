@@ -1037,7 +1037,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var dev_route: Int
     # Audit lane L6f: the memo is served only while THE UNLINK EPOCH word (`dev_epoch_at`, its address) still reads
     # `dev_epoch` and the caller's transport route is `dev_memo_route` (route + 1), all three set at the rebind under
-    # `dev_lock` and fixed while `dev_scope` names the memo's scope (bindings/arena_cache_run.mojo `_Unlinks`).
+    # `dev_lock`; while `dev_scope` names the memo's scope only `dev_epoch` moves (atomically, under `dev_lock`:
+    # `_dev_memo_recheck`, lane L6g) (bindings/arena_cache_run.mojo `_Unlinks`).
     var dev_epoch: Int
     var dev_epoch_at: Int
     var dev_memo_route: Int
@@ -1245,11 +1246,46 @@ def _dev_memo_valid(slot: _Slot, call: _Call) -> Bool:
     route is the memo's (a store id names a slot of one store), and no entry left a live cache since the memo began
     (THE UNLINK EPOCH: an in-out drop, a release or a scope release may have unlinked and freed a copy the memo
     names; the door looked every record up per call and re-put it). The three words are written at the rebind,
-    before the scope flag's release, and never while the flag names the scope: one more acquire load per run."""
+    before the scope flag's release; while the flag names the scope only `dev_epoch` moves, atomically, when
+    `_dev_memo_recheck` re-arms the memo (lane L6g): two acquire loads and one compare per run, no lookup."""
     if slot[].dev_epoch_at == 0 or slot[].dev_memo_route != arena_cache_route(call[].route.second) + 1:
         return False
     var epoch = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)
-    return Int(Atomic.load[ordering=Ordering.ACQUIRE](epoch)) == slot[].dev_epoch
+    return Atomic.load[ordering=Ordering.ACQUIRE](epoch) == Atomic.load[ordering=Ordering.ACQUIRE](_dev_epoch_word(slot))
+
+
+@always_inline
+def _dev_epoch_word(slot: _Slot) -> MutPointer[Int64, MutUntrackedOrigin]:
+    # The memo's recorded epoch `dev_epoch` (an Int: the 64-bit word read and written atomically here, because
+    # `_dev_memo_recheck` re-arms it while the scope flag still names the memo's scope).
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_epoch)))
+
+
+def _dev_memo_recheck(slot: _Slot, call: _Call) -> Bool:
+    """Audit lane L6g: THE UNLINK EPOCH moved since the memo (scope already matched) was armed. The epoch counts
+    every entry any caller unlinked from a live cache, anywhere in the process: a fold's y dropped by a search
+    (msel `_fold_y_key_drop` / `_target_y_release`), a host record's in-out drop, a release. Most such removals name
+    no entry of this memo. The memo is re-armed (the epoch value read FIRST, then every memoized key found in the
+    memo's cache under its own id) when none of its entries left; otherwise (one of this state's copies was
+    unlinked by another caller) False, and this state alone stops memoizing for the rest of the scope. So one
+    removal costs another state one recheck (at most _DEV_CAP finds) on its next run, never the memo for the rest
+    of the scope. Build path only, under `dev_lock`; the keys are not rewritten (a lock-free reader may be reading
+    them); only `dev_epoch` moves, atomically. Never raises: a cache that cannot be read is a stale memo."""
+    if slot[].dev_epoch_at == 0 or slot[].dev_memo_route != arena_cache_route(call[].route.second) + 1:
+        return False
+    var epoch = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)
+    var now = Atomic.load[ordering=Ordering.ACQUIRE](epoch)  # before the finds: an unlink after it moves it again
+    var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
+    var count = min(Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), _DEV_CAP)
+    try:
+        var lease = ARENA_CACHES.acquire(arena_handle(slot[].dev_cache))
+        for i in range(count):  # small-loop(_DEV_CAP): at most eight memoized blocks
+            if lease[].find(slot[].dev_keys[3 * i], slot[].dev_keys[3 * i + 1], False) != slot[].dev_keys[3 * i + 2]:
+                return False
+    except error:
+        return False
+    Atomic.store[ordering=Ordering.RELEASE](_dev_epoch_word(slot), now)
+    return True
 
 
 def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int:
@@ -1271,13 +1307,14 @@ def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int
         var memo = True
         var current = Atomic.load[ordering=Ordering.ACQUIRE](flag)
         if current == mine:
-            if _dev_memo_valid(slot, call):
+            if _dev_memo_valid(slot, call) or _dev_memo_recheck(slot, call):
                 var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
                 if found >= 0:
                     return found
             else:
-                # Audit lane L6f: an entry left a live cache since this scope's memo began (or another route): the
-                # memo serves this scope no more (no key is rewritten under a reader; the next scope rebinds it).
+                # Audit lane L6f: one of this memo's entries left the live cache (or another route): the memo
+                # serves this scope no more (no key is rewritten under a reader; the next scope rebinds it). Another
+                # caller's removal of an entry that is not this state's re-arms it (`_dev_memo_recheck`, lane L6g).
                 memo = False
         elif current != 0 and _dev_cache_live(slot[].dev_cache):
             memo = False
