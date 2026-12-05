@@ -15,8 +15,10 @@ _SEQUENCE_ENTRIES = ("x_sequence_vendor", "x_sequence_numeric_mode", "model_nati
 #: the sequence table's vendor words (core/xseq_entry_table.mojo
 #: `xseq_vendor_word`, the mapping the images apply at publication)
 _NATIVE_VENDORS = {"cpu": 0, "metal": 1, "cuda": 2, "hip": 3}
-#: the base-binding entries it runs (weight draws, row argmax, label thresholds, scans)
-_BASE_ENTRIES = ("uniform_init_f32", "argmax_rows_f32", "threshold_labels_i64", "reduce_stat", "all_finite_f32", "all_finite_f64")
+#: the base-binding entries it runs (weight draws, row argmax, label thresholds, scans). `all_finite_f32` is no
+#: longer one: the forecasters' finite scan is the base helper table's typed operation (lane L10, wave 6;
+#: bindings/forecast_device_door.mojo `forecast_finite`), read through `base_native_key` below.
+_BASE_ENTRIES = ("uniform_init_f32", "argmax_rows_f32", "threshold_labels_i64", "reduce_stat", "all_finite_f64")
 
 
 def _unavailable(error):
