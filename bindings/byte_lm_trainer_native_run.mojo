@@ -24,7 +24,7 @@ Not split across cores: one call is one entry call into the session, which
 runs its own device (or the host column's own workers); the state transitions
 around it are a handful of scalar writes.
 """
-from std.memory import ArcPointer, unsafe_memcpy
+from std.memory import ArcPointer, unsafe_memcpy, unsafe_memset_zero
 from core.entry_table import EntryRef
 from core.host_helpers_impl import argmax_rows_f32
 from core.state_registry import StateRegistry, StateHandle
@@ -601,6 +601,18 @@ def byte_trainer_stateless_call(trainer: EntryRef, operation: Int, descriptors: 
     step (operation 8, its call-scoped session first among `descriptors`)
     and its locked finalization (9)."""
     return byte_lm_trainer_call(trainer, operation, descriptors, ints, floats)
+
+
+def byte_trainer_zero_gradients(flat: Int, n_total: Int, named: List[Int], sizes: List[Int]):
+    """`train_steps` on the stateless route with full results: the gradient
+    outputs (`flat`, n_total floats, and one buffer per tensor, `sizes` their
+    element counts) zeroed before every step after the first, so each step
+    writes into zeroed outputs as it did when the door allocated fresh
+    zero-filled ones per step (lane FW-LM2 wave 6). Same fill, no
+    allocation."""
+    unsafe_memset_zero(_F32(unsafe_from_address=flat), n_total)
+    for i in range(len(named)):  # driver-loop: one buffer per model parameter tensor
+        unsafe_memset_zero(_F32(unsafe_from_address=named[i]), sizes[i])
 
 
 def byte_trainer_stateless_commit(mut s: ByteLmTrainerState, returned: Int, train: Bool, kept: Bool) raises -> Int:
