@@ -1514,6 +1514,11 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
     var held_box = MetaMultiHeld(List[List[Int32]]())  # THE UNIT CLASSES the FIT reads (filled when given)
     if units.given:
         held_box.held = units.held.copy()
+    if stack_box != 0:
+        # THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f; a public Stacking fit): True from here until the
+        # FIT returned, so a META NEW / FIT that raises sends the public fit to the door's route whole.
+        var fit_running = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
+        fit_running[].fit_failed = True
     var call = member_new(adm.owner.plan)
     try:
         # The META state's capabilities (the GIL decision below, and whether it reads THE GIVEN y), read
@@ -1633,6 +1638,10 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             pin = 0
             y_pin = 0
             w_pin = 0
+            if stack_box != 0:
+                # THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f): the public Stacking fit runs the door's route
+                # whole (its words, its order, its warnings), so nothing is translated or raised here first.
+                raise error^
             var hit = meta_nonfinite_member(String(error))
             if hit[0] >= 0 and hit[0] < len(active.ests):
                 admitted_finite_refuse(1, String(py_type(active.ests[hit[0]]).__name__), hit[1])
@@ -1647,6 +1656,9 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             # A nested tester's own entry refusal (wave 4j) arrives here as META_NONFINITE with THE
             # nested member that refused (core/ensemble_member.mojo `_fit_set`), named above.
             raise error^
+        if stack_box != 0:
+            var fit_done = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
+            fit_done[].fit_failed = False
         _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
         _meta_column_pins_settle(y_tokens)
         pin = 0
@@ -2451,10 +2463,10 @@ def _stacking_fit(model: PythonObject, X: PythonObject, y_full: PythonObject, co
         if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
             scope = _cal_scope_open(mctx)
     try:
-        if served:
-            _stacking_member_fit(adm, model, fields, mx, y_full, splits, final, sample_weight, classifier, y_given,
-                                 scoped, context)
-        else:
+        # THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f): a META NEW / FIT that raised (`_stacking_member_fit`
+        # answers False, nothing fitted) sends this fit to the door's route whole, in the same scope.
+        if not served or not _stacking_member_fit(adm, model, fields, mx, y_full, splits, final, sample_weight,
+                                                  classifier, y_given, scoped, context):
             _ = _stacking_fit_run(model, mx, y_full, codes, splits, final, sample_weight, classifier, y_given,
                                   scoped, context)
     finally:
@@ -2465,7 +2477,7 @@ def _stacking_fit(model: PythonObject, X: PythonObject, y_full: PythonObject, co
 
 def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, mx: _MetaX,
                          y_full: PythonObject, splits: PythonObject, final: PythonObject, sample_weight: PythonObject,
-                         classifier: Bool, y_given: PythonObject, scoped: Bool, context: PythonObject) raises:
+                         classifier: Bool, y_given: PythonObject, scoped: Bool, context: PythonObject) raises -> Bool:
     """THE META ROUTE of a public Stacking fit (lane L7e, wave 6; THE ONE DECISION in `_stacking_fit`): UNPACK
     in the door's order (`_stacking_fit_run` at e9704b4913: the members, the final estimator's member check,
     the device, the weights, `estimators_` emptied, n_jobs' words), the door's folds (`splits`, read once by
@@ -2478,12 +2490,23 @@ def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: Python
     member on each token, every image's cache offered, as `member_set_pins_take`); the test rows read by number
     (`_stack_place_indexed`) -> `_fit_stack` THE TEST ROWS BY NUMBER (`VoteRows` with the index, scope and
     the pin, one answer byte per member call, as `_FoldPin`); the fold in place (`_meta_compose`,
-    `_meta_take`) -> `_stack_reads_index` + the composed rows; the `_splits` row check and fold refusals -> unchanged, in the public UNPACK before X (the FIT computes none).
+    `_meta_take`) -> `_stack_reads_index` + the composed rows; the `_splits` row check and fold refusals ->
+    unchanged, in the public UNPACK before X (the FIT computes none).
+
+    THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f, wave 6): answers False when the META NEW / FIT raised
+    (`MetaStackFit.fit_failed`): nothing was fitted or written but the door's own empty `estimators_`, and the
+    caller then runs the door's route whole, which fits what the door fitted (a member call refused mid-run:
+    the door asked the estimator's public method, `_stack_door`) and refuses in its words, in its order, leaving
+    the attributes it set before its failure (`stack_method_`, `_widths_`, `named_estimators_`,
+    `final_estimator_`). No configuration-only admission can know these (they depend on the rows): the width
+    probe's or a fold's gathered placement's refused member call (core `_fit_stack` `_raise_member`), a nested
+    fit's refusal (`_fit_set`), a non-finite X / y / meta block (`_prove_nested_finite`, the final's proof).
 
     Per site: loop = one public fit; old = the door's member sets (one admission per member and per fold
     unit, their scans, fits, packs and adoptions), its head and fold gathers and placements; new = one META
     admission (made by `_stacking_fit` for the decision), the same scans (X once), fits, gathers and
-    placements in the FIT, m + 1 packs and adoptions; no added copy, scan or upload."""
+    placements in the FIT, m + 1 packs and adoptions; no added copy, scan or upload. A failing META FIT
+    (failure path) then pays the door's route too."""
     var owner = _owner(model)
     var nk = trees_keys()
     var active = _active(_attr(model, nk[].k_estimators, PythonObject(None)), owner, context)
@@ -2515,15 +2538,25 @@ def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: Python
     box.resident = scoped
     var classes = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
     var units = _MultiUnits()
-    _meta_member_fit_units(adm, model, fields, classifier, mx, y_full, y_full if classifier else y_given, sw,
-                           classes, Active(all_names, all_ests), context, PythonObject(None), units, False,
-                           Int(UnsafePointer(to=box)))
+    var box_at = Int(UnsafePointer(to=box))
+    var fitted = True
+    try:
+        _meta_member_fit_units(adm, model, fields, classifier, mx, y_full, y_full if classifier else y_given, sw,
+                               classes, Active(all_names, all_ests), context, PythonObject(None), units, False,
+                               box_at)
+    except error:
+        # THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f): the META NEW / FIT raised (failure path only).
+        var flag = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=box_at)
+        if not flag[].fit_failed:
+            raise error^
+        fitted = False
     _ = splits  # the fold positions were read through THE DOOR'S FOLDS by the FIT
     _ = y_full
     _ = sw
     _ = y_given
     _ = len(box.train_at)  # read through `call.params` by the FIT
     _ = box.n
+    return fitted
 
 
 def _stacking_fit_run(model: PythonObject, mx: _MetaX, y_full: PythonObject, codes: Bool, splits: PythonObject,
@@ -2841,13 +2874,11 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
     _set(model, "classes_", labels.classes)
     var k = len(labels.classes)
     _set(model, "_binary", PythonObject(k == 2))
-    # RESTORED (audit A7, wave 5): the public fit is the door's route again, the one route. Waves 4h / 4i sent
-    # it to ONE META FIT (core/ensemble_member.mojo `_fit_stack`), which lacks this route's measured parts:
-    # THE FOLD ROWS BY NUMBER inside the resident scope (`_meta_rows_resident`: every GPU-context fit), the
-    # test rows read by number (`_stack_place_indexed`) and THE FOLD IN PLACE; `_fit_stack` gathered a
-    # fold's X whole, offered no scope or pin to its nested fits and gathered each fold's test rows on the
-    # host. It also skipped `_splits`' X / y row check. The META route returns when `_fit_stack` carries
-    # those routes (the resume list, w5-audit-L7-RESULT.md).
+    # THE ONE DECISION (lane L7e, wave 6; audits A7 and L7f): `_stacking_fit` takes ONE META FIT when every
+    # base has its member stack method, with this route's measured parts moved into core `_fit_stack` (THE
+    # FOLD ROWS BY NUMBER in the resident scope, the test rows read by number, THE FOLD IN PLACE, one pin
+    # reference per member); else, or when that FIT raises, the door's route whole. `_splits`' X / y row
+    # check stays here, before X.
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()
     var splits = _splits(xt, _attr(model, nk[].k_cv, PythonObject(None)), X, y, labels.n, labels.codes, True, k, context)
@@ -2860,7 +2891,7 @@ def _stacking_classifier_fit(model: PythonObject, X: PythonObject, y: PythonObje
 def _stacking_regressor_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_weight: PythonObject,
                             context: PythonObject) raises -> PythonObject:
     _stacking_validate(model, context)
-    # RESTORED (audit A7, wave 5): the door's route, the one route (see `_stacking_classifier_fit`).
+    # THE ONE DECISION in `_stacking_fit` (see `_stacking_classifier_fit`).
     var y32 = _f32_array(y, 1, "y", context)
     var xt = _xt(py_fields(model), context)
     var nk = trees_keys()

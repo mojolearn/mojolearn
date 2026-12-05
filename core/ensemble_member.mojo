@@ -2525,7 +2525,11 @@ struct MetaStackFit(Movable):
     in `pin_taken` / `y_pin_taken` / `weights_pin_taken` the references the caches took, as they are taken (also
     when the FIT raises), for the caller to return the rest. Before, the single reference reached only the first
     scoped member's image (`_scope_offers`), and the test placement offered none unless every scoped member,
-    the final estimator included, was on one image: X was uploaded again per fit and per fold."""
+    the final estimator included, was on one image: X was uploaded again per fit and per fold.
+
+    `fit_failed` (audit L7f): the caller's own word, never read by the FIT: True while the caller's META NEW /
+    FIT is running and still True when it raised, so the public fit takes the door's route WHOLE instead (the
+    door fitted what a member call refused mid-run: it asked the estimator's public method)."""
     var n: Int
     var train_at: List[Int]
     var train_n: List[Int]
@@ -2540,6 +2544,7 @@ struct MetaStackFit(Movable):
     var pin_taken: Int
     var y_pin_taken: Int
     var weights_pin_taken: Int
+    var fit_failed: Bool
 
     def __init__(out self, n: Int):
         self.n = n
@@ -2556,6 +2561,7 @@ struct MetaStackFit(Movable):
         self.pin_taken = 0
         self.y_pin_taken = 0
         self.weights_pin_taken = 0
+        self.fit_failed = False
 
 
 def _stack_folds_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
