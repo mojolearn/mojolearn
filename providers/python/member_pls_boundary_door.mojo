@@ -26,6 +26,7 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
+from std.memory import unsafe_memcpy
 from bindings.admitted_input_unpack import admit_f32
 from bindings.classical_arrays_door import classical_address, classical_wrap_layout
 from bindings.member_held_view_door import (
@@ -33,7 +34,6 @@ from bindings.member_held_view_door import (
     member_held_object_view, member_held_object_extra,
 )
 from bindings.member_view_array_pack import member_view_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
 from bindings.native_array_storage_door import native_array_unfilled
 from core.array_metadata import ArrayMetadata
 from core.member_families import MEMBER_FAMILY_PLS
@@ -41,14 +41,16 @@ from core.member_notices import member_notices_take, MEMBER_NOTICE_PLS_RESIDUAL,
 from core.native_array_layout import NativeArrayLayout
 from providers.python.array_layout_boundary_unpack import native_shape_unpack
 from providers.python.array_metadata_pyapi_door import ArrayPin
-from bindings.decomp_kit_native_door import DecompDoor, decomp_entries_routed, decomp_kit_unpack, decomp_kit_publish, decomp_kit_out_shape
+from bindings.decomp_kit_native_door import (
+    DecompDoor, decomp_entries_routed, decomp_kit_unpack, decomp_kit_publish, decomp_kit_out_shape, decomp_resident_freeze,
+)
 from bindings.member_owner_unpack import MemberOwner
 from bindings.pls_boundary_pack import pls_fit_mark, pls_fit_warn
 from bindings.pls_boundary_unpack import _pls_settings, _pls_input, pls_algorithm_check, pls_store
 from bindings.pls_keys_unpack import (
     pls_keys, PLS_OPN_FIT, PLS_OPN_PREDICT, PLS_OPN_TRANSFORM, PLS_OPN_INVERSE_TRANSFORM,
 )
-from bindings.py_balanced import py_get, py_item, py_call, py_setattr, py_setitem
+from bindings.py_balanced import py_get, py_item, py_call, py_setitem
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -541,13 +543,22 @@ def _pls_out(context: PythonObject, rows: Int, cols: Int, one_d: Bool) raises ->
 
 
 
-def _freeze_view(value: PythonObject) raises:
-    """Read-only for a fitted view the member keeps a device copy of: an
-    Array of the storage class or an exact ndarray (NumPy connected:
-    `member_view_array` returns `numpy.asarray`, which has no `_readonly`
-    slot) by `fitted_freeze_foreign`, any other Array by its flag."""
-    if not fitted_freeze_foreign(value):
-        py_setattr(value, "_readonly", PythonObject(True))
+def _query_freeze(fields: PythonObject, name: String) raises:
+    """THE READ-ONLY RULE of the old door (bindings/pls_boundary_unpack.mojo `_fitted_matrix` / `_fitted_row` at
+    f2ed0dbf1e, through bindings/decomp_kit_native_door.mojo `decomp_door_resident_input`): on a resident GPU image a
+    query freezes each fitted operand it reads, at the first query that reads it, exactly when the member uploads
+    that block and keeps its device copy (x_decomp/pls_member.mojo `_block`), with the old rule
+    (`decomp_resident_freeze`: the Array's `_readonly` flag, which its `__array_interface__` and `__buffer__` both
+    honour, plus a read-only memoryview, exactly the old rule). The fields are the hold's views (mojolearn Arrays
+    of the NumPy-free output context). Once frozen: one attribute read per operand per call (the old door read its
+    resident record per operand per call).
+    Audit lane AMISC (wave 6): this replaced `_freeze_view` at PACK, which froze every published block (the
+    weights, scores and `intercept_` too, which no old query read and the old door never froze) at the fit, before
+    any query."""
+    var value = py_get(fields, name)
+    if value is None or Bool(py=value._readonly):
+        return
+    _ = decomp_resident_freeze(value)
 
 
 def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObject, context: PythonObject,
@@ -587,17 +598,13 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
     var owner = member_held_object_keep(model, entries, context, Python.tuple(entries), plan, member_state,
         List[Float64]())
     var output = py_item(context, nk[].k_output_context)
-    # On a resident GPU image the member keeps a device copy of each block it
-    # reads at its first query: an in-place write then raises instead of
-    # leaving that copy stale (the old door froze its resident operands).
-    var frozen = (plan.route.flags & 3) == 3
+    # The views are published writable, as the old PACK's fresh arrays were; on a resident GPU image a query
+    # freezes the operands it reads when the member keeps their device copies (`_query_freeze`, as the old door).
     var published = Python.dict()
     for j in range(_ALL_BLOCKS - 1):  # driver-loop: over the published blocks
         var vector = j >= 1 and j <= 4
         var view = member_view_array(owner, addresses[j], rows[j] * cols[j] if vector else rows[j],
             0 if vector else cols[j], "<f4", output)
-        if frozen:
-            _freeze_view(view)
         py_setitem(published, _block_field(j), view)
     # THE KEY: `_x_mean`; the EXTRAS: the other eight compared fields, (`_PLS_UNHELD`, 0) for a block the state
     # does not hold (a query import that could not admit it; a fit holds every block). Wave 6 lane ANC.
@@ -630,10 +637,16 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
     for name in ["x_weights_", "y_weights_", "x_loadings_", "y_loadings_", "x_rotations_", "y_rotations_",
                  "coef_"]:  # small-loop(fixed fitted names)
         pls_store(fields, state, name, py_item(published, name))
-    var intercept = member_view_array(owner, addresses[1], rows[1] * cols[1], 0, "<f4", output)
-    if frozen:
-        _freeze_view(intercept)
-    pls_store(fields, state, "intercept_", intercept)
+    # intercept_ is its OWN fresh array of the target means, as the old PACK published it
+    # (`decomp_kit_out_shape(door, kit, fit.y_mean, (q,))`, a second store beside `_y_mean`'s). A view of block 1
+    # (wave 4e) aliased `_y_mean`, the words predict reads: an in-place write to intercept_ changed predictions
+    # (audit lane AMISC, wave 6). One copy of q words per fit, as the old PACK made.
+    var means = rows[1] * cols[1]
+    var intercept = _pls_out(context, means, 1, True)
+    if means > 0:
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=intercept[1]),
+                      src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addresses[1]), count=means)
+    pls_store(fields, state, "intercept_", intercept[0])
     for name in ["_x_scores", "_y_scores", "_x_mean", "_x_std", "_y_mean", "_y_std"]:  # small-loop(fixed names)
         pls_store(fields, state, name, py_item(published, name))
     pls_store(fields, state, "n_features_in_", PythonObject(p))
@@ -764,6 +777,29 @@ def pls_member_query(model: PythonObject, operation: Int, args: PythonObject, co
         y_address = ym.source.addr
     var entries = decomp_entries_routed(model, fields, py_get(fields, nk[].k_numeric_mode_), context)
     var held = _pls_hold(model, fields, state, context, entries, operation, second_source is not None)
+    if (held.plan.route.flags & 3) == 3:
+        # A resident GPU image (keyed, resident): the member keeps a device copy of each operand this query reads
+        # (x_decomp/pls_member.mojo `_block`), so they are frozen now, in the old door's read order per operation.
+        if operation == PLS_OPN_PREDICT:
+            _query_freeze(fields, "_x_mean")
+            _query_freeze(fields, "coef_")
+            _query_freeze(fields, "_y_mean")
+        elif operation == PLS_OPN_TRANSFORM:
+            _query_freeze(fields, "_x_mean")
+            _query_freeze(fields, "_x_std")
+            _query_freeze(fields, "x_rotations_")
+            if second_source is not None:
+                _query_freeze(fields, "_y_mean")
+                _query_freeze(fields, "_y_std")
+                _query_freeze(fields, "y_rotations_")
+        elif operation == PLS_OPN_INVERSE_TRANSFORM:
+            _query_freeze(fields, "x_loadings_")
+            _query_freeze(fields, "_x_std")
+            _query_freeze(fields, "_x_mean")
+            if second_source is not None:
+                _query_freeze(fields, "y_loadings_")
+                _query_freeze(fields, "_y_std")
+                _query_freeze(fields, "_y_mean")
     var p = Int(held.plan.params[_P_FEATURES])
     var q = Int(held.plan.params[_P_TARGETS])
     var components = Int(held.plan.params[_P_COMPONENTS])

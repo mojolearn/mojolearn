@@ -827,6 +827,10 @@ def build__mojolearn_kernel_methods() -> PythonObject:
         if member_vendor > 0:
             kernel_ridge_member_publish(GLOBAL_NUMERIC_MODE, member_vendor, Int(KERNEL_METHOD_NATIVE_API.get_or_create_ptr()))
             kernel_approx_member_publish(GLOBAL_NUMERIC_MODE, member_vendor, Int(KERNEL_METHOD_NATIVE_API.get_or_create_ptr()))
-        return m.finalize()
+        return image_identity_register(m.finalize(), image_identity_gpu("kernel_methods"))
     except e:
         abort(String("failed to create _mojolearn_kernel_methods: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu

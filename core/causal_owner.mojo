@@ -255,11 +255,23 @@ struct CausalLayerStateWords(Copyable, Movable):
     a slot the layer kind does not use stays unadmitted)."""
 
     var buffers: List[CausalBufferWords]
+    # Lane LMS, wave 6 (part 2): the layer state's one progress counter as an
+    # owner word: `cached_tokens` (Transformer), `absolute_position`
+    # (Mamba-1), `buffered_tokens` (Mamba-2). `counter_loaded` True: the word
+    # is the authority and the layer's dictionary is behind it; it is set by
+    # the UNPACK of a typed run (read once from the captured layer
+    # dictionary, which carries any edit the user made before the call) and
+    # cleared by its PACK, which writes the word back to that dictionary.
+    # False (every other time): the dictionary is the authority, as before.
+    var counter: Int
+    var counter_loaded: Bool
 
     def __init__(out self):
         self.buffers = List[CausalBufferWords](capacity=CAUSAL_STATE_BUFFERS)
         for _ in range(CAUSAL_STATE_BUFFERS):  # small-loop(the fixed state buffer slots)
             self.buffers.append(CausalBufferWords())
+        self.counter = 0
+        self.counter_loaded = False
 
 
 struct CausalStateWords(Copyable, Movable):
@@ -274,6 +286,10 @@ struct CausalStateWords(Copyable, Movable):
     var capacity: Int
     var positions: Int
     var usable: Bool
+    # Lane LMS, wave 6 (part 2): `positions` is the authority while True (a
+    # typed run's UNPACK read it from the captured state dictionary; its
+    # PACK writes it back and clears this). False: the dictionary is.
+    var positions_loaded: Bool
 
     def __init__(out self):
         self.model_generation = 0
@@ -282,6 +298,7 @@ struct CausalStateWords(Copyable, Movable):
         self.capacity = 0
         self.positions = 0
         self.usable = True
+        self.positions_loaded = False
 
 
 def causal_state_admit(model: CausalModelWords, state: CausalStateWords, batch: Int, length: Int) raises:

@@ -66,6 +66,10 @@ def build__mojolearn_x_tokenizer() -> PythonObject:
         comptime OWNER = SharedSlot[TokenizerGpuEntryOwner, "MojolearnTokenizerGpuEntryOwnerV1"]
         tokenizer_gpu_publish(Int(GLOBAL_NUMERIC_MODE), tokenizer_gpu_vendor_word(String(COMPILED_VENDOR)),
                               Int(OWNER.get_or_create_ptr()), tokenizer_gpu_entry_v1)
-        return module.finalize()
+        return image_identity_register(module.finalize(), image_identity_gpu("x_tokenizer"))
     except error:
         abort(String("failed to create _mojolearn_x_tokenizer: ", error))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu

@@ -103,7 +103,7 @@ from core.tsvd_native_api import TSVD_FOLD
 from core.tsvd_csr_api import (
     TSVD_CSR_FIT, TSVD_CSR_PROJECT, TSVD_CSR_COV, TSVD_CSR_CENTER, TSVD_CSR_MEAN, TSVD_CSR_PROJECTION, TSVD_CSR_NOISE,
 )
-from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE
+from core.member_abi import MEMBER_X_CSR, MEMBER_STATE_UNTESTED, MEMBER_X_FINITE, MEMBER_NO_RESIDENT
 from x_decomp.pca_exact_impl import pca_check_state
 from bindings.arena_cache_run import (
     arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_cache_put, arena_cache_free,
@@ -337,7 +337,12 @@ def _drop_lease(slot: _Slot) raises:
 def _lease(slot: _Slot, call: _Call) raises -> Int:
     """The resident lease of this state's components (opened at its first
     transform, as the door opens its lease at the first transform of a fitted
-    model), 0 when the entry keeps no resident copy (the per-call route)."""
+    model), 0 when the entry keeps no resident copy (the per-call route).
+    MEMBER_NO_RESIDENT (audit lane AMISC, wave 6): the caller could not freeze
+    components_ (not an owning mojolearn Array): 0, the per-call upload, as
+    the old door's `tsvd_owner_lease` answered for such storage."""
+    if (call[].flags & MEMBER_NO_RESIDENT) != 0:
+        return 0
     if slot[].lease != 0 or (call[].route.flags & DECOMP_ROUTE_RESIDENT) == 0:
         return slot[].lease
     var entry = call[].route.entry

@@ -526,6 +526,10 @@ def build__mojolearn_linalg_host() -> PythonObject:
         # Cholesky's member entry (cholesky/cholesky_member.mojo, family 38; lane typed-core-L5, wave 5): its CPU
         # route runs on this image's linalg table (the record the door connects, `linalg_native_api_v1`).
         cholesky_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(LINALG_NATIVE_TABLE.get_or_create_ptr()))
-        return finalized
+        return image_identity_register(finalized, image_identity_host("linalg_host,linalg"))
     except error:
         abort(String("failed to create _mojolearn_linalg_host: ", error))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
