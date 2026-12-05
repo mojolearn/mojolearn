@@ -1750,6 +1750,17 @@ def _rp_field_address(value: PythonObject) -> Int:
         return -1
 
 
+def _query_freeze(value: PythonObject) raises:
+    """THE READ-ONLY RULE of the old kit doors (bindings/decomp_kit_native_door.mojo `decomp_door_resident_input`,
+    the RP door's `decomp_resident_operand`): on a route whose member state keeps a device copy of a fitted block
+    across queries (`_rp_pool`: XDECOMP_ROUTE_POOL), the public array of that block is frozen at the first query
+    that uploads it, as the old door froze the stored Array before its upload, so its host words cannot change
+    under the kept copy. Once frozen: one attribute read per call (the old door read its resident record)."""
+    if value is None or Bool(py=value._readonly):
+        return
+    _ = decomp_resident_freeze(value)
+
+
 def _table_public_plan(model: PythonObject, kind: Int, count: Int, entries: PythonObject, mode: PythonObject,
     context: PythonObject) raises -> MemberPlan:
     """The member plan of a table-entry kind's route (`entries`, the table its resolver returned: a changed
@@ -1862,6 +1873,8 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
         _ = x
         return model
     # fit_transform: the door's second step, the projection of the admitted (tested) X
+    if (plan.route.flags & XDECOMP_ROUTE_POOL) != 0:
+        _query_freeze(py_get(fields, "_rp_components"))  # uploaded and kept by this projection (`_rp_pool`)
     var count = Int(py=fields["n_components_"])
     var out = decomp_f32(Python.tuple(n, count), context)
     var query = MemberCall(plan.route, state)
@@ -1923,7 +1936,10 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
     var held = _rp_hold(model, fields, kind, entries, mode, context)
     # The output's width: the held matrix's rows (the old door read the admitted matrix's first axis per call).
     var matrix_key = String("inverse_components_") if inverse else String("_rp_components")
-    var width = Int(py=py_get(fields, PythonObject(matrix_key)).shape[0])
+    var matrix = py_get(fields, PythonObject(matrix_key))
+    if (held.plan.route.flags & XDECOMP_ROUTE_POOL) != 0:
+        _query_freeze(matrix)  # the member uploads it once and keeps the copy (`_rp_pool`)
+    var width = Int(py=matrix.shape[0])
     var m = admitted.rows
     var out = decomp_f32(Python.tuple(m, width), context)
     var call = MemberCall(held.plan.route, held.state)
@@ -3448,6 +3464,12 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
     var width = Int(py=x.shape[1])
     var held = _dl_hold(model, fields, spca, entries, mode, context)
     var kind = held.plan.kind
+    var flags = held.plan.route.flags
+    if (flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0 and (flags & XDECOMP_ROUTE_POOL) != 0:
+        # the member keeps their device copies (`_kit_operand`): frozen at the first query, as the old door
+        _query_freeze(py_item(fields, nk[].k_components_))
+        if spca:
+            _query_freeze(py_item(fields, nk[].k_mean_))
     var shape = py_item(fields, nk[].k_components_).shape
     var atoms = Int(py=shape[0])
     var features = Int(py=shape[1])
