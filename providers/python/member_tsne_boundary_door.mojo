@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The member boundary of the Tsne family (TSNE): NOT PUBLISHED YET.
+"""The member boundary of the Tsne family (TSNE): the META bodies are NOT PUBLISHED.
 
-This file is the family's place in `bindings/member_boundary_door.mojo`. The
-family's publication replaces the three bodies below (recipe:
-MEMBER-ABI-V2.md, worked form: providers/python/member_linear_boundary_door.mojo)
-and sets `_mojolearn_member = (MEMBER_FAMILY_TSNE, kind)` on each class
-it publishes. Until then no class carries the mark and a caller keeps the
-member's own doors.
+The member exists (x_ann/tsne_member.mojo, kind 0, published by the two x_ann images; lane typed-core-L5, wave 5)
+and the public door runs on it (bindings/mani_tsne_native_unpack.mojo `tsne_operation`). No class carries
+`_mojolearn_member = (MEMBER_FAMILY_TSNE, 0)`, so the three bodies below are never reached: the member's NEW words
+need n (the 'auto' learning rate, perplexity < n) and the PCA start's n_components check needs d, which a meta
+admit (made before X) does not have. A meta caller keeps the estimator's door.
 """
 from std.python import PythonObject
 from bindings.member_owner_unpack import MemberOwner

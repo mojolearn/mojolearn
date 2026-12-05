@@ -14,7 +14,6 @@ from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor,
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from providers.python.pca_query_cache_pyapi_unpack import PCAQueryCache
 from bindings.tsvd_owner_boundary_unpack import TSVDResidentOwner
-from bindings.ipca_owner_boundary_door import IPCAResidentOwner
 from std.sys.compile import is_defined
 from bindings.pca_native_door import pca_c
 from bindings.decomp_native_door import decomp_c
@@ -54,16 +53,8 @@ def register_tsvd_resident_owner(mut module: PythonModuleBuilder) raises:
     py_type_attach(module.module, "_TSVDResidentOwner", existing)
 
 
-def register_ipca_resident_owner(mut module: PythonModuleBuilder) raises:
-    var existing: PythonObject
-    try:
-        existing = lookup_py_type_object[IPCAResidentOwner]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[IPCAResidentOwner]("_IPCAResidentOwner")
-        return
-    py_type_attach(module.module, "_IPCAResidentOwner", existing)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 5): the `_IPCAResidentOwner` registration is gone with the type (nothing
+# constructs it since IncrementalPCA runs on the member, b895f976f9); recoverable at the parent of the sweep commit.
 
 
 def build__mojolearn_runtime_decomp_host() -> PythonObject:
@@ -72,7 +63,6 @@ def build__mojolearn_runtime_decomp_host() -> PythonObject:
         var module = PythonModuleBuilder("_mojolearn_runtime_decomp_host")
         register_pca_query_cache(module)
         register_tsvd_resident_owner(module)
-        register_ipca_resident_owner(module)
         module.def_py_c_function(pca_c, "pca_native_call")
         module.def_py_c_function(decomp_c, "decomp_native_call")
         module.def_py_c_function(linalg_decomp_c, "linalg_decomp_native_call")

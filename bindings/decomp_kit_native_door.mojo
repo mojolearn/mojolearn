@@ -36,7 +36,7 @@ from bindings.admitted_input_unpack import admit_x
 from std.python._cpython import GILReleased
 from core.linear_entry_table import LinearEntryKey
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.decomp_entry_table import decomp_ref, decomp_table_call
+from core.decomp_entry_table import decomp_ref
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from bindings.classical_validate_unpack import classical_view
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
@@ -478,18 +478,8 @@ def decomp_entries_ref(entries: PythonObject) raises -> EntryRef:
     return _decomp_key(entries)
 
 
-def _decomp_dev(key: EntryRef, op: Int, addresses: List[Int], ints: List[Int], release: Bool) raises -> Int:
-    """One pool operation (XD_DEV_ALLOC / _FREE / _UPLOAD) of the image `key`
-    names, outside a kit; `release` as the door the call replaces."""
-    var result = 0
-    var floats = List[Float64]()
-    if release:
-        var py = Python()
-        with GILReleased(py):
-            result = decomp_table_call(key, op, addresses, ints, floats)
-    else:
-        result = decomp_table_call(key, op, addresses, ints, floats)
-    return result
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 5, the dead-door sweep): `_decomp_dev` (the pool calls of
+# `decomp_resident_adopt` outside a kit) went with its last caller; recoverable at the parent of the sweep commit.
 
 
 def decomp_resident_binding(entries: PythonObject) raises -> Bool:
@@ -499,28 +489,9 @@ def decomp_resident_binding(entries: PythonObject) raises -> Bool:
             and py_get(entries, "x_decomp_dev_upload") is not None and py_get(entries, "x_decomp_dev_free") is not None)
 
 
-def decomp_resident_adopt(owner: PythonObject, entries: PythonObject, source: PythonObject, name: String,
-                          rows: Int, cols: Int, handle: Int) raises -> PythonObject:
-    """Record the pool buffer `handle` a fitting driver kept on the device
-    (it holds the words just published into the fresh Array `source`, rows
-    x cols) as `owner`'s entry `name`, its generation pending until the
-    first query. When `source` cannot be frozen, or there is no owner, the
-    buffer is returned at once and None comes back. Never leaks `handle`."""
-    if handle < 0:
-        return PythonObject(None)
-    var free = entries["x_decomp_dev_free"]
-    var key = _decomp_key(entries)
-    var frozen = False
-    try:
-        frozen = owner is not None and decomp_resident_freeze(source)
-    except error:
-        _ = _decomp_dev(key, XD_DEV_FREE, List[Int](), [handle], False)
-        raise error^
-    if not frozen:
-        _ = _decomp_dev(key, XD_DEV_FREE, List[Int](), [handle], False)
-        return PythonObject(None)
-    return decomp_resident_hold(owner, entries["x_decomp_dev_alloc"], free, source, name, rows, cols, handle, True,
-                                True)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 5, the dead-door sweep): `decomp_resident_adopt` had no caller left (the
+# fitting doors that kept a fit's device buffer now run on the member, which keeps it in its state); recoverable at the
+# parent of the sweep commit.
 
 
 # ---------------------------------------------------------------------------

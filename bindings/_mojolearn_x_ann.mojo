@@ -30,6 +30,7 @@ from x_ann.ops_entry_device import (
 )
 from core.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
 from core.neighbors_entry_table_ann import ann_ops_publish
+from x_ann.tsne_member import tsne_member_publish
 from bindings.py_balanced import py_setattr
 # TOMBSTONE: MOJOLEARN_IVF_REFINE_TEAM (DROPPED-noise) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: ivf refine with one threadgroup per query and the dataset uploaded from the caller's array (refine_team_kernel, refine_device_team); ivf-refine taxi 1,208.3 -> 1,201.8 ms (-0.5%, noise).
@@ -254,6 +255,8 @@ def _publish_ann_ops(module: PythonObject) raises:
     ann_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), word), Int(api[].entries.unsafe_ptr()),
                     ann_ops_device_v1)
     py_setattr(module, "x_ann_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
+    # TSNE's member entry (x_ann/tsne_member.mojo, family 42; lane typed-core-L5, wave 5): its fit runs on this table.
+    tsne_member_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(api[].entries.unsafe_ptr()))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_ann.mojo

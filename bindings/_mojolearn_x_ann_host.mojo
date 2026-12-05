@@ -25,6 +25,7 @@ from x_ann.ops_entry_host import (
 )
 from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_ann import ann_ops_publish
+from x_ann.tsne_member import tsne_member_publish
 from bindings.py_balanced import py_setattr
 # TOMBSTONE: `_query_status` (the host refine export's two-span finite status scan; its one caller) deleted
 # 2026-12-04 by lane typed-core-L8 wave 5; code recoverable at 58cce46b3a. The same scan runs in
@@ -197,6 +198,8 @@ def _publish_ann_ops(module: PythonObject) raises:
     ann_ops_publish(NeighborsEntryKey(Int(GLOBAL_NUMERIC_MODE), 0), Int(api[].entries.unsafe_ptr()),
                     ann_ops_host_v1)
     py_setattr(module, "x_ann_native_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
+    # TSNE's member entry (x_ann/tsne_member.mojo, family 42; lane typed-core-L5, wave 5): its fit runs on this table.
+    tsne_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(api[].entries.unsafe_ptr()))
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_x_ann_host.mojo

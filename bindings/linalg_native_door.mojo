@@ -4,9 +4,11 @@
 # tier (the CPU binding on a CPU-only install, whose mode read-back is
 # `linalg_numeric_mode`; the GPU binding's is `gp_numeric_mode`). This owner makes the
 # Python method's refusals, cross-checks the mode (`_extension`), reads the
-# profile's ridge for `jitter=None`, runs the binding's `cholesky_factor`
-# with the argument lists bindings/_mojolearn_gp.mojo documents, and stores
-# the factor. The same kernel on the same inputs: the bits do not move.
+# profile's ridge for `jitter=None`, and runs fit and solve on the Cholesky
+# member (cholesky/cholesky_member.mojo, family 38; lane typed-core-L5, wave 5:
+# the image's GP-table or linalg-table factor and solve, moved there with the
+# same words), then stores the fitted fields, L_ a view of the held state. The
+# same kernel on the same inputs: the bits do not move.
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family
 from bindings.py_balanced import py_call, py_get, py_fields, py_setitem
@@ -40,15 +42,30 @@ from bindings.mode_answer_door import fast_answers_compiled_code
 from providers.python.device_route_boundary_door import (
     device_binding_held, device_binding_device, device_admit, device_route_clear,
 )
-from core.device_route import DEVICE_CPU
+from core.device_route import DeviceRoute, DEVICE_CPU
 from core.mode_answer import MODE_FAMILY_LINALG
 from bindings.gp_native_boundary_door import gp_entry_key
 from core.gp_entry_table import gp_table_resolve
-from core.gp_native_api import GPDriver, GPCholFactorRequest, GPCholSolveRequest
+from core.gp_native_api import GPDriver
 from bindings.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_CHOL_JITTER, LIN_OPERATION_COUNT
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from std.python._cpython import GILReleased
 from std.memory import bitcast
+from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_view_array_pack import member_view_native_array
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
+from core.neural_descriptor_run import neural_descriptor_record_admit
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
+    MEMBER_F64,
+)
+from core.member_families import MEMBER_FAMILY_CHOLESKY
+from core.device_route import DEVICE_GPU
+from cholesky.cholesky_member import (
+    CHOLESKY_KIND, CHOLESKY_PARAM_COUNT, CHOLESKY_IMAGE_WORD, CHOLESKY_RECORD_WORD, CHOLESKY_JITTER_WORD,
+    CHOLESKY_SCALAR_COUNT, CHOLESKY_BLOCK_FACTOR,
+)
 from bindings.operation_names_chol import (
     CHOL_OPN_FAMILY_CHOL_INITIALIZE, CHOL_OPN_FAMILY_CHOL_LOGDET, CHOL_OPN_FAMILY_CHOL_BINDING,
     CHOL_OPN_FAMILY_CHOL_DOOR, CHOL_OPN_FAMILY_CHOL_VENDOR, CHOL_OPN_FAMILY_CHOL_PROFILE_JITTER,
@@ -63,6 +80,9 @@ struct CholImage(Movable):
     image (readers `linalg_*`), from the estimator's binding route."""
     var module: PythonObject
     var gp: Bool
+    #: the tier word the image answers (`gp_numeric_mode` / `linalg_numeric_mode`), -1 when it was not asked
+    #: (`_chol_image`) or the module answers none; the Cholesky member's CPU route is keyed by it (wave 5)
+    var mode: Int
 
 
 def _chol_image(model: PythonObject, context: PythonObject) raises -> CholImage:
@@ -84,17 +104,17 @@ def _chol_image(model: PythonObject, context: PythonObject) raises -> CholImage:
         default_mode = py_item(backend, nk[].k__DEFAULT_MODE)
     var held = device_binding_held(model, "_mojolearn_gp", False, requested, default_mode, context)
     if held is not None:
-        return CholImage(held, True)
+        return CholImage(held, True, -1)
     held = device_binding_held(model, "_mojolearn_linalg", False, requested, default_mode, context)
     if held is not None:
-        return CholImage(held, False)
+        return CholImage(held, False, -1)
     var cpu_only = py_item(backend, nk[].k__CPU_ONLY) is not None
     var gp = not cpu_only
     if gp:
         gp = device_binding_device(model, py_fields(model), context, cpu_only,
                                    native_loaded_module("builtins")) != DEVICE_CPU
     var name = "_mojolearn_gp" if gp else "_mojolearn_linalg"
-    return CholImage(estimator_binding(model, name, context, False), gp)
+    return CholImage(estimator_binding(model, name, context, False), gp, -1)
 
 
 def _chol_field(fields: PythonObject, key: PythonObject, name: String) raises -> PythonObject:
@@ -250,8 +270,9 @@ def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonO
     var gp = getter is not None
     if getter is None:
         getter = neural_descriptor_entry(binding, "linalg_numeric_mode", False)
+    var got = -1
     if getter is not None:
-        var got = Int(py=family_call(getter))
+        got = Int(py=family_call(getter))
         var codes = py_item(context, nk[].k_family_chol_mode_codes)
         var wanted = py_get(codes, want, PythonObject(None))
         if wanted is None or Int(py=wanted) != got:
@@ -259,7 +280,7 @@ def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonO
             # passes on the mismatch branch only; a matching call pays nothing.
             if not fast_answers_compiled_code(want, codes, got, MODE_FAMILY_LINALG):
                 raise Error("RuntimeError: mojolearn Cholesky: requested numeric mode differs from the compiled binding")
-    return CholImage(binding, gp)
+    return CholImage(binding, gp, got)
 
 
 # lane typed-core-L8 wave 4f: the three Cholesky entries run on the image's typed table, the GIL released: the GP image
@@ -301,6 +322,96 @@ def _chol_jitter(image: CholImage) raises -> Float64:
     return value
 
 
+# THE MEMBER (lane typed-core-L5, wave 5): fit and solve are UNPACK -> the Cholesky member (cholesky/cholesky_member.mojo,
+# family 38, kind 0: the same GP-table or linalg-table calls on the same words, moved there) -> PACK. L_ is a VIEW of
+# the held state's factor block (a mojolearn Array of this context's class, as the old `family_array`), pinned by the
+# estimator's held owner (bindings/member_held_view_door.mojo). THE VIEW HOLD: plan key = the image module, context =
+# this family's connected context (one dict per process); views [L_'s address], words [n_, info_, nb_, _logdet,
+# jitter_] (what the old solve read by name per call). A solve finds the held state; a miss (a loaded model, an
+# assigned L_ or word) imports L_ and the words ONCE and re-points L_ to the new state's view.
+
+
+def _chol_member_plan(model: PythonObject, image: CholImage, jitter: Float64, context: PythonObject,
+    mut pins: PythonObject) raises -> MemberPlan:
+    """The member plan of `image`: the GP image's published GP table (`gp_table_resolve`, the old `_chol_gp`), or
+    the linalg CPU table's connected record (the old `_chol_lin`, as an id the plan pins); the member entry resolved
+    once per image (a refit reads the held plan's). `pins` receives the image module and the provider."""
+    var route = DeviceRoute(DEVICE_CPU)
+    var record = 0
+    var provider = PythonObject(None)
+    if image.gp:
+        var key = gp_entry_key(image.module)
+        route = DeviceRoute(DEVICE_CPU if key.vendor == 0 else DEVICE_GPU)
+        route.mode = key.mode
+        route.vendor = key.vendor
+        route.entry = gp_table_resolve(key)
+    else:
+        provider = _chol_lin(image.module)
+        record = neural_descriptor_provider_id(provider)
+        if image.mode < 0:
+            raise Error("RuntimeError: mojolearn Cholesky: the linalg binding answers no numeric mode")
+        route.mode = image.mode
+        route.vendor = 0
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, image.module, context)
+    if (prior.published and prior.plan.family == MEMBER_FAMILY_CHOLESKY and prior.plan.route.mode == route.mode
+            and prior.plan.route.vendor == route.vendor):
+        plan.member = prior.plan.member
+    else:
+        plan.member = member_resolve_family(MEMBER_FAMILY_CHOLESKY, route)
+    plan.route = route
+    plan.family = MEMBER_FAMILY_CHOLESKY
+    plan.kind = CHOLESKY_KIND
+    var words = List[Float64](length=CHOLESKY_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(CHOLESKY_KIND)
+    words[CHOLESKY_IMAGE_WORD] = 1.0 if image.gp else 0.0
+    words[CHOLESKY_RECORD_WORD] = Float64(record)
+    words[CHOLESKY_JITTER_WORD] = jitter
+    plan.params = words^
+    pins = Python.tuple(image.module, provider)
+    return plan^
+
+
+def _chol_member_call(plan: MemberPlan, operation: Int, lin_operation: Int, mut call: MemberCall) raises:
+    """One member FIT / PREDICT with the GIL released, as the old door released it around the same table call. On
+    the linalg CPU table the record's operation admission (which counts the call) is made first under the GIL, as
+    `neural_descriptor_execute` made it."""
+    if plan.params[CHOLESKY_IMAGE_WORD] == 0.0:
+        neural_descriptor_record_admit(Int(plan.params[CHOLESKY_RECORD_WORD]), lin_operation)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(plan.member, operation, call)
+
+
+def _chol_export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
+    call.block = block
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
+def _chol_keep(model: PythonObject, image: CholImage, context: PythonObject, plan: MemberPlan, state: Int,
+    pins: PythonObject, mut words: List[Float64]) raises -> Tuple[PythonObject, PythonObject]:
+    """PACK AS A VIEW: `state` to the estimator's held owner keyed on its factor block and its five words; returns
+    (owner, L_ the view Array); `words` receives [n, info, nb, logdet, jitter]. Frees `state` on a failed export."""
+    var out = MemberCall(plan.route, state)
+    words = List[Float64](length=CHOLESKY_SCALAR_COUNT, fill=0.0)
+    var factor = MemberMatrix()
+    try:
+        var scalars_view = _chol_export(plan, out, MEMBER_BLOCK_SCALARS)
+        var scalars = FAMILY_F64P(unsafe_from_address=scalars_view.data)
+        for i in range(CHOLESKY_SCALAR_COUNT):  # small-loop(the five fitted scalars)
+            words[i] = scalars[i]
+        factor = _chol_export(plan, out, CHOLESKY_BLOCK_FACTOR)
+    except error:
+        member_free(plan, out)
+        raise error^
+    var views: List[Int] = [factor.data]
+    var owner = member_held_view_keep(model, image.module, context, pins, plan, state, views^, words.copy())
+    var l_view = member_view_native_array(owner, factor.data, factor.rows, factor.cols, "<f4", context)
+    return (owner, l_view)
+
+
 def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
     """`Cholesky.fit(A)`: factor A + jitter * I."""
     var nk = linalg_keys()
@@ -318,38 +429,25 @@ def _chol_fit(model: PythonObject, args: PythonObject, context: PythonObject) ra
     var image = _chol_extension(model, args[0], context)
     var given = _chol_field(fields, nk[].k_jitter, "jitter")
     var jitter = _chol_jitter(image) if given is None else Float64(py=given)
-    var l_out = family_array(Python.tuple(n, n), "<f4", context)
-    # info, nb, logdet, jitter -- in that order.
-    var scalars = family_array(Python.tuple(4), "<f8", context)
-    var a_addr = Int(py=classical_address(a))
-    var l_addr = Int(py=classical_address(l_out))
-    var s_addr = Int(py=classical_address(scalars))
-    var info = 0
-    if image.gp:
-        var driver = _chol_gp(image.module)
-        with GILReleased(Python()):
-            info = driver.chol_factor(GPCholFactorRequest(a_addr, l_addr, s_addr, n, jitter))
-    else:
-        info = neural_descriptor_execute(_chol_lin(image.module), LIN_OP_CHOL_FACTOR, [a_addr, l_addr, s_addr],
-                                         [n, _f64_bits(jitter)], List[Float64]())
-    _ = scalars  # keep the Python object alive through the native call above
-    _ = l_out  # keep the Python object alive through the native call above
+    var pins = PythonObject(None)
+    var plan = _chol_member_plan(model, image, jitter, context, pins)
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+    try:
+        _chol_member_call(plan, MEMBER_OP_FIT, LIN_OP_CHOL_FACTOR, call)
+    except error:
+        member_free(plan, call)
+        raise error^
     _ = a  # keep the Python object alive through the native call above
     _ = a^
-    var words = FAMILY_F64P(unsafe_from_address=Int(py=classical_address(scalars)))
-    _ = scalars  # keep the Python object alive through the native call above
+    var words = List[Float64]()
+    var kept = _chol_keep(model, image, context, plan, call.state, pins, words)
     py_setitem(fields, nk[].k_n_, PythonObject(n))
-    py_setitem(fields, nk[].k_L_, l_out)
-    py_setitem(fields, nk[].k_info_, PythonObject(info))
-    _ = scalars  # keep the Python object alive through the native call above
-    _ = l_out  # keep the Python object alive through the native call above
-    py_setitem(fields, nk[].k_nb_, PythonObject(Int(words[1])))
-    _ = scalars  # keep the Python object alive through the native call above
-    py_setitem(fields, nk[].k__logdet, PythonObject(words[2]))
-    _ = scalars  # keep the Python object alive through the native call above
-    py_setitem(fields, nk[].k_jitter_, PythonObject(words[3]))
-    _ = scalars  # keep the Python object alive through the native call above
-    _ = scalars^
+    py_setitem(fields, nk[].k_L_, kept[1])
+    py_setitem(fields, nk[].k_info_, PythonObject(Int(words[1])))
+    py_setitem(fields, nk[].k_nb_, PythonObject(Int(words[2])))
+    py_setitem(fields, nk[].k__logdet, PythonObject(words[3]))
+    py_setitem(fields, nk[].k_jitter_, PythonObject(words[4]))
 
 
 def _chol_solve(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -383,21 +481,51 @@ def _chol_solve(model: PythonObject, args: PythonObject, context: PythonObject) 
         raise Error("ValueError: mojolearn Cholesky: L_ size differs from its fitted matrix dimensions")
     var x_out = family_array(Python.tuple(n) if rank == 1 else Python.tuple(n, nrhs), "<f4", context)
     var image = _chol_extension(model, args[0], context)
-    # l, b, x_out; n, nrhs, info, nb, logdet, jitter: the fitted words, read once here.
+    # the fitted words, read once here as before: the hold's key words
     var info = Int(py=_chol_field(fields, nk[].k_info_, "info_"))
     var nb = Int(py=_chol_field(fields, nk[].k_nb_, "nb_"))
     var logdet = Float64(py=_chol_field(fields, nk[].k__logdet, "_logdet"))
     var jitter = Float64(py=_chol_field(fields, nk[].k_jitter_, "jitter_"))
     var l_addr = Int(py=classical_address(l))
-    var b_addr = Int(py=classical_address(b))
-    var x_addr = Int(py=classical_address(x_out))
-    if image.gp:
-        var driver = _chol_gp(image.module)
-        with GILReleased(Python()):
-            _ = driver.chol_solve(GPCholSolveRequest(l_addr, b_addr, x_addr, n, nrhs, info, nb, logdet, jitter))
+    var views: List[Int] = [l_addr]
+    var words: List[Float64] = [Float64(n), Float64(info), Float64(nb), logdet, jitter]
+    var held = member_held_view(model, image.module, context, views, words)
+    var plan = MemberPlan()
+    var state = 0
+    var keeper = PythonObject(None)
+    if held.published:
+        plan = held.plan.copy()
+        state = held.state
+        keeper = held.keeper
     else:
-        _ = neural_descriptor_execute(_chol_lin(image.module), LIN_OP_CHOL_SOLVE, [l_addr, b_addr, x_addr],
-                                      [n, nrhs, info, nb, _f64_bits(logdet), _f64_bits(jitter)], List[Float64]())
+        # the miss: L_ and the five words imported ONCE into a new state, L_ re-pointed to its view
+        var pins = PythonObject(None)
+        plan = _chol_member_plan(model, image, jitter, context, pins)
+        var fresh = member_new(plan)
+        try:
+            fresh.flags = 0
+            fresh.block = MEMBER_BLOCK_SCALARS
+            fresh.x = MemberMatrix(Int(words.unsafe_ptr()), 1, CHOLESKY_SCALAR_COUNT, MEMBER_F64)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, fresh)
+            fresh.block = CHOLESKY_BLOCK_FACTOR
+            fresh.x = MemberMatrix(l_addr, n, n)
+            fresh.flags = MEMBER_IMPORT_DONE
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, fresh)
+        except error:
+            member_free(plan, fresh)
+            raise error^
+        _ = words
+        _ = l
+        state = fresh.state
+        var imported = List[Float64]()
+        var kept = _chol_keep(model, image, context, plan, state, pins, imported)
+        keeper = kept[0]
+        py_setitem(fields, nk[].k_L_, kept[1])
+    var call = MemberCall(plan.route, state)
+    call.x = MemberMatrix(Int(py=classical_address(b)), n, nrhs)
+    call.dst = MemberMatrix(Int(py=classical_address(x_out)), n, nrhs)
+    _chol_member_call(plan, MEMBER_OP_PREDICT, LIN_OP_CHOL_SOLVE, call)
+    _ = keeper  # the held owner keeps the state alive through the call above
     _ = x_out  # keep the Python object alive through the native call above
     _ = l^
     _ = b^
