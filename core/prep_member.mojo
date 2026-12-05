@@ -310,8 +310,9 @@ from bindings.prep_encode_target_run import (
 from bindings.prep_encode_select_run import score_integral_stage
 from bindings.prep_scprep_run import (
     SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
-    rowtotal_apply_stage,
+    rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
 )
+from x_prep.sc_prep import SP_PRE_NONE
 from bindings.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
@@ -449,6 +450,17 @@ comptime PREP_TARGET_RUN = PREP_ENC_CODES_GIVEN
 #   `_take1` of `_enc` was a view of its mapped arena (no copy), so the fit makes no copy the door did not make.
 #   Every RUN call answers the encodings' word in `call.out_cols`.
 comptime PREP_TARGET_ENC_IN_ARENA = 1125899906842624
+# PREP_TARGET_OUT_TABLE (2^51, with PREP_TARGET_RUN and MEMBER_DST_ARENA only; lane pyout-w6-L6c, default off):
+#   THE DESTINATION AS A TABLE OF STORE ADDRESSES (the form of MEMBER_X_COO and the manifold member's
+#   MANIFOLD_GRAPH_OUT). For a fit_transform whose applied block takes the image's output region (`target_fit_stage`'s
+#   `prog.output(n * d * T, region)`), `call.dst.data` is the address of PREP_TARGET_OUT_TABLE_WORDS host Int words
+#   [arena address, arena words, output store address, output words] (`call.dst` 1 x 4, MEMBER_I64): the program's
+#   host arena (its host words and non-device scratch, `_enc_arena_words`) and the region's own store, the encode
+#   door's two `xprep_storage`s of `EncProg.run_caps`. The member writes the applied block in the second store at its
+#   word 0, as the door did: the returned array keeps no working words alive and is never a slice copy of them.
+#   Bit 2^51 is family-local here (L5's 2^51 is read only by core/xdecomp_member.mojo).
+comptime PREP_TARGET_OUT_TABLE = 2251799813685248
+comptime PREP_TARGET_OUT_TABLE_WORDS = 4
 #: Log1pTransformer / ArcsinhTransformer (lane pyout-w5-L6, wave 5b; the count-data door's `_log_transform` /
 #: `_asinh_apply`, bindings/prep_scprep_native_door.mojo): one stage over the dense words or a CSR's stored values.
 comptime PREP_KIND_SC_POINTWISE = 13
@@ -461,6 +473,13 @@ comptime PREP_SC_ROWTOTAL_PARAM_COUNT = 8
 #: Its columns word [5]: every column / a boolean mask's d EXCL words (`call.y`, float32) / k column indices.
 comptime PREP_SC_COLUMNS_ALL = -2
 comptime PREP_SC_COLUMNS_MASK = -1
+#: ClippedStandardScaler (lane pyout-w6-L6c; the count-data door's `_scale_fit` / `_scale_transform`). Words
+#: [15, zero_center, clip (max_value given), max_value, the work region word]; a TRANSFORM reads the caller's
+#: current five when it passes them (the door read zero_center / max_value per call). State: mean_ in CENTER, the
+#: deviations (scale_, std_) in SCALE, var_ in EXTRA (empty after an import that could not take it: never read by a
+#: transform), scalars [n_features_in_, n_samples_seen_].
+comptime PREP_KIND_SC_SCALE = 15
+comptime PREP_SC_SCALE_PARAM_COUNT = 5
 
 comptime PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY
 comptime PREP_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 1
@@ -781,27 +800,29 @@ def prep_ordinal_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, f
 
 
 def prep_onehot_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool, grouped: Bool,
-    table_words: Int, unknown_slots: Bool, group_count: Int, total: Int) -> Int:
+    table_words: Int, unknown_slots: Bool, group_count: Int, total: Int, columns: Int) -> Int:
     """The arena of `onehot_transform_stage`: the codes, the grouping table, the unknown slots (one word per
-    grouping list, `group_count`) and remap, the block starts and drops, then the n x `total` output (past the host
-    words when it takes the image's output region: the same count)."""
+    grouping list, `group_count`) and remap, the block starts and drops (one per fitted column, `columns`: X's d, or
+    more for a `categories_` wider than X), then the n x `total` output (past the host words when it takes the
+    image's output region: the same count)."""
     var host = _enc_codes_words(n, d, block_words, sizes_words, from_codes)
     if grouped:
         host += table_words
         if unknown_slots:
             host += max(group_count, 1)
         host += n * d
-    host += max(d, 1) + max(d, 1)
+    host += max(columns, 1) + max(columns, 1)
     host += n * total
     return host if host <= _INT32_BOUND else 0
 
 
 def prep_ordinal_inverse_dst_words(n: Int, d: Int, block_words: Int, missing_count: Int, grouped: Bool,
-    table_words: Int) -> Int:
+    table_words: Int, columns: Int) -> Int:
     """The arena of `ordinal_inverse_stage`: the inverse grouping table, X, the NaN slots, the two value words, the
-    code counts, the codes (and their remap), the gathered values and `enc_bad_rows_stages`' words."""
+    code counts (one per fitted column, `columns`: X's d, or more for a `categories_` wider than X), the codes (and
+    their remap), the gathered values and `enc_bad_rows_stages`' words."""
     var host = table_words if grouped else 0
-    host += n * d + max(missing_count, 1) + 1 + 1 + max(d, 1) + n * d
+    host += n * d + max(missing_count, 1) + 1 + 1 + max(columns, 1) + n * d
     if grouped:
         host += n * d
     host += max(block_words, 0) + n * d
@@ -1106,6 +1127,8 @@ def _kind_name(kind: Int) -> String:
         return String("Log1pTransformer or ArcsinhTransformer")
     if kind == PREP_KIND_SC_ROWTOTAL:
         return String("TotalCountNormalizer")
+    if kind == PREP_KIND_SC_SCALE:
+        return String("ClippedStandardScaler")
     return String("RobustScaler")
 
 
@@ -1131,13 +1154,15 @@ def _block_count(kind: Int) -> Int:
         return 1
     if kind == PREP_KIND_SC_ROWTOTAL:
         return 2  # SCALARS, CENTER (excluded_)
+    if kind == PREP_KIND_SC_SCALE:
+        return 4  # SCALARS, CENTER (mean_), SCALE (scale_ / std_), EXTRA (var_)
     return 3
 
 
 def _scalar_count(kind: Int) -> Int:
     if (kind == PREP_KIND_MAXABS or kind == PREP_KIND_POLYNOMIAL or kind == PREP_KIND_QUANTILE
             or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)
-            or kind == PREP_KIND_SC_ROWTOTAL):
+            or kind == PREP_KIND_SC_ROWTOTAL or kind == PREP_KIND_SC_SCALE):
         return 2
     if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
@@ -3210,10 +3235,11 @@ def _enc_words_refusal() -> Error:
                  + "lists (core/prep_member.mojo, the flag's note)")
 
 
-def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
+def _enc_words(slot: _Slot, call: _Call, inverse: Bool, width: Int) raises -> _EncWords:
     """The words of one encoder transform (`inverse` False) or inverse_transform: under PREP_ENC_WORDS_GIVEN the
-    caller's (the flag's layout; a list shorter than the fitted width refuses, as the door's programs read d words
-    of each), else the state's (the meta callers, as before)."""
+    caller's (the flag's layout; a `_missing` or `_grouping` shorter than `width`, the columns the door's programs
+    read them over, refuses), else the state's (the meta callers, as before). OneHotEncoder's drops and infrequent
+    flags are one per fitted column (the door's `_onehot_drops` read len(categories_) of them)."""
     var kind = slot[].kind()
     var d = slot[].features
     var out = _EncWords()
@@ -3250,7 +3276,7 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
         # The door's transform read d NaN slots only when one of them names a slot (its where_code stage); its
         # inverse always read d (ord_inverse). A shorter list the door never read past is served as the door served
         # it (audit A6: the refusal was wider than the door's read).
-        short = m < d and (inverse or any_missing)
+        short = m < width and (inverse or any_missing)
     if at >= count or w[at] < -1.0:
         raise _enc_words_refusal()
     var c = Int(w[at])
@@ -3266,7 +3292,7 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
                 column.append(Int(w[at + 1 + i]))
             out.groups.append(column^)
             at += 1 + k
-        short = short or c < d
+        short = short or c < width
     if kind == PREP_KIND_ONEHOT:
         if at + d > count:
             raise _enc_words_refusal()
@@ -3282,17 +3308,30 @@ def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
     if at != count:
         raise _enc_words_refusal()
     if short:
-        # The door's programs read d words of `_missing` and d grouping tables: fewer read past them.
+        # The door's programs read `width` words of `_missing` and `width` grouping tables: fewer read past them.
         raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
     return out^
 
 
-def _enc_drops_check(e: _EncWords, sizes: List[Int]) raises:
+def _enc_x_width(slot: _Slot, call: _Call, given: Bool) -> Int:
+    """The columns an encoder transform's programs run over: X's width. Under PREP_ENC_WORDS_GIVEN (the public
+    adapter) X may be NARROWER than the state's categories (a user-assigned `categories_` with more columns than
+    `n_features_in_`, which the adapter's width check holds X to): the encode door then ran its programs over X's
+    d columns with the whole category block and size words, read the first d columns' categories and served (lane
+    pyout-w6-L6c: restored; it had been refused). Wider X refuses below, as before (the door read past the block)."""
+    var cols = call[].x.cols
+    if given and cols < slot[].features:
+        return cols
+    return slot[].features
+
+
+def _enc_drops_check(e: _EncWords, sizes: List[Int], width: Int) raises:
     # The caller's `_drop_after` (PREP_ENC_WORDS_GIVEN): each a code of its column or -1 (the door's one-hot program
-    # wrote, and its inverse read, past a column's block for any other), as the import checks the state's.
+    # wrote, and its inverse read, past a column's block for any other), as the import checks the state's, over the
+    # `width` columns the program writes or reads.
     if not e.given:
         return
-    for j in range(min(len(e.drops), len(sizes))):  # driver-loop: over the per-column drop indices (feature metadata)
+    for j in range(min(min(len(e.drops), len(sizes)), width)):  # driver-loop: over the per-column drop indices (feature metadata)
         if e.drops[j] < -1 or e.drops[j] >= sizes[j]:
             raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
 
@@ -3317,12 +3356,12 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     caller's current ones, the C08 codes may be the caller's
     (PREP_ENC_CODES_GIVEN) and the program runs in the caller's arena: no
     copy, `call.value` the output's word, `call.out_cols` the unknown
-    counts'."""
-    var d = slot[].features
+    counts'. `d` is X's width (`_enc_x_width`)."""
+    var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
-    var e = _enc_words(slot, call, False)
+    var e = _enc_words(slot, call, False, d)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -3384,8 +3423,10 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var e = _enc_words(slot, call, True)
-    var d = slot[].features
+    # `d` is X's width (`_enc_x_width`; the door's ord_inverse over X's d columns, the d sizes words of the whole
+    # fitted list).
+    var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
+    var e = _enc_words(slot, call, True, d)
     var n = _rows(call)
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
@@ -3452,15 +3493,17 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
-    var e = _enc_words(slot, call, False)
+    # `d` is X's width (`_enc_x_width`): the door's lookup and one-hot stage over X's d columns, its block widths,
+    # starts and drops over every fitted column (an output as wide as all their blocks, the blocks past d zero).
+    var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
+    var e = _enc_words(slot, call, False, d)
     var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
-    _enc_drops_check(e, sizes)
+    _enc_drops_check(e, sizes, d)
     var widths = onehot_widths(sizes, e.drops)
     var total = onehot_total(widths)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var d = slot[].features
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -3541,9 +3584,10 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var e = _enc_words(slot, call, True)
+    # The door's inverse reads every fitted column (its d is len(categories_)).
+    var e = _enc_words(slot, call, True, slot[].features)
     var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
-    _enc_drops_check(e, sizes)
+    _enc_drops_check(e, sizes, slot[].features)
     var widths = onehot_widths(sizes, e.drops)
     var total = onehot_total(widths)
     var d = slot[].features
@@ -3664,6 +3708,23 @@ def _fit_target_categories(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+def _target_out_table(call: _Call, prog: EncProgram, host_words: Int) raises -> Tuple[Int, Int]:
+    """PREP_TARGET_OUT_TABLE: (the host arena's address, the output store's address) from the caller's table, each
+    store's word count checked against the program's (its host words; its output region, which this flag needs).
+    The door's refusal past the Int32 bound first, as `_enc_arena_at`."""
+    prog.check_bound()
+    if not call[].dst.dense_host(MEMBER_I64) or call[].dst.rows != 1 or call[].dst.cols != PREP_TARGET_OUT_TABLE_WORDS:
+        raise Error("member ABI: PREP_TARGET_OUT_TABLE takes a 1 x " + String(PREP_TARGET_OUT_TABLE_WORDS)
+                    + " int64 table of the caller's stores")
+    var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    if prog.out_words == 0 or table[0] == 0 or table[2] == 0:
+        raise Error("member ABI: PREP_TARGET_OUT_TABLE is for an applied block in the image's output region")
+    if table[1] != host_words or table[3] != prog.out_words:
+        raise Error("ValueError: the caller's stores hold the program's " + String(host_words) + " host words and "
+                    + String(prog.out_words) + " output words")
+    return (table[0], table[2])
+
+
 def _fit_target_run(slot: _Slot, call: _Call) raises:
     """PREP_TARGET_RUN: the door's target program (`target_fit_stage`) over the categories the first FIT kept, in
     the caller's arena; the stratified folds' refusal in the door's words; then the full-data encodings and
@@ -3715,9 +3776,18 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
         seconds.append(Int(slot[].scale.unsafe_ptr()))
     seconds.append(call[].y.data)
     seconds.append(call[].weights.data if folds_kind == TE_FOLDS_GIVEN else 0)
-    var at = _enc_arena_at(call, prog, True, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
-    var arena = _enc_run(call, prog, seconds, at + 4 * host_words, True, at)
+    var at = 0
+    var output = 0
+    if (call[].flags & PREP_TARGET_OUT_TABLE) != 0:
+        # The door's two stores (`EncProg.run_caps`): the host arena and the output region's own store.
+        var table = _target_out_table(call, prog, host_words)
+        at = table[0]
+        output = table[1]
+    else:
+        at = _enc_arena_at(call, prog, True, estimator)
+        output = at + 4 * host_words
+    var arena = _enc_run(call, prog, seconds, output, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     _ = len(prog.consts_i)
     var ap = _F32P(unsafe_from_address=at)
@@ -3764,7 +3834,9 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var d = slot[].features
+    # `d` is X's width (`_enc_x_width`; the public adapter is this kind's only caller): the door's te_apply over X's d
+    # columns with the whole category block and size words (lane pyout-w6-L6c).
+    var d = _enc_x_width(slot, call, True)
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
@@ -3776,6 +3848,9 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     if n * d == 0:
         return
     var enc = _target_enc(slot)
+    if enc.cols < d * Int(slot[].scalars[3]) * T:
+        # Encodings of fewer columns than X's (an import of r < d columns): te_apply would read past them.
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
     var request = TargetApply(n, d, T, Int(slot[].scalars[3]), 0, _cat_block(slot, True), slot[].words[4] != 0.0, 3,
                               enc.cols, 4, len(slot[].anchor))
     var prog = EncProgram(slot[].words[3] != 0.0)
@@ -4015,6 +4090,157 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+# ---------------------------------------------------------------- ClippedStandardScaler (kind 15, lane pyout-w6-L6c)
+# The count-data door's `_scale_fit` (one program: X once, the column moments of every gene block, then scale_ =
+# x_prep op 102 `std_scale` of the variances; fit_transform chains `scale_apply_at` on the words the fit wrote) and
+# `_scale_transform` (`scale_apply_stage` over the fitted mean_ / scale_), the same builders and stages
+# (bindings/prep_scprep_run.mojo). X as `_ScX` (dense owner 0, or the CSR request block's owners 1..3).
+@fieldwise_init
+struct ScScalePlan(ImplicitlyCopyable, Movable):
+    # The arena words of the fit program: the means (then the variances, d words on), the deviations, the output.
+    var moments: Int
+    var scale: Int
+    var out: Int
+
+
+def _sc_scale_fit_stage(mut prog: EncProgram, x: SpInput, chain: Bool, zero_center: Bool, clip: Bool,
+    max_value: Float64, region: Bool) raises -> ScScalePlan:
+    """The door's `_scale_fit` program on `prog`: one builder for the member's FIT and the caller's arena size."""
+    var d = x.d
+    var blk = gene_blocks_begin(prog, x, -1, 1)
+    var mo = col_moments_stage(prog, blk, SP_PRE_NONE, False)
+    var sc = prog.alloc(d)
+    _stage(prog.program, 102, d, mo + d, sc)  # the door's `_scale_of`
+    var out = 0
+    if chain:
+        out = scale_apply_at(prog, blk.x, blk.at, mo, sc,
+                             ScaleApply(blk.x.copy(), -1, -1, zero_center, clip, max_value, region))
+    return ScScalePlan(mo, sc, out)
+
+
+def prep_sc_scale_fit_dst_words(x: SpInput, zero_center: Bool, clip: Bool, max_value: Float64, work_on: Bool,
+    route_flags: Int) raises -> Int:
+    """The arena of ClippedStandardScaler's chained fit_transform program, as `_enc_run` sizes it (its host words
+    and non-device scratch; an output in the image's output region is the caller's separate store), built from the
+    same builder (one build per fit_transform, no run); 0 past the Int32 bound."""
+    var prog = EncProgram(work_on)
+    _ = _sc_scale_fit_stage(prog, x, True, zero_center, clip, max_value, (route_flags & PREP_ROUTE_OUT) != 0)
+    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
+        return 0
+    return _enc_arena_words(prog, route_flags)
+
+
+def prep_sc_scale_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, clip: Bool, route_flags: Int) -> Int:
+    """The arena of `scale_apply_stage` (the door's `_scale_transform`): X (dense, or the CSR buffers), the fitted
+    means and deviations, the max_value word (clip), then the output when it is not in the image's output region
+    (then the caller's separate store). Pure arithmetic over the builder's allocations; 0 past the Int32 bound."""
+    var host = ((n + 1 + nnz + nnz) if csr else n * d) + max(d, 0) + max(d, 0)
+    if clip:
+        host += 1
+    var count = nnz if csr else n * d
+    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    if host + count > _INT32_BOUND:
+        return 0
+    return host if region else host + count
+
+
+def _sc_scale_words(slot: _Slot, call: _Call) -> MutPointer[Float64, MutUntrackedOrigin]:
+    # The option words a call reads: the caller's current five when it passes them (the door read zero_center and
+    # max_value per call), else the state's.
+    if call[].params != 0 and call[].param_count == PREP_SC_SCALE_PARAM_COUNT:
+        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if given[0] == Float64(PREP_KIND_SC_SCALE):
+            return given
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+
+
+def _fit_sc_scale(slot: _Slot, call: _Call) raises:
+    """The door's `_scale_fit` program (with `fit_output` TRANSFORM the chained apply: in the caller's arena under
+    MEMBER_DST_ARENA, `call.value` the output's word; an output in the image's output region in the caller's
+    separate store `dst`): mean_, var_ and the deviations kept; n_samples_seen_ X's rows. The door's refusals (fewer
+    than two rows; a sparse X with zero_center for fit_transform) are the caller's UNPACK."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
+        raise Error("member ABI: a ClippedStandardScaler member's FIT takes X only")
+    var d = call[].x.cols
+    var sx = _ScX(call, d, estimator)
+    var w = _sc_scale_words(slot, call)
+    var chain = call[].fit_output == MEMBER_OP_TRANSFORM
+    var prog = EncProgram(w[4] != 0.0)
+    var plan = _sc_scale_fit_stage(prog, sx.x, chain, w[1] != 0.0, w[2] != 0.0, w[3],
+                                   (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var given = chain and (call[].flags & MEMBER_DST_ARENA) != 0
+    if chain and not given and call[].dst.rows * call[].dst.cols != sx.count:
+        raise Error("ValueError: the output buffer holds " + String(sx.count) + " values")
+    var at = _enc_arena_at(call, prog, given, estimator, True)
+    # An output in the output region goes to the caller's separate store (`dst`, no arena); a host-word output
+    # stays in the arena (`call.value` its word) or is copied to `dst`.
+    var output = call[].dst.data if chain and at == 0 else 0
+    if given and prog.out_words > 0:
+        raise Error("member ABI: a ClippedStandardScaler fit_transform with its output in the output region takes "
+                    + "the caller's separate store as dst (no MEMBER_DST_ARENA)")
+    var arena = _enc_run(call, prog, sx.seconds, output, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    var base = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
+    slot[].clear()
+    slot[].center = List[Float32](length=d, fill=Float32(0))
+    slot[].extra = List[Float32](length=d, fill=Float32(0))
+    slot[].scale = List[Float32](length=d, fill=Float32(0))
+    if d > 0:
+        unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + plan.moments, count=d)
+        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=base + plan.moments + d, count=d)
+        unsafe_memcpy(dest=slot[].scale.unsafe_ptr(), src=base + plan.scale, count=d)
+    slot[].features = d
+    slot[].scalars = [Float64(d), Float64(sx.n)]
+    slot[].fitted = True
+    if chain:
+        if given:
+            call[].value = Float64(plan.out)
+        elif prog.out_words == 0 and sx.count > 0:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=base + plan.out, count=sx.count)
+    _ = arena^
+
+
+def _transform_sc_scale(slot: _Slot, call: _Call) raises:
+    """The door's `_scale_transform` (`scale_apply_stage`) over the state's mean_ and deviations with the caller's
+    current options, in the caller's arena under MEMBER_DST_ARENA (no copy; `call.value` the output's word), else
+    into `dst` (an output in the image's output region written there directly)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
+                    + " was fitted with " + String(d))
+    var w = _sc_scale_words(slot, call)
+    var sx = _ScX(call, d, estimator)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    if not given and call[].dst.rows * call[].dst.cols != sx.count:
+        raise Error("ValueError: the output buffer holds " + String(sx.count) + " values")
+    var seconds = sx.seconds.copy()
+    seconds.append(Int(slot[].center.unsafe_ptr()))
+    seconds.append(Int(slot[].scale.unsafe_ptr()))
+    var prog = EncProgram(w[4] != 0.0)
+    var o = scale_apply_stage(prog, ScaleApply(sx.x.copy(), len(seconds) - 1, len(seconds), w[1] != 0.0, w[2] != 0.0,
+                                               w[3], (call[].route.flags & PREP_ROUTE_OUT) != 0))
+    var at = _enc_arena_at(call, prog, given, estimator, True)
+    if given and prog.out_words > 0:
+        raise Error("member ABI: a ClippedStandardScaler transform with its output in the output region takes the "
+                    + "caller's separate store as dst (no MEMBER_DST_ARENA)")
+    var output = call[].dst.data if at == 0 else 0
+    var arena = _enc_run(call, prog, seconds, output, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if given:
+        call[].value = Float64(o)
+    elif prog.out_words == 0 and sx.count > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=sx.count)
+    _ = arena^
+
+
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
@@ -4175,7 +4401,10 @@ def _import(slot: _Slot, call: _Call) raises:
     var d = Int(slot[].scalars[0])
     var complete = d >= 1
     if kind == PREP_KIND_MAXABS:
-        complete = complete and len(slot[].center) == d and len(slot[].scale) == d
+        # max_abs_ (center) is never read by a transform, and a None scale_ is a transform with no divisor (the
+        # door's `_maxabs_apply`): either may be an empty block (lane pyout-w6-L6c, the public transform's miss).
+        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0)
+                    and (len(slot[].scale) == d or len(slot[].scale) == 0))
     elif kind == PREP_KIND_POLYNOMIAL:
         var nout = Int(slot[].scalars[1])
         complete = complete and nout >= 0 and len(slot[].scale) == nout + 1 and len(slot[].center) >= 1
@@ -4235,13 +4464,23 @@ def _import(slot: _Slot, call: _Call) raises:
     elif kind == PREP_KIND_SC_ROWTOTAL:
         # Lane pyout-w5-L6: excluded_ (d words; the transform reads all of them) and target_sum_.
         complete = complete and len(slot[].center) == d
+    elif kind == PREP_KIND_SC_SCALE:
+        # Lane pyout-w6-L6c: mean_ and scale_ (d words each; the transform reads them), var_ (d words, or empty:
+        # never read by a transform).
+        complete = (complete and len(slot[].center) == d and len(slot[].scale) == d
+                    and (len(slot[].extra) == d or len(slot[].extra) == 0))
     elif kind == PREP_KIND_TARGET:
-        # Lane pyout-w5-L6: the category block and sizes, `_enc` (d x cmax x T) and `_meta` (T x 2).
+        # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
+        # the encodings of X's columns when a user-assigned `categories_` is wider than X; the transform refuses an X
+        # wider than r) and `_meta` (T x 2).
         var kmax = Int(slot[].scalars[1])
         var T = Int(slot[].scalars[2])
         var cmax = Int(slot[].scalars[3])
+        var per = cmax * T
+        var enc_ok = len(slot[].extra) == 0 if per <= 0 else (len(slot[].extra) % per == 0
+                                                              and len(slot[].extra) <= d * per)
         complete = (complete and kmax >= 0 and T >= 1 and cmax >= 0 and len(slot[].center) == max(d * kmax, 1)
-                    and len(slot[].scale) == d and len(slot[].extra) == d * cmax * T and len(slot[].anchor) == 2 * T)
+                    and len(slot[].scale) == d and enc_ok and len(slot[].anchor) == 2 * T)
         for j in range(len(slot[].scale)):  # driver-loop: over the fitted per-column sizes
             complete = complete and Int(slot[].scale[j]) >= 0 and Int(slot[].scale[j]) <= kmax
     elif kind == PREP_KIND_POWER:
@@ -4362,6 +4601,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_SC_POINTWISE_PARAM_COUNT
     if kind == PREP_KIND_SC_ROWTOTAL:
         return PREP_SC_ROWTOTAL_PARAM_COUNT
+    if kind == PREP_KIND_SC_SCALE:
+        return PREP_SC_SCALE_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -4463,6 +4704,9 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if held[].kind() == PREP_KIND_SC_ROWTOTAL:
             # TotalCountNormalizer (lane pyout-w5-L6; its public door runs this member): the same three facts.
             mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_SC_SCALE:
+            # ClippedStandardScaler (lane pyout-w6-L6c; its public door runs this member): the same three facts.
+            mask |= MEMBER_GIL_DOOR
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
@@ -4552,6 +4796,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_sc_pointwise(slot, call)
         elif kind == PREP_KIND_SC_ROWTOTAL:
             _fit_sc_rowtotal(slot, call)
+        elif kind == PREP_KIND_SC_SCALE:
+            _fit_sc_scale(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -4581,6 +4827,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _apply_sc_pointwise(slot, call, False)
         elif kind == PREP_KIND_SC_ROWTOTAL:
             _transform_sc_rowtotal(slot, call)
+        elif kind == PREP_KIND_SC_SCALE:
+            _transform_sc_scale(slot, call)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:

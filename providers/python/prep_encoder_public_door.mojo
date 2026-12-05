@@ -277,7 +277,10 @@ def _ordinal_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX
         words.append(Float64(missing[j]))
     _put_groups(words, grouped, groups)
     var block_words = 0 if codes != 0 else Int(py=record[6])
-    var arena_words = prep_ordinal_dst_words(n, d, block_words, d, codes != 0, missing, grouped,
+    # The size words of every fitted column (the door's `_cat_block`: len(categories_) of them, more than X's d when
+    # a user-assigned `categories_` is wider; lane pyout-w6-L6c).
+    var sizes_words = d if codes != 0 else len(record[4])
+    var arena_words = prep_ordinal_dst_words(n, d, block_words, sizes_words, codes != 0, missing, grouped,
                                              prep_enc_table_words(groups, False), use)
     var ran = _run(held, words^, MEMBER_OP_TRANSFORM, x, arena_words, codes, run, PythonObject(None), 0)
     _ = record  # the record (and the owner it keeps) lives past the RUN
@@ -314,7 +317,7 @@ def _ordinal_inverse(model: PythonObject, fields: PythonObject, x: _BinarizerX, 
         words.append(Float64(missing[j]))
     _put_groups(words, grouped, groups)
     var arena_words = prep_ordinal_inverse_dst_words(n, d, Int(py=record[6]), len(missing), grouped,
-                                                     prep_enc_table_words(groups, True))
+                                                     prep_enc_table_words(groups, True), len(record[4]))
     var ran = _run(held, words^, MEMBER_OP_INVERSE_TRANSFORM, x, arena_words, 0, run, PythonObject(None), 0)
     _ = record
     _ = entries
@@ -395,8 +398,11 @@ def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX,
     for j in range(len(drops)):  # driver-loop: over the per-column drop indices (feature metadata)
         words.append(Float64(drops[j]))
     var unknown_slots = code == PREP_ONEHOT_INFREQUENT or code == PREP_ONEHOT_WARN
-    var arena_words = prep_onehot_dst_words(n, d, Int(py=record[6]), d, codes != 0, grouped,
-                                            prep_enc_table_words(groups, False), unknown_slots, len(groups), total)
+    # The size words, block starts and drops of every fitted column (len(categories_): more than X's d when a
+    # user-assigned `categories_` is wider; lane pyout-w6-L6c).
+    var arena_words = prep_onehot_dst_words(n, d, Int(py=record[6]), len(sizes), codes != 0, grouped,
+                                            prep_enc_table_words(groups, False), unknown_slots, len(groups), total,
+                                            len(widths))
     # An output in the image's output region goes to the door's separate store (audit A6: in one storage with the
     # host words the returned view kept them alive, and was a slice copy with R3 'mapped' off); the arena then holds
     # the host words alone (one word past the Int32 bound stays one word: the member refuses first).

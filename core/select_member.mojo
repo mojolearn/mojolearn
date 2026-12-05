@@ -92,6 +92,7 @@ from core.prep_member import _execute as prep_execute, _execute_at as prep_execu
 from core.prep_member import PrepDstArena
 from core.prep_member import PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS
 from core.prep_member import _enc_run as prep_enc_run, _x_record as prep_x_record, PrepXHeld
+from core.prep_member import _enc_arena_words as prep_enc_arena_words
 from core.prep_member import _whole as prep_whole, _rows as prep_rows
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -160,6 +161,83 @@ comptime SELECT_EXPORT_REFUSED = 281474976710656
 # `call.y` holds the FOLD's own targets (one per indexed row: the public door's y of an X that is a fold of a
 # device-resident base), not the whole X's; without it y is the whole X's target, as before.
 comptime SELECT_Y_OF_ROWS = 562949953421312
+# Call flag (FIT of SelectKBest; lane pyout-w6-L6c, 2^50 as a Select-family word, default off): THE SCORES IN THE
+# CALLER'S ARENA. The scoring program (the score stages or the mutual-information program, with the top-k stages)
+# runs in the caller's arena `call.dst` (1 x `select_kbest_dst_words` float32 words), as the encode door ran it in its
+# `xprep_storage`, so that the caller takes `scores_` / `pvalues_` from there as the door's `_take1` did (a view of a
+# large mapped arena, else one copy). The member answers the scores' word in `call.value` and the p-values' in
+# `call.out_cols` (-1: none) once the program has run, before its refusals; the state keeps its words as before.
+comptime SELECT_SCORES_IN_ARENA = 1125899906842624
+
+
+@fieldwise_init
+struct KbestStaged(ImplicitlyCopyable, Movable):
+    # The arena words of SelectKBest's scoring program: the d scores, the d p-values (-1: none), chi2's negative
+    # column-minimum count (-1: none) and the top-k mask (-1: not staged).
+    var scores: Int
+    var pvalues: Int
+    var extra: Int
+    var mask: Int
+
+
+def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], classes: Int,
+    var counts: List[Int]) -> KbestStaged:
+    """SelectKBest's scoring program on `prog` (lane pyout-w6-L6c: one builder for the member's FIT and the caller's
+    arena size, `select_kbest_dst_words`): the encode door's score stages (`_scores_classif` / `_pearson`) or
+    `prep_mutual_info_call`'s program as `_select_fit` called it (dense X, discrete_features 'auto': every column
+    continuous; n_neighbors 3; random_state None: seed 0), then the top-k stages on the float32 scores when k is in
+    range and not 'all'. X is owner 0, y owner 1 (n words). `counts`: a discrete target's class counts (their number
+    is all the layout reads)."""
+    var score = Int(words[1])
+    var fam = Int(words[3])
+    var k = Int(words[2])
+    var keep_all = words[5] != 0.0
+    var k_ok = keep_all or (0 <= k and k <= d)
+    var out = KbestStaged(-1, -1, -1, -1)
+    if score == SELECT_SCORE_MI_CLASSIF or score == SELECT_SCORE_MI_REGRESSION:
+        var cont = List[Int](capacity=d)
+        for j in range(d):  # driver-loop: over the column kinds (feature count): 'auto' on dense X, all continuous
+            cont.append(j)
+        var staged = mi_stage(prog, MiProgram(n, _MI_NEIGHBORS, 0, score == SELECT_SCORE_MI_CLASSIF,
+            words[6] != 0.0, (fam & _IDN_STATS_BLOCKED) != 0, cont^, List[Int](), 0, 1, n, counts^, -1,
+            CatBlock(-1, 0, 0, -1, 0), List[Int]()))
+        out.scores = staged.outc
+    else:
+        var plan = ScorePlan(0, 0, -1)
+        if _classif(words):
+            plan = score_classif_stage(prog, ScoreClassif(n, d, 0, 1, n, classes, score == SELECT_SCORE_CHI2,
+                (fam & _IDN_STATS_BLOCKED) != 0, (fam & _IDN_CLASS_ONEPASS) != 0, (fam & _IDN_SELECT_BLOCKED) != 0))
+        else:
+            plan = score_pearson_stage(prog, ScorePearson(n, d, 0, 1, True, True, (fam & _IDN_SELECT_BLOCKED) != 0))
+        out.scores = plan.extra if score == SELECT_SCORE_R_REGRESSION else plan.scores
+        out.pvalues = -1 if score == SELECT_SCORE_R_REGRESSION else plan.pvalues
+        out.extra = plan.extra
+    if not keep_all and k_ok:
+        out.mask = score_topk_stage(prog, out.scores, 0, d, k)
+    return out
+
+
+def select_kbest_dst_words(n: Int, d: Int, words: List[Float64], classes: Int, route_flags: Int) raises -> Int:
+    """The arena SELECT_SCORES_IN_ARENA runs SelectKBest's scoring program in (the encode door's `run_caps` storage:
+    its host words and, unless the route keeps scratch on the device, its scratch): built from the same builder
+    (one build per fit, no run). 0: past the Int32 bound (the member refuses in the door's words first)."""
+    var prog = EncProgram(words[4] != 0.0)
+    _ = _kbest_stage(prog, n, d, words, classes, List[Int](length=max(classes, 0), fill=0))
+    if prog.host + prog.scratch_size > _INT32_BOUND:
+        return 0
+    return prep_enc_arena_words(prog, route_flags)
+
+
+def _kbest_arena_at(call: _Call, prog: EncProgram) raises -> Int:
+    # SELECT_SCORES_IN_ARENA: the caller's arena (the door's bound refusal first, then its word count checked
+    # against the program's); 0 without the flag (the member's own arena, as before).
+    if (call[].flags & SELECT_SCORES_IN_ARENA) == 0:
+        return 0
+    prog.check_bound()
+    var words = prep_enc_arena_words(prog, call[].route.flags)
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != 1 or call[].dst.cols != words:
+        raise Error("ValueError: the caller's arena holds the program's " + String(words) + " host words")
+    return call[].dst.data
 
 
 def select_dst_arena(n: Int, d: Int, k: Int) -> PrepDstArena:
@@ -496,26 +574,25 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     # The door's order (`prep_encode_native_door` SelectKBest fit): the scores
     # run first, then chi2's non-negative check, then the k range refusal.
     var k_ok = keep_all or (0 <= k and k <= d)
-    var fam = Int(slot[].words[3])
+    if (call[].flags & SELECT_SCORES_IN_ARENA) != 0 and call[].fit_output != 0:
+        raise Error("member ABI: SELECT_SCORES_IN_ARENA takes call.dst as the scoring arena (no fit_output)")
     if score == SELECT_SCORE_MI_CLASSIF or score == SELECT_SCORE_MI_REGRESSION:
-        _fit_kbest_mi(slot, call, n, d, k, keep_all, k_ok, fam, y_at, scoped)
+        _fit_kbest_mi(slot, call, n, d, k, keep_all, k_ok, y_at, scoped)
         _ = len(fold_y)  # the fold's target words live past the runs
         return
     var prog = EncProgram(slot[].words[4] != 0.0)
-    var plan = ScorePlan(0, 0, -1)
-    if classif:
-        plan = score_classif_stage(prog, ScoreClassif(n, d, 0, 1, n, call[].classes, score == SELECT_SCORE_CHI2,
-            (fam & _IDN_STATS_BLOCKED) != 0, (fam & _IDN_CLASS_ONEPASS) != 0, (fam & _IDN_SELECT_BLOCKED) != 0))
-    else:
-        plan = score_pearson_stage(prog, ScorePearson(n, d, 0, 1, True, True, (fam & _IDN_SELECT_BLOCKED) != 0))
-    var score_at = plan.extra if score == SELECT_SCORE_R_REGRESSION else plan.scores
-    var mo = -1
-    if not keep_all and k_ok:
-        mo = score_topk_stage(prog, score_at, 0, d, k)
-    var arena = prep_enc_run(call, prog, y_at, 0, scoped)
+    var plan = _kbest_stage(prog, n, d, slot[].words, call[].classes, List[Int]())
+    var score_at = plan.scores
+    var mo = plan.mask
+    var at = _kbest_arena_at(call, prog)
+    var seconds: List[Int] = [y_at]
+    var arena = prep_enc_run(call, prog, seconds, 0, scoped, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
     _ = len(fold_y)  # the fold's target words live past the run
-    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    var ap = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
+    if at != 0:
+        call[].value = Float64(score_at)
+        call[].out_cols = plan.pvalues
     if score == SELECT_SCORE_CHI2 and ap[plan.extra] != 0:
         # the device's count of negative column minima (one word)
         raise Error("mojolearn: Input X must be non-negative.")
@@ -542,7 +619,7 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
         _transform_select(slot, call)
 
 
-def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bool, k_ok: Bool, fam: Int, y_at: Int,
+def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bool, k_ok: Bool, y_at: Int,
     scoped: Bool) raises:
     """mutual_info_classif / mutual_info_regression: `prep_mutual_info_call`
     as `_select_fit` calls it (dense X, discrete_features 'auto': every
@@ -564,22 +641,20 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
         _ = counted^  # the arena lives through the reads above
         _ = len(pc.consts_f)
         mi_class_check(counts, True)
-    var cont = List[Int](capacity=d)
-    for j in range(d):  # driver-loop: over the column kinds (feature count): 'auto' on dense X, all continuous
-        cont.append(j)
     var prog = EncProgram(r3)
-    var staged = mi_stage(prog, MiProgram(n, _MI_NEIGHBORS, 0, discrete_target, slot[].words[6] != 0.0,
-        (fam & _IDN_STATS_BLOCKED) != 0, cont^, List[Int](), 0, 1, n, counts^, -1, CatBlock(-1, 0, 0, -1, 0),
-        List[Int]()))
-    var mo = -1
-    if not keep_all and k_ok:
-        mo = score_topk_stage(prog, staged.outc, 0, d, k)
-    var arena = prep_enc_run(call, prog, y_at, 0, scoped)
+    var staged = _kbest_stage(prog, n, d, slot[].words, call[].classes, counts^)
+    var mo = staged.mask
+    var at = _kbest_arena_at(call, prog)
+    var seconds: List[Int] = [y_at]
+    var arena = prep_enc_run(call, prog, seconds, 0, scoped, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    var ap = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
+    if at != 0:
+        call[].value = Float64(staged.scores)
+        call[].out_cols = -1
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
-    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + staged.outc, count=d)
+    unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + staged.scores, count=d)
     if not k_ok:
         # After the scores are kept (the state stays unfitted): the door published scores_ (and pvalues_ None)
         # before this refusal; SELECT_EXPORT_REFUSED reads them.

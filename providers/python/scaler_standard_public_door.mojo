@@ -63,7 +63,8 @@ from bindings.scaler_lifecycle_unpack import _mode, _features, _fitted, _write_b
 from bindings.scaler_lifecycle_run import SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64
 from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input
 from providers.python.member_scaler_boundary_door import (
-    scaler_member_route, scaler_member_pack, scaler_member_state, scaler_member_seen, scaler_seen_view,
+    scaler_member_route, scaler_member_pack, scaler_member_state, scaler_member_serving_state, scaler_member_seen,
+    scaler_seen_view,
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
@@ -132,11 +133,13 @@ def _rows_read_only(mean: PythonObject, scale: PythonObject, readonly: Bool) rai
 
 
 def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, plan: MemberPlan, state: Int,
-    entries: PythonObject, fit: Bool, mode: PythonObject) raises -> PythonObject:
+    entries: PythonObject, fit: Bool, mode: PythonObject, kept: List[Bool]) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write, keyed by the image selection
     `entries` and the route context `run`) and point mean_ / var_ / scale_ at views of its stats block; `fit`: the
     door's `scaler_standard_publish` order and None rows, and the scalars. The import fallback (`fit` False)
-    re-points only the rows that are not None. Returns the owner, which frees the state from here, kept or not."""
+    re-points only the rows that are not None and that the import took from the field (`kept`, lane pyout-w6-L6c:
+    a transform's miss leaves an unread var_ it could not take as it was). Returns the owner, which frees the state
+    from here, kept or not."""
     var call = MemberCall(plan.route, state)
     var stats = 0
     var d = 0
@@ -169,7 +172,7 @@ def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, pl
         var names = Python.tuple("mean_", "var_", "scale_")
         for k in range(3):  # small-loop(stats: the three fitted rows, once per import)
             var row = PythonObject(None)
-            if py_get(fields, names[k]) is not None:
+            if kept[k] and py_get(fields, names[k]) is not None:
                 row = member_view_array(owner, stats + 4 * k * d, d, 0, "<f4", output_context)
                 py_setitem(fields, names[k], row)
             published.append(row)
@@ -204,7 +207,7 @@ def _pack_fit(model: PythonObject, fields: PythonObject, run: PythonObject, plan
     entries: PythonObject, mode: PythonObject) raises:
     """PACK of a fitted new state: views on the hold, else the copying pack and the state freed."""
     if member_held_type_ready():
-        _ = _pack_views(model, fields, run, plan, call.state, entries, True, mode)
+        _ = _pack_views(model, fields, run, plan, call.state, entries, True, mode, [True, True, True])
         return
     try:
         scaler_member_pack(model, fields, run, PythonObject(None), plan, call.state)
@@ -336,9 +339,16 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         if scale is not None:
             _ = _statistic(scale, d, "scale_", run)
     var plan = _standard_plan(model, entries, run, _words(with_mean, with_std, py_item(fields, nk[].k_numeric_mode_)))
-    var state = scaler_member_state(model, fields, run, PythonObject(None), plan)
+    # partial_fit read var_ and n_samples_seen_ (the strict import); a transform read mean_ / scale_ alone (the
+    # serving import: no finite scan, var_ / n_samples_seen_ neither required nor tested; lane pyout-w6-L6c).
+    var kept: List[Bool] = [True, True, True]
+    var state = 0
+    if partial:
+        state = scaler_member_state(model, fields, run, PythonObject(None), plan)
+    else:
+        state = scaler_member_serving_state(fields, plan, d, run, kept)
     if member_held_type_ready():
-        var keeper = _pack_views(model, fields, run, plan, state, entries, False, PythonObject(None))
+        var keeper = _pack_views(model, fields, run, plan, state, entries, False, PythonObject(None), kept)
         # The re-pointed rows (None stays None).
         return _Held(plan^, state, keeper, False, py_item(fields, nk[].k_mean_), py_item(fields, nk[].k_scale_))
     return _Held(plan^, state, PythonObject(None), True, mean, scale)

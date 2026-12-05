@@ -36,7 +36,8 @@ and two block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
-from bindings.py_scalars import builtin_types
+from bindings.py_scalars import builtin_types, read_int_or
+from x_prep.maxabs_native_run import maxabs_check_features
 from bindings.member_owner_unpack import MemberOwner
 from bindings.classical_arrays_door import classical_address
 from bindings.py_balanced import py_call, py_get, py_type, py_setitem, py_contains
@@ -516,6 +517,57 @@ def prep_member_state(model: PythonObject, fields: PythonObject, context: Python
         member_free(plan, call)
         raise error
     _ = len(scalars)
+    return call.state
+
+
+def prep_maxabs_serving_state(fields: PythonObject, plan: MemberPlan, d: Int, context: PythonObject) raises -> Int:
+    """MaxAbsScaler's state for the public transform's MISS (lane pyout-w6-L6c): only what the deleted door's
+    `_maxabs_apply` read (L6-old-maxabs-door.mojo :200-204), in its order and words: n_features_in_ as an exact int
+    (else -1) against X's width `d` (`maxabs_check_features`), then scale_ (None: no divisor, an empty block;
+    else `prep_fitted_vector`, a size other than d refused in the door's words). max_abs_ and n_samples_seen_ are
+    not read by the transform: imported when usable (max_abs_ a d-word vector), else an empty block / 0, never
+    refused (the import had required them). The caller frees the state, or keeps it."""
+    maxabs_check_features(read_int_or(fields["n_features_in_"], builtin_types(), -1), d)
+    var scale = fields["scale_"]
+    var scale_words = PythonObject(None)
+    if scale is not None:
+        scale_words = prep_fitted_vector(scale, context)
+        if Int(py=scale_words.size) != d:
+            raise Error("MaxAbsScaler scale_ must hold one divisor per feature")
+    var max_words = PythonObject(None)
+    try:
+        var given = py_get(fields, "max_abs_")
+        if given is not None:
+            var vector = prep_fitted_vector(given, context)
+            if Int(py=vector.size) == d:
+                max_words = vector
+    except:
+        max_words = PythonObject(None)
+    var seen = 0.0
+    var seen_field = py_get(fields, "n_samples_seen_")
+    if seen_field is not None and py_type(seen_field) is builtin_types()[].t_int:
+        seen = Float64(Int(py=seen_field))
+    var scalars: List[Float64] = [Float64(d), seen]
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_CENTER
+        call.x = MemberMatrix(0, 1, 0) if max_words is None else MemberMatrix(Int(py=classical_address(max_words)), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_SCALE
+        call.x = MemberMatrix(0, 1, 0) if scale_words is None else MemberMatrix(
+            Int(py=classical_address(scale_words)), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = scale_words  # the converted words live past the imports
+    _ = max_words
     return call.state
 
 

@@ -278,7 +278,9 @@ def quantile_public_transform(model: PythonObject, source: PythonObject, run: Py
         # A MISS: a serving admission on the fitted mode's image, the fields imported ONCE, then held and `_q` /
         # `references_` re-pointed at the new state's views.
         plan = _plan(model, fields, mode, entries, run, -1, True)
-        state = prep_quantile_power_state(fields, run, plan)
+        # serving: quantiles_ is neither required nor read (the door's `_quantile_apply` never read it; lane
+        # pyout-w6-L6c: the import had refused an absent or malformed quantiles_ the door served).
+        state = prep_quantile_power_state(fields, run, plan, True)
         if member_held_type_ready():
             table = _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
         else:
