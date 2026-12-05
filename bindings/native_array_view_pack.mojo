@@ -145,8 +145,10 @@ def _registered_pin(value: PythonObject, cls: PythonObject, namespace: PythonObj
     when it is an exact registered native owner type
     (bindings/native_owner_registry_unpack.mojo: a compiled type with no Python
     hooks; MemberHeldOwner since lane RL, wave 6); None otherwise. Read
-    through the connected slot descriptor, as every slot above."""
-    var key = PythonObject("_pin")
+    through the connected slot descriptor, as every slot above. The key is the
+    key table's (round 1 COST, lane R1-SHR: a str was built on every read of
+    such a field since c524d41324)."""
+    var key = native_keys()[].k__pin
     var descriptor = py_get(slots, key)
     if descriptor is None or py_get(namespace, key) is not descriptor:
         return PythonObject(None)
