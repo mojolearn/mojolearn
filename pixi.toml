@@ -48,6 +48,11 @@ check-native-gpu = "bash tools/ops/native_testsuite.sh one gpu"
 # (core/tests/core_member_smoke.mojo; other roots as arguments) into a tree with no bindings/ and no Python import,
 # compiles it there, runs it, and fails on a libpython link. Core's dependencies: the Mojo toolchain only.
 core-only-build = "bash tools/ops/core_only_build.sh"
+# The core as a plain C library (lane CAPI, 2026-12-05): capi/mojolearn_core_capi.mojo's closure staged with no
+# bindings/ and no Python import, built --emit shared-lib to build/capi/libmojolearn_core.{dylib,so}, its exported
+# mojolearn_* symbols checked against capi/mojolearn_core.h, a libpython link refused. Then the plain C test.
+capi-build = "bash tools/ops/capi_build.sh"
+capi-smoke = "bash tools/ops/capi_smoke.sh"
 # The checks that decide an opt-in arm, built with the arm's define (lane fx-missing-checks,
 # 2026-11-19). Each is the default build's check file: the host words, the oracle and the device follow the define.
 # Lane tmig-lm-1 (2026-11-14): byte LM and embedding tests moved from Python.

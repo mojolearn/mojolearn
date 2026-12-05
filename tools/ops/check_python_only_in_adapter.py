@@ -27,6 +27,11 @@ it (w7-MOVE-PREP) 335 statements failed; the Python adapter move (tools/ops/pyth
 Python-free targets out of bindings/ to the core side, and the two image-root imports of
 checks/native_tests/neural_entry.mojo moved with their cases to tests/native/neural_entry_embedding.mojo.
 
+THE C LIBRARY TREE capi/ (lane CAPI, 2026-12-05) is CORE-SIDE: it is not exempt, so a capi/ file that imports
+Python, names PythonObject or (with --adapter-imports) imports bindings/ fails like any core file. With
+--adapter-imports the direction core -> capi is also a finding: no scanned file outside capi/ (core, checks/)
+imports a module of capi/ (`from capi.x import`, `import capi.x`, `from capi import x`); capi/ may import core.
+
 There is NO allow list and no baseline: one finding fails. What it does not do (tools/python_free_dirs.sh
 keeps doing it): the boundary naming inside bindings/, the RUN-module list, the
 "no non-boundary file imports a boundary module" check, and untracked files.
@@ -53,6 +58,9 @@ IMPORT_RE = re.compile(
 PYOBJ_RE = re.compile(r"\bPythonObject\b")
 #: The adapter trees as module prefixes (the import-direction finding).
 ADAPTER_DOTTED_RE = re.compile(r"^(?:bindings|providers\.python)(?:\.|$)")
+#: The C library tree: core-side, imported by nothing outside it (the import-direction finding).
+CAPI_PREFIX = "capi/"
+CAPI_DOTTED_RE = re.compile(r"^capi(?:\.|$)")
 FROM_STMT_RE = re.compile(r"^[ \t]*from[ \t]+([A-Za-z_][\w.]*)[ \t]+import\b[ \t]*\(?([^\n#]*)")
 IMPORT_STMT_RE = re.compile(r"^[ \t]*import[ \t]+([A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?"
                             r"(?:[ \t]*,[ \t]*[A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?)*)")
@@ -136,6 +144,16 @@ def scan_one(root, rel, bare_adapter=None):
             mods = [x for x in mods if x]
             if mods:
                 what = "imports the adapter (%s)" % ", ".join(mods)
+            elif not rel.startswith(CAPI_PREFIX):
+                m = FROM_STMT_RE.match(line)
+                capi_mods = [m.group(1)] if m else []
+                if not m:
+                    m = IMPORT_STMT_RE.match(line)
+                    if m:
+                        capi_mods = [part.split()[0] for part in m.group(1).split(",")]
+                capi_mods = [x for x in capi_mods if CAPI_DOTTED_RE.match(x)]
+                if capi_mods:
+                    what = "imports the C library tree (%s): capi/ is imported by nothing outside it" % ", ".join(capi_mods)
         if what:
             hits.append((rel, k + 1, what, raw[k].strip()))
     return hits

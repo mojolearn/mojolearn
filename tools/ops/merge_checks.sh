@@ -31,6 +31,8 @@
 #             file outside those imports a bindings/ module: the core never imports the adapter, lane SPLIT)
 #   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
 #             test's closure stages with no adapter module and no Python import; no compile)
+#   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
+#             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -42,7 +44,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports status names hand adapter core)
+names=(admitted pyfree keys imports status names hand adapter core capi)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -55,6 +57,7 @@ script_of() {
         hand) echo tools/ops/check_hand_numbers.py ;;
         adapter) echo tools/ops/check_python_only_in_adapter.py ;;
         core) echo tools/ops/core_only_build.sh ;;
+        capi) echo tools/ops/check_capi_header.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -73,6 +76,7 @@ run_one() {
         hand) python3 tools/ops/check_hand_numbers.py ;;
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
         core) bash tools/ops/core_only_build.sh --stage-only ;;
+        capi) python3 tools/ops/check_capi_header.py ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -115,6 +119,7 @@ for name in "${names[@]}"; do
         names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         adapter) count=$(grep -c '^  ' "$log") ;;
+        capi) count=$(sed -n 's/^check_capi_header: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
     esac
     [ -z "$count" ] && count=-
     printf '%-9s rc=%s count=%s%s %s\n' "$name" "$rc" "$count" "$extra" "$log"
