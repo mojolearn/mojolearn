@@ -11,18 +11,20 @@ with the door's feature count refusal). RUN is the member's PREDICT / PREDICT_PR
 `gbdt_host_public_plan` makes once per hold miss: THE CPU CTR APPLY (`route.fourth`, the forest host entry of
 the host tree context, `host_tree_key`), i.e. the door's `_host_gbdt_run` (same parse, FH_GBDT_EXPAND_CTR,
 FH_GBDT_PREDICT), and for predict_proba the widened raw scores paired by FH_GBDT_SIGMOID_PAIR, as the door did.
-The parse is made once per state (the door held it in `_arrays`). PACK: the door's output arrays (float32
+The state reads the parse the model holds in `_arrays` by address (THE LENT PARSE, wave 7b D3; the door read it
+per call): no second parse, no copy of the text. PACK: the door's output arrays (float32
 rows or rows x approx_dim; float64 rows x 2), allocated as it allocated them.
 
-THE HOLD: one state per saved model, keyed by the identities of its `model_` str and `category_map_` (both
-pinned by the owner; THE OBJECT FORM's case (b), address 0 on both sides, wave 5 lane L3d), plan key and context the host tree context (one per process). A HostForest's predicts
+THE HOLD: one state per saved model, keyed by the identities of its `model_` str, `category_map_` and (wave 7b
+D3) `_arrays` (all pinned by the owner; THE OBJECT FORM's case (b), address 0 on both sides, wave 5 lane L3d), plan key and context the host tree context (one per process). A HostForest's predicts
 go to the Forest member (providers/python/member_forest_host_public_door.mojo, wave 4h) after the same admission.
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_get, py_item, py_contains
+from std.memory import bitcast
+from bindings.py_balanced import py_get, py_item, py_contains, py_call
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
-from bindings.host_tree_native_door import host_tree_prepare, host_tree_fields, host_tree_key
+from bindings.host_tree_native_door import host_tree_prepare, host_tree_fields, host_tree_key, host_tree_array
 from providers.python.member_forest_host_public_door import host_forest_public_operation
 from bindings.host_input_native_door import host_tree_input
 from bindings.host_array_native_pack import host_archive_typed
@@ -32,27 +34,62 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
-from providers.python.member_gbdt_boundary_door import gbdt_member_state, gbdt_host_public_plan
-from gbdt.gbdt_member import GB_FLAG_X_COLUMN_MAJOR, GB_FLAG_X_CODED, GB_FLAG_HOST_ADMITTED
+from providers.python.member_gbdt_boundary_door import gbdt_host_lent_state, gbdt_host_public_plan
+from gbdt.gbdt_member import (
+    GB_FLAG_X_COLUMN_MAJOR, GB_FLAG_X_CODED, GB_FLAG_HOST_ADMITTED, GB_HOST_ARRAYS, GB_HOST_META, GB_HOST_LEND_WORDS,
+    gbdt_host_array_name, gbdt_host_array_float, gbdt_host_array_ctr_only, gbdt_host_meta_name,
+)
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, member_free, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_F32,
     MEMBER_F64,
 )
 
 
+def _host_lend_table(arrays: PythonObject, host: PythonObject, held_arrays: PythonObject) raises -> List[Int64]:
+    """THE LENT PARSE (wave 7b TREE-D D3; gbdt/gbdt_member.mojo GB_FLAG_HOST_LEND): the parse words of `_arrays`,
+    read as the old door's `_host_gbdt_run` read them (f2ed0dbf1e bindings/host_tree_native_door.mojo :327-395:
+    the CTR table counts, the CTR arrays only for a model with CTR tables, then the predict arrays, each through
+    `host_tree_array` with its refusal words; the dimensions as ints), once per hold miss instead of per call.
+    Every array read is appended to `held_arrays` for the owner to pin."""
+    var table = List[Int64](length=GB_HOST_LEND_WORDS, fill=0)
+    var ctr_tables = Int(py=py_item(arrays, PythonObject("n_ctr_tables")))
+    var tensor_tables = Int(py=py_item(arrays, PythonObject("n_tensor_tables")))
+    var has_ctr = ctr_tables != 0 or tensor_tables != 0
+    for i in range(GB_HOST_ARRAYS):  # driver-loop: the eighteen parsed arrays, once per hold miss
+        if gbdt_host_array_ctr_only(i) and not has_ctr:
+            continue
+        var array = host_tree_array(arrays, gbdt_host_array_name(i), "<f4" if gbdt_host_array_float(i) else "<i4",
+                                    host)
+        table[i] = Int64(Int(py=classical_address(array)))
+        _ = py_call(held_arrays.append, array)
+    for m in range(GB_HOST_META):  # driver-loop: the fourteen parsed dimensions, once per hold miss
+        table[GB_HOST_ARRAYS + m] = Int64(Int(py=py_item(arrays, PythonObject(gbdt_host_meta_name(m)))))
+    table[GB_HOST_ARRAYS + GB_HOST_META] = bitcast[DType.int64](Float64(py=py_item(arrays, PythonObject("bias"))))
+    table[GB_HOST_ARRAYS + GB_HOST_META + 1] = 1 if Bool(py=py_item(arrays, PythonObject("non_symmetric"))) else 0
+    return table^
+
+
 def _host_hold(model: PythonObject, fields: PythonObject, text: PythonObject, category_map: PythonObject,
     host: PythonObject, context: PythonObject) raises -> MemberHeldView:
-    """The held kind-5 state of `model`, or one imported once from its fields and kept (module note)."""
+    """The held kind-5 state of `model`, or one imported once from its fields and kept (module note).
+    THE LENT PARSE (wave 7b TREE-D D3): the state reads the parse HostGBDT holds in `_arrays` (its constructor's,
+    or a loader's / unpickle's) by address, as the old door did per call; it holds no copy of the text and never
+    parses it again. `_arrays` is a third key (its identity) and the owner pins it and every array read from it."""
+    var nk = host_tree_archive_keys()
+    var arrays = py_item(fields, nk[].k__arrays)
     # THE OBJECT FORM, case (b) (wave 5 lane L3d): (0, identity) of each pinned object on both sides.
-    var keys = List[Int](capacity=4)
+    var keys = List[Int](capacity=6)
     member_held_key(keys, text, 0)
     member_held_key(keys, category_map, 0)
+    member_held_key(keys, arrays, 0)
     var held = member_held_object_view(model, host, host, keys, List[Float64]())
     if held.published:
         return held^
     var owner = gbdt_host_public_plan(model, context, host_tree_key(host))
-    var state = gbdt_member_state(model, fields, context, PythonObject(None), owner.plan, predict_only=True)
-    var pins = Python.tuple(owner.pins, text, category_map)
+    var held_arrays = Python.list()
+    var table = _host_lend_table(arrays, host, held_arrays)
+    var state = gbdt_host_lent_state(model, fields, context, owner.plan, table)
+    var pins = Python.tuple(owner.pins, text, category_map, arrays, held_arrays)
     try:
         held.keeper = member_held_object_keep(model, host, host, pins, owner.plan, state, List[Float64]())
     except error:

@@ -104,6 +104,7 @@ from bindings.member_owner_unpack import member_labels_take
 from gbdt.fit_calls import xg_numeric_mode
 from bindings.gbdt_config_run import GbdtConfig, gbdt_config_words
 from gbdt.fit_request import gbdt_string_at
+from gbdt.gbdt_member import GB_FLAG_HOST_LEND
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
@@ -852,6 +853,21 @@ def _learner_pack(model: PythonObject, context: PythonObject, plan: MemberPlan, 
 
 def gbdt_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
     plan: MemberPlan, predict_only: Bool = False) raises -> Int:
+    """UNPACK: `_gbdt_state` with the model text imported (every caller but HostGBDT's public hold)."""
+    var unlent = List[Int64]()
+    return _gbdt_state(model, fields, context, b, plan, predict_only, unlent)
+
+
+def gbdt_host_lent_state(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    host_table: List[Int64]) raises -> Int:
+    """UNPACK of HostGBDT's public hold miss (wave 7b TREE-D D3, THE LENT PARSE: gbdt/gbdt_member.mojo
+    GB_FLAG_HOST_LEND): the predict-only kind-5 import with the parse words `host_table` (its `_arrays`, read
+    and pinned by the caller) in place of the model text: no text copy, no second parse."""
+    return _gbdt_state(model, fields, context, PythonObject(None), plan, True, host_table)
+
+
+def _gbdt_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
+    plan: MemberPlan, predict_only: Bool, host_table: List[Int64]) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`
     (an adapter's: of its `_learner_`). The caller frees it (`member_free`).
     `predict_only` (GradientBoosting's own public predict, wave 4f): only what
@@ -872,11 +888,18 @@ def gbdt_member_state(model: PythonObject, fields: PythonObject, context: Python
     var map_view = PythonObject(None)
     if category_map is not None:
         map_view = classical_view(category_map, context, "category_map_")
-    var text = String(py=source)
-    var nbytes = text.byte_length()
-    var packed = List[Int32](length=max((nbytes + 3) // 4, 1), fill=0)
-    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(packed.unsafe_ptr())),
-                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(text.unsafe_ptr())), count=nbytes)
+    # THE LENT PARSE (`host_table` given): no text is read or copied (the state holds none).
+    var host_lent = len(host_table) > 0
+    var text = String("")
+    var nbytes = 0
+    var packed = List[Int32](length=1, fill=0)
+    if not host_lent:
+        text = String(py=source)
+        nbytes = text.byte_length()
+        packed = List[Int32](length=max((nbytes + 3) // 4, 1), fill=0)
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(packed.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(text.unsafe_ptr())),
+                      count=nbytes)
     var curve = py_get(own, nk[].k_loss_curve_)
     # An ExperimentalTwoLevelFeatureFreq or OrderedRMSE model has no curves and no learning_rate_ (its fit
     # door writes neither): an empty learn curve and its learning_rate setting (lanes mf-meta5, mf-hostent5).
@@ -958,8 +981,13 @@ def gbdt_member_state(model: PythonObject, fields: PythonObject, context: Python
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY
-        call.x = MemberMatrix(Int(packed.unsafe_ptr()), 1, len(packed), MEMBER_I32)
+        if host_lent:
+            call.x = MemberMatrix(Int(host_table.unsafe_ptr()), 1, len(host_table), MEMBER_I64)
+            call.flags = GB_FLAG_HOST_LEND
+        else:
+            call.x = MemberMatrix(Int(packed.unsafe_ptr()), 1, len(packed), MEMBER_I32)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.flags = 0
         call.block = MEMBER_BLOCK_FAMILY + 1
         if curve_view is None:
             call.x = MemberMatrix(Int(no_curve.unsafe_ptr()), 1, 0, MEMBER_F64)
