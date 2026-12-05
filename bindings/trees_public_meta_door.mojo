@@ -3099,9 +3099,12 @@ def _multioutput_ridge_member_fit(adm: _MetaAdmitted, model: PythonObject, table
         call.params = Int(UnsafePointer(to=ridge))
         call.param_count = META_MULTI_RIDGE_FIT
         # RUN: the image's programs on plain values, the GIL released once for all of them (the door's rule).
+        # THE GIL HOOKS (wave 7b lane MSE-D): the FIT is called with the GIL held and releases it around the
+        # four programs only, so a fold's store take or gather of X runs with it held, as the door's
+        # `_ridge_store_take` / `_gather` at f2ed0dbf1e did.
+        ridge.gil = _meta_gil_hooks()
         try:
-            with GILReleased(Python()):
-                _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
+            _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
         finally:
             if pin != 0:
                 member_pin_return(pin, 0 if call.pin_kept != 0 else 1)

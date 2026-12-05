@@ -4749,7 +4749,12 @@ struct MetaMultiRidge(Movable):
     resident store's transport entry when the image has one (`store`, `has_store`), the targets (float32
     n x m at `y`, the fit's own rows: a fold's rows, never its base's), the base's alpha and intercept
     choice, and the four outputs the caller allocated and publishes in its PACK (float32 x_mean[d],
-    coef[m x d], y_mean[m], icpt[m]), written in place as the door's RUN wrote them."""
+    coef[m x d], y_mean[m], icpt[m]), written in place as the door's RUN wrote them.
+
+    `gil` (wave 7b lane MSE-D): THE GIL HOOKS. Held: the caller called the FIT with the GIL held, and the FIT
+    releases it only around the four programs (`ridge_multi_fit_run`), as the public door at f2ed0dbf1e did
+    (`_multioutput_ridge_fit`); the fold's store take or gather runs with it held, as the door's
+    `_ridge_store_take` / `_gather` did. Default: not held (the caller chose the window)."""
     var key: EntryRef
     var store: EntryRef
     var has_store: Bool
@@ -4761,6 +4766,7 @@ struct MetaMultiRidge(Movable):
     var coef: Int
     var y_mean: Int
     var icpt: Int
+    var gil: MemberGilHooks
 
     def __init__(out self, key: EntryRef, y: Int, m: Int, alpha: Float64, intercept: Bool):
         self.key = key
@@ -4774,6 +4780,7 @@ struct MetaMultiRidge(Movable):
         self.coef = 0
         self.y_mean = 0
         self.icpt = 0
+        self.gil = MemberGilHooks()
 
 
 def _multi_ridge_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -4884,7 +4891,12 @@ def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
                 request.x = 0
                 request.slot = slot_id
                 try:
-                    ridge_multi_fit_run(r[].key, request)
+                    # THE GIL HOOKS: the four programs with the GIL released, the take above with it held.
+                    var store_state = r[].gil.release()
+                    try:
+                        ridge_multi_fit_run(r[].key, request)
+                    finally:
+                        r[].gil.reacquire(store_state)
                 finally:
                     try:
                         arena_cache_free(r[].store, slot_id)
@@ -4906,7 +4918,12 @@ def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
     if r[].intercept:
         work = List[Float32](length=max(n * d, 1), fill=0.0)
         request.work = Int(work.unsafe_ptr())
-    ridge_multi_fit_run(r[].key, request)
+    # THE GIL HOOKS: the four programs with the GIL released, the fold's gather above with it held.
+    var run_state = r[].gil.release()
+    try:
+        ridge_multi_fit_run(r[].key, request)
+    finally:
+        r[].gil.reacquire(run_state)
     _ = len(sums)  # keep the scratch alive through the programs above
     _ = len(means64)
     _ = len(work)
