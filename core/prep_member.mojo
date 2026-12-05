@@ -4840,6 +4840,18 @@ comptime PREP_LABEL_WORDS = 32
 comptime PREP_LABEL_TEXT = 64
 comptime PREP_LABEL_OBJECT = 128
 comptime _LabelTablePtr = MutPointer[StrTable, MutUntrackedOrigin]
+#: THE TABLE'S LAYOUT WORD (audit L6f): a caller hands its `StrTable` by address with `call.x.cols` = ITS image's
+#: `size_of[StrTable]()` (this constant, evaluated where the caller is compiled); the member compares it with its
+#: own before reading the struct, as `member_call_from_spans` compares MemberCall's layout word. The adapter and the
+#: member may be two binaries (the Prep member is resolved by family and route): the same source, read only.
+comptime PREP_LABEL_TABLE_LAYOUT = size_of[StrTable]()
+
+
+def _label_table_of(call: _Call) raises -> _LabelTablePtr:
+    # The caller's label table, after its layout word.
+    if call[].x.cols != PREP_LABEL_TABLE_LAYOUT or call[].x.data == 0:
+        raise Error("member ABI: the caller's label table layout differs (mixed binary versions)")
+    return _LabelTablePtr(unsafe_from_address=call[].x.data)
 
 
 def _label_table_keep(slot: _Slot, rows: StrTable, firsts: List[Int]):
@@ -4889,7 +4901,7 @@ def _label_table(slot: _Slot) -> StrTable:
 
 def _fit_label_text(slot: _Slot, call: _Call) raises:
     """The TEXT fit (module note above): the door's `_text_fit` :696."""
-    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var rows = _label_table_of(call)
     var n = len(rows[].starts)
     if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
         raise Error("member ABI: a LabelEncoder text fit writes one int32 code per label into dst")
@@ -4911,7 +4923,7 @@ def _fit_label_object(slot: _Slot, call: _Call) raises:
     slot[].clear()
     var form = 3.0
     if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
-        var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+        var rows = _label_table_of(call)
         if len(rows[].starts) != K:
             raise Error("member ABI: a LabelEncoder object fit's class table holds one row per class")
         var firsts = List[Int](capacity=K)
@@ -4931,7 +4943,7 @@ def _transform_label_text(slot: _Slot, call: _Call) raises:
     if Int(slot[].scalars[1]) != 2 or K == 0:
         call[].value = -1.0  # the door's None: a class is not a str (or none): the label input step
         return
-    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var rows = _label_table_of(call)
     var n = len(rows[].starts)
     if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
         raise Error("member ABI: a LabelEncoder text transform writes one int32 code per label into dst")
