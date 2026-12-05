@@ -348,11 +348,6 @@ def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObj
     the tree, as the old door did not."""
     var fields = py_fields(model)
     var centers = py_get(fields, PythonObject("cluster_centers_"), PythonObject(None))
-    var tree = py_get(fields, PythonObject("_tree_centers"), PythonObject(None))
-    var nodes = py_get(fields, PythonObject("tree_nodes_"), PythonObject(None))
-    var tree_address = _xc_field_address(tree)
-    var nodes_address = _xc_field_address(nodes)
-    var has_tree = tree_address >= 0 and nodes_address >= 0
     # THE OBJECT KEY (wave 6 lane ANB; the form of the ALS fix 554ac55be8): the key is cluster_centers_ alone,
     # (address, identity), the one field transform, score and the centers predict read; a state that holds the
     # tree (a BisectingKMeans fit or tree import) carries _tree_centers and tree_nodes_ as its two EXTRA keys
@@ -363,9 +358,17 @@ def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObj
     var keys = List[Int](capacity=2)
     member_held_key(keys, centers, _xc_field_address(centers))
     var hit = member_held_object_view(model, binding, context, keys, List[Float64]())
+    if hit.published and not tree_predict:
+        return hit^
+    # The tree fields are read only by the tree descent's extra compare and by a miss (which state to import):
+    # a transform / score / centers predict hit reads cluster_centers_ alone, as the old door did (wave 7 round
+    # 1, lane R1-CLU: two field reads and two address reads per call were made before the hit and not used).
+    var tree = py_get(fields, PythonObject("_tree_centers"), PythonObject(None))
+    var nodes = py_get(fields, PythonObject("tree_nodes_"), PythonObject(None))
+    var tree_address = _xc_field_address(tree)
+    var nodes_address = _xc_field_address(nodes)
+    var has_tree = tree_address >= 0 and nodes_address >= 0
     if hit.published:
-        if not tree_predict:
-            return hit^
         if (member_held_object_extra(hit, 0, tree, tree_address)
                 and member_held_object_extra(hit, 1, nodes, nodes_address)):
             return hit^

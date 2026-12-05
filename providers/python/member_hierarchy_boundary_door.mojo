@@ -801,13 +801,16 @@ def agglo_public_predict(model: PythonObject, refs_source: PythonObject, estimat
         # The old public predict's rule before the member mints the resident set (f2ed0dbf1e
         # agglo_native_boundary_door.mojo `agglo_reference_owner` :331-336): _fit_X and labels_ read-only, both
         # exact Arrays or neither. A fit's views are frozen already (one flag read); an import's re-point here.
+        # Past the hold both fields are its published views (a hit: the keyed objects; a miss: re-pointed), mojolearn
+        # Arrays, frozen together: the one `_readonly` read decides, and only an unfrozen pair pays the two
+        # admissions (wave 7 round 1, lane R1-CLU: every resident predict read labels_ and ran both admissions).
         var nk = cluster_keys()
         var refs_field = py_get(fields, nk[].k__fit_X)
-        var labels_field = py_get(fields, nk[].k_labels_)
-        if (fitted_is_freezable(refs_field, context) and fitted_is_freezable(labels_field, context)
-                and not Bool(py=refs_field._readonly)):
-            _ = fitted_freeze(refs_field, context)
-            _ = fitted_freeze(labels_field, context)
+        if not Bool(py=refs_field._readonly):
+            var labels_field = py_get(fields, nk[].k_labels_)
+            if fitted_is_freezable(refs_field, context) and fitted_is_freezable(labels_field, context):
+                _ = fitted_freeze(refs_field, context)
+                _ = fitted_freeze(labels_field, context)
     call.x = MemberMatrix(query_address, queries, query_cols)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), queries, 1, MEMBER_I32)
     var py = Python()

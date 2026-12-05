@@ -257,6 +257,11 @@ def kmeans_member_state(model: PythonObject, fields: PythonObject, context: Pyth
 # `_kmeans_held`, `_kmeans_resident`; bindings/kmeans_owner_boundary_door.mojo
 # `KMeansResidentOwner` and its prepare / match / handle functions.
 
+# The member's family-local FIT flag core/kmeans_member.mojo `KMEANS_START_TESTED` (2^50; spelled here so this
+# adapter, linked into the META images through bindings/member_leaf_boundary_door.mojo, does not import the
+# member module): the public admission tested the starting centers (`_public_start_words`), the member does not
+# scan them again (wave 7 round 1, lane R1-CLU).
+comptime _KMEANS_START_TESTED = 1 << 50
 comptime KMEANS_PUBLIC_FIT = 0
 comptime KMEANS_PUBLIC_FIT_PREDICT = 1
 comptime KMEANS_PUBLIC_FIT_TRANSFORM = 2
@@ -429,6 +434,9 @@ def kmeans_public_fit(model: PythonObject, args: PythonObject, output: Int, cont
     var py = Python()
     try:
         _kmeans_x_view(x, d, call)
+        if settings.init_code == _INIT_ARRAY:
+            # `_public_start_words` refused a non-finite start (admit_family_cast, finite True).
+            call.flags |= _KMEANS_START_TESTED
         if sample_weight is not None:
             call.weights = MemberMatrix(Int(py=classical_address(weights)), n, 1)
             call.flags |= MEMBER_WEIGHTS_TESTED
@@ -442,6 +450,10 @@ def kmeans_public_fit(model: PythonObject, args: PythonObject, output: Int, cont
         raise error^
     _ = x^
     _ = weights
+    # The member read its parameter words at NEW only: the kept plan holds none, so a query's hold hit copies
+    # no parameter list (bindings/member_held_view_door.mojo `member_held_object_view` copies the plan per hit;
+    # with an array init the words held the k x d starting centers). A refit sets them again.
+    plan.params = List[Float64]()
     var pins = Python.tuple(binding, kmeans_provider(connection))
     _ = _kmeans_pack_views(model, fields, context, plan, call.state, binding, pins, True, settings.metric_code)
     if output == KMEANS_PUBLIC_FIT_TRANSFORM:
@@ -502,6 +514,7 @@ def _kmeans_hold(model: PythonObject, fields: PythonObject, centers: PythonObjec
     var params: List[Float64] = [Float64(clusters), 0.0, 1.0, 0.0, 0.0, 0.0, Float64(metric), 0.0]
     plan.params = params^
     var state = kmeans_member_state(model, fields, context, PythonObject(None), plan, True)
+    plan.params = List[Float64]()  # read at NEW only; the kept plan holds none (as the fit's)
     var pins = Python.tuple(binding, kmeans_provider(connection))
     var owner = _kmeans_pack_views(model, fields, context, plan, state, binding, pins, False, metric)
     held.plan = plan^

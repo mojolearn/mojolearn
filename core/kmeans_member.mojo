@@ -73,6 +73,10 @@ Public adapter flags (wave 4, providers/python/member_kmeans_boundary_door.mojo
 does not test it again, as the door's `not x.finite`) and MEMBER_WEIGHTS_TESTED
 (the door's weight admission scanned them). A device fold may also take its
 weights as the fold's own host rows (the door's weighted fold, `host_weights`).
+Family-local FIT flag `KMEANS_START_TESTED` (2^50, read only by this member's
+MEMBER_OP_FIT; wave 7 round 1, lane R1-CLU): the caller's admission already
+refused non-finite explicit starting centers (the public door's
+`admit_family_cast(..., True, ...)`), so `_start_check` makes no second scan.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks: a
 slot never moves once minted, so an operation runs on its slot without the
@@ -121,6 +125,8 @@ comptime _INIT_START = 2
 comptime _START_AT = 11
 comptime _BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _BLOCK_LABELS = MEMBER_BLOCK_FAMILY + 1
+#: Family-local FIT flag (see the module note): the starting centers were tested by the caller.
+comptime KMEANS_START_TESTED = 1 << 50
 # The last fit's loop (`KMeans.fit_loop_`): float64 [iterations, milliseconds],
 # exported by name only (not a saved block: not counted by MEMBER_BLOCK_BY_INDEX).
 comptime _BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 2
@@ -348,7 +354,7 @@ def _fit(slot: _Slot, call: _Call) raises:
     if k > rows:
         raise Error("mojolearn: n_clusters=" + String(k) + " exceeds n_samples=" + String(rows))
     if slot[].init == _INIT_START:
-        _start_check(slot, k, cols)
+        _start_check(slot, k, cols, (call[].flags & KMEANS_START_TESTED) != 0)
     var weights = _weights(call, fold, rows, "fit")
     var weight_count = rows if (weights != 0 or fold.weights >= 0) else 0
     var distances = 0
@@ -400,16 +406,17 @@ def _test_x(call: _Call, fold: KMeansFoldStore) -> Bool:
     return fold.active() or (call[].flags & MEMBER_X_ROWS_TESTED) == 0
 
 
-def _start_check(slot: _Slot, k: Int, cols: Int) raises:
+def _start_check(slot: _Slot, k: Int, cols: Int, tested: Bool) raises:
     """The class's own refusals of explicit starting centers, its words and
     order (bindings/kmeans_native_pack.mojo `_kmeans_fit`): absent, shape
-    against (n_clusters, features of X), then a NaN or an infinity."""
+    against (n_clusters, features of X), then a NaN or an infinity (skipped
+    when `tested`: KMEANS_START_TESTED, the caller's admission scanned them)."""
     if not slot[].start_given:
         raise Error("mojolearn: init='array' needs init_centroids")
     if slot[].start_rows != k or slot[].start_cols != cols:
         raise Error("mojolearn: init_centroids must be (" + String(k) + ", " + String(cols) + "), got ("
             + String(slot[].start_rows) + ", " + String(slot[].start_cols) + ")")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].start.unsafe_ptr())),
+    if not tested and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].start.unsafe_ptr())),
             k * cols):
         raise Error("Input init_centroids contains NaN or infinity (" + String(_EST) + ").")
 
