@@ -102,8 +102,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
+from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
 
-comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV2"
+# V3 (wave 5 lane L3c): DartMemberSlot gained `snapshot_bytes`.
+comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV3"
 comptime _ESTIMATOR = "DART"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -164,6 +166,9 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
     var dart: EntryRef
     var glue: EntryRef
     var snapshot: Int
+    # The kept forest's bytes as its image reported them (XD_FOREST_PREPARE's second made word), recorded in the
+    # tree resident counts (xtrees/trees_resident_counts.mojo; wave 5 lane L3c); 0 with no kept forest.
+    var snapshot_bytes: Int
     # The kept device forest is uploaded at the first predict of the fitted
     # state (lane fx-audit 27), as the door's `_dart_resident_predict`:
     # `prepared` (acquire / release) says it was decided, `prepare_lock`
@@ -212,6 +217,7 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
         self.dart = entry_ref_unresolved()
         self.glue = entry_ref_unresolved()
         self.snapshot = 0
+        self.snapshot_bytes = 0
         self.prepared = 0
         self.prepare_lock = 0
 
@@ -235,7 +241,7 @@ comptime _SlotPtr = MutPointer[DartMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[DartMemberSlot]()
 
 
@@ -270,7 +276,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a DART member takes " + String(_HEAD) + " words and three per member slot")
     if words[0] != 0.0 and words[0] != 1.0:
         raise Error("member ABI: unknown DART member kind")
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -309,6 +315,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].bad[k] = UInt8(1) if words[_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
         _clear(slot)
         slot[].snapshot = 0
+        slot[].snapshot_bytes = 0
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -317,7 +324,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
 def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused."""
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -348,6 +355,8 @@ def _release_snapshot(slot: _SlotPtr):
         return
     var handle = slot[].snapshot
     slot[].snapshot = 0
+    trees_resident_released(slot[].snapshot_bytes)
+    slot[].snapshot_bytes = 0
     try:
         _ = xd_forest_release(slot[].dart, handle)
     except:
@@ -598,6 +607,11 @@ def _ensure_snapshot(slot: _SlotPtr) raises:
                     Int(slot[].p_ques.unsafe_ptr()), Int(slot[].p_lefts.unsafe_ptr()), Int(slot[].p_vals.unsafe_ptr()),
                     Int(slot[].p_sizes.unsafe_ptr()), Int(slot[].p_coefs.unsafe_ptr()),
                     Int(slot[].starts.unsafe_ptr()), Int(made.unsafe_ptr()), slot[].features, slot[].k, slot[].trees)
+                # `made` is named here, after the call that wrote it (its last use keeps it alive).
+                if slot[].snapshot != 0:
+                    # The tree resident counts (wave 5 lane L3c): the bytes the door kept it under (`made[1]`).
+                    slot[].snapshot_bytes = made[1]
+                    trees_resident_built(made[1])
                 _ = len(made)
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
@@ -1063,5 +1077,5 @@ def dart_member_publish_image(vendor_word: Int) raises:
     entry)."""
     if vendor_word < 0:
         return
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     dart_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, Int(store))

@@ -20,8 +20,8 @@ _ARCHIVE, _ARCHIVE_CONTEXT = _native_archive_bridge.connect()
 
 
 # `_ResidentForest` (a Python-owned device snapshot) deleted by lane py-trees
-# (2026-11-14): no product path built one; the forest door keeps snapshots in
-# its native resident table (bindings/py_trees_resident.mojo).
+# (2026-11-14): no product path built one; the forest member keeps its snapshot
+# in its native slot (core/forest_member_run.mojo).
 
 
 def forest_estimator(kind):
