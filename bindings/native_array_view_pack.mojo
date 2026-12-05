@@ -8,6 +8,7 @@ from bindings.native_loaded_module_door import NativeModules
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_buffer_owner_pack import native_buffer_view, native_storage_allocate
 from bindings.native_owner_registry_unpack import registered_native_owner_pins
+from bindings.native_array_storage_admission_door import array_storage_context
 from bindings.sequential_admission_door import sequential_admit_value, _one_of, _ctypes_array_owner
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem, py_setattr
 from bindings.native_keys_unpack import native_keys
@@ -130,7 +131,7 @@ def native_array_ndarray_view(value: PythonObject, context: PythonObject) raises
     if pinned is None or empty:
         # (An empty view reads no words: its ndarray needs no owner.)
         return built^
-    return _pinned_ndarray(value, built, slots, context)
+    return _pinned_ndarray(value, built, slots)
 
 
 comptime _CARRIER_CLASS_SLOT = "array_view_carrier_class_v1"
@@ -188,22 +189,24 @@ def _carrier_admit(carrier_class: PythonObject, slots: PythonObject) raises:
     class_admit(mods, _CARRIER_CLASS_SLOT, carrier_class, PythonObject(True))
 
 
-def _pinned_ndarray(array: PythonObject, built: PythonObject, slots: PythonObject,
-                    context: PythonObject) raises -> PythonObject:
+def _pinned_ndarray(array: PythonObject, built: PythonObject, slots: PythonObject) raises -> PythonObject:
     """`built` (an exact ndarray over the view's raw words: span, offset and
     read-only already settled by NumPy above) re-based on a carrier that pins
     `array`, and through its `_pin` the owner of the words: the
     `Array.__array__` form (bindings/array_native_door.mojo `_array_protocol`),
     with the carrier's interface read from `built` (NumPy's own C getset).
     The result is a zero-copy ndarray of the same words, shape, dtype and
-    writability whose base is the carrier, on every Python version. A context
-    without the connected carrier class keeps the old refusal."""
-    var carrier_class = py_get(context, PythonObject("array_interface_class"))
+    writability whose base is the carrier, on every Python version. The
+    carrier class and the module table come from the Array's own import-time
+    context (python/mojolearn/_array.py `_ARRAY_CONTEXT`, read natively by
+    `array_storage_context`), so every caller's context serves."""
+    var array_context = array_storage_context()
+    var carrier_class = py_get(array_context, PythonObject("interface_class"))
     if carrier_class is None:
         raise Error("TypeError: native output Array has no retained storage exporter")
     _carrier_admit(carrier_class, slots)
     var nk = native_keys()
-    var modules = py_get(context, nk[].k_modules)
+    var modules = py_get(array_context, nk[].k_modules)
     var numpy = PythonObject(None) if modules is None else py_get(modules, nk[].k_numpy)
     if numpy is None:
         raise Error("TypeError: native output Array has no retained storage exporter")

@@ -97,8 +97,6 @@ def _numpy_free_context():
     array_storage_slots = _ARRAY_CONTEXT["from_buffer_slots"]  # glue: reuse the complete native storage descriptor inventory retained at import
     return {
         "array_storage_slots": array_storage_slots, "array_storage_dtypes": SUPPORTED_DTYPES,
-        # the carrier a public fitted view's ndarray is based on (bindings/native_array_view_pack.mojo `_pinned_ndarray`)
-        "array_interface_class": _ARRAY_CONTEXT["interface_class"],
         "mapping_types": (dict, OrderedDict, defaultdict), "defaultdict_class": defaultdict,
         "native_bytes_type": bytes, "native_bytearray_type": bytearray,
         "native_default_factories": (list, tuple, dict, OrderedDict, defaultdict, bool, int, float, str, bytes, bytearray),
