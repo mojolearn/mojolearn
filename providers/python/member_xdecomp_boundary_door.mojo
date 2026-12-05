@@ -34,7 +34,7 @@ from std.memory import unsafe_memcpy
 from std.math import nan
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.admitted_input_unpack import admit_f32
+from bindings.admitted_input_unpack import admit_f32, admit_x
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_family_door import admit_family
 from bindings.member_owner_unpack import MemberOwner
@@ -677,6 +677,40 @@ def _xd_import_unread(plan: MemberPlan, mut call: MemberCall, fields: PythonObje
     return verdict
 
 
+def _xd_import_unread_matrix(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: String, block: Int,
+    rows: Int, cols: Int, context: PythonObject) raises -> Int:
+    """`_xd_import_unread` for a fitted matrix of `rows` x `cols`: never refused; its own words when they admit as
+    that shape (with the finite test, then without), else zero words stand in. Returns the verdict."""
+    var source = py_get(fields, name)
+    var verdict = _UNREAD_STAND_IN
+    var words = PythonObject(None)
+    var size = rows * cols
+    if source is not None and size > 0:
+        try:
+            var scanned = admit_f32(source, 2, name, context)
+            if scanned.rows == rows and scanned.cols == cols:
+                words = scanned.array
+                verdict = _UNREAD_SCANNED
+        except:
+            verdict = _UNREAD_STAND_IN
+        if verdict == _UNREAD_STAND_IN:
+            try:
+                var own = admit_f32(source, 2, name, context, finite=False)
+                if own.rows == rows and own.cols == cols:
+                    words = own.array
+                    verdict = _UNREAD_OWN
+            except:
+                verdict = _UNREAD_STAND_IN
+    if verdict == _UNREAD_STAND_IN:
+        var zeros = List[Float32](length=size + 1, fill=0.0)
+        _xd_import_words(plan, call, block, Int(zeros.unsafe_ptr()), size)
+        _ = len(zeros)
+        return verdict
+    _xd_import_words(plan, call, block, Int(py=classical_address(words)), size)
+    _ = words
+    return verdict
+
+
 def _xd_lenient_float(value: PythonObject) raises -> Float64:
     """A fitted scalar no query reads: its float, 0.0 when absent or not a number (public misses only)."""
     if value is None:
@@ -918,6 +952,66 @@ def _rp_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) rai
         _import(plan, call, fields, "_rp_components", 2, XDECOMP_BLOCK_COMPONENTS, context)
         if inverse:
             _import(plan, call, fields, "inverse_components_", 2, XDECOMP_BLOCK_RP_INVERSE, context)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# The two callers of the random projections' public hold (`_rp_hold`'s `reads`) and the import's stand-in bits.
+comptime _RP_READS_TRANSFORM = 1  # the old transform read n_features_in_ and `_rp_components` (admit_x, finite)
+comptime _RP_READS_INVERSE = 2  # the old inverse_transform read inverse_components_ (admit_x, finite) alone
+comptime _RP_STOOD_COMPONENTS = 1
+comptime _RP_STOOD_INVERSE = 2
+
+
+def _rp_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut stood: Int, mut complete: Bool) raises -> Int:
+    """IMPORT on a public hold miss (f2ed0dbf1e bindings/rp_native_door.mojo `rp_project` :150-175): what the
+    `reads` caller's old door read, read as it read it (decomp_attr, decomp_int, admit_x with its finite test, its
+    order), the count and width from that matrix's shape; the other matrix by `_xd_import_unread` (never refused;
+    a stand-in sets its `_RP_STOOD_*` bit); density_ and n_components_ (read by no query) not required.
+    `complete`: the other matrix came in with that caller's finite test (the state then serves both)."""
+    stood = 0
+    complete = True
+    var count = 0
+    var features = 0
+    var density = _xd_lenient_float(py_get(fields, "density_"))
+    var inverse_present = py_get(fields, "inverse_components_") is not None
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        if reads == _RP_READS_INVERSE:
+            var matrix = admit_x(py_item(fields, "inverse_components_"), 2, "inverse_components_", context)
+            features = Int(py=matrix.shape[0])
+            count = Int(py=matrix.shape[1])
+            var verdict = _xd_import_unread_matrix(plan, call, fields, "_rp_components", XDECOMP_BLOCK_COMPONENTS,
+                                                   count, features, context)
+            if verdict == _UNREAD_STAND_IN:
+                stood |= _RP_STOOD_COMPONENTS
+            complete = verdict == _UNREAD_SCANNED
+            _xd_import_words(plan, call, XDECOMP_BLOCK_RP_INVERSE, Int(py=classical_address(matrix)), features * count)
+            _ = matrix
+            inverse_present = True
+        else:
+            features = decomp_int(decomp_attr(model, fields, "n_features_in_"))
+            var matrix = admit_x(py_get(fields, "_rp_components"), 2, "components_", context)
+            count = Int(py=matrix.shape[0])
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, Int(py=classical_address(matrix)),
+                             count * Int(py=matrix.shape[1]))
+            _ = matrix
+            if inverse_present:
+                var verdict = _xd_import_unread_matrix(plan, call, fields, "inverse_components_",
+                                                       XDECOMP_BLOCK_RP_INVERSE, features, count, context)
+                if verdict == _UNREAD_STAND_IN:
+                    stood |= _RP_STOOD_INVERSE
+                complete = verdict == _UNREAD_SCANNED
+        scalars = [Float64(count), Float64(features), density, 1.0 if inverse_present else 0.0]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -2006,10 +2100,12 @@ def _rp_public_plan(model: PythonObject, fields: PythonObject, kind: Int, entrie
 
 
 def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    entries: PythonObject, fit: Bool, stood: Int, var held_words: List[Float64]) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `_rp_components`
     (and `inverse_components_`) at views of its blocks; `fit`: also the scalar fitted attributes, in the old
-    door's order. Returns the owner. Used by fit and by the hold's import fallback (the re-point)."""
+    door's order. Returns the owner. Used by fit and by the hold's import fallback (the re-point). `stood` (the
+    import's `_RP_STOOD_*` bits): that matrix is left as the user's field, keyed as it is and pinned by the
+    owner. `held_words`: the hold's words (none after a fit)."""
     var call = MemberCall(plan.route, state)
     var count = 0
     var features = 0
@@ -2030,16 +2126,27 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
+    var left_components = py_get(fields, "_rp_components") if (stood & _RP_STOOD_COMPONENTS) != 0 else PythonObject(None)
+    var left_inverse = py_get(fields, "inverse_components_") if (stood & _RP_STOOD_INVERSE) != 0 else PythonObject(None)
+    var pins = entries
+    if stood != 0:
+        pins = Python.tuple(entries, left_components, left_inverse)
+    var owner = member_held_object_keep(model, entries, context, pins, plan, state, held_words^)
     var output = context["output_context"]
     var components = member_view_array(owner, components_address, count, features, "<f4", output)
     var inverse_view = PythonObject(None)
     if inverse:
         inverse_view = member_view_array(owner, inverse_address, features, count, "<f4", output)
     var keys = List[Int](capacity=4)
-    member_held_key(keys, components, components_address)
+    if (stood & _RP_STOOD_COMPONENTS) != 0:
+        _held_field_key(keys, left_components)
+    else:
+        member_held_key(keys, components, components_address)
     if inverse:
-        member_held_key(keys, inverse_view, inverse_address)
+        if (stood & _RP_STOOD_INVERSE) != 0:
+            _held_field_key(keys, left_inverse)
+        else:
+            member_held_key(keys, inverse_view, inverse_address)
     member_held_view_identify(owner, keys, List[Int]())
     if fit:
         if plan.kind == XDECOMP_KIND_SRP:
@@ -2049,8 +2156,9 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         # the `components_` setter's fields
         if py_contains(fields, "_rp_lazy"):
             _ = py_call(fields.pop, "_rp_lazy")
-    py_setitem(fields, "_rp_components", components)
-    if inverse:
+    if (stood & _RP_STOOD_COMPONENTS) == 0:
+        py_setitem(fields, "_rp_components", components)
+    if inverse and (stood & _RP_STOOD_INVERSE) == 0:
         py_setitem(fields, "inverse_components_", inverse_view)
     return owner
 
@@ -2087,7 +2195,7 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
         _rp_refuse(error, est, kind)
         raise error^
     var state = call.state
-    var owner = _rp_pack_views(model, fields, context, plan, state, entries, True)
+    var owner = _rp_pack_views(model, fields, context, plan, state, entries, True, 0, List[Float64]())
     if not transform:
         _ = x
         return model
@@ -2112,10 +2220,12 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
 
 
 def _rp_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: PythonObject, mode: PythonObject,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, reads: Int) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when `_rp_components` (and `inverse_components_`) are still its
     views; else (load, unpickle, clone, an assigned `components_`, a changed device or mode) the fields
-    imported ONCE into a new state, kept, and re-pointed to its views (`_rp_pack_views`)."""
+    imported ONCE into a new state (`_rp_state_read`, as the `reads` caller's old door read them), kept, and
+    re-pointed to its views (`_rp_pack_views`). A state whose other matrix came in unscanned serves only the
+    caller kind that imported it (its words [reads]; the second lookup runs on a miss only)."""
     var inverse_source = py_get(fields, "inverse_components_")
     var keys = List[Int](capacity=4)
     _held_field_key(keys, py_get(fields, "_rp_components"))
@@ -2124,11 +2234,21 @@ def _rp_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: Pyth
     var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
+    # a state an earlier miss of this caller's kind imported with the other matrix unscanned (word [reads])
+    var partial_words: List[Float64] = [Float64(reads)]
+    held = member_held_object_view(model, entries, context, keys, partial_words)
+    if held.published:
+        return held^
     # THE FALLBACK: the old door read these fields by address on every call; the imported state holds the same
     # words, and the re-pointed fields are its views, so later in-place writes through the model reach transform.
     var plan = _rp_public_plan(model, fields, kind, entries, mode, context)
-    var state = _rp_state(fields, context, plan)
-    var owner = _rp_pack_views(model, fields, context, plan, state, entries, False)
+    var stood = 0
+    var complete = True
+    var state = _rp_state_read(model, fields, context, plan, reads, stood, complete)
+    var held_words = List[Float64]()
+    if not complete:
+        held_words.append(Float64(reads))
+    var owner = _rp_pack_views(model, fields, context, plan, state, entries, False, stood, held_words^)
     held.plan = plan^
     held.state = state
     held.keeper = owner
@@ -2153,7 +2273,8 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
     if inverse and not py_contains(fields, "inverse_components_"):
         # the old door's refusal, before the hold (it also sizes the output below)
         raise Error("inverse_transform needs compute_inverse_components=True")
-    var held = _rp_hold(model, fields, kind, entries, mode, context)
+    var held = _rp_hold(model, fields, kind, entries, mode, context,
+                        _RP_READS_INVERSE if inverse else _RP_READS_TRANSFORM)
     # The output's width: the held matrix's rows (the old door read the admitted matrix's first axis per call).
     var matrix_key = String("inverse_components_") if inverse else String("_rp_components")
     var matrix = py_get(fields, PythonObject(matrix_key))
