@@ -80,7 +80,7 @@ from core.xlinear_member import (
 from bindings.classical_labels_door import labels_full_f32
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_OP_COUNT
 from providers.python.device_route_boundary_door import device_route_value
-from x_linear.door_run import LINK_IDENTITY, LINK_EXP, xl_block_dims
+from x_linear.door_run import LINK_IDENTITY, LINK_EXP, xl_block_dims, xl_run_word
 from bindings.x_linear_common_unpack import _xl_words
 from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_vector
@@ -1205,7 +1205,7 @@ def _xl_regressor_state_read(fields: PythonObject, context: PythonObject, plan: 
     var nk = x_linear_keys()
     var coef = _xl_words(coefficient_source, "coef_", context)
     var cols = coef.rows * coef.cols
-    var intercept = _float(py_item(fields, nk[].k_intercept_))
+    var intercept = _xl_intercept_word(py_item(fields, nk[].k_intercept_), context)
     var scalars: List[Float64]
     if kind == XL_MEMBER_HUBER:
         scalars = [intercept, _xl_unread_float(fields, nk[].k_scale_), _xl_unread_count(fields, nk[].k_n_iter_)]
@@ -2098,6 +2098,25 @@ def xl_enetcv_public_fit(model: PythonObject, args: PythonObject, elastic: Bool,
     return model
 
 
+def _xl_intercept_word(value: PythonObject, context: PythonObject) raises -> Float64:
+    """A regressor's intercept word as the old decision read `intercept_`
+    (f2ed0dbf1e bindings/x_linear_common_unpack.mojo `_xl_block` ->
+    `_xl_words`): `float(value)` (a number, a NumPy scalar or one-element
+    array); on its refusal, the one float32 word of an array of one word (a
+    mojolearn Array, which has no `__float__`: lane R2-LIN, refused since the
+    view hold read `float()`). An array of k != 1 words, which the old
+    decision served as k outputs, keeps float()'s refusal (design: the
+    member's regressor decision has one output). Success costs what
+    `_float` cost."""
+    try:
+        return _float(value)
+    except error:
+        var words = _xl_words(value, "intercept_", context)
+        if words.rows * words.cols != 1:
+            raise error^
+        return Float64(xl_run_word(words.address, 0))
+
+
 def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, entries: XLinearOps,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when `coef_` is still its
@@ -2115,7 +2134,7 @@ def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, ent
     # THE OBJECT KEY: the field's data address and its identity
     var keys = List[Int](capacity=2)
     member_held_key(keys, coef, address)
-    var words: List[Float64] = [_float(py_item(fields, nk[].k_intercept_)), Float64(link)]
+    var words: List[Float64] = [_xl_intercept_word(py_item(fields, nk[].k_intercept_), context), Float64(link)]
     var held = member_held_object_view(model, entries.owner, context, keys, words)
     if held.published:
         return held^
