@@ -108,6 +108,7 @@ from xtrees.trees_meta_vote_run import (
 )
 # Lane FW-ENS (wave 6): the door's own arithmetic, moved unchanged into a Python-free run file.
 from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS, meta_given_rows
+from core.ensemble_meta_run import meta_cal_place_scores, meta_cal_apply
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_call, prep_estimator_has,
     prep_estimator_plan, prep_native_context, prep_native_split, prep_estimator_predict_internal,
@@ -166,7 +167,6 @@ from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT
 from xtrees.glue_calls import (
     xt_accumulate, xt_scatter, xt_device_folds, xt_transpose_f64,
     xt_stack_w64, xt_rows_any_unset, xt_indicator_codes, xt_binary_proba, xt_normalize_rows,
-    xt_platt_apply_strided, xt_isotonic_predict_strided, xt_complement_pairs,
     xt_ovr_assemble, xt_calibrated_proba, xt_scale,
 )
 from bindings.trees_keys_unpack import trees_keys
@@ -4343,37 +4343,18 @@ def _cal_scores(model: PythonObject, xt: PythonObject, e: PythonObject, Xa: Pyth
     var place = cal_fold_place(k, held, MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, blk.cols,
                                ensemble, n)
     calibrate = place.calibrate.copy()
+    # The scores' storage is allocated here (PACK: the Array returned); the placement is the typed RUN
+    # core/ensemble_meta_run.mojo `meta_cal_place_scores` (lane FW-ENS, wave 6: this function's arithmetic,
+    # moved unchanged, the same glue ops in the same order).
+    var acc: PythonObject
     if k == 2:
-        var acc = _zeros(n, context)
-        if place.pick == 0 and blk.cols == 1:
-            _ = xt_accumulate(glue, trees_address(acc), blk.address, n, 1.0)
-            _ = acc  # keep the Python object alive through the native call above
-            _ = blk  # keep the Python object alive through the native call above
-        elif place.pick >= 0:
-            var col = _one_col(xt, blk.view(), place.pick, context)
-            _ = xt_accumulate(glue, trees_address(acc), trees_address(col), n, 1.0)
-            _ = col  # keep the Python object alive through the native call above
-            _ = acc  # keep the Python object alive through the native call above
-        # pick -1: zeros (a fold holding only code 0, ensemble=False)
-        _ = blk^
-        return trees_reshape(acc, Python.tuple(n, 1), context)
-    var acc = _class_zero(xt, n * k, context)
-    var acc_at = trees_address(acc)
-    _ = xt_accumulate_cols(glue, acc_at, blk.address, Int(place.place.unsafe_ptr()), n, k, len(place.place), 1.0)
-    if place.fill != 0.0:
-        # `_enforce_prediction_order`'s default of the classes the fold lacks
-        var mark = List[Bool](length=k, fill=True)
-        for i in range(len(place.place)):  # driver-loop: over the placed columns
-            mark[Int(place.place[i])] = False
-        var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=acc_at)
-        for r in range(n):  # native input marshaling: one fill pass over one fold's unplaced columns
-            for c in range(k):
-                if mark[c]:
-                    words[r * k + c] = place.fill
-    _ = len(place.place)  # read through the native call above
+        acc = _zeros(n, context)
+    else:
+        acc = _class_zero(xt, n * k, context)
+    meta_cal_place_scores(glue, place, blk.address, blk.rows, blk.cols, n, k, trees_address(acc))
     _ = acc  # keep the Python object alive through the native calls above
     _ = blk^
-    return trees_reshape(acc, Python.tuple(n, k), context)
+    return trees_reshape(acc, Python.tuple(n, 1 if k == 2 else k), context)
 
 
 def _calibrated_probs(model: PythonObject, xt: PythonObject, e: PythonObject, cals: PythonObject, Xa: PythonObject,
@@ -4389,30 +4370,26 @@ def _calibrated_probs(model: PythonObject, xt: PythonObject, e: PythonObject, ca
     var w = 2 if k == 2 else k
     var acc = admitted_vector(n * w, "<f8", context)
     var glue = _xr(xt)
+    # UNPACK: each calibrator's words (Platt's a, b; isotonic knots, their owners kept in `keep`), as
+    # `calibrated_pair_words` reads them; RUN: core/ensemble_meta_run.mojo `meta_cal_apply` (lane FW-ENS, wave 6:
+    # this function's glue ops, moved unchanged, in the same order).
+    var fits = List[CalFit](capacity=len(cals))
+    var keep = Python.list()
     for j in range(len(cals)):  # driver-loop: over the class columns (one calibrator each)
         var entry = cals[j]
-        var col = 1 if k == 2 else j
         var par = entry[1]
         if String(entry[0]) == "sigmoid":
-            _ = xt_platt_apply_strided(glue, trees_address(S), trees_address(acc), n, Float64(py=par[0]),
-                                       Float64(py=par[1]), n * c, c, j, n * w, w, col)
-            _ = acc  # keep the Python object alive through the native call above
-            _ = S  # keep the Python object alive through the native call above
+            fits.append(CalFit(False, Float64(py=par[0]), Float64(py=par[1]), 0, 0, 0))
         else:
             var knots_x = par[0]
             var knots_y = par[1]
-            _ = xt_isotonic_predict_strided(glue, trees_address(knots_x), trees_address(knots_y), trees_address(S),
-                                            trees_address(acc), Int(py=par[2]), n, n * c, c, j, n * w, w, col)
-            _ = knots_x
-            _ = knots_y
-            _ = acc  # keep the Python object alive through the native call above
-            _ = S  # keep the Python object alive through the native call above
-    if k == 2:
-        _ = xt_complement_pairs(glue, trees_address(acc), n)
-        _ = acc  # keep the Python object alive through the native call above
-        return acc
-    _ = xt_normalize_rows(glue, trees_address(acc), n, k)
-    _ = acc  # keep the Python object alive through the native call above
+            _ = py_call(keep.append, knots_x)
+            _ = py_call(keep.append, knots_y)
+            fits.append(CalFit(True, 0.0, 0.0, trees_address(knots_x), trees_address(knots_y), Int(py=par[2])))
+    meta_cal_apply(glue, trees_address(S), c, trees_address(acc), n, k, fits)
+    _ = keep  # the isotonic knots are read through their addresses above
+    _ = S  # keep the Python object alive through the native calls above
+    _ = acc  # keep the Python object alive through the native calls above
     return acc
 
 
