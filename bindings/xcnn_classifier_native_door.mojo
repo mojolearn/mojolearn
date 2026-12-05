@@ -341,12 +341,17 @@ def cnnclf_entry(provider: PythonObject) raises -> XseqNeuralEntry:
     return XseqNeuralEntry(owner[].record[0].entry, Int(owner[].record[0].workspace.unsafe_ptr()))
 
 
-def _layout(fields: PythonObject, k: Int) raises -> CnnClfLayout:
-    """UNPACK `_build(n_classes)`'s words; RUN derives the stack."""
-    var b = _b()
+def _layout(fields: PythonObject, k: Int, seeded: Bool) raises -> CnnClfLayout:
+    """UNPACK `_build(n_classes)`'s words; RUN derives the stack. `seeded`:
+    the stack's layer seeds come from `random_state` (a stack that is built);
+    False (audit A7, wave 5: a predict's import re-points the present layers,
+    whose shapes do not depend on the seed) reads no `random_state`, which
+    the old predict door never read."""
     var nk = xcnn_keys()
-    var rs = py_item(fields, nk[].k_random_state)
-    var seed = 0 if rs is None else Int(py=py_call(b.int, rs))
+    var seed = 0
+    if seeded:
+        var rs = py_item(fields, nk[].k_random_state)
+        seed = 0 if rs is None else Int(py=py_call(_b().int, rs))
     var shape = py_item(fields, nk[].k_input_shape)
     var channels = py_item(fields, nk[].k_conv_channels)
     var widths = List[Int]()
@@ -402,7 +407,7 @@ def _build(fields: PythonObject, k: Int, provider: PythonObject, draw: Bool, con
     GIL released) on the model's image `provider`; then the layer objects.
     `draw` is False when the caller assigns every learned array next (adopt):
     nothing is allocated or drawn for them."""
-    var layout = _layout(fields, k)
+    var layout = _layout(fields, k, True)
     var arrays = Python.list()
     if draw:
         for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
