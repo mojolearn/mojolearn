@@ -95,7 +95,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT
 from bindings.member_scope_door import member_pin_take, member_pin_return, member_scope_word
-from xtrees.trees_calibrated_fit_run import cal_fold_place, meta_cal_place_scores, cal_cv_check
+from xtrees.trees_calibrated_fit_run import cal_fold_place, meta_cal_place_scores, cal_cv_check, CAL_LOO_WORDS
 from bindings.msel_split_spec_unpack import msel_cv_fold_words
 from bindings.member_set_door import (
     member_set_tests, member_held_open, member_held_run, member_held_close, MemberHeldCall,
@@ -4541,6 +4541,22 @@ def _cal_cv_first(model: PythonObject, codes: PythonObject, n: Int, k: Int, cont
     _ = codes  # keep the Python object alive through the native count above
 
 
+def _cal_cv_words(text: String) -> Bool:
+    """Whether `text` is one of `cal_cv_check`'s two refusals (xtrees/trees_calibrated_fit_run.mojo: the fold
+    count against a class, LeaveOneOut). Failure path only."""
+    return (text == CAL_LOO_WORDS or (text.startswith("Requesting ")
+                                      and text.find("-fold cross-validation but provided less than ") >= 0))
+
+
+def _cal_pairs_restore(fields: PythonObject, key: PythonObject, had: Bool, prior: PythonObject) raises:
+    """The pair list as the old door left it after a refusal it raised before writing it (audit R2-MSE, wave 7;
+    failure path only): the prior value back, or no attribute when the estimator had none."""
+    if had:
+        py_setitem(fields, key, prior)
+    else:
+        _ = py_call(fields.pop, key, PythonObject(None))
+
+
 def meta_cal_scores_refuse(text: String, base: PythonObject, context: PythonObject) raises:
     """THE SCORES' METHOD (lane typed-core-L7, wave 4j; failure path only): a META calibrated FIT's
     `META_CAL_NO_SCORES` status raised in the deleted `_cal_native`'s words, in the base's name: a hard
@@ -4606,8 +4622,22 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
         if n_y != mx.n:
             raise Error("Found input variables with inconsistent numbers of samples: [" + String(mx.n) + ", "
                         + String(n_y) + "]")
-        # The old door's empty pair list, set before any fit (audit A7, wave 5: a failed fit leaves it, as before).
-        _set(model, "calibrated_classifiers_", Python.list())
+    except error:
+        # THE CV REFUSALS FIRST (audit R2-MSE, wave 7; failure path only): the old door ran scikit-learn's two
+        # cv refusals (`cal_cv_check`) right after the label encode, before the base, its member check, the
+        # device, the rows and the member refusals (f2ed0dbf1e `_calibrated_fit`); the META FIT runs them
+        # (core `_fit_cal`), after those. When one of those refuses, the cv refusal the old door would have
+        # raised first is raised instead; a fit that refuses nothing here pays nothing (no second count).
+        _cal_cv_first(model, labels.codes, mx.n, k, context)
+        raise error^
+    # The old door's empty pair list, set before any fit (audit A7, wave 5: a failed fit leaves it, as before).
+    # The prior value is kept for THE CV REFUSALS FIRST below (the old door raised them before this write).
+    var cal_fields = py_fields(model)
+    var cal_key = PythonObject("calibrated_classifiers_")
+    var had_pairs = py_contains(cal_fields, cal_key)
+    var prior_pairs = py_get(cal_fields, cal_key)
+    _set(model, "calibrated_classifiers_", Python.list())
+    try:
         ensemble = _truthy(_attr(model, nk[].k_ensemble, PythonObject(True)))
         # THE UNLABELED MARKER with two classes and ensemble=False (lane mf-ens6): scikit-learn's own fit fails,
         # in its words, before any fit (the admission would answer unpublished on them).
@@ -4620,18 +4650,21 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
             # splits"), as the old door's `_splits` raised them. Otherwise the base's refusal over the old set's
             # labels: `classes_` (its class_weight read over them), an empty list for an unlabeled-marker base.
             if adm.failure.byte_length() > 0:
+                # The old door's `_splits` raised these before it wrote the pair list (audit R2-MSE, wave 7).
+                _cal_pairs_restore(cal_fields, cal_key, had_pairs, prior_pairs)
                 raise Error(adm.failure)
             var set_labels = labels.classes
             if _cal_marker(base, labels.classes, context, trees_builtins()) >= 0:
                 set_labels = Python.list()
             _meta_refuse(Python.list(base), k, _owner(model), context, set_labels)
     except error:
-        # THE CV REFUSALS FIRST (audit R2-MSE, wave 7; failure path only): the old door ran scikit-learn's two
-        # cv refusals (`cal_cv_check`) right after the label encode, before the base, its member check, the
-        # device, the rows and the member refusals (f2ed0dbf1e `_calibrated_fit`); the META FIT runs them
-        # (core `_fit_cal`), after those. When one of those refuses, the cv refusal the old door would have
-        # raised first is raised instead; a fit that refuses nothing here pays nothing (no second count).
-        _cal_cv_first(model, labels.codes, mx.n, k, context)
+        # THE CV REFUSALS FIRST (above; failure path only), with the pair list as the old door left it when they
+        # refused: it had not written it yet.
+        try:
+            _cal_cv_first(model, labels.codes, mx.n, k, context)
+        except cv_error:
+            _cal_pairs_restore(cal_fields, cal_key, had_pairs, prior_pairs)
+            raise cv_error^
         raise error^
     var mctx = PythonObject(None)
     var scope = PythonObject(None)
@@ -4642,9 +4675,16 @@ def _calibrated_fit(model: PythonObject, X: PythonObject, y: PythonObject, conte
         if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
             scope = _cal_scope_open(mctx)
     try:
-        _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
-                         labels.classes, Active(Python.list(PythonObject(None)), Python.list(base)), context,
-                         PythonObject(None), True)
+        try:
+            _meta_member_fit(adm, model, py_fields(model), True, mx, labels.codes, y, PythonObject(None),
+                             labels.classes, Active(Python.list(PythonObject(None)), Python.list(base)), context,
+                             PythonObject(None), True)
+        except fit_error:
+            # The FIT's cv refusals (`cal_cv_check`, core `_fit_cal`) were the old door's first refusals, raised
+            # before it wrote the pair list (audit R2-MSE, wave 7; failure path only: one prefix compare).
+            if _cal_cv_words(String(fit_error)):
+                _cal_pairs_restore(cal_fields, cal_key, had_pairs, prior_pairs)
+            raise fit_error^
     finally:
         if scope is not None:
             _cal_scope_close(scope, mctx)
