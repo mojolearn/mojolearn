@@ -44,7 +44,8 @@ from bindings.trees_side_records_unpack import trees_finite_known
 from bindings.forest_fit_loop_pack import forest_fit_loop_store
 from bindings.trees_public_inputs_door import trees_table
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
+    MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+    member_held_route_plan, member_held_drop,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from core.host_finite_scan import host_all_finite_f32
@@ -219,13 +220,14 @@ def isolation_forest_member_state(model: PythonObject, fields: PythonObject, con
 # THE VIEW HOLD (bindings/member_held_view_door.mojo), plan_key = the iforest table of the estimator's mode
 # (a mode switch is a miss: the door's hazard C). The state's forest stays on the device under the member's
 # token (the door's side record `_TOKEN_SLOT` is gone); the owner PINS the training matrix `_x`, which the
-# state borrows (no `member_own`, no copy of X). Keys:
-#   fitted (`_x`): views = [the `_x` object]; no words (no fitted scalars: the door rewrote `offset_` /
+# state borrows (no `member_own`, no copy of X). Keys (THE OBJECT FORM, case (b), wave 5 lane L3d: (0, identity)
+# of a PINNED object on both sides; the hit reads no address):
+#   fitted (`_x`): keys = [0, the `_x` object]; no words (no fitted scalars: the door rewrote `offset_` /
 #     `max_samples_` on every call from the run, so a user write of them never reached a score). THE PLAN: a
 #     GPU-route hit also compares the thread's device plan with the held plan's ranks (`_plan_same`; a change
 #     after fit is a miss, as the GPU image read the plan on every run); a CPU-route hit reads no plan (the host
 #     image never read one, and a CPU state ignores the ids).
-#   loaded / unpickled (`_if_forest`): views = [the saved tuple]; words = [offset_, max_samples_] (the door
+#   loaded / unpickled (`_if_forest`): keys = [0, the saved tuple], which the owner pins; words = [offset_, max_samples_] (the door
 #     passed both fields to IF_OP_FOREST_RUN on every call).
 # A miss: `_x` -> a NEW state fitted on `_x` (the door's refit at a token miss: the same request, a fresh
 # forest kept resident; the member scores one row in that fit, the door scored the query in it); `_if_forest`
@@ -310,15 +312,20 @@ def _public_plan(model: PythonObject, fields: PythonObject, svm: PythonObject, f
 
 
 def _public_keep(model: PythonObject, svm: PythonObject, context: PythonObject, pins: PythonObject,
-    plan: MemberPlan, state: Int, var views: List[Int], var words: List[Float64]) raises -> PythonObject:
-    """`member_held_view_keep`; frees the state only when no owner was made."""
+    plan: MemberPlan, state: Int, keys: List[Int], var words: List[Float64]) raises -> PythonObject:
+    """THE OBJECT FORM's keep, case (b) (`member_held_object_keep`, then `member_held_view_identify` with
+    `keys`: no view of the state is published; every keyed object is in `pins`); frees the state only when no
+    owner was made."""
+    var owner = PythonObject(None)
     try:
-        return member_held_view_keep(model, svm, context, pins, plan, state, views^, words^)
+        owner = member_held_object_keep(model, svm, context, pins, plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
             member_free(plan, call)
         raise error^
+    member_held_view_identify(owner, keys, List[Int]())
+    return owner
 
 
 def _public_operation(want: Int) -> Int:
@@ -374,8 +381,9 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
     var nk = trees_keys()
     if trained:
         var train = py_item(fields, nk[].k__x)
-        var views: List[Int] = [Int(train._obj_ptr)]
-        var held = member_held_view(model, svm, context, views, List[Float64]())
+        var keys = List[Int](capacity=2)
+        member_held_key(keys, train, 0)  # case (b): the pinned `_x`, (0, identity) on both sides
+        var held = member_held_object_view(model, svm, context, keys, List[Float64]())
         if held.published:
             if held.plan.route.vendor == 0 or _plan_same(held.plan):
                 return held^
@@ -395,7 +403,7 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
         var state = call.state
         # The state borrows `_x` (or the copy `_train_words` made of a non-C-order one): the owner pins both.
         held.keeper = _public_keep(model, svm, context, Python.list(svm, context, train, train_x.array), plan, state,
-                                   views^, List[Float64]())
+                                   keys, List[Float64]())
         held.plan = plan^
         held.state = state
         held.published = True
@@ -404,15 +412,19 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
     var bi = trees_builtins()
     var offset = Float64(py=py_call(bi.float, py_item(fields, nk[].k_offset_)))
     var max_samples = Int(py=py_call(bi.int, py_item(fields, nk[].k_max_samples_)))
-    var views: List[Int] = [Int(forest._obj_ptr)]
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, forest, 0)  # case (b): the saved tuple, pinned below, (0, identity) on both sides
     var words: List[Float64] = [offset, Float64(max_samples)]
-    var held = member_held_view(model, svm, context, views, words)
+    var held = member_held_object_view(model, svm, context, keys, words)
     if held.published:
         return held^
     var plan = _public_plan(model, fields, svm, False, context)
     var n_features = Int(py=py_call(bi.int, py_item(fields, nk[].k_n_features_in_)))
     var state = _forest_state(plan, forest, offset, max_samples, n_features, context)
-    held.keeper = _public_keep(model, svm, context, Python.list(svm, context), plan, state, views^, words^)
+    # The owner PINS the keyed tuple (wave 5 lane L3d: it was keyed unpinned, so after two reassignments of
+    # `_if_forest` a new tuple at a freed one's address could hit; the old door's side record held the forest
+    # object it compared with `is`). The tuple holds saved Arrays, never views of this state: no cycle.
+    held.keeper = _public_keep(model, svm, context, Python.list(svm, context, forest), plan, state, keys, words^)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -587,8 +599,9 @@ def _public_fit(model: PythonObject, X: PythonObject, want: Int, context: Python
         member_free(plan, call)
         raise error^
     # HOLD: the owner pins the training matrix the state borrows (never `member_own`).
-    var views: List[Int] = [Int(train._obj_ptr)]
-    _ = _public_keep(model, svm, context, Python.list(svm, context, train), plan, state, views^, List[Float64]())
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, train, 0)  # case (b): the pinned `_x`, (0, identity) on both sides
+    _ = _public_keep(model, svm, context, Python.list(svm, context, train), plan, state, keys, List[Float64]())
     return model if want < 0 else out
 
 
