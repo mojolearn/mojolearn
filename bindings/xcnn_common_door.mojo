@@ -1486,12 +1486,15 @@ def xcnn_res_mark(owner: PythonObject, bit: Int, on: Bool) raises:
     """Write a device-state bit (where the old code wrote the Python field); nothing for None."""
     if owner is None:
         return
-    owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.mark(bit, on)
+    var t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]().unsafe_mut_cast[True]().unsafe_origin_cast[
+        MutUntrackedOrigin]()
+    t[].table.mark(bit, on)
 
 
 def _xcnn_res_free(owner: PythonObject) raises:
     """`_Dev.free()` of a native owner: the table emptied, then every handle released (one window each)."""
-    var t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()
+    var t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]().unsafe_mut_cast[True]().unsafe_origin_cast[
+        MutUntrackedOrigin]()
     var entry = t[].table.entry
     var handles = t[].table.take_all()
     # R3-NN (safety): the bits that say "slot X holds Y" go with the slots. A shallow `copy.copy(layer)` shares this
@@ -1579,7 +1582,9 @@ def xcnn_res_handle(owner: PythonObject, name: String) raises -> Int:
 def xcnn_res_pop(owner: PythonObject, name: String) raises -> Int:
     """`dev.h.pop(name, None)` of a native owner: the entry's handle (0: none), the entry removed; the caller frees
     the handle (the graph attachment's run frees the old CSR views)."""
-    ref t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table
+    var p = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]().unsafe_mut_cast[True]().unsafe_origin_cast[
+        MutUntrackedOrigin]()
+    ref t = p[].table
     var at = t.find(name)
     if at < 0:
         return 0
@@ -1591,7 +1596,9 @@ def xcnn_res_pop(owner: PythonObject, name: String) raises -> Int:
 def xcnn_res_put(owner: PythonObject, name: String, handle: Int, count: Int) raises:
     """`dev.h[name] = (handle, count)` of a native owner for a name it does not hold (popped before): appended, as
     a new dict key."""
-    owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.add(name, handle, count)
+    var t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]().unsafe_mut_cast[True]().unsafe_origin_cast[
+        MutUntrackedOrigin]()
+    t[].table.add(name, handle, count)
 
 
 def xcnn_res_words(owner: PythonObject, name: String) raises -> Int:
