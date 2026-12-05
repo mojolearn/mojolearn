@@ -709,6 +709,26 @@ def _release_or_owe(slot: _Slot) raises:
         _free_handles(entry, held, _pooled(slot[].kind()))
 
 
+def _publish_handle(slot: _Slot, k: Int, handle: Int, entry: EntryRef) raises -> Int:
+    """A device copy a query just made of slot `k` kept for the state's later calls, under the store's lock
+    (lane FZ). When another call running on this state at the same time kept one first (two first queries on
+    two threads), that one is returned and the caller frees `handle` (one copy kept, none leaked: the old
+    record's hold replaced its entry and the loser's capsule freed that buffer). Once per state and slot."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var kept = handle
+    shared_slot_lock(lock)
+    try:
+        if slot[].handles[k] >= 0:
+            kept = slot[].handles[k]
+        else:
+            slot[].handles[k] = handle
+            slot[].handle_entry = entry
+    finally:
+        shared_slot_unlock(lock)
+    return kept
+
+
 def _unpin(slot: _Slot) raises:
     """The end of a call `_lookup` pinned: one call fewer in flight; the last one does a release owed meanwhile
     (the device free after the lock, as `_lookup`'s)."""
@@ -977,9 +997,13 @@ def _prepared(slot: _Slot, call: _Call, k: Int, block: Int, count: Int) raises -
     # One state is driven through one route (its plan's): the entry that
     # prepares is the entry that frees.
     var handle = IPCANativeDriver(call[].route.entry.call).prepare(_address(slot, block), count)
-    slot[].handles[k] = handle
-    slot[].handle_entry = call[].route.entry
-    return handle
+    if handle < 0:
+        return handle
+    # a concurrent first query of this state prepared one first (`_publish_handle`): ours goes now, unread
+    var kept = _publish_handle(slot, k, handle, call[].route.entry)
+    if kept != handle:
+        IPCANativeDriver(call[].route.entry.call).free(handle)
+    return kept
 
 
 def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -1662,16 +1686,16 @@ def _kit_gram(slot: _Slot, mut kit: DKit, wanted: Bool) -> Gram:
     return Gram(kit.add_device(slot[].handles[_KIT_GRAM], slot[].count, slot[].count))
 
 
-def _kit_keep_gram(slot: _Slot, call: _Call, mut kit: DKit, gram: Gram):
-    # The door's `_keep_gram`: a Gram RUN left on the device is kept.
+def _kit_keep_gram(slot: _Slot, call: _Call, mut kit: DKit, gram: Gram) raises:
+    # The door's `_keep_gram`: a Gram RUN left on the device is kept. A concurrent first keep on this state
+    # kept one first (`_publish_handle`): ours goes back to this kit's ledger, freed by its close as before.
     if gram.computed < 0 or slot[].handles[_KIT_GRAM] >= 0 or not kit.resident:
         return
     if (call[].route.flags & XDECOMP_ROUTE_POOL) == 0:
         return
     var handle = kit.release_device(gram.computed)
-    if handle >= 0:
-        slot[].handles[_KIT_GRAM] = handle
-        slot[].handle_entry = call[].route.entry
+    if handle >= 0 and _publish_handle(slot, _KIT_GRAM, handle, call[].route.entry) != handle:
+        kit.allocations.append(handle)
 
 
 @always_inline
@@ -2636,10 +2660,12 @@ def _rp_pool(slot: _Slot, call: _Call, k: Int, words: Int) raises -> Int:
         _ = decomp_table_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
         raise error^
     # One state is driven through one route (its plan's): the entry that
-    # uploads is the entry that frees.
-    slot[].handles[k] = handle
-    slot[].handle_entry = entry
-    return handle
+    # uploads is the entry that frees. A concurrent first upload kept first: ours goes now (no kernel read it).
+    var kept = _publish_handle(slot, k, handle, entry)
+    if kept != handle:
+        var ids: List[Int] = [handle]
+        _ = decomp_table_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
+    return kept
 
 
 def _query_rp(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -3478,9 +3504,8 @@ def _query_als(slot: _Slot, call: _Call) raises:
             if computed and kit.resident and (call[].route.flags & XDECOMP_ROUTE_POOL) != 0:
                 # the door's `decomp_door_resident_keep` of the unit: a device result is kept for the next call
                 var handle = kit.release_device(unit)
-                if handle >= 0:
-                    slot[].handles[_ALS_UNIT] = handle
-                    slot[].handle_entry = call[].route.entry
+                if handle >= 0 and _publish_handle(slot, _ALS_UNIT, handle, call[].route.entry) != handle:
+                    kit.allocations.append(handle)  # a concurrent first keep won: freed by this kit's close
         # PACK's one write per array (the door's `_topn_pack`), into the caller's stores
         var c = top.count
         if c > table[2]:
