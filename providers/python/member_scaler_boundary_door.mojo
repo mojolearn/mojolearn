@@ -17,6 +17,8 @@ MinMaxScaler (`_mojolearn_member = (34, kind)` on each class).
     NaN columns, weights or a partial_fit merge) imports it as the SEEN
     (float32) or COUNTS (int64) block (lane pyout-w4c-L6; the door's
     `_seen_view` admission, moved here as `scaler_seen_view`).
+  * `scaler_member_partial_state` (UNPACK): partial_fit's new state from the
+    rows the old door's partial_fit read (round 2, R2-PREP).
   * `scaler_member_seen` (PACK): a state's n_samples_seen_ as the door
     published it.
 
@@ -242,7 +244,7 @@ def scaler_member_serving_state(fields: PythonObject, plan: MemberPlan, d: Int, 
     (core/scaler_core.mojo `scaler_transform_core`, the stage the door ran). The rows the transform never read
     (var_; data_min_, data_max_, data_range_) are copied when they are exact float32 vectors of d words, else left
     zero; `kept[k]` says which rows (in the stats block's order) hold the field's words, so the caller re-points
-    only those. n_samples_seen_ is not read (0). Partial fits keep the strict `scaler_member_state`."""
+    only those. n_samples_seen_ is not read (0). Partial fits import with `scaler_member_partial_state`."""
     var standard = plan.kind == SCALER_KIND_STANDARD
     var stats = List[Float32](length=(3 if standard else 5) * d, fill=0.0)
     kept = List[Bool]()
@@ -257,6 +259,41 @@ def scaler_member_serving_state(fields: PythonObject, plan: MemberPlan, d: Int, 
         var names: List[String] = ["data_min_", "data_max_", "data_range_", "scale_", "min_"]
         for index in range(5):  # small-loop(stats: the five fitted MinMax rows, once per import)
             kept.append(_row_raw(fields, names[index], d, stats, index * d, context))
+    var call = member_new(plan)
+    try:
+        call.block = SCALER_BLOCK_STATS
+        call.x = MemberMatrix(Int(stats.unsafe_ptr()), 1, len(stats))
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(stats)
+    _ = len(scalars)
+    return call.state
+
+
+def scaler_member_partial_state(plan: MemberPlan, d: Int, rows: List[Int], seen: Int) raises -> Int:
+    """THE PARTIAL_FIT STATE (round 2, R2-PREP): a NEW member state holding only what the old door's partial_fit read
+    of the fitted estimator, so the merge publishes new arrays as the door did (bindings/scaler_lifecycle_native_door
+    `scaler_partial_fit`, bindings/minmax_native_door `minmax_partial_fit` at f2ed0dbf1e: five or three `_copy_row`
+    arrays) and the arrays published before it keep their words. `rows[k]`: the address of the d float32 words of
+    stats row k the caller's `_statistic` admitted (StandardScaler mean_ / var_, MinMaxScaler data_min_ /
+    data_max_), copied as they are with no finite scan (the door merged NaN rows of never-seen features), or 0 (left
+    zero: the merge rewrites it, or the door did not read it). `seen`: MinMaxScaler's n_samples_seen_ (the merge adds
+    the batch's rows); StandardScaler's counts are handed to the partial fit itself (MEMBER_SEEN_GIVEN), so its state
+    imports an integer count of 0. One copy of the rows read, the door's own count of copies."""
+    var standard = plan.kind == SCALER_KIND_STANDARD
+    var stats = List[Float32](length=(3 if standard else 5) * d, fill=0.0)
+    for k in range(len(rows)):  # small-loop(stats: the two fitted rows the old partial_fit read)
+        if rows[k] != 0:
+            unsafe_memcpy(dest=stats.unsafe_ptr() + k * d, src=f32_ptr(rows[k]), count=d)
+    var scalars: List[Float64] = [Float64(d), Float64(SCALER_SEEN_INT), 0.0]
+    if not standard:
+        scalars = [Float64(d), Float64(seen)]
     var call = member_new(plan)
     try:
         call.block = SCALER_BLOCK_STATS
