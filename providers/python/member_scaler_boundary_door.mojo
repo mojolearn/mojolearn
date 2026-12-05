@@ -36,7 +36,7 @@ from bindings.scaler_door_unpack import (
 )
 from bindings.scaler_native_run import scaler_seen_source
 from bindings.scaler_lifecycle_run import ScalerSeenView, SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64
-from bindings.classical_arrays_door import classical_is_array, classical_typed
+from bindings.classical_arrays_door import classical_is_array, classical_typed, classical_c_order
 from bindings.classical_pandas_door import classical_admit_value
 from bindings.py_scalars import builtin_types
 from bindings.minmax_configuration_unpack import (
@@ -216,6 +216,62 @@ def _row(fields: PythonObject, name: String, d: Int, mut stats: List[Float32], o
         raise Error("ValueError: the fitted " + name + " and n_features_in_ differ in length")
     unsafe_memcpy(dest=stats.unsafe_ptr() + offset, src=f32_ptr(Int(py=classical_address(words))), count=d)
     _ = words
+
+
+def _row_raw(fields: PythonObject, name: String, d: Int, mut stats: List[Float32], offset: Int,
+    context: PythonObject) raises -> Bool:
+    """Copy the fitted row `name` into `stats` at `offset` as it is, no finite scan, when it is an exact float32 1-D
+    C-order Array of d words (what the door's `_statistic` admits); else leave it zero and answer False."""
+    var source = py_get(fields, name)
+    if source is None or not classical_is_array(source, context):
+        return False
+    if (String(source.dtype) != "<f4" or Int(py=source.ndim) != 1 or Int(py=source.size) != d
+            or not classical_c_order(source, context)):
+        return False
+    unsafe_memcpy(dest=stats.unsafe_ptr() + offset, src=f32_ptr(Int(py=classical_address(source))), count=d)
+    _ = source
+    return True
+
+
+def scaler_member_serving_state(fields: PythonObject, plan: MemberPlan, d: Int, context: PythonObject,
+    mut kept: List[Bool]) raises -> Int:
+    """The public TRANSFORM's MISS of a StandardScaler / MinMaxScaler (lane pyout-w6-L6c): only what the old
+    door's transform read. The caller has run the door's `_statistic` refusals on the rows it read (StandardScaler
+    mean_ / scale_ where not None, MinMaxScaler min_ / scale_), so those are copied as they are, with no finite
+    scan: a non-finite row is refused by the member's transform in the door's words and at the door's point
+    (core/scaler_core.mojo `scaler_transform_core`, the stage the door ran). The rows the transform never read
+    (var_; data_min_, data_max_, data_range_) are copied when they are exact float32 vectors of d words, else left
+    zero; `kept[k]` says which rows (in the stats block's order) hold the field's words, so the caller re-points
+    only those. n_samples_seen_ is not read (0). Partial fits keep the strict `scaler_member_state`."""
+    var standard = plan.kind == SCALER_KIND_STANDARD
+    var stats = List[Float32](length=(3 if standard else 5) * d, fill=0.0)
+    kept = List[Bool]()
+    var scalars = List[Float64]()
+    if standard:
+        scalars = [Float64(d), Float64(SCALER_SEEN_INT), 0.0]
+        var names: List[String] = ["mean_", "var_", "scale_"]
+        for index in range(3):  # small-loop(stats: the three fitted rows, once per import)
+            kept.append(_row_raw(fields, names[index], d, stats, index * d, context))
+    else:
+        scalars = [Float64(d), 0.0]
+        var names: List[String] = ["data_min_", "data_max_", "data_range_", "scale_", "min_"]
+        for index in range(5):  # small-loop(stats: the five fitted MinMax rows, once per import)
+            kept.append(_row_raw(fields, names[index], d, stats, index * d, context))
+    var call = member_new(plan)
+    try:
+        call.block = SCALER_BLOCK_STATS
+        call.x = MemberMatrix(Int(stats.unsafe_ptr()), 1, len(stats))
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(stats)
+    _ = len(scalars)
+    return call.state
 
 
 def scaler_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
