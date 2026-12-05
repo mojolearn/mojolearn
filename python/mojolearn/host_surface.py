@@ -3163,7 +3163,7 @@ FAMILIES = (
             "et_regressor_fit", "et_regressor_fit_export",
             "forest_export", "forest_export_legacy", "forest_export_release",
             # the weighted fits (sample_weight; lanes sk-kernels / sk-final)
-            "et_predict", "forest_prepare_gpu", "forest_predict_resident_reuse_gpu",
+            "forest_prepare_gpu", "forest_predict_resident_reuse_gpu",
             "forest_release_gpu",
             "forest_strict_prepare", "forest_strict_predict", "forest_strict_release",
         ),

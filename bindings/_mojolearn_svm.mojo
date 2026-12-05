@@ -88,10 +88,8 @@ from svm.estimator import _family_ctx as _sg_family_ctx
 from core.device_query_x import QueryFold
 from svm.svm_resident_state import (
     SvmResidentLease,
-    svm_resident_lease_open,
     svm_resident_stats_words,
     svc_predict_resident_host,
-    svr_predict_resident_host,
 )
 from svm.svm_binding_run import (
     svm_c_rows_run,
@@ -515,14 +513,6 @@ def svr_predict_binding(
 # host list.
 
 
-def svm_resident_lease_binding() raises -> PythonObject:
-    """A new lease: `(owner, lease)`. `owner` is the native object whose
-    destruction frees every device copy the lease holds."""
-    var lease = svm_resident_lease_open()
-    var owner = PythonObject(alloc=SvmResidentLease(lease))
-    return Python.tuple(owner, PythonObject(lease))
-
-
 def svm_resident_stats_binding() raises -> PythonObject:
     """`(live leases, kept entries, kept bytes, uploads, cap bytes, held
     queries)` of this binding's store: a test-only readout."""
@@ -546,7 +536,7 @@ def svc_predict_resident_binding(
     params: PythonObject,
 ) raises -> PythonObject:
     """`svc_predict` with the same arguments and `params` = its 12 values
-    followed by two words: the lease (`svm_resident_lease`; 0 = this call
+    followed by two words: the lease (0 = this call
     only) and the machine's slot, then optionally three more: a
     cross-validation fold's store ids [base id, base rows, index id]
     (bindings/device_rows_door.mojo door_rows_store; `x_addr` is then 0 and
@@ -586,52 +576,6 @@ def svc_predict_resident_binding(
         words = svc_predict_resident_host(
             lease, slot, x, n_rows, n_cols, support, dual, n_support, b, label0, label1,
             kernel, gamma, predict_class, buffer_mib, degree, coef0, out_word, fold,
-        )
-    return Python.list(Int(words[0]), Int(words[1]))
-
-
-def svr_predict_resident_binding(
-    x_addr: PythonObject,
-    dual_addr: PythonObject,
-    support_matrix_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`svr_predict` with the same arguments and `params` = its 9 values
-    (degree and coef0 included) followed by two words: the lease and the
-    slot, then optionally a fold's three store ids (as
-    `svc_predict_resident`). Writes `n_rows` float32 to `out_addr` and
-    returns [finite word, range word] of the query (lane a7a)."""
-    if len(params) != 11 and len(params) != 14:
-        raise Error(
-            "svr_predict_resident: params must contain 11 values (svr_predict's 9, lease, slot) or 14"
-            " (and the fold's base id, base rows, index id), got " + String(len(params))
-        )
-    var x = Int(py=x_addr)
-    var out_word = Int(py=out_addr)
-    var n_rows = Int(py=params[0])
-    var n_cols = Int(py=params[1])
-    var n_support = Int(py=params[2])
-    var b = Float32(Float64(py=params[3]))
-    var kernel = Int(py=params[4])
-    var gamma = Float64(py=params[5])
-    var buffer_mib = Float64(py=params[6])
-    var degree = Int(py=params[7])
-    var coef0 = Float64(py=params[8])
-    var lease = Int(py=params[9])
-    var slot = Int(py=params[10])
-    if n_rows <= 0 or n_cols <= 0:
-        raise Error("svr_predict: n_rows and n_features must both be positive")
-    if n_support < 0:
-        raise Error("svr_predict: n_support cannot be negative")
-    var dual = Int(py=dual_addr) if n_support > 0 else 0
-    var support = Int(py=support_matrix_addr) if n_support > 0 and kernel != 4 else 0
-    var fold = _svm_query_fold(params, 11)
-    var words: Tuple[Int32, Int32]
-    with GILReleased(Python()):
-        words = svr_predict_resident_host(
-            lease, slot, x, n_rows, n_cols, support, dual, n_support, b, kernel, gamma,
-            buffer_mib, degree, coef0, out_word, fold,
         )
     return Python.list(Int(words[0]), Int(words[1]))
 
@@ -700,10 +644,10 @@ def build__mojolearn_svm() -> PythonObject:
         m.def_function[svc_dual_gemv_binding]("svc_dual_gemv")
         # Device-resident fitted state (lane ne1-a-gp-svm).
         _ = m.add_type[SvmResidentLease]("_SvmResidentLease")
-        m.def_function[svm_resident_lease_binding]("svm_resident_lease")
+        # TOMBSTONE: svm_resident_lease (dead native entry: no caller since the typed member calls replaced it) deleted 2026-12-05 by lane PREFIX; code recoverable at 19d9f68e68.
         m.def_function[svm_resident_stats_binding]("svm_resident_stats")
         m.def_function[svc_predict_resident_binding]("svc_predict_resident")
-        m.def_function[svr_predict_resident_binding]("svr_predict_resident")
+        # TOMBSTONE: svr_predict_resident (dead native entry: no caller since the typed member calls replaced it) deleted 2026-12-05 by lane PREFIX; code recoverable at 19d9f68e68.
         # The family's member entry (core/member_abi.mojo): SVC and SVR run
         # as members of a meta-estimator through it. A build with no GPU
         # vendor ("none") publishes nothing.

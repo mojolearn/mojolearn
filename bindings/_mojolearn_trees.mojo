@@ -186,30 +186,6 @@ def _et_regressor_fit[ROWMAJOR: Bool = False, ROWS: Bool = False](params: Forest
     return output
 
 
-def et_predict_binding(
-    offsets_addr: PythonObject,
-    colid_addr: PythonObject,
-    quesval_addr: PythonObject,
-    left_child_addr: PythonObject,
-    leaves_addr: PythonObject,
-    x_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`et_predict` (UNPACK of `et_predict_native`): `params` is `[n_rows,
-    n_features, n_trees, num_outputs]`. Returns rows written."""
-    if len(params) != 4:
-        raise Error(
-            "et_predict: params must hold [n_rows, n_features, n_trees,"
-            " num_outputs], got "
-            + String(len(params))
-        )
-    var model: List[Int] = [Int(py=offsets_addr), Int(py=colid_addr), Int(py=quesval_addr),
-                            Int(py=left_child_addr), Int(py=leaves_addr)]
-    return PythonObject(et_predict_native(model, Int(py=x_addr), Int(py=out_addr), Int(py=params[0]),
-                                          Int(py=params[1]), Int(py=params[2]), Int(py=params[3])))
-
-
 # TOMBSTONE: the legacy-arm et fits, et_predict_gpu_parallel, trees_shap_pair_count, the forest comparison arms and probes (dead native entries: no live caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
 # Restore: git apply experiments/removed/dead_entries_trees.patch
 
@@ -513,7 +489,7 @@ def build__mojolearn_trees() -> PythonObject:
         # Restore: git apply experiments/removed/dead_entries_trees.patch
         # TOMBSTONE: the legacy-arm et fits, et_predict_gpu_parallel, trees_shap_pair_count, the forest comparison arms and probes (dead native entries: no live caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch
-        m.def_function[et_predict_binding]("et_predict")
+        # TOMBSTONE: et_predict (dead native entry: no caller since the typed member calls replaced it) deleted 2026-12-05 by lane PREFIX; code recoverable at 19d9f68e68.
         # TOMBSTONE: the legacy-arm et fits, et_predict_gpu_parallel, trees_shap_pair_count, the forest comparison arms and probes (dead native entries: no live caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch
         m.def_function[forest_ordered_resident_binding]("forest_ordered_resident")

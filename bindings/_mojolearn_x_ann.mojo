@@ -26,7 +26,7 @@ from bindings.archive_x_ann_entry import publish_archive_x_ann
 from x_ann.ops_entry_device import (
     ANN_OPS_DEVICE_API, ann_ops_device_v1, ann_ivf_pq_search_device_run, ann_ivf_sq_search_device_run,
     ann_ivf_rabitq_search_device_run, ann_cagra_search_device_run, ann_filter_topk_device_run,
-    ann_tsne_fit_device_run, ann_refine_device_run, ann_knn_graph_device_run,
+    ann_tsne_fit_device_run, ann_refine_device_run,
 )
 from core.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
 from core.neighbors_entry_table_ann import ann_ops_publish
@@ -188,23 +188,6 @@ def refine_binding(addrs: PythonObject, params: PythonObject) raises -> PythonOb
     return PythonObject(m)
 
 
-def knn_graph_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`mojolearn.knn_graph` (lane sc-ann-1). addrs: x (n x d float32), out_d,
-    out_i (n x k float32 / int32). params: n, d, k, method (0 exact, 1 ivf),
-    n_lists (-1 auto), n_probes (-1 auto), random_state (-1 None), root (1:
-    euclidean). Returns the method run. UNPACK and PACK only: the body is
-    x_ann/ops_entry_device.mojo `ann_knn_graph_device_run` (lane typed-core-L8
-    wave 5; the plan x_ann/knn_graph_plan.mojo, the kernel
-    x_ann/knn_graph_device.mojo), which the ANN operations table
-    (ANN_OP_KNN_GRAPH, the public `knn_graph` door) also calls."""
-    var a = py_int_list(addrs)
-    var p = py_int_list(params)
-    var used = 0
-    with GILReleased(Python()):
-        used = ann_knn_graph_device_run(a, p)
-    return PythonObject(used)
-
-
 def ivf_rabitq_build_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
     """addrs: x, centers, offsets, list_indices, codes (n x words int32 bit words), norms, ips.
     params: n, dim, n_lists, kmeans_n_iters, seed.
@@ -283,7 +266,7 @@ def build__mojolearn_x_ann() -> PythonObject:
         m.def_function[ivf_sq_build_binding]("x_ann_ivf_sq_build")
         m.def_function[ivf_sq_search_binding]("x_ann_ivf_sq_search")
         m.def_function[refine_binding]("x_ann_refine")
-        m.def_function[knn_graph_binding]("x_ann_knn_graph")
+        # TOMBSTONE: x_ann_knn_graph (dead native entry: no caller since the typed member calls replaced it) deleted 2026-12-05 by lane PREFIX; code recoverable at 19d9f68e68.
         # TOMBSTONE: x_ann_py2mojo (dead native entry: a constant A/B probe nothing reads) deleted 2026-10-26 by f9b52032a; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_ann.patch
         m.def_function[ivf_rabitq_build_binding]("x_ann_ivf_rabitq_build")

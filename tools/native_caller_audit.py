@@ -82,9 +82,9 @@ FAMILIES = (
                        r"|tests/_legacy_neighbors_[a-z]+)\.py$",
                        r"""\._op\(\s*["']([a-z0-9_]+)\b"""),
          note="_op(name, ...) calls the export xn_<name>; tests/_legacy_neighbors_*.py are the frozen test oracles"),
-    dict(site="providers/python/x_neighbors_descriptor_pyapi_door.mojo", literal='var export_name = "xn_" + name',
-         strict=True, prefixes=["xn_"], suffixes=_src(r"\.mojo$", r"""\bxn_execute\(\s*[a-z_]+\s*,\s*"([a-z0-9_]+)\""""),
-         note="xn_execute(binding, name, ...) calls the export xn_<name> of a module binding"),
+    # (retired 2026-12-05, lane PREFIX: providers/python/x_neighbors_descriptor_pyapi_door.mojo's xn_execute no longer
+    # builds the export name `"xn_" + name`; since 5429c86434 a module binding runs the operation
+    # `xn_operation_id(name)` on its typed x_neighbors table, so no export is reached by a built name there)
     dict(site="bindings/_mojolearn_x_neighbors.mojo", literal="def _add_ops(mut m: PythonModuleBuilder)", strict=False,
          prefixes=["xn_", "x_neighbors_"],
          suffixes=_src(r"^(core|neighbors|bindings)/[a-z0-9_/]+\.mojo$",

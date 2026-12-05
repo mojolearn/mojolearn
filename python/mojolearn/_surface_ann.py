@@ -39,7 +39,7 @@ FAMILIES = (
             "x_ann_host_numeric_mode", "x_ann_host_vendor", "x_ann_host_column", "x_ann_host_sabotage",
             "x_ann_ivf_pq_build", "x_ann_ivf_pq_search",
             "x_ann_cagra_build", "x_ann_cagra_search",
-            "x_ann_ivf_sq_build", "x_ann_ivf_sq_search", "x_ann_refine", "x_ann_knn_graph",
+            "x_ann_ivf_sq_build", "x_ann_ivf_sq_search", "x_ann_refine",
             "x_ann_ivf_rabitq_build", "x_ann_ivf_rabitq_search", "x_ann_numeric_mode", "x_ann_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",

@@ -21,7 +21,7 @@ from x_ann.ops_entry_host_fit import (
 from x_ann.ops_entry_host import (
     ANN_OPS_HOST_API, ann_ops_host_v1, ann_ivf_pq_search_host_run, ann_ivf_sq_search_host_run,
     ann_ivf_rabitq_search_host_run, ann_cagra_search_host_run, ann_filter_topk_host_run, ann_tsne_fit_host_run,
-    ann_refine_host_run, ann_knn_graph_host_run,
+    ann_refine_host_run,
 )
 from core.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_ann import ann_ops_publish
@@ -140,21 +140,6 @@ def refine_binding(addrs: PythonObject, params: PythonObject) raises -> PythonOb
     return PythonObject(m)
 
 
-def knn_graph_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
-    """`mojolearn.knn_graph` on the CPU (lane sc-ann-1): the GPU binding's
-    contract (addrs x, out_d, out_i; params n, d, k, method, n_lists,
-    n_probes, random_state, root), x_ann/host/knn_graph_host.mojo's body.
-    Returns the method run. UNPACK and PACK only (lane typed-core-L8 wave 5):
-    the body is x_ann/ops_entry_host.mojo `ann_knn_graph_host_run`, which the
-    ANN operations table (ANN_OP_KNN_GRAPH) also calls."""
-    var a = py_int_list(addrs)
-    var p = py_int_list(params)
-    var used = 0
-    with GILReleased(Python()):
-        used = ann_knn_graph_host_run(a, p)
-    return PythonObject(used)
-
-
 def ivf_rabitq_build_binding(addrs: PythonObject, params: PythonObject) raises -> PythonObject:
     """addrs: x, centers, offsets, list_indices, codes (n x words int32 bit words), norms, ips.
     params: n, dim, n_lists, kmeans_n_iters, seed.
@@ -216,7 +201,7 @@ def build__mojolearn_x_ann_host() -> PythonObject:
         m.def_function[ivf_sq_build_binding]("x_ann_ivf_sq_build")
         m.def_function[ivf_sq_search_binding]("x_ann_ivf_sq_search")
         m.def_function[refine_binding]("x_ann_refine")
-        m.def_function[knn_graph_binding]("x_ann_knn_graph")
+        # TOMBSTONE: x_ann_knn_graph (dead native entry: no caller since the typed member calls replaced it) deleted 2026-12-05 by lane PREFIX; code recoverable at 19d9f68e68.
         # TOMBSTONE: x_ann_py2mojo (dead native entry: a constant A/B probe nothing reads) deleted 2026-10-26 by f9b52032a; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_x_ann.patch
         m.def_function[ivf_rabitq_build_binding]("x_ann_ivf_rabitq_build")

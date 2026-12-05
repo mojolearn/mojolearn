@@ -14,10 +14,9 @@ leaf kernel's arithmetic over the device's label plane), so the five model
 arrays are the GPU columns' bytes, quantized regression leaves included.
 The predict is `core/forest_host_predict.mojo::et_host_predict`, the walk
 `bindings/_mojolearn_forest_host.mojo` runs and the forest host gate holds
-to the recorded Metal predictions on seven CPUs, exported here under the
-GPU binding's `et_predict` name and contract so a loaded-back model
-predicts through it on a CPU-only install (that is the model column's
-RELOAD check).
+to the recorded Metal predictions on seven CPUs (its `et_predict` export
+is deleted, 2026-12-05: nothing called it once the forest members took the
+predict).
 
 THE EXPORTED NAMES ARE THE GPU BINDING'S NAMES for what this covers, so
 `python/mojolearn/extratrees.py` runs unchanged on a CPU-only install
@@ -30,7 +29,7 @@ consumes through `forest_export` and `forest_export_release`; the
 `_rowmajor` forms take a ROW-major X and transpose it on the host, the
 same column-major bytes DEVIATION 2637's pinned stage produces),
 `forest_export`, `forest_export_legacy`, `forest_export_release`,
-`et_predict`, `trees_vendor` answering "cpu" and `trees_numeric_mode`.
+`trees_vendor` answering "cpu" and `trees_numeric_mode`.
 Slot 20 (`device`) is accepted at 1, the only value the wrapper sends: the
 GPU binding's "Extra Trees training is GPU-only" refusal is the one line
 this binding drops (brief section 3.2). `inference_engine='parallel_groves'`
@@ -95,7 +94,6 @@ from extratrees.mojolearn_et_host_run import (
     EtHostForest,
     et_host_export_into,
     et_host_fit_handle,
-    et_host_predict_walk,
 )
 
 
@@ -246,41 +244,6 @@ def et_forest_export_release_binding(handle: PythonObject) raises -> PythonObjec
     return PythonObject(None)
 
 
-def et_predict_native(model: List[Int], x_address: Int, out_addr: Int, n_rows: Int, n_features: Int,
-                      n_trees: Int, num_outputs: Int) raises -> Int:
-    """`et_host_predict_walk` (core) for the Python entry, which holds the
-    GIL: released around the whole walk, its checks included (they read
-    plain words)."""
-    var written = 0
-    with GILReleased(Python()):
-        written = et_host_predict_walk(model, x_address, out_addr, n_rows, n_features, n_trees, num_outputs)
-    return written
-
-
-def et_predict_binding(
-    offsets_addr: PythonObject,
-    colid_addr: PythonObject,
-    quesval_addr: PythonObject,
-    left_child_addr: PythonObject,
-    leaves_addr: PythonObject,
-    x_addr: PythonObject,
-    out_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`et_predict` (UNPACK of `et_predict_native`): `params` is `[n_rows,
-    n_features, n_trees, num_outputs]`."""
-    if len(params) != 4:
-        raise Error(
-            "et_predict: params must hold [n_rows, n_features, n_trees,"
-            " num_outputs], got "
-            + String(len(params))
-        )
-    var model: List[Int] = [_index(offsets_addr), _index(colid_addr), _index(quesval_addr),
-                            _index(left_child_addr), _index(leaves_addr)]
-    return PythonObject(et_predict_native(model, _index(x_addr), _index(out_addr), _index(params[0]),
-                                          _index(params[1]), _index(params[2]), _index(params[3])))
-
-
 def resident_prepare_binding(
     offsets_addr: PythonObject, colid_addr: PythonObject,
     quesval_addr: PythonObject, left_child_addr: PythonObject,
@@ -367,7 +330,7 @@ def build__mojolearn_trees_host() -> PythonObject:
         module.def_function[et_forest_export_release_binding]("forest_export_release")
         # TOMBSTONE: the legacy-arm rf/et fits and rf_regressor_fit_session_export (dead native entries: reached only by the deleted MOJOLEARN_FOREST_EXPORT=legacy arm / no caller) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch
-        module.def_function[et_predict_binding]("et_predict")
+        # TOMBSTONE: et_predict and its et_predict_native (dead native entry: no caller since the typed member calls replaced it) deleted 2026-12-05 by lane PREFIX; code recoverable at 19d9f68e68.
         module.def_function[resident_prepare_binding]("forest_prepare_gpu")
         module.def_function[resident_predict_binding]("forest_predict_resident_reuse_gpu")
         module.def_function[resident_release_binding]("forest_release_gpu")
