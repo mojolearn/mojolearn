@@ -41,7 +41,8 @@ WORK signals
                scan over the data (a data pass that belongs in RUN, the inventory's "value loops").
   dispatch     work sent elsewhere through Python objects: a process-pool wave, a shard map, a device-plan entry around
                a plain public door (`plan_enter_all`).
-  process      worker-process management (fork / spawn / kill / reap / sockets).
+  process      worker-process management and peer transport (fork / spawn / kill / reap / sockets, transport_accept /
+               receive / send / connect).
   program      a program assembled here from typed stage builders (`*_stages(`, `*_stage(`, `.stage(`); pinning the
                inputs of a program a typed entry builds (`prog.pin_arg`) is UNPACK, not counted.
   state_strong a module-level slot (`comptime X = SharedSlot[T, ...]`) whose type T keeps typed buffers or owners (T's
@@ -59,13 +60,16 @@ WORK signals
                (UNPACK of a meta model's members) is not counted.
   multi_run    a function calling two or more distinct typed RUN entries (`*_run(`, `run_*(`): RUN composed here.
   byname       a compiled export called by name with boxed Python values (the status tool's own crossing lines).
-  boxed_entry  a compiled entry held in a variable called with boxed ints or addresses (`py_call(entry, Int(...))`).
+  boxed_entry  a compiled entry held in a variable called with boxed ints or addresses (`py_call(entry, Int(...))`),
+               or a compiled entry fetched by name from a model's `_native_entries` (then called with boxed values).
+  compute_loops  the data loops over the data (PASS_BOUND) whose body calls a typed numeric callee per row or element
+               (`argmax_rows_f32(...)` per batch row): computation in the door even when it is one loop.
   owed         `# py-out-owed:` markers.
 ADAPTER signals (for contrast): arg_reads, type_checks (admission), refusals raised, wrapping (arrays, tuples, lists,
 setitem / setattr). typed_calls: distinct names imported from a Python-free module that the file calls (information).
 
 THE RULE (the class of a file; calibrated by reading, pyout-w6-sweep-files-RESULT.md):
-  WORK    data_loops >= 2, or device_strong >= 1, or byname >= 1, or boxed_entry >= 1, or state_strong >= 1, or
+  WORK    data_loops >= 2, or compute_loops >= 1, or device_strong >= 1, or byname >= 1, or boxed_entry >= 1, or state_strong >= 1, or
           numerics >= 8, or compose >= 2, or (multi_run >= 1 and device_weak >= 2), or device_weak >= 4, or
           (host_parallel >= 1 and data_loops >= 1), or program >= 3, or dispatch >= 1, or process >= 3: it
           computes on values, drives the device, holds state, composes public operations or sends work elsewhere
@@ -191,7 +195,7 @@ LIGHT_BOUND = re.compile(r"^\s*(?:d|p|k|nf|nc|nk|ncol|cols?|columns|"
 #: a bound that is unmistakably the data's size (rows, samples, nnz, elements, cells, tokens, documents, a task's
 #: chunk `hi`): what makes a copy or a refusal scan a pass over the DATA (`data_copy`, `scan_loops`) rather than over
 #: a model-size vector
-PASS_BOUND = re.compile(r"\b(?:rows?|n_rows|nrows?|\w*_rows|\w*samples?\w*|nnz|\w*elements?|\w*cells|\w*tokens?|"
+PASS_BOUND = re.compile(r"\b(?:rows?|n_rows|nrows?|\w*_rows|\w*samples?\w*|nnz|\w*elements?|\w*cells|\w*tokens?|batch\w*|"
                         r"\w*docs?|\w*documents?|hi|n_obs|\w*records?)\b|\.rows\b|\.num_elements\b")
 FOR_RE = re.compile(r"^(\s*)for\s+[\w, ]+\s+in\s+(?:range\((.*)\)|(.+?))\s*:\s*$")
 WHILE_RE = re.compile(r"^(\s*)while\s+(.+?)\s*:\s*$")
@@ -281,10 +285,12 @@ PROGRAM = re.compile(r"\b\w+_stages?\(|\.stage\(|\bprog\.(?:stage|add_\w*|emit)\
 #: the plain public door under a device plan (the inventory's multi-GPU class-C drivers)
 DISPATCH = re.compile(r"\b(?:process_pool_map\w*|shard_map|plan_enter_all)\(")
 #: process management (worker processes, their sockets and reaping)
-PROCESS = re.compile(r"\b(?:waitpid|kill|fork|execv\w*|posix_spawn\w*|socket\w*|_reap\w*|sendall|recv\w*|accept)\(")
+PROCESS = re.compile(r"\b(?:waitpid|kill|fork|execv\w*|posix_spawn\w*|socket\w*|_reap\w*|sendall|recv\w*|accept)\(|"
+                     r"\btransport_(?:accept|receive|send|connect|listen)\w*\(")
 #: a compiled entry called with boxed addresses or ints (`py_call(g_entry, Int(arena.unsafe_ptr()), ...)`): the
 #: boxed crossing form of the status tool's BY-NAME, with the entry held in a variable
-BOXED_ENTRY = re.compile(r"\bpy_call\(\s*\w*entry\w*\s*,\s*(?:Int\(|classical_address\(|\w+\.unsafe_ptr\(|Python\.tuple\()")
+BOXED_ENTRY = re.compile(r"\bpy_call\(\s*\w*entry\w*\s*,\s*(?:Int\(|classical_address\(|\w+\.unsafe_ptr\(|Python\.tuple\()|"
+                         r"\bpy_(?:get|item)\(\s*[\w.]*_native_entries\s*,|_native_entries\[")
 OWED_RE = re.compile(r"#\s*py-out-owed:")
 #: a public estimator method of a Python object called from here (`est_call(clone, "fit", ...)`,
 #: `py_attr(est, "predict")`): composition of public operations through Python objects, a call back into Python
@@ -449,7 +455,7 @@ def scan_file(args):
     lines = clean.split("\n")
     rawl = raw.split("\n")
     sig = collections.OrderedDict((k, [0, 0]) for k in (
-        "data_loops", "data_loops_tagged", "copy_loops", "data_copy", "pyval_loops", "device_strong", "device_weak", "resident",
+        "data_loops", "data_loops_tagged", "compute_loops", "copy_loops", "data_copy", "pyval_loops", "device_strong", "device_weak", "resident",
         "state_strong", "state_weak", "locks", "owner_structs", "host_parallel", "program", "dispatch", "process",
         "scan_loops", "numerics", "compose",
         "multi_run",
@@ -532,6 +538,7 @@ def scan_file(args):
         # a compare whose branch only raises is a check (a refusal), not arithmetic on values; a compare of buffer
         # values whose branch assigns a value (not layout bookkeeping) is a compare-and-keep
         arith = 0
+        typed_compute = 0
         for k, l in enumerate(body):
             nxt = body[k + 1] if k + 1 < len(body) else ""
             if l.lstrip().startswith(("if ", "elif ")) and nxt.lstrip().startswith("raise"):
@@ -540,6 +547,7 @@ def scan_file(args):
                 arith += 1
             elif kind == "data" and compute_fns and any(nm in compute_fns for nm in re.findall(r"\b(\w+)\(", l)):
                 arith += 1  # a typed compute function called per element
+                typed_compute += 1
             elif COMPARE_KEEP.match(l) and "[" in l:
                 a = PLAIN_ASSIGN.match(nxt)
                 if a and not BOOKKEEPING.match(a.group(1)):
@@ -556,6 +564,8 @@ def scan_file(args):
             continue
         if arith and arith >= py:
             hit("data_loops", i + 1)
+            if typed_compute and PASS_BOUND.search(line):
+                hit("compute_loops", i + 1)  # a typed numeric callee per row / element: computation here
             if tagged:
                 hit("data_loops_tagged", i + 1)
             points[owner_of(i)] += 3
@@ -671,7 +681,7 @@ def data_pass(sig):
 
 def classify(sig):
     g = {k: v[0] for k, v in sig.items()}
-    work = (g["data_loops"] >= 2 or g["device_strong"] >= 1 or g["byname"] >= 1 or g["boxed_entry"] >= 1
+    work = (g["data_loops"] >= 2 or g["compute_loops"] >= 1 or g["device_strong"] >= 1 or g["byname"] >= 1 or g["boxed_entry"] >= 1
             or g["state_strong"] >= 1 or g["numerics"] >= 8 or g["compose"] >= 2
             or (g["multi_run"] >= 1 and g["device_weak"] >= 2) or g["device_weak"] >= 4
             or (g["host_parallel"] >= 1 and g["data_loops"] >= 1) or g["program"] >= 3 or g["dispatch"] >= 1
