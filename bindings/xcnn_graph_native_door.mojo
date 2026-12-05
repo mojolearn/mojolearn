@@ -56,7 +56,7 @@ from bindings.xcnn_common_door import (
 from bindings.xcnn_common_door import xcnn_numpy
 from x_cnn.graph_layer_run import (
     GraphEdgeWords, GraphStore, GraphTableCalls, SageShape, SageEntries, SageWeights, SageGrads, SageSaved,
-    gcn_graph_store_run, sage_graph_store_run, gcn_backward_host_run, gcn_forward_host_run, sage_forward_host_run,
+    graph_edges_words_run, gcn_graph_weights, gcn_graph_store_finish, sage_graph_store_finish, gcn_backward_host_run, gcn_forward_host_run, sage_forward_host_run,
     sage_backward_saved_run,
 )
 from bindings.xcnn_sage_saved_owner_pack import SageSavedOwner, sage_saved_owner_new
@@ -280,18 +280,16 @@ def _edge_view(source: PythonObject, context: PythonObject) raises -> PythonObje
 
 # Audit lane ACNN (wave 6): `GraphDoorCalls` (the door's `GraphCalls`: it allocated every buffer of the graph
 # build as a Python host array from inside the typed run, and released the GIL around each entry) is deleted. The
-# build runs over native storage (x_cnn/graph_layer_run.mojo `gcn_graph_store_run` / `sage_graph_store_run`,
-# `GraphTableCalls`) with the GIL released once, and its published buffers are views pinned by one owner
+# build runs over native storage (x_cnn/graph_layer_run.mojo `GraphTableCalls`): the caller's edge arrays read with
+# the GIL held, the rest (`gcn_graph_store_finish` / `sage_graph_store_finish`) with it released once; its published buffers are views pinned by one owner
 # (bindings/xcnn_graph_store_owner_pack.mojo `graph_store_publish`); the host backwards call the same
 # `GraphTableCalls` inside one GIL release. `_graph_pack` went with it. rg: no other user of either.
 
 
 def _edge_words(ei: PythonObject) raises -> GraphEdgeWords:
     """UNPACK the admitted edge view's words (the words `_edges_run` read;
-    lane FW-CNN wave 6: the int32 conversion is the first step of the graph
-    build's one call, x_cnn/graph_layer_run.mojo `gcn_graph_store_run` /
-    `sage_graph_store_run`). The caller keeps `ei` (its buffer pin) alive
-    through that call."""
+    x_cnn/graph_layer_run.mojo `graph_edges_words_run`, run with the GIL
+    held). The caller keeps `ei` (its buffer pin) alive through that call."""
     return GraphEdgeWords(Int(py=ei[3]), Int(py=ei[2][0]), Int(py=ei[2][1]), Int(py=ei[1][1]), Int(py=ei[4]),
                           Int(py=ei[5]), Bool(py=ei[7]))
 
@@ -450,9 +448,8 @@ def _gcn_graph(fields: PythonObject, entries: PythonObject, n: Int, edge_index: 
                context: PythonObject) raises -> PythonObject:
     """`GCNConv._graph(n, edge_index, edge_weight)`: (g, vals). UNPACK the
     edge view and the weights' address; RUN x_cnn/graph_layer_run.mojo
-    `gcn_graph_edges_run` (the edge conversion and `gcn_graph_run`, one
-    call; lane FW-CNN wave 6: two RUN steps here before); PACK the cached
-    record."""
+    `gcn_graph_run`'s steps (the reads of the caller's arrays with the GIL
+    held, the rest released); PACK the cached record."""
     var words = _edge_words(edge_index)
     var weight = 0
     var weight_count = 0
@@ -466,13 +463,17 @@ def _gcn_graph(fields: PythonObject, entries: PythonObject, n: Int, edge_index: 
     var route = xcnn_idn(entries, XCNN_F_GRAPH)
     xcnn_numpy(context)   # the published views are ndarrays, as the host arrays were (it ran at the first one)
     var key = xcnn_ref(entries)
-    # audit lane ACNN (wave 6): the build allocates its buffers natively and runs with the GIL released once
-    # (x_cnn/graph_layer_run.mojo `gcn_graph_store_run`); it called back into Python for each buffer
-    # (`GraphDoorCalls.alloc_*`) and released the GIL per entry. PACK: views pinned by one owner, no copy.
+    # audit lane ACNN (wave 6): the build allocates its buffers natively (x_cnn/graph_layer_run.mojo
+    # `GraphTableCalls`; it called back into Python for each buffer, `GraphDoorCalls.alloc_*`). The caller's
+    # edge_index and edge_weight are read with the GIL held, as f2ed0dbf1e read them (second run); the rest of the
+    # build reads only its own buffers and runs with the GIL released once. PACK: views pinned by one owner, no copy.
+    var calls = GraphTableCalls(key)
+    var edges = graph_edges_words_run(calls, words, n)
+    var wv = gcn_graph_weights(calls, edges, weight, weight_count)
     var store = GraphStore()
     var py = Python()
     with GILReleased(py):
-        store = gcn_graph_store_run(key, words, n, weight, weight_count, normalize, loops, improved, route)
+        store = gcn_graph_store_finish(calls, edges, wv[0], wv[1], n, normalize, loops, improved, route)
     _ = edge_index  # the edge view's buffer pin stays alive through the conversion
     _ = edge_weight  # keep the Python object alive through the copy above
     return graph_store_publish(store^, context)
@@ -771,14 +772,15 @@ def xcnn_sage_forward(layer: PythonObject, args: PythonObject, context: PythonOb
     else:
         var edge_words = _edge_words(edge_index)
         xcnn_numpy(context)   # the published views are ndarrays, as the host arrays were
-        var build_key = xcnn_ref(entries)
-        # RUN: the edge conversion and both CSR views, one call over native storage with the GIL released once
-        # (x_cnn/graph_layer_run.mojo `sage_graph_store_run`; audit lane ACNN wave 6: it called back into Python
-        # for each buffer); PACK: views pinned by one owner, no copy
+        var build_calls = GraphTableCalls(xcnn_ref(entries))
+        # RUN over native storage (x_cnn/graph_layer_run.mojo; audit lane ACNN wave 6: it called back into Python
+        # for each buffer): the caller's edge_index read into int32 rows with the GIL held, as f2ed0dbf1e read it
+        # (second run), then both CSR views with the GIL released once; PACK: views pinned by one owner, no copy
+        var build_edges = graph_edges_words_run(build_calls, edge_words, n)
         var store = GraphStore()
         var build_gil = Python()
         with GILReleased(build_gil):
-            store = sage_graph_store_run(build_key, edge_words, n)
+            store = sage_graph_store_finish(build_calls, build_edges, n)
         _ = edge_index  # the edge view's buffer pin stays alive through the conversion
         var published = graph_store_publish(store^, context)
         g = published[0]
