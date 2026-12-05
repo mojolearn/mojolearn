@@ -45,11 +45,13 @@ def connect():
     return _ENTRY, _CONTEXT
 
 
-def register(cls, formats, save, **tables):
+def register(cls, formats, save, native=None, **tables):
     """Connect one public class at its definition: the saved format (a str,
     or a tuple of the formats its loader reads), its save schema (see
     bindings/archive_schema_native_door.mojo), and the fixed lookup tables its
-    native builder reads (host_archive_* names)."""
+    native builder reads (host_archive_* names). `native` names the format's
+    typed writer (core/native_archive_writer.mojo): `save` then runs it in
+    place of the schema's steps, which `digest_` still reads."""
     from ._mode import SklearnTagsMixin
     _, context = connect()
     if "archive_unavailable" in context:
@@ -64,6 +66,8 @@ def register(cls, formats, save, **tables):
     archive.update(tables)
     if save is not None:
         context["archive_save_schemas"][cls] = save
+        if native is not None:
+            context["archive_save_writers"][cls] = native
         # `digest_` hashes the schema's answer members only (_digest_fields.answer_steps).
         from . import _digest_fields
         _digest_fields.answers(cls, save)

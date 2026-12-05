@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE saved-model writer (lane SAVE, wave 6): per format, the members a model
+file holds, built from typed values. Python-free.
+
+The reader (`core/native_archive_reader.mojo`) checks each format on load;
+this file is the same formats on save: for each format ONE function
+`native_archive_<format>_members` knows the member names, the dtype and word
+order of every metadata vector, the format tag and its version, and returns
+the members in the file's order (member names in byte order, the order the
+old schema interpreter's writer sorted them into,
+bindings/classical_archive_door.mojo `classical_archive_write`). Bytes and
+framing stay `core/native_archive_write.mojo` (NPY headers, CRC, ZIP).
+
+What crosses in: typed scalars (the vectors' words, the mode as fast or
+identical) and `admitted`, the members whose bytes come from the caller's
+objects (a fitted array's own buffer, a str parameter's code points, a class
+table), unpacked by the adapter in name order (the old unpack order, so a
+refusal there comes in the old order). No member is copied here: an admitted
+member keeps the caller's buffer (pinned by the adapter until the write
+returns); a vector is one owned list.
+
+Every vector is the little-endian words the old interpreter stored
+(bindings/archive_schema_native_door.mojo `_schema_put`): `<i8` the Int, `<f8`
+the binary64, `<f4` one round-to-nearest of the binary64, `<i4` the Int after
+the int32 range refusal. A constant text is `archive_string` (the `<U{n}`
+code points `archive_unicode` wrote for the same Python str).
+"""
+from std.memory import bitcast
+from core.native_archive_write import NativeArchiveMember, archive_owned, archive_string, archive_uint
+
+
+# ---- shared member builders (the old interpreter's vector and text members) ----
+
+def archive_i64_words(name: String, words: List[Int]) -> NativeArchiveMember:
+    """An `i8` step's vector: one `<i8` word per item, shape (count,)."""
+    var bytes = List[UInt8](capacity=len(words) * 8)
+    for i in range(len(words)):  # small-loop(words): the fixed items of one saved metadata vector
+        archive_uint(bytes, bitcast[DType.uint64](Int64(words[i])), 8)
+    return archive_owned(name, "<i8", [len(words)], 8, bytes^)
+
+
+def archive_f64_words(name: String, words: List[Float64]) -> NativeArchiveMember:
+    """An `f8` step's vector: one `<f8` word per item, shape (count,)."""
+    var bytes = List[UInt8](capacity=len(words) * 8)
+    for i in range(len(words)):  # small-loop(words): the fixed items of one saved metadata vector
+        archive_uint(bytes, bitcast[DType.uint64](words[i]), 8)
+    return archive_owned(name, "<f8", [len(words)], 8, bytes^)
+
+
+def archive_f32_words(name: String, words: List[Float64]) -> NativeArchiveMember:
+    """An `f4` step's vector: each binary64 item rounded once to binary32
+    (`Float32(...)`, the C cast `Array.from_list(..., "<f4")` made)."""
+    var bytes = List[UInt8](capacity=len(words) * 4)
+    for i in range(len(words)):  # small-loop(words): the fixed items of one saved metadata vector
+        archive_uint(bytes, UInt64(bitcast[DType.uint32](Float32(words[i]))), 4)
+    return archive_owned(name, "<f4", [len(words)], 4, bytes^)
+
+
+def archive_i32_words(name: String, words: List[Int]) raises -> NativeArchiveMember:
+    """An `i4` step's vector, refusing an item outside int32 with the old
+    words (`_schema_put`)."""
+    var bytes = List[UInt8](capacity=len(words) * 4)
+    for i in range(len(words)):  # small-loop(words): the fixed items of one saved metadata vector
+        if words[i] < -2147483648 or words[i] > 2147483647:
+            raise Error("OverflowError: saved int32 field is out of range")
+        archive_uint(bytes, UInt64(bitcast[DType.uint32](Int32(words[i]))), 4)
+    return archive_owned(name, "<i4", [len(words)], 4, bytes^)
+
+
+def archive_mode_member(fast: Bool) -> NativeArchiveMember:
+    """The `numeric_mode` text of a `mode` step: the word `_schema_mode` folded
+    and admitted (only fast or identical pass it)."""
+    var word = String("identical")
+    if fast:
+        word = "fast"
+    return archive_string("numeric_mode", word)
+
+
+def archive_merge_named(var typed: List[NativeArchiveMember],
+                        var admitted: List[NativeArchiveMember]) -> List[NativeArchiveMember]:
+    """The members of two lists, each already in name order, in name order
+    (String byte order, the old writer's `sort` of the member names; names
+    are distinct within a file)."""
+    var result = List[NativeArchiveMember](capacity=len(typed) + len(admitted))
+    while len(typed) or len(admitted):  # small-loop(members): a format's fixed member list
+        if not len(admitted) or (len(typed) and typed[0].name < admitted[0].name):
+            result.append(typed.pop(0))
+        else:
+            result.append(admitted.pop(0))
+    return result^
+
+
+# ---- coordinate descent (ElasticNet / Lasso save, `mojolearn-cd-1`; read by native_archive_cd_plan) ----
+
+comptime ARCHIVE_CD_FORMAT = "mojolearn-cd-1"
+
+
+def native_archive_cd_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                              intercept: Float64, alpha: Float64, l1_ratio: Float64, tol: Float64,
+                              features: Int, fit_intercept: Bool, max_iter: Int,
+                              n_iter: Int) -> List[NativeArchiveMember]:
+    """`admitted` = [coef] (coef_ as held). File order: coef, estimator,
+    format, hyper <f8 [alpha, l1_ratio, tol], intercept <f8 [intercept_],
+    meta <i8 [n_features_in_, fit_intercept, max_iter, n_iter_],
+    numeric_mode."""
+    var typed = List[NativeArchiveMember]()
+    typed.append(archive_string("estimator", estimator))
+    typed.append(archive_string("format", ARCHIVE_CD_FORMAT))
+    var hyper: List[Float64] = [alpha, l1_ratio, tol]
+    typed.append(archive_f64_words("hyper", hyper))
+    var one: List[Float64] = [intercept]
+    typed.append(archive_f64_words("intercept", one))
+    var meta: List[Int] = [features, 1 if fit_intercept else 0, max_iter, n_iter]
+    typed.append(archive_i64_words("meta", meta))
+    typed.append(archive_mode_member(fast))
+    return archive_merge_named(typed^, admitted^)

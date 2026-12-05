@@ -184,6 +184,8 @@ from core.native_archive_cholesky import NativeCholeskyArchivePlan, NativeCholes
 from providers.python.array_layout_boundary_unpack import native_shape_unpack
 from core.linear_metadata import linear_mode_name
 from core.native_archive_cholesky import NativeCholeskyArchiveSaved, native_cholesky_save_factor
+from bindings.classical_keys_unpack import classical_keys
+from core.native_archive_writer import native_archive_cd_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1258,21 +1260,131 @@ def _cholesky_archive_save(model: PythonObject, fields: PythonObject, path: Pyth
     return result
 
 
+# ---- typed save (lane SAVE, wave 6): UNPACK here, the format in core/native_archive_writer.mojo ----
+# A class registered with `native=<word>` (python/mojolearn/_native_archive_bridge.py `register`) saves through
+# its format's core writer: this adapter reads the fields with the interpreter's own leaf helpers in the
+# schema's step order (the same refusals, words and order; no shallow copy of the instance dict, which only the
+# interpreter's derived `choice` fields needed), opens the file after every refusal as `classical_archive_write`
+# did, unpacks the members whose bytes are the caller's objects in member-name order (the old unpack order) and
+# makes ONE core call. The step tuple stays registered: `digest_` runs it (bindings/fitted_digest_door.mojo).
+
+
+def _schema_owner(cls: PythonObject, table: PythonObject) raises -> PythonObject:
+    """The class of `cls`'s ancestry whose entry `archive_schema_lookup` takes
+    (the first one `table` holds), or None: the same walk, the same tests."""
+    var b = builtin_types()
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
+    for i in range(len(mro)):  # driver-loop: over the saving class's ancestry metadata
+        if py_contains(table, mro[i]):
+            return mro[i]
+    return PythonObject(None)
+
+
+def _typed_begin(path: PythonObject, context: PythonObject) raises -> PythonObject:
+    """(file, methods, close): `classical_archive_write`'s opening, made after
+    every field refusal and before any member unpack, as before."""
+    var opened = _archive_open(path, context)
+    var methods = _archive_methods(opened[0], context)
+    return Python.tuple(opened[0], methods, opened[1])
+
+
+def _typed_end(io: PythonObject) raises:
+    """`classical_archive_write`'s `finally`: close a file the save opened."""
+    if Bool(py=io[2]):
+        _ = _archive_file_call(py_item(io[1], classical_keys()[].k_close), io[0])
+
+
+def _typed_fitted(fields: PythonObject, field: String, name: String) raises:
+    """`_native_archive_bridge.fitted(field)`: the `need` step's default
+    refusal."""
+    if not _schema_has(fields, PythonObject(field)):
+        _schema_fail(PythonObject("RuntimeError"), PythonObject("this estimator is not fitted yet"), name)
+
+
+def _typed_int(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> Int:
+    """An `("int", field)` item (`_schema_whole`)."""
+    return _schema_int(_schema_value(fields, PythonObject(field), name), field, context)
+
+
+def _typed_bool(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> Bool:
+    """A `("bool", field)` item (`_schema_whole`: 1 or 0)."""
+    return _schema_truth(_schema_value(fields, PythonObject(field), name), context)
+
+
+def _typed_float(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> Float64:
+    """A `("float", field)` item (`_schema_real`)."""
+    return _schema_float(_schema_value(fields, PythonObject(field), name), context)
+
+
+def _typed_mode(fields: PythonObject, context: PythonObject) raises -> Bool:
+    """The `head()` mode step (prefix "mojolearn: "): True for fast, False for
+    identical (`_schema_mode` admits no other word)."""
+    return String(py=_schema_mode(fields, PythonObject("mojolearn: "), context)) == "fast"
+
+
+def _typed_save_cd(fields: PythonObject, path: PythonObject, name: String,
+                   context: PythonObject) raises -> PythonObject:
+    """ElasticNet / Lasso (`_CD_SCHEMA`, python/mojolearn/_solver_impl.py):
+    fitted(coef_), head, coef, intercept, hyper, meta."""
+    _typed_fitted(fields, "coef_", name)
+    var fast = _typed_mode(fields, context)
+    var coef = _schema_value(fields, PythonObject("coef_"), name)
+    var intercept = _typed_float(fields, "intercept_", name, context)
+    var alpha = _typed_float(fields, "alpha", name, context)
+    var l1_ratio = _typed_float(fields, "l1_ratio", name, context)
+    var tol = _typed_float(fields, "tol", name, context)
+    var features = _typed_int(fields, "n_features_in_", name, context)
+    var fit_intercept = _typed_bool(fields, "fit_intercept", name, context)
+    var max_iter = _typed_int(fields, "max_iter", name, context)
+    var n_iter = _typed_int(fields, "n_iter_", name, context)
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = List[NativeArchiveMember]()
+        admitted.append(_archive_unpack_member("coef", coef, context, pins))
+        members = native_archive_cd_members(admitted^, name, fast, intercept, alpha, l1_ratio, tol,
+                                            features, fit_intercept, max_iter, n_iter)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+    return path
+
+
+def _typed_save(word: String, fields: PythonObject, path: PythonObject, name: String,
+                context: PythonObject) raises -> PythonObject:
+    """The core writer the class registered (`native=` word)."""
+    if word == "cd":
+        return _typed_save_cd(fields, path, name, context)
+    raise Error("RuntimeError: unknown native save writer " + word)
+
+
 def archive_schema_save(model: PythonObject, path: PythonObject, context: PythonObject) raises -> PythonObject:
     """`model.save(path)` for a class with a connected save schema."""
     # Validate connected class descriptors and dictionary keys before lookup
     # or reading any saved field; no __dict__ property or metaclass hook runs.
     var admitted = classical_family_admit(model)
     var cls = py_type(model)
-    var steps = archive_schema_lookup(cls, context["archive_save_schemas"])
-    if steps is None:
+    var schemas = context["archive_save_schemas"]
+    var owner = _schema_owner(cls, schemas)
+    if owner is None:
         raise Error("TypeError: " + String(cls.__name__) + " has no connected save schema")
+    var steps = py_item(schemas, owner)
     # A fitted field may be an ndarray when the caller loaded NumPy.
     classical_connect_numpy(context)
     if py_type(steps) is py_type(PythonObject("")):
         if String(steps) == "native_cholesky":
             return _cholesky_archive_save(model, admitted, path, context)
         raise Error("TypeError: unsupported native saved schema")
+    # The format's core writer when the matched class registered one (one
+    # dictionary read per save).
+    var writers = py_get(context, PythonObject("archive_save_writers"))
+    if writers is not None:
+        var word = py_get(writers, owner)
+        if word is not None:
+            return _typed_save(String(py=word), admitted, path, String(cls.__name__), context)
     # A shallow copy: "choice" steps add derived fields, never to the model.
     var fields = py_call(builtin_types()[].t_dict, admitted)
     _schema_gp_state(fields, steps, context)
