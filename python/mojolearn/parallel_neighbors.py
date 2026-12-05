@@ -92,7 +92,6 @@ class ParallelQueries:
     # per-shard call and the merge are unchanged, so the bytes are too. Since
     # 2026-11-05 the snapshot stays on the workers across calls while the
     # fitted state is unchanged (bindings/parallel_shard_native_door.mojo).
-    # py-out-owed: bindings/parallel_shard_native_door.mojo:1279 shard requests carry Python payloads (shard_map)
     def __init__(self, estimator, *, devices=(0,), rows_per_shard=128):
         _native_parallel_shard('queries_init', (self, estimator, devices, rows_per_shard))
 

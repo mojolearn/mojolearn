@@ -35,7 +35,6 @@ def fit_gaussian_process_classifier(estimator, X, y, *, devices=(0,)):
     # `fit_gaussian_process_classifier`): one binary Laplace fit per
     # one-vs-rest class column on a worker process per device (column i on
     # device i % len(devices)), stored as the plain fit stores them.
-    # py-out-owed: bindings/parallel_shard_native_door.mojo:553 shard requests carry Python payloads (shard_map)
     return _native_parallel_shard('fit_gaussian_process_classifier',
                                   (estimator, X, y, devices))
 
@@ -50,6 +49,5 @@ def predict_gaussian_process_classifier(estimator, X, *, devices=(0,), method='p
     # One native call (`predict_gaussian_process_classifier`): one latent
     # pass per fitted class on a worker process, the class columns folded in
     # canonical order; the plain method's public conversion for our caller.
-    # py-out-owed: bindings/parallel_shard_native_door.mojo:608 shard requests carry Python payloads (shard_map)
     return _native_parallel_shard('predict_gaussian_process_classifier',
                                   (estimator, X, devices, method))

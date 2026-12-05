@@ -99,7 +99,6 @@ def fit_logistic(estimator, X, y, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the owner is the estimator's own compiled entry, reached by a PyObject_Call (family_call); its member has no device-plan route
     return _FAMILY(estimator, 'family_par_public', ('fit_logistic', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -125,7 +124,6 @@ def fit_exponential_smoothing(estimator, *, devices=(0,), series_per_shard=1):
     # a worker process per device, the packed components, statistics and
     # flags placed at each shard's series offset and stored as the plain fit
     # stores them.
-    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _pf._native_parallel_forecast('fit_exponential_smoothing', (estimator, devices, series_per_shard))
 
 
@@ -150,7 +148,6 @@ def fit_gram_estimator(estimator, X, y=None, *, devices=(0,), sample_weight=None
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the owner is the estimator's own compiled entry, reached by a PyObject_Call (family_call); its member has no device-plan route
     return _FAMILY(estimator, 'family_par_public', ('fit_gram_estimator', (X, y, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -182,7 +179,6 @@ def fit_arima(estimator, y, *, devices=(0,), series_per_shard=1, exog=None):
     # whole series in `series_per_shard` ranges, each shard fitted by the
     # plain native fit in a worker process per device (shard i on device
     # i % len(devices)), every fitted array placed at its series offset.
-    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _pf._native_parallel_forecast('fit_arima', (estimator, y, devices, series_per_shard, exog))
 
 
@@ -227,7 +223,6 @@ def fit_coordinate_descent(estimator, X, y, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the owner is the estimator's own compiled entry, reached by a PyObject_Call (family_call); its member has no device-plan route
     return _FAMILY(estimator, 'family_par_public', ('fit_coordinate_descent', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -570,5 +565,4 @@ def transform_rbf_sampler(estimator, X, *, devices=(0,), rows_per_shard=4096):
     Array of shape (n_samples, n_components)
         Equal to ``estimator.transform(X)``.
     """
-    # py-out-owed: bindings/parallel_public_native_door.mojo:489 the shard route: Python payloads through the process pool (family_call of the shard entry)
     return _FAMILY(estimator, 'family_par_public', ('transform_rbf_sampler', (X, devices, rows_per_shard)), _FAMILY_CONTEXT)
