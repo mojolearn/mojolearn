@@ -12,7 +12,9 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.family_cast_impl import family_min_f32, family_max_f32
 from core.host_finite_scan import host_all_finite_f32
 from bindings.metrics_exp_common_run import MX_NONE
-from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
+from bindings.arena_prog_run import (
+    MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run, metric_slots_run_words,
+)
 from std.memory import unsafe_memcpy
 
 # The fold's words per problem (`_FoldCurve._words`: s as two words, F, T, k, a, b, u, v, c).
@@ -597,24 +599,31 @@ def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int
     binary64 score at `value`; the result word (CV_RESULT_*, else 0)."""
     var plan = MetricProgramPlan()
     var weighted = w != 0
-    var addresses = List[Int](capacity=3)
-    var sizes = List[Int](capacity=3)
+    # The input words on the stack, `inputs` of them (lane R1-FUN, wave 7:
+    # two Lists per call before; the old door's run took the UNPACK's own Lists).
+    var addresses: Array[Int, 3] = [0, 0, 0]
+    var sizes: Array[Int, 3] = [0, 0, 0]
+    var inputs = 0
     if program == CV_AUC:
         var X: Int
         var Y: Int
         if form != 0:
             X = plan.input(2 * n)
             Y = plan.input(2 * n)
-            addresses.append(a0)
-            addresses.append(a1)
-            sizes.append(2 * n)
-            sizes.append(2 * n)
+            addresses[0] = a0
+            addresses[1] = a1
+            sizes[0] = 2 * n
+            sizes[1] = 2 * n
+            inputs = 2
         else:
             X = plan.input_words(_cv_words(a0, n))
             Y = plan.input_words(_cv_words(a1, n))
         var OUT = plan.want(plan.alloc(3), 3, -1, 1)
         plan.stage_op("auc_xy", 1, [n, X, Y, OUT, CV_AX_CHUNK])
-        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+        var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs,
+                                           slots)
+        _ = addresses
+        _ = sizes
         var flags = arena.i32(OUT + 2)
         if (flags & CV_AX_NEG) and (flags & CV_AX_POS):
             return CV_RESULT_NOT_MONOTONIC
@@ -624,31 +633,42 @@ def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int
         var binary = form != 0
         var got = top_k_stages(plan, n, binary, topk, k, threshold, weighted)
         if top_k_reads_scores(binary, topk):
-            addresses.append(a0)
-            sizes.append(n if binary else n * k)
-        addresses.append(a1)
-        sizes.append(n)
+            addresses[inputs] = a0
+            sizes[inputs] = n if binary else n * k
+            inputs += 1
+        addresses[inputs] = a1
+        sizes[inputs] = n
+        inputs += 1
         if weighted:
-            addresses.append(w)
-            sizes.append(n)
-        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+            addresses[inputs] = w
+            sizes[inputs] = n
+            inputs += 1
+        var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs,
+                                           slots)
+        _ = addresses
+        _ = sizes
         _cv_set(value, top_k_value(arena, got[0], got[1], n, normalize))
         return 0
     # the average precisions: the scores, the flags or codes, the weights
-    addresses.append(a0)
-    sizes.append(n if program == CV_AP_BINARY else n * k)
-    addresses.append(a1)
-    sizes.append(n)
+    addresses[0] = a0
+    sizes[0] = n if program == CV_AP_BINARY else n * k
+    addresses[1] = a1
+    sizes[1] = n
+    inputs = 2
     if weighted:
-        addresses.append(w)
-        sizes.append(n)
+        addresses[2] = w
+        sizes[2] = n
+        inputs = 3
     if program == CV_AP_BINARY or program == CV_AP_MICRO:
         var fold: Int
         if program == CV_AP_BINARY:
             fold = ap_binary_stages(plan, n, weighted)
         else:
             fold = ap_micro_stages(plan, n, k, weighted)
-        var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+        var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs,
+                                           slots)
+        _ = addresses
+        _ = sizes
         var zero = False
         var score = ap_fold_value(arena, fold, zero)
         if zero:
@@ -656,7 +676,9 @@ def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int
         _cv_set(value, score)
         return 0
     var o = ap_ovr_stages(plan, n, k, weighted, form != 0, form == 2)
-    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs, slots)
+    _ = addresses
+    _ = sizes
     var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=per_class)
     if not ap_ovr_edge(arena, o, k):
         if form == 0:
@@ -722,20 +744,22 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     var S = plan.input(n)
     var POS = plan.input(n)
     var W = MX_NONE
-    var addresses = List[Int](capacity=3)
-    var sizes = List[Int](capacity=3)
-    addresses.append(a0)
-    sizes.append(n)
-    addresses.append(a1)
-    sizes.append(n)
+    # The input words on the stack (lane R1-FUN, wave 7: two Lists per call
+    # before; the old door's run took the UNPACK's own Lists).
+    var addresses: Array[Int, 3] = [a0, a1, w]
+    var sizes: Array[Int, 3] = [n, n, n]
+    var inputs = 2
     if w != 0:
         W = plan.input(n)
-        addresses.append(w)
-        sizes.append(n)
+        inputs = 3
     var score = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)
     var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)
     if program == CV_REPORT:
-        return _cv_report(route, plan, S, POS, W, n, form != 0, addresses, sizes, slots, score, count, outs)
+        var word = _cv_report(route, plan, S, POS, W, n, form != 0, Int(addresses.unsafe_ptr()),
+                              Int(sizes.unsafe_ptr()), inputs, slots, score, count, outs)
+        _ = addresses
+        _ = sizes
+        return word
     var kind = CV_CO_ROC if program == CV_ROC else CV_CO_DET
     var order = plan.scratch(n)
     var cnt = plan.scratch(1)
@@ -760,7 +784,9 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
         plan.stage_op("curve_out", 1, [kind, n, CF, CF + n, CF + 2 * n, CM, drop_flag, OUT, LEN])
     else:
         plan.stage_op("curve_out", 1, [kind, n, fps, tps, thr, cnt, drop_flag, OUT, LEN])
-    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs, slots)
+    _ = addresses
+    _ = sizes
     var m = arena.i32(LEN)
     var status = arena.i32(LEN + 1)
     if status == CV_CO_EMPTY:
@@ -776,10 +802,12 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
 
 
 def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int, W: Int, n: Int, curves: Bool,
-               addresses: List[Int], sizes: List[Int], slots: List[Int], score: MutPointer[Float64, MutUntrackedOrigin],
-               count: MutPointer[Int, MutUntrackedOrigin], outs: Int) raises -> Int:
+               addresses: Int, sizes: Int, inputs: Int, slots: List[Int],
+               score: MutPointer[Float64, MutUntrackedOrigin], count: MutPointer[Int, MutUntrackedOrigin],
+               outs: Int) raises -> Int:
     """`curve_sized_run`'s CV_REPORT: the door's two curves (ROC, AP), their
-    folds and scores and, with `curves`, their sized outputs."""
+    folds and scores and, with `curves`, their sized outputs. `addresses` /
+    `sizes`: the caller's `inputs` input words (`metric_slots_run_words`)."""
     var made = List[Int](capacity=8)
     for _ in range(2):  # driver-loop: the report's fixed ROC/AP pair
         var order = plan.scratch(n)
@@ -817,7 +845,7 @@ def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int
                                            lengths])
             curve_out.append(output)
             curve_out.append(lengths)
-    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+    var arena = metric_slots_run_words(route, plan, addresses, sizes, inputs, slots)
     var word = 0
     if arena.i32(results[1]) == 1:
         word |= CV_REPORT_ONE_CLASS
