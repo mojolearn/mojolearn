@@ -2044,7 +2044,8 @@ def _typed_save_kmeans(admitted: PythonObject, steps: PythonObject, path: Python
     ints.append(_typed_dim(fields, "cluster_centers_", 0, name, context))
     ints.append(_typed_dim(fields, "cluster_centers_", 1, name, context))
     var size = 1
-    for dimension in _schema_shape(_schema_value(fields, PythonObject("labels_"), name), context):  # driver-loop: saved array rank metadata
+    var label_shape = _schema_shape(_schema_value(fields, PythonObject("labels_"), name), context)
+    for dimension in label_shape:  # driver-loop: saved array rank metadata
         size *= dimension
     ints.append(size)
     ints.append(_typed_int(fields, "n_iter_", name, context))
