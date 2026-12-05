@@ -1982,22 +1982,39 @@ def host_archive_refusal_in(text: String, members: List[NativeArchiveDecoded], p
         var part = String(parts[i])
         if i % 2 == 0:
             result += part
-        elif part == "W":
+            continue
+        if i == len(parts) - 1:
+            # An unclosed mark is text (lane ARCH2: never index a placeholder that is not one).
+            result += mark + part
+            continue
+        # Only the reader's own placeholders are replaced (`W`, `U`, `K:arg`); anything else between two
+        # marks is kept verbatim. Saved texts reach a refusal only through `T:` / `R:` and other file
+        # text through `archive_escaped`, so a mark character in a file cannot forge a placeholder.
+        var pieces = part.split(":")
+        var kind = String(pieces[0]) if len(pieces) == 2 else String("")
+        var arg = String(pieces[1]) if len(pieces) == 2 else String("")
+        if part == "W":
             result += host_archive_where(path, context)
-        elif part.startswith("F:"):
-            var bits = Int64(atol(String(part.split(":")[1])))
+        elif part == "U":
+            result += mark
+        elif kind == "F":
+            var bits = Int64(atol(arg))
             result += host_archive_float_repr(bitcast[DType.float64](bits))
-        elif part.startswith("I:"):
+        elif kind == "T":
+            # str() of a saved text (the old message embedded the text itself).
+            result += String(host_archive_text_pack(members, arg, context))
+        elif kind == "I":
             # repr(int(value)) of a finite float (UMAP's saved metric code).
-            var bits = Int64(atol(String(part.split(":")[1])))
+            var bits = Int64(atol(arg))
             result += _archive_builtin_repr(py_call(builtin_types()[].t_int, PythonObject(bitcast[DType.float64](bits))))
-        elif part.startswith("S:"):
-            result += host_archive_sorted(tables[Int(atol(String(part.split(":")[1])))])
-        elif part.startswith("L:"):
-            result += _archive_builtin_repr(py_call(builtin_types()[].t_list, tables[Int(atol(String(part.split(":")[1])))]))
+        elif kind == "S":
+            result += host_archive_sorted(tables[Int(atol(arg))])
+        elif kind == "L":
+            result += _archive_builtin_repr(py_call(builtin_types()[].t_list, tables[Int(atol(arg))]))
+        elif kind == "R":
+            result += _archive_builtin_repr(host_archive_text_pack(members, arg, context))
         else:
-            var name = String(part.split(":")[1])
-            result += _archive_builtin_repr(host_archive_text_pack(members, name, context))
+            result += mark + part + mark
     return result
 
 

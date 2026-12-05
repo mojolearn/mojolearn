@@ -56,6 +56,29 @@ def archive_repr_text(name: String) -> String:
     return archive_mark() + "R:" + name + archive_mark()
 
 
+def archive_text_shown(name: String) -> String:
+    """`str()` of the saved text member `name` (`_archive_string`), filled by
+    the adapter. A refusal never embeds a saved text raw: a text holding the
+    mark character would be read as a placeholder (lane ARCH2)."""
+    return archive_mark() + "T:" + name + archive_mark()
+
+
+def archive_escaped(text: String) -> String:
+    """`text` (a refusal carrying file content, e.g. a model-text parse
+    error) with each mark character turned into the `U` placeholder, which
+    the adapter turns back into the character."""
+    return text.replace(archive_mark(), archive_mark() + "U" + archive_mark())
+
+
+def _archive_gbdt_parse(text: String) raises -> HostArchiveGBDT:
+    """`host_archive_gbdt_text`, its refusals escaped (they may quote the
+    saved model text)."""
+    try:
+        return host_archive_gbdt_text(text)
+    except problem:
+        raise Error(archive_escaped(String(problem)))
+
+
 def archive_repr_float(value: Float64) -> String:
     """`repr()` of a Python float (its bit pattern, filled by the adapter)."""
     return archive_mark() + "F:" + String(Int(bitcast[DType.int64](value))) + archive_mark()
@@ -419,7 +442,8 @@ def native_archive_public_forest_plan(members: List[NativeArchiveDecoded], numpy
     var plan = NativeArchivePlan()
     var saved = archive_text(members, "estimator", numpy, print_mode)
     if saved != class_name:
-        raise Error(archive_where() + " was saved by " + saved + ", not " + class_name)
+        raise Error(archive_where() + " was saved by " + archive_text_shown("estimator") + ", not "
+                    + archive_escaped(class_name))
     archive_layout(layout)
     _ = archive_text_points(members, "device", numpy, print_mode)
     if groves:
@@ -513,7 +537,9 @@ def native_archive_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
         for name in losses:  # small-loop(losses): the class's saved losses
             known = known or name == loss
         if not known:
-            raise Error("mojolearn: a " + estimator + " archive with loss " + loss + "; that class saves "
+            # `estimator` is the saved estimator text: shown through its mark, as the loss.
+            raise Error("mojolearn: a " + archive_text_shown("estimator") + " archive with loss "
+                        + archive_text_shown("loss") + "; that class saves "
                         + archive_join(losses, ", ") + " only, the file is corrupt")
     var meta = archive_exact(members, "meta", "<i8")
     if archive_rank(members[meta]) != 1 or members[meta].layout.count < 3:
@@ -537,14 +563,14 @@ def native_archive_gbdt_text_plan(members: List[NativeArchiveDecoded], mut plan:
     layout refusal (`layout`, where the old loader allocated), the category
     map and the importances. Returns the parsed text (the adapter publishes
     it as `_arrays`, as `host_archive_gbdt_state` does)."""
-    var parsed = host_archive_gbdt_text(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]]))
+    var parsed = _archive_gbdt_parse(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]]))
     ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
     if archive_i64(meta, 0) != parsed.metadata["n_input_features"] or archive_i64(meta, 1) != parsed.metadata["dim"]:
         raise Error("saved gradient boosting metadata disagrees with its model text")
     if archive_f64(members[plan.blocks[ARCHIVE_GBDT_BIAS]], 0) != parsed.bias:
         raise Error("saved gradient boosting bias disagrees with its model text")
     if not binding:
-        raise Error("ImportError: " + binding_error)
+        raise Error("ImportError: " + archive_escaped(binding_error))
     if archive_has(members, "numeric_mode"):
         var mode = archive_text(members, "numeric_mode", numpy, print_mode)
         if mode != "fast" and mode != "identical":
@@ -567,7 +593,8 @@ def native_archive_public_gbdt_plan(members: List[NativeArchiveDecoded], numpy: 
     var plan = NativeArchivePlan()
     var saved = archive_text(members, "estimator", numpy, print_mode)
     if saved != class_name:
-        raise Error(archive_where() + " was saved by " + saved + ", not " + class_name)
+        raise Error(archive_where() + " was saved by " + archive_text_shown("estimator") + ", not "
+                    + archive_escaped(class_name))
     archive_layout(layout)
     var mode = native_archive_field_index(members, "numeric_mode")
     if mode >= 0:
@@ -733,7 +760,7 @@ struct ArchiveClass(Copyable, Movable):
 def archive_layout(layout: String) raises:
     """The loading class's layout refusal, where the old loader allocated."""
     if layout.byte_length():
-        raise Error(layout)
+        raise Error(archive_escaped(layout))
 
 
 def archive_ancestry(members: List[NativeArchiveDecoded], ancestry: ArchiveClass, numpy: Bool,
