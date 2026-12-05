@@ -83,7 +83,8 @@ from providers.python.estimator_binding_pyapi_door import estimator_binding_host
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 from providers.python.hierarchy_settings_pyapi_unpack import AggloSettings
 
-from std.python._cpython import GILReleased
+from std.python._cpython import GILReleased, PyObjectPtr
+from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING, PENDING_PYTHON_ERROR
 from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
@@ -657,6 +658,75 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     return owner
 
 
+# = hierarchy/hierarchy_member.mojo AGGLO_DEFER_CLUSTERS / AGGLO_DEFER_THRESHOLD / AGGLO_DEFERRED_MARKER
+# (family-local FIT flags; spelled here so this adapter does not import the member module).
+comptime _AGGLO_DEFER_CLUSTERS = 1 << 47
+comptime _AGGLO_DEFER_THRESHOLD = 1 << 48
+comptime _AGGLO_DEFERRED_MARKER = "mojolearn-agglo: the door's deferred parameter refusal"
+
+
+struct _AggloDeferred(Movable):
+    """A refusal of `int(n_clusters)` or `float(distance_threshold)` held until the member reaches the old
+    door's admission point. `flag`: which (0: none). A Python exception the admission raised (the stash
+    sentinel PYTHON_ERROR_PENDING) is taken out of the shared pending slot into `words` (type, value,
+    traceback references, owned here) so a later admission's stash cannot overwrite it; else `text`."""
+    var flag: Int
+    var text: String
+    var words: List[Int]
+
+    def __init__(out self):
+        self.flag = 0
+        self.text = String("")
+        self.words = List[Int]()
+
+
+def _agglo_pending_release(words: List[Int]):
+    """Drop the three owned references of a fetched exception (a held refusal that is never raised)."""
+    if len(words) != 3 or (words[0] == 0 and words[1] == 0 and words[2] == 0):
+        return
+    for i in range(3):  # small-loop(three owned CPython exception references)
+        if words[i] != 0:
+            # The owned reference adopted and dropped (bindings/arena_owner_door.mojo `arena_unpin`'s form).
+            var raw = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=words[i])
+            var owned = PythonObject(from_owned=PyObjectPtr(upcast_from=Optional(raw)))
+            _ = owned^
+
+
+def _agglo_defer(error: Error, mut deferred: _AggloDeferred, flag: Int) raises:
+    """Hold `error` (the first refusal only; a second one is released: the old door never reached it)."""
+    var text = String(error)
+    var taken = List[Int]()
+    if text == PYTHON_ERROR_PENDING:
+        var pending = PENDING_PYTHON_ERROR.get_or_create_ptr()
+        taken = pending[].words.copy()
+        pending[].words = List[Int](length=3, fill=0)
+    if deferred.flag != 0:
+        _agglo_pending_release(taken)
+        return
+    deferred.flag = flag
+    deferred.text = text^
+    deferred.words = taken^
+
+
+def _agglo_deferred_drop(mut deferred: _AggloDeferred):
+    _agglo_pending_release(deferred.words)
+    deferred.words = List[Int]()
+    deferred.flag = 0
+
+
+def _agglo_deferred_error(mut deferred: _AggloDeferred) raises -> Error:
+    """The held refusal as the old door raised it: a held Python exception goes back into the shared pending
+    slot (whatever another admission stashed there is released first) behind the stash sentinel."""
+    if len(deferred.words) == 3:
+        var pending = PENDING_PYTHON_ERROR.get_or_create_ptr()
+        var previous = pending[].words.copy()
+        pending[].words = deferred.words.copy()
+        _agglo_pending_release(previous)
+        deferred.words = List[Int]()
+    deferred.flag = 0
+    return Error(deferred.text)
+
+
 def agglo_public_fit(model: PythonObject, fields: PythonObject, settings: AggloSettings, estimators: PythonObject,
     solver: PythonObject, cluster: PythonObject, neighbors: PythonObject, x_snapshot: ArrayMetadata,
     x_pin: ArrayPin, context: PythonObject) raises:
@@ -681,38 +751,68 @@ def agglo_public_fit(model: PythonObject, fields: PythonObject, settings: AggloS
     var d = x_snapshot.shape[1]
     var solver_route = options.solver_route()
     var has_clusters = settings.n_clusters is not None
-    var clusters = agglo_integer_admitted(settings.n_clusters) if has_clusters else 0
-    var threshold = agglo_float_admitted(settings.distance_threshold) if options.has_threshold else Float64(0)
-    # `_agglo_legacy` reads the platform rule only past the dense bound (the member applies the 64-feature one).
+    # `_agglo_legacy` reads the platform rule only past the dense bound (the member applies the 64-feature one),
+    # in its row check's arguments: before `int(n_clusters)`.
     var fast = solver_route and n > AGGLO_PAIRWISE_MAX_ROWS and _fast_mst(d)
+    # THE OLD DOOR'S ORDER (wave 7 round 2, lane R2-CLU): `int(n_clusters)` and `float(distance_threshold)` came
+    # after the route's row / precomputed / zero-row checks (and the threshold after the connectivity read), which
+    # run in the member. A refusal of either is HELD here (`_AggloDeferred`, a pending Python exception taken out
+    # of the shared slot) and the member raises a marker at the old point (AGGLO_DEFER_CLUSTERS /
+    # AGGLO_DEFER_THRESHOLD); the except below turns it back into this refusal. A valid fit: no extra work.
+    var deferred = _AggloDeferred()
+    var clusters = 0
+    if has_clusters:
+        try:
+            clusters = agglo_integer_admitted(settings.n_clusters)
+        except error:
+            _agglo_defer(error, deferred, _AGGLO_DEFER_CLUSTERS)
+    var threshold = Float64(0)
+    if options.has_threshold:
+        try:
+            threshold = agglo_float_admitted(settings.distance_threshold)
+        except error:
+            # Both refused: `int(n_clusters)` came first; this second refusal is dropped.
+            _agglo_defer(error, deferred, _AGGLO_DEFER_THRESHOLD)
     var head = PythonObject(None)
-    var plan = _agglo_public_plan(model, estimators, context, head)
-    var tail = _agglo_fit_entries(plan.route, options, solver, cluster, neighbors)
-    var pins = Python.tuple(head[0], head[1], tail[0], tail[1], tail[2], tail[3])
-    var words: List[Float64] = [Float64(_KIND_AGGLO), Float64(clusters), 1.0 if fast else 0.0,
-        Float64(options.linkage), Float64(options.metric), 1.0 if options.constrained else 0.0,
-        1.0 if options.has_threshold else 0.0, 1.0 if options.compute_distances else 0.0,
-        1.0 if options.prediction_data else 0.0, Float64(options.full_tree), threshold,
-        1.0 if has_clusters else 0.0]
-    # The connectivity matrix is read for this X as `_agglo_x` read it (`hierarchy_connectivity`, dense by
-    # pointer) and LENT to the fit (MEMBER_CONN_BORROWED: no copy into the words); its refusal is raised by
-    # the member in `_agglo_x`'s place (after the row, zero-row and cluster checks).
+    var plan = MemberPlan()
+    var pins = PythonObject(None)
     var aux = HierarchyConnectivity(PythonObject(None), PythonObject(None), 0, 0, -1, 0)
     var refusal = String("")
-    if options.constrained:
-        try:
-            aux = hierarchy_connectivity(connectivity, n, context)
-        except error:
-            refusal = String(error)
-        var conn: List[Float64] = [Float64(n), 0.0, Float64(aux.edges if refusal.byte_length() == 0 else 0),
-            Float64(aux.mode if refusal.byte_length() == 0 else 0), Float64(refusal.byte_length())]
-        words.extend(conn^)
-        member_words_append_text(words, refusal)
-    else:
-        var empty: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0]
-        words.extend(empty^)
-    plan.params = words^
-    var call = member_new(plan)
+    try:
+        plan = _agglo_public_plan(model, estimators, context, head)
+        var tail = _agglo_fit_entries(plan.route, options, solver, cluster, neighbors)
+        pins = Python.tuple(head[0], head[1], tail[0], tail[1], tail[2], tail[3])
+        var words: List[Float64] = [Float64(_KIND_AGGLO), Float64(clusters), 1.0 if fast else 0.0,
+            Float64(options.linkage), Float64(options.metric), 1.0 if options.constrained else 0.0,
+            1.0 if options.has_threshold else 0.0, 1.0 if options.compute_distances else 0.0,
+            1.0 if options.prediction_data else 0.0, Float64(options.full_tree), threshold,
+            1.0 if has_clusters else 0.0]
+        # The connectivity matrix is read for this X as `_agglo_x` read it (`hierarchy_connectivity`, dense by
+        # pointer) and LENT to the fit (MEMBER_CONN_BORROWED: no copy into the words); its refusal is raised by
+        # the member in `_agglo_x`'s place (after the row, zero-row and cluster checks).
+        if options.constrained:
+            try:
+                aux = hierarchy_connectivity(connectivity, n, context)
+            except error:
+                refusal = String(error)
+            var conn: List[Float64] = [Float64(n), 0.0, Float64(aux.edges if refusal.byte_length() == 0 else 0),
+                Float64(aux.mode if refusal.byte_length() == 0 else 0), Float64(refusal.byte_length())]
+            words.extend(conn^)
+            member_words_append_text(words, refusal)
+        else:
+            var empty: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0]
+            words.extend(empty^)
+        plan.params = words^
+    except error:
+        # A held refusal is released when something before the fit raises (its references are owned here).
+        _agglo_deferred_drop(deferred)
+        raise error^
+    var call = MemberCall(plan.route)
+    try:
+        call = member_new(plan)
+    except error:
+        _agglo_deferred_drop(deferred)
+        raise error^
     var py = Python()
     try:
         call.x = MemberMatrix(x_snapshot.source.addr, n, d)
@@ -720,12 +820,21 @@ def agglo_public_fit(model: PythonObject, fields: PythonObject, settings: AggloS
             call.flags = MEMBER_CONN_BORROWED
             if refusal.byte_length() == 0 and aux.count > 0:
                 call.y = MemberMatrix(aux.address, 1, aux.count)
+        call.flags |= deferred.flag
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
+        if deferred.flag != 0:
+            if String(error) == _AGGLO_DEFERRED_MARKER:
+                # The member reached the old door's admission point: its held refusal, as the door raised it.
+                var held = _agglo_deferred_error(deferred)
+                raise held^
+            # Another refusal came first (the old door's order): the held one is released.
+            _agglo_deferred_drop(deferred)
         raise error^
-    # The borrowed X and connectivity words stay alive through the fit above.
+    # The borrowed X and connectivity words stay alive through the fit above. (With a held refusal the member
+    # always raised its marker above: a held flag never reaches this point.)
     _ = aux^
     _ = x_snapshot
     _ = x_pin.keep
