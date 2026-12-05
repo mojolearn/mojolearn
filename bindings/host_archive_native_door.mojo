@@ -53,6 +53,8 @@ from core.native_archive_reader import (
     native_archive_cd_plan, ARCHIVE_CD_COEF, ARCHIVE_CD_FEATURES, ARCHIVE_CD_FIT_INTERCEPT, ARCHIVE_CD_MAX_ITER,
     ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL, ARCHIVE_CD_INTERCEPT,
     native_archive_kmeans_plan, ARCHIVE_KMEANS_CENTERS, ARCHIVE_KMEANS_LABELS,
+    native_archive_decomposition_plan, ARCHIVE_DECOMP_COMPONENTS, ARCHIVE_DECOMP_SINGULAR, ARCHIVE_DECOMP_MEAN,
+    ARCHIVE_DECOMP_VARIANCE, ARCHIVE_DECOMP_RATIO,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -199,40 +201,42 @@ def host_archive_matrix(arrays: PythonObject, name: String, dtype: String, rows:
     return value
 
 
-def host_archive_decomposition(cls: PythonObject, arrays: PythonObject, pca: Bool, path: PythonObject,
-                               context: PythonObject) raises -> PythonObject:
+def host_archive_decomposition(cls: PythonObject, members: List[NativeArchiveDecoded], pca: Bool, path: PythonObject,
+                               context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep PCA.load's and TruncatedSVD.load's wording.
-    var meta = host_archive_meta(arrays, "meta", 4 if pca else 2, path, context)
-    var nc = classical_i64(meta, 0)
-    var nf = classical_i64(meta, 1)
-    var where = host_archive_where(path, context)
-    var model = host_archive_object(cls, arrays, context)
+    # The refusals keep PCA.load's and TruncatedSVD.load's wording (the reader's).
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_decomposition_plan(members, classical_numpy(context), print_mode, pca, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    var solver = _archive_string(arrays, "svd_solver" if pca else "algorithm", context)
-    host_archive_mode(arrays, fields, context)
+    var solver = host_archive_text_pack(members, "svd_solver" if pca else "algorithm", context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    var nc = plan.ints[0]
     py_setitem(fields, nk[].k_n_components, nc)
     py_setitem(fields, nk[].k_n_components_, nc)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[1])
     py_setitem(fields, nk[].k_tol, 0.0)
     py_setitem(fields, nk[].k_n_oversamples, 10)
     py_setitem(fields, nk[].k_power_iteration_normalizer, "auto")
     py_setitem(fields, nk[].k_random_state, PythonObject(None))
-    py_setitem(fields, nk[].k_components_, host_archive_matrix(arrays, "components", "<f4", nc, nf, path, context))
+    py_setitem(fields, nk[].k_components_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_COMPONENTS]], "<f4", context))
     if pca:
         py_setitem(fields, nk[].k_copy, True)
-        py_setitem(fields, nk[].k_whiten, classical_i64(meta, 3) != 0)
+        py_setitem(fields, nk[].k_whiten, plan.ints[3] != 0)
         py_setitem(fields, nk[].k_svd_solver, solver)
         py_setitem(fields, nk[].k_iterated_power, "auto")
-        py_setitem(fields, nk[].k_mean_, host_archive_sized(arrays, "mean", "<f4", nf, where + " mean_ does not match n_features_in_", context))
-        py_setitem(fields, nk[].k_singular_values_, host_archive_sized(arrays, "singular_values", "<f4", nc, where + " singular_values_ does not match n_components_", context))
-        py_setitem(fields, nk[].k_explained_variance_, host_archive_sized(arrays, "explained_variance", "<f4", nc, where + " explained_variance_ does not match n_components_", context))
-        py_setitem(fields, nk[].k_explained_variance_ratio_, host_archive_sized(arrays, "explained_variance_ratio", "<f4", nc, where + " explained_variance_ratio_ does not match n_components_", context))
-        var noise = host_archive_sized(arrays, "noise_variance", "<f8", 1, where + " noise_variance must hold one value", context)
-        py_setitem(fields, nk[].k_noise_variance_, classical_f64(noise, 0))
-        py_setitem(fields, nk[].k_n_samples_, classical_i64(meta, 2))
+        py_setitem(fields, nk[].k_mean_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_MEAN]], "<f4", context))
+        py_setitem(fields, nk[].k_singular_values_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_SINGULAR]], "<f4", context))
+        py_setitem(fields, nk[].k_explained_variance_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_VARIANCE]], "<f4", context))
+        py_setitem(fields, nk[].k_explained_variance_ratio_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_RATIO]], "<f4", context))
+        py_setitem(fields, nk[].k_noise_variance_, plan.reals[0])
+        py_setitem(fields, nk[].k_n_samples_, plan.ints[2])
     else:
-        py_setitem(fields, nk[].k_singular_values_, host_archive_sized(arrays, "singular_values", "<f4", nc, where + " singular_values does not match n_components_", context))
+        py_setitem(fields, nk[].k_singular_values_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_SINGULAR]], "<f4", context))
         py_setitem(fields, nk[].k_algorithm, solver)
         py_setitem(fields, nk[].k_n_iter, 5)
     return model
@@ -2809,6 +2813,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-kmeans-1":
         _host_archive_admit(members, context)
         result.value = host_archive_kmeans(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-pca-1" or fmt == "mojolearn-tsvd-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_decomposition(cls, members, fmt == "mojolearn-pca-1", path, context, print_mode)
     elif fmt == "mojolearn-gbdt-1":
         _host_archive_admit(members, context)
         if public:
@@ -2860,8 +2867,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
     var model = PythonObject(None)
     if decoded.built:
         model = decoded.value
-    elif fmt == "mojolearn-pca-1" or fmt == "mojolearn-tsvd-1":
-        model = host_archive_decomposition(cls, arrays, fmt == "mojolearn-pca-1", path, context)
     elif fmt == "mojolearn-kernel-ridge-1" or fmt == "mojolearn-nystroem-1" or fmt == "mojolearn-rbf-sampler-1":
         model = host_archive_kernel(cls, arrays, 0 if fmt == "mojolearn-kernel-ridge-1" else (1 if fmt == "mojolearn-nystroem-1" else 2), path, context)
     elif fmt == "mojolearn-embedding-1":

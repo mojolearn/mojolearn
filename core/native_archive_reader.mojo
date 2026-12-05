@@ -753,6 +753,51 @@ def native_archive_kmeans_plan(members: List[NativeArchiveDecoded], numpy: Bool,
     return plan^
 
 
+# ---- decomposition (PCA / TruncatedSVD load, `mojolearn-pca-1` / `mojolearn-tsvd-1`) ----
+
+comptime ARCHIVE_DECOMP_COMPONENTS = 0   # blocks: components, singular values, then (PCA) mean, variance, ratio
+comptime ARCHIVE_DECOMP_SINGULAR = 1
+comptime ARCHIVE_DECOMP_MEAN = 2
+comptime ARCHIVE_DECOMP_VARIANCE = 3
+comptime ARCHIVE_DECOMP_RATIO = 4
+# ints: n_components, n_features_in_, then (PCA) n_samples_, whiten; reals (PCA): noise_variance_
+
+
+def native_archive_decomposition_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, pca: Bool,
+                                      ancestry: List[String]) raises -> NativeArchivePlan:
+    """PCA.load / TruncatedSVD.load (the old `host_archive_decomposition`, in
+    its order): meta (4 / 2), the saving class, the solver text, the mode,
+    components (nc, nf), then PCA's mean, singular values, variances, ratio
+    and noise variance, or TruncatedSVD's singular values."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 4 if pca else 2)
+    var nc = archive_i64(members[meta], 0)
+    var nf = archive_i64(members[meta], 1)
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    _ = archive_text_points(members, "svd_solver" if pca else "algorithm", numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var components = archive_matrix(members, "components", "<f4", nc, nf)
+    plan.ints = [nc, nf]
+    if pca:
+        var mean = archive_sized(members, "mean", "<f4", nf, archive_where() + " mean_ does not match n_features_in_")
+        var singular = archive_sized(members, "singular_values", "<f4", nc,
+                                     archive_where() + " singular_values_ does not match n_components_")
+        var variance = archive_sized(members, "explained_variance", "<f4", nc,
+                                     archive_where() + " explained_variance_ does not match n_components_")
+        var ratio = archive_sized(members, "explained_variance_ratio", "<f4", nc,
+                                  archive_where() + " explained_variance_ratio_ does not match n_components_")
+        var noise = archive_sized(members, "noise_variance", "<f8", 1, archive_where() + " noise_variance must hold one value")
+        plan.blocks = [components, singular, mean, variance, ratio]
+        plan.reals = [archive_f64(members[noise], 0)]
+        plan.ints.append(archive_i64(members[meta], 2))
+        plan.ints.append(archive_i64(members[meta], 3))
+    else:
+        var singular = archive_sized(members, "singular_values", "<f4", nc,
+                                     archive_where() + " singular_values does not match n_components_")
+        plan.blocks = [components, singular]
+    return plan^
+
+
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
     var text = archive_text_string(points)
     for name in names:  # small-loop(names): a fixed name table
