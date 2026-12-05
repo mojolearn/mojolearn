@@ -41,7 +41,6 @@ from bindings.member_owner_unpack import MemberOwner
 from bindings.classical_arrays_door import classical_address
 from bindings.py_balanced import py_call, py_get, py_type, py_setitem, py_contains
 from bindings.scaler_lifecycle_native_door import scaler_entries, scaler_requested_mode
-from bindings.scaler_door_unpack import scaler_door_calls
 # Lane pyout-w4d-L6: the route admission and the Binarizer / Normalizer admission and import moved unchanged to the
 # leaf providers/python/member_prep_route_unpack.mojo (the stateless door's adapters import it without a cycle).
 from providers.python.member_prep_route_unpack import (
@@ -54,12 +53,11 @@ from providers.python.member_prep_route_unpack import (
     prep_spline_admit as _spline_admit, prep_spline_state as _spline_state,
     prep_ordinal_admit as _ordinal_admit, prep_onehot_admit as _onehot_admit, prep_encoder_state as _encoder_state,
 )
-from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
-from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
-from bindings.prep_stateless_words_unpack import _fam as stateless_fam
+# Lane pyout-w5-L6 (dead-door sweep): the imports only the moved admissions read are dropped (stateless_entries /
+# stateless_caps, normalizer_norm, stateless_fam, IDN_STATS_BLOCKED, the IMP_* codes, XprepCaps, xprep_caps, the
+# device-route names, scaler_door_calls and the moved kinds' word counts).
 from bindings.classical_arrays_door import classical_typed
 from x_prep.prep_stateless_native_run import I64P, _poly_powers
-from bindings.prep_encode_words_unpack import IDN_STATS_BLOCKED
 from bindings.prep_encode_native_door import (
     _int_list as enc_int_list, encode_auto_categories, encode_drop_fields, encode_infrequent_fields,
 )
@@ -67,34 +65,25 @@ from bindings.prep_encode_native_door import (
 # they read live in bindings/prep_encode_cats_unpack.mojo.
 from bindings.prep_encode_cats_run import CatAuto, CatInfrequent
 from bindings.prep_encode_onehot_run import OH_DROP_NONE
-from bindings.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
-from bindings.x_prep_native_owner_run import XprepCaps
 from bindings.scaler_route_unpack import (
     scaler_route_held, scaler_held_caps, scaler_held_flags, ScalerHeld, SCALER_CAP_MAXABS_DIRECT,
 )
-from bindings.x_prep_native_owner_door import xprep_caps, xprep_storage, xprep_take
+from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.robust_native_unpack import _quantiles as robust_quantiles, robust_range_refuse, robust_select_unpack
 from bindings.robust_keys_unpack import robust_keys
 from x_prep.robust_native_run import robust_range_valid, robust_unit_refuse
 from bindings.robust_native_unpack import _truth as robust_truth
-from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
-from core.entry_table import entry_ref_mode, entry_ref_vendor
 from core.hostptr import f32_ptr
 from core.prep_member import (
     PREP_KIND_ROBUST, PREP_ROBUST_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE,
     PREP_KIND_MAXABS, PREP_MAXABS_PARAM_COUNT, PREP_BLOCK_MAX_ABS,
-    PREP_KIND_BINARIZER, PREP_KIND_NORMALIZER, PREP_STATELESS_PARAM_COUNT,
+    PREP_KIND_BINARIZER, PREP_KIND_NORMALIZER,
     PREP_KIND_POLYNOMIAL, PREP_KIND_QUANTILE, PREP_KIND_POWER,
-    PREP_POLY_PARAM_COUNT, PREP_QUANTILE_PARAM_COUNT, PREP_POWER_PARAM_COUNT,
     PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_ANCHOR_KIND,
-    PREP_KIND_IMPUTER, PREP_IMPUTER_PARAM_COUNT,
-    PREP_KIND_KBINS, PREP_KBINS_HEADER, PREP_KBINS_ONEHOT, PREP_KBINS_ONEHOT_DENSE, PREP_KBINS_ORDINAL,
-    PREP_KIND_SPLINE, PREP_SPLINE_HEADER, PREP_KIND_ORDINAL, PREP_KIND_ONEHOT, PREP_BLOCK_GROUPS,
-    PREP_BLOCK_INFREQUENT, PREP_BLOCK_DROP_IDX,
-    PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
-    PREP_ROUTE_MAXABS_DIRECT,
+    PREP_KIND_IMPUTER, PREP_KIND_KBINS, PREP_KIND_SPLINE, PREP_KIND_ORDINAL, PREP_KIND_ONEHOT, PREP_BLOCK_GROUPS,
+    PREP_BLOCK_INFREQUENT, PREP_BLOCK_DROP_IDX, PREP_ROUTE_MAXABS_DIRECT,
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,

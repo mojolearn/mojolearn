@@ -27,7 +27,7 @@ from bindings.scaler_door_unpack import _ptr, _input
 from bindings.scaler_lifecycle_native_door import _entries, scaler_entries
 from bindings.prep_owner_route_unpack import (
     prep_route_context, prep_route_caps, prep_route_vendor_used, prep_context_numeric_mode_used)
-from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
+from bindings.prep_entry_cache_unpack import prep_entry_word
 # Lane pyout-w4g-L6: the shared checks, `_missing_mark`, `_qselect`, `enc_caps` and IDN_STATS_BLOCKED moved unchanged
 # to a leaf (the Prep member admission leaf and the public adapters this door calls import them without a cycle).
 from bindings.prep_encode_words_unpack import (
@@ -47,11 +47,11 @@ from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_publ
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, xprep_values, xprep_run_records, xprep_caps
 from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
-    enc_col_stats, enc_mark_missing)
+    enc_col_stats)
 from bindings.prep_encode_kbins_run import enc_seed_words
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
-    CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_i2f_stage, cat_grouped_sizes,
+    CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_grouped_sizes,
     cat_infrequent_stage, CatAuto, cat_auto_held, cat_auto_state, CatInfrequent, cat_infrequent_lists,
     cat_infrequent_ks, cat_infrequent_threshold, cat_given_column)
 from bindings.prep_encode_onehot_run import (
@@ -1386,12 +1386,8 @@ def _target_check(fields: PythonObject, context: PythonObject) raises:
         raise Error("mojolearn: TargetEncoder cv must be an integer >= 2, a splitter or an iterable")
 
 
-def _put_codes(mut p: EncProg, codes: PythonObject) raises -> Int:
-    # `_Prog.put_codes`: int32 codes as words, then their floats (i2f):
-    # UNPACK of the codes as an owner, then the typed stage.
-    var count = Int(py=codes.size)
-    var held = p.own(codes, count)
-    return cat_i2f_stage(p.prog, count, held)
+# Lane pyout-w5-L6 (dead-door sweep): `_put_codes` had no caller in the repository (whole-repo rg: its definition
+# only, since the TargetEncoder door split 0f6c194a60); deleted with its `cat_i2f_stage` import.
 
 
 def _target_run(model: PythonObject, values: PythonObject, info: TargetInfo, folds: PythonObject, n_folds: Int,
