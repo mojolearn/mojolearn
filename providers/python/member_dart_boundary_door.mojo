@@ -33,9 +33,12 @@ per-tree Arrays inside Python lists (`trees_[j]`'s five model arrays,
 `tree_values_[j]`), not one block each, and the door's validity key was the
 IDENTITY of the fitted sequences, never a per-tree walk (`_dart_key`, about
 9T Python reads per predict before it). The hold keeps that key:
-  views: the object addresses of `trees_`, `tree_values_`, `tree_coefs_`
-         (and of `init_score_` when it is a list, K > 1); the owner PINS
-         these objects (`pins`), so an address is never reused while held;
+  keys:  THE OBJECT FORM (bindings/member_held_view_door.mojo "THE OBJECT
+         KEY", case (b); wave 5 lane L3d): the identities of `trees_`,
+         `tree_values_`, `tree_coefs_` (and of `init_score_` when it is a
+         list, K > 1), each with address 0 on both sides (Python lists have
+         no data address and the hit reads none); the owner PINS these
+         objects (`pins`), so an identity is never reused while held;
   words: K (`n_classes_`), `n_features_in_`, the three sequences' lengths,
          and `init_score_` when it is one float (K == 1).
 The per-tree arrays are copies of the state's arenas (one copy at fit, as
@@ -57,7 +60,8 @@ from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f
 from bindings.classical_arrays_door import classical_address
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
+    MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+    member_held_route_plan, member_held_drop,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.trees_route_boundary_door import trees_route_context
@@ -420,8 +424,9 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
 #            copy per word); one owner + one record write. Removed: the side
 #            record drop and the resident-table forget.
 #   predict: the same X admission and width check; the hold (four field
-#            reads, three lengths, one record read, 4-5 address and 5-6 word
-#            compares) replaces `_dart_key` (four field reads, a generation
+#            reads, three lengths, one record read, one key-count compare,
+#            6-8 key compares ((0, identity) per sequence; wave 5 lane L3d)
+#            and 5-6 word compares) replaces `_dart_key` (four field reads, a generation
 #            read, a nine-entry key list), the side-record read and key
 #            compare, the x_trees `xd_ref` + caps read, and the resident
 #            table's find / pin / unpin with its mirrors list; then one
@@ -439,7 +444,8 @@ struct _DartKey(Movable):
     var held: PythonObject
 
     def __init__(out self):
-        self.views = List[Int]()
+        # At most four (0, identity) pairs (`_dart_key`): one allocation, no growth.
+        self.views = List[Int](capacity=8)
         self.words = List[Float64]()
         self.held = PythonObject(None)
 
@@ -451,9 +457,10 @@ def _dart_key(fields: PythonObject, K: Int, d: Int) raises -> _DartKey:
     var values = fields["tree_values_"]
     var coefs = fields["tree_coefs_"]
     var init = fields["init_score_"]
-    key.views.append(Int(trees._obj_ptr))
-    key.views.append(Int(values._obj_ptr))
-    key.views.append(Int(coefs._obj_ptr))
+    # THE OBJECT FORM, case (b): (0, identity) per pinned sequence, the same on both sides.
+    member_held_key(key.views, trees, 0)
+    member_held_key(key.views, values, 0)
+    member_held_key(key.views, coefs, 0)
     key.words.append(Float64(K))
     key.words.append(Float64(d))
     key.words.append(Float64(len(trees)))
@@ -462,28 +469,30 @@ def _dart_key(fields: PythonObject, K: Int, d: Int) raises -> _DartKey:
     if K == 1:
         key.words.append(Float64(py=_float(init)))
     else:
-        key.views.append(Int(init._obj_ptr))
+        member_held_key(key.views, init, 0)
     key.held = Python.tuple(trees, values, coefs, init)
     return key^
 
 
 def _dart_keep(model: PythonObject, xt: PythonObject, context: PythonObject, pins: PythonObject, plan: MemberPlan,
     state: Int, mut key: _DartKey) raises -> PythonObject:
-    """`member_held_view_keep` of `state` with `key`; the owner also pins the
-    keyed sequences. Frees the state only when no owner was made."""
+    """THE OBJECT FORM's keep of `state` with `key` (`member_held_object_keep`, then
+    `member_held_view_identify` with the key's (0, identity) pairs: no view of the state is published, the
+    per-tree arrays are copies); the owner also pins the keyed sequences. Frees the state only when no owner
+    was made."""
     # Swapped out, never moved out of the aggregate (part 6).
-    var views = List[Int]()
     var words = List[Float64]()
-    swap(views, key.views)
     swap(words, key.words)
+    var owner = PythonObject(None)
     try:
-        return member_held_view_keep(model, xt, context, Python.tuple(pins, key.held), plan, state,
-            views^, words^)
+        owner = member_held_object_keep(model, xt, context, Python.tuple(pins, key.held), plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
             member_free(plan, call)
         raise error^
+    member_held_view_identify(owner, key.views, List[Int]())
+    return owner
 
 
 def _dart_public_plan(model: PythonObject, xt: PythonObject, context: PythonObject, classifier: Bool) raises -> MemberPlan:
@@ -641,7 +650,7 @@ def _dart_hold(model: PythonObject, fields: PythonObject, xt: PythonObject, K: I
     own identities (nothing is re-pointed: the per-tree arrays are copies
     and read-only)."""
     var key = _dart_key(fields, K, d)
-    var held = member_held_view(model, xt, context, key.views, key.words)
+    var held = member_held_object_view(model, xt, context, key.views, key.words)
     if held.published:
         return held^
     var plan = _dart_public_plan(model, xt, context, classifier)
