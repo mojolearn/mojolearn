@@ -964,10 +964,13 @@ def agglo_public_predict(model: PythonObject, refs_source: PythonObject, estimat
                 # a write through the user's handle after the resident set is minted stays refused (wave 7
                 # round 3, lane R3-CLU). Once per state (only an unfrozen pair reaches here).
                 var kept = held.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
-                if Int(py=native_loaded_module("builtins").len(kept)) > 6:
-                    var lent = kept[6]
-                    if lent is not None and fitted_is_freezable(lent, context):
-                        _ = fitted_freeze(lent, context)
+                var lent = PythonObject(None)
+                try:
+                    lent = kept[6]  # absent (a fit's six route pins): nothing lent
+                except:
+                    lent = PythonObject(None)
+                if lent is not None and fitted_is_freezable(lent, context):
+                    _ = fitted_freeze(lent, context)
     call.x = MemberMatrix(query_address, queries, query_cols)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), queries, 1, MEMBER_I32)
     var py = Python()
