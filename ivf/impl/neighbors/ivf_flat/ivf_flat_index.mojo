@@ -591,7 +591,7 @@ def ivf_validate_index_arrays(
             )
         for s in range(lo, hi):
             var id = Int(list_indices[s])
-            if id >= n_rows:
+            if id < 0 or id >= n_rows:
                 raise Error(
                     "ivf_flat index: slot " + String(s) + " carries row id "
                     + String(id) + ", outside [0, " + String(n_rows) + ")"
