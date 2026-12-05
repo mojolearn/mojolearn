@@ -241,7 +241,7 @@ core/scaler_member.mojo	ScalerMemberStore	MojolearnScalerMemberStoreV3	3	4719bd5
 core/scaler_slot_runs.mojo	DeviceStore		3	cac12e8eac29dfee	f2ed0dbf1e
 core/select_member.mojo	SelectMemberStore	MojolearnSelectMemberStoreV2	2	0f96ad3c1ea5f0a6	f2ed0dbf1e
 core/sequence_string_storage_run.mojo	SequenceStringTableRecord	MojolearnP3SequenceStringTableV2	1	90838d0ab11a3680	f2ed0dbf1e
-core/sgd_member.mojo	SgdMemberStore	MojolearnSgdMemberStoreV3	3	65035a03ff23c55a	378b4d8dff
+core/sgd_member.mojo	SgdMemberStore	MojolearnSgdMemberStoreV4	4	1a9db1b811d9a883	c652e5c523
 core/staged_download.mojo	_StagePool	MojolearnDownloadStagesFastV1,MojolearnDownloadStagesIdenticalV1	3	1f473545f9227652	f2ed0dbf1e
 core/state_registry.mojo	StateRegistryStorage		1	cc7d14a91034892b	f2ed0dbf1e
 core/step_phase.mojo	_StepCountsStore	MojolearnStepPhaseCountsV3	1	6a2fd6519dd6706c	f2ed0dbf1e
