@@ -18,6 +18,11 @@ Coverage of a public name:
                  kind)` whose member family is published (core/member_abi.mojo;
                  a `member_publish[MEMBER_FAMILY_<X>]` site) and dispatches the
                  member operation of every public method (PARTIAL: some not);
+                 a method with no member operation counts only when the
+                 door branch dispatching it passes the adapter test
+                 (`_adapter_verdict`: a refusal, a member call, or a
+                 stateless Python-free call with no side record; detail
+                 "adapter <method>(how)");
   ENTRY          a function listed by a family entry's operation list (a
                  `comptime <X>_OPERATIONS = "<code> <name> <param>;..."` line
                  in core/*_entry.mojo; the function form, PYTHON_OUT_OF_CORE.md);
@@ -70,11 +75,9 @@ import sys
 
 PY_RE = re.compile(r"^[ \t]*(from|import)[ \t]+((std\.)?python|providers\.python)([.\s]|$)|PythonObject", re.M)
 SKIP_DIRS = {".git", "build", "node_modules", ".pixi", "__pycache__", "dist"}
-#: filled by `python_classes`: {(file, class, method): candidate native-call names of that method's body} and the
-#: {(file, class, method)} that are classmethods (lane L3e, wave 6: a member class's method that is not a member
-#: operation counts as converted when its own door is a native door, as a public function does)
+#: filled by `python_classes`: {(file, class, method): candidate native-call names of that method's body} (lane L3e,
+#: wave 6: a member class's method that is not a member operation is read through its own door; `_adapter_verdict`)
 METHOD_CANDS = {}
-CONSTRUCTORS = set()
 METHOD_OP = {
     "fit": ["FIT"], "predict": ["PREDICT"], "predict_proba": ["PREDICT_PROBA"],
     "predict_log_proba": ["PREDICT_PROBA"], "decision_function": ["DECISION"], "score": ["SCORE"],
@@ -404,11 +407,8 @@ def python_classes(repo, functions=None, infos=None):
                             body[0].exc, ast.Call) and getattr(body[0].exc.func, "id", "") == "AttributeError"
                         if not decos & {"property", "cached_property", "setter"} and not absent:
                             methods.add(st.name)
-                            # per method (wave 6 lane L3e): its own native-call candidates, and whether it is a
-                            # classmethod (it builds an instance: a constructor, never a member operation)
+                            # per method (wave 6 lane L3e): its own native-call candidates
                             METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st)
-                            if "classmethod" in decos:
-                                CONSTRUCTORS.add((path, node.name, st.name))
                     elif isinstance(st, ast.Assign):
                         for t in st.targets:
                             if not isinstance(t, ast.Name):
@@ -588,6 +588,231 @@ def _verdict(traced):
     return "NATIVE-DOOR", ",".join(sorted(traced))
 
 
+#: The adapter test of a member class's method that is no member operation (audit lane A3e, wave 6), read from the
+#: Mojo source of the door branch that dispatches the method's operation. Lane L3e's first form counted such a
+#: method converted whenever its door traced NATIVE-DOOR; that also counted doors that keep fitted state in
+#: Python-side records and query it there (NearestNeighbors.kneighbors / radius_neighbors) and doors that compute
+#: on a fitted Python list (the selectors' get_support). The branch now passes only when it is
+#:   a refusal: its whole body is one `raise`; or
+#:   the member: it reaches `member_call(` within MEMBER_DEPTH calls (the member does the work); or
+#:   a stateless adapter: the branch, or a function it calls, calls a function of a Python-free module (one that
+#:   names no Python, the core's typed work), and neither the dispatching function's preamble nor the branch, nor
+#:   a function they reach within two calls, touches a side record (RECORD_CALL_RE: fitted state or admission
+#:   stamps held between calls in a file that names Python).
+#: A dispatching branch is an `if` / `elif` testing the operation with `==` whose own statements return or raise;
+#: one that calls nothing (`return "hidden_sequence"`, a method-name table) or only admits an argument and falls
+#: through is none. A method counts only when every dispatching branch passes. A method with no such branch
+#: (dispatched by a range test or through a registered entry only) does not count: the test reads branches,
+#: never a whole owner. A classmethod constructor (`from_file`) is read like any method.
+#: Limits. Toward NOT counting: a publication of stored state with no native call (CNNClassifier.weights,
+#: GaussianProcessClassifier.log_marginal_likelihood's stored scalar) and a range-dispatched pack (the recurrent
+#: models' state_dict / load_state_dict) do not count, though they are adapters. Toward counting: a stateless
+#: adapter's own loops are not read, and a side record kept in a Python dict on the model (NearestNeighbors'
+#: `_resident_holder`) is not seen by RECORD_CALL_RE; those neighbor queries fail on their other branches today.
+MEMBER_DEPTH = 4
+CALL_RE = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*(?:\[[^\]\n]*\])?\s*\(")
+RECORD_CALL_RE = re.compile(
+    r"(?<![\w.])(?:\w+_)?(?:prepared|records?|side)_(?:get|put|key_add|drop|stamped_get|stamped_put)\s*\(")
+MOJO_KEYWORDS = {"if", "elif", "else", "for", "while", "return", "and", "or", "not", "in", "def", "var", "raise",
+                 "with", "try", "except", "is", "del", "pass", "comptime", "ref", "mut", "owned", "out"}
+_MOJO = {}
+
+
+def _mojo(repo, path):
+    """(lines, names Python, {def name: (first, end) line indexes}, {imported name: (module file, its name)}) of one
+    Mojo file, read once."""
+    if path in _MOJO:
+        return _MOJO[path]
+    text = read(os.path.join(repo, path))
+    lines = text.splitlines()
+    defs = {}
+    starts = [i for i, l in enumerate(lines) if l.startswith("def ")]
+    for i in starts:
+        m = re.match(r"def (\w+)\s*[\[(]", lines[i])
+        if not m:
+            continue
+        end = len(lines)
+        for j in range(i + 1, len(lines)):  # glue: to the next top-level code line
+            l = lines[j]
+            if l and l[0] not in " \t#)":
+                end = j
+                break
+        defs.setdefault(m.group(1), (i, end))
+    imports = {}
+    for m in re.finditer(r"^from ([\w.]+) import (\([^)]*\)|[^\n]*)", text, re.M):
+        mod = m.group(1)
+        if mod.startswith("std.") or mod == "std":
+            continue
+        base = mod.replace(".", "/")
+        target = base + ".mojo" if os.path.exists(os.path.join(repo, base + ".mojo")) else base + "/__init__.mojo"
+        body = "\n".join(l.split("#")[0] for l in m.group(2).strip("()").splitlines())
+        for part in body.split(","):
+            words = part.split()
+            if not words:
+                continue
+            imports[words[-1]] = (target, words[0])
+    _MOJO[path] = (lines, bool(PY_RE.search(text)), defs, imports)
+    return _MOJO[path]
+
+
+def _code(line):
+    return line.split("#")[0].rstrip()
+
+
+def _indent(line):
+    return len(line) - len(line.lstrip())
+
+
+def _calls(text):
+    return {c for c in CALL_RE.findall(text) if c not in MOJO_KEYWORDS}
+
+
+def _resolve(repo, path, name):
+    """("def", file, name) for a function defined in `path` or imported into it from a file that names Python;
+    ("core", file, name) for a name imported from a Python-free module; None otherwise (builtins, std, methods)."""
+    lines, _, defs, imports = _mojo(repo, path)
+    if name in defs:
+        return ("def", path, name)
+    if name not in imports:
+        return None
+    target, orig = imports[name]
+    if not os.path.exists(os.path.join(repo, target)):
+        return None
+    _, python, defs2, _ = _mojo(repo, target)
+    if not python:
+        return ("core", target, orig)
+    if orig in defs2:
+        return ("def", target, orig)
+    return None
+
+
+def _body(repo, path, name):
+    lines, _, defs, _ = _mojo(repo, path)
+    s, e = defs[name]
+    return "\n".join(_code(l) for l in lines[s:e])
+
+
+def _follow(repo, path, text, depth):
+    """The bodies reached from `text` (in `path`) within `depth` calls: [(file, name, body)], and whether a call of a
+    Python-free module was among them (at any of those depths)."""
+    seen, out, core = set(), [], False
+    frontier = [(path, text)]
+    for _ in range(depth):  # glue: a fixed call depth from one door branch
+        nxt = []
+        for p, t in frontier:
+            for c in _calls(t):
+                r = _resolve(repo, p, c)
+                if r is None:
+                    continue
+                if r[0] == "core":
+                    core = True
+                    continue
+                if r[1:] in seen:
+                    continue
+                seen.add(r[1:])
+                body = _body(repo, r[1], r[2])
+                out.append((r[1], r[2], body))
+                nxt.append((r[1], body))
+        frontier = nxt
+    return out, core
+
+
+def _site_pattern(op):
+    return re.compile(r'\b(?:operation|op|operation_name)\s*==\s*"%s"(?!\w)|==\s*[A-Z]\w*?_OPN_%s\b'
+                      % (re.escape(op), re.escape(op.upper())))
+
+
+def _dispatch_sites(repo, path, ops):
+    """(preamble text, branch text, branch is one raise) of each `if` / `elif` branch of `path` that tests the
+    operation against one of `ops` with `==`."""
+    lines = _mojo(repo, path)[0]
+    pats = [_site_pattern(op) for op in ops]
+    out = []
+    for i, line in enumerate(lines):
+        code = _code(line)
+        if not any(p.search(code) for p in pats):
+            continue
+        j = i  # the header's first line: this one, or an `if (` it continues
+        while j >= 0 and not _code(lines[j]).lstrip().startswith(("if ", "if(", "elif ", "elif(")):
+            if j < i and (_code(lines[j]).endswith(":") or _indent(lines[j]) >= _indent(lines[i])) or j <= i - 5:
+                j = -1
+                break
+            j -= 1
+        if j < 0:
+            continue
+        k = i
+        while k < len(lines) and not _code(lines[k]).endswith(":") and k < i + 5:
+            k += 1
+        if k >= len(lines) or not _code(lines[k]).endswith(":"):
+            continue
+        base = _indent(lines[j])
+        body = []
+        for m in range(k + 1, len(lines)):  # glue: the branch's own lines
+            l = lines[m]
+            if not l.strip() or l.lstrip().startswith("#"):
+                continue
+            if _indent(l) <= base:
+                break
+            body.append(_code(l))
+        d = j
+        while d >= 0 and not lines[d].startswith("def "):
+            d -= 1
+        pre = []
+        skip = None
+        for m in range(d + 1, j):  # glue: the dispatching function's lines before the branch, other branches left out
+            l = lines[m]
+            if not l.strip() or l.lstrip().startswith("#"):
+                continue
+            ind = _indent(l)
+            c = _code(l).lstrip()
+            if skip is not None and (ind > skip or (ind == skip and c.startswith(("elif", "else")))):
+                continue
+            skip = None
+            if c.startswith(("if ", "if(", "elif ")) and re.search(
+                    r"\b(?:operation|op|operation_name)\s*[=!]=|_OPN_", c):
+                skip = ind
+                continue
+            pre.append(_code(l))
+        statements = [b.lstrip() for b in body if _indent(b) == (_indent(body[0]) if body else 0)]
+        refusal = len(statements) == 1 and statements[0].startswith("raise ")
+        # a branch that ends the operation (returns its result or refuses) dispatches it; one that only admits an
+        # argument and falls through to a shared dispatch further on does not (gp_public_lifecycle_pyapi_door.mojo)
+        ends = any(s.startswith(("return", "raise ")) for s in statements)
+        out.append(("\n".join(pre), "\n".join(body), refusal, ends))
+    return out
+
+
+def _adapter_verdict(repo, files, ops):
+    """(True, how) when every dispatching branch of `ops` in the door `files` is a refusal, reaches the member or
+    is a stateless adapter (see MEMBER_DEPTH); (False, why) otherwise."""
+    working = 0
+    how = set()
+    for path in sorted(files):
+        for pre, body, refusal, ends in _dispatch_sites(repo, path, ops):
+            if not ends or not _calls(body):
+                continue
+            working += 1
+            if refusal:
+                how.add("refusal")
+                continue
+            reached, _ = _follow(repo, path, body, MEMBER_DEPTH)
+            if "member_call(" in body or any("member_call(" in b for _, _, b in reached):
+                how.add("member")
+                continue
+            _, core = _follow(repo, path, body, 2)
+            if not core:
+                return False, "no member call, no Python-free call within two calls, %s" % path
+            near, _ = _follow(repo, path, body, 2)
+            near_pre, _ = _follow(repo, path, pre, 2)
+            texts = [pre, body] + [b for _, _, b in near] + [b for _, _, b in near_pre]
+            if any(RECORD_CALL_RE.search(t) for t in texts):
+                return False, "state in a side record, %s" % path
+            how.add("stateless")
+    if not working:
+        return False, "no == dispatching branch"
+    return True, "+".join(sorted(how))
+
+
 def _owed_text(repo, owed):
     """The owed markers as one detail; a marker whose door file or line does not exist is called STALE."""
     parts = []
@@ -746,25 +971,27 @@ def surface(repo, rows_scanned):
                         public = [m for m in methods if not m.startswith("_") and m not in BOILER
                                   and not m.startswith("set_") and not m.endswith("_")]
                         missing = [m for m in public if m in METHOD_OP and any(o not in have for o in METHOD_OP[m])]
-                        # A classmethod builds an instance (a constructor such as `from_file`): never a member
-                        # operation. Any other method that is not a member operation counts as converted when
-                        # its own door is a native door (the function rule: its operation's door traces, with no
-                        # by-name crossing; lane L3e, wave 6).
+                        # A method that is no member operation (a classmethod constructor such as `from_file`
+                        # included) counts as converted when its own door traces with no by-name crossing (lane
+                        # L3e, wave 6) AND every branch dispatching it passes the adapter test (`_adapter_verdict`:
+                        # a refusal, the member's call, or a stateless call into Python-free code with no side
+                        # record; audit lane A3e, wave 6). The family-query mark of the publish site no longer
+                        # answers every such method of the family at once: a method the member answers by its
+                        # query reaches `member_call` like any other.
                         uncovered = []
                         native = []
                         for m in public:
-                            if m in METHOD_OP or "FAMILY_QUERY" in have:
+                            if m in METHOD_OP:
                                 continue
                             owner = _method_owner(cands[0], m, classes, by_name)
                             if owner is None:
                                 uncovered.append(m)
                                 continue
-                            if owner in CONSTRUCTORS:
-                                continue
-                            traced = _trace(repo, owner[0], METHOD_CANDS.get(owner, set()), doors, by_entry,
-                                            module_cache, False)
+                            mc = METHOD_CANDS.get(owner, set())
+                            traced = _trace(repo, owner[0], mc, doors, by_entry, module_cache, False)
                             if traced and _verdict(traced)[0] == "NATIVE-DOOR":
-                                native.append(m)
+                                ok, how = _adapter_verdict(repo, traced, {c for c in mc if c in doors})
+                                (native if ok else uncovered).append("%s(%s)" % (m, how))
                             else:
                                 uncovered.append(m)
                         # A predict-only member (a saved model's class) misses a fit only when the class has one.
@@ -776,8 +1003,10 @@ def surface(repo, rows_scanned):
                                 fam, ",".join(sorted(missing)) or "-", ",".join(sorted(uncovered)) or "-")
                         else:
                             cov, detail = "MEMBER-FULL", fam
-                            if native:
-                                detail += "; native door " + ",".join(sorted(native))
+                        # every method this rule counted, with how its branch passed, on FULL and PARTIAL rows
+                        # alike, so a reader can open each one's door (audit lane A3e, wave 6)
+                        if native:
+                            detail += "; adapter " + ",".join(sorted(native))
         out.append((name, kind, family, cov, detail))
     return out
 
