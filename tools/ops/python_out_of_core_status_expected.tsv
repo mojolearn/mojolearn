@@ -78,7 +78,7 @@ SVC	MEMBER-PARTIAL	load
 SVR	MEMBER-PARTIAL	load
 svm	n/a	-
 SpectralClustering	MEMBER-PARTIAL	load
-SpectralEmbedding	MEMBER-PARTIAL	fit_transform
+SpectralEmbedding	MEMBER-FULL	-
 DiffusionMap	NATIVE-DOOR	-
 TransformerBlock	NATIVE-DOOR	-
 TransformerState	NATIVE-DOOR	-
@@ -205,7 +205,7 @@ FlowSOM	NATIVE-DOOR	-
 LocalOutlierFactor	MEMBER-FULL	-
 NearestCentroid	MEMBER-FULL	-
 OneClassSVM	MEMBER-FULL	-
-KernelPCA	MEMBER-PARTIAL	inverse_transform
+KernelPCA	MEMBER-FULL	-
 PolynomialCountSketch	MEMBER-FULL	-
 AdditiveChi2Sampler	MEMBER-FULL	-
 SkewedChi2Sampler	MEMBER-FULL	-
@@ -250,7 +250,7 @@ MiniBatchDictionaryLearning	MEMBER-FULL	-
 SparsePCA	MEMBER-FULL	-
 MiniBatchSparsePCA	MEMBER-FULL	-
 sparse_encode	NATIVE-DOOR	-
-SparseCoder	UNTRACED	fit_transform,inverse_transform,transform
+SparseCoder	MEMBER-FULL	-
 LatentDirichletAllocation	MEMBER-FULL	-
 Isomap	MEMBER-FULL	-
 MDS	MEMBER-FULL	-

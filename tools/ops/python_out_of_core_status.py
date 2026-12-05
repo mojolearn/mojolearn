@@ -519,6 +519,8 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                         if not decos & {"property", "cached_property", "setter"} and not absent:
                             methods.add(st.name)
                             # per method (wave 6 lane L3e): its own native-call candidates
+                            if len(body) == 1 and isinstance(body[0], ast.Raise):
+                                REFUSAL_METHODS.add((path, node.name, st.name))
                             METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st) | {
                                 connected[c.func.id] for c in ast.walk(st) if isinstance(c, ast.Call)
                                 and isinstance(c.func, ast.Name) and c.func.id in connected} | _named_ops(st)
@@ -541,6 +543,15 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                 classes[(path, node.name)] = (methods, mark, predict_only, bases)
                 by_name[node.name].append((path, node.name))
     return classes, by_name
+
+
+#: (lane TOOL2) {(file, class, method)} whose Python body (docstring aside) is one `raise`.
+REFUSAL_METHODS = set()
+
+
+def _refusal_method(key, method, classes, by_name):
+    owner = _method_owner(key, method, classes, by_name)
+    return owner is not None and owner in REFUSAL_METHODS
 
 
 def _method_owner(key, method, classes, by_name, seen=None):
@@ -1180,6 +1191,14 @@ def _branches(repo, path, pats):
                     if m and m.group(1) != "_":
                         break
                     m = None
+                if m is None and "else:" in statements:
+                    # (lane TOOL2) `result` assigned in every arm of an inner if / else (`if operation == FIT:
+                    # result = coder_public_fit(...) else: result = coder_public_query(...)`,
+                    # bindings/dict_learning_native_pack.mojo `_dict_learning_dispatch`)
+                    for b in body:
+                        m = re.match(r"\s*(result)\s*=[^=]", b)
+                        if m:
+                            break
             if m:
                 after = []
                 for l in lines[k + 1:]:  # glue: to the end of the dispatching function
@@ -1913,7 +1932,16 @@ def surface(repo, rows_scanned):
                                   and not m.startswith("set_") and not m.endswith("_")]
                         # A member operation the member does not publish is missing (`score` then gets THE SCORE
                         # RULE below).
-                        missing = [m for m in public if m in METHOD_OP and any(o not in have for o in METHOD_OP[m])]
+                        # (lane TOOL2) a fit_transform / fit_predict needs the member's FIT only: the rest may be
+                        # PACK of the published result (SpectralEmbedding.fit_transform returns `embedding_`,
+                        # bindings/cfb_spectral_door.mojo:315-322); its door test decides
+                        missing = [m for m in public if m in METHOD_OP and any(
+                            o not in have for o in (["FIT"] if m in ("fit_transform", "fit_predict") else METHOD_OP[m]))]
+                        # (lane TOOL2) a method whose Python body only raises (KernelPCA.inverse_transform:
+                        # NotImplementedError, python/mojolearn/_decomp_kernel_pca.py:193-196) is a refusal: nothing
+                        # runs, no door is owed
+                        refused = [m for m in public if _refusal_method(cands[0], m, classes, by_name)]
+                        missing = [m for m in missing if m not in refused]
                         # EVERY other public method (a published member operation, a method with no member
                         # operation, a classmethod constructor such as `from_file`) counts only when its own door
                         # passes THE DOOR TEST (`method_door`; lane TOOL, wave 6, on audit lane A3e's adapter test).
@@ -1925,6 +1953,9 @@ def surface(repo, rows_scanned):
                         native = []
                         for m in public:
                             if m in missing:
+                                continue
+                            if m in refused:
+                                METHOD_ROWS.append((name, m, "refusal", "ok", "the Python method only raises", "-"))
                                 continue
                             state, how = method_door(repo, cands[0], m, classes, by_name, doors, by_entry,
                                                      module_cache)
