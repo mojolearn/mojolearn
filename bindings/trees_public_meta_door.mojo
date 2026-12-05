@@ -142,7 +142,7 @@ from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_no
 from core.ensemble_member import META_CAL_NO_SCORES, meta_state_fail_notices
 from core.ensemble_member import MetaMultiRidge, META_MULTI_RIDGE_FIT, meta_ridge_store_take
 from core.ensemble_member import MetaMultiHeld, META_MULTI_HELD_FIT
-from core.ensemble_member import MetaStackFit, META_STACK_FOLDS_FIT
+from core.ensemble_member import MetaStackFit, META_STACK_FOLDS_FIT, META_VOTE_REFS_FIT
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from core.member_abi import (
     MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
@@ -1350,8 +1350,14 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     # (`_meta_refuse`). The door's clone-set route is deleted.
     if not adm.owner.published:
         _meta_refuse(active.ests, len(classes_of) if classifier else 0, owner, context, PythonObject(None))
-    _meta_member_fit(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
-                     weights, classes_of, active, context, PythonObject(None))
+    # THE PIN REFERENCES (audit R1-MSE, wave 7; core `META_VOTE_REFS_FIT`): inside a resident scope one reference
+    # per member on each token, so every image's cache may keep X, as the door's member set took one per member.
+    var refs = MetaStackFit(mx.n)
+    var units = _MultiUnits()
+    _meta_member_fit_units(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
+                           weights, classes_of, active, context, PythonObject(None), units, False, 0,
+                           Int(UnsafePointer(to=refs)))
+    _ = refs.pin_refs  # read and written through `call.params` by the FIT and the settle
     if classifier:
         _ = _voting_weights(model)
     _ = fields
@@ -1460,7 +1466,8 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
 def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool,
                            mx: _MetaX, codes: PythonObject, y: PythonObject, weights: PythonObject,
                            classes: PythonObject, active: Active, context: PythonObject, columns: PythonObject,
-                           mut units: _MultiUnits, fold_codes: Bool = False, stack_box: Int = 0) raises:
+                           mut units: _MultiUnits, fold_codes: Bool = False, stack_box: Int = 0,
+                           refs_box: Int = 0) raises:
     """THE META ROUTE of a vote / stack / unit fit (lane typed-core-L7, wave 4h; wave 4i: the admission
     is the caller's `_meta_fit_admit`, made before X was admitted, published):
     UNPACK (X as `mx`: a fold's whole base with its rows as the row index,
@@ -1536,6 +1543,9 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
     var held_box = MetaMultiHeld(List[List[Int32]]())  # THE UNIT CLASSES the FIT reads (filled when given)
     if units.given:
         held_box.held = units.held.copy()
+    # The box whose counts settle the pin references (THE PIN REFERENCES): the Stacking fit's, else a public
+    # Voting fit's (audit R1-MSE, wave 7), else none (one reference, `call.pin_kept`).
+    var refs_at = stack_box if stack_box != 0 else refs_box
     if stack_box != 0:
         # THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f; a public Stacking fit): True from here until the
         # FIT returned, so a META NEW / FIT that raises sends the public fit to the door's route whole.
@@ -1563,6 +1573,10 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
                 # folds and its final estimator's inputs, read by the stack FIT through `call.params`.
                 call.params = stack_box
                 call.param_count = META_STACK_FOLDS_FIT
+            elif refs_box != 0:
+                # THE PIN REFERENCES of a public Voting fit (audit R1-MSE; core `META_VOTE_REFS_FIT`).
+                call.params = refs_box
+                call.param_count = META_VOTE_REFS_FIT
         if wt is not None:
             call.weights = MemberMatrix(trees_address(wt), n, 1)
         if mx.draw is not None:
@@ -1620,10 +1634,11 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             # THE PIN REFERENCES (audit L7f; THE DOOR'S FOLDS only): one reference per nested member on each
             # token, as the door's member sets took one per member (`member_set_pins_take`), so each image's
             # cache may keep one; the stack FIT counts those taken (core `MetaStackFit.pin_refs`).
+            # (audit R1-MSE, wave 7: a public Voting fit's `refs_box` takes them the same way.)
             var refs = 1
-            if stack_box != 0:
+            if refs_at != 0:
                 refs = max(len(active.ests), 1)
-                var stack_refs = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
+                var stack_refs = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=refs_at)
                 stack_refs[].pin_refs = refs
             pin = member_pin_take(mx.x, refs)
             if multi:
@@ -1655,7 +1670,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             else:
                 _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
         except error:
-            _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
+            _meta_pins_settle(call, pin, y_pin, w_pin, refs_at)
             _meta_column_pins_settle(y_tokens)
             pin = 0
             y_pin = 0
@@ -1681,7 +1696,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
         if stack_box != 0:
             var fit_done = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
             fit_done[].fit_failed = False
-        _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
+        _meta_pins_settle(call, pin, y_pin, w_pin, refs_at)
         _meta_column_pins_settle(y_tokens)
         pin = 0
         y_pin = 0
@@ -1693,7 +1708,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
         _meta_adopt(adm.owner, call.state, leaves)
     finally:
         if pin != 0 or y_pin != 0 or w_pin != 0:
-            _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
+            _meta_pins_settle(call, pin, y_pin, w_pin, refs_at)
         _meta_column_pins_settle(y_tokens)
         member_free(adm.owner.plan, call)
     _ = mx.x  # every view above was read through its address until the pack and the adoptions
