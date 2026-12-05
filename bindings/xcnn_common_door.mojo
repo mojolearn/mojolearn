@@ -1143,18 +1143,17 @@ def xcnn_new(entries: PythonObject, shape: List[Int], nofill: Bool, context: Pyt
                        PythonObject(None), context)
 
 
-def xcnn_alloc_op(entries: PythonObject, context: PythonObject) raises -> Int:
-    """The allocation operation `xcnn_out_new` runs for an output whose
-    every word the entry stores: unfilled under the resident glue, the
-    filled allocation otherwise. For a door that allocates the output in
-    the same GIL window as the entry that fills it (`xcnn_adopt`)."""
-    return XC_RES_ALLOC_NOFILL if xcnn_resident(entries, context) else XC_RES_ALLOC
+# Audit lane ACNN (wave 6): `xcnn_alloc_op` (the allocation operation of a door that allocated a resident output in
+# the entry's GIL window) is deleted: its only callers, the resident pool paths, now pass `xcnn_resident` to
+# x_cnn/pool_run.mojo `pool_run_*_new`, which picks XC_RES_ALLOC_NOFILL / XC_RES_ALLOC the same way (rg: no other
+# caller).
 
 
 def xcnn_adopt(entries: PythonObject, shape: List[Int], h: Int, context: PythonObject) raises -> PythonObject:
     """The `DeviceTensor` of `shape` that owns resident array `h`, which the
-    caller just allocated on this binding (`xcnn_alloc_op`) in the GIL
-    window of the entry that filled it. The object `xcnn_new` returns for
+    caller just allocated on this binding (XC_RES_ALLOC_NOFILL under the
+    resident glue, else XC_RES_ALLOC: x_cnn/pool_run.mojo `pool_run_*_new`)
+    in the GIL window of the entry that filled it. The object `xcnn_new` returns for
     the same handle, made the same way: the layout check runs again here,
     after the GIL window, before the five slot writes."""
     # fx-leftovers-product (2026-11-19, audit N1): until the `h` slot is
