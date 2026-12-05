@@ -44,6 +44,14 @@ from bindings.parallel_keys_unpack import (
 )
 from bindings.py_keys import py_op_code
 from bindings.py_balanced import py_item
+from bindings.parallel_plan_door import plan_devices
+from bindings.parallel_plan_specs import (
+    PARALLEL_DRIVER_OPN_RESAMPLE, par_spec_admits, par_spec_driver_name, par_spec_families, par_spec_rebuild,
+)
+from bindings.native_operation_names_unpack import operation_lookup, operation_code
+from bindings.native_operation_codes import OP_DOOR_LINALG
+from bindings.classical_linalg_door import family_linalg_operation_routed
+from bindings.linalg_ops_resample_door import rs_plan_enter, rs_plan_exit
 
 
 def _fields(model: PythonObject, plan: PythonObject) raises -> PythonObject:
@@ -214,6 +222,71 @@ def _run(model: PythonObject, driver: PythonObject, operation: PythonObject, arg
     var meta = py_item(context, nk[].k_parallel_public)
     return family_call(_entry(py_item(meta, nk[].k_family)), model, "family_par_run",
                         Python.tuple(driver, devices, operation, args, entry, owner, _modules(meta, names)), context)
+
+
+def _resample_run(driver: Int, driver_name: PythonObject, owner_op: PythonObject, owner_args: PythonObject,
+                  names: PythonObject, devices: PythonObject, meta: PythonObject,
+                  context: PythonObject) raises -> PythonObject:
+    """The parallel resampling functions (bootstrap, permutation_test, monte_carlo_integrate; lane MG,
+    2026-12-04). The steps `_run` -> `family_par_run` (bindings/classical_parallel_door.mojo `_family_par_run`)
+    made, in their order, without the crossing: the bindings (`_modules`, evaluated first as `_run` did), the
+    spec's owner admit, `plan_devices`, the empty-bindings refusal, then the plan bound in each resample image by
+    its typed table operation (`rs_plan_enter`, op 9; it was a `getattr` and a PyObject_Call of the image's
+    `device_plan_enter`), the owner by the same static call the driver made (`family_linalg_operation_routed`, the
+    plain function's door: its UNPACK, the typed resample run, its PACK) and the plan released in every image in a
+    `finally` (op 10). Once per call; no device, shard or row loop here: the replicate split reads the plan inside
+    the resample run (resample/mojolearn_resample_run.mojo `_resample_entry_plan`)."""
+    var nk = parallel_keys()
+    var bindings = _modules(meta, names)
+    if not par_spec_admits(driver, py_op_code(nk[].ops_par_owner, owner_op)):
+        raise Error("RuntimeError: parallel driver " + String(driver_name) + " does not run " + String(owner_op))
+    var selected = plan_devices(devices, String(par_spec_driver_name(driver)), True, context)
+    if len(bindings) == 0:
+        raise Error("ImportError: " + String(par_spec_rebuild(driver)))
+    # `plan_devices` returned an exact tuple of admitted exact ints (parallel_plan_door.mojo:47-56): the words
+    # `device_plan_enter_binding` read from it (bindings/device_plan_binding_pack.mojo:24-26).
+    var ids = List[Int](capacity=len(selected))
+    for i in range(len(selected)):  # driver-loop: over the selected device indices
+        ids.append(Int(py=selected[i]))
+    var families = par_spec_families(driver)
+    var bound = 0
+    try:
+        for i in range(len(bindings)):  # driver-loop: over the driver's bindings
+            rs_plan_enter(bindings[i], families, ids)
+            bound += 1
+    except error:
+        for i in range(bound):  # driver-loop: over the bindings already bound
+            try:
+                rs_plan_exit(bindings[i])
+            except:
+                pass
+        raise error^
+    var result = PythonObject(None)
+    try:
+        var table = operation_lookup()
+        var code = operation_code(table, owner_op)
+        if code < 0 or table[].table.doors[code] != OP_DOOR_LINALG:
+            raise Error("RuntimeError: unknown family operation " + String(owner_op))
+        result = family_linalg_operation_routed(PythonObject(None), table[].table.family_routes[code],
+                                                table[].table.leaves[code], table[].table.names[code], owner_args,
+                                                context)
+    finally:
+        _resample_plan_exit_all(bindings)
+    return result
+
+
+def _resample_plan_exit_all(bindings: PythonObject) raises:
+    """`plan_exit_all` (bindings/parallel_plan_door.mojo) by the typed op 10: every release attempted, the first
+    failure raised after."""
+    var failure = String()
+    for i in range(len(bindings)):  # driver-loop: over the driver's bindings
+        try:
+            rs_plan_exit(bindings[i])
+        except error:
+            if failure == "":
+                failure = String(error)
+    if failure != "":
+        raise Error(failure)
 
 
 def _predictor(model: PythonObject, operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -442,7 +515,18 @@ def parallel_public_operation(model: PythonObject, packed: PythonObject, context
     else:
         # All cooperative wrappers put their device tuple in the connected
         # argument position; no Python loop or method constructs this envelope.
-        result = _run(model, py_item(spec, nk[].k_driver), owner_op, owner_args, py_item(spec, nk[].k_entry), py_item(spec, nk[].k_owner), py_item(spec, nk[].k_modules), args[device_at], context)
+        # Only the resampling plans have no estimator (`_parallel_plans_resample.py`, class key None): every
+        # other driver pays this one compare and nothing else (its driver code is looked up once, in
+        # `_family_par_run`, as before).
+        var driver_name = py_item(spec, nk[].k_driver)
+        var driver = -1
+        if model is None and py_item(spec, nk[].k_entry) is None:
+            driver = py_op_code(nk[].ops_par_driver, driver_name)
+        if driver == PARALLEL_DRIVER_OPN_RESAMPLE:
+            result = _resample_run(driver, driver_name, owner_op, owner_args, py_item(spec, nk[].k_modules),
+                                   args[device_at], meta, context)
+        else:
+            result = _run(model, driver_name, owner_op, owner_args, py_item(spec, nk[].k_entry), py_item(spec, nk[].k_owner), py_item(spec, nk[].k_modules), args[device_at], context)
     if method is not None:
         result = parallel_public_result(result, String(method), py_item(py_item(meta, nk[].k_classes)[cls], nk[].k_kind), context)
     return result

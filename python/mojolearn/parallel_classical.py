@@ -410,7 +410,6 @@ def bootstrap(data, *, devices=(0,), statistic="mean", n_resamples=9999, confide
     BootstrapResult
         Equal to ``mojolearn.resample.bootstrap(data, ...)`` with the same arguments.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(None, 'family_par_public', ('bootstrap', (data, statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, devices)), _FAMILY_CONTEXT)
 
 
@@ -432,7 +431,6 @@ def permutation_test(x, y, *, devices=(0,), statistic="diff_means", n_resamples=
     PermutationTestResult
         Equal to ``mojolearn.resample.permutation_test(x, y, ...)`` with the same arguments.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(None, 'family_par_public', ('permutation_test', (x, y, statistic, n_resamples, alternative, random_state, r_first, numeric_mode, permutation_type, devices)), _FAMILY_CONTEXT)
 
 
@@ -454,7 +452,6 @@ def monte_carlo_integrate(integrand, lower, upper, n_samples, *, devices=(0,), r
     MonteCarloResult
         Equal to the one-GPU result.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(None, 'family_par_public', ('monte_carlo_integrate', (integrand, lower, upper, n_samples, random_state, i_first, numeric_mode, devices)), _FAMILY_CONTEXT)
 
 

@@ -39,6 +39,7 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from resample.host.resample_host import host_resample_indices
+from resample.resample_plan_ops import resample_plan_enter, resample_plan_exit
 from resample.mojolearn_resample_host_run import (
     _f32_ptr,
     _f64_ptr,
@@ -50,7 +51,7 @@ from resample.mojolearn_resample_host_run import (
 )
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 9
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 11
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -294,6 +295,10 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return -1
     if op == 8:
         return _resample_rows(a, p, f)
+    if op == 9:
+        return resample_plan_enter(a, p, f)
+    if op == 10:
+        return resample_plan_exit(a, p, f)
     raise Error("resample native ABI: unknown operation")
 
 
