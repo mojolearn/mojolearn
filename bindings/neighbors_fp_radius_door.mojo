@@ -42,11 +42,18 @@ from bindings.fingerprint_input_unpack import FpInput, fp_input
 from bindings.neighbors_fp_knn_door import _fp_xn_binding
 from bindings.parallel_neighbor_worker_run import neighbor_radius_admit, neighbor_sort_admit
 from neighbors.fp_run import (
-    FpRows, FpRadiusPlan, fp_knn_metric_code, fp_knn_metric_word, fp_admit_run, fp_query_admit_run,
-    fp_fitted_width_check, fp_radius_request_check, fp_radius_count_run, fp_radius_emit_run,
+    FpRows, fp_knn_metric_code, fp_knn_metric_word, fp_admit_run, fp_fitted_width_check, fp_radius_request_check,
+    fp_radius_cells,
 )
-from neighbors.radius_run import RadiusRequest, radius_sort_run, radius_widen_run
 from x_neighbors.fp_items import FP_MINMAX
+# Audit lane L4e (wave 6): the query's two passes on the estimator's member state.
+from bindings.neighbors_knn_native_door import _knn_held, knn_member_kind
+from core.member_abi import (
+    MemberMatrix, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY,
+)
+from core.neighbors_member import (
+    NB_ROUTE_DOOR, NB_QUERY_RADIUS_COUNT, NB_QUERY_RADIUS_FILL, NB_RADIUS_SELF, NB_RADIUS_SORT,
+)
 
 
 def radius_fp_metric_code(metric: PythonObject) raises -> Int:
@@ -120,62 +127,61 @@ def _flag(value: PythonObject, context: PythonObject) raises -> Bool:
     return Bool(py=value)
 
 
-def _fp_radius_triple(model: PythonObject, rows: FpRows, r: Float64, sort: Bool, distances: Bool, cls_name: String,
+def _fp_radius_triple(model: PythonObject, binding: PythonObject, rows: FpRows, r: Float64, sort: Bool,
+                      distances: Bool, self_query: Bool, radius_family: Bool, cls_name: String,
                       context: PythonObject) raises -> PythonObject:
-    """RUN and PACK of one radius query over admitted rows: the CSR triple
-    `(row offsets int32 [nq + 1], ids int64 [nnz], distances float32 [nnz],
-    return_distance)` of the older query."""
+    """UNPACK and PACK of one radius query over admitted rows: the CSR triple `(row offsets int32 [nq + 1],
+    ids int64 [nnz], distances float32 [nnz], return_distance)` of the older query. RUN (audit lane L4e,
+    wave 6): the two passes on the estimator's member state (core/neighbors_member.mojo
+    NB_QUERY_RADIUS_COUNT / _FILL on its fingerprint route, moved from here unchanged: the query's MinMax
+    admission and the counts, then the emit, the optional row sort, the widening), each with the GIL released,
+    around the allocation the count sizes. The counting pass's per-cell offsets (the plan the emit reads)
+    are this call's buffer, kept here between the passes as the plan was; the x_neighbors entry is the
+    state's (connected once per state, where this door connected it per query)."""
     fp_radius_request_check(cls_name, rows, r)
     var nq = rows.n
     var ptr = family_array(Python.tuple(nq + 1), "<i4", context)
-    var ptr_address = Int(py=classical_address(ptr))
-    var connection = LofConnection(_fp_xn_binding(model, context))
-    # RUN, pass one: the query's own MinMax admission, then the counts
-    var plan = FpRadiusPlan(List[Int32](), 0, 0.0, 0)
+    var off = List[Int32](length=max(fp_radius_cells(rows), 1), fill=Int32(0))
+    var fields = py_fields(model)
+    var held = _knn_held(model, binding, fields, knn_member_kind(fields, radius_family), 0, context)
+    var family = 0
+    if self_query:
+        family |= NB_RADIUS_SELF
+    if sort:
+        family |= NB_RADIUS_SORT
+    var option: Array[Float64, 7] = [0.0, r, 0.0, 0.0, 0.0, 0.0, Float64(family)]
+    var call = member_call_of(held.plan, held.state)
+    call.params = Int(option.unsafe_ptr())
+    call.param_count = 7
+    call.block = NB_QUERY_RADIUS_COUNT
+    call.x = MemberMatrix(rows.x, nq, rows.width)
+    call.y = MemberMatrix(Int(py=classical_address(ptr)), 1, nq + 1, MEMBER_I32)
+    call.column_index = MemberMatrix(Int(off.unsafe_ptr()), 1, len(off), MEMBER_I32)
+    call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
     with GILReleased(Python()):
-        fp_query_admit_run(connection.driver, rows, cls_name)
-        plan = fp_radius_count_run(connection.driver, rows, ptr_address, r, False)
-    var nnz = plan.nnz
-    var ids = family_array(Python.tuple(nnz), "<i4", context)
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    var nnz = Int(call.value)
     var dist = family_array(Python.tuple(nnz), "<f4", context)
     var wide = family_array(Python.tuple(nnz), "<i8", context)
-    var ids_address = Int(py=classical_address(ids))
-    var dist_address = Int(py=classical_address(dist))
-    var wide_address = Int(py=classical_address(wide))
-    if sort and nnz > 0:
-        # sort_results: each row ascending by distance. The emit pass writes
-        # a row's ids ascending, so the segmented sort (the older metrics')
-        # breaks a distance tie by the lower index, as they do.
-        var sorted_ids = family_array(Python.tuple(nnz), "<i4", context)
-        var sorted_dist = family_array(Python.tuple(nnz), "<f4", context)
-        var sorted_ids_address = Int(py=classical_address(sorted_ids))
-        var sorted_dist_address = Int(py=classical_address(sorted_dist))
-        var shape = RadiusRequest(0, 0, ptr_address, rows.m, nq, rows.width, 0, r, 0.0, False)
-        with GILReleased(Python()):
-            fp_radius_emit_run(connection.driver, rows, plan, ids_address, dist_address)
-            radius_sort_run(connection.driver, shape, nnz, ids_address, dist_address,
-                            sorted_ids_address, sorted_dist_address)
-            radius_widen_run(sorted_ids_address, wide_address, nnz)
-        _ = ids
-        _ = dist
-        _ = sorted_ids
-        dist = sorted_dist
-    else:
-        with GILReleased(Python()):
-            if nnz > 0:
-                fp_radius_emit_run(connection.driver, rows, plan, ids_address, dist_address)
-            radius_widen_run(ids_address, wide_address, nnz)
-        _ = ids
-    _ = plan^
-    _ = connection^
+    option[4] = Float64(nnz)
+    call.block = NB_QUERY_RADIUS_FILL
+    call.dst = MemberMatrix(Int(py=classical_address(wide)), 1, max(nnz, 1), MEMBER_I64)
+    call.weights = MemberMatrix(Int(py=classical_address(dist)), 1, max(nnz, 1))
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = option  # the member read the words by address
+    _ = len(off)  # the plan's offsets, read by both passes
+    _ = held.keeper
     return Python.tuple(ptr, wide, dist, distances)
 
 
-def radius_fp_query(model: PythonObject, source: PythonObject, kwargs: PythonObject,
-                    context: PythonObject) raises -> PythonObject:
+def radius_fp_query(model: PythonObject, source: PythonObject, kwargs: PythonObject, binding: PythonObject,
+                    radius_family: Bool, context: PythonObject) raises -> PythonObject:
     """`radius_neighbors(X, radius, return_distance, sort_results)` on a
     fingerprint fit, as the CSR triple of `_radius`. `X=None` queries the
-    fitted rows (each row in its own list, as the older metrics)."""
+    fitted rows (each row in its own list, as the older metrics). `binding`
+    is the query's neighbors image, `radius_family` True for RadiusNeighbors
+    and its estimators (the member state's kind; audit lane L4e)."""
     # UNPACK: the older query's refusals, in its order
     var fields = py_fields(model)
     var cls_name = String(py_type(model).__name__)
@@ -202,13 +208,15 @@ def radius_fp_query(model: PythonObject, source: PythonObject, kwargs: PythonObj
     var index_address = Int(py=classical_address(index))
     if source is None:
         var own = FpRows(index_address, index_address, n_fit, n_fit, width, metric)
-        var triple = _fp_radius_triple(model, own, r, sort, distances, cls_name, context)
+        var triple = _fp_radius_triple(model, binding, own, r, sort, distances, True, radius_family, cls_name,
+                                       context)
         _ = index
         return triple
     var q = fp_input(source, metric, cls_name, "X", context)
     fp_fitted_width_check(cls_name, q.width, width, metric)
     var rows = FpRows(q.buf.addr, index_address, q.rows, n_fit, width, metric)
-    var result = _fp_radius_triple(model, rows, r, sort, distances, cls_name, context)
+    var result = _fp_radius_triple(model, binding, rows, r, sort, distances, False, radius_family, cls_name,
+                                   context)
     _ = q^  # keep the admitted query rows and the fitted array alive through the native calls
     _ = index
     return result

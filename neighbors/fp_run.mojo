@@ -229,31 +229,55 @@ def fp_radius_request_check(caller: String, rows: FpRows, radius: Float64) raise
                     "int32 offsets of the CSR result; split the queries")
 
 
+def fp_radius_cells(rows: FpRows) -> Int:
+    """The per-cell offset words of a radius query's counting pass (the plan's `off`): a caller that keeps
+    the plan between the two passes itself (core/neighbors_member.mojo's radius queries, audit lane L4e)
+    sizes that buffer with this, as `fp_radius_count_run` sizes its own (`xn_scratch_i32`: max(cells, 1))."""
+    return rows.n * fp_chunks(rows.n, rows.m)
+
+
+def fp_radius_count_into(driver: XnDriver, rows: FpRows, indptr: Int, off: Int, radius: Float64,
+                         exclude_self: Bool) raises -> Int:
+    """`fp_radius_count_run`'s request over the caller's per-cell offsets `off` (`fp_radius_cells` words):
+    the row offsets to `indptr`, the total returned. ONE BODY: `fp_radius_count_run` calls this."""
+    var info = xn_scratch_i32(1)
+    var excl = 1 if exclude_self else 0
+    var r32 = Float64(Float32(radius))
+    _ = xn_request_run(driver, XnOpRequest("fp_radius_count",
+                                           [rows.x, rows.y, off, indptr, Int(info.unsafe_ptr())],
+                                           [rows.n, rows.m, rows.width, rows.metric, excl], [r32]))
+    var nnz = xn_i32_word(Int(info.unsafe_ptr()), 0)
+    _ = info^
+    return nnz
+
+
+def fp_radius_emit_from(driver: XnDriver, rows: FpRows, off: Int, nnz: Int, radius: Float64, exclude_self: Bool,
+                        indices: Int, data: Int) raises:
+    """`fp_radius_emit_run`'s request over the caller's per-cell offsets `off` (written by
+    `fp_radius_count_into` with the same rows, radius and exclusion). ONE BODY: `fp_radius_emit_run` calls this."""
+    var excl = 1 if exclude_self else 0
+    var r32 = Float64(Float32(radius))
+    _ = xn_request_run(driver, XnOpRequest("fp_radius_emit",
+                                           [rows.x, rows.y, off, indices, data],
+                                           [rows.n, rows.m, rows.width, rows.metric, excl, nnz],
+                                           [r32]))
+
+
 def fp_radius_count_run(driver: XnDriver, rows: FpRows, indptr: Int, radius: Float64,
                         exclude_self: Bool) raises -> FpRadiusPlan:
     """Pass one of a radius query: `fp_radius_count` writes the row offsets
     to `indptr` (n + 1 int32) and the total. The caller has run
     `fp_radius_request_check` and admitted the rows (`fp_admit_run`)."""
-    var cells = rows.n * fp_chunks(rows.n, rows.m)
-    var off = xn_scratch_i32(cells)
-    var info = xn_scratch_i32(1)
-    var excl = 1 if exclude_self else 0
-    var r32 = Float64(Float32(radius))
-    _ = xn_request_run(driver, XnOpRequest("fp_radius_count",
-                                           [rows.x, rows.y, Int(off.unsafe_ptr()), indptr, Int(info.unsafe_ptr())],
-                                           [rows.n, rows.m, rows.width, rows.metric, excl], [r32]))
-    var nnz = xn_i32_word(Int(info.unsafe_ptr()), 0)
-    _ = info^
-    return FpRadiusPlan(off^, nnz, r32, excl)
+    var off = xn_scratch_i32(fp_radius_cells(rows))
+    var nnz = fp_radius_count_into(driver, rows, indptr, Int(off.unsafe_ptr()), radius, exclude_self)
+    return FpRadiusPlan(off^, nnz, Float64(Float32(radius)), 1 if exclude_self else 0)
 
 
 def fp_radius_emit_run(driver: XnDriver, rows: FpRows, plan: FpRadiusPlan, indices: Int, data: Int) raises:
     """Pass two: the `plan.nnz` columns (int32, ascending within a row) and
-    distances (float32) into the caller's storage at `indices` / `data`."""
-    _ = xn_request_run(driver, XnOpRequest("fp_radius_emit",
-                                           [rows.x, rows.y, Int(plan.off.unsafe_ptr()), indices, data],
-                                           [rows.n, rows.m, rows.width, rows.metric, plan.excl, plan.nnz],
-                                           [plan.r32]))
+    distances (float32) into the caller's storage at `indices` / `data`. (`plan.r32` is already a float32
+    value, so `fp_radius_emit_from` rounds it to itself.)"""
+    fp_radius_emit_from(driver, rows, Int(plan.off.unsafe_ptr()), plan.nnz, plan.r32, plan.excl != 0, indices, data)
 
 
 def fp_radius_run(driver: XnDriver, rows: FpRows, indptr: Int, radius: Float64, exclude_self: Bool,

@@ -31,24 +31,26 @@ from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_obje
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.neighbors_knn_native_door import (
     _nn_fit, _check_metric_input, _report, knn_release,
-    knn_dist_words, knn_index_scan_due, knn_query_unpack, knn_query_refuse,
+    knn_dist_words, knn_index_scan_due, knn_member_kneighbors, knn_member_kind, _knn_held,
     _clf_predict, _clf_predict_proba, _reg_predict, knn_door, _reduce,
     knn_admit_x, knn_x_tested, knn_host_finite, knn_ops_key,
 )
 from bindings.lof_provider_unpack import LofConnection
-from bindings.neighbors_fp_knn_door import knn_fp_fitted, knn_fp_kneighbors
+from bindings.neighbors_fp_knn_door import knn_fp_fitted
+from bindings.neighbors_knn_native_door import knn_fp_kneighbors
 from bindings.neighbors_fp_radius_door import radius_fp_query
 from core.neighbors_entry_table import neighbors_ops_entry
-from neighbors.neighbors_knn_run import (
-    KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_search_run, knn_rbc_search_run,
-    knn_vote_classify_run, knn_vote_regress_run,
+from neighbors.neighbors_knn_run import KnnDistWords, knn_vote_classify_run, knn_vote_regress_run
+# Audit lane L4e (wave 6): the radius passes on the estimator's member state.
+from core.member_abi import (
+    MemberMatrix, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_I64, MEMBER_X_UNTESTED,
+    MEMBER_FAMILY_QUERY,
 )
-from bindings.device_rows_door_run import DoorRowsStore
-from neighbors.radius_run import (
-    RadiusRequest, RadiusCount,
-    radius_count_run, radius_fill_run, radius_sort_run, radius_widen_run,
+from core.neighbors_member import (
+    NB_ROUTE_DOOR, NB_QUERY_RADIUS_COUNT, NB_QUERY_RADIUS_FILL, NB_RADIUS_SELF, NB_RADIUS_SORT,
 )
-from bindings.admitted_input_unpack import admitted_finite_refuse
+from core.entry_table import EntryRef, entry_ref_word
+from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from bindings.kde_public_native_unpack import _kde_release
 from providers.python.member_density_boundary_door import kde_public_scores
 from bindings.member_held_view_door import member_held_drop
@@ -145,7 +147,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
         if knn_fp_fitted(fields):
             # lane chem-graph-2: a fingerprint fit holds `_fp_index`, never
             # `_index`; routed only from this refusal branch.
-            return knn_fp_kneighbors(model, source, k_arg, distance_arg, context)
+            return knn_fp_kneighbors(model, source, k_arg, distance_arg, binding, context)
         raise Error("ValueError: mojolearn: call fit before kneighbors")
     var k_obj = py_item(fields, nk[].k_n_neighbors) if k_arg is None else k_arg
     var integral = py_type(k_obj) is b[].t_bool
@@ -183,37 +185,28 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
     # Lane a7b: a borrowed query is tested behind the resident entry's upload
     # (status word); RBC and the CPU column scan it on the host.
     var tested = knn_x_tested(query, source, context)
-    var ops = knn_ops_key(binding)
-    var entry = neighbors_ops_entry(ops)
-    var outcome = KnnQueryOutcome()
-    var scan_key = PythonObject(None)
     try:
+        # RUN (audit lane L4e, wave 6): the estimator's member state (bindings/neighbors_knn_native_door.mojo
+        # `knn_member_kneighbors`, core/neighbors_member.mojo NB_QUERY_KNEIGHBORS: the request, the search and
+        # the refusals moved from here, `knn_query_unpack` and `knn_query_refuse`), the GIL released once.
         if rbc:
             var metric = host_archive_rbc_metric_object(cls_name, py_item(fields, nk[].k_metric), py_item(fields, nk[].k_p), context)
             words = KnnDistWords(Int(py=metric[0]), Float64(py=metric[1]), 0)
             # The ball cover reads host rows on every image: no resident
             # handle; the index test at the first query only (`_nn_fit`).
-            var request = KnnQueryRequest(Int(py=classical_address(index)), query.source.addr,
-                Int(py=index.shape[0]), nq, Int(py=index.shape[1]), k, 0, words)
-            request.scan_index = knn_index_scan_due(fields, index, scan_key)
-            request.scan_queries = not tested
-            with GILReleased(Python()):
-                outcome = knn_rbc_search_run(entry, request, ids_address, dist_address)
-            knn_query_refuse(model, request, outcome, DoorRowsStore.none(), scan_key)
-            _report(fields, "n_candidate_distances_", PythonObject(outcome.used))
+            var used = knn_member_kneighbors(model, binding, fields, index, query.source.addr, nq, query.shape[1],
+                                             k, tested, True, words, dist_address, ids_address, context)
+            _report(fields, "n_candidate_distances_", PythonObject(used))
             _report(fields, "used_query_tile_", PythonObject(None))
             # The old Array.min() uses this same native int32 reduction helper.
             neighbor_filled_admit(Int(_reduce(ids_address, 2, nq * k, 0, context).i))
         else:
-            # The resident reference rows: the handle the GPU image minted
-            # (`knn_query_unpack` -> `_resident_handle`); the CPU column mints
-            # none and scans and searches the host rows.
-            var request = knn_query_unpack(model, binding, ops, index, query.source.addr, nq, k, tested,
-                DoorRowsStore.none(), words, scan_key, context)
-            with GILReleased(Python()):
-                outcome = knn_search_run(entry, request, dist_address, ids_address)
-            knn_query_refuse(model, request, outcome, DoorRowsStore.none(), scan_key)
-            _report(fields, "used_query_tile_", PythonObject(outcome.used))
+            # The resident reference rows: the member state's one resident index on a GPU image (minted at
+            # its first query, the copy predict reads); the CPU column mints none and scans and searches the
+            # host rows.
+            var used = knn_member_kneighbors(model, binding, fields, index, query.source.addr, nq, query.shape[1],
+                                             k, tested, False, words, dist_address, ids_address, context)
+            _report(fields, "used_query_tile_", PythonObject(used))
     finally:
         # RUN released the GIL and may raise; keep the admitted source
         # owner alive until every consumer of its captured address has left.
@@ -252,7 +245,7 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
         if knn_fp_fitted(fields):
             # lane chem-graph-3: a fingerprint fit holds `_fp_index`, never
             # `_index`; routed only from this refusal branch.
-            return radius_fp_query(model, source, kwargs, context)
+            return radius_fp_query(model, source, kwargs, binding, words is None, context)
         raise Error("ValueError: fit the estimator before radius_neighbors")
     # UNPACK: every public value once, into the typed request of
     # neighbors/radius_run.mojo. RUN is that module (no Python import), in two
@@ -292,43 +285,49 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     var ptr = family_array(Python.tuple(nq + 1), "<i4", context)
     var metric_value = Int(py=py_item(fields, nk[].k__metric_value)) if words is None else Int(py=words[0])
     var metric_arg = Float64(py=py_item(fields, nk[].k__metric_arg)) if words is None else Float64(py=words[1])
-    var request = RadiusRequest(Int(py=classical_address(index)), Int(py=classical_address(q)),
-        Int(py=classical_address(ptr)), Int(py=index.shape[0]), nq, features,
-        metric_value, r, metric_arg, device_status)
-    var entry = neighbors_ops_entry(ops)
-    var count = RadiusCount()
+    # RUN (audit lane L4e, wave 6): the two passes on the estimator's member state (core/neighbors_member.mojo
+    # NB_QUERY_RADIUS_COUNT / _FILL, moved from here unchanged: the same RadiusRequest, the count's finite
+    # refusal, the fill, the optional row sort, the widening), each with the GIL released, around the one
+    # allocation whose size the count returns. The radius entries take host addresses: the index is uploaded
+    # by the count pass per call, as before. The pass temporaries the door never returned (the int32 ids, and
+    # under sort_results the unsorted distances and sorted ids) are the member's.
+    var held = _knn_held(model, binding, fields, knn_member_kind(fields, words is None), metric_value, context)
+    var family = 0
+    if source is None:
+        family |= NB_RADIUS_SELF
+    if sort:
+        family |= NB_RADIUS_SORT
+    var option: Array[Float64, 7] = [0.0, r, Float64(metric_value), metric_arg, 0.0, 0.0, Float64(family)]
+    var call = member_call_of(held.plan, held.state)
+    call.params = Int(option.unsafe_ptr())
+    call.param_count = 7
+    call.block = NB_QUERY_RADIUS_COUNT
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, features)
+    call.y = MemberMatrix(Int(py=classical_address(ptr)), 1, nq + 1, MEMBER_I32)
+    call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY | (MEMBER_X_UNTESTED if device_status else 0)
     with GILReleased(Python()):
-        count = radius_count_run(entry, request)
-    if count.status != 0:
-        admitted_finite_refuse(count.status, String(py_type(model).__name__))
-    var nnz = count.edges
-    var ids = family_array(Python.tuple(nnz), "<i4", context)
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    var nnz = Int(call.value)
     var dist = family_array(Python.tuple(nnz), "<f4", context)
     var wide = family_array(Python.tuple(nnz), "<i8", context)
-    var ids_address = Int(py=classical_address(ids))
-    var dist_address = Int(py=classical_address(dist))
-    var wide_address = Int(py=classical_address(wide))
+    option[4] = Float64(nnz)
+    call.block = NB_QUERY_RADIUS_FILL
+    call.dst = MemberMatrix(Int(py=classical_address(wide)), 1, max(nnz, 1), MEMBER_I64)
+    call.weights = MemberMatrix(Int(py=classical_address(dist)), 1, max(nnz, 1))
     if sort and nnz > 0:
+        # The row sort's x_neighbors entry, resolved for this call only (an unsorted query never loads it).
         var sorter = _sort_connection(tables)
-        var sorted_ids = family_array(Python.tuple(nnz), "<i4", context)
-        var sorted_dist = family_array(Python.tuple(nnz), "<f4", context)
-        var sorted_ids_address = Int(py=classical_address(sorted_ids))
-        var sorted_dist_address = Int(py=classical_address(sorted_dist))
+        call.route.second = EntryRef(sorter.driver.entry,
+                                     entry_ref_word(call.route.mode, call.route.vendor, XN_OPERATION_COUNT))
+        call.route.has_second = True
         with GILReleased(Python()):
-            radius_fill_run(entry, request, nnz, ids_address, dist_address)
-            radius_sort_run(sorter.driver, request, nnz, ids_address, dist_address,
-                            sorted_ids_address, sorted_dist_address)
-            radius_widen_run(sorted_ids_address, wide_address, nnz)
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
         _ = sorter^
-        _ = ids
-        _ = dist
-        _ = sorted_ids
-        dist = sorted_dist
     else:
         with GILReleased(Python()):
-            radius_fill_run(entry, request, nnz, ids_address, dist_address)
-            radius_widen_run(ids_address, wide_address, nnz)
-        _ = ids
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = option  # the member read the words by address
+    _ = held.keeper
     _ = index
     _ = q
     return Python.tuple(ptr, wide, dist, distances)
@@ -467,10 +466,9 @@ def _release(token: PythonObject, tables: PythonObject, context: PythonObject) r
         # (providers/python/member_density_boundary_door.mojo `kde_public_scores`): drop it with the snapshot.
         member_held_drop(model)
     else:
+        # A neighbor snapshot's member state (and its one resident index, bindings/neighbors_knn_native_door.mojo
+        # THE MEMBER) goes with the snapshot: `knn_release` drops it (audit lane L4e: one drop, not two).
         knn_release(model)
-        # Lane L4c (wave 6): a k-NN classifier / regressor snapshot's member state (and its one resident
-        # index, bindings/neighbors_knn_native_door.mojo THE MEMBER) goes with the snapshot.
-        member_held_drop(model)
 
 
 def _ivf_partial(model: PythonObject, source: PythonObject, tables: PythonObject, context: PythonObject) raises -> PythonObject:
