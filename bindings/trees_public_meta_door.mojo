@@ -160,6 +160,10 @@ from core.entry_table import EntryRef
 from xtrees.linear_multi_calls import ridge_multi_ref, ridge_multi_available, rm_predict, rm_predict_slot
 from core.entry_table import entry_ref_word
 from bindings.arena_cache_run import arena_cache_free
+# Lane ENS2 (wave 6, item 2b): the resident scope's two operations called in the cache door directly (`_cal_scope_op`).
+from bindings.arena_cache_release_door import arena_cache_release_operation
+from bindings.arena_resident_native_door import arena_rows_error_raise
+from bindings.optimizer_public_words_unpack import stash_python_error
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_connect_factory_once,
 )
@@ -4396,12 +4400,24 @@ def _calibrated_probs(model: PythonObject, xt: PythonObject, e: PythonObject, ca
     return acc
 
 
-def _cal_rows_call(obj: PythonObject, op: String, args: PythonObject, mctx: PythonObject) raises -> PythonObject:
-    """One `_arena_io` resident-scope operation through its compiled door
-    (model selection's `_arena_rows_call`, bindings/msel_cv_door.mojo)."""
-    # call-table: member DeviceRows (arena rows door over the Python owner) has no native entry yet
+def _cal_scope_op(obj: PythonObject, op: String, args: PythonObject, mctx: PythonObject) raises:
+    """One `_arena_io` resident-scope operation ("scope_enter" / "scope_exit"), called directly in the cache
+    door that serves it (bindings/arena_cache_release_door.mojo `arena_cache_release_operation`, the function
+    the rows door's C function `arena_rows_c` dispatches these two operations to; the direct form
+    bindings/prep_classify_native_door.mojo `resident_enter_min` already uses). Lane ENS2 (wave 6, item 2b):
+    it replaces the boxed by-name call of that C function (`family_call(family_msel_rows_entry, obj, op, args,
+    rows context)`: an argument tuple, an operation string, a call into another image and a string dispatch
+    per operation). The same rows context, the same state (core/arena_state.mojo ARENA_SCOPES, one named
+    registry per process; this door's image already compiles the cache door). A failure raises what the C
+    function raised: its one error ladder (`arena_rows_error_raise`), held as the pending exception, as the
+    by-name call's `stash_python_error` left it."""
     var nk = trees_keys()
-    return family_call(py_item(mctx, nk[].k_family_msel_rows_entry), obj, PythonObject(op), args, py_item(mctx, nk[].k_family_msel_rows_context))
+    var rows_context = py_item(mctx, nk[].k_family_msel_rows_context)
+    try:
+        _ = arena_cache_release_operation(obj, op, args, rows_context)
+    except error:
+        _ = arena_rows_error_raise(error)
+        raise stash_python_error()
 
 
 def _cal_rows_resident(base: PythonObject, Xa: PythonObject, n: Int, d: Int, context: PythonObject) raises -> Bool:
@@ -4436,15 +4452,14 @@ def _cal_scope_open(mctx: PythonObject) raises -> PythonObject:
     var opened = native_storage_allocate(family_call(b.getattr, py_item(mctx, nk[].k_family_msel_arena_io),
                                                      PythonObject("resident")))
     # the floor goes to the native scope state with the enter call
-    _ = _cal_rows_call(opened, "scope_enter", Python.tuple(PythonObject(1 << 62)), mctx)
+    _cal_scope_op(opened, "scope_enter", Python.tuple(PythonObject(1 << 62)), mctx)
     return opened
 
 
 def _cal_scope_close(scope: PythonObject, mctx: PythonObject) raises:
     """Leave a scope `_cal_scope_open` entered: its caches and the references
     they took are released."""
-    _ = _cal_rows_call(scope, "scope_exit", Python.tuple(PythonObject(None), PythonObject(None), PythonObject(None)),
-                       mctx)
+    _cal_scope_op(scope, "scope_exit", Python.tuple(PythonObject(None), PythonObject(None), PythonObject(None)), mctx)
 
 
 # TOMBSTONE (plain door path, no define): `_cal_native`, `_cal_pack`, `_cal_f64`, `_cal_fit_words` and
