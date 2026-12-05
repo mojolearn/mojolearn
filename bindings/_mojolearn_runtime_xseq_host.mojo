@@ -17,7 +17,9 @@ from bindings.xseq_native_pack import xseq_c
 from bindings.xcnn_native_pack import xcnn_c
 from bindings.xcnn_sage_saved_owner_pack import register_sage_saved_owner
 from bindings.xcnn_graph_store_owner_pack import register_graph_store_owner
-from bindings.xcnn_resident_owner_pack import register_xcnn_resident_owner
+from bindings.xcnn_resident_owner_pack import register_xcnn_resident_owner, XcnnResidentOwner
+from bindings.native_owner_registry_unpack import register_native_owner_type
+from bindings.native_owner_registry_run import native_owner_no_pins
 from providers.python.batch_source_pyapi_door import BatchSourceOwner, BS_DOOR_RECURRENT
 from autograd.session_lifetime import SESSION_MODE
 
@@ -46,6 +48,10 @@ def build__mojolearn_runtime_xseq_host() -> PythonObject:
         module.def_function[entry_host_vendor]("runtime_xseq_host_vendor")
         module.def_function[entry_host_column]("runtime_xseq_host_column")
         module.def_function[entry_flag[RUNTIME_XSEQ_SABOTAGE]]("runtime_xseq_host_sabotage")
-        return module.finalize()
+        # the release walk admits a resident-table owner found in a field as a native owner with no pins; registered
+        # only AFTER finalize() (bindings/native_owner_registry_unpack.mojo), as bindings/_mojolearn_tokenizer_host.mojo
+        var published = module.finalize()
+        register_native_owner_type[XcnnResidentOwner](published, native_owner_no_pins)
+        return published
     except error:
         abort(String("failed to create _mojolearn_runtime_xseq_host: ", error))
