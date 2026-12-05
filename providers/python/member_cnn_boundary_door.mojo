@@ -452,7 +452,10 @@ def cnn_public_predict(model: PythonObject, source: PythonObject, codes: Bool, c
     var state: Int
     var keeper: PythonObject
     if held.published:
-        plan = held.plan.copy()
+        # The hold's own copy of the plan, moved out (audit round 1 R1-NN, as lane L10 did for the RNN door): the
+        # second copy per predict (`held.plan.copy()`: about 34 words and a heap list) is gone.
+        plan = MemberPlan()
+        swap(plan, held.plan)
         state = held.state
         keeper = held.keeper
     else:

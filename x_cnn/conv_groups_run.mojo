@@ -25,22 +25,38 @@ from x_cnn.conv_run import (
 comptime _F32_BYTES = 4
 
 
+def conv_groups_take_all(dst: Int, src: Int, shape: List[Int], groups: Int, count: Int):
+    """Every channel group of the NCHW buffer at `src` (shape `shape`, `count` channels per group) into `dst`,
+    group-major: group g's contiguous (N, count, H, W) block at word g * N * count * H * W. The copies the door made
+    one group at a time at f2ed0dbf1e (`_channels`), now made once per call by the door with the GIL held
+    (audit round 1 R1-NN: the held whole copy plus the run's own per-group take copied a grouped input twice)."""
+    var block = shape[0] * count * shape[2] * shape[3]
+    for g in range(groups):  # driver-loop: over convolution groups
+        conv_run_take_channels(dst + _F32_BYTES * g * block, src, shape, g * count, count)
+
+
 def conv_groups_forward_host(entry: EntryRef, xp: Int, w: Int, b: Int, y: Int, ps: List[Int], oshape: List[Int],
-                             groups: Int, cg: Int, og: Int, wrow: Int, prm: List[Int]) raises:
+                             groups: Int, cg: Int, og: Int, wrow: Int, prm: List[Int], x_grouped: Bool) raises:
     """Host forward of every group: x (padded, shape `ps`) at `xp`, the (out, cg, kh, kw) weight at `w` (`wrow`
-    words per output channel), the bias at `b`, the zeroed output (shape `oshape`) at `y`."""
+    words per output channel), the bias at `b`, the zeroed output (shape `oshape`) at `y`. `x_grouped`: `xp` is
+    already group-major (`conv_groups_take_all`, made by the door with the GIL held): group g is read in place."""
     if groups == 1:
         conv_run_forward(entry, xp, w, b, y, prm)
         return
-    var xg = List[Float32](length=ps[0] * cg * ps[2] * ps[3], fill=Float32(0.0))
+    var block = ps[0] * cg * ps[2] * ps[3]
+    var xg = List[Float32](length=0 if x_grouped else block, fill=Float32(0.0))
     var yg = List[Float32](length=ps[0] * og * oshape[2] * oshape[3], fill=Float32(0.0))
     var xga = Int(xg.unsafe_ptr())
     var yga = Int(yg.unsafe_ptr())
     for g in range(groups):  # driver-loop: over convolution groups
-        conv_run_take_channels(xga, xp, ps, g * cg, cg)
+        var xgroup = xga
+        if x_grouped:
+            xgroup = xp + _F32_BYTES * g * block
+        else:
+            conv_run_take_channels(xga, xp, ps, g * cg, cg)
         if g > 0:
             unsafe_memset_zero(yg.unsafe_ptr(), len(yg))
-        conv_run_forward(entry, xga, w + _F32_BYTES * g * og * wrow, b + _F32_BYTES * g * og, yga, prm)
+        conv_run_forward(entry, xgroup, w + _F32_BYTES * g * og * wrow, b + _F32_BYTES * g * og, yga, prm)
         conv_run_put_channels(y, yga, oshape, g * og, og)
     _ = len(xg)
     _ = len(yg)
@@ -48,25 +64,36 @@ def conv_groups_forward_host(entry: EntryRef, xp: Int, w: Int, b: Int, y: Int, p
 
 def conv_groups_backward_host(entry: EntryRef, xp: Int, w: Int, grad: Int, dxp: Int, dw: Int, db: Int,
                               ps: List[Int], gs: List[Int], groups: Int, cg: Int, og: Int, per: Int,
-                              prm: List[Int]) raises:
+                              prm: List[Int], x_grouped: Bool, g_grouped: Bool) raises:
     """Host backward of every group: x (padded, shape `ps`) at `xp`, the weight at `w` (`per` words per group), the
     output gradient (shape `gs`) at `grad`; into the zeroed padded input gradient at `dxp` and the zeroed weight and
-    bias gradients at `dw` / `db`."""
+    bias gradients at `dw` / `db`. `x_grouped` / `g_grouped`: `xp` / `grad` is already group-major
+    (`conv_groups_take_all`, made by the door with the GIL held): group g is read in place."""
     if groups == 1:
         conv_run_backward(entry, xp, w, grad, dxp, dw, db, prm)
         return
-    var xg = List[Float32](length=ps[0] * cg * ps[2] * ps[3], fill=Float32(0.0))
-    var gg = List[Float32](length=gs[0] * og * gs[2] * gs[3], fill=Float32(0.0))
-    var dxg = List[Float32](length=ps[0] * cg * ps[2] * ps[3], fill=Float32(0.0))
+    var xblock = ps[0] * cg * ps[2] * ps[3]
+    var gblock = gs[0] * og * gs[2] * gs[3]
+    var xg = List[Float32](length=0 if x_grouped else xblock, fill=Float32(0.0))
+    var gg = List[Float32](length=0 if g_grouped else gblock, fill=Float32(0.0))
+    var dxg = List[Float32](length=xblock, fill=Float32(0.0))
     var xga = Int(xg.unsafe_ptr())
     var gga = Int(gg.unsafe_ptr())
     var dxga = Int(dxg.unsafe_ptr())
     for g in range(groups):  # driver-loop: one numerical engine call per convolution group
-        conv_run_take_channels(xga, xp, ps, g * cg, cg)
-        conv_run_take_channels(gga, grad, gs, g * og, og)
+        var xgroup = xga
+        var ggroup = gga
+        if x_grouped:
+            xgroup = xp + _F32_BYTES * g * xblock
+        else:
+            conv_run_take_channels(xga, xp, ps, g * cg, cg)
+        if g_grouped:
+            ggroup = grad + _F32_BYTES * g * gblock
+        else:
+            conv_run_take_channels(gga, grad, gs, g * og, og)
         if g > 0:
             unsafe_memset_zero(dxg.unsafe_ptr(), len(dxg))
-        conv_run_backward(entry, xga, w + _F32_BYTES * g * per, gga, dxga, dw + _F32_BYTES * g * per,
+        conv_run_backward(entry, xgroup, w + _F32_BYTES * g * per, ggroup, dxga, dw + _F32_BYTES * g * per,
                           db + _F32_BYTES * g * og, prm)
         conv_run_put_channels(dxp, dxga, ps, g * cg, cg)
     _ = len(xg)

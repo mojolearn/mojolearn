@@ -28,23 +28,25 @@ from x_cnn.conv_groups_run import (
 
 def conv_layer_forward_host_run(entry: EntryRef, x: Int, xp: Int, explicit: Bool, pad: List[Int], w: Int, b: Int,
                                 y: Int, ps: List[Int], oshape: List[Int], groups: Int, cg: Int, og: Int, wrow: Int,
-                                prm: List[Int]) raises:
+                                prm: List[Int], x_grouped: Bool) raises:
     """The host forward (`xcnn_conv2d_forward_fields`): the explicit pad of `x` into `xp`, then every group
-    (`conv_groups_forward_host`) into the zeroed output `y`."""
+    (`conv_groups_forward_host`) into the zeroed output `y`. `x_grouped`: `xp` is the door's group-major copy."""
     if explicit:
         conv_run_pad_forward(entry, x, xp, pad)
-    conv_groups_forward_host(entry, xp, w, b, y, ps, oshape, groups, cg, og, wrow, prm)
+    conv_groups_forward_host(entry, xp, w, b, y, ps, oshape, groups, cg, og, wrow, prm, x_grouped)
 
 
 def conv_layer_backward_host_run(entry: EntryRef, x: Int, xp: Int, explicit: Bool, pad: List[Int], w: Int, g: Int,
                                  dxp: Int, dw: Int, db: Int, dx: Int, ps: List[Int], gs: List[Int], groups: Int,
-                                 cg: Int, og: Int, per: Int, prm: List[Int]) raises:
+                                 cg: Int, og: Int, per: Int, prm: List[Int], x_grouped: Bool,
+                                 g_grouped: Bool) raises:
     """The host backward (`_conv_backward_host`): the explicit pad of `x` into `xp`, every group
     (`conv_groups_backward_host`) into the zeroed `dxp`, `dw`, `db`, then the pad's backward of `dxp` into `dx`
-    (the same pad words: the door built them twice from the same shape)."""
+    (the same pad words: the door built them twice from the same shape). `x_grouped` / `g_grouped`: `xp` / `g` is
+    the door's group-major copy."""
     if explicit:
         conv_run_pad_forward(entry, x, xp, pad)
-    conv_groups_backward_host(entry, xp, w, g, dxp, dw, db, ps, gs, groups, cg, og, per, prm)
+    conv_groups_backward_host(entry, xp, w, g, dxp, dw, db, ps, gs, groups, cg, og, per, prm, x_grouped, g_grouped)
     if explicit:
         conv_run_pad_backward(entry, dxp, dx, pad)
 
