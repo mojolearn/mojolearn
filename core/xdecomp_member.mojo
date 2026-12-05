@@ -278,7 +278,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from bindings.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
-from bindings.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal
+from bindings.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from core.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
 from bindings.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
@@ -330,6 +330,19 @@ comptime XDECOMP_KIND_MBSPCA = 13
 comptime XDECOMP_MBSPCA_PARAM_COUNT = 11
 comptime XDECOMP_KIND_ENVELOPE = 14
 comptime XDECOMP_ENVELOPE_PARAM_COUNT = 6
+#: `call.flags` of a MinCovDet / EllipticEnvelope (kind 14) MEMBER_OP_FIT (lane typed-core-L5, wave 5; family-local
+#: in this member, noted in core/member_abi.mojo), default off: NEW word [1] is the support size h itself, as the
+#: public door computed it (bindings/mcd_run.mojo `mcd_support_size`, with Python's `int(fraction * n)` where RUN
+#: cannot give its answer), not the support fraction.
+comptime XDECOMP_MCD_SUPPORT_GIVEN = 4503599627370496   # 2^52
+#: `call.flags` of a kind-14 MEMBER_OP_SCORE_SAMPLES (wave 5; family-local), default off: `mahalanobis(X)`, the
+#: squared Mahalanobis distances themselves (the door's MCD_OPN_MAHALANOBIS: not negated), on a MinCovDet state too.
+#: Kind 14 also answers (wave 5, default off for every existing caller, no capability bit changed): MEMBER_OP_SCORE
+#: on a MinCovDet state (contamination word 0: `MinCovDet.score`, the door's `mcd_score_run`, into `call.value`);
+#: TRANSFORM with MEMBER_DERIVED block 1 (`get_precision`: the fitted _precision into `dst`, p x p); a query whose
+#: `call.params` holds one word takes it as offset_ (the public door reads offset_ per call, as the old door did);
+#: MEMBER_STATE_UNTESTED re-tests location_ / _precision finite where the old door admitted them per call.
+comptime XDECOMP_MCD_MAHALANOBIS = 9007199254740992   # 2^53
 comptime XDECOMP_KIND_LDA = 15
 comptime XDECOMP_LDA_PARAM_COUNT = 15
 #: LatentDirichletAllocation THE CALL'S WORDS (lane typed-core-L5, wave 5; default off: `param_count` 0 keeps every
@@ -1942,7 +1955,11 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
     if n < 2:
         raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
                     + ")) while a minimum of 2 is required by MinCovDet.")
-    var h = min((n + p + 2) // 2, n) if slot[].words[1] < 0.0 else Int(slot[].words[1] * Float64(n))
+    var h: Int
+    if (call[].flags & XDECOMP_MCD_SUPPORT_GIVEN) != 0:
+        h = Int(slot[].words[1])  # the public door's h (its RUN `mcd_support_size`, Python's product where RUN cannot)
+    else:
+        h = min((n + p + 2) // 2, n) if slot[].words[1] < 0.0 else Int(slot[].words[1] * Float64(n))
     var held = _rows(call, estimator)
     var kit = _kit(call)
     try:
@@ -1974,9 +1991,26 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
         seq_rows_close(call, held)
 
 
+def _mcd_retest(slot: _Slot, call: _Call, location: Bool) raises:
+    """MEMBER_STATE_UNTESTED (the public door: location_ and _precision are the public arrays, writable views until
+    a device route freezes them): the old door's per-call admission scan (`admit_x(..., name)`, the same parallel
+    `host_all_finite_f32_strided`, its words), location_ first; an operand whose device copy the state keeps (the
+    old door's frozen resident hit: no admission) is not scanned. `location` False: _precision only (get_precision)."""
+    if (call[].flags & MEMBER_STATE_UNTESTED) == 0:
+        return
+    var p = slot[].features
+    if location and slot[].handles[0] < 0:
+        if not host_all_finite_f32_strided(_address(slot, 0), p * 4, 4, 1, p):
+            raise Error("Input location_ contains NaN or infinity")
+    if slot[].handles[1] < 0:
+        if not host_all_finite_f32_strided(_address(slot, 1), p * 4, 4, p, p):
+            raise Error("Input _precision contains NaN or infinity")
+
+
 def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     """`mcd_operation`: predict (int32 +1 / -1), decision_function
-    (-dist - offset_) or score_samples (-dist), one value per row."""
+    (-dist - offset_) or score_samples (-dist), one value per row; with
+    XDECOMP_MCD_MAHALANOBIS on score_samples the distances themselves."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
@@ -1984,14 +2018,21 @@ def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     var held = _rows(call, estimator)
     var p = slot[].features
     var offset = slot[].scalars[2]
+    if call[].param_count == 1 and call[].params:
+        # THE CALL'S OFFSET: the public door read offset_ now, where the old door read it
+        offset = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0]
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
+        _mcd_retest(slot, call, True)
         var loc = _kit_operand(slot, call, kit, 0, 1, p)
         var precision = _kit_operand(slot, call, kit, 1, p, p)
         var d = mcd_mahal(kit, x, loc, precision)
         if operation == MEMBER_OP_PREDICT:
             _mcd_labels(call, kit, mcd_labels_run(kit, d, offset), kit.nrows(d), estimator)
+            return
+        if (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0:
+            _kit_out(call, kit, d, estimator)
             return
         var negated = kit.ew(DK_SCALE, d, scalar=-1.0)
         if operation == MEMBER_OP_DECISION:
@@ -2001,6 +2042,50 @@ def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     finally:
         kit.close()
         seq_rows_close(call, held)
+
+
+def _score_mcd(slot: _Slot, call: _Call) raises:
+    """`MinCovDet.score(X)` (the old door's MCD_OPN_SCORE: `mcd_score_run` over X, location_ and _precision, the
+    same kit steps) into `call.value`."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0 or call[].y.rows > 0:
+        raise Error("TypeError: MinCovDet.score takes X only (no y, no sample_weight)")
+    var held = _rows(call, estimator)
+    var p = slot[].features
+    var kit = _kit(call)
+    try:
+        var x = _kit_x(kit, held)
+        _mcd_retest(slot, call, True)
+        var loc = _kit_operand(slot, call, kit, 0, 1, p)
+        var precision = _kit_operand(slot, call, kit, 1, p, p)
+        call[].value = mcd_score_run(kit, x, loc, precision)
+    finally:
+        kit.close()
+        seq_rows_close(call, held)
+
+
+def _derived_mcd(slot: _Slot, call: _Call) raises:
+    """TRANSFORM with MEMBER_DERIVED block 1: `get_precision()` (the old door's MCD_OPN_GET_PRECISION), the fitted
+    _precision into `dst` (p x p), X not read. As the old door, a device route uploads (and keeps) its device copy
+    at this first use."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    if call[].block != 1:
+        raise Error("member ABI: a MinCovDet member derives block 1 (get_precision)")
+    var p = slot[].features
+    _dense(call[].dst, "the output buffer", estimator)
+    if call[].dst.rows != p or call[].dst.cols != p:
+        raise Error("ValueError: the output buffer holds n_features_in_ values per row")
+    _mcd_retest(slot, call, False)
+    if (call[].route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0:
+        _ = _rp_pool(slot, call, 1, p * p)
+    if p > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=_F32P(unsafe_from_address=_address(slot, 1)),
+                      count=p * p)
 
 
 def _export_mcd(slot: _Slot, call: _Call) raises:
@@ -3464,13 +3549,19 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         _partial_ipca(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
-        if slot[].words[4] == 0.0:
+        var mahalanobis = operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0
+        if slot[].words[4] == 0.0 and not mahalanobis:
             # MinCovDet (contamination word 0): scikit-learn's own failure, the class has no such method
             raise Error("AttributeError: 'MinCovDet' object has no attribute '" + (
                 String("predict") if operation == MEMBER_OP_PREDICT else (
                     String("decision_function") if operation == MEMBER_OP_DECISION else String("score_samples")))
                 + "'")
         _query_mcd(slot, call, operation)
+    elif kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE and slot[].words[4] == 0.0:
+        _score_mcd(slot, call)
+    elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_TRANSFORM
+            and (call[].flags & MEMBER_DERIVED) != 0):
+        _derived_mcd(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_TRANSFORM
             or operation == MEMBER_OP_INVERSE_TRANSFORM):
         member_unsupported(_name(slot), operation)
