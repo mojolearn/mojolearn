@@ -2521,8 +2521,10 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
     # the door's parameter reads, after X's admission as before; the density range and the 'auto' bound are
     # the member fit's refusals (RUN), in the door's order
     plan.params = _rp_words(fields, kind, context, False)
+    # NEW-TO-KEEP (round 3 safety): every Python read before NEW, so no raise between NEW and the try leaks it
+    var x_address = Int(py=classical_address(x))
     var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    call.x = MemberMatrix(x_address, n, d)
     call.flags = MEMBER_X_FROM_SPARSE if sparse_input else 0
     var py = Python()
     try:
@@ -2794,17 +2796,24 @@ def ica_public_fit(model: PythonObject, source: PythonObject, project: Bool, con
     var plan = _table_public_plan(model, XDECOMP_KIND_ICA, XDECOMP_ICA_PARAM_COUNT, entries, mode, context)
     var start = PythonObject(None)
     plan.params = _ica_words(fields, context, start)
-    var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    # NEW-TO-KEEP (round 3 safety): the sources allocated and every address read before NEW, so no raise between
+    # NEW and the try leaks the state (same allocation, same order relative to the fit)
+    var x_address = Int(py=classical_address(x))
     var sources = PythonObject(None)
+    var nc = 0
+    var sources_address = 0
     if project:
         # the sources' width, as the member's fit computes nc (the door allocated them before its fit)
         var smaller = min(n, d)
-        var nc = smaller
+        nc = smaller
         if plan.params[2] != 0.0 and plan.params[1] >= -0.5:
             nc = min(Int(plan.params[1]), smaller)
         sources = decomp_f32(Python.tuple(n, max(nc, 0)), context)
-        call.dst = MemberMatrix(Int(py=classical_address(sources)), n, max(nc, 0))
+        sources_address = Int(py=classical_address(sources))
+    var call = member_new(plan)
+    call.x = MemberMatrix(x_address, n, d)
+    if project:
+        call.dst = MemberMatrix(sources_address, n, max(nc, 0))
         call.fit_output = MEMBER_OP_TRANSFORM
     var py = Python()
     try:
@@ -2964,8 +2973,9 @@ def fa_public_fit(model: PythonObject, source: PythonObject, transform: Bool, co
     var d = Int(py=x.shape[1])
     var plan = _table_public_plan(model, XDECOMP_KIND_FA, XDECOMP_FA_PARAM_COUNT, entries, mode, context)
     plan.params = _fa_words(fields)
+    var x_address = Int(py=classical_address(x))  # before NEW: no raise between NEW and the try (round 3 safety)
     var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    call.x = MemberMatrix(x_address, n, d)
     var py = Python()
     try:
         with GILReleased(py):
@@ -3221,15 +3231,20 @@ def nmf_public_fit_transform(model: PythonObject, source: PythonObject, w_given:
     var plan = _nmf_public_plan(model, connection, provider, mode, context)
     plan.params = words^
     var w = PythonObject(None)
+    # NEW-TO-KEEP (round 3 safety): W allocated and its address read before NEW, so no raise between NEW and the
+    # try leaks the state (same allocation, still before the fit)
+    var w_address = 0
+    if publish_w:
+        w = classical_typed_native(nmf_output_shape(n, nc), "<f4", py_item(context, nk[].k_output_context))
+        w_address = nmf_address(w, context)
     var call = member_new(plan)
     call.x = MemberMatrix(admitted.address, n, d)
     call.y = w_view
     call.weights = h_view
     call.flags = MEMBER_X_FINITE if admitted.finite else 0
     if publish_w:
-        w = classical_typed_native(nmf_output_shape(n, nc), "<f4", py_item(context, nk[].k_output_context))
         call.fit_output = MEMBER_OP_TRANSFORM
-        call.dst = MemberMatrix(nmf_address(w, context), n, nc)
+        call.dst = MemberMatrix(w_address, n, nc)
     var py = Python()
     try:
         with GILReleased(py):
@@ -3486,8 +3501,9 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
     words[4] = contamination
     plan.params = words^
     var labels = PythonObject(None)
+    var x_address = Int(py=classical_address(x))  # before NEW: no raise between NEW and the try (round 3 safety)
     var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(x)), n, p)
+    call.x = MemberMatrix(x_address, n, p)
     call.flags = XDECOMP_MCD_SUPPORT_GIVEN
     var py = Python()
     try:
@@ -3787,8 +3803,9 @@ def lda_public_fit(model: PythonObject, source: PythonObject, project: Bool, nor
     words[1] = Float64(decomp_int(py_item(fields, nk[].k_n_components)))
     _lda_words(model, fields, _NMF_WORDS(unsafe_from_address=Int(words.unsafe_ptr())), Float64(n), _LDA_READS_FIT)
     plan.params = words^
+    var x_address = Int(py=classical_address(x))  # before NEW: no raise between NEW and the try (round 3 safety)
     var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(x)), n, v)
+    call.x = MemberMatrix(x_address, n, v)
     var py = Python()
     try:
         with GILReleased(py):
@@ -3841,8 +3858,10 @@ def lda_public_partial_fit(model: PythonObject, source: PythonObject, context: P
     for index in range(XDECOMP_LDA_PARAM_COUNT):  # driver-loop: fifteen NEW words, once per partial_fit
         params[index] = words[index]
     plan.params = params^
+    # before NEW: no raise between NEW and the try (round 3 safety)
+    var x_view = MemberMatrix(Int(py=classical_address(x)), Int(py=x.shape[0]), Int(py=x.shape[1]))
     var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(x)), Int(py=x.shape[0]), Int(py=x.shape[1]))
+    call.x = x_view
     call.params = words_at
     call.param_count = XDECOMP_LDA_PARTIAL_WORDS
     call.flags = 0 if fresh else MEMBER_STATE_UNTESTED
@@ -4460,14 +4479,20 @@ def dl_public_fit(model: PythonObject, source: PythonObject, family: Int, projec
         if project:
             words[10] = decomp_float(py_item(fields, nk[].k_ridge_alpha))
     plan.params = words^
-    var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+    # NEW-TO-KEEP (round 3 safety): the output allocated and every address read before NEW, so no raise between
+    # NEW and the try leaks the state (same allocation, still before the fit)
+    var x_address = Int(py=classical_address(x))
     var out = PythonObject(None)
+    var out_address = 0
     if project:
         # the old PACK's unfilled store (`decomp_kit_publish`): the member's `_kit_out` writes every word
         out = _mcd_unfilled(Python.tuple(n, out_cols), n * out_cols, context)
+        out_address = Int(py=classical_address(out))
+    var call = member_new(plan)
+    call.x = MemberMatrix(x_address, n, d)
+    if project:
         call.fit_output = MEMBER_OP_TRANSFORM
-        call.dst = MemberMatrix(Int(py=classical_address(out)), n, out_cols)
+        call.dst = MemberMatrix(out_address, n, out_cols)
     var py = Python()
     try:
         with GILReleased(py):
@@ -5640,8 +5665,10 @@ def als_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
     words[8] = 1.0 if loss else 0.0
     words[9] = regularization
     plan.params = words^
+    # before NEW: no raise between NEW and the try (round 3 safety)
+    var r_view = MemberMatrix(Int(py=classical_address(r)), Int(py=r.shape[0]), Int(py=r.shape[1]))
     var call = member_new(plan)
-    call.x = MemberMatrix(Int(py=classical_address(r)), Int(py=r.shape[0]), Int(py=r.shape[1]))
+    call.x = r_view
     var py = Python()
     try:
         with GILReleased(py):
