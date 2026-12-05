@@ -390,8 +390,8 @@ def _graph_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject,
     var vt_up = vt if Int(py=vt.size) else xcnn_host_f32([1], context)
     var vf_count = Int(py=vf_up.size)
     var vt_count = Int(py=vt_up.size)
-    var vf_h = xcnn_res_get(fields, entries,"vals_f", vf_count, context)
-    var vt_h = xcnn_res_get(fields, entries,"vals_t", vt_count, context)
+    var vf_h = xcnn_res_get(fields, entries, "vals_f", vf_count, context)
+    var vt_h = xcnn_res_get(fields, entries, "vals_t", vt_count, context)
     var order_f = py_item(g, nk[].k_order_f)
     var order_t = py_item(g, nk[].k_order_t)
     var attach = GraphDevAttach(
@@ -509,9 +509,9 @@ def _gcn_forward_dev(layer: PythonObject, fields: PythonObject, entries: PythonO
         xh = x.h
     else:
         x_count = Int(py=x.size)
-        xh = xcnn_res_get(fields, entries,"x", x_count, context)
+        xh = xcnn_res_get(fields, entries, "x", x_count, context)
         x_src = xcnn_ptr(x)
-    var hh = xcnn_res_get(fields, entries,"h", n * f_out, context)
+    var hh = xcnn_res_get(fields, entries, "h", n * f_out, context)
     var bias = Bool(py=py_item(fields, nk[].k_bias))
     # fx-cnn-layers (2026-11-18): the resident output takes the unfilled
     # allocation under the resident glue (`xcnn_out_new`, as the pools, the
@@ -523,7 +523,7 @@ def _gcn_forward_dev(layer: PythonObject, fields: PythonObject, entries: PythonO
     # 4.35M-row board graph in the L40S call profile; any graph pays 4 n
     # f_out bytes). No bit moves.
     var out = xcnn_out_new(entries, [n, f_out], context) if xt else xcnn_host_f32([n, f_out], context)
-    var oh = out.h if (xt and not bias) else xcnn_res_get(fields, entries,"o", n * f_out, context)
+    var oh = out.h if (xt and not bias) else xcnn_res_get(fields, entries, "o", n * f_out, context)
     var _hv1 = _dev_pair(dev, "vals_f", "csr_f", context)   # one owner admission for both handles
     # the bias admitted before the run (it was admitted between the SpMM and the bias rows; the same refusal, and
     # the only one after the weight's)
@@ -678,16 +678,16 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
         xh = x.h
     else:
         x_count = Int(py=x.size)
-        xh = xcnn_res_get(fields, entries,"x", x_count, context)
+        xh = xcnn_res_get(fields, entries, "x", x_count, context)
         x_src = xcnn_ptr(x)
-    var aggh = xcnn_res_get(fields, entries,"agg", n * d_in, context)
+    var aggh = xcnn_res_get(fields, entries, "agg", n * d_in, context)
     var nnz = Int(py=py_item(g, nk[].k_nnz))
     var max_aggr = aggr == "max"
     var auxh = PythonObject(0)
     var vals_word = 0
     var csr_word = 0
     if max_aggr:
-        auxh = xcnn_res_get(fields, entries,"maxaux", 2 * n * d_in, context)
+        auxh = xcnn_res_get(fields, entries, "maxaux", 2 * n * d_in, context)
         csr_word = xcnn_word(_dev_h(dev, "csr_f", context))
     else:
         var _hv2 = _dev_pair(dev, "vals_f", "csr_f", context)   # one owner admission for both handles
@@ -708,7 +708,7 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     # the output's word, read once: its handle when resident, its host address otherwise
     var out_h = out.h if xt else PythonObject(None)
     var out_word = xcnn_word(out_h) if xt else xcnn_ptr(out)
-    var preh = xcnn_res_get(fields, entries,"pre", n * f_out, context) if norm else PythonObject(None)
+    var preh = xcnn_res_get(fields, entries, "pre", n * f_out, context) if norm else PythonObject(None)
     var pre_word = xcnn_word(preh) if norm else 0
     var ol_word = 0
     if norm and not root:
@@ -716,7 +716,7 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     elif xt and not root:
         ol_word = out_word
     else:
-        ol_word = xcnn_word(xcnn_res_get(fields, entries,"ol", n * f_out, context))
+        ol_word = xcnn_word(xcnn_res_get(fields, entries, "ol", n * f_out, context))
     var wr = PythonObject(None)
     var wr_addr = 0
     var r_word = 0
@@ -724,14 +724,14 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
         wr = _snapshot(py_item(fields, nk[].k_weight_r_), "weight_r_", context)
         graph_run_check_root_weight(xcnn_shape(wr), f_out, d_in)
         wr_addr = xcnn_ptr(wr)
-        r_word = xcnn_word(xcnn_res_get(fields, entries,"r", n * f_out, context))
+        r_word = xcnn_word(xcnn_res_get(fields, entries, "r", n * f_out, context))
     # written before the run, as it was written before the normalization step
     py_setitem(fields, nk[].k__ydev, PythonObject(None))
     var denh = PythonObject(None)
     var yh = PythonObject(None)
     if norm:
-        denh = xcnn_res_get(fields, entries,"den", n, context)
-        yh = out_h if xt else xcnn_res_get(fields, entries,"y", n * f_out, context)
+        denh = xcnn_res_get(fields, entries, "den", n, context)
+        yh = out_h if xt else xcnn_res_get(fields, entries, "y", n * f_out, context)
     var io = SageDevIo(x_src, x_count, xcnn_word(xh), xcnn_word(aggh), xcnn_word(auxh) if max_aggr else 0,
                        vals_word, csr_word, xcnn_ptr(lin_values[0]), xcnn_ptr(lin_values[1]), ol_word, wr_addr,
                        r_word, pre_word, xcnn_word(denh) if norm else 0, xcnn_word(yh) if norm else 0, out_word)
@@ -1096,7 +1096,7 @@ def _gcn_backward_dev(layer: PythonObject, fields: PythonObject, entries: Python
         gh = grad.h
     else:
         g_count = Int(py=grad.size)
-        gh = xcnn_res_get(fields, entries,"G", g_count, context)
+        gh = xcnn_res_get(fields, entries, "G", g_count, context)
         g_src = xcnn_ptr(grad)
     var bias = Bool(py=py_item(fields, nk[].k_bias))
     var gb = xcnn_host_f32([f], context)
@@ -1123,9 +1123,9 @@ def _gcn_backward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     var gw = xcnn_host_f32([f, d], context)
     # the forward's h and output arrays (the same sizes: no reallocation;
     # recorded as the tape's values, never read)
-    var hh = xcnn_res_get(fields, entries,"h", n * f, context)
-    var oh = xcnn_res_get(fields, entries,"o", n * f, context)
-    var dh = xcnn_res_get(fields, entries,"dh", n * f, context)
+    var hh = xcnn_res_get(fields, entries, "h", n * f, context)
+    var oh = xcnn_res_get(fields, entries, "o", n * f, context)
+    var dh = xcnn_res_get(fields, entries, "dh", n * f, context)
     var dx = xcnn_new(entries, [n, d], False, context) if gt else xcnn_host_f32([n, d], context)
     var _hv = _dev_pair(dev, "vals_t", "csr_t", context)   # one owner admission for both handles
     var addrs: List[Int] = [
@@ -1251,7 +1251,7 @@ def _sage_backward_dev(layer: PythonObject, fields: PythonObject, entries: Pytho
         gh = grad.h
     else:
         g_count = Int(py=grad.size)
-        gh = xcnn_res_get(fields, entries,"G", g_count, context)
+        gh = xcnn_res_get(fields, entries, "G", g_count, context)
         g_src = xcnn_ptr(grad)
     var norm = Bool(py=py_item(fields, nk[].k_normalize))
     var root = Bool(py=py_item(fields, nk[].k_root_weight))
@@ -1270,20 +1270,20 @@ def _sage_backward_dev(layer: PythonObject, fields: PythonObject, entries: Pytho
             raise Error("TypeError: SAGE normalization requires a native retained tensor")
         outh = yd[0]
         denh = yd[1]
-        preh = xcnn_res_get(fields, entries,"pre", n * f, context)
-        gpre = xcnn_res_get(fields, entries,"G2", n * f, context)
+        preh = xcnn_res_get(fields, entries, "pre", n * f, context)
+        gpre = xcnn_res_get(fields, entries, "G2", n * f, context)
     else:
         # the forward's lin_l output array (recorded as the tape's value, never read)
-        outh = xcnn_res_get(fields, entries,"ol", n * f, context)
+        outh = xcnn_res_get(fields, entries, "ol", n * f, context)
     var lin = _linear_fields(py_item(fields, nk[].k_lin_l), context)
     var values = _linear_weights(lin, context)
-    var dagg = xcnn_res_get(fields, entries,"dagg", n * d, context)
+    var dagg = xcnn_res_get(fields, entries, "dagg", n * d, context)
     var dw = xcnn_host_f32([f, d], context)
     var db = xcnn_host_f32([f], context)
     var dx = xcnn_new(entries, [n, d], False, context) if gt else xcnn_host_f32([n, d], context)
     var dxa = dx.h if gt else xcnn_addr(dx)
-    var dxs = dx.h if gt and not root else xcnn_res_get(fields, entries,"dxs", n * d, context)
-    var dsc = xcnn_res_get(fields, entries,"dsc", n * d, context) if kind == 1 else PythonObject(0)
+    var dxs = dx.h if gt and not root else xcnn_res_get(fields, entries, "dxs", n * d, context)
+    var dsc = xcnn_res_get(fields, entries, "dsc", n * d, context) if kind == 1 else PythonObject(0)
     var maxaux = _dev_h(dev, "maxaux", context) if kind == 2 else PythonObject(0)
     var _hf = _dev_pair(dev, "vals_f", "csr_f", context)   # one owner admission for both handles
     var _ht = _dev_pair(dev, "vals_t", "csr_t", context)
@@ -1298,7 +1298,7 @@ def _sage_backward_dev(layer: PythonObject, fields: PythonObject, entries: Pytho
         wr_addr = xcnn_addr(wr)
         gwr = xcnn_host_f32([f, d], context)
         gwr_addr = xcnn_addr(gwr)
-        grh = xcnn_res_get(fields, entries,"gr", n * d, context)
+        grh = xcnn_res_get(fields, entries, "gr", n * d, context)
     var addrs: List[Int] = [
         xcnn_word(gh), xcnn_word(xh), xcnn_word(aggh), xcnn_word(outh), xcnn_ptr(values[0]),
         xcnn_ptr(values[1]), xcnn_ptr(dw), xcnn_ptr(db), xcnn_word(dagg), xcnn_word(dxa), xcnn_word(dxs),
