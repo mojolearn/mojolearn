@@ -1433,7 +1433,12 @@ def _mani_route(model: PythonObject, fields: PythonObject, settings: ManifoldSet
             owner.plan.route.has_second = True
     finally:
         run.close()
-    owner.pins = Python.tuple(entries, binding, helper)
+    if helper_in is None:
+        owner.pins = Python.tuple(entries, binding, helper)
+    else:
+        # the explicit helper image wrapped in a 1-tuple marks a route built on it (`_mani_public_plan` never reuses
+        # it for a fit that names none: the old door resolved the default mode's image per fit)
+        owner.pins = Python.tuple(entries, binding, Python.tuple(helper_in))
 
 
 def _iso_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
@@ -4028,10 +4033,15 @@ def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: 
     var prior = member_held_route_plan(model, binding, _mani_hold(context))
     if prior.published and prior.plan.kind == kind and helper is None:
         # the held owner's pins are (route pins, the fitted owners it is keyed on): the route's are item 0, so a
-        # refit pins the images again and never the previous fit's owners
+        # refit pins the images again and never the previous fit's owners. An LLE route built on an explicit helper
+        # image (its third route pin a 1-tuple, `_mani_route`) is not reused by a fit that names none (audit lane A5,
+        # wave 5 second run): the old door resolved the default mode's image on every fit. One item read and one
+        # type compare per LLE refit.
         var held_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
-        pins = held_pins[0]
-        return prior.plan.copy()
+        var route_pins = held_pins[0]
+        if helper_word < 0 or not (py_type(route_pins[2]) is builtin_types()[].t_tuple):
+            pins = route_pins
+            return prior.plan.copy()
     var owner = MemberOwner()
     var words = List[Float64](length=count, fill=0.0)
     words[0] = Float64(kind)
