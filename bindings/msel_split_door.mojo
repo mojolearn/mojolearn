@@ -52,7 +52,7 @@ from bindings.msel_common_door import (
     msel_is_integral, msel_is_int_arg, msel_is_real, msel_int, msel_op, msel_cmp, msel_materialize,
     msel_try_materialize, msel_flatten, msel_encode, msel_labels_list, msel_n_samples, msel_is_array, msel_addr, msel_admit,
     msel_numeric_vector, msel_new, msel_read_i64, msel_arange, msel_range_index, msel_index_copy,
-    msel_lazy, msel_u64, msel_take_labels, msel_resident_new, msel_resident_take, msel_resident_close,
+    msel_lazy, msel_u64, msel_take_labels, msel_resident_new, msel_resident_take, msel_resident_close, msel_p64,
 )
 from bindings.msel_scope_rows_door import (
     msel_scope_rows, msel_scope_take_pair, msel_scope_codes_slot, msel_scope_helper_codes_id,
@@ -63,7 +63,8 @@ from bindings.msel_split_plan_run import (
     MselSplitPlan, msel_seed_refusal, msel_code_counts, msel_plan_default_folds, msel_plan_kfold,
     msel_plan_stratified, msel_plan_group_kfold, msel_plan_strat_group, msel_plan_time_series, msel_plan_shuffle,
     msel_plan_group_shuffle, msel_plan_strat_shuffle, msel_plan_select, msel_plan_group_set, msel_plan_indexed,
-    msel_leave_one, msel_repeated_check, msel_plan_repeat, msel_shuffle_sizes_run,
+    msel_leave_one, msel_repeated_check, msel_plan_repeat, msel_shuffle_sizes_run, msel_lazy_count,
+    msel_lazy_combination_next,
 )
 # UNPACK (the entries, the label codes, the seed) and PACK (the fold arrays).
 from bindings.msel_split_unpack import (
@@ -682,20 +683,27 @@ def msel_time_series_split(sp: MselSplitter, x: PythonObject, context: PythonObj
 
 
 def msel_loo_split(x: PythonObject, sp: MselSplitter, context: PythonObject) raises -> PythonObject:
-    """`LeaveOneOut.split`: one split per row, made on demand."""
+    """`LeaveOneOut.split`: one split per row, made on demand. The cursor (THE LAZY SPLITS,
+    bindings/msel_split_plan_run.mojo): int64 words [n, the next test row]."""
     var n = msel_n_samples(x, context)
     if n <= 1:
         raise Error("Cannot perform LeaveOneOut with n_samples=" + String(n) + ".")
-    var b = msel_b()
-    var items = py_call(b.zip, py_call(native_loaded_module("itertools").repeat, PythonObject(n)),
-                        py_call(b.range, PythonObject(n)))
-    return msel_lazy(sp.model, "family_msel_split_loo_at", items, context)
+    var state = msel_new(2, "<i8", context)
+    var w = msel_p64(state)
+    w[0] = Int64(n)
+    w[1] = 0
+    _ = state  # keep the Python object alive through the writes above
+    return msel_lazy(sp.model, "family_msel_split_loo_at", state, n, context)
 
 
-def msel_loo_at(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """Split s of LeaveOneOut over n rows: test row s, train every other."""
-    var n = Int(py=args[0])
-    var s = Int(py=args[1])
+def msel_loo_at(state: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The next split of LeaveOneOut over n rows: test row s (the cursor's), train every other; the cursor
+    steps."""
+    var w = msel_p64(state)
+    var n = Int(w[0])
+    var s = Int(w[1])
+    w[1] = Int64(s + 1)
+    _ = state  # keep the Python object alive through the reads and the write above
     var train = msel_new(n - 1, "<i8", context)
     var test = msel_new(1, "<i8", context)
     var pin = msel_split_route(context, False)
@@ -712,7 +720,8 @@ def msel_loo_at(args: PythonObject, context: PythonObject) raises -> PythonObjec
 def msel_lpo_split(x: PythonObject, sp: MselSplitter, context: PythonObject) raises -> PythonObject:
     """`LeavePOut.split`: the combinations in lexicographic order (the
     order `next_combination_i64` stepped through), one split each, made on
-    demand."""
+    demand. The cursor (THE LAZY SPLITS): int64 words [n, p, started, the p
+    rows of the current combination]."""
     var n = msel_n_samples(x, context)
     var p_field = sp.field("p", context)
     if msel_cmp("le", PythonObject(n), p_field):
@@ -724,11 +733,13 @@ def msel_lpo_split(x: PythonObject, sp: MselSplitter, context: PythonObject) rai
         var one = Python.list()
         _ = py_call(one.append, Python.tuple(msel_arange(0, n, context), msel_new(0, "<i8", context)))
         return one
-    var b = msel_b()
-    var itertools = native_loaded_module("itertools")
-    var combos = py_call(itertools.combinations, py_call(b.range, PythonObject(n)), PythonObject(p))
-    var items = py_call(b.zip, py_call(itertools.repeat, PythonObject(n)), combos)
-    return msel_lazy(sp.model, "family_msel_split_lpo_at", items, context)
+    var state = msel_new(3 + p, "<i8", context)
+    var w = msel_p64(state)
+    w[0] = Int64(n)
+    w[1] = Int64(p)
+    w[2] = 0
+    _ = state  # keep the Python object alive through the writes above
+    return msel_lazy(sp.model, "family_msel_split_lpo_at", state, msel_lazy_count(n, p), context)
 
 
 def _only_pair(pairs: PythonObject) raises -> PythonObject:
@@ -737,32 +748,56 @@ def _only_pair(pairs: PythonObject) raises -> PythonObject:
     return pair
 
 
-def msel_lpo_at(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """One LeavePOut split: the combination's rows as the test set."""
-    var n = Int(py=args[0])
-    var combo = family_call(native_loaded_module("array").array, PythonObject("q"), args[1])
-    var k = len(combo)
-    var rows = Int(py=py_call(combo.buffer_info)[0]) if k else 0
+def _lazy_step(words: Int, r: Int, n: Int):
+    """The cursor's next combination (THE LAZY SPLITS): the first call takes 0 .. r-1 (word 2 marks it started),
+    each later one the next in lexicographic order, in place in the r words after the three head words."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
+    if w[2] == 0:
+        w[2] = 1
+        for i in range(r):  # small-loop(the first combination's r positions)
+            w[3 + i] = Int64(i)
+        return
+    msel_lazy_combination_next(words + 24, r, n)
+
+
+def msel_lpo_at(state: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The next LeavePOut split: the cursor's next combination's rows as the test set (read in place: the int64
+    words `array('q', combo)` held before)."""
+    var at = msel_addr(state)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+    var n = Int(w[0])
+    var k = Int(w[1])
+    _lazy_step(at, k, n)
     var pin = msel_split_route(context, False)
-    var plan = msel_plan_indexed(n, rows, k)
+    var plan = msel_plan_indexed(n, at + 24, k)
     var pairs = msel_split_finish(pin, plan, context)
-    # The integer address does not retain its array owner. Keep the complete
-    # combination alive until the native mask and both row arrays are built.
-    _ = combo
+    # The integer address does not retain its array owner. Keep the cursor
+    # alive until the native mask and both row arrays are built.
+    _ = state
     return _only_pair(pairs)
 
 
-def _group_state(labels: MselLabelPin, route: MselSplitRoute, context: PythonObject) raises -> PythonObject:
+def _group_state(labels: MselLabelPin, route: MselSplitRoute, r: Int,
+                 context: PythonObject) raises -> PythonObject:
     """What a lazy group splitter carries from split to split: (the int32
-    group codes, n, each group's row count)."""
+    group codes, each group's row count as int64 words, the cursor: int64
+    words [n, m, started, then r group numbers]). One count pass, once."""
     var view = labels.view
     var counted = List[Int64]()
     with GILReleased(Python()):
         counted = msel_code_counts(route, view)
-    var counts = Python.list()
-    for g in range(view.m):  # driver-loop: over groups
-        _ = py_call(counts.append, PythonObject(Int(counted[g])))
-    return Python.tuple(msel_label_array(labels, context), PythonObject(view.n), py_call(msel_b().tuple, counts))
+    var counts = msel_new(view.m, "<i8", context)
+    var c = msel_p64(counts)
+    for g in range(view.m):  # driver-loop: over groups (their counts copied once)
+        c[g] = counted[g]
+    _ = counts  # keep the Python object alive through the writes above
+    var cursor = msel_new(3 + r, "<i8", context)
+    var w = msel_p64(cursor)
+    w[0] = Int64(view.n)
+    w[1] = Int64(view.m)
+    w[2] = 0
+    _ = cursor  # keep the Python object alive through the writes above
+    return Python.tuple(msel_label_array(labels, context), counts, cursor)
 
 
 def msel_logo_split(x: PythonObject, groups: PythonObject, sp: MselSplitter,
@@ -774,25 +809,29 @@ def msel_logo_split(x: PythonObject, groups: PythonObject, sp: MselSplitter,
         raise Error("The groups parameter contains fewer than 2 unique groups (" + family_str(labels.classes) + "). "
                     + "LeaveOneGroupOut expects at least 2.")
     var pin = msel_split_route(context, False)
-    var state = _group_state(labels, pin.route, context)
-    var b = msel_b()
-    var items = py_call(b.zip, py_call(native_loaded_module("itertools").repeat, state),
-                        py_call(b.range, PythonObject(labels.view.m)))
-    return msel_lazy(sp.model, "family_msel_split_logo_at", items, context)
+    var state = _group_state(labels, pin.route, 1, context)
+    return msel_lazy(sp.model, "family_msel_split_logo_at", state, labels.view.m, context)
 
 
-def msel_logo_at(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var state = args[0]
-    var g = Int(py=args[1])
+def msel_logo_at(state: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The next LeaveOneGroupOut split: the cursor's next group's rows as the test set."""
     var codes = state[0]
-    var counts = state[2]
-    var view = MselCodes(msel_addr(codes), Int(py=state[1]), len(counts))
+    var counts = msel_p64(state[1])
+    var cursor = state[2]
+    var at = msel_addr(cursor)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+    var m = Int(w[1])
+    _lazy_step(at, 1, m)
+    var g = Int(w[3])
+    var view = MselCodes(msel_addr(codes), Int(w[0]), m)
     var wants: List[Int] = [g]
-    var sizes: List[Int] = [Int(py=counts[g])]
+    var sizes: List[Int] = [Int(counts[g])]
+    _ = cursor  # keep the Python object alive through the reads above
     var pin = msel_split_route(context, False)
     var plan = msel_plan_select(pin.route, view, wants, False, sizes)
     var pairs = msel_split_finish(pin, plan, context)
     _ = codes  # keep the Python object alive through the native call above
+    _ = state  # the counts' owner, read above
     return _only_pair(pairs)
 
 
@@ -806,27 +845,33 @@ def msel_lpgo_split(x: PythonObject, groups: PythonObject, sp: MselSplitter,
     if msel_cmp("ge", n_groups, PythonObject(labels.view.m)):
         raise Error("The groups parameter contains fewer than (or equal to) n_groups (" + family_str(n_groups)
                     + ") numbers of unique groups (" + family_str(labels.classes) + ").")
+    var r = msel_int(n_groups)
+    if r < 0:
+        raise Error("r must be non-negative")  # `itertools.combinations`' words, as before
     var pin = msel_split_route(context, False)
-    var state = _group_state(labels, pin.route, context)
-    var b = msel_b()
-    var itertools = native_loaded_module("itertools")
-    var combos = py_call(itertools.combinations, py_call(b.range, PythonObject(labels.view.m)), n_groups)
-    var items = py_call(b.zip, py_call(itertools.repeat, state), combos)
-    return msel_lazy(sp.model, "family_msel_split_lpgo_at", items, context)
+    var state = _group_state(labels, pin.route, r, context)
+    return msel_lazy(sp.model, "family_msel_split_lpgo_at", state, msel_lazy_count(labels.view.m, r), context)
 
 
-def msel_lpgo_at(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    var state = args[0]
-    var combo = args[1]
-    var counts = state[2]
-    var chosen = List[Int]()
-    var size = 0
-    for i in range(len(combo)):  # driver-loop: over the chosen groups of one combination
-        var g = Int(py=combo[i])
-        chosen.append(g)
-        size += Int(py=counts[g])
+def msel_lpgo_at(state: PythonObject, context: PythonObject) raises -> PythonObject:
+    """The next LeavePGroupsOut split: the rows of the cursor's next combination of groups as the test set."""
     var codes = state[0]
-    var view = MselCodes(msel_addr(codes), Int(py=state[1]), len(counts))
+    var counts = msel_p64(state[1])
+    var cursor = state[2]
+    var at = msel_addr(cursor)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+    var n = Int(w[0])
+    var m = Int(w[1])
+    var r = Int(py=cursor.size) - 3
+    _lazy_step(at, r, m)
+    var chosen = List[Int](capacity=max(r, 1))
+    var size = 0
+    for i in range(r):  # driver-loop: over the chosen groups of one combination
+        var g = Int(w[3 + i])
+        chosen.append(g)
+        size += Int(counts[g])
+    _ = cursor  # keep the Python object alive through the reads above
+    var view = MselCodes(msel_addr(codes), n, m)
     var pin = msel_split_route(context, False)
     var route = pin.route
     var plan = MselSplitPlan()
@@ -834,6 +879,7 @@ def msel_lpgo_at(args: PythonObject, context: PythonObject) raises -> PythonObje
         plan = msel_plan_group_set(route, view, chosen, size)
     var pairs = msel_split_finish(pin, plan, context)
     _ = codes  # keep the Python object alive through the native calls above
+    _ = state  # the counts' owner, read above
     return _only_pair(pairs)
 
 

@@ -826,14 +826,17 @@ def msel_take_any(values: PythonObject, indices: PythonObject, context: PythonOb
     return out
 
 
-def msel_lazy(model: PythonObject, op: String, items: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A lazy iterator of `door(model, op, item, context)` over `items` (each
-    an argument tuple): `map` over the compiled door, so a splitter with
-    one split per row or per combination makes each split on demand, as the
-    Python generator did, with no Python frame."""
+def msel_lazy(model: PythonObject, op: String, state: PythonObject, count: Int,
+              context: PythonObject) raises -> PythonObject:
+    """A lazy iterator of `count` splits: `door(model, op, state, context)` called once per `next`, each call making
+    the next split natively from the native cursor in `state` (lane typed-core-L8 wave 5; the splitters' THE LAZY
+    SPLITS, bindings/msel_split_plan_run.mojo). Nothing is made up front: a splitter with one split per row or per
+    combination makes each split on demand. Before, the items were a Python `zip` of `itertools` iterators (a
+    tuple and the combination's Python ints built per split)."""
     var itertools = native_loaded_module("itertools")
     return py_call(msel_b().map, context["family_msel_door"], py_call(itertools.repeat, model),
-                   py_call(itertools.repeat, PythonObject(op)), items, py_call(itertools.repeat, context))
+                   py_call(itertools.repeat, PythonObject(op)), py_call(itertools.repeat, state, PythonObject(count)),
+                   py_call(itertools.repeat, context))
 
 
 # ---------------------------------------------------------------- scorers

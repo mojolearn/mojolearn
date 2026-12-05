@@ -1444,3 +1444,41 @@ def msel_split_fill(route: MselSplitRoute, mut plan: MselSplitPlan) raises:
             msel_leave_one(route, n, s, plan.train_dst[s], plan.test_dst[s])
     elif splits != 0:
         raise Error("RuntimeError: mojolearn: a split plan has no fill form")
+
+
+# ---------------------------------------------------------------- THE LAZY SPLITS (lane typed-core-L8 wave 5)
+#: LeaveOneOut, LeavePOut, LeaveOneGroupOut and LeavePGroupsOut make one split per row, combination or group on
+#: demand. Their cursor is a few int64 words the door keeps in one Array for the iterator's life (no Python
+#: iterator, zip or itertools between splits): `msel_lazy_combination_next` steps a combination in place in the
+#: lexicographic order `itertools.combinations` yields, `msel_lazy_count` bounds the split count.
+comptime MSEL_LAZY_COUNT_CAP = 1 << 62
+
+
+def msel_lazy_count(n: Int, r: Int) -> Int:
+    """C(n, r), the number of r-combinations of n items (0 when r > n or r < 0), capped at MSEL_LAZY_COUNT_CAP:
+    an iterator that long is never exhausted, and the cap keeps the count a machine word."""
+    if r < 0 or r > n:
+        return 0
+    var k = min(r, n - r)
+    var c = 1
+    for i in range(1, k + 1):  # small-loop(r steps of an exact binomial product)
+        var factor = n - k + i
+        if c > MSEL_LAZY_COUNT_CAP // factor:
+            return MSEL_LAZY_COUNT_CAP
+        c = c * factor // i  # exact: c * factor is C(n - k + i, i) * i
+    return c
+
+
+def msel_lazy_combination_next(words: Int, r: Int, n: Int):
+    """The next r-combination of range(n) after the one in the r int64 words at `words`, in place, in
+    `itertools.combinations`' lexicographic order (the caller counts the combinations, so it never steps past the
+    last)."""
+    var c = _I64P(unsafe_from_address=words)
+    var i = r - 1
+    while i >= 0 and Int(c[i]) == n - r + i:  # small-loop(at most r positions)
+        i -= 1
+    if i < 0:
+        return
+    c[i] = c[i] + 1
+    for j in range(i + 1, r):  # small-loop(at most r positions)
+        c[j] = c[j - 1] + 1
