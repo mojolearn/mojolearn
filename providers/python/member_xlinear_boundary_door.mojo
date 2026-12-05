@@ -3313,7 +3313,12 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
     # PACK in the old order: classes_, then coef_ / intercept_ (views), then
     # Cs_, C_, n_iter_, scores_ (one (folds, Cs) copy per class label, as the
     # old pack sliced them), n_features_in_, `_link`
-    py_setitem(fields, nk[].k_classes_, labels.classes)
+    try:
+        py_setitem(fields, nk[].k_classes_, labels.classes)
+    except error:
+        # THE SAFETY RULES 4 (lane R3-LIN): no owner holds the new state yet
+        member_free(plan, call)
+        raise error^
     var state = call.state
     _ = _xl_classifier_pack_views(model, fields, context, plan, state, entries.owner, labels.classes, False)
     var view_call = MemberCall(plan.route, state)
