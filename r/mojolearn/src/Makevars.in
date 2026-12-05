@@ -1,0 +1,3 @@
+# Written by ../configure from MOJOLEARN_CAPI_DIR and MOJOLEARN_LIB_DIR.
+PKG_CPPFLAGS = -I"@MOJOLEARN_CAPI_DIR@"
+PKG_LIBS = -L"@MOJOLEARN_LIB_DIR@" -Wl,-rpath,"@MOJOLEARN_LIB_DIR@" -lmojolearn_core

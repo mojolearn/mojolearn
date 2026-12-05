@@ -81,7 +81,7 @@ fit.mojolearn_random_forest <- function(model, X, y, sample_weight = NULL, ...) 
                        p$n_estimators, p$criterion,
                        if (is.null(p$max_depth)) -1L else p$max_depth,
                        p$min_samples_split, p$min_samples_leaf,
-                       mf_form, as.double(mf),
+                       mf_form, if (is.character(mf)) 0 else as.double(mf),
                        p$bootstrap, p$random_state)
   model$classes <- levels
   model$n_samples_fit <- nrow(X)
