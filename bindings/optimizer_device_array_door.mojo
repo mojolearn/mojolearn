@@ -177,12 +177,22 @@ struct DeviceLayerCall(Movable):
         allocations (`counts[i]` floats each, handle written to `words[slots[i]]`) and the operation in one RUN
         (training/optimizer_device_run.mojo `optimizer_device_layer_run`) with the GIL released. Returns the output
         handles under native leases, unpublished."""
+        var phase = 0
+        var outputs = self.run_phased(counts, slots, addresses, words, floats, phase)
+        return outputs^
+
+    def run_phased(self, counts: List[Int], slots: List[Int], addresses: List[Int], mut words: List[Int],
+                   floats: List[Float64], mut phase: Int) raises -> DeviceOutputLeases:
+        """`run`, telling a failure's phase: 0 the admission, 1 the outputs' allocations, 2 the operation
+        (training/optimizer_device_run.mojo `optimizer_device_layer_run`). For a door whose old words wrapped the
+        operation's refusals but not the allocation's (bindings/generator_draw_native_door.mojo)."""
+        phase = 0
         neural_descriptor_record_admit(self.provider_id, self.operation)
         var handles = List[Int]()
         var result = 0
         with GILReleased(Python()):
             handles = optimizer_device_layer_run(self.driver, self.provider_id, self.operation, counts, slots,
-                                                 addresses, words, floats, result)
+                                                 addresses, words, floats, result, phase)
         return DeviceOutputLeases(self.driver, handles^, result)
 
     def publish(self, mut outputs: DeviceOutputLeases, i: Int, dims: List[Int],
