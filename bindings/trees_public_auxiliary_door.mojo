@@ -16,6 +16,14 @@ from bindings.admitted_input_unpack import admit_f32, admitted_array, classical_
 from bindings.classical_arrays_door import classical_address, classical_c_order
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
+from bindings.member_held_view_door import member_held_route_plan
+from providers.python.forest_member_common_boundary_door import forest_member_route
+from core.forest_member_run import FM_QUERY_TREE_SHAPE
+from core.member_families import MEMBER_FAMILY_TREE, member_table_resolve
+from core.entry_table import entry_ref_unresolved
+from core.member_abi import (
+    MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_FAMILY_QUERY,
+)
 # TOMBSTONE: trees_f32 / trees_view / trees_empty uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 
@@ -101,19 +109,30 @@ def forest_shape(model: PythonObject, operation: String,
         classical_admit_value(requested, context)
         requested = _check_mode(requested)
     var mode = String(requested)
+    # THE MEMBER (wave 6 lane L3e): the Tree member of this mode's forest image (the image DecisionTree fits and
+    # predicts on), its FM_QUERY_TREE_SHAPE (core/forest_member_run.mojo). The door called the x_trees image's
+    # `x_trees_tree_shape` export by name with a boxed list. The plan: the model's held one (a fitted model: one
+    # record read), else the table entry of the mode's image (no capability probe: the query reads none).
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var shape_entry = Optional[PythonObject]()
+    var native_got = Optional[PythonObject]()
     try:
-        var got = py_get(trees_table(context, mode, "_mojolearn_x_trees"), nk[].k_x_trees_tree_shape)
-        if got is not None:
-            shape_entry = got
+        native_got = trees_table(context, mode, "_mojolearn_rf")
     except error:
-        # Preserve the absent host-export refusal of the old public helper.
+        # Preserve the absent-image refusal of the old public helper.
         if not String(error).startswith("ImportError:"):
             raise error^
-    if not shape_entry:
+    if not native_got:
         raise Error("NotImplementedError: mojolearn: get_depth/get_n_leaves need the x_trees binding's x_trees_tree_shape (rebuild without -D MOJOLEARN_IDN_TREE_SHAPE_NATIVE_OFF)")
-    var entry = shape_entry.value()
+    var native = native_got.value()
+    var plan = MemberPlan()
+    var prior = member_held_route_plan(model, native, context)
+    if prior.published and prior.plan.family == MEMBER_FAMILY_TREE:
+        plan = prior.plan.copy()
+    else:
+        plan.family = MEMBER_FAMILY_TREE
+        plan.route = forest_member_route(native, False)
+        plan.member = MemberRef(member_table_resolve(MEMBER_FAMILY_TREE, plan.route.mode, plan.route.vendor,
+                                                     entry_ref_unresolved().call), 0)
     var offsets_object = _field(fields, "_offsets")
     var left_object = _field(fields, "_left_child")
     classical_admit_value(offsets_object, context)
@@ -125,19 +144,20 @@ def forest_shape(model: PythonObject, operation: String,
         raise Error("TypeError: tree shape requires flat int32 offsets covering the first tree")
     if Int(py=left.ndim) != 1 or admitted_dtype(left, context) != "<i4" or not classical_c_order(left, context):
         raise Error("TypeError: tree shape requires flat int32 child storage")
-    var offset_ptr = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(offsets)))
-    var lo = Int(offset_ptr[0])
-    var hi = Int(offset_ptr[1])
-    if lo < 0 or hi <= lo or hi > Int(py=left.size):
-        raise Error("tree shape offsets exceed child storage")
-    var result = admitted_array(Python.tuple(2), "<i4", context)
-    var result_address = trees_address(result)
-    _ = py_call_typed(entry, PythonObject(Int(py=classical_address(left)) + 4 * lo), PythonObject(result_address), Python.list(hi - lo))
-    var result_ptr = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=result_address)
-    var value = Int(result_ptr[0 if operation == "trees_public_forest_depth" else 1])
-    _ = result
-    _ = offsets
+    # The bound check of the first tree's node range and the walk run in the member (THE TREE SHAPE QUERY).
+    var shape = List[Int32](length=2, fill=0)
+    var call = MemberCall(plan.route, 0)
+    call.x = MemberMatrix(Int(py=classical_address(offsets)), 1, Int(py=offsets.size), MEMBER_I32)
+    call.y = MemberMatrix(Int(py=classical_address(left)), 1, Int(py=left.size), MEMBER_I32)
+    call.dst = MemberMatrix(Int(shape.unsafe_ptr()), 1, 2, MEMBER_I32)
+    call.flags = MEMBER_FAMILY_QUERY
+    call.block = FM_QUERY_TREE_SHAPE
+    _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    var value = Int(shape[0 if operation == "trees_public_forest_depth" else 1])
+    _ = len(shape)
+    _ = offsets  # the member read both fields' words through the addresses above
     _ = left
+    _ = prior.keeper
     return PythonObject(value)
 
 
