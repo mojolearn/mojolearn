@@ -24,6 +24,16 @@ from core.entry_table import EntryRef
 comptime XR_IDX_LIVE = 1
 # Dropout2d: the mask ("mask") of the last resident training forward is in its slot (was `_mask_dev`)
 comptime XR_MASK_LIVE = 2
+# BatchNorm: the running block ("running") was uploaded to this owner and is the authority while `_run_stale`
+# (was `_run_dev is dev`, the identity of the `_Dev` it was uploaded to)
+comptime XR_RUNNING_LIVE = 4
+# BatchNorm: the last resident forward's aux block is in slot "aux<_aux_k>" of this owner (was `_aux_dev`, a
+# (dev, handle) pair)
+comptime XR_AUX_LIVE = 8
+# BatchNorm: dgamma / dbeta of the last resident backward are pending in slot "aux0" / "aux1" (was `_g_dev`, a
+# (dev, handle) pair naming that slot)
+comptime XR_GRAD_AUX0 = 16
+comptime XR_GRAD_AUX1 = 32
 
 
 struct XcnnResidentTable(Movable):

@@ -48,7 +48,7 @@ from x_cnn.door_run import (
 )
 from bindings.xcnn_keys_unpack import xcnn_keys
 from bindings.xcnn_resident_owner_pack import XcnnResidentOwner, xcnn_resident_is, xcnn_resident_new
-from x_cnn.resident_table import XcnnResidentTable, XR_IDX_LIVE, XR_MASK_LIVE
+from x_cnn.resident_table import XcnnResidentTable, XR_MASK_LIVE, XR_GRAD_AUX0, XR_GRAD_AUX1
 from core.device_route import DEVICE_INSTALL, device_route_plan, device_route_admit, device_cpu_absent
 from providers.python.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_request, device_admit_class, device_route_clear, device_unpack,
@@ -1461,6 +1461,21 @@ def _xcnn_settle_old_dev(fields: PythonObject, dev: PythonObject, context: Pytho
             mshape.append(Int(py=words[i]))
         var host = xcnn_res_download(dev, Int(py=mask), xcnn_size(mshape), context) if native else xcnn_download(dev, PythonObject(Int(py=mask)), xcnn_size(mshape), context)
         py_setitem(fields, nk[].k__mask_host, xcnn_reshape(host, mshape, context))
+    # lane XCS: BatchNorm's pending dgamma / dbeta on a native owner (its aux-slot bit; was `_g_dev`, which named the
+    # old `_Dev` after its handles were freed, so the first read after a device move read a freed handle) become the
+    # host `grad_bias_` / `grad_weight_` the read would have made (bindings/xcnn_bn_native_door.mojo `_grads_host`)
+    if native and (xcnn_res_bit(dev, XR_GRAD_AUX0) or xcnn_res_bit(dev, XR_GRAD_AUX1)):
+        var slot = 0 if xcnn_res_bit(dev, XR_GRAD_AUX0) else 1
+        xcnn_res_mark(dev, XR_GRAD_AUX0 | XR_GRAD_AUX1, False)
+        var c = Int(py=py_item(fields, nk[].k_num_features))
+        var aux = xcnn_res_download(dev, xcnn_res_handle(dev, "aux" + String(slot)), 2 + 7 * c, context)
+        var gb = xcnn_slice_f32(aux, 2 + 3 * c, c, context)
+        var gw = xcnn_slice_f32(aux, 2 + 4 * c, c, context)
+        if not Bool(py=py_item(fields, nk[].k_affine)):
+            gw = xcnn_host_f32([c], context)
+            gb = xcnn_host_f32([c], context)
+        py_setitem(fields, "grad_weight_", gw)
+        py_setitem(fields, "grad_bias_", gb)
     for name in ["_idx_dev", "_mask_dev", "_chain", "_gdev_for", "_gdev_g"]:  # small-loop(fields naming old handles)
         if py_contains(fields, PythonObject(name)):
             py_setitem(fields, PythonObject(name), PythonObject(None))
@@ -1618,6 +1633,23 @@ def xcnn_res_on(owner: PythonObject, entries: PythonObject) raises -> Bool:
     """`owner.b is entries["module"]`: the owner's arrays live on this binding."""
     var module_word = Int(xcnn_item(entries, XK_MODULE)._obj_ptr)
     return owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.module_word == module_word
+
+
+def xcnn_owner_admit(owner: PythonObject, context: PythonObject) raises:
+    """Admit a resident owner a layer field retained (`_xdev_dev`): a native owner as it is, an old-form `_Dev` by
+    `xcnn_dev_fields` as before (anything else refused there, with its old words). Transition helper: a field can name
+    the owner of another layer type (BatchNorm's input owner is a BasicBlock's under the block's chain)."""
+    if xcnn_resident_is(owner):
+        return
+    _ = xcnn_dev_fields(owner, context)
+
+
+def xcnn_owner_on(owner: PythonObject, entries: PythonObject) raises -> Bool:
+    """`owner.b is entries["module"]` for either owner form (transition helper, as `xcnn_owner_admit`)."""
+    if xcnn_resident_is(owner):
+        return xcnn_res_on(owner, entries)
+    var nk = xcnn_keys()
+    return py_item(_fields(owner), nk[].k_b) is xcnn_item(entries, XK_MODULE)
 
 
 def xcnn_res_bit(owner: PythonObject, bit: Int) raises -> Bool:
