@@ -65,8 +65,7 @@ from xtrees.shap_device import (
 )
 from xtrees.shap_host import (
     shap_prepare as shap_cpu_prepare, tree_shap_values as shap_cpu_values,
-    tree_shap_interactions as shap_cpu_interactions, shap_cache_values as shap_cpu_cache_values,
-    shap_cache_interactions as shap_cpu_cache_interactions, shap_cache_release as shap_cpu_cache_release,
+    tree_shap_interactions as shap_cpu_interactions,
 )
 from xtrees.tree_import_shap_device import (
     import_shap_values as imp_shap_dev_values, import_shap_interactions as imp_shap_dev_interactions,
@@ -1732,6 +1731,13 @@ def tree_shap_interactions_run(c: XtCall) raises -> Int:
     return p[0]
 
 
+# The CPU column retains no TreeSHAP cache: its prepare returns handle 0 and the explainer door sends the cache
+# operations only for a handle > 0 (bindings/trees_explainer_native_door.mojo). The host cache that answered a handle
+# here (xtrees/shap_host.mojo `_HostShapCache`) had no `shap_cache_create` caller, so it was always empty and refused
+# every handle with this text; deleted (lane TOOL3, wave 7b), the refusal kept word for word.
+comptime _HOST_NO_SHAP_CACHE = "unknown or released TreeSHAP cache handle"
+
+
 def tree_shap_cache_values_run(c: XtCall) raises -> Int:
     """`x_trees_tree_shap_cache_values`: addresses = [x, phi (out)]; params = [handle, n, slots, width]."""
     _addrs(c, 2, "x_trees_tree_shap_cache_values")
@@ -1740,7 +1746,7 @@ def tree_shap_cache_values_run(c: XtCall) raises -> Int:
         comptime if XTREES_DEVICE_OPS:
             shap_dev_cache_values(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
         else:
-            shap_cpu_cache_values(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+            raise Error(_HOST_NO_SHAP_CACHE)
     return a[0]
 
 
@@ -1752,7 +1758,7 @@ def tree_shap_cache_interactions_run(c: XtCall) raises -> Int:
         comptime if XTREES_DEVICE_OPS:
             shap_dev_cache_interactions(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
         else:
-            shap_cpu_cache_interactions(_i(c, 0), _a(c, 0), _a(c, 1), a[0], a[1], a[2])
+            raise Error(_HOST_NO_SHAP_CACHE)
     return a[0]
 
 
@@ -1763,7 +1769,7 @@ def tree_shap_cache_release_run(c: XtCall) raises -> Int:
     comptime if XTREES_DEVICE_OPS:
         shap_dev_cache_release(_i(c, 0))
     else:
-        shap_cpu_cache_release(_i(c, 0))
+        raise Error(_HOST_NO_SHAP_CACHE)
     return 0
 
 
