@@ -12,6 +12,7 @@
 from std.python import PythonObject
 from bindings.py_balanced import py_get, py_setitem
 from bindings.py_typed_call import py_call_typed
+from bindings.image_identity_entry_unpack import image_identity_entry_mode, image_identity_entry_words
 
 
 def prep_entry_word(entries: PythonObject, name: String, missing: Int = 0) raises -> Int:
@@ -22,7 +23,15 @@ def prep_entry_word(entries: PythonObject, name: String, missing: Int = 0) raise
     if cached is not None:
         return Int(py=cached)
     var entry = py_get(entries, PythonObject(name))
-    var word = missing if entry is None else Int(py=py_call_typed(entry))
+    var word = missing
+    if entry is not None:
+        # A mode getter (`<stem>_numeric_mode`): its image's identity record answers first (lane L6g, the AIDR list:
+        # core/image_identity.mojo, registered by every x_prep / preprocessing image); no record (a Python
+        # callable, a test table, an entry aliased under another image's stem) -> the by-name call, as before.
+        var answered = -1
+        if name.endswith("_numeric_mode"):
+            answered = image_identity_entry_mode(entry, String(name[byte=0:name.byte_length() - 13]))
+        word = answered if answered >= 0 else Int(py=py_call_typed(entry))
     py_setitem(entries, key, PythonObject(word))
     return word
 
@@ -35,7 +44,16 @@ def prep_entry_text(entries: PythonObject, name: String) raises -> String:
     if cached is not None:
         return String(py=cached)
     var entry = py_get(entries, PythonObject(name))
-    var text = String("") if entry is None else String(py=py_call_typed(entry))
+    var text = String("")
+    if entry is not None:
+        # A vendor getter (`<stem>_vendor`): its image's identity record first (lane L6g, as `prep_entry_word`).
+        var vendor = String("")
+        var mode = -1
+        if name.endswith("_vendor") and image_identity_entry_words(
+                entry, String(name[byte=0:name.byte_length() - 7]), vendor, mode):
+            text = vendor
+        else:
+            text = String(py=py_call_typed(entry))
     py_setitem(entries, key, PythonObject(text))
     return text
 
