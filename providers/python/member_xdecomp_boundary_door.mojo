@@ -1548,6 +1548,51 @@ def _kit_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
     return call.state
 
 
+def _kit_state_read(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """IMPORT on the public hold's miss of the dictionary learners and sparse PCAs (`_dl_hold`), as their old
+    queries read the state (f2ed0dbf1e bindings/dict_learning_native_unpack.mojo `coding_transform` :272 / :280,
+    `sparse_pca_transform` :320-322): the sparse PCAs' mean_ first (py_item, admit_x 1-D with its finite test), then
+    components_ (py_item, decomp_admit named 'components_': its refusals and words); the count and width from the
+    admitted components_; n_iter_ / n_steps_ (read by no query) 0 when they do not convert."""
+    var kind = plan.kind
+    var spca = kind == XDECOMP_KIND_SPCA or kind == XDECOMP_KIND_MBSPCA
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var mean = PythonObject(None)
+        if spca:
+            mean = admit_x(py_item(fields, "mean_"), 1, "mean_", context)
+        var d = decomp_admit(py_item(fields, "components_"), "components_", context)
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, d.address, d.rows * d.cols)
+        if spca:
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(mean)),
+                             Int(py=mean.shape[0]))
+        var iterations = Float64(0.0)
+        var steps = Float64(0.0)
+        var iterations_source = py_get(fields, "n_iter_")
+        var steps_source = py_get(fields, "n_steps_")
+        try:
+            iterations = Float64(decomp_int(iterations_source)) if iterations_source is not None else 0.0
+        except:
+            iterations = 0.0
+        try:
+            steps = Float64(decomp_int(steps_source)) if steps_source is not None else 0.0
+        except:
+            steps = 0.0
+        scalars = [Float64(d.rows), Float64(d.cols), iterations, steps]
+        _ = d^
+        _ = mean
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
 # ---------------------------------------------------------------- EllipticEnvelope
 
 
@@ -4347,7 +4392,7 @@ def _dl_hold(model: PythonObject, fields: PythonObject, spca: Bool, entries: Pyt
         var minibatch = dl_is_a(model, py_item(context, nk[].k_minibatch_sparse_pca_class))
         kind = XDECOMP_KIND_MBSPCA if minibatch else XDECOMP_KIND_SPCA
     var plan = _dl_public_plan(model, kind, entries, mode, context)
-    var state = _kit_state(fields, context, plan)
+    var state = _kit_state_read(fields, context, plan)
     var owner = _dl_pack_views(model, fields, context, plan, state, entries, False)
     held.plan = plan^
     held.state = state
