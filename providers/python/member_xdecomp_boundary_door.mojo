@@ -151,6 +151,10 @@ from bindings.decomp_kit_native_door import (
     decomp_kit_unpack, decomp_seed as kit_seed, decomp_seed_word, XD_SPARSE_ALGOS, _repr as kit_repr,
     decomp_mode as kit_mode, decomp_shape as kit_shape, decomp_resident_freeze,
 )
+# `kit_input`: the kit doors' `_M.from_input` (MinCovDet / EllipticEnvelope, the dictionary learners, the sparse
+# PCAs, SparseCoder): the old doors' X / code / dictionary / start-matrix admission and its words ("X: input must
+# be finite; NaN/inf are unsupported", "mojolearn: X must be 2-D ..."), not bindings/decomp_inputs_unpack's
+from bindings.decomp_kit_native_door import decomp_input as kit_input
 from bindings.decomp_owner_common_unpack import (
     decomp_eq, decomp_int, decomp_float, decomp_seed, decomp_repr, decomp_f32, decomp_le,
 )
@@ -173,7 +177,8 @@ from bindings.host_sparse_native_door import host_sparse_format
 from bindings.py_balanced import py_fields, py_type
 from bindings.decomp_owner_common_unpack import decomp_attr
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array, member_view_native_array
 from bindings.decomp_owner_common_unpack import decomp_check
@@ -977,7 +982,7 @@ def _init_words(fields: PythonObject, name: String, context: PythonObject, mut w
     var given = py_get(fields, PythonObject(name))
     if given is None:
         return
-    var start = decomp_input(given, name, context)
+    var start = kit_input(given, name, context)
     words[at] = Float64(Int(py=classical_address(start)))
     words[at + 1] = Float64(Int(py=start.shape[0]))
     words[at + 2] = Float64(Int(py=start.shape[1]))
@@ -1384,7 +1389,8 @@ def _lda_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
 # model), the public embedding_ / dist_matrix_ as float32 Arrays (`mk_out2`).
 
 def _mani_route(model: PythonObject, fields: PythonObject, settings: ManifoldSettings, helper_word: Int,
-    context: PythonObject, binding_in: PythonObject, mut owner: MemberOwner, mut words: List[Float64]) raises:
+    context: PythonObject, binding_in: PythonObject, helper_in: PythonObject, mut owner: MemberOwner,
+    mut words: List[Float64]) raises:
     """The family's route (`_table_route`) plus what `mk_image` reads from the
     estimator's x_decomp binding: its entry, capability word, ordered-LLE word
     and key, into params [1 .. 3]. `binding_in`: the image the caller already
@@ -1395,14 +1401,17 @@ def _mani_route(model: PythonObject, fields: PythonObject, settings: ManifoldSet
     its fit also runs a helper image, the default mode's binding (`_lle_fit`'s
     `hk`); when that is another binding (lane mf-nbr6) its entry is
     `route.second` and its capability, ordered-LLE and key words go to params
-    [helper_word .. helper_word + 3) (capability -1: the same image)."""
+    [helper_word .. helper_word + 3) (capability -1: the same image). `helper_in`: an explicit default-mode image
+    (the LLE public fit's args[1], as the old `_lle_fit` read it); None: the estimator's route of the default mode."""
     var binding = binding_in
     if binding is None:
         binding = estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", context)
     var helper = PythonObject(None)
     if helper_word >= 0:
         words[helper_word] = -1.0
-        var default_binding = estimator_binding_routed(model, settings.default_mode, "_mojolearn_x_decomp", context)
+        var default_binding = helper_in
+        if default_binding is None:
+            default_binding = estimator_binding_routed(model, settings.default_mode, "_mojolearn_x_decomp", context)
         if not (default_binding is binding):
             helper = default_binding
     var entries = _table_route(model, fields, context, owner)
@@ -1437,7 +1446,7 @@ def _iso_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var plan = mani_iso_plan(settings.values, context)
     var words = List[Float64](length=XDECOMP_ISOMAP_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_ISOMAP)
-    _mani_route(model, fields, settings, -1, context, PythonObject(None), owner, words)
+    _mani_route(model, fields, settings, -1, context, PythonObject(None), PythonObject(None), owner, words)
     words[4] = Float64(-1 if plan.use_radius else plan.nn)
     words[5] = Float64(plan.kind)
     words[6] = plan.pw
@@ -1461,7 +1470,8 @@ def _lle_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var plan = mani_lle_plan(settings.values, context)
     var words = List[Float64](length=XDECOMP_LLE_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_LLE)
-    _mani_route(model, fields, settings, XDECOMP_LLE_HELPER_WORD, context, PythonObject(None), owner, words)
+    _mani_route(model, fields, settings, XDECOMP_LLE_HELPER_WORD, context, PythonObject(None), PythonObject(None),
+        owner, words)
     words[4] = Float64(plan.method)
     words[5] = Float64(plan.nn)
     words[6] = Float64(plan.nc)
@@ -1486,7 +1496,7 @@ def _mds_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
                             mani_field(values, nk[].k_metric_params, "metric_params"), "MDS", context)
     var words = List[Float64](length=XDECOMP_MDS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_MDS)
-    _mani_route(model, fields, settings, -1, context, PythonObject(None), owner, words)
+    _mani_route(model, fields, settings, -1, context, PythonObject(None), PythonObject(None), owner, words)
     var metric_mds = _mani_truth(mani_field(values, nk[].k_metric_mds, "metric_mds"), context)
     var normalized = mani_field(values, nk[].k_normalized_stress, "normalized_stress")
     var norm = (normalized is PythonObject(True)) or (_mani_eq(normalized, "auto", context) and not metric_mds)
@@ -1777,6 +1787,22 @@ def _rp_field_address(value: PythonObject) -> Int:
         return -1
 
 
+# THE OBJECT KEY (bindings/member_held_view_door.mojo; lane HK's recipe, applied to this lane's families by audit
+# lane A5, wave 5): every hold of this file keys each compared fitted array on BOTH its data address and the
+# identity of the field object that address was read from, so a different array starting at the same byte (a
+# slice, a reshape, a dtype view assigned to the field) misses and is imported as the old doors admitted it per
+# call. A fit or a re-pointing import keeps the owner with `member_held_object_keep`, publishes the views, then
+# keys them (`member_held_view_identify`); every published field is the view itself (the root of its base chain).
+# A key of an owner object the held state pins (a `_ManifoldMatrix` owner, a parameter) is (0, identity) on both
+# sides: no address read at a hit.
+
+
+def _held_field_key(mut keys: List[Int], value: PythonObject) raises:
+    """A query's key of one fitted array field: its data address (`_rp_field_address`: -1 for a field with none, a
+    miss) and the identity of that same field object. The address form's one read, plus one append."""
+    member_held_key(keys, value, _rp_field_address(value))
+
+
 def _query_freeze(value: PythonObject) raises:
     """THE READ-ONLY RULE of the old kit doors (bindings/decomp_kit_native_door.mojo `decomp_door_resident_input`,
     the RP door's `decomp_resident_operand`): on a route whose member state keeps a device copy of a fitted block
@@ -1842,12 +1868,17 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [components_address]
-    if inverse:
-        views.append(inverse_address)
-    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, List[Float64]())
+    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
     var output = context["output_context"]
     var components = member_view_array(owner, components_address, count, features, "<f4", output)
+    var inverse_view = PythonObject(None)
+    if inverse:
+        inverse_view = member_view_array(owner, inverse_address, features, count, "<f4", output)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, components, components_address)
+    if inverse:
+        member_held_key(keys, inverse_view, inverse_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         if plan.kind == XDECOMP_KIND_SRP:
             py_setitem(fields, "density_", PythonObject(density))
@@ -1858,8 +1889,7 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
             _ = py_call(fields.pop, "_rp_lazy")
     py_setitem(fields, "_rp_components", components)
     if inverse:
-        py_setitem(fields, "inverse_components_", member_view_array(owner, inverse_address, features, count, "<f4",
-            output))
+        py_setitem(fields, "inverse_components_", inverse_view)
     return owner
 
 
@@ -1925,10 +1955,11 @@ def _rp_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: Pyth
     views; else (load, unpickle, clone, an assigned `components_`, a changed device or mode) the fields
     imported ONCE into a new state, kept, and re-pointed to its views (`_rp_pack_views`)."""
     var inverse_source = py_get(fields, "inverse_components_")
-    var views: List[Int] = [_rp_field_address(py_get(fields, "_rp_components"))]
+    var keys = List[Int](capacity=4)
+    _held_field_key(keys, py_get(fields, "_rp_components"))
     if inverse_source is not None:
-        views.append(_rp_field_address(inverse_source))
-    var held = member_held_view(model, entries, context, views, List[Float64]())
+        _held_field_key(keys, inverse_source)
+    var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
     # THE FALLBACK: the old door read these fields by address on every call; the imported state holds the same
@@ -2032,13 +2063,14 @@ def _ica_whiten_word(fields: PythonObject) raises -> Float64:
     return 1.0 if Bool(py=value) else 0.0
 
 
-def _ica_views(fields: PythonObject, whiten: Bool) -> List[Int]:
-    """The compared view addresses, in the block list's order."""
-    var views: List[Int] = [_rp_field_address(py_get(fields, "components_")),
-        _rp_field_address(py_get(fields, "mixing_"))]
+def _ica_keys(fields: PythonObject, whiten: Bool) raises -> List[Int]:
+    """The compared views' keys (THE OBJECT KEY), in the block list's order."""
+    var keys = List[Int](capacity=6)
+    _held_field_key(keys, py_get(fields, "components_"))
+    _held_field_key(keys, py_get(fields, "mixing_"))
     if whiten:
-        views.append(_rp_field_address(py_get(fields, "mean_")))
-    return views^
+        _held_field_key(keys, py_get(fields, "mean_"))
+    return keys^
 
 
 def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
@@ -2077,12 +2109,19 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [components_address, mixing_address]
-    if whiten:
-        views.append(mean_address)
     var words: List[Float64] = [1.0 if whiten else 0.0]
-    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, entries, context, entries, plan, state, words^)
     var output = context["output_context"]
+    var components = member_view_array(owner, components_address, count, cols, "<f4", output)
+    var mixing = member_view_array(owner, mixing_address, cols, count, "<f4", output)
+    var mean = PythonObject(None)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, components, components_address)
+    member_held_key(keys, mixing, mixing_address)
+    if whiten:
+        mean = member_view_array(owner, mean_address, features, 0, "<f4", output)
+        member_held_key(keys, mean, mean_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, "n_iter_", PythonObject(iterations))
         # `fit_loop_`: (n_iter_, the fixed-point loop's milliseconds), Mojo values packed once per fit
@@ -2092,9 +2131,9 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         if whitening:
             py_setitem(fields, "whitening_", member_view_array(owner, whitening_address, count, features, "<f4",
                 output))
-        py_setitem(fields, "mean_", member_view_array(owner, mean_address, features, 0, "<f4", output))
-    py_setitem(fields, "components_", member_view_array(owner, components_address, count, cols, "<f4", output))
-    py_setitem(fields, "mixing_", member_view_array(owner, mixing_address, cols, count, "<f4", output))
+        py_setitem(fields, "mean_", mean)
+    py_setitem(fields, "components_", components)
+    py_setitem(fields, "mixing_", mixing)
     if fit:
         py_setitem(fields, "_whiten", fields["whiten"])
         py_setitem(fields, "n_features_in_", PythonObject(features))
@@ -2150,7 +2189,7 @@ def _ica_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     imported ONCE into a new state, kept, and re-pointed to its views (`_ica_pack_views`)."""
     var word = _ica_whiten_word(fields)
     var words: List[Float64] = [word]
-    var held = member_held_view(model, entries, context, _ica_views(fields, word > 0.5), words)
+    var held = member_held_object_view(model, entries, context, _ica_keys(fields, word > 0.5), words)
     if held.published:
         return held^
     # THE FALLBACK: the old door admitted these fields on every call; the imported state holds the same words
@@ -2203,10 +2242,13 @@ def ica_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
 # fit_loop_, n_features_in_ are written once at fit and read by no query: not words.
 
 
-def _fa_views(fields: PythonObject) -> List[Int]:
-    var views: List[Int] = [_rp_field_address(py_get(fields, "components_")),
-        _rp_field_address(py_get(fields, "noise_variance_")), _rp_field_address(py_get(fields, "mean_"))]
-    return views^
+def _fa_keys(fields: PythonObject) raises -> List[Int]:
+    """The compared views' keys (THE OBJECT KEY): components_, noise_variance_, mean_."""
+    var keys = List[Int](capacity=6)
+    _held_field_key(keys, py_get(fields, "components_"))
+    _held_field_key(keys, py_get(fields, "noise_variance_"))
+    _held_field_key(keys, py_get(fields, "mean_"))
+    return keys^
 
 
 def _fa_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
@@ -2237,12 +2279,19 @@ def _fa_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var owner = member_held_view_keep(model, entries, context, entries, plan, state, addresses.copy(),
-        List[Float64]())
+    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
     var output = context["output_context"]
-    py_setitem(fields, "components_", member_view_array(owner, addresses[0], count, features, "<f4", output))
-    py_setitem(fields, "noise_variance_", member_view_array(owner, addresses[1], features, 0, "<f4", output))
-    py_setitem(fields, "mean_", member_view_array(owner, addresses[2], features, 0, "<f4", output))
+    var components = member_view_array(owner, addresses[0], count, features, "<f4", output)
+    var noise = member_view_array(owner, addresses[1], features, 0, "<f4", output)
+    var mean = member_view_array(owner, addresses[2], features, 0, "<f4", output)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, components, addresses[0])
+    member_held_key(keys, noise, addresses[1])
+    member_held_key(keys, mean, addresses[2])
+    member_held_view_identify(owner, keys, List[Int]())
+    py_setitem(fields, "components_", components)
+    py_setitem(fields, "noise_variance_", noise)
+    py_setitem(fields, "mean_", mean)
     if fit:
         py_setitem(fields, "loglike_", loglike)
         py_setitem(fields, "n_iter_", PythonObject(iterations))
@@ -2297,7 +2346,7 @@ def _fa_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, m
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when components_, noise_variance_ and mean_ are still its views;
     else the fields imported ONCE into a new state (`_fa_state`), kept, and re-pointed to its views."""
-    var held = member_held_view(model, entries, context, _fa_views(fields), List[Float64]())
+    var held = member_held_object_view(model, entries, context, _fa_keys(fields), List[Float64]())
     if held.published:
         return held^
     var plan = _table_public_plan(model, XDECOMP_KIND_FA, XDECOMP_FA_PARAM_COUNT, entries, mode, context)
@@ -2431,10 +2480,12 @@ def _nmf_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [address]
-    var owner = member_held_view_keep(model, provider, context, provider, plan, state, views^, List[Float64]())
-    py_setitem(fields, nk[].k_components_, member_view_array(owner, address, count, features, "<f4",
-        py_item(context, nk[].k_output_context)))
+    var owner = member_held_object_keep(model, provider, context, provider, plan, state, List[Float64]())
+    var components = member_view_array(owner, address, count, features, "<f4", py_item(context, nk[].k_output_context))
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, components, address)
+    member_held_view_identify(owner, keys, List[Int]())
+    py_setitem(fields, nk[].k_components_, components)
     if fit:
         py_setitem(fields, nk[].k_n_components_, PythonObject(count))
         py_setitem(fields, nk[].k_n_iter_, PythonObject(iterations))
@@ -2567,8 +2618,9 @@ def _nmf_hold(model: PythonObject, fields: PythonObject, connection: Int, mode: 
     to its view. `words_at`: the transform's current setting words (0: none read, an inverse_transform)."""
     var nk = nmf_keys()
     var provider = NMF_PROVIDER_PINS.get_or_create_ptr()[].providers[connection]
-    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_components_))]
-    var held = member_held_view(model, provider, context, views, List[Float64]())
+    var keys = List[Int](capacity=2)
+    _held_field_key(keys, py_get(fields, nk[].k_components_))
+    var held = member_held_object_view(model, provider, context, keys, List[Float64]())
     if held.published:
         return held^
     var plan = _nmf_public_plan(model, connection, provider, mode, context)
@@ -2693,11 +2745,14 @@ def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
     var p = Int(scalars[0])
-    var views: List[Int] = [blocks[0].data, blocks[1].data]
-    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, List[Float64]())
+    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
     var output = py_item(context, nk[].k_output_context)
     var location = member_view_array(owner, blocks[0].data, p, 0, "<f4", output)
     var precision = member_view_array(owner, blocks[1].data, p, p, "<f4", output)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, location, blocks[0].data)
+    member_held_key(keys, precision, blocks[1].data)
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         var previous = py_get(fields, nk[].k__precision)
         py_setitem(fields, nk[].k_location_, location)
@@ -2733,7 +2788,7 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
     py_setitem(fields, nk[].k_numeric_mode_, mode)
     var entries = decomp_entries_routed(model, fields, mode, context)
     var plan = _kit_public_plan(model, XDECOMP_KIND_ENVELOPE, XDECOMP_ENVELOPE_PARAM_COUNT, entries, mode, context)
-    var x = decomp_input(source, "X", context)
+    var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
     var p = Int(py=x.shape[1])
     mcd_check_samples(n, p)  # RUN: the sample-count refusal
@@ -2791,9 +2846,10 @@ def _mcd_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     else both imported ONCE (`_mcd_state`; offset_ is the call's word, so its absence refuses nothing here), kept
     and re-pointed to the new state's views."""
     var nk = mcd_keys()
-    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_location_)),
-                            _rp_field_address(py_get(fields, nk[].k__precision))]
-    var held = member_held_view(model, entries, context, views, List[Float64]())
+    var keys = List[Int](capacity=4)
+    _held_field_key(keys, py_get(fields, nk[].k_location_))
+    _held_field_key(keys, py_get(fields, nk[].k__precision))
+    var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
     var plan = _kit_public_plan(model, XDECOMP_KIND_ENVELOPE, XDECOMP_ENVELOPE_PARAM_COUNT, entries, mode, context)
@@ -2832,7 +2888,7 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
             _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
         _ = held.keeper
         return out
-    var x = decomp_input(source, "X", context)
+    var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
     var held = _mcd_hold(model, fields, entries, mode, envelope, context)
     var flags = held.plan.route.flags
@@ -2846,6 +2902,9 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
     call.flags = MEMBER_STATE_UNTESTED
     var out = PythonObject(None)
     var op = MEMBER_OP_SCORE
+    if operation == MCD_OPN_SCORE:
+        # the MinCovDet method on either class's state (`MinCovDet.score(envelope, X)` too), as the old door
+        call.flags |= XDECOMP_MCD_MAHALANOBIS
     if operation == MCD_OPN_DECISION_FUNCTION or operation == MCD_OPN_PREDICT:
         offset[0] = Float64(py=py_item(fields, nk[].k_offset_))  # read here, as the old door
         call.params = Int(offset.unsafe_ptr())
@@ -2944,11 +3003,14 @@ def _lda_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         member_free(plan, call)
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
-    var views: List[Int] = [comps.data, exp_dir.data]
-    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, List[Float64]())
+    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
     var output = context["output_context"]
     var components = member_view_array(owner, comps.data, comps.rows, comps.cols, "<f4", output)
     var exp_view = member_view_array(owner, exp_dir.data, exp_dir.rows, exp_dir.cols, "<f4", output)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, components, comps.data)
+    member_held_key(keys, exp_view, exp_dir.data)
+    member_held_view_identify(owner, keys, List[Int]())
     if publish:
         py_setitem(fields, nk[].k__draw, PythonObject(Int(scalars[3])))
         py_setitem(fields, nk[].k_n_batch_iter_, PythonObject(Int(scalars[4])))
@@ -2969,8 +3031,10 @@ def _lda_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     new state's views. Called after the call's words are read, so the fitted priors the import reads exist."""
     var nk = lda_keys()
     var exp_dir = py_get(fields, nk[].k_exp_dirichlet_component_)
-    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_components_)), _rp_field_address(exp_dir)]
-    var held = member_held_view(model, entries, context, views, List[Float64]())
+    var keys = List[Int](capacity=4)
+    _held_field_key(keys, py_get(fields, nk[].k_components_))
+    _held_field_key(keys, exp_dir)
+    var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
     if exp_dir is None:
@@ -3171,13 +3235,16 @@ def _ipca_public_plan(model: PythonObject, fields: PythonObject, connection: Int
     return plan^
 
 
-def _ipca_views(fields: PythonObject, nk: _IpcaKeysPtr) raises -> List[Int]:
-    """The hold's keys: the five arrays a query or a partial_fit reads (components_, singular_values_, mean_,
-    var_, explained_variance_)."""
-    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_components_)),
-        _rp_field_address(py_get(fields, nk[].k_singular_values_)), _rp_field_address(py_get(fields, nk[].k_mean_)),
-        _rp_field_address(py_get(fields, nk[].k_var_)), _rp_field_address(py_get(fields, nk[].k_explained_variance_))]
-    return views^
+def _ipca_keys(fields: PythonObject, nk: _IpcaKeysPtr) raises -> List[Int]:
+    """The hold's keys (THE OBJECT KEY): the five arrays a query or a partial_fit reads (components_,
+    singular_values_, mean_, var_, explained_variance_)."""
+    var keys = List[Int](capacity=10)
+    _held_field_key(keys, py_get(fields, nk[].k_components_))
+    _held_field_key(keys, py_get(fields, nk[].k_singular_values_))
+    _held_field_key(keys, py_get(fields, nk[].k_mean_))
+    _held_field_key(keys, py_get(fields, nk[].k_var_))
+    _held_field_key(keys, py_get(fields, nk[].k_explained_variance_))
+    return keys^
 
 
 def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
@@ -3202,8 +3269,7 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var features = Int(scalars[1])
     var seen = Int(scalars[2])
     var noise = scalars[3]
-    var views: List[Int] = [blocks[0].data, blocks[1].data, blocks[2].data, blocks[3].data, blocks[4].data]
-    var owner = member_held_view_keep(model, provider, context, provider, plan, state, views^, List[Float64]())
+    var owner = member_held_object_keep(model, provider, context, provider, plan, state, List[Float64]())
     var output = py_item(context, nk[].k_output_context)
     var components = member_view_array(owner, blocks[0].data, count, features, "<f4", output)
     var singular = member_view_array(owner, blocks[1].data, count, 0, "<f4", output)
@@ -3211,6 +3277,13 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var variance = member_view_array(owner, blocks[3].data, features, 0, "<f4", output)
     var explained = member_view_array(owner, blocks[4].data, count, 0, "<f4", output)
     var ratio = member_view_array(owner, blocks[5].data, count, 0, "<f4", output)
+    var keys = List[Int](capacity=10)
+    member_held_key(keys, components, blocks[0].data)
+    member_held_key(keys, singular, blocks[1].data)
+    member_held_key(keys, mean, blocks[2].data)
+    member_held_key(keys, variance, blocks[3].data)
+    member_held_key(keys, explained, blocks[4].data)
+    member_held_view_identify(owner, keys, List[Int]())
     lifecycle_admit_fields(fields)
     if fit:
         py_setitem(fields, nk[].k_n_samples_seen_, PythonObject(seen))
@@ -3239,8 +3312,8 @@ def _ipca_hold(model: PythonObject, fields: PythonObject, connection: Int, conte
     one it was made for; else the six arrays imported ONCE (`_ipca_state`), kept and re-pointed to its views."""
     var nk = ipca_keys()
     var provider = ipca_provider(connection)
-    var views = _ipca_views(fields, nk)
-    var held = member_held_view(model, provider, context, views, List[Float64]())
+    var keys = _ipca_keys(fields, nk)
+    var held = member_held_object_view(model, provider, context, keys, List[Float64]())
     if held.published:
         return held^
     var plan = _ipca_public_plan(model, fields, connection, provider, context)
@@ -3521,13 +3594,16 @@ def _dl_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var owner = member_held_view_keep(model, entries, context, entries, plan, state, addresses.copy(),
-        List[Float64]())
+    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
     var output = py_item(context, nk[].k_output_context)
     var components = member_view_array(owner, addresses[0], count, features, "<f4", output)
     var mean = PythonObject(None)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, components, addresses[0])
     if spca:
         mean = member_view_array(owner, addresses[1], features, 0, "<f4", output)
+        member_held_key(keys, mean, addresses[1])
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         py_setitem(fields, nk[].k_components_, components)
         if spca:
@@ -3574,7 +3650,7 @@ def dl_public_fit(model: PythonObject, source: PythonObject, family: Int, projec
         if py_get(fields, nk[].k_callback) is not None:
             raise Error(String(DL_CALLBACK_WORDS))
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var x = decomp_input(source, "X", context)
+    var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
     var d = Int(py=x.shape[1])
     var requested = py_item(fields, nk[].k_n_components)
@@ -3694,10 +3770,11 @@ def _dl_hold(model: PythonObject, fields: PythonObject, spca: Bool, entries: Pyt
     class for the sparse PCAs (the old fit's `_is_a`), n_steps_ (written by the mini-batch fit only) for the
     dictionary learners; the two learners' queries run the same member code."""
     var nk = dict_keys()
-    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_components_))]
+    var keys = List[Int](capacity=4)
+    _held_field_key(keys, py_get(fields, nk[].k_components_))
     if spca:
-        views.append(_rp_field_address(py_get(fields, nk[].k_mean_)))
-    var held = member_held_view(model, entries, context, views, List[Float64]())
+        _held_field_key(keys, py_get(fields, nk[].k_mean_))
+    var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
     var kind = XDECOMP_KIND_MBDL if py_contains(fields, nk[].k_n_steps_) else XDECOMP_KIND_DL
@@ -3723,7 +3800,7 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
     dl_check_fitted(model, fields)
     var mode = py_get(fields, nk[].k_numeric_mode_)
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var x = decomp_input(source, String("code") if inverse and not spca else String("X"), context)
+    var x = kit_input(source, String("code") if inverse and not spca else String("X"), context)
     var rows = Int(py=x.shape[0])
     var width = Int(py=x.shape[1])
     var held = _dl_hold(model, fields, spca, entries, mode, context)
@@ -3802,10 +3879,14 @@ def _coder_keep(model: PythonObject, fields: PythonObject, source: PythonObject,
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [Int(source._obj_ptr)]
     var held_words: List[Float64] = [frozen]
-    var owner = member_held_view_keep(model, entries, context, Python.tuple(entries, source, dictionary), plan,
-        call.state, views^, held_words^)
+    var owner = member_held_object_keep(model, entries, context, Python.tuple(entries, source, dictionary), plan,
+        call.state, held_words^)
+    # THE OBJECT KEY, case (b): the parameter object itself, pinned by the owner (its identity cannot be reused
+    # while held); address 0 on both sides (a hit reads no address, as before)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, source, 0)
+    member_held_view_identify(owner, keys, List[Int]())
     var held = MemberHeldView()
     held.plan = plan^
     held.state = call.state
@@ -3833,9 +3914,10 @@ def coder_public_fit(model: PythonObject, source: PythonObject, context: PythonO
     # components_ a FRESH copy of the admitted dictionary, as the old door's `_copy_out` made it at fit (one copy at
     # attribute publication, none per call): a user write into components_ never reaches the user's dictionary nor
     # the held state (which keeps the lent dictionary, read by queries as the old door read `dictionary`).
-    var shape = List[Int](length=1, fill=rows)
-    shape.append(cols)
-    var components = classical_typed_native(shape, "<f4", py_item(context, nk[].k_output_context))
+    # (named apart from X's `shape` above: one name per scope)
+    var components_shape = List[Int](length=1, fill=rows)
+    components_shape.append(cols)
+    var components = classical_typed_native(components_shape, "<f4", py_item(context, nk[].k_output_context))
     if rows * cols > 0:
         unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(components))),
             src=f32_ptr(Int(py=classical_address(dictionary))), count=rows * cols)
@@ -3861,18 +3943,19 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
         dictionary = dl_coder_dictionary(fields, context)
     var mode = py_item(fields, nk[].k_numeric_mode)
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var views: List[Int] = [Int(parameter._obj_ptr)]
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, parameter, 0)  # THE OBJECT KEY, case (b): the pinned parameter object, no address
     var frozen = 1.0 if owns else 0.0
     var held_words: List[Float64] = [frozen]
-    var held = member_held_view(model, entries, context, views, held_words)
+    var held = member_held_object_view(model, entries, context, keys, held_words)
     var served = owns and (held.plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0
     if owns and not (held.published and served):
         # the old door's `_fitted_matrix` miss (or a host image): the owning Array admitted for this call
-        dictionary = decomp_input(parameter, "dictionary", context)
+        dictionary = kit_input(parameter, "dictionary", context)
     if not held.published:
         held = _coder_keep(model, fields, parameter, dictionary, entries, mode, frozen, context)
         served = owns and (held.plan.route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0
-    var x = decomp_input(source, String("code") if inverse else String("X"), context)
+    var x = kit_input(source, String("code") if inverse else String("X"), context)
     var rows = Int(py=x.shape[0])
     var width = Int(py=x.shape[1])
     var atoms = Int(held.plan.params[9]) if served else Int(py=dictionary.shape[0])
@@ -3924,26 +4007,26 @@ def _mani_hold(context: PythonObject) raises -> PythonObject:
     return py_item(context, mani_keys()[].k_family_mani_shared)
 
 
-def _mani_owner_key(value: PythonObject) -> Int:
-    """THE VIEW HOLD's key word of a fitted `_ManifoldMatrix` owner field (LLE, Isomap): the owner object's
-    identity, -1 when the field is absent (a miss). The held owner PINS every owner it was keyed on, so while
-    it is held no other object can take that identity: an equal word is the same fitted owner, the one the old
-    transform read by name on every call. A replaced field (a refit writes new owners and a new hold; a load,
-    unpickle or assignment gives new objects) misses and imports once."""
-    if value is None:
-        return -1
-    return Int(value._obj_ptr)
+def _mani_owner_key(mut keys: List[Int], value: PythonObject) raises:
+    """THE OBJECT KEY, case (b), of a fitted `_ManifoldMatrix` owner field (LLE, Isomap): (0, the owner object's
+    identity); an absent field keys None's identity, which no held owner has (a miss). The held owner PINS every
+    owner it was keyed on, so while it is held no other object can take that identity: an equal key is the same
+    fitted owner, the one the old transform read by name on every call (no address is read at a hit, as before).
+    A replaced field (a refit writes new owners and a new hold; a load, unpickle or assignment gives new objects)
+    misses and imports once."""
+    member_held_key(keys, value, 0)
 
 
 def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: PythonObject, kind: Int, count: Int,
-    helper_word: Int, context: PythonObject, mut pins: PythonObject) raises -> MemberPlan:
+    helper_word: Int, helper: PythonObject, context: PythonObject, mut pins: PythonObject) raises -> MemberPlan:
     """The manifold member plan (LLE `helper_word` XDECOMP_LLE_HELPER_WORD, MDS -1) for the estimator's image (`binding`, the route owner): the held state's when it was
     made for this binding (a refit resolves nothing), else resolved ONCE with what the old door's `_mani_kit` /
-    `mk_image` read (`_mani_route` over `binding` itself: the image and the helper image words). No scope
-    transport: a public door never passes a scope (the old door had none). `pins` receives what keeps the route's
-    images loaded."""
+    `mk_image` read (`_mani_route` over `binding` itself: the image and the helper image words). `helper`: an
+    explicit LLE helper image (the fit's args[1], `_mani_helper`), None otherwise; a fit given one resolves its plan
+    on it (no held plan reused: that plan's helper words may be another image's). No scope transport: a public
+    door never passes a scope (the old door had none). `pins` receives what keeps the route's images loaded."""
     var prior = member_held_route_plan(model, binding, _mani_hold(context))
-    if prior.published and prior.plan.kind == kind:
+    if prior.published and prior.plan.kind == kind and helper is None:
         # the held owner's pins are (route pins, the fitted owners it is keyed on): the route's are item 0, so a
         # refit pins the images again and never the previous fit's owners
         var held_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
@@ -3954,7 +4037,7 @@ def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: 
     words[0] = Float64(kind)
     # `binding` is the image the caller resolved (`_mani_binding`), so the route is built on it: the same module
     # `_mani_route`'s own lookup selected for the estimator, and an explicit module where one was passed (wave 5)
-    _mani_route(model, settings.values, settings, helper_word, context, binding, owner, words)
+    _mani_route(model, settings.values, settings, helper_word, context, binding, helper, owner, words)
     var plan = owner.plan.copy()
     plan.route.flags &= ~SEQ_ROUTE_STORE
     plan.route.has_fifth = False
@@ -4026,9 +4109,13 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
         # the import fallback: keyed on the two owners the import read, pinned (see `_mani_owner_key`)
         var fit_held = py_get(fields, "_fit_X")
         var em_held = py_get(fields, "embedding_m_")
-        var kept: List[Int] = [_mani_owner_key(fit_held), _mani_owner_key(em_held)]
-        return member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins, fit_held, em_held),
-            plan, state, kept^, List[Float64]())
+        var kept = List[Int](capacity=4)
+        _mani_owner_key(kept, fit_held)
+        _mani_owner_key(kept, em_held)
+        var imported = member_held_object_keep(model, binding, _mani_hold(context),
+            Python.tuple(pins, fit_held, em_held), plan, state, List[Float64]())
+        member_held_view_identify(imported, kept, List[Int]())
+        return imported
     var em_owner = PythonObject(None)
     var fit_owner = PythonObject(None)
     try:
@@ -4038,9 +4125,12 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
     except e:
         member_free(plan, call)
         raise e^
-    var views: List[Int] = [_mani_owner_key(fit_owner), _mani_owner_key(em_owner)]
-    var owner = member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins, fit_owner, em_owner),
-        plan, state, views^, List[Float64]())
+    var keys = List[Int](capacity=4)
+    _mani_owner_key(keys, fit_owner)
+    _mani_owner_key(keys, em_owner)
+    var owner = member_held_object_keep(model, binding, _mani_hold(context), Python.tuple(pins, fit_owner, em_owner),
+        plan, state, List[Float64]())
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, "numeric_mode_", settings.mode)
     py_setitem(fields, "embedding_m_", em_owner)
     py_setitem(fields, "embedding_", embedding)
@@ -4051,34 +4141,37 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
     return owner
 
 
-def _mani_binding(settings: ManifoldSettings, args: PythonObject, model: PythonObject, name: String,
-    context: PythonObject, explicit: Bool) raises -> PythonObject:
+def _mani_binding(settings: ManifoldSettings, args: PythonObject, model: PythonObject,
+    context: PythonObject) raises -> PythonObject:
     # The old `_mani_arguments`: the estimator's x_decomp image of the requested mode. The public shell passes no
-    # module. `explicit` (a fit that reads only the first slot, as the old ClassicalMDS / MDS fits did: wave 5): an
-    # explicit module in args[0] is the image, as the old door admitted it (`mk_image` refuses a non-module in the
-    # route resolve, as before); args[1] is accepted and unread (the old default-mode lookup fed only the LLE helper).
-    # Otherwise (LLE, Isomap) an explicit one is not carried by the member door.
+    # module; an explicit module in args[0] (an internal caller's slot) is the image, as the old door admitted it
+    # for every operation of the four (`mk_image` refuses a non-module in the route resolve, as before). args[1],
+    # the default mode's image, is read by the LocallyLinearEmbedding fit only (its helper image, `_mani_helper`),
+    # as the old door read it. (Audit lane A5, wave 5: LLE and Isomap refused both slots since wave 4h.)
     if len(args) < 2:
         raise Error("TypeError: manifold operation requires two binding slots")
-    if explicit:
-        var given = args[0]  # a local, never `return args[0]` (the borrowed-argument tail-call rule)
-        if not (given is None):
-            return given
-    elif not (args[0] is None) or not (args[1] is None):
-        raise Error("TypeError: " + name + " runs on its estimator's x_decomp image; pass None for both "
-            + "binding slots")
+    var given = args[0]  # a local, never `return args[0]` (the borrowed-argument tail-call rule)
+    if not (given is None):
+        return given
     return estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", mani_route_context(context))
+
+
+def _mani_helper(args: PythonObject) raises -> PythonObject:
+    """The LocallyLinearEmbedding fit's explicit helper image (the old `_lle_fit`'s args[1]), None when the slot is
+    empty (the default mode's image is then the estimator's route, `_mani_route`)."""
+    var given = args[1]  # a local (the borrowed-argument tail-call rule)
+    return given
 
 
 def lle_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
     context: PythonObject) raises -> PythonObject:
     """`LocallyLinearEmbedding.fit(X)` / fit_transform: returns embedding_ (the caller returns the model for fit)."""
-    var binding = _mani_binding(settings, args, model, "LocallyLinearEmbedding", context, False)
+    var binding = _mani_binding(settings, args, model, context)
     classical_connect_numpy(context)
     var lle = mani_lle_plan(settings.values, context)  # before X, as the old door
     var pins = PythonObject(None)
     var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_LLE, XDECOMP_LLE_PARAM_COUNT,
-        XDECOMP_LLE_HELPER_WORD, context, pins)
+        XDECOMP_LLE_HELPER_WORD, _mani_helper(args), context, pins)
     plan.params[4] = Float64(lle.method)
     plan.params[5] = Float64(lle.nn)
     plan.params[6] = Float64(lle.nc)
@@ -4108,19 +4201,20 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     var fields = settings.values
     var nk = mani_keys()
     _mani_check(model, fields, "embedding_m_")
-    var binding = _mani_binding(settings, args, model, "LocallyLinearEmbedding", context, False)
+    var binding = _mani_binding(settings, args, model, context)
     classical_connect_numpy(context)
     var bt = builtin_types()
-    var views: List[Int] = [_mani_owner_key(py_get(fields, nk[].k__fit_X)),
-                            _mani_owner_key(py_get(fields, nk[].k_embedding_m_))]
-    var held = member_held_view(model, binding, _mani_hold(context), views, List[Float64]())
+    var keys = List[Int](capacity=4)
+    _mani_owner_key(keys, py_get(fields, nk[].k__fit_X))
+    _mani_owner_key(keys, py_get(fields, nk[].k_embedding_m_))
+    var held = member_held_object_view(model, binding, _mani_hold(context), keys, List[Float64]())
     var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
     var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
     if not held.published:
         # THE VIEW HOLD's import fallback: _fit_X and embedding_m_ imported ONCE, kept keyed on those two owners
         var pins = PythonObject(None)
         var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_LLE, XDECOMP_LLE_PARAM_COUNT,
-        XDECOMP_LLE_HELPER_WORD, context, pins)
+        XDECOMP_LLE_HELPER_WORD, PythonObject(None), context, pins)
         var em_owner = mani_field(fields, nk[].k_embedding_m_, "embedding_m_")
         plan.params[5] = Float64(nn)
         plan.params[6] = Float64(em_owner.downcast_value_ptr[ManifoldMatrix]()[].cols)
@@ -4200,10 +4294,10 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     """`Isomap.fit(X)` / fit_transform: returns embedding_ (the caller returns the model for fit)."""
     classical_connect_numpy(context)
     var iso = mani_iso_plan(settings.values, context)  # before the image, as the old door
-    var binding = _mani_binding(settings, args, model, "Isomap", context, False)
+    var binding = _mani_binding(settings, args, model, context)
     var pins = PythonObject(None)
     var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
-        context, pins)
+        PythonObject(None), context, pins)
     var text = String("")
     if iso.use_radius:
         text = family_str(py_get(settings.values, "radius"))
@@ -4252,11 +4346,17 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     except e:
         member_free(plan, call)
         raise e^
-    var views: List[Int] = [_mani_owner_key(owners[8]), _mani_owner_key(owners[0]), _mani_owner_key(owners[1]),
-                            _mani_owner_key(owners[2]), _mani_owner_key(owners[7]), _mani_owner_key(owners[6]),
-                            _mani_owner_key(owners[3])]
+    var keys = List[Int](capacity=14)
+    _mani_owner_key(keys, owners[8])
+    _mani_owner_key(keys, owners[0])
+    _mani_owner_key(keys, owners[1])
+    _mani_owner_key(keys, owners[2])
+    _mani_owner_key(keys, owners[7])
+    _mani_owner_key(keys, owners[6])
+    _mani_owner_key(keys, owners[3])
     var kept = Python.tuple(pins, owners[8], owners[0], owners[1], owners[2], owners[7], owners[6], owners[3])
-    _ = member_held_view_keep(model, binding, _mani_hold(context), kept, plan, call.state, views^, List[Float64]())
+    var owner = member_held_object_keep(model, binding, _mani_hold(context), kept, plan, call.state, List[Float64]())
+    member_held_view_identify(owner, keys, List[Int]())
     # the old `_iso_fit` PACK, in its order
     py_setitem(fields, nk[].k_numeric_mode_, settings.mode)
     py_setitem(fields, nk[].k__kind, PythonObject(iso.kind))
@@ -4285,18 +4385,22 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     re-published)."""
     var fields = settings.values
     var nk = mani_keys()
-    var binding = _mani_binding(settings, args, model, "Isomap", context, False)
-    var views: List[Int] = [_mani_owner_key(py_get(fields, nk[].k__fit_X)),
-        _mani_owner_key(py_get(fields, nk[].k_dist_matrix_m_)), _mani_owner_key(py_get(fields, nk[].k__k_col)),
-        _mani_owner_key(py_get(fields, nk[].k__k_all)), _mani_owner_key(py_get(fields, nk[].k__iso_v_m_)),
-        _mani_owner_key(py_get(fields, nk[].k__Kc)), _mani_owner_key(py_get(fields, nk[].k_eigenvalues_m_))]
+    var binding = _mani_binding(settings, args, model, context)
+    var keys = List[Int](capacity=14)
+    _mani_owner_key(keys, py_get(fields, nk[].k__fit_X))
+    _mani_owner_key(keys, py_get(fields, nk[].k_dist_matrix_m_))
+    _mani_owner_key(keys, py_get(fields, nk[].k__k_col))
+    _mani_owner_key(keys, py_get(fields, nk[].k__k_all))
+    _mani_owner_key(keys, py_get(fields, nk[].k__iso_v_m_))
+    _mani_owner_key(keys, py_get(fields, nk[].k__Kc))
+    _mani_owner_key(keys, py_get(fields, nk[].k_eigenvalues_m_))
     var hold = _mani_hold(context)
-    var held = member_held_view(model, binding, hold, views, List[Float64]())
+    var held = member_held_object_view(model, binding, hold, keys, List[Float64]())
     if held.published:
         return held^
     var pins = PythonObject(None)
     var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
-        context, pins)
+        PythonObject(None), context, pins)
     var iv = py_get(fields, "_iso_v_m_")
     var width = 0
     if iv is not None:
@@ -4307,7 +4411,8 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     var kept = Python.tuple(pins, py_get(fields, nk[].k__fit_X), py_get(fields, nk[].k_dist_matrix_m_),
         py_get(fields, nk[].k__k_col), py_get(fields, nk[].k__k_all), py_get(fields, nk[].k__iso_v_m_),
         py_get(fields, nk[].k__Kc), py_get(fields, nk[].k_eigenvalues_m_))
-    held.keeper = member_held_view_keep(model, binding, hold, kept, plan, state, views^, List[Float64]())
+    held.keeper = member_held_object_keep(model, binding, hold, kept, plan, state, List[Float64]())
+    member_held_view_identify(held.keeper, keys, List[Int]())
     held.plan = plan^
     held.state = state
     held.published = True
@@ -4385,13 +4490,13 @@ def cmds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pytho
     context: PythonObject) raises -> PythonObject:
     """`ClassicalMDS.fit(X)` / fit_transform (the caller returns the model for fit); returns embedding_."""
     # the old order: the binding slots (`_mani_arguments`, an explicit first slot admitted), then NumPy's connection
-    var binding = _mani_binding(settings, args, model, "ClassicalMDS", context, True)
+    var binding = _mani_binding(settings, args, model, context)
     classical_connect_numpy(context)
     var fields = settings.values
     var nk = mani_keys()
     var pins = PythonObject(None)
-    var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_CMDS, XDECOMP_CMDS_PARAM_COUNT, -1, context,
-        pins)
+    var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_CMDS, XDECOMP_CMDS_PARAM_COUNT, -1,
+        PythonObject(None), context, pins)
     var spec = _mani_metric(mani_field(fields, nk[].k_metric, "metric"),
                             mani_field(fields, nk[].k_metric_params, "metric_params"), "ClassicalMDS", context)
     var nc = _mani_int(mani_field(fields, nk[].k_n_components, "n_components"), context)
@@ -4426,15 +4531,19 @@ def cmds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pytho
     except error:
         member_free(plan, out)
         raise error^
-    var views: List[Int] = [dis.data, em.data]
     # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0)
-    var owner = member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state, views^,
+    var owner = member_held_object_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state,
         List[Float64]())
     # mojolearn Arrays, as the old `mk_out` made them (`family_array` over THIS context's Array class, never a NumPy
     # array): the manifold context has no `output_context` (manifold_input adds one only around a sparse densify)
     var dissimilarity = member_view_native_array(owner, dis.data, dis.rows, dis.cols, "<f4", context)
     var eigenvalues = member_view_native_array(owner, values.data, values.rows * values.cols, 0, "<f4", context)
     var embedding = member_view_native_array(owner, em.data, em.rows, em.cols, "<f4", context)
+    # THE OBJECT KEY of the two published views (no query reads them: a refit's plan reuse finds this owner)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, dissimilarity, dis.data)
+    member_held_key(keys, embedding, em.data)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(settings.fields, nk[].k_numeric_mode_, settings.mode)
     py_setitem(settings.fields, nk[].k_dissimilarity_matrix_, dissimilarity)
     py_setitem(settings.fields, nk[].k_eigenvalues_, eigenvalues)
@@ -4456,14 +4565,14 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     context: PythonObject) raises -> PythonObject:
     """`MDS.fit_transform(X, init=init)` (fit: the caller returns the model); returns embedding_. args = (None,
     None, X, init)."""
-    var binding = _mani_binding(settings, args, model, "MDS", context, True)  # an explicit first slot, as before
+    var binding = _mani_binding(settings, args, model, context)  # an explicit first slot, as before
     classical_connect_numpy(context)
     var bt = builtin_types()
     var fields = settings.values
     var nk = mani_keys()
     var pins = PythonObject(None)
-    var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT, -1, context,
-        pins)
+    var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT, -1,
+        PythonObject(None), context, pins)
     var spec = _mani_metric(mani_field(fields, nk[].k_metric, "metric"),
                             mani_field(fields, nk[].k_metric_params, "metric_params"), "MDS", context)
     var metric_mds = _mani_truth(mani_field(fields, nk[].k_metric_mds, "metric_mds"), context)
@@ -4534,15 +4643,19 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     except error:
         member_free(plan, out)
         raise error^
-    var views: List[Int] = [dis.data, em.data]
     # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0)
-    var owner = member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state, views^,
+    var owner = member_held_object_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state,
         List[Float64]())
     # mojolearn Arrays, as the old `mk_out2` made them (`family_array` over THIS context's Array class, never a
     # NumPy array). Wave 5 fix: this read `context["output_context"]`, a key the manifold context does not hold
     # (manifold_input adds it only around a sparse densify), so every MDS fit raised KeyError
     var dissimilarity = member_view_native_array(owner, dis.data, dis.rows, dis.cols, "<f4", context)
     var embedding = member_view_native_array(owner, em.data, em.rows, em.cols, "<f4", context)
+    # THE OBJECT KEY of the two published views (no query reads them: a refit's plan reuse finds this owner)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, dissimilarity, dis.data)
+    member_held_key(keys, embedding, em.data)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(settings.fields, nk[].k_numeric_mode_, settings.mode)
     py_setitem(settings.fields, nk[].k_dissimilarity_matrix_, dissimilarity)
     py_setitem(settings.fields, nk[].k__norm, PythonObject(norm))

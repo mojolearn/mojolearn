@@ -51,7 +51,9 @@ from bindings.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from std.python._cpython import GILReleased
 from std.memory import bitcast
-from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+)
 from bindings.member_view_array_pack import member_view_native_array
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
 from core.neural_descriptor_run import neural_descriptor_record_admit
@@ -326,8 +328,9 @@ def _chol_jitter(image: CholImage) raises -> Float64:
 # family 38, kind 0: the same GP-table or linalg-table calls on the same words, moved there) -> PACK. L_ is a VIEW of
 # the held state's factor block (a mojolearn Array of this context's class, as the old `family_array`), pinned by the
 # estimator's held owner (bindings/member_held_view_door.mojo). THE VIEW HOLD: plan key = the image module, context =
-# this family's connected context (one dict per process); views [L_'s address], words [n_, info_, nb_, _logdet,
-# jitter_] (what the old solve read by name per call). A solve finds the held state; a miss (a loaded model, an
+# this family's connected context (one dict per process); THE OBJECT KEY [the admitted L_'s address, the L_ field's
+# identity] (audit lane A5, wave 5), words [n_, info_, nb_, _logdet, jitter_] (what the old solve read by name per
+# call). A solve finds the held state; a miss (a loaded model, an
 # assigned L_ or word) imports L_ and the words ONCE and re-points L_ to the new state's view.
 
 
@@ -348,15 +351,26 @@ def _chol_member_plan(model: PythonObject, image: CholImage, jitter: Float64, co
     else:
         provider = _chol_lin(image.module)
         record = neural_descriptor_provider_id(provider)
-        if image.mode < 0:
-            raise Error("RuntimeError: mojolearn Cholesky: the linalg binding answers no numeric mode")
         route.mode = image.mode
         route.vendor = 0
+    # A CPU module that answers no numeric mode (`_chol_extension`: no `linalg_numeric_mode`) was run by the old
+    # door on its own table with no mode check. The member's CPU route runs only that table's record (`record`), the
+    # same code in either tier's image, whose states share one store: the entry of either tier serves, identical
+    # first (audit lane A5, wave 5: this was refused).
+    var any_tier = not image.gp and image.mode < 0
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, image.module, context)
-    if (prior.published and prior.plan.family == MEMBER_FAMILY_CHOLESKY and prior.plan.route.mode == route.mode
-            and prior.plan.route.vendor == route.vendor):
+    if (prior.published and prior.plan.family == MEMBER_FAMILY_CHOLESKY and prior.plan.route.vendor == route.vendor
+            and (prior.plan.route.mode == route.mode or any_tier)):
         plan.member = prior.plan.member
+        route.mode = prior.plan.route.mode
+    elif any_tier:
+        route.mode = 1
+        try:
+            plan.member = member_resolve_family(MEMBER_FAMILY_CHOLESKY, route)
+        except:
+            route.mode = 0
+            plan.member = member_resolve_family(MEMBER_FAMILY_CHOLESKY, route)
     else:
         plan.member = member_resolve_family(MEMBER_FAMILY_CHOLESKY, route)
     plan.route = route
@@ -406,9 +420,12 @@ def _chol_keep(model: PythonObject, image: CholImage, context: PythonObject, pla
     except error:
         member_free(plan, out)
         raise error^
-    var views: List[Int] = [factor.data]
-    var owner = member_held_view_keep(model, image.module, context, pins, plan, state, views^, words.copy())
+    var owner = member_held_object_keep(model, image.module, context, pins, plan, state, words.copy())
     var l_view = member_view_native_array(owner, factor.data, factor.rows, factor.cols, "<f4", context)
+    # THE OBJECT KEY (audit lane A5, wave 5; lane HK's recipe): the published L_ view's (address, identity)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, l_view, factor.data)
+    member_held_view_identify(owner, keys, List[Int]())
     return (owner, l_view)
 
 
@@ -476,7 +493,8 @@ def _chol_solve(model: PythonObject, args: PythonObject, context: PythonObject) 
                     + String(n) + " x " + String(n))
     if nrhs < 1:
         raise Error("ValueError: mojolearn Cholesky: B must have at least one column")
-    var l = admit_family(_chol_field(fields, nk[].k_L_, "L_"), 2, "L_", context).array
+    var l_field = _chol_field(fields, nk[].k_L_, "L_")
+    var l = admit_family(l_field, 2, "L_", context).array
     if Int(py=l.size) != n * n:
         raise Error("ValueError: mojolearn Cholesky: L_ size differs from its fitted matrix dimensions")
     var x_out = family_array(Python.tuple(n) if rank == 1 else Python.tuple(n, nrhs), "<f4", context)
@@ -487,9 +505,11 @@ def _chol_solve(model: PythonObject, args: PythonObject, context: PythonObject) 
     var logdet = Float64(py=_chol_field(fields, nk[].k__logdet, "_logdet"))
     var jitter = Float64(py=_chol_field(fields, nk[].k_jitter_, "jitter_"))
     var l_addr = Int(py=classical_address(l))
-    var views: List[Int] = [l_addr]
+    # THE OBJECT KEY: the admitted L_'s address (as before) and the identity of the L_ field it was admitted from
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, l_field, l_addr)
     var words: List[Float64] = [Float64(n), Float64(info), Float64(nb), logdet, jitter]
-    var held = member_held_view(model, image.module, context, views, words)
+    var held = member_held_object_view(model, image.module, context, keys, words)
     var plan = MemberPlan()
     var state = 0
     var keeper = PythonObject(None)

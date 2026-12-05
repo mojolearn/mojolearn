@@ -346,7 +346,9 @@ comptime XDECOMP_MCD_SUPPORT_GIVEN = 4503599627370496   # 2^52
 #: `call.flags` of a kind-14 MEMBER_OP_SCORE_SAMPLES (wave 5; family-local), default off: `mahalanobis(X)`, the
 #: squared Mahalanobis distances themselves (the door's MCD_OPN_MAHALANOBIS: not negated), on a MinCovDet state too.
 #: Kind 14 also answers (wave 5, default off for every existing caller, no capability bit changed): MEMBER_OP_SCORE
-#: on a MinCovDet state (contamination word 0: `MinCovDet.score`, the door's `mcd_score_run`, into `call.value`);
+#: on a MinCovDet state (contamination word 0: `MinCovDet.score`, the door's `mcd_score_run`, into `call.value`), and
+#: on an EllipticEnvelope state with this flag (the public door's MCD_OPN_SCORE: `MinCovDet.score(envelope, X)`,
+#: which the old door answered with the same `mcd_score_run` for either class; audit lane A5, wave 5);
 #: TRANSFORM with MEMBER_DERIVED block 1 (`get_precision`: the fitted _precision into `dst`, p x p); a query whose
 #: `call.params` holds one word takes it as offset_ (the public door reads offset_ per call, as the old door did);
 #: MEMBER_STATE_UNTESTED re-tests location_ / _precision finite where the old door admitted them per call.
@@ -3055,6 +3057,11 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         var nc = run.c(em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _mani_out(call, run, em, estimator)
+        # The old door's PACK (`mk_out2` of both, then `mk_finish`): each matrix on the host once (a host one: no
+        # work), so no device copy outlives the fit; MDS has no query that would read one (audit lane A5, wave 5:
+        # the state kept both device copies until an export or its free, the meta callers' states for their life)
+        _ = run.addr(dis)
+        _ = run.addr(em)
         _mani_take(slot, call, run, dis, _MDS_DIS)
         _mani_take(slot, call, run, em, _MDS_EM)
         slot[].scalars[0] = Float64(rows)
@@ -3137,10 +3144,9 @@ def _query_lle(slot: _Slot, call: _Call) raises:
 
 
 def _mani_download(slot: _Slot, call: _Call, i: Int) raises:
-    """A device-only fitted matrix's host words, downloaded once and kept. MDS (lane typed-core-L5, wave 5): its
-    state has no query, so once the host words exist no call reads the device copy again; it is released here
-    (the free its refit or FREE would make, made earlier) instead of holding device memory for the model's life.
-    The old MDS door's PACK downloaded (moved) both matrices, so no device copy outlived its fit."""
+    """A device-only fitted matrix's host words, downloaded once and kept. (An MDS or ClassicalMDS state never has
+    one: their fits leave both matrices on the host, as the old doors' PACK did; audit lane A5, wave 5, which
+    removed the export-time release of MDS device copies that this made unreachable.)"""
     var run = MRun()
     try:
         _ = run.image(_mani_image(slot, call))
@@ -3149,10 +3155,6 @@ def _mani_download(slot: _Slot, call: _Call, i: Int) raises:
         _mani_keep(slot, call, run, a, i)
     finally:
         run.close()
-    if slot[].kind() == XDECOMP_KIND_MDS and len(slot[].blocks[i]) > 0 and slot[].handles[i] >= 0:
-        var freed: List[Int] = [slot[].handles[i]]
-        slot[].handles[i] = -1
-        _free_handles(slot[].handle_entry, freed, True)
 
 
 def _export_mani(slot: _Slot, call: _Call) raises:
@@ -3627,7 +3629,8 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                     String("decision_function") if operation == MEMBER_OP_DECISION else String("score_samples")))
                 + "'")
         _query_mcd(slot, call, operation)
-    elif kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE and slot[].words[4] == 0.0:
+    elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE
+            and (slot[].words[4] == 0.0 or (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0)):
         _score_mcd(slot, call)
     elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_TRANSFORM
             and (call[].flags & MEMBER_DERIVED) != 0):

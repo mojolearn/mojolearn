@@ -49,7 +49,9 @@ from bindings.admitted_family_door import admit_family_meta
 from bindings.pca_exact_unpack import pca_copied
 from bindings.family_common_pack import family_array
 from bindings.metrics_native_support_door import metric_warn
-from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+)
 from bindings.member_view_array_pack import member_view_native_array
 from bindings.umap_graph_input_unpack import umap_graph_input
 from bindings.umap_graph_pack import umap_graph_stores, umap_store_address, umap_graph_pack
@@ -477,14 +479,19 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     call.block = MF_BLOCK_EMBEDDING
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var em = call.dst
-    var views: List[Int] = [rows.data, em.data]
-    var owner = member_held_view_keep(model, binding, _umap_hold(context), pins, plan, call.state, views^,
+    var owner = member_held_object_keep(model, binding, _umap_hold(context), pins, plan, call.state,
         List[Float64]())
     # mojolearn Arrays, as the old `_umap_copy` made them (`family_array` over THIS context's Array class, never a
     # NumPy array). Lane typed-core-L5 wave 5 fix: this read the context's `output_context`, a key the manifold
     # context does not hold (manifold_input adds it only around a sparse densify), so every UMAP fit raised KeyError
-    return (member_view_native_array(owner, rows.data, rows.rows, rows.cols, "<f4", context),
-            member_view_native_array(owner, em.data, n, nc, "<f4", context))
+    var training = member_view_native_array(owner, rows.data, rows.rows, rows.cols, "<f4", context)
+    var embedding = member_view_native_array(owner, em.data, n, nc, "<f4", context)
+    # THE OBJECT KEY of the two published views (audit lane A5, wave 5; lane HK's recipe)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, training, rows.data)
+    member_held_key(keys, embedding, em.data)
+    member_held_view_identify(owner, keys, List[Int]())
+    return (training, embedding)
 
 
 def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
@@ -710,9 +717,12 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
     var x = admit_family_meta(args[0], 2, "X", context, x_pin)
     var training_field = mani_field(settings.values, nk[].k__transform_training, "_transform_training")
     var fitted_field = mani_field(settings.values, nk[].k__transform_embedding, "_transform_embedding")
-    var views: List[Int] = [_umap_field_address(training_field), _umap_field_address(fitted_field)]
+    # THE OBJECT KEY (audit lane A5, wave 5; lane HK's recipe): (address, identity) of each of the two fields
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, training_field, _umap_field_address(training_field))
+    member_held_key(keys, fitted_field, _umap_field_address(fitted_field))
     var hold = _umap_hold(context)
-    var held = member_held_view(model, binding, hold, views, List[Float64]())
+    var held = member_held_object_view(model, binding, hold, keys, List[Float64]())
     if not held.published:
         # THE VIEW HOLD's import fallback (unpickle, clone, a reassigned field): the two fields imported ONCE
         # (the old door's admission words), the state kept under their addresses.
@@ -743,10 +753,11 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         _ = fitted^
         _ = training_pin^
         _ = fitted_pin^
-        # the two fields the import read are pinned with the route's images: while held, no other array can take
-        # their addresses (the keys), so an equal address is the same field array
-        held.keeper = member_held_view_keep(model, binding, hold, Python.tuple(pins, training_field, fitted_field),
-            plan, call.state, views^, List[Float64]())
+        # THE OBJECT KEY, case (b): the two fields the import read, kept as they are and pinned with the route's
+        # images (they are not this owner's views: no cycle), so their identities and addresses stay theirs
+        held.keeper = member_held_object_keep(model, binding, hold, Python.tuple(pins, training_field, fitted_field),
+            plan, call.state, List[Float64]())
+        member_held_view_identify(held.keeper, keys, List[Int]())
         held.state = call.state
         held.plan = plan^
         held.published = True
