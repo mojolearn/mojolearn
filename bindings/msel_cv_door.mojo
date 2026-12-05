@@ -571,6 +571,9 @@ struct MselCvCarrier(Movable):
     changes (lane A8, wave 5 audit second run: the parallel cross_val_score worker makes it once per run and
     fits it per fold; every other cv tool makes it and fits it once, as before)."""
     var search: PythonObject
+    # The carrier's instance fields, read (and admitted) ONCE by `msel_cv_carrier` (audit AM: the old single
+    # function read them once per call; each fold set's `_msel_cv_tool` is written into this same dictionary).
+    var fields: PythonObject
     var xa: PythonObject
     var ya: PythonObject
     var method: PythonObject
@@ -585,6 +588,7 @@ struct MselCvCarrier(Movable):
 
     def __init__(out self):
         self.search = PythonObject(None)
+        self.fields = PythonObject(None)
         self.xa = PythonObject(None)
         self.ya = PythonObject(None)
         self.method = PythonObject(None)
@@ -633,6 +637,7 @@ def msel_cv_carrier(estimator: PythonObject, x_in: PythonObject, y_in: PythonObj
     var carrier = MselCvCarrier()
     carrier.search = msel_carrier_search(msel_cls("GridSearchCV", context), keywords, context)
     var fields = msel_search_fields(carrier.search, context)
+    carrier.fields = fields
     # THE RESIDENT FOLD ROWS, as `msel_search_fit` reads them (the member's
     # own device; the carrier names no `device`): decided once per carrier.
     carrier.device = (msel_device_rows_ok(estimator, scoring, context)
@@ -652,10 +657,10 @@ def msel_cv_carrier(estimator: PythonObject, x_in: PythonObject, y_in: PythonObj
 
 
 def _carrier_folds(carrier: MselCvCarrier, folds: PythonObject, context: PythonObject) raises:
-    """The carrier's `_msel_cv_tool` for this fold set: a new tuple and result holder (they carry the folds)."""
+    """The carrier's `_msel_cv_tool` for this fold set: a new tuple and result holder (they carry the folds),
+    written into the fields `msel_cv_carrier` read once (no second read: the old single function had one)."""
     var holder = Python.list(PythonObject(None))
-    var fields = msel_search_fields(carrier.search, context)
-    py_setitem(fields, "_msel_cv_tool", Python.tuple(PythonObject(carrier.keep), carrier.method,
+    py_setitem(carrier.fields, "_msel_cv_tool", Python.tuple(PythonObject(carrier.keep), carrier.method,
                                                      PythonObject(carrier.indices), folds, holder,
                                                      PythonObject(carrier.outputs), carrier.xa.shape[0]))
 

@@ -608,20 +608,30 @@ def arena_scope_close(scope: Int) raises -> ArenaCacheReleased:
 
 
 def arena_scope_release(scope: Int, address: Int, words: Int) raises -> ArenaCacheReleased:
-    """Free the entry of one host buffer (`address`, `words`) in EVERY cache of the scope (each family's into its
+    """Drop the entry of one host buffer (`address`, `words`) from EVERY cache of the scope (each family's into its
     own store, as the close frees), the scope and its other entries left as they are; the returned pins are the
-    freed entries' (to the caller who lent them). Lane A8 (wave 5 audit): permutation_test_score's search RUN
+    dropped entries' (to the caller who lent them). Lane A8 (wave 5 audit): permutation_test_score's search RUN
     (core/msel_search_run.mojo THE TARGETS) ends each permuted target's resident copy of its target buffer, which it
-    rewrites in place for the next target. A failed free links the entry again and reports it (`failure`)."""
+    rewrites in place for the next target and frees when the call ends. So this is `arena_cache_drop`'s rule, not
+    the close's: each entry is unlinked FIRST and never linked again (a failed free is reported in `failure` and
+    its slot is not reused), and every cache is visited even after one fails, so no later lookup of (`address`,
+    `words`) can find a copy of words that were rewritten or freed (audit AM: a free that failed used to link the
+    entry again under the RUN's own buffer's address, which the lent pin does not keep alive). A held entry
+    (ARENA_STORE_ID_DEFERRED) is freed by its last unhold; its pin is returned now."""
     var lease = ARENA_SCOPES.acquire(arena_handle(scope))
     var caches = lease[].caches_copy()
     var released = ArenaCacheReleased()
     for i in range(len(caches)):  # driver-loop: over the scope's caches (one per family and mode: a few)
-        var family = _scope_cache_store(caches[i])
-        var cache = ARENA_CACHES.acquire(arena_handle(caches[i].cache))
-        var removed = cache[].remove(address, words)
-        if removed.store_id != -1:
-            _free_or_restore(cache, family.store, family.ops, removed, released)
+        try:
+            var cache = ARENA_CACHES.acquire(arena_handle(caches[i].cache))
+            var removed = cache[].remove(address, words)
+            if removed.store_id != -1:
+                released.pins.append(removed.pin)
+                if removed.store_id != ARENA_STORE_ID_DEFERRED:
+                    var family = _scope_cache_store(caches[i])
+                    arena_cache_free(family.store, family.ops, removed.store_id)
+        except error:
+            released.keep(String(error))
     return released^
 
 

@@ -138,16 +138,12 @@ struct _FoldRun(Movable):
     the fold waves, `process_pool_close`), so the run's model, scorer, capture flag and error_score are the same
     in every fold request until the next data request, which resets this. `served`: -1 not decided yet, 1 the
     search kind fits this estimator (THE ONE TYPED SEARCH RUN, its carrier made once: `carrier`), 0 it does not
-    (the estimator's own fit and score, as the old worker drove every estimator)."""
+    (the estimator's own fit and score, as the old worker drove every estimator: its own unpack per fold)."""
     var served: Int
-    var estimator: PythonObject
-    var scorer: PythonObject
     var carrier: MselCvCarrier
 
     def __init__(out self):
         self.served = -1
-        self.estimator = PythonObject(None)
-        self.scorer = PythonObject(None)
         self.carrier = MselCvCarrier()
 
 
@@ -176,21 +172,21 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
     var train = request[2]
     var test = request[3]
     var capture = typed.words[0] != 0
-    if run.served != 1:
-        # the old worker's per-fold unpack (the old route keeps it: a fresh estimator per fold); the typed route
-        # unpacks at its first fold only
-        run.estimator = msel_parallel_model_unpack(request[0], context)
-        run.scorer = msel_parallel_scorer_unpack(request[1], context)
     if run.served < 0:
         # THE ROUTE, decided once per run (audit A8, third run): the carrier is made and the search kind's
         # admission is asked over this fold (`msel_cv_carrier_admits`: every refusal its fit raises before any
         # fit, a nested META base's included; the index pair is the only thing a fold changes and the
         # admission takes it as given). A refusal: the old route for the whole run, as the old worker fitted
-        # every estimator with its own fit (its own words then, per fold, as before).
+        # every estimator with its own fit (its own words then, per fold, as before). The probe unpacks its own
+        # model and scorer (audit AM): the old route unpacks a fresh pair per fold AFTER its four row gathers, as
+        # the old worker did, and never fits the object the probe's admission read. An unpack that raises sends
+        # the run to the old route too, which raises the same words after its gathers, as the old worker did.
         var folds0 = Python.list(Python.tuple(train, test))
         var admitted = True
         try:
-            run.carrier = msel_cv_carrier(run.estimator, rows.x, rows.y, run.scorer, PythonObject(None),
+            var probe_estimator = msel_parallel_model_unpack(request[0], context)
+            var probe_scorer = msel_parallel_scorer_unpack(request[1], context)
+            run.carrier = msel_cv_carrier(probe_estimator, rows.x, rows.y, probe_scorer, PythonObject(None),
                                           PythonObject("raise") if tolerated is None else tolerated, False, capture,
                                           PythonObject(None), False, context)
             msel_cv_carrier_admits(run.carrier, folds0, context)
@@ -207,7 +203,7 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
             # (`MselFoldRows.close`: the next data request or the worker's end).
             if rows.scope is None and run.carrier.device:
                 rows.scope = msel_rows_scope_open(context)
-    var estimator = run.estimator
+    var estimator = PythonObject(None)
     var failed = 0  # 1 the fit failed, 2 the score failed (a numeric error_score only)
     var failure = String("")
     var score = PythonObject(None)
@@ -216,7 +212,8 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
     var y_test = PythonObject(None)
     if run.served == 0:
         # THE OLD ROUTE (the worker before lane typed-core-L8 wave 5, word for word): the fold's rows gathered
-        # here, the estimator's own fit and the scorer (or its own score).
+        # here, then this fold's own estimator and scorer unpacked (a fresh pair per fold), the estimator's own
+        # fit and the scorer (or its own score).
         var x_train = rows.rows(rows.x, train, context)
         x_test = rows.rows(rows.x, test, context)
         var y_train = rows.rows(rows.y, train, context)
@@ -225,9 +222,11 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
         # copies now (X and y stay resident for the next fold).
         rows.resident_release(train, context)
         rows.resident_release(test, context)
+        estimator = msel_parallel_model_unpack(request[0], context)
+        var scorer = msel_parallel_scorer_unpack(request[1], context)
         if tolerated is None:
             _ = msel_estimator_call(estimator, "fit", Python.tuple(x_train, y_train), context)
-            score = msel_score(estimator, x_test, y_test, run.scorer, context)
+            score = msel_score(estimator, x_test, y_test, scorer, context)
         else:
             try:
                 _ = msel_estimator_call(estimator, "fit", Python.tuple(x_train, y_train), context)
@@ -236,7 +235,7 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
                 failure = _worker_error(error, context)
             if failed == 0:
                 try:
-                    score = msel_score(estimator, x_test, y_test, run.scorer, context)
+                    score = msel_score(estimator, x_test, y_test, scorer, context)
                 except error:
                     failed = 2
                     failure = _worker_error(error, context)
