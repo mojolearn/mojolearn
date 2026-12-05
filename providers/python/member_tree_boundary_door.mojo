@@ -354,7 +354,7 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, native, context)
     if prior.published and prior.plan.family == family:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)
     else:
         plan.family = family
         plan.kind = 0 if classifier else 1
@@ -543,7 +543,7 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, native, context)
     if prior.published and prior.plan.family == family:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)
     else:
         plan.family = family
         plan.kind = 0 if classifier else 1

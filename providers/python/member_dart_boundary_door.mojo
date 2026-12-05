@@ -616,7 +616,7 @@ def _dart_public_plan(model: PythonObject, xt: PythonObject, context: PythonObje
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, xt, context)
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)
     else:
         plan.family = MEMBER_FAMILY_DART
         plan.kind = 0 if classifier else 1
