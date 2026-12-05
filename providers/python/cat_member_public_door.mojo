@@ -39,7 +39,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_classify_common_door import (
-    check_fitted, check_width, cls_x2d, cls_mode, encode_y, partial_codes, partial_walk,
+    check_fitted, check_width, cls_x2d, cls_mode, cls_name, encode_y, nb_alpha, partial_codes, partial_walk,
 )
 from bindings.prep_classify_prog_door import i32_array
 from bindings.prep_keys_unpack import prep_keys
@@ -219,12 +219,16 @@ def cat_public_fit(model: PythonObject, fields: PythonObject, args: PythonObject
     context: PythonObject) raises -> PythonObject:
     """CategoricalNB.fit; args = (X, y, sample_weight)."""
     var nk = prep_keys()
-    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context)
+    # The old door's order (f2ed0dbf1e `_cat_fit_op` / `_cat_fit_programs`): alpha first (in the model's class
+    # name), X, y and the weights, then the class prior (count, then values) and min_categories.
+    var who = cls_name(model)
+    var alpha = nb_alpha(fields, who, context)
     var arr = cls_x2d(args[0], context)
     var n = arr.n
     var codes = encode_y(model, fields, args[1], n, context)
     var K = len(py_item(fields, nk[].k_classes_))
     var w = nb_weights(args[2], n, context)
+    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context, K, alpha, who)
     var mode = cls_mode(context)
     var route_pins = PythonObject(None)
     var plan = _gnb_plan(model, mode, context, words^, route_pins, NB_KIND_CATEGORICAL)
@@ -257,7 +261,10 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
     context: PythonObject) raises -> PythonObject:
     """CategoricalNB.partial_fit; args = (X, y, classes, sample_weight)."""
     var nk = prep_keys()
-    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context)
+    # The old door's order (f2ed0dbf1e `_cat_partial_fit`): alpha first; X, the labels, the width, the weights;
+    # then the class prior (count, then values) and min_categories.
+    var who = cls_name(model)
+    var alpha = nb_alpha(fields, who, context)
     var arr = cls_x2d(args[0], context)
     var n = arr.n
     var d = arr.d
@@ -268,6 +275,7 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
         check_width(model, fields, d)
         mode = py_item(fields, nk[].k_numeric_mode_)
     var w = nb_weights(args[3], n, context)
+    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context, K, alpha, who)
     var route_pins = PythonObject(None)
     var plan = MemberPlan()
     var state = 0

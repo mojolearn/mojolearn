@@ -40,11 +40,12 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_classify_common_door import (
-    check_fitted, check_width, cls_x2d, cls_mode, cls_float, encode_y, partial_codes, partial_walk, csr_input, XIn,
+    check_fitted, check_width, cls_x2d, cls_mode, cls_float, cls_name, cls_str, cls_builtins, encode_y,
+    partial_codes, partial_walk, csr_input, nb_alpha, XIn,
 )
 from bindings.prep_classify_prog_door import i32_array
 from bindings.prep_keys_unpack import prep_keys
-from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields
+from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_type
 from bindings.x_prep_native_owner_run import xprep_r3
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
@@ -267,13 +268,17 @@ def dnb_public_fit(model: PythonObject, fields: PythonObject, kind_word: String,
     sample_weight); `csr`: the door's CSR route decision."""
     var nk = prep_keys()
     var kind = dnb_kind(kind_word)
-    var words = naive_bayes_discrete_words(model, fields, kind, context)
+    # The old door's order (f2ed0dbf1e `_dnb_fit` / `_fit_counts`): alpha first, then X, y and the weights, then
+    # the parameter words (binarize, the class prior: count, then values), in the model's class name.
+    var who = cls_name(model)
+    var alpha = nb_alpha(fields, who, context)
     var mode = cls_mode(context)
     var route_pins = PythonObject(None)
     if csr:
         var sparse = _DnbCsr(args[0], context)
         var codes = encode_y(model, fields, args[1], sparse.n, context)
         var K = len(py_item(fields, nk[].k_classes_))
+        var words = naive_bayes_discrete_words(model, fields, kind, context, K, alpha, who)
         var plan = _gnb_plan(model, mode, context, words^, route_pins, kind)
         var call = member_new(plan)
         call.flags = NB_X_CSR
@@ -305,6 +310,7 @@ def dnb_public_fit(model: PythonObject, fields: PythonObject, kind_word: String,
     var codes = encode_y(model, fields, args[1], n, context)
     var K = len(py_item(fields, nk[].k_classes_))
     var w = nb_weights(args[2], n, context)
+    var words = naive_bayes_discrete_words(model, fields, kind, context, K, alpha, who)
     var plan = _gnb_plan(model, mode, context, words^, route_pins, kind)
     # A DeviceRows fold: its base + int64 row numbers on a route that gathers, the rows gathered on the device as
     # the old door's `ClsProg.run` gathered them (`_mojolearn_device_rows`); else its host rows. Its labels and
@@ -337,7 +343,10 @@ def dnb_public_partial_fit(model: PythonObject, fields: PythonObject, kind_word:
     classes, sample_weight)."""
     var nk = prep_keys()
     var kind = dnb_kind(kind_word)
-    var words = naive_bayes_discrete_words(model, fields, kind, context)
+    # The old door's order (f2ed0dbf1e `_dnb_partial_fit`): alpha first; X, the labels, the width, the weights;
+    # then binarize and the class prior (count, then values), in the model's class name.
+    var who = cls_name(model)
+    var alpha = nb_alpha(fields, who, context)
     var arr = cls_x2d(args[0], context)
     var n = arr.n
     var d = arr.d
@@ -348,6 +357,7 @@ def dnb_public_partial_fit(model: PythonObject, fields: PythonObject, kind_word:
         check_width(model, fields, d)
         mode = py_item(fields, nk[].k_numeric_mode_)
     var w = nb_weights(args[3], n, context)
+    var words = naive_bayes_discrete_words(model, fields, kind, context, K, alpha, who)
     var route_pins = PythonObject(None)
     var plan = MemberPlan()
     var state = 0
@@ -423,6 +433,13 @@ def dnb_public_query(model: PythonObject, fields: PythonObject, kind_word: Strin
     if csr:
         sparse = _DnbCsr(X, context)
         n = sparse.n
+        # The old CSR scoring's width refusal (f2ed0dbf1e bindings/prep_classify_native_door.mojo `_scores`
+        # :334-335), before any fitted block is read, in the model's class name: the member's own check (after the
+        # hold's import, in the base class's name) is only its guard.
+        var fitted = py_item(fields, nk[].k_n_features_in_)
+        if py_type(fitted) is not cls_builtins().int or sparse.d != Int(py=fitted):
+            raise Error("mojolearn: X has " + String(sparse.d) + " features, but " + cls_name(model)
+                        + " was fitted with " + cls_str(fitted))
     var classes = py_item(fields, nk[].k_classes_)
     var K = len(classes)
     var x_words = MemberMatrix()
