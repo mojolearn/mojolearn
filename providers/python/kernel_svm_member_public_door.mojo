@@ -413,7 +413,14 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
     if not finger:
         vectors_a = _view2(owner, vectors.data, total, cols, "<f4", False, context)
     var dual_a = _view2(owner, dual.data, (k - 1) if multi else 1, total, "<f4", False, context)
-    var intercept_a = _view(owner, intercept.data, machines, 0, "<f4", False, context)
+    # wave 6 lane ANC (audit of af5be90bee): a multiclass import that holds none of the six top-level blocks has
+    # an EMPTY intercept block (its words pointer 0): a view of `machines` words over it raised "a fitted block has
+    # no words" (member_view_array_pack.mojo `member_view_native_array`) before the re-point could skip it, so
+    # every such query was refused. Built only when held (always at a fit and for one machine).
+    var intercept_held = intercept.cols == machines
+    var intercept_a = PythonObject(None)
+    if intercept_held:
+        intercept_a = _view(owner, intercept.data, machines, 0, "<f4", False, context)
     var pair_arrays = Python.list()
     if multi:
         for q in range(machines):  # driver-loop: over the class pairs (their three public views)
@@ -439,7 +446,7 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
                 py_setitem(pair, nk[].k_sv, pair_arrays[q][1])
                 if pair_arrays[q][2] is not None:
                     py_setitem(pair, nk[].k_support, pair_arrays[q][2])
-            if intercept.cols != machines:
+            if not intercept_held:
                 # wave 6 lane ANB: the public miss imported none of the six top-level blocks (one of those fields,
                 # which no query reads, could not be admitted: member_kernel_svm_boundary_door.mojo `top`), so
                 # the state holds none of them and none is re-pointed: the fields stay as the model has them.
