@@ -224,9 +224,12 @@ def isolation_forest_member_state(model: PythonObject, fields: PythonObject, con
 # of a PINNED object on both sides; the hit reads no address):
 #   fitted (`_x`): keys = [0, the `_x` object]; no words (no fitted scalars: the door rewrote `offset_` /
 #     `max_samples_` on every call from the run, so a user write of them never reached a score). THE PLAN: a
-#     GPU-route hit also compares the thread's device plan with the held plan's ranks (`_plan_same`; a change
-#     after fit is a miss, as the GPU image read the plan on every run); a CPU-route hit reads no plan (the host
-#     image never read one, and a CPU state ignores the ids).
+#     hit reads no device plan (lane R1-MGPU, wave 7, restoring f2ed0dbf1e): the old door's resident key
+#     (isolation_forest/estimator.mojo `IFResidentKey`: the training word and the fit parameters) held no
+#     plan, so a score under another plan than the fit's (`score_isolation_forest` after a plain fit, a plain
+#     score after `fit_isolation_forest`) scored the resident forest with no fit; the image read the thread's
+#     plan on every run but used it only to FIT an empty entry (`if_resident_fit_if_empty`). The state scores
+#     on the devices its FIT kept (`slot.devices`), as the resident entry scored on its owners.
 #   loaded / unpickled (`_if_forest`): keys = [0, the saved tuple], which the owner pins; words = [offset_, max_samples_] (the door
 #     passed both fields to IF_OP_FOREST_RUN on every call).
 # A miss: `_x` -> a NEW state fitted on `_x` (the door's refit at a token miss: the same request, a fresh
@@ -255,21 +258,9 @@ def _thread_plan() raises -> DevicePlan:
     return device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")
 
 
-def _plan_same(plan: MemberPlan) raises -> Bool:
-    """A GPU-route hold's plan check: the thread's device plan (read once, as the GPU image read it on every
-    run) gives the ranks `_public_plan` kept in `plan.devices` (none for one device). False: a plan change since
-    the fit, so the caller treats the hold as a miss (a fresh fit on the new plan). Never called on the CPU
-    route: the host image read no plan and a CPU state ignores the ids, so its hit costs no plan read."""
-    var devices = _thread_plan()
-    if devices.single():
-        return len(plan.devices) == 0
-    var n = min(devices.count, len(devices.devices))
-    if len(plan.devices) != n:
-        return False
-    for k in range(n):  # driver-loop: over the plan's ranks (at most 64)
-        if plan.devices[k] != devices.devices[k]:
-            return False
-    return True
+# TOMBSTONE (lane R1-MGPU, wave 7): `_plan_same` (the hit's compare of the thread's device plan with the held
+# plan's ranks, a plan change a miss and a whole refit) deleted with its one caller in `_public_hold`; the old
+# door scored the resident forest under any plan. Recoverable at the parent of the commit that removed it.
 
 
 def _public_plan(model: PythonObject, fields: PythonObject, svm: PythonObject, fitting: Bool,
@@ -385,9 +376,7 @@ def _public_hold(model: PythonObject, fields: PythonObject, svm: PythonObject, t
         member_held_key(keys, train, 0)  # case (b): the pinned `_x`, (0, identity) on both sides
         var held = member_held_object_view(model, svm, context, keys, List[Float64]())
         if held.published:
-            if held.plan.route.vendor == 0 or _plan_same(held.plan):
-                return held^
-            held = MemberHeldView()  # the device plan changed since the fit: a miss
+            return held^
         var plan = _public_plan(model, fields, svm, True, context)
         var train_x = _train_words(train, context)
         var call = member_new(plan)
