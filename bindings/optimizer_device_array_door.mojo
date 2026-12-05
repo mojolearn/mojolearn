@@ -118,11 +118,13 @@ struct DeviceOutputLeases(Movable):
     var driver: OptimizerNativeDriver
     var handles: List[Int]
     var owned: List[Bool]
+    var result: Int  # the operation's return word (`optimizer_device_layer_run`), 0 for an upload
 
-    def __init__(out self, driver: OptimizerNativeDriver, var handles: List[Int]):
+    def __init__(out self, driver: OptimizerNativeDriver, var handles: List[Int], result: Int = 0):
         self.driver = driver.copy()
         self.owned = List[Bool](length=len(handles), fill=True)
         self.handles = handles^
+        self.result = result
 
     def handle(self, i: Int) -> Int:
         return self.handles[i]
@@ -177,10 +179,11 @@ struct DeviceLayerCall(Movable):
         handles under native leases, unpublished."""
         neural_descriptor_record_admit(self.provider_id, self.operation)
         var handles = List[Int]()
+        var result = 0
         with GILReleased(Python()):
             handles = optimizer_device_layer_run(self.driver, self.provider_id, self.operation, counts, slots,
-                                                 addresses, words, floats)
-        return DeviceOutputLeases(self.driver, handles^)
+                                                 addresses, words, floats, result)
+        return DeviceOutputLeases(self.driver, handles^, result)
 
     def publish(self, mut outputs: DeviceOutputLeases, i: Int, dims: List[Int],
                 context: PythonObject) raises -> PythonObject:
