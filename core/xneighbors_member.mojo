@@ -2207,10 +2207,23 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
             alphas, slot[].rows, count, True))
     else:
         if not slot[].kp_alphas_ready:
-            slot[].kp_alphas = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
+            # THE FIRST QUERY'S CACHE (wave 7 round 3, lane R3-DEC; obligation 3 of bindings/member_held_view_door.mojo):
+            # computed into this call's own words, then kept under the store's lock, first keep wins. Two first
+            # transforms of one state (a meta path's queries run with the GIL released) each assigned the list
+            # here, so the second freed the words the first was writing and reading.
+            var built = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
             near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
-                Int(slot[].kp_alphas.unsafe_ptr()), slot[].rows, count, True))
-            slot[].kp_alphas_ready = True
+                Int(built.unsafe_ptr()), slot[].rows, count, True))
+            var store = _STORE.get_or_create_ptr()
+            var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+            shared_slot_lock(lock)
+            try:
+                if not slot[].kp_alphas_ready:
+                    swap(slot[].kp_alphas, built)  # the empty list the fit left goes with `built`
+                    slot[].kp_alphas_ready = True
+            finally:
+                shared_slot_unlock(lock)
+            _ = len(built)  # a loser's words (or the empty list) freed after the lock
         alphas = Int(slot[].kp_alphas.unsafe_ptr())
     var options = KPCAKernelOptions(kernel, degree, gamma, coef0)
     if kpca_query_fused(rows, count):  # RUN, as the door

@@ -1485,6 +1485,13 @@ def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, 
             jobs.leaves.add(clone, clone_plan, clone_context, nested[u], handles[u], u, u)
         _ = py_call(fitted.append, clone)
         _ = py_call(contexts.append, clone_context)
+    if not _stack(kind):
+        # THE NOTICE PHASE of a vote (audit R2-MSE, wave 7): the members' fit notices once every member is
+        # packed and BEFORE this PACK's attribute writes, as the public door at f2ed0dbf1e raised its member
+        # set's notices (`_fit_units_drawn` `member_set_notices`) before it filled `estimators_` and wrote
+        # `named_estimators_`, `n_features_in_` and `_fitted`: a warning a filter turns into an error stops the
+        # fit with what the door had written (before, every notice came after every write: it looked fitted).
+        _notices_raise(state, contexts)
     var named = Python.dict()
     for u in range(bases):  # driver-loop: over the nested members
         py_setitem(named, active.names[u], fitted[u])
@@ -1522,8 +1529,15 @@ def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, 
         py_setattr(model, "n_classes_", PythonObject(len(labels)))
     py_setattr(model, "n_features_in_", PythonObject(features))
     py_setattr(model, "_fitted", PythonObject(True))
-    # The nested fit notices, each with its nested member's own context, in
-    # fit order (the door's member sets raised them after each publication).
+    # A nested stack's fit notices (a stack inside another meta-estimator or a search), each with its nested
+    # member's own context, in fit order, after its writes as before (a vote raised its own above; none left).
+    if _stack(kind):
+        _notices_raise(state, contexts)
+
+
+def _notices_raise(state: Int, contexts: PythonObject) raises:
+    """The nested fit notices of META state `state` (handed over once, `meta_state_notices`), each raised with its
+    nested member's own context (`contexts`, in member / unit order), in fit order. Once per PACK; a few warnings."""
     var owners = List[Int]()
     var notices = List[List[Float64]]()
     meta_state_notices(state, owners, notices)
@@ -2267,6 +2281,9 @@ def _unit_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
             var clone = _pack_member(base, context, b, nested[u], handles[u], two, -1, jobs, u)
             _ = py_call(fitted.append, clone)
             _ = py_call(contexts.append, prep_estimator_plan(clone, context)["context"])
+        # THE NOTICE PHASE (audit R2-MSE, wave 7): the units' notices before the writes, as the public door at
+        # f2ed0dbf1e raised its set's notices before it filled `estimators_` (`_ovr_fit` -> `_fit_units_drawn`).
+        _notices_raise(state, contexts)
         py_setattr(model, "classes_", labels)
         py_setattr(model, "estimators_", fitted)
     elif kind == META_CALIBRATED:
@@ -2305,6 +2322,10 @@ def _unit_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
                                                           Python.tuple(PythonObject(a), PythonObject(bb))))
                 at += 2 * m
             _ = py_call(pairs.append, Python.tuple(clone, cals))
+        # THE NOTICE PHASE (audit R2-MSE, wave 7): the units' notices, then the lacking folds' (core `_fit_cal`
+        # orders them so), before the writes, as the public door at f2ed0dbf1e raised them in `_cal_native`
+        # before it filled `calibrated_classifiers_` and wrote `n_features_in_` and `_fitted`.
+        _notices_raise(state, contexts)
         py_setattr(model, "classes_", labels)
         py_setattr(model, "_cal_fast", PythonObject(None))
         py_setattr(model, "calibrated_classifiers_", pairs)
@@ -2507,6 +2528,14 @@ def _unit_state(model: PythonObject, fields: PythonObject, context: PythonObject
                         w.append(0.0)
                     else:
                         var m = Int(py=par[2])
+                        # THE KNOTS' BOUNDS (audit R3-MSE, wave 7; pre-existing): the count is the tuple's third
+                        # word and the knots are read through the two arrays' addresses, so each must be a float64
+                        # vector of at least that many words (a hand-edited pickle or a replaced
+                        # `calibrated_classifiers_` read past them). Once per calibrator per import.
+                        if (m < 0 or String(py=par[0].dtype) != "<f8" or String(py=par[1].dtype) != "<f8"
+                                or Int(py=par[0].shape[0]) < m or Int(py=par[1].shape[0]) < m):
+                            raise Error("ValueError: mojolearn: an isotonic calibrator's knots are not two float64 "
+                                        + "vectors of its knot count")
                         w.append(1.0)
                         w.append(0.0)
                         w.append(0.0)
@@ -2532,14 +2561,27 @@ def _unit_state(model: PythonObject, fields: PythonObject, context: PythonObject
             _ = len(one)  # read by the call above
         elif _bag(kind):
             var feats = py_get(fields, "estimators_features_")
+            # THE COLUMNS' BOUNDS (audit R3-MSE, wave 7; pre-existing): the predict gathers X's columns by these
+            # numbers (core `_predict_bag` -> `xt_gather_f32`), so each subset is an int32 vector of columns in
+            # [0, n_features_in_), as `X[:, features]` indexed them (its IndexError words); a hand-edited pickle or a
+            # replaced `estimators_features_` read past X. Once per member per import.
+            var n_features = Int(py=py_get(fields, "n_features_in_"))
             var w = List[Int32]()
             w.append(Int32(len(ests)))
             for i in range(len(ests)):  # driver-loop: over the member estimators (their feature subsets and classes)
                 var cols = feats[i]
+                if String(py=cols.dtype) != "<i4":
+                    raise Error("ValueError: mojolearn: a Bagging member's feature subset is not an int32 vector")
                 var c = Int(py=cols.shape[0])
                 w.append(Int32(c))
                 var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_addr(cols))
                 for j in range(c):  # small-loop(a member's feature subset)
+                    var column = Int(words[j])
+                    if column < -n_features or column >= n_features:
+                        raise Error("IndexError: index " + String(column) + " is out of bounds for axis 1 with size "
+                                    + String(n_features))
+                    if column < 0:
+                        raise Error("ValueError: mojolearn: a Bagging member's feature subset holds a negative column")
                     w.append(words[j])
                 _ = cols  # read through the copy above
                 w.append(Int32(len(helds[i])))
@@ -2872,11 +2914,17 @@ def _ada_state(fields: PythonObject, context: PythonObject, b: PythonObject, pla
     var ests = py_call(b.list, members)
     var call = member_call_of(plan)
     _ = member_call(plan.member, MEMBER_OP_NEW, call)
-    var base = meta_state_plans(call.state)[0].copy()
-    base.classes = plan.classes if classifier else 0
+    var base = MemberPlan()
     var handles = List[Int64]()
     var ok = False
     try:
+        # The base plan is read inside the try (audit R3-MSE, wave 7: a raising read between the NEW and the try
+        # kept the new META state).
+        var plans = meta_state_plans(call.state)
+        if len(plans) < 1:
+            raise Error("RuntimeError: mojolearn: the AdaBoost member state holds no base plan")
+        base = plans[0].copy()
+        base.classes = plan.classes if classifier else 0
         for i in range(len(ests)):  # driver-loop: over the fitted round members (one import each)
             # A random-splitter tree's model arrays are its inner forest's
             # (`forest_dt_random_adopt` kept it as `_random_inner`).
@@ -6745,6 +6793,10 @@ def _multi_pack(model: PythonObject, fields: PythonObject, context: PythonObject
             jobs.leaves.add(clone, clone_plan, clone_context, nested[j], handles[j], j, 0)
         _ = py_call(fitted.append, clone)
         _ = py_call(contexts.append, clone_context)
+    # THE NOTICE PHASE (audit R2-MSE, wave 7): the units' notices before the writes, as the public door at
+    # f2ed0dbf1e raised its set's notices before it filled `estimators_` and wrote `n_features_in_` and `_fitted`
+    # (`_fit_members_x` -> `_fit_units_drawn`).
+    _notices_raise(state, contexts)
     py_setattr(model, "estimators_", fitted)
     if classifier:
         py_setattr(model, "classes_", py_call(b.list, labels))
@@ -6752,12 +6804,6 @@ def _multi_pack(model: PythonObject, fields: PythonObject, context: PythonObject
         py_setattr(model, "_multi_ridge", PythonObject(None))
     py_setattr(model, "n_features_in_", PythonObject(features))
     py_setattr(model, "_fitted", PythonObject(True))
-    var owners = List[Int]()
-    var notices = List[List[Float64]]()
-    meta_state_notices(state, owners, notices)
-    for i in range(len(owners)):  # driver-loop: over the nested notices (a few warnings each)
-        if owners[i] < len(contexts):
-            member_fit_notices_raise(notices[i], contexts[owners[i]])
 
 
 def _multi_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan,

@@ -141,6 +141,16 @@ comptime _SCALARS = 3
 comptime _HEADER = 17
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+# Family-local FIT flags (wave 7 round 2, lane R2-CLU; spelled again in
+# providers/python/member_hierarchy_boundary_door.mojo, which does not import this module): the public
+# door's `int(n_clusters)` / `float(distance_threshold)` admission failed, and the door holds that refusal.
+# The member raises the marker below at the point where the old door (f2ed0dbf1e bindings/cfb_agglo_door.mojo
+# `_agglo_legacy` :138-140, `_agglo_x` :206-219) made that admission, so a second fault the old door found
+# first (the rows, precomputed and zero-row checks; the connectivity refusal) is still raised first. The door
+# turns the marker back into its held refusal. A valid fit pays one flag test per point.
+comptime AGGLO_DEFER_CLUSTERS = 1 << 47
+comptime AGGLO_DEFER_THRESHOLD = 1 << 48
+comptime AGGLO_DEFERRED_MARKER = "mojolearn-agglo: the door's deferred parameter refusal"
 
 
 struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
@@ -347,6 +357,26 @@ def _release_resident(slot: _Slot, call: _Call) raises:
     _ = _driver(call).release(handle)
 
 
+def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
+    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
+    bindings/member_held_view_door.mojo THE SAFETY RULES): two first predicts
+    on one held state (two threads, the GIL released) both see no resident
+    reference set and both prepare one. The store's lock decides which handle
+    the slot keeps; the other copy is released at once (never leaked, never a
+    handle overwritten under a reader). Only the build path takes the lock
+    (once per fitted state; a predict that finds the handle takes none)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var spare = handle
+    shared_slot_lock(lock)
+    if slot[].handle < 0:
+        slot[].handle = handle
+        spare = -1
+    shared_slot_unlock(lock)
+    if spare >= 0:
+        _ = _driver(call).release(spare)
+
+
 def _drop_rows_slot(slot: _Slot) raises:
     """Free THE FITTED-ROWS SLOT (a new fit, an import, a free or the first export of the rows replace it). The
     resident reference set (if any) holds its own device copy."""
@@ -460,6 +490,8 @@ def _fit_solver(slot: _Slot, call: _Call, x_word: Int, rows: Int, d: Int) raises
     if not call[].route.has_second:
         raise Error("member ABI: an AgglomerativeClustering member's route holds no solver entry")
     agglo_check_solver_rows(rows, d, rows > AGGLO_PAIRWISE_MAX_ROWS and slot[].fast_mst and d <= 64)
+    if (call[].flags & AGGLO_DEFER_CLUSTERS) != 0:
+        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_legacy`'s `int(n_clusters)`, after its row check
     agglo_check_solver_clusters(slot[].clusters, rows)
     _release_resident(slot, call)
     _drop_rows_slot(slot)
@@ -509,6 +541,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
             agglo_zero_rows_request(x_word, zrow.address(), n, d))
         agglo_check_zero_rows(zrow.any_zero())
         _ = zrow^
+    if (call[].flags & AGGLO_DEFER_CLUSTERS) != 0:
+        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_x`'s `int(n_clusters)`, after the zero-row checks
     var requested = 0
     if slot[].has_clusters:
         requested = slot[].clusters
@@ -533,6 +567,8 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
             conn_address = Int(slot[].conn_words.unsafe_ptr()) if conn_count > 0 else 0
         edges = slot[].conn_edges
         edge_mode = slot[].conn_mode
+    if (call[].flags & AGGLO_DEFER_THRESHOLD) != 0:
+        raise Error(AGGLO_DEFERRED_MARKER)  # `_agglo_x`'s `float(distance_threshold)`, after the connectivity
     var threshold = slot[].threshold if options.has_threshold else Float64(0)
     _release_resident(slot, call)
     _drop_rows_slot(slot)
@@ -605,7 +641,7 @@ def _predict_words(slot: _Slot, call: _Call, q_word: Int, queries: Int, cols: In
     var refs = fold_x_word(slot[].rows_slot) if slot[].rows_slot >= 0 else slot[].reference_address()
     var labels = Int(slot[].labels.unsafe_ptr())
     if slot[].handle < 0 and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
-        slot[].handle = driver.prepare(agglo_reference_request(refs, labels, slot[].rows, d))
+        _resident_keep(slot, call, driver.prepare(agglo_reference_request(refs, labels, slot[].rows, d)))
     if slot[].handle >= 0:
         _ = driver.resident(agglo_resident_query(q_word, call[].dst.data, slot[].handle, queries, d))
         return

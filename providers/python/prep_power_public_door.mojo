@@ -219,9 +219,8 @@ def power_public_transform(model: PythonObject, source: PythonObject, run: Pytho
     """transform (`inverse` False) or inverse_transform of the public PowerTransformer `model` on its route context
     `run`, with the door's refusals in its words and order."""
     var fields = py_fields(model)
-    var name = String(py_type(model).__name__)
     if not py_contains(fields, "n_features_in_"):
-        raise Error("RuntimeError: mojolearn: this " + name + " instance is not fitted yet")
+        raise Error("RuntimeError: mojolearn: this " + String(py_type(model).__name__) + " instance is not fitted yet")
     # UNPACK: the fitted mode's image (X is admitted on it), X, the door's width check, its fitted reads in its order.
     var mode = fields["numeric_mode_"]
     var entries = stateless_entries(model, mode, run)
@@ -229,7 +228,7 @@ def power_public_transform(model: PythonObject, source: PythonObject, run: Pytho
     var fitted = fields["n_features_in_"]
     var bt = builtin_types()
     if py_type(fitted) is not bt[].t_int or Int(py=fitted) != x.cols:
-        raise Error("mojolearn: X has " + String(x.cols) + " features, " + name + " was fitted with "
+        raise Error("mojolearn: X has " + String(x.cols) + " features, " + String(py_type(model).__name__) + " was fitted with "
                     + String(py_call(bt[].t_str, fitted)))
     var standardize = Bool(py=fields["standardize"])
     var lambdas = fields["lambdas_"]

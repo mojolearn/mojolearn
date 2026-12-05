@@ -84,7 +84,7 @@ from core.member_families import MEMBER_FAMILY_FORECAST
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.arima_run import (
@@ -140,6 +140,10 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
     var params_at: Int
     var params_count: Int
     var frozen: Bool
+    # The predict claim (round 3 R3-NN; V4): one word, 0 free, 1 while a predict builds or queries the resident
+    # upload above (`resident`, `resident_route`). A heap word so its address stays put when the slot is copied
+    # into its chunk.
+    var claim: List[Int64]
 
     def __init__(out self):
         self.generation = 0
@@ -157,6 +161,7 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
         self.ics = List[Float64]()
         self.resident = 0
         self.resident_route = DeviceRoute(0)
+        self.claim = List[Int64](length=1, fill=Int64(0))
         self.series_at = 0
         self.series_count = 0
         self.exog_at = 0
@@ -182,7 +187,8 @@ struct ForecastMemberStore(Defaultable, Movable):
 
 # V3 (audit XC, wave 6): ForecastMemberSlot gained the borrowed blocks' fields (`series_at`, `exog_at`,
 # `params_at`, their counts, `frozen`) this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[ForecastMemberStore, "MojolearnForecastMemberStoreV3", 3]
+# V4 (round 3 R3-NN): ForecastMemberSlot gained `claim` (the predict claim word).
+comptime _STORE = SharedSlot[ForecastMemberStore, "MojolearnForecastMemberStoreV4", 4]
 
 comptime _SlotP = MutPointer[ForecastMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -526,13 +532,43 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     var order = _order(slot)
     var k = Int(slot[].words[8])
     if arima_route_resident(call[].route) and slot[].frozen:
-        if slot[].resident == 0:
-            var words = arima_resident_words(batch, n_obs, order, k, n_exog)
-            slot[].resident = arima_resident_prepare_run(call[].route, _series(slot), exog, _params(slot), words)
-            slot[].resident_route = call[].route
-        # The public form passes the door's span words; the meta form its own.
-        _ = arima_resident_query_run(slot[].resident_route, slot[].resident, future, target,
-            start if major else 0, end if major else 0, width, not span)
+        # THE CLAIM (round 3 R3-NN, orchestrator decision): the slot's resident upload is built and queried by
+        # ONE predict at a time. One try-claim (a compare-exchange, never a wait): the winner builds the upload
+        # at the first predict and queries it; only a claim holder reads or writes `resident` / `resident_route`,
+        # so no reader sees them half written. A predict that loses the claim (another thread is inside this
+        # state's predict) builds a PRIVATE upload of the same state, queries it and releases it (the same
+        # words; the old door's rule for a concurrent predict, whose resident record was taken by one call at a
+        # time). Before, two first predicts both uploaded (one upload never released) and one could read the
+        # route the other was writing. The claim is released on every exit.
+        var claim = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].claim.unsafe_ptr())
+        var owned = shared_slot_try_lock(claim)
+        try:
+            if owned:
+                if slot[].resident == 0:
+                    var words = arima_resident_words(batch, n_obs, order, k, n_exog)
+                    var made = arima_resident_prepare_run(call[].route, _series(slot), exog, _params(slot), words)
+                    slot[].resident_route = call[].route
+                    slot[].resident = made
+                # The public form passes the door's span words; the meta form its own.
+                _ = arima_resident_query_run(slot[].resident_route, slot[].resident, future, target,
+                    start if major else 0, end if major else 0, width, not span)
+            else:
+                var private_words = arima_resident_words(batch, n_obs, order, k, n_exog)
+                var own_upload = arima_resident_prepare_run(call[].route, _series(slot), exog, _params(slot),
+                                                         private_words)
+                try:
+                    _ = arima_resident_query_run(call[].route, own_upload, future, target,
+                        start if major else 0, end if major else 0, width, not span)
+                except error:
+                    try:
+                        arima_resident_release_run(call[].route, own_upload)
+                    except:
+                        pass  # the query's own error is the one raised
+                    raise error^
+                arima_resident_release_run(call[].route, own_upload)
+        finally:
+            if owned:
+                shared_slot_unlock(claim)
     elif span:
         _ = arima_predict_run(call[].route, _series(slot), exog, future, _params(slot), target, batch, n_obs,
             start, end, order, k, n_exog)

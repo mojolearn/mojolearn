@@ -45,7 +45,7 @@ from core.member_abi import (
 )
 
 
-def _host_lend_table(arrays: PythonObject, host: PythonObject, held_arrays: PythonObject) raises -> List[Int64]:
+def _host_lend_table(arrays: PythonObject, host: PythonObject, held_arrays: PythonObject, bias: Float64) raises -> List[Int64]:
     """THE LENT PARSE (wave 7b TREE-D D3; gbdt/gbdt_member.mojo GB_FLAG_HOST_LEND): the parse words of `_arrays`,
     read as the old door's `_host_gbdt_run` read them (f2ed0dbf1e bindings/host_tree_native_door.mojo :327-395:
     the CTR table counts, the CTR arrays only for a model with CTR tables, then the predict arrays, each through
@@ -64,7 +64,8 @@ def _host_lend_table(arrays: PythonObject, host: PythonObject, held_arrays: Pyth
         _ = py_call(held_arrays.append, array)
     for m in range(GB_HOST_META):  # driver-loop: the fourteen parsed dimensions, once per hold miss
         table[GB_HOST_ARRAYS + m] = Int64(Int(py=py_item(arrays, PythonObject(gbdt_host_meta_name(m)))))
-    table[GB_HOST_ARRAYS + GB_HOST_META] = bitcast[DType.int64](Float64(py=py_item(arrays, PythonObject("bias"))))
+    # The bias the old door passed to its predict: the estimator's `bias_`, read by the caller (`_host_hold`).
+    table[GB_HOST_ARRAYS + GB_HOST_META] = bitcast[DType.int64](bias)
     table[GB_HOST_ARRAYS + GB_HOST_META + 1] = 1 if Bool(py=py_item(arrays, PythonObject("non_symmetric"))) else 0
     return table^
 
@@ -77,21 +78,26 @@ def _host_hold(model: PythonObject, fields: PythonObject, text: PythonObject, ca
     parses it again. `_arrays` is a third key (its identity) and the owner pins it and every array read from it."""
     var nk = host_tree_archive_keys()
     var arrays = py_item(fields, nk[].k__arrays)
+    # `bias_`, read on every call as the old door read it (f2ed0dbf1e bindings/host_tree_native_door.mojo :382
+    # `Float64(py=py_item(fields, nk[].k_bias_))`, passed to every predict): the hold's one key word, so a
+    # `bias_` the user assigns is a miss and the new state predicts with it, as the old door did (wave 7 R2-TREE).
+    var bias = Float64(py=py_item(fields, nk[].k_bias_))
     # THE OBJECT FORM, case (b) (wave 5 lane L3d): (0, identity) of each pinned object on both sides.
     var keys = List[Int](capacity=6)
     member_held_key(keys, text, 0)
     member_held_key(keys, category_map, 0)
     member_held_key(keys, arrays, 0)
-    var held = member_held_object_view(model, host, host, keys, List[Float64]())
+    var words: List[Float64] = [bias]
+    var held = member_held_object_view(model, host, host, keys, words)
     if held.published:
         return held^
     var owner = gbdt_host_public_plan(model, context, host_tree_key(host))
     var held_arrays = Python.list()
-    var table = _host_lend_table(arrays, host, held_arrays)
+    var table = _host_lend_table(arrays, host, held_arrays, bias)
     var state = gbdt_host_lent_state(model, fields, context, owner.plan, table)
     var pins = Python.tuple(owner.pins, text, category_map, arrays, held_arrays)
     try:
-        held.keeper = member_held_object_keep(model, host, host, pins, owner.plan, state, List[Float64]())
+        held.keeper = member_held_object_keep(model, host, host, pins, owner.plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(owner.plan.route, state)

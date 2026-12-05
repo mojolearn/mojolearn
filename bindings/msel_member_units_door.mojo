@@ -93,8 +93,9 @@ from providers.python.member_ensemble_boundary_door import _all_fits_failed, _no
 from bindings.member_class_weight_unpack import member_cw_fill_plan
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_door import member_held_adopt
-from bindings.member_fit_notices_pack import member_fit_notices_raise
-from core.member_notices import member_notices_take
+from bindings.member_fit_notices_pack import member_fit_notices_raise, member_fit_notices_raise_with
+from core.member_notices import member_notices_take, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
+from bindings.prep_native_estimator_door import prep_estimator_plan
 from bindings.member_scope_door import member_scope_word, member_pin_take, member_pin_return
 from bindings.arena_cache_run import arena_scope_release
 from bindings.arena_owner_door import arena_unpin
@@ -197,13 +198,43 @@ struct MselFoldFailures(Movable):
     """THE FOLD FAILURES TAP (lane typed-core-L8 wave 5): a cv tool caller that reports its fold failures itself
     (the parallel cross_val_score worker, bindings/parallel_cv_native_door.mojo) takes the search kind's failed
     fits' and failed scores' words here, between its RUN and its PACK, so the PACK raises none of them (nor its
-    units' notices) in that process; the caller hands them on in fold order."""
+    units' notices) in that process; the caller hands them on in fold order. The units' other notices are raised
+    in that process at the tap (`_fold_notices_raise`, audit R3-MSE: the old worker's fit and scorer warned on
+    its stderr)."""
     var fit_failed: List[String]
     var score_failed: List[String]
 
     def __init__(out self):
         self.fit_failed = List[String]()
         self.score_failed = List[String]()
+
+
+def _fold_notices_raise(unit_notices: List[List[Float64]], base: PythonObject, context: PythonObject) raises:
+    """THE FOLD'S WARNINGS (audit R3-MSE, wave 7; R23-MGPU D-R2-2) at THE FOLD FAILURES TAP: each unit's
+    notices in fit order, as the search PACK raises them (providers/python/member_ensemble_boundary_door.mojo
+    `_search_notices_raise`: one `member_fit_notices_raise_with` per run of notices between failed scores, the
+    base estimator's context, `context` for the scorers' metric warnings), except a failed score's notice
+    (MEMBER_NOTICE_SCORE_FAILED), whose words the tap hands to the caller. The base's context is read only
+    when some notice is raised. Per site: once per worker fold, only when the fold left a notice."""
+    var notice_context = PythonObject(None)
+    var have_context = False
+    for i in range(len(unit_notices)):  # driver-loop: over the fold's units (their notices, a few each)
+        var plain = List[Float64]()
+        var count = len(unit_notices[i]) // MEMBER_NOTICE_WORDS
+        for q in range(count + 1):  # small-loop(one unit's notices, then the flush of the last run)
+            var code = MEMBER_NOTICE_SCORE_FAILED
+            if q < count:
+                code = Int(unit_notices[i][MEMBER_NOTICE_WORDS * q])
+            if code != MEMBER_NOTICE_SCORE_FAILED:
+                for r in range(MEMBER_NOTICE_WORDS):  # small-loop(one notice's words)
+                    plain.append(unit_notices[i][MEMBER_NOTICE_WORDS * q + r])
+                continue
+            if len(plain) > 0:
+                if not have_context:
+                    notice_context = prep_estimator_plan(base, context)["context"]
+                    have_context = True
+                member_fit_notices_raise_with(plain, notice_context, context)
+                plain = List[Float64]()
 
 
 def _fit_one(address: Int):
@@ -1080,14 +1111,22 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
             run.state = 0
         raise Error(dropped)  # a failed device free, in the store's words (as a scope close raises it)
     if failures != 0:
-        # THE FOLD FAILURES TAP (`MselFoldFailures`): the search state's failure words go to the caller, its
-        # notices are dropped, before the PACK reads them (it then raises none of them here).
+        # THE FOLD FAILURES TAP (`MselFoldFailures`): the search state's failure words go to the caller, before
+        # the PACK reads them (it then raises none of them here). THE FOLD'S WARNINGS (audit R3-MSE, wave 7;
+        # R23-MGPU D-R2-2): the units' other notices (a member fit's ConvergenceWarning, a scorer's metric
+        # warning) are raised HERE, in this worker, as the old worker's own fit and scorer raised them on its
+        # stderr; a failed score's notice is not (the caller hands its words on, as the old worker's caught
+        # `msel_score` raised none). The search PACK's form (`_search_notices_raise`, unit by unit, the base's
+        # context and this context for the metrics). A notice the warning filters turn into an error frees the
+        # state below and fails the fold in its words, as the old fit raised it. No notice: one length test.
         var taps = MutPointer[MselFoldFailures, MutUntrackedOrigin](unsafe_from_address=failures)
         try:
             meta_state_search_failures(run.state, taps[].fit_failed, taps[].score_failed)
             var owners = List[Int]()
-            var dropped = List[List[Float64]]()
-            meta_state_notices(run.state, owners, dropped)
+            var unit_notices = List[List[Float64]]()
+            meta_state_notices(run.state, owners, unit_notices)
+            if len(unit_notices) > 0:
+                _fold_notices_raise(unit_notices, py_get(fields, "estimator"), member_context)
         except error:
             var call = MemberCall(run.plan.route, run.state)
             member_free(run.plan, call)

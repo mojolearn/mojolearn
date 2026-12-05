@@ -276,13 +276,12 @@ def spline_public_transform(model: PythonObject, values: PythonObject, run: Pyth
     """transform of the public SplineTransformer `model` over the door's admitted X record `values` (the door checked
     the model is fitted), with the door's refusals in its words and order."""
     var fields = py_fields(model)
-    var name = String(py_type(model).__name__)
     var x = prep_record_x(values)
     # UNPACK, in the door's `_spline_transform` order.
     var fitted = fields["n_features_in_"]
     var bt = builtin_types()
     if py_type(fitted) is not bt[].t_int or Int(py=fitted) != x.cols:
-        raise Error("mojolearn: X has " + String(x.cols) + " features, " + name + " was fitted with "
+        raise Error("mojolearn: X has " + String(x.cols) + " features, " + String(py_type(model).__name__) + " was fitted with "
                     + String(py_call(bt[].t_str, fitted)))
     var mode = fields["numeric_mode_"]
     var entries = scaler_entries(model, mode, run)

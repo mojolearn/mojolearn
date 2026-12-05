@@ -134,7 +134,7 @@ def forest_shape(model: PythonObject, operation: String,
     var prior = member_held_route_plan(model, native, context)
     var keyed = True
     if prior.published and prior.plan.family == MEMBER_FAMILY_TREE:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)
     else:
         plan.family = MEMBER_FAMILY_TREE
         try:

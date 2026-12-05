@@ -48,6 +48,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 # KernelDensity's public adapter (lane typed-core-L4 wave 5; the section at the end of this file).
 from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
 from bindings.kde_public_native_unpack import KDEDense, _kde_dense, _kde_text, _kde_copy, _kde_copy_finite
@@ -103,6 +104,21 @@ comptime _KIND_DBSCAN = 1
 comptime _KIND_KDE = 0
 comptime _BLOCK_TRAIN = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_WEIGHTS = MEMBER_BLOCK_FAMILY + 5
+
+
+def _held_keep_or_free(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    plan: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """`member_held_object_keep` of a NEW `state` (obligation 4 of bindings/member_held_view_door.mojo THE SAFETY
+    RULES; wave 7 round 3, lane R3-CLU): the keep's only raise before it allocates the owner is its type refusal
+    (the owner type is not loaded): the state is then still the caller's and is freed here, never leaked; any
+    later raise is the owner's to free."""
+    try:
+        return member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            var call = MemberCall(plan.route, state)
+            member_free(plan, call)
+        raise error^
 
 
 def _code(value: PythonObject, names: List[String]) raises -> Int:
@@ -537,7 +553,7 @@ def _dbscan_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the three core arrays are keyed
     # on their data address AND the identity of the published object (each view is the field itself: premise 1),
     # after they are published below.
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    var owner = _held_keep_or_free(model, binding, context, pins, plan, state, words^)
     if fit:
         dbscan_publish(fields, "n_iter_", PythonObject(n_iter), context)
         dbscan_publish(fields, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context),
@@ -787,7 +803,7 @@ def _kde_borrow_keep(model: PythonObject, binding: PythonObject, context: Python
     # THE OBJECT KEY, case (b) (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the fields `_x` and
     # `_w` are kept as they are, keyed on their data address AND identity; the owner PINS both (`kept`), so
     # neither identity can be reused while the record holds it. No `_w`: (MEMBER_HELD_NO_ARRAY, None).
-    var owner = member_held_object_keep(model, binding, context, kept, plan, call.state, words^)
+    var owner = _held_keep_or_free(model, binding, context, kept, plan, call.state, words^)
     var keys = List[Int](capacity=4)
     member_held_key(keys, x_field, _kde_field_address(x_field))
     member_held_key(keys, w_field, _kde_field_address(w_field) if w_field is not None else MEMBER_HELD_NO_ARRAY)

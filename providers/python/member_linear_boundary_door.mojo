@@ -558,10 +558,26 @@ def _linear_hold(model: PythonObject, fields: PythonObject, coefficient_source: 
     if py_type(intercept_source) is builtin_types()[].t_float:
         words.append(Float64(py=intercept_source))
     else:
+        # A multi-target fit's intercept_ is an array view (a key); anything
+        # else is one word, as the old predict read it (`Float64(py=...)`).
+        # The rule is coef_'s rank, as the old doors' fitted target count and
+        # the import's (`_linear_state`): an intercept_ with an address on a
+        # 1-D coef_ (a NumPy scalar such as scikit-learn's np.float64, a
+        # one-element array) is one target's word (lane R2-LIN: since
+        # 7f24405063 it was taken for d targets). coef_'s shape is the one
+        # attribute read the multi-target branch already made.
         var address = _field_address(intercept_source)
+        var two_d = False
         if address >= 0:
+            try:
+                var shape = coefficient_source.shape
+                two_d = len(shape) == 2
+                if two_d:
+                    targets = Int(py=shape[0])
+            except:
+                two_d = False
+        if two_d:
             member_held_key(keys, intercept_source, address)
-            targets = Int(py=coefficient_source.shape[0])
         else:
             words.append(Float64(py=intercept_source))
     var held = member_held_object_view(model, routed.owner, context, keys, words)

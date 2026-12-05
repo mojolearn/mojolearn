@@ -194,6 +194,7 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     # RUN
     with GILReleased(Python()):
         connection.driver.fit(request, result)
+    _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = x^  # keep the admitted X alive through the native call above
     _ = codes^
     _ = offsets^

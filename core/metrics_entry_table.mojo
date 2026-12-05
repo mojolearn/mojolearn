@@ -129,7 +129,13 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
     # The accuracy operations read their label buffers as the Python entries did (an empty pair's address may be
     # 0); only their out address is required. The two-phase handle word may be 0 (a host image's LOAD copies
     # nothing); MR_FREE's only word is that handle.
-    var accuracy = operation == MR_ACCURACY or operation == MR_ACCURACY_WEIGHTED
+    # Lane R2-FUN (wave 7 round 2): the public defaults' bodies (r2_score, the regression errors and their
+    # two-phase form) refuse a null input address themselves, in the words of the by-name entries they replaced
+    # (`f32_ptr` / `read_f32`: "mojolearn: null float32 buffer address", e.g. an empty list's Array); so, as for
+    # the accuracy operations, only their out (or handle-out) address is required here.
+    var accuracy = (operation == MR_ACCURACY or operation == MR_ACCURACY_WEIGHTED or operation == MR_R2
+                    or operation == MR_R2_WEIGHTED or operation == MR_MSE or operation == MR_MAE
+                    or operation == MR_RMSE or operation == MR_LOAD or operation == MR_ON_LOADED)
     var handle_first = operation == MR_ON_LOADED or operation == MR_FREE
     for i in range(want):  # small-loop(request addresses, not data)
         if handle_first and i == 0:
