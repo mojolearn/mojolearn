@@ -4458,7 +4458,7 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     context: PythonObject) raises -> PythonObject:
     """`MDS.fit_transform(X, init=init)` (fit: the caller returns the model); returns embedding_. args = (None,
     None, X, init)."""
-    var binding = _mani_binding(settings, args, model, "MDS", context, False)
+    var binding = _mani_binding(settings, args, model, "MDS", context, True)  # an explicit first slot, as before
     classical_connect_numpy(context)
     var bt = builtin_types()
     var fields = settings.values
@@ -4540,9 +4540,11 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0)
     var owner = member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state, views^,
         List[Float64]())
-    var output = context["output_context"]
-    var dissimilarity = member_view_array(owner, dis.data, dis.rows, dis.cols, "<f4", output)
-    var embedding = member_view_array(owner, em.data, em.rows, em.cols, "<f4", output)
+    # mojolearn Arrays, as the old `mk_out2` made them (`family_array` over THIS context's Array class, never a
+    # NumPy array). Wave 5 fix: this read `context["output_context"]`, a key the manifold context does not hold
+    # (manifold_input adds it only around a sparse densify), so every MDS fit raised KeyError
+    var dissimilarity = member_view_native_array(owner, dis.data, dis.rows, dis.cols, "<f4", context)
+    var embedding = member_view_native_array(owner, em.data, em.rows, em.cols, "<f4", context)
     py_setitem(settings.fields, nk[].k_numeric_mode_, settings.mode)
     py_setitem(settings.fields, nk[].k_dissimilarity_matrix_, dissimilarity)
     py_setitem(settings.fields, nk[].k__norm, PythonObject(norm))

@@ -50,7 +50,7 @@ from bindings.pca_exact_unpack import pca_copied
 from bindings.family_common_pack import family_array
 from bindings.metrics_native_support_door import metric_warn
 from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.umap_graph_input_unpack import umap_graph_input
 from bindings.umap_graph_pack import umap_graph_stores, umap_store_address, umap_graph_pack
 from bindings.operation_names_mani import (
@@ -466,7 +466,6 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     """PACK AS VIEWS: the rows export copies the training rows ONCE into the state (the old door's copy of X), then
     `_transform_training` and `_transform_embedding` are views of the state's two blocks, pinned by the held owner
     (keyed on their addresses). Returns (training, embedding); the caller writes them in the old PACK order."""
-    var nk = mani_keys()
     call.flags = 0
     call.block = MF_BLOCK_ROWS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
@@ -477,9 +476,11 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     var views: List[Int] = [rows.data, em.data]
     var owner = member_held_view_keep(model, binding, _umap_hold(context), pins, plan, call.state, views^,
         List[Float64]())
-    var output = py_item(context, nk[].k_output_context)
-    return (member_view_array(owner, rows.data, rows.rows, rows.cols, "<f4", output),
-            member_view_array(owner, em.data, n, nc, "<f4", output))
+    # mojolearn Arrays, as the old `_umap_copy` made them (`family_array` over THIS context's Array class, never a
+    # NumPy array). Lane typed-core-L5 wave 5 fix: this read the context's `output_context`, a key the manifold
+    # context does not hold (manifold_input adds it only around a sparse densify), so every UMAP fit raised KeyError
+    return (member_view_native_array(owner, rows.data, rows.rows, rows.cols, "<f4", context),
+            member_view_native_array(owner, em.data, n, nc, "<f4", context))
 
 
 def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject,

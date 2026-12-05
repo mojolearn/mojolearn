@@ -3137,7 +3137,10 @@ def _query_lle(slot: _Slot, call: _Call) raises:
 
 
 def _mani_download(slot: _Slot, call: _Call, i: Int) raises:
-    """A device-only fitted matrix's host words, downloaded once and kept."""
+    """A device-only fitted matrix's host words, downloaded once and kept. MDS (lane typed-core-L5, wave 5): its
+    state has no query, so once the host words exist no call reads the device copy again; it is released here
+    (the free its refit or FREE would make, made earlier) instead of holding device memory for the model's life.
+    The old MDS door's PACK downloaded (moved) both matrices, so no device copy outlived its fit."""
     var run = MRun()
     try:
         _ = run.image(_mani_image(slot, call))
@@ -3146,6 +3149,10 @@ def _mani_download(slot: _Slot, call: _Call, i: Int) raises:
         _mani_keep(slot, call, run, a, i)
     finally:
         run.close()
+    if slot[].kind() == XDECOMP_KIND_MDS and len(slot[].blocks[i]) > 0 and slot[].handles[i] >= 0:
+        var freed: List[Int] = [slot[].handles[i]]
+        slot[].handles[i] = -1
+        _free_handles(slot[].handle_entry, freed, True)
 
 
 def _export_mani(slot: _Slot, call: _Call) raises:
