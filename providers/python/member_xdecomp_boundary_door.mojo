@@ -4941,14 +4941,25 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     _mani_owner_key(keys, py_get(fields, nk[].k__fit_X))
     _mani_owner_key(keys, py_get(fields, nk[].k_embedding_m_))
     var held = member_held_object_view(model, binding, _mani_hold(context), keys, List[Float64]())
+    var em_owner = PythonObject(None)
+    if not held.published:
+        # The old `_lle_transform`'s reads in its order (round 2, behaviour): the two owners by name
+        # (AttributeError), then _fit_X's `mk_fitted` (None / not an owner), BEFORE `_knn` and `reg`; embedding_m_'s
+        # after them. A hit has both owners (their identities are the keys), so this runs on the miss only.
+        var fit_owner = mani_field(fields, nk[].k__fit_X, "_fit_X")
+        em_owner = mani_field(fields, nk[].k_embedding_m_, "embedding_m_")
+        if fit_owner is None:
+            raise Error("RuntimeError: fitted manifold matrix _fit_X is missing")
+        _ = fit_owner.downcast_value_ptr[ManifoldMatrix]()[].rows
     var nn = _mani_int(mani_field(fields, nk[].k__knn, "_knn"), context)
     var reg = Float64(py=py_call(bt[].t_float, mani_field(fields, nk[].k_reg, "reg")))
     if not held.published:
         # THE VIEW HOLD's import fallback: _fit_X and embedding_m_ imported ONCE, kept keyed on those two owners
+        if em_owner is None:
+            raise Error("RuntimeError: fitted manifold matrix embedding_m_ is missing")
         var pins = PythonObject(None)
         var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_LLE, XDECOMP_LLE_PARAM_COUNT,
         XDECOMP_LLE_HELPER_WORD, PythonObject(None), context, pins)
-        var em_owner = mani_field(fields, nk[].k_embedding_m_, "embedding_m_")
         plan.params[5] = Float64(nn)
         plan.params[6] = Float64(em_owner.downcast_value_ptr[ManifoldMatrix]()[].cols)
         plan.params[7] = reg
