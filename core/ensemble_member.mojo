@@ -272,7 +272,7 @@ from bindings.msel_split_spec_run import (
 from core.native_archive_scalar_text import archive_float_text
 from core.member_set_run import (
     MemberSetRun, member_set_fit, member_set_fit_at, member_set_run_release, member_set_first_failure,
-    MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD,
+    MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MemberGilHooks, member_set_fit_hooked,
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -2015,8 +2015,11 @@ def _note_scope(run: MemberSetRun, call: _CallPtr, offered: List[UInt8]):
             call[].weights_pin_kept = 1
 
 
-def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int) raises:
-    """`member_set_fit` of a nested set. THE NESTED REFUSAL NAME (lane typed-core-L7, wave 4j; failure
+def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int, hooks: MemberGilHooks = MemberGilHooks()) raises:
+    """`member_set_fit` of a nested set. THE GIL HOOKS (wave 7b lane MSE-D; `hooks` held: a public Voting or
+    Stacking FIT whose caller holds the GIL, `_gil_of`): the set's worker phase and each GIL_DOOR turn run
+    with the GIL released, its held turns with it held (`member_set_fit_hooked`, the old door's
+    `member_set_run` windows); else as the caller runs it. THE NESTED REFUSAL NAME (lane typed-core-L7, wave 4j; failure
     path only): under the caller's deferred finite test (MEMBER_X_UNTESTED / MEMBER_Y_UNTESTED), a nested
     kind that tests its own rows and refused a non-finite X / y in its kernel entry's words is raised as
     `META_NONFINITE` with THAT nested member's index (its set index modulo `stride`, the members per fold
@@ -2025,7 +2028,7 @@ def _fit_set(mut run: MemberSetRun, call: _CallPtr, stride: Int) raises:
     failure is raised in its own words, unchanged."""
     var failed_at = -1
     try:
-        member_set_fit_at(run, failed_at)
+        member_set_fit_hooked(run, failed_at, hooks)
     except error:
         if failed_at >= 0 and (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
             var text = String(error)
@@ -2595,7 +2598,13 @@ struct MetaStackFit(Movable):
 
     `fit_failed` (audit L7f): the caller's own word, never read by the FIT: True while the caller's META NEW /
     FIT is running and still True when it raised, so the public fit takes the door's route WHOLE instead (the
-    door fitted what a member call refused mid-run: it asked the estimator's public method)."""
+    door fitted what a member call refused mid-run: it asked the estimator's public method).
+
+    `gil` (wave 7b lane MSE-D): THE GIL HOOKS of a public Voting / Stacking FIT. Held: the caller called the
+    FIT with the GIL held, and the FIT releases it only where the public door at f2ed0dbf1e released it (each
+    nested set's worker phase and GIL_DOOR turns, `_fit_set`; each stacked placement whose members all run
+    without the GIL, `_stack_place_released`), so the X gathers, finite scans and class passes the old door
+    made with the GIL held are made with it held again. Default: not held (the caller chose the window)."""
     var n: Int
     var train_at: List[Int]
     var train_n: List[Int]
@@ -2611,6 +2620,7 @@ struct MetaStackFit(Movable):
     var y_pin_taken: Int
     var weights_pin_taken: Int
     var fit_failed: Bool
+    var gil: MemberGilHooks
 
     def __init__(out self, n: Int):
         self.n = n
@@ -2628,6 +2638,7 @@ struct MetaStackFit(Movable):
         self.y_pin_taken = 0
         self.weights_pin_taken = 0
         self.fit_failed = False
+        self.gil = MemberGilHooks()
 
 
 def _stack_folds_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -2640,6 +2651,29 @@ def _vote_refs_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """A public Voting FIT whose caller took one pin reference per member (`META_VOTE_REFS_FIT`)."""
     return ((slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR) and call[].params != 0
             and call[].param_count == META_VOTE_REFS_FIT)
+
+
+def _gil_of(slot: _SlotPtr, call: _CallPtr) -> MemberGilHooks:
+    """THE GIL HOOKS (wave 7b lane MSE-D) the caller of a public Voting / Stacking FIT handed in its box
+    (`MetaStackFit.gil`); not held for every other FIT (its caller chose the window)."""
+    if _stack_folds_call(slot, call) or _vote_refs_call(slot, call):
+        return MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=call[].params)[].gil
+    return MemberGilHooks()
+
+
+def _stack_place_released(slot: _SlotPtr, call: _CallPtr, bases: Int) -> MemberGilHooks:
+    """THE GIL HOOKS (wave 7b lane MSE-D) a public Stacking FIT releases around one stacked placement
+    (`stack_place_run`, the members' calls one after the other on this thread): held only when every base
+    member's kind runs without the GIL (MEMBER_GIL_FREE or MEMBER_GIL_DOOR), as the public door at
+    f2ed0dbf1e released its placement RUN over the members it opened GIL-free (`_stack_place` /
+    `_stack_place_indexed`); otherwise not held: the placement runs with the GIL held."""
+    var gil = _gil_of(slot, call)
+    if not gil.held:
+        return gil
+    for u in range(bases):  # driver-loop: over the stacked members (one mask test each)
+        if u >= len(slot[].masks) or (slot[].masks[u] & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) == 0:
+            return MemberGilHooks()
+    return gil
 
 
 def _stack_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -2710,7 +2744,7 @@ def _stack_fit_offered(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, bo
     references the caches took counted (`_stack_taken`) whether the fits returned or raised."""
     var offered = _stack_offer(slot, run, call, box, stride, first, x_too)
     try:
-        _fit_set(run, call, stride)
+        _fit_set(run, call, stride, _gil_of(slot, call))
     finally:
         _stack_taken(run, offered, box)
 
@@ -2812,8 +2846,15 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         head = VoteRows(Int(head_rows.unsafe_ptr()), head_n, d)
     var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
     var widths = List[Int]()
-    var refused = stack_place_run(glue, head, members, slot[].stack_kinds, counts, k, binary, 0, 0, 0, 0, 0,
+    # THE GIL HOOKS (wave 7b lane MSE-D): the placement's window, the old door's (`_stack_place_released`).
+    var place_gil = _stack_place_released(slot, call, bases)
+    var refused = VOTE_ALL_ANSWERED
+    var probe_state = place_gil.release()
+    try:
+        refused = stack_place_run(glue, head, members, slot[].stack_kinds, counts, k, binary, 0, 0, 0, 0, 0,
                                   widths, 0)
+    finally:
+        place_gil.reacquire(probe_state)
     _ = len(head_keep)  # the label blocks are read through the RUN above
     if refused != VOTE_ALL_ANSWERED:
         _raise_member(members[refused], head)
@@ -2940,8 +2981,14 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                         var number_keep = List[List[Float32]]()
                         var number_members = _stack_members(slot, run.states, (f - f0) * bases, by_number, fold_held,
                                                             number_keep)
-                        var answered = stack_place_run(glue, by_number, number_members, slot[].stack_kinds,
-                                                       fold_counts_of, k, binary, meta_at, n, width, test_at, 0, got, 0)
+                        var answered = VOTE_ALL_ANSWERED
+                        var number_state = place_gil.release()
+                        try:
+                            answered = stack_place_run(glue, by_number, number_members, slot[].stack_kinds,
+                                                       fold_counts_of, k, binary, meta_at, n, width, test_at, 0, got,
+                                                       0)
+                        finally:
+                            place_gil.reacquire(number_state)
                         _ = len(number_keep)  # the label blocks are read through the RUN above
                         placed = answered == VOTE_ALL_ANSWERED
                     except:
@@ -2959,8 +3006,13 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                     var rows = VoteRows(Int(xte.unsafe_ptr()), c, d)
                     var fold_keep = List[List[Float32]]()
                     var fold_members = _stack_members(slot, run.states, (f - f0) * bases, rows, fold_held, fold_keep)
-                    var missed = stack_place_run(glue, rows, fold_members, slot[].stack_kinds, fold_counts_of, k,
+                    var missed = VOTE_ALL_ANSWERED
+                    var rows_state = place_gil.release()
+                    try:
+                        missed = stack_place_run(glue, rows, fold_members, slot[].stack_kinds, fold_counts_of, k,
                                                  binary, meta_at, n, width, test_at, 0, got, 0)
+                    finally:
+                        place_gil.reacquire(rows_state)
                     _ = len(fold_keep)  # the label blocks are read through the RUN above
                     if missed != VOTE_ALL_ANSWERED:
                         _raise_member(fold_members[missed], rows)
@@ -3025,7 +3077,9 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         # y's and the weights' tokens where the final reads the caller's own (no fold), never X's.
         var final_offered = _stack_offer(slot, last_set, call, call[].params, 1, bases, False)
         try:
-            member_set_fit(last_set)
+            # THE GIL HOOKS (wave 7b lane MSE-D): the final set's windows, as the door's final member set.
+            var final_failed = -1
+            member_set_fit_hooked(last_set, final_failed, _gil_of(slot, call))
         finally:
             _stack_taken(last_set, final_offered, call[].params)
     else:
@@ -4695,7 +4749,12 @@ struct MetaMultiRidge(Movable):
     resident store's transport entry when the image has one (`store`, `has_store`), the targets (float32
     n x m at `y`, the fit's own rows: a fold's rows, never its base's), the base's alpha and intercept
     choice, and the four outputs the caller allocated and publishes in its PACK (float32 x_mean[d],
-    coef[m x d], y_mean[m], icpt[m]), written in place as the door's RUN wrote them."""
+    coef[m x d], y_mean[m], icpt[m]), written in place as the door's RUN wrote them.
+
+    `gil` (wave 7b lane MSE-D): THE GIL HOOKS. Held: the caller called the FIT with the GIL held, and the FIT
+    releases it only around the four programs (`ridge_multi_fit_run`), as the public door at f2ed0dbf1e did
+    (`_multioutput_ridge_fit`); the fold's store take or gather runs with it held, as the door's
+    `_ridge_store_take` / `_gather` did. Default: not held (the caller chose the window)."""
     var key: EntryRef
     var store: EntryRef
     var has_store: Bool
@@ -4707,6 +4766,7 @@ struct MetaMultiRidge(Movable):
     var coef: Int
     var y_mean: Int
     var icpt: Int
+    var gil: MemberGilHooks
 
     def __init__(out self, key: EntryRef, y: Int, m: Int, alpha: Float64, intercept: Bool):
         self.key = key
@@ -4720,6 +4780,7 @@ struct MetaMultiRidge(Movable):
         self.coef = 0
         self.y_mean = 0
         self.icpt = 0
+        self.gil = MemberGilHooks()
 
 
 def _multi_ridge_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -4830,7 +4891,12 @@ def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
                 request.x = 0
                 request.slot = slot_id
                 try:
-                    ridge_multi_fit_run(r[].key, request)
+                    # THE GIL HOOKS: the four programs with the GIL released, the take above with it held.
+                    var store_state = r[].gil.release()
+                    try:
+                        ridge_multi_fit_run(r[].key, request)
+                    finally:
+                        r[].gil.reacquire(store_state)
                 finally:
                     try:
                         arena_cache_free(r[].store, slot_id)
@@ -4852,7 +4918,12 @@ def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
     if r[].intercept:
         work = List[Float32](length=max(n * d, 1), fill=0.0)
         request.work = Int(work.unsafe_ptr())
-    ridge_multi_fit_run(r[].key, request)
+    # THE GIL HOOKS: the four programs with the GIL released, the fold's gather above with it held.
+    var run_state = r[].gil.release()
+    try:
+        ridge_multi_fit_run(r[].key, request)
+    finally:
+        r[].gil.reacquire(run_state)
     _ = len(sums)  # keep the scratch alive through the programs above
     _ = len(means64)
     _ = len(work)

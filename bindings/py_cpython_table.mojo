@@ -46,8 +46,8 @@ from core.shared_slot import SharedSlot
 
 #: Layout version of `CPythonTable` (core/shared_slot.mojo rule; the slot
 #: name carries it too). V8: the layout word.
-comptime _CPYTHON_TABLE_LAYOUT = 15
-comptime _CPYTHON_TABLE_NAME = "MojolearnCPythonTableV15"
+comptime _CPYTHON_TABLE_LAYOUT = 16
+comptime _CPYTHON_TABLE_NAME = "MojolearnCPythonTableV16"
 
 # PyObject *PyImport_GetModuleDict(void)  (borrowed)
 comptime _PyImport_GetModuleDict = ExternalFunction[
@@ -325,6 +325,16 @@ comptime _PyMem_Free = ExternalFunction[
 # block of an array.array, which the array frees with PyMem_Free.
 comptime _PyMem_Malloc = ExternalFunction[
     "PyMem_Malloc", def(Int) thin abi("C") -> Int]
+# Added by wave 7b lane MSE-D (2026-12-05) for THE GIL HOOKS (core/member_set_run.mojo `MemberGilHooks`):
+# a public Voting / Stacking / MultiOutputRegressor fit hands these two addresses to its typed META FIT,
+# called with the GIL held, which releases it only in the old door's windows. The thread state travels as
+# an address word; the types are exactly core's `MemberGilSave` / `MemberGilRestore`.
+# PyThreadState *PyEval_SaveThread(void)  (address word)
+comptime _PyEval_SaveThread = ExternalFunction[
+    "PyEval_SaveThread", def() thin abi("C") -> Int]
+# void PyEval_RestoreThread(PyThreadState *tstate)  (address word)
+comptime _PyEval_RestoreThread = ExternalFunction[
+    "PyEval_RestoreThread", def(Int) thin abi("C") -> NoneType]
 
 
 struct CPythonTable(Defaultable, Movable):
@@ -406,6 +416,8 @@ struct CPythonTable(Defaultable, Movable):
     var PyUnicode_AsUCS4Copy: _PyUnicode_AsUCS4Copy.type
     var PyMem_Free: _PyMem_Free.type
     var PyMem_Malloc: _PyMem_Malloc.type
+    var PyEval_SaveThread: _PyEval_SaveThread.type
+    var PyEval_RestoreThread: _PyEval_RestoreThread.type
 
     def __init__(out self):
         # loads symbol addresses only: running twice is harmless (the
@@ -490,6 +502,8 @@ struct CPythonTable(Defaultable, Movable):
         self.PyUnicode_AsUCS4Copy = _PyUnicode_AsUCS4Copy.load(lib)
         self.PyMem_Free = _PyMem_Free.load(lib)
         self.PyMem_Malloc = _PyMem_Malloc.load(lib)
+        self.PyEval_SaveThread = _PyEval_SaveThread.load(lib)
+        self.PyEval_RestoreThread = _PyEval_RestoreThread.load(lib)
 
 
 # The named global is shared by every Mojo extension in the process (all of

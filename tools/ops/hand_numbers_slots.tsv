@@ -162,7 +162,7 @@ bindings/prophet_keys_unpack.mojo	ProphetKeys	MojolearnProphetKeysV1	1	c8981debe
 bindings/public_keys_unpack.mojo	PublicKeys	MojolearnPublicKeysV1	1	09a637bdfac9bfb9	f2ed0dbf1e
 bindings/py_admitted_registry.mojo	AdmittedPins	MojolearnAdmittedPinsV1	1	14b7c65b4d71b15d	f2ed0dbf1e
 bindings/py_balanced_run.mojo	_ExactDictType	MojolearnPyBalancedDictTypeV2	1	9b03e029d2a70cd4	f2ed0dbf1e
-bindings/py_cpython_table.mojo	CPythonTable	MojolearnCPythonTableV15	15	1c487d4adb4e4502	f2ed0dbf1e
+bindings/py_cpython_table.mojo	CPythonTable	MojolearnCPythonTableV16	16	0b715cb990a34373	bce150cb84
 bindings/py_model_records.mojo	ModelRecordPins	MojolearnModelRecordPinsV1	1	e5ca4e2430d50e3e	f2ed0dbf1e
 bindings/py_scalars.mojo	BuiltinTypes	MojolearnBuiltinTypesV2	2	9555a94f514fb353	f2ed0dbf1e
 bindings/qn_keys_unpack.mojo	QnKeys	MojolearnQnKeysV1	1	a11780a691540157	f2ed0dbf1e
