@@ -388,26 +388,32 @@ def native_archive_forest_plan(members: List[NativeArchiveDecoded], numpy: Bool,
         raise Error("saved forest classifier must carry num_outputs classes")
     if not classifier and outputs != 1:
         raise Error("saved forest regressor must carry one output")
-    # The file's `device` member is read for its refusal only (after the binding checks the adapter
-    # makes; a double fault only).
-    var device = native_archive_field_index(members, "device")
-    if device >= 0:
-        _ = archive_text_points(members, "device", numpy, print_mode)
-    plan.blocks = [offsets, colid, thresholds, left, leaves, classes, device]
+    plan.blocks = [offsets, colid, thresholds, left, leaves, classes, native_archive_field_index(members, "device")]
     plan.ints = [features, trees, outputs]
     return plan^
 
 
+def native_archive_forest_device(members: List[NativeArchiveDecoded], plan: NativeArchivePlan, numpy: Bool,
+                                 print_mode: Int) raises:
+    """The file's `device` member, read for its refusal only, after the
+    adapter's binding checks and allocation (the old `host_archive_forest`'s
+    order; lane ARCH2 moved it out of the plan, where it ran before them)."""
+    if plan.blocks[ARCHIVE_FOREST_DEVICE] >= 0:
+        _ = archive_text_points(members, "device", numpy, print_mode)
+
+
 def native_archive_public_forest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                      class_name: String, groves: Bool, extra: Bool) raises -> NativeArchivePlan:
+                                      class_name: String, layout: String, groves: Bool, extra: Bool) raises -> NativeArchivePlan:
     """`RandomForest*.load` / `ExtraTrees*.load` / `DecisionTree*.load` (the old
-    `host_archive_public_forest`, in its order): the saving class, the device
-    text, the groves mode, the five model arrays, the meta words (and with
-    `extra` the three extra-trees words) and the class labels' refusal."""
+    `host_archive_public_forest`, in its order): the saving class, the
+    class's layout refusal (`layout`, where the old loader allocated), the
+    device text, the groves mode, the five model arrays, the meta words (and
+    with `extra` the three extra-trees words) and the class labels' refusal."""
     var plan = NativeArchivePlan()
     var saved = archive_text(members, "estimator", numpy, print_mode)
     if saved != class_name:
         raise Error(archive_where() + " was saved by " + saved + ", not " + class_name)
+    archive_layout(layout)
     _ = archive_text_points(members, "device", numpy, print_mode)
     if groves:
         var mode = archive_text_points(members, "numeric_mode", numpy, print_mode)
@@ -479,6 +485,14 @@ def _gbdt_optional_tail(members: List[NativeArchiveDecoded], mut plan: NativeArc
     plan.blocks.append(importances)
 
 
+def native_archive_text_check(members: List[NativeArchiveDecoded], name: String, numpy: Bool,
+                              print_mode: Int) raises:
+    """`_archive_string(arrays, name)` for its refusals only: HostGBDT's
+    loader read the loss before it looked the saving class up in the
+    connected loss table (a KeyError there; lane ARCH2 restored that order)."""
+    _ = archive_text_points(members, name, numpy, print_mode)
+
+
 def native_archive_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                              estimator: String, losses: List[String], any_loss: Bool) raises -> NativeArchivePlan:
     """`HostGBDT.from_file` / `host_model`, first part (the old
@@ -507,13 +521,15 @@ def native_archive_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
 
 
 def native_archive_gbdt_text_plan(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
-                                  print_mode: Int, binding_error: String, binding: Bool) raises -> HostArchiveGBDT:
+                                  print_mode: Int, binding_error: String, binding: Bool,
+                                  layout: String) raises -> HostArchiveGBDT:
     """`HostGBDT.from_file` / `host_model`, second part (after CPython decoded
     the text): the parsed model text, its cross-checks against meta and bias,
     the binding the model predicts with (`binding`; else ImportError with
-    `binding_error`), the optional saved numeric_mode, the category map and
-    the importances. Returns the parsed text (the adapter publishes it as
-    `_arrays`, as `host_archive_gbdt_state` does)."""
+    `binding_error`), the optional saved numeric_mode, the loading class's
+    layout refusal (`layout`, where the old loader allocated), the category
+    map and the importances. Returns the parsed text (the adapter publishes
+    it as `_arrays`, as `host_archive_gbdt_state` does)."""
     var parsed = host_archive_gbdt_text(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]]))
     ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
     if archive_i64(meta, 0) != parsed.metadata["n_input_features"] or archive_i64(meta, 1) != parsed.metadata["dim"]:
@@ -527,22 +543,25 @@ def native_archive_gbdt_text_plan(members: List[NativeArchiveDecoded], mut plan:
         if mode != "fast" and mode != "identical":
             raise Error("invalid saved numeric_mode")
         plan.flags |= ARCHIVE_MODE_FAST if mode == "fast" else ARCHIVE_MODE_IDENTICAL
+    archive_layout(layout)
     _gbdt_optional_tail(members, plan, parsed.metadata["n_input_features"])
     plan.ints = [archive_i64(meta, 2)]
     return parsed^
 
 
 def native_archive_public_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                    class_name: String) raises -> NativeArchivePlan:
+                                    class_name: String, layout: String) raises -> NativeArchivePlan:
     """`GradientBoosting.load` (and its subclasses), first part (the old
-    `host_archive_public_gbdt` up to the GBDT binding's model dimension):
-    the saving class, the optional numeric_mode (one string, fast or
-    identical), the loss (`texts[0]`), the model text member, meta and
-    `n_features_in_`, and whether the text holds CTR tables."""
+    `host_archive_public_gbdt` up to the model text's decode): the saving
+    class, the class's layout refusal (`layout`, where the old loader
+    allocated), the optional numeric_mode (one string, fast or identical),
+    the loss (`texts[0]`) and the model text member. After CPython's decode,
+    `native_archive_public_gbdt_meta` reads meta and `n_features_in_`."""
     var plan = NativeArchivePlan()
     var saved = archive_text(members, "estimator", numpy, print_mode)
     if saved != class_name:
         raise Error(archive_where() + " was saved by " + saved + ", not " + class_name)
+    archive_layout(layout)
     var mode = native_archive_field_index(members, "numeric_mode")
     if mode >= 0:
         # `_one_string`: a str, or a list nested one item deep at every level.
@@ -557,11 +576,18 @@ def native_archive_public_gbdt_plan(members: List[NativeArchiveDecoded], numpy: 
             raise Error("mojolearn: invalid saved numeric_mode " + archive_repr_text("numeric_mode"))
     var loss = archive_text(members, "loss", numpy, print_mode)
     var model = archive_exact(members, "model", "<u1")
-    var meta = archive_exact(members, "meta", "<i8")
-    plan.ints = [archive_meta_word(members[meta], 0)]
-    plan.blocks = [model, meta, -1]
+    plan.blocks = [model, -1, -1]
     plan.texts = [loss]
     return plan^
+
+
+def native_archive_public_gbdt_meta(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan) raises:
+    """`GradientBoosting.load`, after the model text's decode (the old order:
+    the decode's UnicodeDecodeError came before these): meta and its first
+    word, `n_features_in_` (`ints[0]`)."""
+    var meta = archive_exact(members, "meta", "<i8")
+    plan.ints = [archive_meta_word(members[meta], 0)]
+    plan.blocks[ARCHIVE_GBDT_META] = meta
 
 
 def native_archive_public_gbdt_ctr(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan) raises:
@@ -651,13 +677,34 @@ def archive_matrix(members: List[NativeArchiveDecoded], name: String, dtype: Str
     return index
 
 
-def archive_ancestry(members: List[NativeArchiveDecoded], ancestry: List[String], numpy: Bool,
+@fieldwise_init
+struct ArchiveClass(Copyable, Movable):
+    """The loading class as the reader checks it (the adapter's one read of
+    the class, UNPACK): the `__name__` of every class of its MRO, and the
+    refusal of its instance-layout check (`host_archive_check_layout`; empty
+    when admitted). The old loaders made that check when they allocated the
+    instance, right after the saving-class check (`host_archive_object`); the
+    reader raises it at that point, so a load whose file and class are both
+    refused reports the old first refusal (lane ARCH2)."""
+    var names: List[String]
+    var layout: String
+
+
+def archive_layout(layout: String) raises:
+    """The loading class's layout refusal, where the old loader allocated."""
+    if layout.byte_length():
+        raise Error(layout)
+
+
+def archive_ancestry(members: List[NativeArchiveDecoded], ancestry: ArchiveClass, numpy: Bool,
                      print_mode: Int) raises:
     """`host_archive_object`'s check: the saving class is one of the loading
-    class's ancestry (its `__name__`s, the adapter's one read of the class)."""
+    class's ancestry (its `__name__`s, the adapter's one read of the class),
+    then its layout check (the allocation that followed)."""
     var saved = archive_text(members, "estimator", numpy, print_mode)
-    for name in ancestry:  # small-loop(ancestry): the loading class's MRO names
+    for name in ancestry.names:  # small-loop(ancestry): the loading class's MRO names
         if name == saved:
+            archive_layout(ancestry.layout)
             return
     raise Error("model archive estimator does not match its connected class")
 
@@ -687,7 +734,7 @@ comptime ARCHIVE_CD_INTERCEPT = 3
 
 
 def native_archive_cd_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, lasso: Bool,
-                           ancestry: List[String]) raises -> NativeArchivePlan:
+                           ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """ElasticNet.load / Lasso.load (the old `host_archive_cd`, in its order):
     meta (4), hyper (3), Lasso's l1_ratio, the saving class, the mode, coef
     (one per feature), the one intercept."""
@@ -736,7 +783,7 @@ comptime ARCHIVE_KMEANS_LABELS = 1
 
 def native_archive_kmeans_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                                metric_names: List[String], metric_codes: List[Int], start_names: List[String],
-                               start_codes: List[Int], ancestry: List[String]) raises -> NativeArchivePlan:
+                               start_codes: List[Int], ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """KMeans.load (the old `host_archive_kmeans`, in its order): meta (9) and
     reals (5), a non-empty model, the metric and init names against the
     connected tables (tables 0 and 1 of the refusal marks) and their codes
@@ -798,7 +845,7 @@ comptime ARCHIVE_DECOMP_RATIO = 4
 
 
 def native_archive_decomposition_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, pca: Bool,
-                                      ancestry: List[String]) raises -> NativeArchivePlan:
+                                      ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """PCA.load / TruncatedSVD.load (the old `host_archive_decomposition`, in
     its order): meta (4 / 2), the saving class, the solver text, the mode,
     components (nc, nf), then PCA's mean, singular values, variances, ratio
@@ -878,7 +925,7 @@ def _archive_words_f64(member: NativeArchiveDecoded) raises -> List[Float64]:
 # eigenvalues, eigenvectors), 2 RBFSampler (random_weights, random_offset); ints = meta, reals = hyper as saved.
 
 def native_archive_kernel_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, kind: Int,
-                               ancestry: List[String]) raises -> NativeArchivePlan:
+                               ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """KernelRidge.load / Nystroem.load / RBFSampler.load (the old
     `host_archive_kernel`, in its order): meta, hyper, the saving class, the
     mode, then the arrays with their exact shapes in the loaders' order."""
@@ -941,7 +988,7 @@ def archive_shape_saved(members: List[NativeArchiveDecoded], name: String, dtype
 # blocks: weights, means, covariances, precisions_cholesky, log_det_chol; ints / reals as saved (6 / 3).
 
 def native_archive_mixture_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                ancestry: List[String]) raises -> NativeArchivePlan:
+                                ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """GaussianMixture.load (the old `host_archive_mixture`, in its order)."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "ints", "<i8")
@@ -974,7 +1021,7 @@ def native_archive_mixture_plan(members: List[NativeArchiveDecoded], numpy: Bool
 # blocks: x, weights (-1 without); ints: meta as saved; reals: bandwidth.
 
 def native_archive_kde_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                            ancestry: List[String]) raises -> NativeArchivePlan:
+                            ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """KernelDensity.load (the old `host_archive_density` kde arm, in its order)."""
     var plan = NativeArchivePlan()
     var meta = archive_count(members, "meta", "<i8", 3, True)
@@ -1004,7 +1051,7 @@ def native_archive_kde_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
 # blocks: components, core_sample_indices, core_labels, labels; ints: meta as saved; reals: eps.
 
 def native_archive_dbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                               metrics: List[String], ancestry: List[String]) raises -> NativeArchivePlan:
+                               metrics: List[String], ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """DBSCAN.load (the old `host_archive_dbscan`, in its order): meta, eps,
     the metric / algorithm texts, the saving class, the mode, the metric
     against the connected names, the four arrays and their counts."""
@@ -1040,7 +1087,7 @@ def native_archive_dbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool,
 # blocks: x, labels; ints: meta as saved (k, nf, n).
 
 def native_archive_agglomerative_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                      metrics: List[String], ancestry: List[String]) raises -> NativeArchivePlan:
+                                      metrics: List[String], ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """AgglomerativeClustering.load (the old `host_archive_agglomerative`, in
     its order; the metric refusal is its constructor check's, table 0)."""
     var plan = NativeArchivePlan()
@@ -1071,7 +1118,7 @@ def native_archive_agglomerative_plan(members: List[NativeArchiveDecoded], numpy
 # blocks: classes, w; ints: n_features_in_, fit_intercept, class count, targets.
 
 def native_archive_logistic_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                 ancestry: List[String]) raises -> NativeArchivePlan:
+                                 ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """LogisticRegression.load (the old `host_archive_logistic`, in its order):
     meta, the saving class, the mode, the classes (at least two), w against
     n_features_in_, fit_intercept and the class count."""
@@ -1115,7 +1162,7 @@ def archive_lower(points: List[UInt32]) -> String:
 
 
 def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, kind: Int,
-                            ancestry: List[String]) raises -> NativeArchivePlan:
+                            ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """The k-neighbors loaders (the old `host_archive_neighbors`, in its order;
     kind 0 nearest, 1 classifier, 2 regressor): meta (6) and p, the
     algorithm, the metric and p for that search, the weights, a nonempty
@@ -1205,7 +1252,7 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
 
 
 def native_archive_radius_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                               ancestry: List[String]) raises -> NativeArchivePlan:
+                               ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """RadiusNeighbors.load, first part (the old `host_archive_radius` up to the
     constructor's refusals, which the adapter runs on the published fields):
     meta (2), radius and p, the metric / algorithm texts, the saving class,
@@ -1276,7 +1323,7 @@ def _arima_order(values: List[Int], label: String) raises:
 
 
 def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, exog: Bool,
-                              ancestry: List[String]) raises -> NativeArchivePlan:
+                              ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """ARIMA.load (the old `host_archive_arima`, in its order): the meta size and
     format checks, the constructor's validation, the trend's intercept, the
     saving class, the saved mode, then each array's shape."""
@@ -1373,7 +1420,7 @@ def archive_listed_table(index: Int) -> String:
 # ints: meta as saved; reals: eigen_tol.
 
 def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                 affinities: List[String], ancestry: List[String]) raises -> NativeArchivePlan:
+                                 affinities: List[String], ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """SpectralClustering.load (the old `host_archive_spectral`, in its order,
     `_validate_params` included; the affinity names are table 0)."""
     var plan = NativeArchivePlan()
@@ -1438,12 +1485,12 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
 # ---- Gaussian process regressor (GaussianProcessRegressor load, `mojolearn-gp-1`) ----
 # blocks: X_train, L, alpha, kinds, params, ls_len, ls; ints / reals as saved (4 / 4), then n.
 
-def native_archive_gpr_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                            ancestry: List[String]) raises -> NativeArchivePlan:
-    """GaussianProcessRegressor.load (the old `host_archive_gpr`, in its order):
-    ints / reals (4 / 4), X_train, L and alpha, the postfix kernel spec and
-    its length-scale table, then the saving class and the mode (the saved
-    kernel object is the adapter's PACK, between the two, as before)."""
+def native_archive_gpr_plan(members: List[NativeArchiveDecoded]) raises -> NativeArchivePlan:
+    """GaussianProcessRegressor.load, first part (the old `host_archive_gpr`,
+    in its order): ints / reals (4 / 4), X_train, L and alpha, the postfix
+    kernel spec and its length-scale table. The adapter then builds the saved
+    kernel object (PACK, with its own refusals), and `native_archive_gpr_class`
+    checks the saving class and the mode, as the old loader ordered them."""
     var plan = NativeArchivePlan()
     var ints = archive_exact(members, "ints", "<i8")
     var reals = archive_exact(members, "reals", "<f8")
@@ -1474,8 +1521,6 @@ def native_archive_gpr_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
         total += archive_i32(members[lengths], i)
     if total != n_ls or members[scales].layout.count != max(n_ls, 1):
         raise Error(archive_where() + " length scale table does not match its node lengths")
-    archive_ancestry(members, ancestry, numpy, print_mode)
-    plan.flags = archive_mode(members, numpy, print_mode)
     plan.blocks = [x, factor, dual, kinds, params, lengths, scales]
     words.append(n)
     plan.ints = words^
@@ -1483,11 +1528,19 @@ def native_archive_gpr_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     return plan^
 
 
+def native_archive_gpr_class(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
+                             print_mode: Int, ancestry: ArchiveClass) raises:
+    """GaussianProcessRegressor.load, second part (after the saved kernel
+    object): the saving class (with the layout check) and the saved mode."""
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+
+
 # ---- isolation forest (IsolationForest load `mojolearn-iforest-1` / `-2`; host_model of `-1`) ----
 # ints: the eleven saved ints; reals: the four saved reals; blocks: x, or the five forest members.
 
 def native_archive_iforest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                ancestry: List[String]) raises -> NativeArchivePlan:
+                                ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """host_model of an IsolationForest file (the old `host_archive_iforest`, in
     its order): ints (11) and reals (4), the knob checks, x, the saving
     class, the mode."""

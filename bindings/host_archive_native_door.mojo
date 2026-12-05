@@ -60,6 +60,8 @@ from core.native_archive_reader import (
     native_archive_knn_plan, native_archive_radius_plan, native_archive_radius_index,
     native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE, native_archive_spectral_plan, native_archive_gpr_plan,
     native_archive_iforest_plan, native_archive_public_iforest_plan, native_archive_public_iforest_tail,
+    ArchiveClass, native_archive_forest_device, native_archive_text_check, native_archive_public_gbdt_meta,
+    native_archive_gpr_class,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -210,13 +212,13 @@ def host_archive_decomposition(cls: PythonObject, members: List[NativeArchiveDec
                                context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     # The refusals keep PCA.load's and TruncatedSVD.load's wording (the reader's).
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_decomposition_plan(members, classical_numpy(context), print_mode, pca, ancestry)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     var solver = host_archive_text_pack(members, "svd_solver" if pca else "algorithm", context)
     py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
@@ -258,10 +260,32 @@ def host_archive_held(arrays: PythonObject, name: String, dtype: String, count: 
     return value
 
 
-def host_archive_ancestry(cls: PythonObject) raises -> List[String]:
+def host_archive_layout_refusal(cls: PythonObject, context: PythonObject) raises -> String:
+    """UNPACK of `host_archive_allocate`'s class check (`host_archive_check_layout`):
+    its refusal text, or empty when the class is admitted. The reader raises
+    it where the old loader allocated (lane ARCH2: the allocation had moved
+    after every schema check); `host_archive_new` then allocates unchecked."""
+    try:
+        host_archive_check_layout(cls, context)
+    except error:
+        return String(error)
+    return String("")
+
+
+def host_archive_new(cls: PythonObject) raises -> PythonObject:
+    """`object.__new__(cls)` of a class whose layout the reader already
+    admitted (`host_archive_allocate` without its repeated check)."""
+    var b = native_loaded_module("builtins")
+    var model = py_call(b.object.__new__, cls)
+    return model
+
+
+def host_archive_ancestry(cls: PythonObject, context: PythonObject) raises -> ArchiveClass:
     """UNPACK of `host_archive_object`'s class read: the ordinary-class
     refusal, then the `__name__` of every class of the loading class's MRO
-    (the reader compares the saving class against them)."""
+    (the reader compares the saving class against them) and the class's
+    layout refusal (raised by the reader right after that match, where the
+    old loader allocated)."""
     var nk = host_tree_archive_keys()
     var b = builtin_types()
     if py_type(cls) is not b[].t_type:
@@ -270,7 +294,7 @@ def host_archive_ancestry(cls: PythonObject) raises -> List[String]:
     var names = List[String](capacity=len(mro))
     for i in range(len(mro)):  # driver-loop: connected class ancestry metadata
         names.append(String(py=mro[i].__name__))
-    return names^
+    return ArchiveClass(names^, host_archive_layout_refusal(cls, context))
 
 
 def host_archive_cd(cls: PythonObject, members: List[NativeArchiveDecoded], lasso: Bool, path: PythonObject,
@@ -278,13 +302,13 @@ def host_archive_cd(cls: PythonObject, members: List[NativeArchiveDecoded], lass
     var nk = host_tree_archive_keys()
     # The refusals keep ElasticNet.load's and Lasso.load's wording and order (the reader's);
     # the fields follow the constructor's, then the loader's, assignments.
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_cd_plan(members, classical_numpy(context), print_mode, lasso, ancestry)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_alpha, plan.reals[ARCHIVE_CD_ALPHA])
     py_setitem(fields, nk[].k_l1_ratio, plan.reals[ARCHIVE_CD_RATIO])
@@ -318,13 +342,13 @@ def host_archive_kernel(cls: PythonObject, members: List[NativeArchiveDecoded], 
     # The refusals keep KernelRidge.load's, Nystroem.load's and
     # RBFSampler.load's wording and order (the reader's): meta, hyper,
     # numeric_mode, then the arrays in the order the loaders read them.
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_kernel_plan(members, classical_numpy(context), print_mode, kind, ancestry)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     var gamma = plan.reals[0]
@@ -460,14 +484,14 @@ def host_archive_kmeans(cls: PythonObject, members: List[NativeArchiveDecoded], 
     var start_names = List[String]()
     var start_codes = List[Int]()
     host_archive_table(starts, start_names, start_codes)
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_kmeans_plan(members, classical_numpy(context), print_mode, metric_names, metric_codes,
                                           start_names, start_codes, ancestry)
     except error:
         raise Error(host_archive_refusal_in(String(error), members, path, context, Python.tuple(metrics, starts)))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_clusters, plan.ints[0])
     py_setitem(fields, nk[].k_init, host_archive_text_pack(members, "init", context))
@@ -507,7 +531,7 @@ def host_archive_mixture(cls: PythonObject, members: List[NativeArchiveDecoded],
                          context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     # The refusals keep GaussianMixture.load's wording and order (the reader's).
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_mixture_plan(members, classical_numpy(context), print_mode, ancestry)
@@ -515,7 +539,7 @@ def host_archive_mixture(cls: PythonObject, members: List[NativeArchiveDecoded],
         raise Error(host_archive_refusal(String(error), members, path, context))
     var k = plan.ints[0]
     var d = plan.ints[1]
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_components, k)
     py_setitem(fields, nk[].k_covariance_type, host_archive_text_pack(members, "covariance_type", context))
@@ -565,13 +589,13 @@ def host_archive_density(cls: PythonObject, members: List[NativeArchiveDecoded],
     var nk = host_tree_archive_keys()
     if not kde:
         return host_archive_dbscan(cls, members, path, context, print_mode)
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_kde_plan(members, classical_numpy(context), print_mode, ancestry)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
@@ -598,13 +622,13 @@ def host_archive_dbscan(cls: PythonObject, members: List[NativeArchiveDecoded], 
     """DBSCAN.load: the refusals keep the Python loader's wording and order (the reader's)."""
     var nk = host_tree_archive_keys()
     var metrics = host_archive_names(py_item(context, nk[].k_host_archive_dbscan_metrics))
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_dbscan_plan(members, classical_numpy(context), print_mode, metrics, ancestry)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_eps, plan.reals[0])
     py_setitem(fields, nk[].k_min_samples, plan.ints[2])
@@ -630,7 +654,7 @@ def host_archive_agglomerative(cls: PythonObject, members: List[NativeArchiveDec
     # (the metric refusal is its constructor check's; the reader's).
     var metrics = py_item(context, nk[].k_host_archive_agglo_metrics)
     var names = host_archive_names(metrics)
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_agglomerative_plan(members, classical_numpy(context), print_mode, names, ancestry)
@@ -639,7 +663,7 @@ def host_archive_agglomerative(cls: PythonObject, members: List[NativeArchiveDec
     var k = plan.ints[0]
     var nf = plan.ints[1]
     var n = plan.ints[2]
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_clusters, k)
     py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
@@ -667,7 +691,7 @@ def host_archive_logistic(cls: PythonObject, members: List[NativeArchiveDecoded]
     var nk = host_tree_archive_keys()
     # The refusals keep LogisticRegression.load's wording and order (the reader's); the
     # fields follow the constructor's, then the loader's, assignments.
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_logistic_plan(members, classical_numpy(context), print_mode, ancestry)
@@ -675,7 +699,7 @@ def host_archive_logistic(cls: PythonObject, members: List[NativeArchiveDecoded]
         raise Error(host_archive_refusal(String(error), members, path, context))
     var nf = plan.ints[0]
     var intercept = plan.ints[1] != 0
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_penalty, "l2")
     py_setitem(fields, nk[].k_tol, 0.0001)
@@ -720,7 +744,7 @@ def host_archive_arima(cls: PythonObject, members: List[NativeArchiveDecoded], e
     # The refusals keep ARIMA.load's wording and order (the reader's): the meta size and
     # format checks, the constructor's validation, the trend's intercept,
     # the saved mode, then each array's shape.
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_arima_plan(members, classical_numpy(context), print_mode, exog, ancestry)
@@ -736,7 +760,7 @@ def host_archive_arima(cls: PythonObject, members: List[NativeArchiveDecoded], e
     if (plan.flags & ARCHIVE_ARIMA_TREND_NONE) == 0:
         trend_arg = host_archive_text_pack(members, "trend", context)
     var method_code = plan.flags >> 4
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_order, Python.tuple(p, plan.ints[1], q))
     py_setitem(fields, nk[].k_seasonal_order, Python.tuple(sp, plan.ints[4], sq, plan.ints[6]))
@@ -1005,13 +1029,13 @@ def host_archive_radius(cls: PythonObject, members: List[NativeArchiveDecoded], 
     """RadiusNeighbors.load: the object, attributes and refusals (wording
     and order) of the Python loader it replaced."""
     var nk = host_tree_archive_keys()
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_radius_plan(members, classical_numpy(context), print_mode, ancestry)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     # The constructor's attributes, in its order.
     py_setitem(fields, nk[].k_radius, plan.reals[0])
@@ -1041,14 +1065,14 @@ def host_archive_neighbors(cls: PythonObject, members: List[NativeArchiveDecoded
     var nk = host_tree_archive_keys()
     # kind: 0 nearest, 1 classifier, 2 regressor (RadiusNeighbors is
     # host_archive_radius). The checks are the reader's (native_archive_knn_plan).
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_knn_plan(members, classical_numpy(context), print_mode, kind, ancestry)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
     var n = plan.ints[1]
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
@@ -1082,7 +1106,7 @@ def host_archive_neighbors(cls: PythonObject, members: List[NativeArchiveDecoded
 def host_archive_iforest(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
                          context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_iforest_plan(members, classical_numpy(context), print_mode, ancestry)
@@ -1102,7 +1126,7 @@ def host_archive_iforest(cls: PythonObject, members: List[NativeArchiveDecoded],
     var features_frac = plan.reals[1]
     var contamination = plan.reals[2]
     var x = host_archive_exact_pack(members[plan.blocks[0]], "<f4", context)
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     py_setitem(fields, nk[].k_n_estimators, trees)
@@ -1210,7 +1234,7 @@ def host_archive_spectral(cls: PythonObject, members: List[NativeArchiveDecoded]
     var nk = host_tree_archive_keys()
     var affinities = py_item(context, nk[].k_host_archive_spectral_affinities)
     var names = host_archive_names(affinities)
-    var ancestry = host_archive_ancestry(cls)
+    var ancestry = host_archive_ancestry(cls, context)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_spectral_plan(members, classical_numpy(context), print_mode, names, ancestry)
@@ -1225,7 +1249,7 @@ def host_archive_spectral(cls: PythonObject, members: List[NativeArchiveDecoded]
     var nf = plan.ints[7]
     var tol = plan.reals[0]
     var affinity = host_archive_text_pack(members, "affinity", context)
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_clusters, clusters)
     py_setitem(fields, nk[].k_n_components, k)
@@ -1446,10 +1470,9 @@ def host_archive_gpr(cls: PythonObject, members: List[NativeArchiveDecoded], pat
     # The refusals keep GaussianProcessRegressor.load's wording and order (the reader's); the
     # fields follow the constructor's, _validate_params's, then the loader's
     # assignments.
-    var ancestry = host_archive_ancestry(cls)
     var plan = NativeArchivePlan()
     try:
-        plan = native_archive_gpr_plan(members, classical_numpy(context), print_mode, ancestry)
+        plan = native_archive_gpr_plan(members)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
     var d = plan.ints[0]
@@ -1475,7 +1498,14 @@ def host_archive_gpr(cls: PythonObject, members: List[NativeArchiveDecoded], pat
     var kernel = host_archive_allocate(py_item(context, nk[].k_host_archive_gp_saved_kernel), context)
     py_setitem(sequential_fields(kernel), nk[].k__SavedKernel__nodes, nodes)
     var alpha = plan.reals[0]
-    var model = host_archive_allocate(cls, context)
+    # The saving class (with the layout check) and the saved mode after the kernel object, as the old
+    # loader ordered them (host_archive_object, then host_archive_mode).
+    var ancestry = host_archive_ancestry(cls, context)
+    try:
+        native_archive_gpr_class(members, plan, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_kernel, kernel)
     py_setitem(fields, nk[].k_alpha, alpha)
@@ -2199,9 +2229,14 @@ def host_archive_forest(cls: PythonObject, members: List[NativeArchiveDecoded], 
     py_setitem(fields, nk[].k_estimator, estimator)
     py_setitem(fields, nk[].k_family, metadata[0])
     py_setitem(fields, nk[].k_is_classifier, classifier)
-    # The file's `device` member is read for its refusal only (by the reader); a loaded model
+    # The file's `device` member is read for its refusal only (by the reader, here: after the binding
+    # checks and the allocation, as the old loader read it); a loaded model
     # carries device=None, this installation's device, as every other loader
     # of this door writes it (lane dw-core round 2).
+    try:
+        native_archive_forest_device(members, plan, numpy, print_mode)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     py_setitem(fields, nk[].k_device, PythonObject(None))
     py_setitem(fields, nk[].k__inference_engine, "parallel_groves" if groves else "sequential")
     py_setitem(fields, nk[].k__groves, PythonObject(None))
@@ -2232,10 +2267,11 @@ def host_archive_public_forest(cls: PythonObject, members: List[NativeArchiveDec
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_public_forest_plan(members, classical_numpy(context), print_mode,
-                                                 String(py=cls.__name__), groves, extra)
+                                                 String(py=cls.__name__), host_archive_layout_refusal(cls, context),
+                                                 groves, extra)
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     # The file's `device` member is read for its refusal only (by the reader); a loaded model
     # carries device=None, this installation's device (lane dw-trees).
@@ -2293,6 +2329,11 @@ def host_archive_gbdt(cls: PythonObject, members: List[NativeArchiveDecoded], pa
     var nk = host_tree_archive_keys()
     var numpy = classical_numpy(context)
     var estimator = host_archive_text_pack(members, "estimator", context)
+    # The loss's refusals come before the saving class's lookup (its KeyError), as the old loader read them.
+    try:
+        native_archive_text_check(members, "loss", numpy, print_mode)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     var losses = py_item(context, nk[].k_host_archive_gbdt_estimators)[estimator]
     var names = List[String]()
     if losses is not None:
@@ -2310,7 +2351,8 @@ def host_archive_gbdt(cls: PythonObject, members: List[NativeArchiveDecoded], pa
         binding_error = String(py_item(context, nk[].k_host_archive_forest_binding_error))
     var parsed = HostArchiveGBDT(Dict[String, List[Int32]](), Dict[String, List[Float32]](), Dict[String, Int](), 0.0, False)
     try:
-        parsed = native_archive_gbdt_text_plan(members, plan, numpy, print_mode, binding_error, module is not None)
+        parsed = native_archive_gbdt_text_plan(members, plan, numpy, print_mode, binding_error, module is not None,
+                                               host_archive_layout_refusal(cls, context))
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
     var state = host_archive_gbdt_state_pack(parsed, context)
@@ -2318,7 +2360,7 @@ def host_archive_gbdt(cls: PythonObject, members: List[NativeArchiveDecoded], pa
     var mode = PythonObject(None)
     if plan.flags != 0:
         mode = host_archive_text_pack(members, "numeric_mode", context)
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_estimator, estimator)
     py_setitem(fields, nk[].k_loss, loss)
@@ -2363,10 +2405,11 @@ def host_archive_public_gbdt(cls: PythonObject, members: List[NativeArchiveDecod
     var b = builtin_types()
     var plan = NativeArchivePlan()
     try:
-        plan = native_archive_public_gbdt_plan(members, classical_numpy(context), print_mode, String(py=cls.__name__))
+        plan = native_archive_public_gbdt_plan(members, classical_numpy(context), print_mode, String(py=cls.__name__),
+                                               host_archive_layout_refusal(cls, context))
     except error:
         raise Error(host_archive_refusal(String(error), members, path, context))
-    var model = host_archive_allocate(cls, context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_numeric_mode, PythonObject(None))
     if plan.flags != 0:
@@ -2374,6 +2417,11 @@ def host_archive_public_gbdt(cls: PythonObject, members: List[NativeArchiveDecod
     py_setitem(fields, nk[].k_loss, host_archive_text_pack(members, "loss", context))
     var text = host_archive_utf8_pack(members[plan.blocks[ARCHIVE_GBDT_MODEL]], context)
     py_setitem(fields, nk[].k_model_, text)
+    # meta after the decode (its UnicodeDecodeError first), as the old loader read them.
+    try:
+        native_archive_public_gbdt_meta(members, plan)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_GBDT_FEATURES])
     native_archive_public_gbdt_ctr(members, plan)
     # `obj._bind("_mojolearn_gbdt")`: the saved mode, else the process default.
