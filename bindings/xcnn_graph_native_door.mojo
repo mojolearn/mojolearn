@@ -51,8 +51,8 @@ from bindings.xcnn_common_door import (
 )
 from core.entry_table import EntryRef
 from x_cnn.graph_layer_run import (
-    GraphCalls, GraphEdges, GraphViews, SageShape, SageEntries, SageWeights, SageGrads, SageSaved, graph_edges_run,
-    graph_views_run, gcn_graph_run, gcn_backward_host_run, gcn_forward_host_run, sage_forward_host_run,
+    GraphCalls, GraphEdgeWords, GraphViews, SageShape, SageEntries, SageWeights, SageGrads, SageSaved,
+    gcn_graph_edges_run, sage_graph_edges_run, gcn_backward_host_run, gcn_forward_host_run, sage_forward_host_run,
     sage_backward_saved_run,
 )
 from bindings.xcnn_sage_saved_owner_pack import SageSavedOwner, sage_saved_owner_new
@@ -64,10 +64,12 @@ from x_cnn.graph_run import (
     graph_run_check_channels, graph_run_check_features, graph_run_check_aggr, graph_run_aggr_kind,
     graph_run_sage_res_form, graph_run_gcn_bound, graph_run_fan_in_bound, graph_run_ones,
     graph_run_csr_build, graph_run_gather, graph_run_vals_t,
-    graph_run_linear_forward, graph_run_linear_forward_m, graph_run_linear_backward,
-    graph_run_res_free, graph_run_csr_upload, graph_run_download, graph_run_gcn_loops,
-    graph_run_gcn_norm, graph_run_gemm_m, graph_run_spmm_m, graph_run_bias_m, graph_run_add_m,
-    graph_run_graph_op_m, graph_run_gcn_backward, graph_run_sage_backward,
+    graph_run_linear_forward, graph_run_linear_backward, graph_run_gcn_loops,
+    graph_run_gcn_norm, graph_run_gcn_backward, graph_run_sage_backward,
+)
+from x_cnn.graph_dev_run import (
+    GraphDevAttach, SageDevIo, graph_dev_attach_run, gcn_forward_dev_run, gcn_backward_dev_run,
+    sage_forward_dev_run, sage_backward_dev_run,
 )
 from bindings.xcnn_keys_unpack import (
     xcnn_keys, XCNN_OPN_GCN_BACKWARD, XCNN_OPN_GCN_CACHED, XCNN_OPN_GCN_CACHED_SET, XCNN_OPN_GCN_FORWARD,
@@ -338,13 +340,14 @@ struct GraphDoorCalls(GraphCalls, Movable):
             graph_run_sage_backward(self.entry, addrs, n, d, f, nnz, kind, norm, root, False, True, project)
 
 
-def _edges_run(mut calls: GraphDoorCalls, ei: PythonObject, n: Int) raises -> GraphEdges:
-    """UNPACK the admitted edge view's words; RUN the int32 conversion
-    (x_cnn/graph_layer_run.mojo `graph_edges_run`)."""
-    var edges = graph_edges_run(calls, Int(py=ei[3]), Int(py=ei[2][0]), Int(py=ei[2][1]), Int(py=ei[1][1]),
-                                Int(py=ei[4]), Int(py=ei[5]), Bool(py=ei[7]), n)
-    _ = ei  # the view's buffer pin stays alive through the conversion
-    return edges
+def _edge_words(ei: PythonObject) raises -> GraphEdgeWords:
+    """UNPACK the admitted edge view's words (the words `_edges_run` read;
+    lane FW-CNN wave 6: the int32 conversion is the first step of the graph
+    build's one call, x_cnn/graph_layer_run.mojo `gcn_graph_edges_run` /
+    `sage_graph_edges_run`). The caller keeps `ei` (its buffer pin) alive
+    through that call."""
+    return GraphEdgeWords(Int(py=ei[3]), Int(py=ei[2][0]), Int(py=ei[2][1]), Int(py=ei[1][1]), Int(py=ei[4]),
+                          Int(py=ei[5]), Bool(py=ei[7]))
 
 
 def _graph_pack(calls: GraphDoorCalls, v: GraphViews) raises -> PythonObject:
@@ -373,22 +376,8 @@ def _graph_admit(g: PythonObject, context: PythonObject) raises:
         _ = xcnn_addr(array)
 
 
-def _vals_t(entries: PythonObject, g: PythonObject, vals_f: PythonObject, context: PythonObject) raises -> PythonObject:
-    var nk = xcnn_keys()
-    var nnz = Int(py=py_item(g, nk[].k_nnz))
-    var out = xcnn_host_f32([nnz], context)
-    var a_vals = xcnn_ptr(vals_f)
-    var a_order_f = xcnn_ptr(py_item(g, nk[].k_order_f))
-    var a_order_t = xcnn_ptr(py_item(g, nk[].k_order_t))
-    var a_out = xcnn_ptr(out)
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        graph_run_vals_t(key, a_vals, a_order_f, a_order_t, a_out, nnz)
-    _ = out
-    _ = vals_f
-    _ = g
-    return out
+# Lane FW-CNN (wave 6): `_vals_t` (the host transposed values, its own crossing) is deleted: `_graph_dev` allocates
+# its array and the computation is a step of x_cnn/graph_dev_run.mojo `graph_dev_attach_run` (rg: no other caller).
 
 
 # ---------------------------------------------------------------- host operations
@@ -427,29 +416,9 @@ def _linear_forward(lin: PythonObject, x: PythonObject, context: PythonObject) r
 
 # ---------------------------------------------------------------- resident graph
 
-def _adopt(dev: PythonObject, entries: PythonObject, name: String, h: Int, n: Int, context: PythonObject) raises:
-    """`_Dev.adopt(name, h, n)`."""
-    var nk = xcnn_keys()
-    var table = py_item(xcnn_dev_fields(dev, context), nk[].k_h)
-    var cur = py_call(table.pop, name, PythonObject(None))
-    if cur is not None:
-        var old = xcnn_word(cur[0])
-        var key = xcnn_ref(entries)
-        var py = Python()
-        with GILReleased(py):
-            graph_run_res_free(key, old)
-    py_setitem(table, name, Python.tuple(h, max(n, 1)))
-
-
-def _csr_upload(entries: PythonObject, csr: PythonObject, n: Int, nnz: Int) raises -> Int:
-    """One CSR view to a resident buffer (RUN `graph_run_csr_upload`)."""
-    var a_csr = xcnn_ptr(csr)
-    var key = xcnn_ref(entries)
-    var h = 0
-    var py = Python()
-    with GILReleased(py):
-        h = graph_run_csr_upload(key, a_csr, n, nnz)
-    return h
+# Lane FW-CNN (wave 6): `_adopt` (an old view popped and freed, the new one inserted) and `_csr_upload` (one CSR view
+# made resident) are deleted: their steps are `_graph_dev`'s table writes and x_cnn/graph_dev_run.mojo
+# `graph_dev_attach_run` (rg: no other caller of either; the `_adopt` of sequence/ and tsa_autoarima are their own).
 
 
 def _graph_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject, dev: PythonObject, g: PythonObject,
@@ -464,12 +433,49 @@ def _graph_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject,
         return
     var n = Int(py=py_item(g, nk[].k_n))
     var nnz = Int(py=py_item(g, nk[].k_nnz))
-    _adopt(dev, entries, "csr_f", _csr_upload(entries, py_item(g, nk[].k_csr_f), n, nnz), Int(py=py_item(g, nk[].k_csr_f).size), context)
-    _adopt(dev, entries, "csr_t", _csr_upload(entries, py_item(g, nk[].k_csr_t), n, nnz), Int(py=py_item(g, nk[].k_csr_t).size), context)
+    # UNPACK (lane FW-CNN wave 6): the values admitted, the host transposed values' array, the value arrays taken
+    # from the table (the ones `xcnn_dev_upload` took), the old CSR views popped from the table; RUN: the device
+    # program as one call (x_cnn/graph_dev_run.mojo `graph_dev_attach_run`); PACK: the new views into the table.
+    var csr_f = py_item(g, nk[].k_csr_f)
+    var csr_t = py_item(g, nk[].k_csr_t)
     var vf = xcnn_f32(vals_f, "values", context)
-    var vt = _vals_t(entries, g, vf, context) if vals_t is None else xcnn_f32(vals_t, "values", context)
-    _ = xcnn_dev_upload(layer, entries, "vals_f", vf if Int(py=vf.size) else xcnn_host_f32([1], context), context)
-    _ = xcnn_dev_upload(layer, entries, "vals_t", vt if Int(py=vt.size) else xcnn_host_f32([1], context), context)
+    var compute_t = vals_t is None
+    var vt = xcnn_host_f32([nnz], context) if compute_t else xcnn_f32(vals_t, "values", context)
+    var vf_up = vf if Int(py=vf.size) else xcnn_host_f32([1], context)   # a value block of no entry: one zero word
+    var vt_up = vt if Int(py=vt.size) else xcnn_host_f32([1], context)
+    var vf_count = Int(py=vf_up.size)
+    var vt_count = Int(py=vt_up.size)
+    var vf_h = xcnn_dev_get_f(fields, entries, "vals_f", vf_count, context)
+    var vt_h = xcnn_dev_get_f(fields, entries, "vals_t", vt_count, context)
+    var order_f = py_item(g, nk[].k_order_f)
+    var order_t = py_item(g, nk[].k_order_t)
+    var attach = GraphDevAttach(
+        0, 0, xcnn_ptr(csr_f), xcnn_ptr(csr_t), n, nnz, xcnn_ptr(vf) if compute_t else 0, compute_t,
+        xcnn_ptr(order_f) if compute_t else 0, xcnn_ptr(order_t) if compute_t else 0,
+        xcnn_ptr(vt) if compute_t else 0, xcnn_ptr(vf_up), vf_count, xcnn_word(vf_h), xcnn_ptr(vt_up), vt_count,
+        xcnn_word(vt_h))
+    # the old views leave the table last, after every admission, right before the run that frees them
+    var table = py_item(xcnn_dev_fields(dev, context), nk[].k_h)
+    var old_f = py_call(table.pop, "csr_f", PythonObject(None))
+    var old_t = py_call(table.pop, "csr_t", PythonObject(None))
+    attach.old_f = 0 if old_f is None else xcnn_word(old_f[0])
+    attach.old_t = 0 if old_t is None else xcnn_word(old_t[0])
+    var key = xcnn_ref(entries)
+    var hf = 0
+    var ht = 0
+    var py = Python()
+    with GILReleased(py):
+        var made = graph_dev_attach_run(key, attach)
+        hf = made[0]
+        ht = made[1]
+    _ = vf  # every host array the run read stays alive through the call above
+    _ = vt
+    _ = vf_up
+    _ = vt_up
+    _ = order_f
+    _ = order_t
+    py_setitem(table, "csr_f", Python.tuple(hf, max(Int(py=csr_f.size), 1)))
+    py_setitem(table, "csr_t", Python.tuple(ht, max(Int(py=csr_t.size), 1)))
     py_setitem(fields, nk[].k__gdev_for, tag)
     py_setitem(fields, nk[].k__gdev_g, g)
 
@@ -487,55 +493,10 @@ def _dev_pair(dev: PythonObject, first: String, second: String, context: PythonO
     return Python.tuple(table[PythonObject(first)][0], table[PythonObject(second)][0])
 
 
-def _download(entries: PythonObject, h: PythonObject, out_buf: PythonObject) raises:
-    """`dev.download(h, out)`."""
-    var word = xcnn_word(h)
-    var a_out = xcnn_ptr(out_buf)
-    var count = Int(py=out_buf.size)
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        graph_run_download(key, word, a_out, count)
-
-
-# Resident entry calls: the boundary converts every handle and address to a
-# word first, then one RUN call with the GIL released (as `xcnn_call` did).
-
-def _gemm_m(entries: PythonObject, a: Int, b: Int, dst: Int, flags: Int, m: Int, n: Int, k: Int, op: Int) raises:
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        graph_run_gemm_m(key, a, b, dst, flags, m, n, k, op)
-
-
-def _spmm_m(entries: PythonObject, vals: Int, h: Int, csr: Int, dst: Int, flags: Int, n: Int, cols: Int, nnz: Int,
-            mode: Int) raises:
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        graph_run_spmm_m(key, vals, h, csr, dst, flags, n, cols, nnz, mode)
-
-
-def _bias_m(entries: PythonObject, a: Int, bias: Int, dst: Int, flags: Int, count: Int, cols: Int) raises:
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        graph_run_bias_m(key, a, bias, dst, flags, count, cols)
-
-
-def _add_m(entries: PythonObject, a: Int, b: Int, dst: Int, flags: Int, count: Int) raises:
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        graph_run_add_m(key, a, b, dst, flags, count)
-
-
-def _graph_op_m(entries: PythonObject, a: Int, b: Int, aux: Int, dst: Int, csr: Int, flags: Int, n: Int, cols: Int,
-                nnz: Int, kind: Int) raises:
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        graph_run_graph_op_m(key, a, b, aux, dst, csr, flags, n, cols, nnz, kind)
+# Lane FW-CNN (wave 6): the per-entry wrappers `_download`, `_gemm_m`, `_spmm_m`, `_bias_m`, `_add_m` and
+# `_graph_op_m` (each resolved the entry and released the GIL for one step of a device program the door composed)
+# are deleted: the programs are x_cnn/graph_dev_run.mojo `gcn_forward_dev_run` / `sage_forward_dev_run`, one call
+# each (rg: no other caller; the `_download` of survx/ and gaussian_process/ are their own).
 
 
 # ---------------------------------------------------------------- GCNConv
@@ -544,18 +505,21 @@ def _gcn_graph(fields: PythonObject, entries: PythonObject, n: Int, edge_index: 
                context: PythonObject) raises -> PythonObject:
     """`GCNConv._graph(n, edge_index, edge_weight)`: (g, vals). UNPACK the
     edge view and the weights' address; RUN x_cnn/graph_layer_run.mojo
-    `gcn_graph_run`; PACK the cached record."""
+    `gcn_graph_edges_run` (the edge conversion and `gcn_graph_run`, one
+    call; lane FW-CNN wave 6: two RUN steps here before); PACK the cached
+    record."""
     var calls = GraphDoorCalls(entries, context)
-    var edges = _edges_run(calls, edge_index, n)
+    var words = _edge_words(edge_index)
     var weight = 0
     var weight_count = 0
     if edge_weight is not None:
         weight_count = xcnn_size(xcnn_shape(edge_weight))
         weight = xcnn_ptr(edge_weight)
     var nk = xcnn_keys()
-    var gv = gcn_graph_run(calls, edges, n, weight, weight_count, Bool(py=py_item(fields, nk[].k_normalize)),
-                           Bool(py=py_item(fields, nk[].k_add_self_loops)), Bool(py=py_item(fields, nk[].k_improved)),
-                           xcnn_idn(entries, XCNN_F_GRAPH))
+    var gv = gcn_graph_edges_run(calls, words, n, weight, weight_count, Bool(py=py_item(fields, nk[].k_normalize)),
+                                 Bool(py=py_item(fields, nk[].k_add_self_loops)),
+                                 Bool(py=py_item(fields, nk[].k_improved)), xcnn_idn(entries, XCNN_F_GRAPH))
+    _ = edge_index  # the edge view's buffer pin stays alive through the conversion
     _ = edge_weight  # keep the Python object alive through the copy above
     return Python.tuple(_graph_pack(calls, gv.views), calls.item(gv.vals))
 
@@ -572,10 +536,20 @@ def _gcn_forward_dev(layer: PythonObject, fields: PythonObject, entries: PythonO
     var w = _snapshot(py_item(fields, nk[].k_weight_), "weight_", context)
     graph_run_check_gcn_weight(xcnn_shape(w), f_out, d_in)
     var xt = xcnn_is_t(x, context)
-    var xh = x.h if xt else xcnn_dev_upload(layer, entries, "x", x, context)
+    # UNPACK (lane FW-CNN wave 6): a host x's array "x" from the table (the one `xcnn_dev_upload` took; its upload
+    # is the run's first step), the scratch and output arrays in the old order, the bias admitted; RUN: the
+    # upload, GEMM, SpMM and the bias rows or the read-back as ONE call (x_cnn/graph_dev_run.mojo
+    # `gcn_forward_dev_run`; four crossings before, each resolving the entry)
+    var x_src = 0
+    var x_count = 0
+    var xh = PythonObject(None)
+    if xt:
+        xh = x.h
+    else:
+        x_count = Int(py=x.size)
+        xh = xcnn_dev_get_f(fields, entries, "x", x_count, context)
+        x_src = xcnn_ptr(x)
     var hh = xcnn_dev_get_f(fields, entries, "h", n * f_out, context)
-    _gemm_m(entries, xcnn_word(xh), xcnn_ptr(w), xcnn_word(hh), 0b101, n, f_out, d_in, 1)
-    _ = w  # keep the Python object alive through the native call above
     var bias = Bool(py=py_item(fields, nk[].k_bias))
     # fx-cnn-layers (2026-11-18): the resident output takes the unfilled
     # allocation under the resident glue (`xcnn_out_new`, as the pools, the
@@ -589,20 +563,28 @@ def _gcn_forward_dev(layer: PythonObject, fields: PythonObject, entries: PythonO
     var out = xcnn_out_new(entries, [n, f_out], context) if xt else xcnn_host_f32([n, f_out], context)
     var oh = out.h if (xt and not bias) else xcnn_dev_get_f(fields, entries, "o", n * f_out, context)
     var _hv1 = _dev_pair(dev, "vals_f", "csr_f", context)   # one owner admission for both handles
-    _spmm_m(entries, xcnn_word(_hv1[0]), xcnn_word(hh), xcnn_word(_hv1[1]), xcnn_word(oh), 0b1111, n, f_out,
-            Int(py=py_item(g, nk[].k_nnz)), 0)
+    # the bias admitted before the run (it was admitted between the SpMM and the bias rows; the same refusal, and
+    # the only one after the weight's)
+    var bv = PythonObject(None)
+    var b_addr = 0
     if bias:
-        var bv = _snapshot(py_item(fields, nk[].k_bias_), "bias_", context)
+        bv = _snapshot(py_item(fields, nk[].k_bias_), "bias_", context)
         graph_run_check_bias(Int(py=bv.size), f_out)
-        if xt:
-            _bias_m(entries, xcnn_word(oh), xcnn_ptr(bv), xcnn_word(out.h), 0b101, n * f_out, f_out)
-            _ = bv  # keep the Python object alive through the native call above
-        else:
-            _bias_m(entries, xcnn_word(oh), xcnn_ptr(bv), xcnn_ptr(out), 0b001, n * f_out, f_out)
-            _ = bv  # keep the Python object alive through the native call above
-            _ = out  # keep the Python object alive through the native call above
-    elif not xt:
-        _download(entries, oh, out)
+        b_addr = xcnn_ptr(bv)
+    var oh_word = xcnn_word(oh)
+    # the output word: `oh` itself for a resident output with no bias (no second read of out.h)
+    var y_word = oh_word if (xt and not bias) else (xcnn_word(out.h) if xt else xcnn_ptr(out))
+    var words: List[Int] = [xcnn_word(xh), xcnn_ptr(w), xcnn_word(hh), xcnn_word(_hv1[0]), xcnn_word(_hv1[1]),
+                            oh_word]
+    var nnz = Int(py=py_item(g, nk[].k_nnz))
+    var key = xcnn_ref(entries)
+    var py = Python()
+    with GILReleased(py):
+        gcn_forward_dev_run(key, x_src, x_count, words[0], words[1], words[2], words[3], words[4], words[5], bias,
+                            b_addr, y_word, xt, n, f_out, d_in, nnz)
+    _ = w  # keep the Python objects alive through the native call above
+    _ = bv
+    _ = out
     py_setitem(fields, nk[].k__x, x)
     py_setitem(fields, nk[].k__g, g)
     py_setitem(fields, nk[].k__vals, vals)
@@ -723,17 +705,32 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
         var ones = _ones(Int(py=py_item(g, nk[].k_nnz)), context)
         _graph_dev(layer, fields, entries, dev, g, ones, ones, context)
     var xt = xcnn_is_t(x, context)
-    var xh = x.h if xt else xcnn_dev_upload(layer, entries, "x", x, context)
+    # UNPACK (lane FW-CNN wave 6): a host x's array "x" from the table (its upload is the run's first step), every
+    # scratch and output array in the old order, the linear and root weights admitted (in their old order: the
+    # root weight was admitted between the linear forward and its GEMM); RUN: the device program as ONE call
+    # (x_cnn/graph_dev_run.mojo `sage_forward_dev_run`; up to eight crossings before); PACK: the fields.
+    var x_src = 0
+    var x_count = 0
+    var xh = PythonObject(None)
+    if xt:
+        xh = x.h
+    else:
+        x_count = Int(py=x.size)
+        xh = xcnn_dev_get_f(fields, entries, "x", x_count, context)
+        x_src = xcnn_ptr(x)
     var aggh = xcnn_dev_get_f(fields, entries, "agg", n * d_in, context)
     var nnz = Int(py=py_item(g, nk[].k_nnz))
-    if aggr == "max":
-        var auxh = xcnn_dev_get_f(fields, entries, "maxaux", 2 * n * d_in, context)
-        _graph_op_m(entries, xcnn_word(xh), xcnn_word(xh), xcnn_word(auxh), xcnn_word(aggh),
-                    xcnn_word(_dev_h(dev, "csr_f", context)), 0b11111, n, d_in, nnz, 0)
+    var max_aggr = aggr == "max"
+    var auxh = PythonObject(0)
+    var vals_word = 0
+    var csr_word = 0
+    if max_aggr:
+        auxh = xcnn_dev_get_f(fields, entries, "maxaux", 2 * n * d_in, context)
+        csr_word = xcnn_word(_dev_h(dev, "csr_f", context))
     else:
         var _hv2 = _dev_pair(dev, "vals_f", "csr_f", context)   # one owner admission for both handles
-        _spmm_m(entries, xcnn_word(_hv2[0]), xcnn_word(xh), xcnn_word(_hv2[1]), xcnn_word(aggh), 0b1111, n, d_in, nnz,
-                1 if mean else 0)
+        vals_word = xcnn_word(_hv2[0])
+        csr_word = xcnn_word(_hv2[1])
     var lin = py_item(fields, nk[].k_lin_l)
     var lin_fields = _linear_fields(lin, context)
     var lin_values = _linear_weights(lin_fields, context)
@@ -746,43 +743,44 @@ def _sage_forward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     # linear forward writing straight into it (GEMM plus `bias_rows_at`, or
     # the fused bias GEMM, over all words).
     var out = xcnn_out_new(entries, [n, f_out], context) if xt else xcnn_host_f32([n, f_out], context)
+    # the output's word, read once: its handle when resident, its host address otherwise
+    var out_h = out.h if xt else PythonObject(None)
+    var out_word = xcnn_word(out_h) if xt else xcnn_ptr(out)
     var preh = xcnn_dev_get_f(fields, entries, "pre", n * f_out, context) if norm else PythonObject(None)
-    var olh = PythonObject(None)
+    var pre_word = xcnn_word(preh) if norm else 0
+    var ol_word = 0
     if norm and not root:
-        olh = preh
+        ol_word = pre_word
+    elif xt and not root:
+        ol_word = out_word
     else:
-        olh = out.h if (xt and not root) else xcnn_dev_get_f(fields, entries, "ol", n * f_out, context)
-    var a_agg = xcnn_word(aggh)
-    var a_w = xcnn_ptr(lin_values[0])
-    var a_b = xcnn_ptr(lin_values[1])
-    var a_ol = xcnn_word(olh)
+        ol_word = xcnn_word(xcnn_dev_get_f(fields, entries, "ol", n * f_out, context))
+    var wr = PythonObject(None)
+    var wr_addr = 0
+    var r_word = 0
+    if root:
+        wr = _snapshot(py_item(fields, nk[].k_weight_r_), "weight_r_", context)
+        graph_run_check_root_weight(xcnn_shape(wr), f_out, d_in)
+        wr_addr = xcnn_ptr(wr)
+        r_word = xcnn_word(xcnn_dev_get_f(fields, entries, "r", n * f_out, context))
+    # written before the run, as it was written before the normalization step
+    py_setitem(fields, nk[].k__ydev, PythonObject(None))
+    var denh = PythonObject(None)
+    var yh = PythonObject(None)
+    if norm:
+        denh = xcnn_dev_get_f(fields, entries, "den", n, context)
+        yh = out_h if xt else xcnn_dev_get_f(fields, entries, "y", n * f_out, context)
+    var io = SageDevIo(x_src, x_count, xcnn_word(xh), xcnn_word(aggh), xcnn_word(auxh) if max_aggr else 0,
+                       vals_word, csr_word, xcnn_ptr(lin_values[0]), xcnn_ptr(lin_values[1]), ol_word, wr_addr,
+                       r_word, pre_word, xcnn_word(denh) if norm else 0, xcnn_word(yh) if norm else 0, out_word)
     var key = xcnn_ref(entries)
     var py = Python()
     with GILReleased(py):
-        graph_run_linear_forward_m(key, a_agg, a_w, a_b, a_ol, 0b1001, n, d_in, f_out)
-    _ = lin_values
-    if root:
-        var wr = _snapshot(py_item(fields, nk[].k_weight_r_), "weight_r_", context)
-        graph_run_check_root_weight(xcnn_shape(wr), f_out, d_in)
-        var rh = xcnn_dev_get_f(fields, entries, "r", n * f_out, context)
-        _gemm_m(entries, xcnn_word(xh), xcnn_ptr(wr), xcnn_word(rh), 0b101, n, f_out, d_in, 1)
-        _ = wr  # keep the Python object alive through the native call above
-        if norm:
-            _add_m(entries, xcnn_word(olh), xcnn_word(rh), xcnn_word(preh), 0b111, n * f_out)
-        elif xt:
-            _add_m(entries, xcnn_word(olh), xcnn_word(rh), xcnn_word(out.h), 0b111, n * f_out)
-        else:
-            _add_m(entries, xcnn_word(olh), xcnn_word(rh), xcnn_ptr(out), 0b011, n * f_out)
-            _ = out  # keep the Python object alive through the native call above
-    elif not xt and not norm:
-        _download(entries, olh, out)
-    py_setitem(fields, nk[].k__ydev, PythonObject(None))
+        sage_forward_dev_run(key, io, max_aggr, mean, norm, root, xt, n, d_in, f_out, nnz)
+    _ = lin_values  # keep the Python objects alive through the native call above
+    _ = wr
+    _ = out
     if norm:
-        var denh = xcnn_dev_get_f(fields, entries, "den", n, context)
-        var yh = out.h if xt else xcnn_dev_get_f(fields, entries, "y", n * f_out, context)
-        _graph_op_m(entries, xcnn_word(preh), xcnn_word(preh), xcnn_word(denh), xcnn_word(yh), 0, 0b01111, n, f_out, 0, 2)
-        if not xt:
-            _download(entries, yh, out)
         py_setitem(fields, nk[].k__ydev, Python.tuple(yh, denh, out if xt else PythonObject(None)))
     py_setitem(fields, nk[].k__x, x)
     py_setitem(fields, nk[].k__g, g)
@@ -818,8 +816,10 @@ def xcnn_sage_forward(layer: PythonObject, args: PythonObject, context: PythonOb
         g = hit[1]
     else:
         var calls = GraphDoorCalls(entries, context)
-        var edges = _edges_run(calls, edge_index, n)
-        var gviews = graph_views_run(calls, edges.src, edges.dst, n, edges.count)
+        # RUN: the edge conversion and both CSR views, one call (x_cnn/graph_layer_run.mojo `sage_graph_edges_run`;
+        # lane FW-CNN wave 6: two RUN steps here before)
+        var gviews = sage_graph_edges_run(calls, _edge_words(edge_index), n)
+        _ = edge_index  # the edge view's buffer pin stays alive through the conversion
         g = _graph_pack(calls, gviews)
         # the key (and its owned snapshot) is built at the miss only
         py_setitem(fields, nk[].k__gcache, Python.tuple(_graph_key(n, arrays, views, _graph_cached(fields), context), g))
@@ -1115,7 +1115,17 @@ def _gcn_backward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     var d = Int(py=py_item(fields, nk[].k_in_channels))
     var f = Int(py=py_item(fields, nk[].k_out_channels))
     var gt = xcnn_is_t(grad, context)
-    var gh = grad.h if gt else xcnn_dev_upload(layer, entries, "G", grad, context)
+    # a host gradient's array "G" from the table (the one `xcnn_dev_upload` took); its upload is the first step of
+    # the backward's one call (x_cnn/graph_dev_run.mojo `gcn_backward_dev_run`; lane FW-CNN wave 6)
+    var g_src = 0
+    var g_count = 0
+    var gh = PythonObject(None)
+    if gt:
+        gh = grad.h
+    else:
+        g_count = Int(py=grad.size)
+        gh = xcnn_dev_get_f(fields, entries, "G", g_count, context)
+        g_src = xcnn_ptr(grad)
     var bias = Bool(py=py_item(fields, nk[].k_bias))
     var gb = xcnn_host_f32([f], context)
     var ones = PythonObject(None)
@@ -1155,7 +1165,7 @@ def _gcn_backward_dev(layer: PythonObject, fields: PythonObject, entries: Python
     var key = xcnn_ref(entries)
     var py = Python()
     with GILReleased(py):
-        graph_run_gcn_backward(key, addrs, n, d, f, nnz, bias, gt, ones_dev, False)
+        gcn_backward_dev_run(key, g_src, g_count, addrs, n, d, f, nnz, bias, gt, ones_dev)
     _ = gw
     _ = gb
     _ = dx
@@ -1246,7 +1256,17 @@ def _sage_backward_dev(layer: PythonObject, fields: PythonObject, entries: Pytho
     var d = Int(py=py_item(fields, nk[].k_in_channels))
     var f = Int(py=py_item(fields, nk[].k_out_channels))
     var gt = xcnn_is_t(grad, context)
-    var gh = grad.h if gt else xcnn_dev_upload(layer, entries, "G", grad, context)
+    # a host gradient's array "G" from the table; its upload is the first step of the backward's one call
+    # (x_cnn/graph_dev_run.mojo `sage_backward_dev_run`; lane FW-CNN wave 6)
+    var g_src = 0
+    var g_count = 0
+    var gh = PythonObject(None)
+    if gt:
+        gh = grad.h
+    else:
+        g_count = Int(py=grad.size)
+        gh = xcnn_dev_get_f(fields, entries, "G", g_count, context)
+        g_src = xcnn_ptr(grad)
     var norm = Bool(py=py_item(fields, nk[].k_normalize))
     var root = Bool(py=py_item(fields, nk[].k_root_weight))
     var aggr = String(py_item(fields, nk[].k_aggr))
@@ -1304,7 +1324,7 @@ def _sage_backward_dev(layer: PythonObject, fields: PythonObject, entries: Pytho
     var key = xcnn_ref(entries)
     var py = Python()
     with GILReleased(py):
-        graph_run_sage_backward(key, addrs, n, d, f, nnz, kind, norm, root, gt, False, False)
+        sage_backward_dev_run(key, g_src, g_count, addrs, n, d, f, nnz, kind, norm, root, gt)
     _ = values
     _ = dx
     _ = wr

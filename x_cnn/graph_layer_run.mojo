@@ -183,6 +183,36 @@ def gcn_graph_run[C: GraphCalls](mut calls: C, edges: GraphEdges, n: Int, weight
     return GcnGraph(views, vals)
 
 
+@fieldwise_init
+struct GraphEdgeWords(ImplicitlyCopyable, Movable):
+    """The admitted (2, E) edge view as words (UNPACK): its address, byte strides of a row and of an edge, the edge
+    count, the item width, the cast kind of its dtype and whether its byte order is little-endian."""
+    var base: Int
+    var row_step: Int
+    var edge_step: Int
+    var count: Int
+    var item: Int
+    var kind: Int
+    var little: Bool
+
+
+def gcn_graph_edges_run[C: GraphCalls](mut calls: C, e: GraphEdgeWords, n: Int, weight: Int, weight_count: Int,
+                                       normalize: Bool, add_self_loops: Bool, improved: Bool,
+                                       graph_route: Bool) raises -> GcnGraph:
+    """GCNConv's graph build on a cache miss as one call (lane FW-CNN, wave 6: bindings/xcnn_graph_native_door.mojo
+    `_gcn_graph` called the edge conversion and the build as two RUN steps): `graph_edges_run`, then
+    `gcn_graph_run`, unchanged."""
+    var edges = graph_edges_run(calls, e.base, e.row_step, e.edge_step, e.count, e.item, e.kind, e.little, n)
+    return gcn_graph_run(calls, edges, n, weight, weight_count, normalize, add_self_loops, improved, graph_route)
+
+
+def sage_graph_edges_run[C: GraphCalls](mut calls: C, e: GraphEdgeWords, n: Int) raises -> GraphViews:
+    """SAGEConv's graph build on a cache miss as one call (lane FW-CNN, wave 6: `xcnn_sage_forward` called the two
+    steps): `graph_edges_run`, then `graph_views_run` over its rows, unchanged."""
+    var edges = graph_edges_run(calls, e.base, e.row_step, e.edge_step, e.count, e.item, e.kind, e.little, n)
+    return graph_views_run(calls, edges.src, edges.dst, n, edges.count)
+
+
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
