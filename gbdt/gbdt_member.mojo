@@ -2552,6 +2552,10 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if nbytes < 1 or nbytes > len(slot[].x_text) * 4:
         raise Error("member ABI: the Gbdt model text block is shorter than its byte count")
     slot[].text = gbdt_string_at(Int(slot[].x_text.unsafe_ptr()), nbytes)
+    # The imported int32 words are dropped once the text is built (audit w7 R1-TREE): kept, they were a second
+    # whole-model-text copy in the slot for the state's life. An int32 EXPORT of the text rebuilds them on demand
+    # (`_export`, the empty-list test), as after a fit.
+    slot[].x_text = List[Int32]()
     slot[].host_parsed = None
     slot[].parse_ready = 0
     slot[].features = Int(slot[].x_scalars[0])
