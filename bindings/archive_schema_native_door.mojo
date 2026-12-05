@@ -185,7 +185,7 @@ from providers.python.array_layout_boundary_unpack import native_shape_unpack
 from core.linear_metadata import linear_mode_name
 from core.native_archive_cholesky import NativeCholeskyArchiveSaved, native_cholesky_save_factor
 from bindings.classical_keys_unpack import classical_keys
-from core.native_archive_writer import native_archive_cd_members
+from core.native_archive_writer import native_archive_cd_members, native_archive_forest_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1353,11 +1353,72 @@ def _typed_save_cd(fields: PythonObject, path: PythonObject, name: String,
     return path
 
 
+def _typed_save_forest(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                       tree: Bool, extra: Bool) raises -> PythonObject:
+    """RandomForest* (`_SAVE_SCHEMA`, python/mojolearn/randomforest.py),
+    DecisionTree* (`tree`: `_TREE_SAVE_SCHEMA`'s `refuse_set _random_inner`
+    step first, python/mojolearn/_trees_decision_tree.py) and ExtraTrees*
+    (`extra`: meta of six words, python/mojolearn/extratrees.py): fitted
+    (_offsets), the five model arrays, meta, classes when held, then the
+    `forest_engine` step (the groves tag and the effective mode)."""
+    if tree:
+        var inner = PythonObject("_random_inner")
+        if _schema_has(fields, inner) and _schema_value(fields, inner, name) is not None:
+            _schema_fail(PythonObject("NotImplementedError"),
+                         PythonObject("a splitter='random' tree saves through ExtraTrees; not carried yet"), name)
+    _typed_fitted(fields, "_offsets", name)
+    var offsets = _schema_value(fields, PythonObject("_offsets"), name)
+    var colid = _schema_value(fields, PythonObject("_colid"), name)
+    var quesval = _schema_value(fields, PythonObject("_quesval"), name)
+    var left = _schema_value(fields, PythonObject("_left_child"), name)
+    var leaves = _schema_value(fields, PythonObject("_leaves"), name)
+    var meta = List[Int]()
+    meta.append(_typed_int(fields, "n_features_in_", name, context))
+    meta.append(_typed_int(fields, "_n_trees", name, context))
+    meta.append(_typed_int(fields, "_num_outputs", name, context))
+    if extra:
+        meta.append(1 if _typed_bool(fields, "depth_cap_bound_", name, context) else 0)
+        meta.append(_typed_int(fields, "max_depth_resolved_", name, context))
+        meta.append(_typed_int(fields, "max_features_", name, context))
+    # Optional, not a PythonObject(None) reassigned (the modular/modular#7546 pattern).
+    var classes = Optional[PythonObject]()
+    if _schema_has(fields, PythonObject("classes_")):
+        classes = Optional[PythonObject](_schema_classes(_schema_value(fields, PythonObject("classes_"), name),
+                                                         name, context))
+    var groves = _schema_forest_engine(fields, context) == "parallel_groves"
+    var mode = Optional[PythonObject]()
+    if groves:
+        mode = Optional[PythonObject](_schema_forest_mode(fields, context))
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = List[NativeArchiveMember]()
+        if classes:
+            admitted.append(_archive_unpack_member("classes", classes.value(), context, pins))
+        admitted.append(_archive_unpack_member("colid", colid, context, pins))
+        admitted.append(_archive_unpack_member("leaves", leaves, context, pins))
+        admitted.append(_archive_unpack_member("left_child", left, context, pins))
+        if mode:
+            admitted.append(_archive_unpack_member("numeric_mode", mode.value(), context, pins))
+        admitted.append(_archive_unpack_member("offsets", offsets, context, pins))
+        admitted.append(_archive_unpack_member("quesval", quesval, context, pins))
+        members = native_archive_forest_members(admitted^, name, extra, groves, meta)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+    return path
+
+
 def _typed_save(word: String, fields: PythonObject, path: PythonObject, name: String,
                 context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
     if word == "cd":
         return _typed_save_cd(fields, path, name, context)
+    if word == "forest" or word == "tree" or word == "extratrees":
+        return _typed_save_forest(fields, path, name, context, word == "tree", word == "extratrees")
     raise Error("RuntimeError: unknown native save writer " + word)
 
 

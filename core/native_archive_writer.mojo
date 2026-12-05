@@ -114,3 +114,31 @@ def native_archive_cd_members(var admitted: List[NativeArchiveMember], estimator
     typed.append(archive_i64_words("meta", meta))
     typed.append(archive_mode_member(fast))
     return archive_merge_named(typed^, admitted^)
+
+
+# ---- forests (RandomForest* / DecisionTree* / ExtraTrees* save, `mojolearn-randomforest-1` /
+# `mojolearn-extratrees-1`, each with its `-parallel-groves-1` form; read by native_archive_public_forest_plan
+# and, for HostForest / host_model, native_archive_forest_plan) ----
+
+comptime ARCHIVE_FOREST_RF_FORMAT = "mojolearn-randomforest-1"
+comptime ARCHIVE_FOREST_ET_FORMAT = "mojolearn-extratrees-1"
+comptime ARCHIVE_FOREST_GROVES_SUFFIX = "-parallel-groves-1"
+
+
+def native_archive_forest_members(var admitted: List[NativeArchiveMember], estimator: String, extra: Bool,
+                                  groves: Bool, meta: List[Int]) -> List[NativeArchiveMember]:
+    """`admitted` in name order: classes (when the model holds classes_),
+    colid, leaves, left_child, numeric_mode (a 'parallel_groves' model only),
+    offsets, quesval. `extra`: the extra-trees tag, else the random forest's;
+    `groves` adds the groves suffix to the tag (`forest_engine`). Typed:
+    device "gpu" (the constant the format has always held), estimator,
+    format, meta <i8 (three words, extra trees six)."""
+    var typed = List[NativeArchiveMember]()
+    typed.append(archive_string("device", "gpu"))
+    typed.append(archive_string("estimator", estimator))
+    var tag = String(ARCHIVE_FOREST_ET_FORMAT) if extra else String(ARCHIVE_FOREST_RF_FORMAT)
+    if groves:
+        tag += ARCHIVE_FOREST_GROVES_SUFFIX
+    typed.append(archive_string("format", tag))
+    typed.append(archive_i64_words("meta", meta))
+    return archive_merge_named(typed^, admitted^)

@@ -181,7 +181,7 @@ _native_archive_bridge.register(_ExtraTreesBase, _MODEL_FORMATS, (
                     ("int", "max_features_"))),
     ("classes", "classes", "classes_"),
     ("forest_engine", _MODEL_FORMAT),
-))
+), native="extratrees")  # `save` runs core/native_archive_writer.mojo `native_archive_forest_members`
 # `digest_` hashes the members that decide the answers (_digest_fields.forest_steps,
 # the steps the CPU twin HostForest is hashed by): the fit settings `meta` also
 # records (`depth_cap_bound_`, `max_depth_resolved_`, `max_features_`) are not
