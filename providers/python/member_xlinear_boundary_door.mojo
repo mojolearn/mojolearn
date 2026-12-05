@@ -2325,7 +2325,9 @@ def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, sourc
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.y = MemberMatrix(labels_address(mean), x.rows, 1)
     call.dst = MemberMatrix(labels_address(std), x.rows, 1)
-    call.flags = 0 if x.finite else MEMBER_X_UNTESTED
+    # XL_MEMBER_VIEWS_READ (lane R2-LIN): ARD's kept columns from the
+    # published lambda_ view on this call, as the old door found them
+    call.flags = (0 if x.finite else MEMBER_X_UNTESTED) | XL_MEMBER_VIEWS_READ
     var py = Python()
     try:
         with GILReleased(py):
