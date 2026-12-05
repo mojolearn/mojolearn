@@ -187,24 +187,47 @@ def logistic_member_state(model: PythonObject, fields: PythonObject, context: Py
     The caller frees it (`member_free`)."""
     if plan.params[0] == 1.0:
         return qn_regressor_member_state(model, fields, context, b, plan)
+    return _logistic_state(fields, context, plan, False)
+
+
+def _logistic_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool) raises -> Int:
+    """`logistic_member_state`'s LogisticRegression import; `query`: the public hold's miss, where the old queries
+    (f2ed0dbf1e bindings/logistic_native_door.mojo :451 / :505 / :537, `LogisticQueryOwners`) read `_w` by
+    address with no scan (a NaN / inf `_w` of a diverged fit was served: imported unscanned here) and never read
+    n_iter_, objective_ or retcode_ (0 here when they do not convert; the re-point publishes none of them). The
+    META callers (`query` False) are unchanged."""
     var weight_source = py_get(fields, "_w")
     var classes_source = py_get(fields, "classes_")
     if weight_source is None or classes_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
-    var weights = admit_x(weight_source, 1, "_w", context)
+    var weights = admit_x(weight_source, 1, "_w", context, finite=not query)
     var count = Int(py=weights.size)
     var iterations = Float64(0.0)
-    var n_iter = py_get(fields, "n_iter_")
-    if n_iter is not None:
-        iterations = Float64(Int(py=n_iter[0]))
     var objective = Float64(0.0)
-    var objective_source = py_get(fields, "objective_")
-    if objective_source is not None:
-        objective = Float64(py=objective_source)
     var retcode = Float64(0.0)
+    var n_iter = py_get(fields, "n_iter_")
+    var objective_source = py_get(fields, "objective_")
     var retcode_source = py_get(fields, "retcode_")
-    if retcode_source is not None:
-        retcode = Float64(Int(py=retcode_source))
+    if query:
+        try:
+            iterations = Float64(Int(py=n_iter[0])) if n_iter is not None else 0.0
+        except:
+            iterations = 0.0
+        try:
+            objective = Float64(py=objective_source) if objective_source is not None else 0.0
+        except:
+            objective = 0.0
+        try:
+            retcode = Float64(Int(py=retcode_source)) if retcode_source is not None else 0.0
+        except:
+            retcode = 0.0
+    else:
+        if n_iter is not None:
+            iterations = Float64(Int(py=n_iter[0]))
+        if objective_source is not None:
+            objective = Float64(py=objective_source)
+        if retcode_source is not None:
+            retcode = Float64(Int(py=retcode_source))
     var scalars: List[Float64] = [iterations, objective, retcode, Float64(Int(py=fields["n_features_in_"])),
         Float64(len(classes_source))]
     var call = member_new(plan)
@@ -342,7 +365,7 @@ def logistic_public_hold(model: PythonObject, fields: PythonObject, weights: Pyt
     # holds the same words, and the re-pointed `_w` is its view.
     var import_words: List[Float64] = [0.0, 1.0 if intercept else 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var plan = logistic_public_plan(model, route_owner, context, import_words^)
-    var state = logistic_member_state(model, fields, context, PythonObject(None), plan)
+    var state = _logistic_state(fields, context, plan, True)
     var owner = logistic_pack_views(model, fields, context, plan, state, route_owner, intercept, False)
     held.plan = plan^
     held.state = state

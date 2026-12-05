@@ -147,17 +147,41 @@ def qn_regressor_member_pack(model: PythonObject, fields: PythonObject, context:
 
 
 def qn_regressor_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding `_w`, `n_iter_`, `objective_` and
-    `retcode_`. The caller frees it (`member_free`)."""
+    `retcode_`. The caller frees it (`member_free`). `query`: the public
+    predict's hold miss, after it ran the old predict's dtype / order / size
+    check of `_w` (f2ed0dbf1e bindings/qn_boundary_unpack.mojo :282-285: no
+    finite scan, so a NaN / inf `_w` imports unscanned here); the three
+    scalars, which that predict never read and the re-point never publishes,
+    are 0 when absent or not numbers. META callers are unchanged."""
     var nk = qn_keys()
     var source = py_get(fields, nk[].k__w)
     if source is None:
         raise Error("mojolearn QNRegressor: call fit before predict")
-    var w = admit_x(source, 1, "_w", context)
+    var w = admit_x(source, 1, "_w", context, finite=not query)
     var count = Int(py=w.size)
-    var scalars: List[Float64] = [Float64(_int(py_item(py_item(fields, nk[].k_n_iter_), PythonObject(0)))),
-        _float(py_item(fields, nk[].k_objective_)), Float64(_int(py_item(fields, nk[].k_retcode_)))]
+    var scalars = List[Float64]()
+    if query:
+        var iterations = Float64(0.0)
+        var objective = Float64(0.0)
+        var retcode = Float64(0.0)
+        try:
+            iterations = Float64(_int(py_item(py_item(fields, nk[].k_n_iter_), PythonObject(0))))
+        except:
+            iterations = 0.0
+        try:
+            objective = _float(py_item(fields, nk[].k_objective_))
+        except:
+            objective = 0.0
+        try:
+            retcode = Float64(_int(py_item(fields, nk[].k_retcode_)))
+        except:
+            retcode = 0.0
+        scalars = [iterations, objective, retcode]
+    else:
+        scalars = [Float64(_int(py_item(py_item(fields, nk[].k_n_iter_), PythonObject(0)))),
+            _float(py_item(fields, nk[].k_objective_)), Float64(_int(py_item(fields, nk[].k_retcode_)))]
     var call = member_new(plan)
     try:
         call.block = QN_REGRESSOR_BLOCK_W
@@ -370,7 +394,7 @@ def qn_public_predict(model: PythonObject, source: PythonObject, context: Python
         # solver word)
         plan.params = [Float64(QN_REGRESSOR_MEMBER_KIND), 1.0 if intercept else 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
             0.0, 0.0, 0.0]
-        var state = qn_regressor_member_state(model, fields, context, PythonObject(None), plan)
+        var state = qn_regressor_member_state(model, fields, context, PythonObject(None), plan, True)
         var owner = _qn_pack_views(model, fields, context, plan, state, routed.owner, False, False)
         held.plan = plan^
         held.state = state

@@ -34,7 +34,7 @@ from std.memory import unsafe_memcpy
 from std.math import nan
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.admitted_input_unpack import admit_f32
+from bindings.admitted_input_unpack import admit_f32, admit_x
 from bindings.classical_arrays_door import classical_address
 from bindings.admitted_family_door import admit_family
 from bindings.member_owner_unpack import MemberOwner
@@ -628,6 +628,99 @@ def _import(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: 
     _ = words
 
 
+# A public hold miss (after unpickle, load, clone or an assigned field) imports each field as the caller's OLD door
+# read it, and a field that door never read with `_xd_import_unread`, whose verdict says what came in:
+comptime _UNREAD_SCANNED = 0  # the field's own words, finite (what a caller that reads it would have admitted)
+comptime _UNREAD_OWN = 1  # the field's own words, not all finite (NaN / inf): imported as they are, unscanned
+comptime _UNREAD_STAND_IN = 2  # not admitted as `size` float32 words: zero words stand in; the field is left as it was
+
+
+def _xd_import_words(plan: MemberPlan, mut call: MemberCall, block: Int, address: Int, size: Int) raises:
+    call.block = block
+    call.x = MemberMatrix(address, 1, size)
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+
+
+def _xd_import_unread(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: String, block: Int,
+    size: Int, context: PythonObject) raises -> Int:
+    """A fitted vector the caller's old door never read: never refused (no value of it could change that call).
+    Its own `size` float32 words when they admit (first with the finite test, then without: a NaN
+    explained_variance_ratio_ of a zero-variance fit imports as it is), else `size` zero words stand in. Returns
+    the verdict (`_UNREAD_*`). Once per miss; a failed admission is caught here only."""
+    var source = py_get(fields, name)
+    var verdict = _UNREAD_STAND_IN
+    var words = PythonObject(None)
+    if source is not None and size > 0:
+        try:
+            var scanned = admit_f32(source, 1, name, context)
+            if scanned.rows == size:
+                words = scanned.array
+                verdict = _UNREAD_SCANNED
+        except:
+            verdict = _UNREAD_STAND_IN
+        if verdict == _UNREAD_STAND_IN:
+            try:
+                var own = admit_f32(source, 1, name, context, finite=False)
+                if own.rows == size:
+                    words = own.array
+                    verdict = _UNREAD_OWN
+            except:
+                verdict = _UNREAD_STAND_IN
+    if verdict == _UNREAD_STAND_IN:
+        var zeros = List[Float32](length=size + 1, fill=0.0)
+        _xd_import_words(plan, call, block, Int(zeros.unsafe_ptr()), size)
+        _ = len(zeros)
+        return verdict
+    _xd_import_words(plan, call, block, Int(py=classical_address(words)), size)
+    _ = words
+    return verdict
+
+
+def _xd_import_unread_matrix(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: String, block: Int,
+    rows: Int, cols: Int, context: PythonObject) raises -> Int:
+    """`_xd_import_unread` for a fitted matrix of `rows` x `cols`: never refused; its own words when they admit as
+    that shape (with the finite test, then without), else zero words stand in. Returns the verdict."""
+    var source = py_get(fields, name)
+    var verdict = _UNREAD_STAND_IN
+    var words = PythonObject(None)
+    var size = rows * cols
+    if source is not None and size > 0:
+        try:
+            var scanned = admit_f32(source, 2, name, context)
+            if scanned.rows == rows and scanned.cols == cols:
+                words = scanned.array
+                verdict = _UNREAD_SCANNED
+        except:
+            verdict = _UNREAD_STAND_IN
+        if verdict == _UNREAD_STAND_IN:
+            try:
+                var own = admit_f32(source, 2, name, context, finite=False)
+                if own.rows == rows and own.cols == cols:
+                    words = own.array
+                    verdict = _UNREAD_OWN
+            except:
+                verdict = _UNREAD_STAND_IN
+    if verdict == _UNREAD_STAND_IN:
+        var zeros = List[Float32](length=size + 1, fill=0.0)
+        _xd_import_words(plan, call, block, Int(zeros.unsafe_ptr()), size)
+        _ = len(zeros)
+        return verdict
+    _xd_import_words(plan, call, block, Int(py=classical_address(words)), size)
+    _ = words
+    return verdict
+
+
+def _xd_lenient_float(value: PythonObject) raises -> Float64:
+    """A fitted scalar no query reads: its float, 0.0 when absent or not a number (public misses only)."""
+    if value is None:
+        return 0.0
+    try:
+        return Float64(py=value)
+    except:
+        return 0.0
+
+
 def xdecomp_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
@@ -689,24 +782,113 @@ def _ipca_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) r
     return call.state
 
 
-def _nmf_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+# The two callers of the IncrementalPCA public hold (`_ipca_hold`'s `reads`): what each one's old door read.
+comptime _IPCA_READS_QUERY = 1  # transform / inverse_transform: components_, n_features_in_, mean_, explained_variance_
+comptime _IPCA_READS_PARTIAL = 2  # partial_fit's previous state: components_, singular_values_, mean_, var_
+
+
+def _ipca_read(plan: MemberPlan, mut call: MemberCall, model: PythonObject, fields: PythonObject, key: PythonObject,
+    name: String, ndim: Int, block: Int, context: PythonObject) raises -> AdmittedX:
+    """One field the caller's old door read, as it read it (f2ed0dbf1e bindings/ipca_native_door.mojo `_attr`
+    then admit_f32 with its finite test: `_project` :280-288, `ipca_partial_fit` :242-248)."""
+    var words = admit_f32(_ipca_attr(model, fields, key), ndim, name, context)
+    _xd_import_words(plan, call, block, words.address, words.rows * words.cols)
+    return words^
+
+
+def _ipca_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut verdicts: List[Int]) raises -> Int:
+    """IMPORT on a public hold miss: what the `reads` caller's old door read, read as it read it, in its order;
+    the other fields by `_xd_import_unread` (verdicts per block in `verdicts`, index = block - components) and the
+    scalars no caller reads leniently. The count and width are components_'s shape (the old doors' `rows` /
+    `cols`), the query's width n_features_in_ (its old feature check's word). META (`_ipca_state`) unchanged."""
+    var nk = ipca_keys()
+    verdicts = List[Int](length=6, fill=_UNREAD_SCANNED)
+    var scalars = List[Float64]()
+    var call = member_new(plan)
+    try:
+        var components = _ipca_read(plan, call, model, fields, nk[].k_components_, "components_", 2,
+                                    XDECOMP_BLOCK_COMPONENTS, context)
+        var count = components.rows
+        var features = components.cols
+        _ = components^
+        if reads == _IPCA_READS_QUERY:
+            features = ipca_int(_ipca_attr(model, fields, nk[].k_n_features_in_), context)
+            verdicts[1] = _xd_import_unread(plan, call, fields, "singular_values_", XDECOMP_BLOCK_SINGULAR, count,
+                                            context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_mean_, "mean_", 1, XDECOMP_BLOCK_MEAN, context)
+            verdicts[3] = _xd_import_unread(plan, call, fields, "var_", XDECOMP_BLOCK_VAR, features, context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_explained_variance_, "explained_variance_", 1,
+                           XDECOMP_BLOCK_VARIANCE, context)
+        else:
+            _ = _ipca_read(plan, call, model, fields, nk[].k_singular_values_, "singular_values_", 1,
+                           XDECOMP_BLOCK_SINGULAR, context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_mean_, "mean_", 1, XDECOMP_BLOCK_MEAN, context)
+            _ = _ipca_read(plan, call, model, fields, nk[].k_var_, "var_", 1, XDECOMP_BLOCK_VAR, context)
+            verdicts[4] = _xd_import_unread(plan, call, fields, "explained_variance_", XDECOMP_BLOCK_VARIANCE, count,
+                                            context)
+        verdicts[5] = _xd_import_unread(plan, call, fields, "explained_variance_ratio_", XDECOMP_BLOCK_RATIO, count,
+                                        context)
+        # n_samples_seen_ (partial_fit converted it before), noise_variance_, batch_size_: read by no query
+        var seen = Float64(0.0)
+        var batch = Float64(0.0)
+        var seen_value = py_get(fields, "n_samples_seen_")
+        var batch_value = py_get(fields, "batch_size_")
+        try:
+            seen = Float64(ipca_int(seen_value, context)) if seen_value is not None else 0.0
+        except:
+            seen = 0.0
+        try:
+            batch = Float64(ipca_int(batch_value, context)) if batch_value is not None else 0.0
+        except:
+            batch = 0.0
+        scalars = [Float64(count), Float64(features), seen, _xd_lenient_float(py_get(fields, "noise_variance_")),
+            batch]
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+def _nmf_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
     # The old door took the component count and width from components_'s shape (h.rows / h.cols of its admitted
     # components_), never from n_components_ / n_features_in_: a model carrying components_ alone (loaded, cloned,
     # user-assigned) was accepted. Kept the same: the shape decides, so the view is always components_'s own shape.
     # Import path only (a hold hit never gets here); transform still checks X against n_features_in_ in its door.
     var components = py_get(fields, "components_")
-    if components is None:
+    if components is None and not query:
         raise Error("NotFittedError: this member is not fitted yet")
     var iterations = py_get(fields, "n_iter_")
     var residual = py_get(fields, "reconstruction_err_")
     var call = member_new(plan)
     var scalars = List[Float64]()
     try:
-        # components_ admitted first (2-D f32, the old door's refusal), then its shape is the count and width
-        _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
-        scalars = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
-            Float64(nmf_int(iterations, context)) if iterations is not None else 0.0,
-            Float64(py=residual) if residual is not None else 0.0]
+        if query:
+            # the public hold's miss (`query`), as the old transform / inverse_transform read the state
+            # (f2ed0dbf1e bindings/nmf_native_door.mojo :266, :280): components_ alone, admit_f32 2-D with its finite
+            # test (presence was the caller's decomp_check), its admitted rows / cols the count and width.
+            # n_iter_ / reconstruction_err_ are read by neither: a value that does not convert is 0.0 here, never
+            # a refusal (the re-point publishes neither)
+            var h = admit_f32(py_item(fields, "components_"), 2, "components_", context)
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, h.address, h.rows * h.cols)
+            var iterations_word = Float64(0.0)
+            try:
+                iterations_word = Float64(nmf_int(iterations, context)) if iterations is not None else 0.0
+            except:
+                iterations_word = 0.0
+            scalars = [Float64(h.rows), Float64(h.cols), iterations_word, _xd_lenient_float(residual)]
+            _ = h^
+        else:
+            # components_ admitted first (2-D f32, the old door's refusal), then its shape is the count and width
+            _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
+            scalars = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
+                Float64(nmf_int(iterations, context)) if iterations is not None else 0.0,
+                Float64(py=residual) if residual is not None else 0.0]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -781,6 +963,66 @@ def _rp_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) rai
     return call.state
 
 
+# The two callers of the random projections' public hold (`_rp_hold`'s `reads`) and the import's stand-in bits.
+comptime _RP_READS_TRANSFORM = 1  # the old transform read n_features_in_ and `_rp_components` (admit_x, finite)
+comptime _RP_READS_INVERSE = 2  # the old inverse_transform read inverse_components_ (admit_x, finite) alone
+comptime _RP_STOOD_COMPONENTS = 1
+comptime _RP_STOOD_INVERSE = 2
+
+
+def _rp_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut stood: Int, mut complete: Bool) raises -> Int:
+    """IMPORT on a public hold miss (f2ed0dbf1e bindings/rp_native_door.mojo `rp_project` :150-175): what the
+    `reads` caller's old door read, read as it read it (decomp_attr, decomp_int, admit_x with its finite test, its
+    order), the count and width from that matrix's shape; the other matrix by `_xd_import_unread` (never refused;
+    a stand-in sets its `_RP_STOOD_*` bit); density_ and n_components_ (read by no query) not required.
+    `complete`: the other matrix came in with that caller's finite test (the state then serves both)."""
+    stood = 0
+    complete = True
+    var count = 0
+    var features = 0
+    var density = _xd_lenient_float(py_get(fields, "density_"))
+    var inverse_present = py_get(fields, "inverse_components_") is not None
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        if reads == _RP_READS_INVERSE:
+            var matrix = admit_x(py_item(fields, "inverse_components_"), 2, "inverse_components_", context)
+            features = Int(py=matrix.shape[0])
+            count = Int(py=matrix.shape[1])
+            var verdict = _xd_import_unread_matrix(plan, call, fields, "_rp_components", XDECOMP_BLOCK_COMPONENTS,
+                                                   count, features, context)
+            if verdict == _UNREAD_STAND_IN:
+                stood |= _RP_STOOD_COMPONENTS
+            complete = verdict == _UNREAD_SCANNED
+            _xd_import_words(plan, call, XDECOMP_BLOCK_RP_INVERSE, Int(py=classical_address(matrix)), features * count)
+            _ = matrix
+            inverse_present = True
+        else:
+            features = decomp_int(decomp_attr(model, fields, "n_features_in_"))
+            var matrix = admit_x(py_get(fields, "_rp_components"), 2, "components_", context)
+            count = Int(py=matrix.shape[0])
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, Int(py=classical_address(matrix)),
+                             count * Int(py=matrix.shape[1]))
+            _ = matrix
+            if inverse_present:
+                var verdict = _xd_import_unread_matrix(plan, call, fields, "inverse_components_",
+                                                       XDECOMP_BLOCK_RP_INVERSE, features, count, context)
+                if verdict == _UNREAD_STAND_IN:
+                    stood |= _RP_STOOD_INVERSE
+                complete = verdict == _UNREAD_SCANNED
+        scalars = [Float64(count), Float64(features), density, 1.0 if inverse_present else 0.0]
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
 def _ica_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int) raises:
     # bindings/ica_native_unpack.mojo `ica_fit`, in its order: numeric_mode_,
     # n_iter_, whitening_ and mean_ (whitening), components_, mixing_,
@@ -827,6 +1069,75 @@ def _ica_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
             if py_get(fields, "whitening_") is not None:
                 _import(plan, call, fields, "whitening_", 2, XDECOMP_BLOCK_COMPONENTS + 2, context)
             _import(plan, call, fields, "mean_", 1, XDECOMP_BLOCK_COMPONENTS + 3, context)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+# FastICA's public hold callers (`_ica_hold`'s `reads`) and the import's stand-in bits.
+comptime _ICA_READS_TRANSFORM = 1  # the old transform read components_, `_whiten`, mean_ (whitening)
+comptime _ICA_READS_INVERSE = 2  # the old inverse_transform read mixing_, `_whiten`, mean_ (whitening)
+comptime _ICA_STOOD_COMPONENTS = 1
+comptime _ICA_STOOD_MIXING = 2
+comptime _ICA_STOOD_WHITENING = 4
+
+
+def _ica_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut stood: Int, mut complete: Bool) raises -> Int:
+    """IMPORT on a public hold miss (f2ed0dbf1e bindings/ica_native_unpack.mojo `ica_project` :143-148): the
+    `reads` caller's matrix (decomp_attr, admit_x with its finite test), `_whiten` (decomp_attr, its truth) and,
+    whitening, mean_ (admit_x, finite), in that order; the other matrix and whitening_ (no query reads it) by
+    `_xd_import_unread_matrix` (never refused; stand-in bits in `stood`); n_iter_ and n_features_in_ (read by no
+    query) not required: the width is the matrix's. `complete`: the other matrix came in with its finite test."""
+    stood = 0
+    complete = True
+    var inverse = reads == _ICA_READS_INVERSE
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var name = String("mixing_") if inverse else String("components_")
+        var matrix = admit_x(decomp_attr(model, fields, name), 2, name, context)
+        var nc = Int(py=matrix.shape[1]) if inverse else Int(py=matrix.shape[0])
+        var cols = Int(py=matrix.shape[0]) if inverse else Int(py=matrix.shape[1])
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1 if inverse else XDECOMP_BLOCK_COMPONENTS,
+                         Int(py=classical_address(matrix)), nc * cols)
+        _ = matrix
+        var whiten = Bool(py=decomp_attr(model, fields, "_whiten"))
+        var verdict = _UNREAD_SCANNED
+        if inverse:
+            verdict = _xd_import_unread_matrix(plan, call, fields, "components_", XDECOMP_BLOCK_COMPONENTS, nc, cols,
+                                               context)
+            if verdict == _UNREAD_STAND_IN:
+                stood |= _ICA_STOOD_COMPONENTS
+        else:
+            verdict = _xd_import_unread_matrix(plan, call, fields, "mixing_", XDECOMP_BLOCK_COMPONENTS + 1, cols, nc,
+                                               context)
+            if verdict == _UNREAD_STAND_IN:
+                stood |= _ICA_STOOD_MIXING
+        complete = verdict == _UNREAD_SCANNED
+        if whiten:
+            if py_get(fields, "whitening_") is not None:
+                if _xd_import_unread_matrix(plan, call, fields, "whitening_", XDECOMP_BLOCK_COMPONENTS + 2, nc, cols,
+                                            context) == _UNREAD_STAND_IN:
+                    stood |= _ICA_STOOD_WHITENING
+            var mean = admit_x(decomp_attr(model, fields, "mean_"), 1, "mean_", context)
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 3, Int(py=classical_address(mean)),
+                             Int(py=mean.shape[0]))
+            _ = mean
+        var iterations = Float64(0.0)
+        var iterations_source = py_get(fields, "n_iter_")
+        if iterations_source is not None:
+            try:
+                iterations = Float64(decomp_int(iterations_source))
+            except:
+                iterations = 0.0
+        scalars = [Float64(nc), Float64(cols), iterations, 1.0 if whiten else 0.0, Float64(cols)]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -918,6 +1229,46 @@ def _fa_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) rai
         _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
         _import(plan, call, fields, "noise_variance_", 1, XDECOMP_BLOCK_COMPONENTS + 1, context)
         _import(plan, call, fields, "mean_", 1, XDECOMP_BLOCK_COMPONENTS + 2, context)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
+def _fa_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """IMPORT on the public hold's miss, as every old query read the state (f2ed0dbf1e
+    bindings/fa_native_unpack.mojo `fa_query` :156-160): components_ (py_item), noise_variance_ and mean_
+    (decomp_attr: Python's AttributeError when absent), each admit_x with its finite test, in that order; the
+    count and width from the admitted components_; n_iter_ (read by no query) 0 when it does not convert."""
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var w = admit_x(py_item(fields, "components_"), 2, "components_", context)
+        var nc = Int(py=w.shape[0])
+        var d = Int(py=w.shape[1])
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, Int(py=classical_address(w)), nc * d)
+        _ = w
+        var psi = admit_x(decomp_attr(model, fields, "noise_variance_"), 1, "noise_variance_", context)
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(psi)),
+                         Int(py=psi.shape[0]))
+        _ = psi
+        var mean = admit_x(decomp_attr(model, fields, "mean_"), 1, "mean_", context)
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 2, Int(py=classical_address(mean)),
+                         Int(py=mean.shape[0]))
+        _ = mean
+        var iterations = Float64(0.0)
+        var iterations_source = py_get(fields, "n_iter_")
+        if iterations_source is not None:
+            try:
+                iterations = Float64(decomp_int(iterations_source))
+            except:
+                iterations = 0.0
+        scalars = [Float64(nc), Float64(d), iterations, 0.0]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -1197,6 +1548,51 @@ def _kit_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
     return call.state
 
 
+def _kit_state_read(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """IMPORT on the public hold's miss of the dictionary learners and sparse PCAs (`_dl_hold`), as their old
+    queries read the state (f2ed0dbf1e bindings/dict_learning_native_unpack.mojo `coding_transform` :272 / :280,
+    `sparse_pca_transform` :320-322): the sparse PCAs' mean_ first (py_item, admit_x 1-D with its finite test), then
+    components_ (py_item, decomp_admit named 'components_': its refusals and words); the count and width from the
+    admitted components_; n_iter_ / n_steps_ (read by no query) 0 when they do not convert."""
+    var kind = plan.kind
+    var spca = kind == XDECOMP_KIND_SPCA or kind == XDECOMP_KIND_MBSPCA
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var mean = PythonObject(None)
+        if spca:
+            mean = admit_x(py_item(fields, "mean_"), 1, "mean_", context)
+        var d = decomp_admit(py_item(fields, "components_"), "components_", context)
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, d.address, d.rows * d.cols)
+        if spca:
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(mean)),
+                             Int(py=mean.shape[0]))
+        var iterations = Float64(0.0)
+        var steps = Float64(0.0)
+        var iterations_source = py_get(fields, "n_iter_")
+        var steps_source = py_get(fields, "n_steps_")
+        try:
+            iterations = Float64(decomp_int(iterations_source)) if iterations_source is not None else 0.0
+        except:
+            iterations = 0.0
+        try:
+            steps = Float64(decomp_int(steps_source)) if steps_source is not None else 0.0
+        except:
+            steps = 0.0
+        scalars = [Float64(d.rows), Float64(d.cols), iterations, steps]
+        _ = d^
+        _ = mean
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
 # ---------------------------------------------------------------- EllipticEnvelope
 
 
@@ -1303,6 +1699,62 @@ def _mcd_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, of
     return call.state
 
 
+# MinCovDet / EllipticEnvelope public hold callers (`_mcd_hold`'s `reads`).
+comptime _MCD_READS_X = 1  # score / mahalanobis / score_samples / decision / predict: location_ then _precision
+comptime _MCD_READS_PRECISION = 2  # get_precision: _precision alone
+
+
+def _mcd_state_read(fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut location_stood: Bool) raises -> Int:
+    """IMPORT on a public hold miss (f2ed0dbf1e bindings/mcd_native_door.mojo `mcd_operation` :216-224, `_fitted`
+    :81): the fields the `reads` caller's old door read, admit_x of their own rank, in its order, WITHOUT the
+    finite scan here: that scan, in its words, is the member's per-call retest under MEMBER_STATE_UNTESTED
+    (`_mcd_retest`, `_derived_mcd`), which every public query sets. get_precision did not read location_: it comes
+    by `_xd_import_unread` (never refused; a stand-in sets `location_stood`, and such a state serves get_precision
+    only). p from the admitted _precision; dist_ (read by no query) its length when it has one; offset_ the call's
+    word."""
+    location_stood = False
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var p = 0
+        if reads == _MCD_READS_X:
+            var location = admit_x(py_item(fields, "location_"), 1, "location_", context, finite=False)
+            var precision = admit_x(py_item(fields, "_precision"), 2, "_precision", context, finite=False)
+            p = Int(py=precision.shape[0])
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, Int(py=classical_address(location)),
+                             Int(py=location.size))
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(precision)),
+                             Int(py=precision.size))
+            _ = location
+            _ = precision
+        else:
+            var precision = admit_x(py_item(fields, "_precision"), 2, "_precision", context, finite=False)
+            p = Int(py=precision.shape[0])
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1, Int(py=classical_address(precision)),
+                             Int(py=precision.size))
+            _ = precision
+            location_stood = (_xd_import_unread(plan, call, fields, "location_", XDECOMP_BLOCK_COMPONENTS, p, context)
+                              == _UNREAD_STAND_IN)
+        var rows = Float64(0.0)
+        var dist = py_get(fields, "dist_")
+        if dist is not None:
+            try:
+                rows = Float64(Int(py=dist.shape[0]))
+            except:
+                rows = 0.0
+        scalars = [Float64(p), rows, 0.0]
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
 # ---------------------------------------------------------------- LatentDirichletAllocation
 
 
@@ -1361,23 +1813,51 @@ def _lda_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, sta
     py_setitem(fields, "n_features_in_", PythonObject(Int(scalars[1])))
 
 
-def _lda_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def _lda_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
     # What `lda_project` reads: components_, exp_dirichlet_component_, the
-    # fitted priors and the draw counters.
+    # fitted priors and the draw counters. `query` (the public hold's miss: transform / score / perplexity /
+    # partial_fit, whose `_lda_words` read the priors and counters just before, f2ed0dbf1e
+    # bindings/lda_native_door.mojo `_run`): n_iter_ and bound_, which none of them read (a partial_fit carries
+    # them in the state and publishes neither), are 0 when they do not convert; the count and width are the
+    # admitted components_'s rows / cols (the old door's), not its `.shape`.
     var components = py_get(fields, "components_")
     if components is None or py_get(fields, "exp_dirichlet_component_") is None:
         raise Error("NotFittedError: this member is not fitted yet")
     var iterations = py_get(fields, "n_iter_")
     var bound = py_get(fields, "bound_")
-    var scalars: List[Float64] = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
-        Float64(decomp_int(iterations)) if iterations is not None else 0.0,
-        Float64(Int(py=py_get(fields, "_draw", PythonObject(0)))),
-        Float64(Int(py=py_get(fields, "n_batch_iter_", PythonObject(1)))),
-        decomp_float(bound) if bound is not None else 0.0,
-        decomp_float(fields["doc_topic_prior_"]), decomp_float(fields["topic_word_prior_"])]
+    var scalars = List[Float64]()
+    if query:
+        var iterations_word = Float64(0.0)
+        var bound_word = Float64(0.0)
+        try:
+            iterations_word = Float64(decomp_int(iterations)) if iterations is not None else 0.0
+        except:
+            iterations_word = 0.0
+        try:
+            bound_word = decomp_float(bound) if bound is not None else 0.0
+        except:
+            bound_word = 0.0
+        scalars = [0.0, 0.0, iterations_word,
+            Float64(Int(py=py_get(fields, "_draw", PythonObject(0)))),
+            Float64(Int(py=py_get(fields, "n_batch_iter_", PythonObject(1)))),
+            bound_word, decomp_float(fields["doc_topic_prior_"]), decomp_float(fields["topic_word_prior_"])]
+    else:
+        scalars = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
+            Float64(decomp_int(iterations)) if iterations is not None else 0.0,
+            Float64(Int(py=py_get(fields, "_draw", PythonObject(0)))),
+            Float64(Int(py=py_get(fields, "n_batch_iter_", PythonObject(1)))),
+            decomp_float(bound) if bound is not None else 0.0,
+            decomp_float(fields["doc_topic_prior_"]), decomp_float(fields["topic_word_prior_"])]
     var call = member_new(plan)
     try:
-        _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
+        if query:
+            var c = admit_f32(components, 2, "components_", context)
+            scalars[0] = Float64(c.rows)
+            scalars[1] = Float64(c.cols)
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, c.address, c.rows * c.cols)
+            _ = c^
+        else:
+            _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
         _import(plan, call, fields, "exp_dirichlet_component_", 2, XDECOMP_BLOCK_COMPONENTS + 1, context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
@@ -1687,14 +2167,20 @@ def _lle_pack(model: PythonObject, fields: PythonObject, context: PythonObject, 
 
 
 def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, names: List[String],
-    blocks: List[Int], matrices: Int, width_of: Int, fourth: Float64) raises -> Int:
+    blocks: List[Int], matrices: Int, width_of: Int, fourth: Float64, query: Bool = False) raises -> Int:
     # IMPORT what the kind's transform reads, from its `_ManifoldMatrix`
     # owners (`mk_fitted`; a device-only owner comes down once and keeps the
     # host copy, `mk_keep`), then the scalars and shapes. `blocks[j]` is the
     # member's matrix index of `names[j]`; fit_x (the training rows) is
     # names[0]; `width_of` the index into names of the n_components source.
+    # `query` (a public hold's miss): each owner read as the old transform read it (f2ed0dbf1e
+    # bindings/mani_decomp_native_door.mojo `_iso_transform` :423-451 / `_lle_transform` :608-611: `mani_field`,
+    # Python's AttributeError when absent; a None owner is `mk_fitted`'s RuntimeError below).
     var owners = List[PythonObject]()
     for j in range(len(names)):  # driver-loop: the kind's fitted matrices (at most five)
+        if query:
+            owners.append(mani_field(fields, PythonObject(names[j]), names[j]))
+            continue
         var held = py_get(fields, names[j])
         if held is None:
             raise Error("NotFittedError: this member is not fitted yet")
@@ -1748,13 +2234,22 @@ def _iso_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
                        Float64(decomp_int(components)) if components is not None else 1.0)
 
 
-def _lle_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    # What `_lle_transform` reads: _fit_X, embedding_m_.
+def _lle_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
+    # What `_lle_transform` reads: _fit_X, embedding_m_. `query` (the public transform's miss): the owners in the
+    # old words (`_mani_state`), and reconstruction_error_ (which the old transform never read) 0.0 when it does
+    # not convert.
     var error = py_get(fields, "reconstruction_error_")
     var names: List[String] = ["_fit_X", "embedding_m_"]
     var blocks: List[Int] = [1, 0]
-    return _mani_state(fields, context, plan, names, blocks, 2, 1,
-                       decomp_float(error) if error is not None else 0.0)
+    var fourth = Float64(0.0)
+    if query:
+        try:
+            fourth = decomp_float(error) if error is not None else 0.0
+        except:
+            fourth = 0.0
+    else:
+        fourth = decomp_float(error) if error is not None else 0.0
+    return _mani_state(fields, context, plan, names, blocks, 2, 1, fourth, query)
 
 
 # ================================================================ THE PUBLIC DOOR: random projections
@@ -1858,10 +2353,12 @@ def _rp_public_plan(model: PythonObject, fields: PythonObject, kind: Int, entrie
 
 
 def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    entries: PythonObject, fit: Bool, stood: Int, var held_words: List[Float64]) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `_rp_components`
     (and `inverse_components_`) at views of its blocks; `fit`: also the scalar fitted attributes, in the old
-    door's order. Returns the owner. Used by fit and by the hold's import fallback (the re-point)."""
+    door's order. Returns the owner. Used by fit and by the hold's import fallback (the re-point). `stood` (the
+    import's `_RP_STOOD_*` bits): that matrix is left as the user's field, keyed as it is and pinned by the
+    owner. `held_words`: the hold's words (none after a fit)."""
     var call = MemberCall(plan.route, state)
     var count = 0
     var features = 0
@@ -1882,16 +2379,27 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
+    var left_components = py_get(fields, "_rp_components") if (stood & _RP_STOOD_COMPONENTS) != 0 else PythonObject(None)
+    var left_inverse = py_get(fields, "inverse_components_") if (stood & _RP_STOOD_INVERSE) != 0 else PythonObject(None)
+    var pins = entries
+    if stood != 0:
+        pins = Python.tuple(entries, left_components, left_inverse)
+    var owner = member_held_object_keep(model, entries, context, pins, plan, state, held_words^)
     var output = context["output_context"]
     var components = member_view_array(owner, components_address, count, features, "<f4", output)
     var inverse_view = PythonObject(None)
     if inverse:
         inverse_view = member_view_array(owner, inverse_address, features, count, "<f4", output)
     var keys = List[Int](capacity=4)
-    member_held_key(keys, components, components_address)
+    if (stood & _RP_STOOD_COMPONENTS) != 0:
+        _held_field_key(keys, left_components)
+    else:
+        member_held_key(keys, components, components_address)
     if inverse:
-        member_held_key(keys, inverse_view, inverse_address)
+        if (stood & _RP_STOOD_INVERSE) != 0:
+            _held_field_key(keys, left_inverse)
+        else:
+            member_held_key(keys, inverse_view, inverse_address)
     member_held_view_identify(owner, keys, List[Int]())
     if fit:
         if plan.kind == XDECOMP_KIND_SRP:
@@ -1901,8 +2409,9 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         # the `components_` setter's fields
         if py_contains(fields, "_rp_lazy"):
             _ = py_call(fields.pop, "_rp_lazy")
-    py_setitem(fields, "_rp_components", components)
-    if inverse:
+    if (stood & _RP_STOOD_COMPONENTS) == 0:
+        py_setitem(fields, "_rp_components", components)
+    if inverse and (stood & _RP_STOOD_INVERSE) == 0:
         py_setitem(fields, "inverse_components_", inverse_view)
     return owner
 
@@ -1939,7 +2448,7 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
         _rp_refuse(error, est, kind)
         raise error^
     var state = call.state
-    var owner = _rp_pack_views(model, fields, context, plan, state, entries, True)
+    var owner = _rp_pack_views(model, fields, context, plan, state, entries, True, 0, List[Float64]())
     if not transform:
         _ = x
         return model
@@ -1964,10 +2473,12 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
 
 
 def _rp_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: PythonObject, mode: PythonObject,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, reads: Int) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when `_rp_components` (and `inverse_components_`) are still its
     views; else (load, unpickle, clone, an assigned `components_`, a changed device or mode) the fields
-    imported ONCE into a new state, kept, and re-pointed to its views (`_rp_pack_views`)."""
+    imported ONCE into a new state (`_rp_state_read`, as the `reads` caller's old door read them), kept, and
+    re-pointed to its views (`_rp_pack_views`). A state whose other matrix came in unscanned serves only the
+    caller kind that imported it (its words [reads]; the second lookup runs on a miss only)."""
     var inverse_source = py_get(fields, "inverse_components_")
     var keys = List[Int](capacity=4)
     _held_field_key(keys, py_get(fields, "_rp_components"))
@@ -1976,11 +2487,21 @@ def _rp_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: Pyth
     var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
+    # a state an earlier miss of this caller's kind imported with the other matrix unscanned (word [reads])
+    var partial_words: List[Float64] = [Float64(reads)]
+    held = member_held_object_view(model, entries, context, keys, partial_words)
+    if held.published:
+        return held^
     # THE FALLBACK: the old door read these fields by address on every call; the imported state holds the same
     # words, and the re-pointed fields are its views, so later in-place writes through the model reach transform.
     var plan = _rp_public_plan(model, fields, kind, entries, mode, context)
-    var state = _rp_state(fields, context, plan)
-    var owner = _rp_pack_views(model, fields, context, plan, state, entries, False)
+    var stood = 0
+    var complete = True
+    var state = _rp_state_read(model, fields, context, plan, reads, stood, complete)
+    var held_words = List[Float64]()
+    if not complete:
+        held_words.append(Float64(reads))
+    var owner = _rp_pack_views(model, fields, context, plan, state, entries, False, stood, held_words^)
     held.plan = plan^
     held.state = state
     held.keeper = owner
@@ -2005,7 +2526,8 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
     if inverse and not py_contains(fields, "inverse_components_"):
         # the old door's refusal, before the hold (it also sizes the output below)
         raise Error("inverse_transform needs compute_inverse_components=True")
-    var held = _rp_hold(model, fields, kind, entries, mode, context)
+    var held = _rp_hold(model, fields, kind, entries, mode, context,
+                        _RP_READS_INVERSE if inverse else _RP_READS_TRANSFORM)
     # The output's width: the held matrix's rows (the old door read the admitted matrix's first axis per call).
     var matrix_key = String("inverse_components_") if inverse else String("_rp_components")
     var matrix = py_get(fields, PythonObject(matrix_key))
@@ -2088,11 +2610,13 @@ def _ica_keys(fields: PythonObject, whiten: Bool) raises -> List[Int]:
 
 
 def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    entries: PythonObject, fit: Bool, stood: Int, partial: Int) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point components_,
     mixing_, whitening_ and mean_ at views of its blocks; `fit`: also n_iter_, fit_loop_, `_whiten` and
     n_features_in_, in the old door's order. Returns the owner. Used by fit and by the hold's import fallback
-    (which re-points whitening_ only when the model has it)."""
+    (which re-points whitening_ only when the model has it). `stood` (the import's `_ICA_STOOD_*` bits): that
+    field is left as the user's, keyed as it is (a compared one) and pinned; `partial` (non-zero): the importing
+    caller's kind, appended to the hold's words (`_ica_hold`)."""
     var call = MemberCall(plan.route, state)
     var count = 0
     var features = 0
@@ -2124,14 +2648,27 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         member_free(plan, call)
         raise error^
     var words: List[Float64] = [1.0 if whiten else 0.0]
-    var owner = member_held_object_keep(model, entries, context, entries, plan, state, words^)
+    if partial != 0:
+        words.append(Float64(partial))
+    var left_components = py_get(fields, "components_") if (stood & _ICA_STOOD_COMPONENTS) != 0 else PythonObject(None)
+    var left_mixing = py_get(fields, "mixing_") if (stood & _ICA_STOOD_MIXING) != 0 else PythonObject(None)
+    var pins = entries
+    if (stood & (_ICA_STOOD_COMPONENTS | _ICA_STOOD_MIXING)) != 0:
+        pins = Python.tuple(entries, left_components, left_mixing)
+    var owner = member_held_object_keep(model, entries, context, pins, plan, state, words^)
     var output = context["output_context"]
     var components = member_view_array(owner, components_address, count, cols, "<f4", output)
     var mixing = member_view_array(owner, mixing_address, cols, count, "<f4", output)
     var mean = PythonObject(None)
     var keys = List[Int](capacity=6)
-    member_held_key(keys, components, components_address)
-    member_held_key(keys, mixing, mixing_address)
+    if (stood & _ICA_STOOD_COMPONENTS) != 0:
+        _held_field_key(keys, left_components)
+    else:
+        member_held_key(keys, components, components_address)
+    if (stood & _ICA_STOOD_MIXING) != 0:
+        _held_field_key(keys, left_mixing)
+    else:
+        member_held_key(keys, mixing, mixing_address)
     if whiten:
         mean = member_view_array(owner, mean_address, features, 0, "<f4", output)
         member_held_key(keys, mean, mean_address)
@@ -2142,12 +2679,14 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         var loop = FitLoop(iterations, loop_ns, True)
         py_setitem(fields, "fit_loop_", Python.tuple(PythonObject(loop.iterations), PythonObject(loop.milliseconds())))
     if whiten:
-        if whitening:
+        if whitening and (stood & _ICA_STOOD_WHITENING) == 0:
             py_setitem(fields, "whitening_", member_view_array(owner, whitening_address, count, features, "<f4",
                 output))
         py_setitem(fields, "mean_", mean)
-    py_setitem(fields, "components_", components)
-    py_setitem(fields, "mixing_", mixing)
+    if (stood & _ICA_STOOD_COMPONENTS) == 0:
+        py_setitem(fields, "components_", components)
+    if (stood & _ICA_STOOD_MIXING) == 0:
+        py_setitem(fields, "mixing_", mixing)
     if fit:
         py_setitem(fields, "_whiten", fields["whiten"])
         py_setitem(fields, "n_features_in_", PythonObject(features))
@@ -2191,26 +2730,36 @@ def ica_public_fit(model: PythonObject, source: PythonObject, project: Bool, con
         raise error^
     _ = x
     _ = start
-    var owner = _ica_pack_views(model, fields, context, plan, call.state, entries, True)
+    var owner = _ica_pack_views(model, fields, context, plan, call.state, entries, True, 0, 0)
     _ = owner
     return sources if project else model
 
 
 def _ica_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, reads: Int) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when components_, mixing_ (and mean_) are still its views and
     `_whiten` its truth; else (load, unpickle, clone, an assigned array, a changed device or mode) the fields
-    imported ONCE into a new state, kept, and re-pointed to its views (`_ica_pack_views`)."""
+    imported ONCE into a new state (`_ica_state_read`, as the `reads` caller's old door read them), kept, and
+    re-pointed to its views (`_ica_pack_views`). A state whose other matrix came in unscanned serves only the
+    caller kind that imported it (words [whiten, reads]; the second lookup runs on a miss only)."""
     var word = _ica_whiten_word(fields)
     var words: List[Float64] = [word]
-    var held = member_held_object_view(model, entries, context, _ica_keys(fields, word > 0.5), words)
+    var keys = _ica_keys(fields, word > 0.5)
+    var held = member_held_object_view(model, entries, context, keys, words)
     if held.published:
         return held^
-    # THE FALLBACK: the old door admitted these fields on every call; the imported state holds the same words
-    # (`_ica_state`, its NotFittedError when one is missing), and the re-pointed fields are its views.
+    var partial_words: List[Float64] = [word, Float64(reads)]
+    held = member_held_object_view(model, entries, context, keys, partial_words)
+    if held.published:
+        return held^
+    # THE FALLBACK: the old door admitted these fields on every call; the imported state holds the same words,
+    # and the re-pointed fields are its views.
     var plan = _table_public_plan(model, XDECOMP_KIND_ICA, XDECOMP_ICA_PARAM_COUNT, entries, mode, context)
-    var state = _ica_state(fields, context, plan)
-    var owner = _ica_pack_views(model, fields, context, plan, state, entries, False)
+    var stood = 0
+    var complete = True
+    var state = _ica_state_read(model, fields, context, plan, reads, stood, complete)
+    var owner = _ica_pack_views(model, fields, context, plan, state, entries, False, stood,
+                                0 if complete else reads)
     held.plan = plan^
     held.state = state
     held.keeper = owner
@@ -2228,7 +2777,8 @@ def ica_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
     var x = decomp_input(source, "FastICA", context)
     var n = Int(py=x.shape[0])
     var width = Int(py=x.shape[1])
-    var held = _ica_hold(model, fields, entries, mode, context)
+    var held = _ica_hold(model, fields, entries, mode, context,
+                         _ICA_READS_INVERSE if inverse else _ICA_READS_TRANSFORM)
     # The output's width: the held matrix's rows (components_ n_components_ x cols, mixing_ cols x n_components_).
     var matrix_key = String("mixing_") if inverse else String("components_")
     var rows = Int(py=py_get(fields, PythonObject(matrix_key)).shape[0])
@@ -2359,12 +2909,13 @@ def fa_public_fit(model: PythonObject, source: PythonObject, transform: Bool, co
 def _fa_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
     context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when components_, noise_variance_ and mean_ are still its views;
-    else the fields imported ONCE into a new state (`_fa_state`), kept, and re-pointed to its views."""
+    else the fields imported ONCE into a new state (`_fa_state_read`, as the old queries read them), kept, and
+    re-pointed to its views."""
     var held = member_held_object_view(model, entries, context, _fa_keys(fields), List[Float64]())
     if held.published:
         return held^
     var plan = _table_public_plan(model, XDECOMP_KIND_FA, XDECOMP_FA_PARAM_COUNT, entries, mode, context)
-    var state = _fa_state(fields, context, plan)
+    var state = _fa_state_read(model, fields, context, plan)
     var owner = _fa_pack_views(model, fields, context, plan, state, entries, False)
     held.plan = plan^
     held.state = state
@@ -2645,7 +3196,7 @@ def _nmf_hold(model: PythonObject, fields: PythonObject, connection: Int, mode: 
             params[index] = current[index]
     params[0] = Float64(XDECOMP_KIND_NMF)
     plan.params = params^
-    var state = _nmf_state(fields, context, plan)
+    var state = _nmf_state(fields, context, plan, True)
     var owner = _nmf_pack_views(model, fields, context, plan, state, provider, False)
     held.plan = plan^
     held.state = state
@@ -2738,8 +3289,10 @@ def _mcd_unfilled(shape: PythonObject, count: Int, context: PythonObject) raises
 
 
 def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    entries: PythonObject, envelope: Bool, fit: Bool) raises -> PythonObject:
-    """PACK AS VIEWS: `state` to the estimator's held owner (one record write). `fit`: the old `mcd_fit` PACK in its
+    entries: PythonObject, envelope: Bool, fit: Bool, location_stood: Bool) raises -> PythonObject:
+    """`location_stood` (get_precision's import found no admissible location_): location_ is left as the user's
+    field, keyed as it is and pinned, and the state carries the word [_MCD_READS_PRECISION] (`_mcd_hold`).
+    PACK AS VIEWS: `state` to the estimator's held owner (one record write). `fit`: the old `mcd_fit` PACK in its
     order (raw_location_, raw_covariance_, raw_support_, location_, covariance_, _precision, precision_ (the same
     object, or None without store_precision), support_, dist_, n_features_in_, offset_ for an EllipticEnvelope),
     the float32 arrays views of the state's blocks, the supports '<u1' copies. Not `fit` (the import fallback):
@@ -2759,17 +3312,28 @@ def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         raise error^
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
     var p = Int(scalars[0])
-    var owner = member_held_object_keep(model, entries, context, entries, plan, state, List[Float64]())
+    var held_words = List[Float64]()
+    var left_location = PythonObject(None)
+    var pins = entries
+    if location_stood:
+        held_words.append(Float64(_MCD_READS_PRECISION))
+        left_location = py_get(fields, nk[].k_location_)
+        pins = Python.tuple(entries, left_location)
+    var owner = member_held_object_keep(model, entries, context, pins, plan, state, held_words^)
     var output = py_item(context, nk[].k_output_context)
     var location = member_view_array(owner, blocks[0].data, p, 0, "<f4", output)
     var precision = member_view_array(owner, blocks[1].data, p, p, "<f4", output)
     var keys = List[Int](capacity=4)
-    member_held_key(keys, location, blocks[0].data)
+    if location_stood:
+        _held_field_key(keys, left_location)
+    else:
+        member_held_key(keys, location, blocks[0].data)
     member_held_key(keys, precision, blocks[1].data)
     member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         var previous = py_get(fields, nk[].k__precision)
-        py_setitem(fields, nk[].k_location_, location)
+        if not location_stood:
+            py_setitem(fields, nk[].k_location_, location)
         py_setitem(fields, nk[].k__precision, precision)
         if previous is not None and py_get(fields, nk[].k_precision_) is previous:
             py_setitem(fields, nk[].k_precision_, precision)
@@ -2846,7 +3410,7 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
     except error:
         member_free(plan, call)
         raise error^
-    var owner = _mcd_pack_views(model, fields, context, plan, call.state, entries, envelope, True)
+    var owner = _mcd_pack_views(model, fields, context, plan, call.state, entries, envelope, True, False)
     _ = x
     _ = owner
     if not predict:
@@ -2855,10 +3419,10 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
 
 
 def _mcd_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject, envelope: Bool,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, reads: Int) raises -> MemberHeldView:
     """THE VIEW HOLD: the held state when location_ and _precision are still its views (for this route's table);
-    else both imported ONCE (`_mcd_state`; offset_ is the call's word, so its absence refuses nothing here), kept
-    and re-pointed to the new state's views."""
+    else both imported ONCE (`_mcd_state_read`, as the `reads` caller's old door read them; offset_ is the call's
+    word, so its absence refuses nothing here), kept and re-pointed to the new state's views."""
     var nk = mcd_keys()
     var keys = List[Int](capacity=4)
     _held_field_key(keys, py_get(fields, nk[].k_location_))
@@ -2866,10 +3430,16 @@ def _mcd_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     var held = member_held_object_view(model, entries, context, keys, List[Float64]())
     if held.published:
         return held^
+    # a state get_precision imported with a stand-in location_ serves get_precision only (its word [reads])
+    var partial_words: List[Float64] = [Float64(reads)]
+    held = member_held_object_view(model, entries, context, keys, partial_words)
+    if held.published:
+        return held^
     var plan = _kit_public_plan(model, XDECOMP_KIND_ENVELOPE, XDECOMP_ENVELOPE_PARAM_COUNT, entries, mode, context)
     plan.params[4] = 1.0 if envelope else 0.0  # the member's EllipticEnvelope marker (no fit reads it here)
-    var state = _mcd_state(fields, context, plan, True)
-    held.keeper = _mcd_pack_views(model, fields, context, plan, state, entries, envelope, False)
+    var location_stood = False
+    var state = _mcd_state_read(fields, context, plan, reads, location_stood)
+    held.keeper = _mcd_pack_views(model, fields, context, plan, state, entries, envelope, False, location_stood)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -2891,7 +3461,7 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
     if operation == MCD_OPN_GET_PRECISION:
         # the old get_precision ran with no query model: _precision admitted every call (MEMBER_STATE_UNTESTED),
         # never frozen, never uploaded
-        var held = _mcd_hold(model, fields, entries, mode, envelope, context)
+        var held = _mcd_hold(model, fields, entries, mode, envelope, context, _MCD_READS_PRECISION)
         var p = Int(py=py_item(fields, nk[].k__precision).shape[0])
         var out = _mcd_unfilled(Python.tuple(p, p), p * p, context)
         var call = MemberCall(held.plan.route, held.state)
@@ -2904,7 +3474,7 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
         return out
     var x = kit_input(source, "X", context)
     var n = Int(py=x.shape[0])
-    var held = _mcd_hold(model, fields, entries, mode, envelope, context)
+    var held = _mcd_hold(model, fields, entries, mode, envelope, context, _MCD_READS_X)
     var flags = held.plan.route.flags
     if (flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0 and (flags & XDECOMP_ROUTE_POOL) != 0:
         # the member keeps their device copies (`_kit_operand`): frozen at the first query, as the old door
@@ -3054,7 +3624,7 @@ def _lda_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     if exp_dir is None:
         _ = decomp_attr(model, fields, "exp_dirichlet_component_")  # the old door's AttributeError
     var plan = _table_public_plan(model, XDECOMP_KIND_LDA, XDECOMP_LDA_PARAM_COUNT, entries, mode, context)
-    var state = _lda_state(fields, context, plan)
+    var state = _lda_state(fields, context, plan, True)
     held.keeper = _lda_pack_views(model, fields, context, plan, state, entries, _LDA_READS_QUERY, False)
     held.plan = plan^
     held.state = state
@@ -3262,11 +3832,13 @@ def _ipca_keys(fields: PythonObject, nk: _IpcaKeysPtr) raises -> List[Int]:
 
 
 def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    provider: PythonObject, fit: Bool) raises -> PythonObject:
+    provider: PythonObject, fit: Bool, verdicts: List[Int], var held_words: List[Float64]) raises -> PythonObject:
     """PACK AS VIEWS: `state` to the estimator's held owner; `fit`: n_samples_seen_, n_components_,
     n_features_in_ first (the old `_finish_fit`), then the six arrays as views of the state's rooms and
     noise_variance_ (the old `_publish` order); not `fit` (the import fallback): the six arrays re-pointed. On a
-    resident route the five arrays the old door froze are frozen. Returns the owner."""
+    resident route the five arrays the old door froze are frozen. Returns the owner. `verdicts` (the import's,
+    per block): a stand-in block is not re-pointed; a compared one is keyed from the field the user left, which
+    the owner pins (the hold's rule for a user's array held as it is). `held_words`: the hold's words."""
     var nk = ipca_keys()
     var call = MemberCall(plan.route, state)
     var scalars_view = MemberMatrix()
@@ -3283,7 +3855,17 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var features = Int(scalars[1])
     var seen = Int(scalars[2])
     var noise = scalars[3]
-    var owner = member_held_object_keep(model, provider, context, provider, plan, state, List[Float64]())
+    # the import's stand-ins (none after a fit): those fields stay the user's, keyed as they are and pinned
+    var stood = List[Bool](length=6, fill=False)
+    for k in range(len(verdicts)):  # driver-loop: the six fitted rooms
+        stood[k] = verdicts[k] == _UNREAD_STAND_IN
+    var left_singular = py_get(fields, nk[].k_singular_values_) if stood[1] else PythonObject(None)
+    var left_variance = py_get(fields, nk[].k_var_) if stood[3] else PythonObject(None)
+    var left_explained = py_get(fields, nk[].k_explained_variance_) if stood[4] else PythonObject(None)
+    var pins = provider
+    if stood[1] or stood[3] or stood[4]:
+        pins = Python.tuple(provider, left_singular, left_variance, left_explained)
+    var owner = member_held_object_keep(model, provider, context, pins, plan, state, held_words^)
     var output = py_item(context, nk[].k_output_context)
     var components = member_view_array(owner, blocks[0].data, count, features, "<f4", output)
     var singular = member_view_array(owner, blocks[1].data, count, 0, "<f4", output)
@@ -3293,10 +3875,19 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     var ratio = member_view_array(owner, blocks[5].data, count, 0, "<f4", output)
     var keys = List[Int](capacity=10)
     member_held_key(keys, components, blocks[0].data)
-    member_held_key(keys, singular, blocks[1].data)
+    if stood[1]:
+        _held_field_key(keys, left_singular)
+    else:
+        member_held_key(keys, singular, blocks[1].data)
     member_held_key(keys, mean, blocks[2].data)
-    member_held_key(keys, variance, blocks[3].data)
-    member_held_key(keys, explained, blocks[4].data)
+    if stood[3]:
+        _held_field_key(keys, left_variance)
+    else:
+        member_held_key(keys, variance, blocks[3].data)
+    if stood[4]:
+        _held_field_key(keys, left_explained)
+    else:
+        member_held_key(keys, explained, blocks[4].data)
     member_held_view_identify(owner, keys, List[Int]())
     lifecycle_admit_fields(fields)
     if fit:
@@ -3304,11 +3895,15 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
         py_setitem(fields, nk[].k_n_components_, PythonObject(count))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
     py_setitem(fields, nk[].k_components_, components)
-    py_setitem(fields, nk[].k_singular_values_, singular)
+    if not stood[1]:
+        py_setitem(fields, nk[].k_singular_values_, singular)
     py_setitem(fields, nk[].k_mean_, mean)
-    py_setitem(fields, nk[].k_var_, variance)
-    py_setitem(fields, nk[].k_explained_variance_, explained)
-    py_setitem(fields, nk[].k_explained_variance_ratio_, ratio)
+    if not stood[3]:
+        py_setitem(fields, nk[].k_var_, variance)
+    if not stood[4]:
+        py_setitem(fields, nk[].k_explained_variance_, explained)
+    if not stood[5]:
+        py_setitem(fields, nk[].k_explained_variance_ratio_, ratio)
     if fit:
         py_setitem(fields, nk[].k_noise_variance_, PythonObject(noise))
     if (plan.route.flags & XDECOMP_ROUTE_RESIDENT) != 0:
@@ -3321,13 +3916,21 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     return owner
 
 
-def _ipca_hold(model: PythonObject, fields: PythonObject, connection: Int, context: PythonObject) raises -> MemberHeldView:
+def _ipca_hold(model: PythonObject, fields: PythonObject, connection: Int, context: PythonObject,
+    reads: Int) raises -> MemberHeldView:
     """THE VIEW HOLD: the held state when the five arrays are still its views and the connection's provider is the
-    one it was made for; else the six arrays imported ONCE (`_ipca_state`), kept and re-pointed to its views."""
+    one it was made for; else the six arrays imported ONCE (`_ipca_state_read`, as the `reads` caller's old door
+    read them), kept and re-pointed to its views. A state whose import admitted a block the OTHER caller reads
+    without that caller's finite test (its words [reads]; a complete one has none, as a fit's) serves only the
+    caller kind that imported it: the second lookup runs on a miss only, so a hit costs what it cost."""
     var nk = ipca_keys()
     var provider = ipca_provider(connection)
     var keys = _ipca_keys(fields, nk)
     var held = member_held_object_view(model, provider, context, keys, List[Float64]())
+    if held.published:
+        return held^
+    var partial_words: List[Float64] = [Float64(reads)]
+    held = member_held_object_view(model, provider, context, keys, partial_words)
     if held.published:
         return held^
     var plan = _ipca_public_plan(model, fields, connection, provider, context)
@@ -3335,8 +3938,16 @@ def _ipca_hold(model: PythonObject, fields: PythonObject, connection: Int, conte
     words[0] = Float64(XDECOMP_KIND_IPCA)
     words[2] = 0.0
     plan.params = words^
-    var state = _ipca_state(fields, context, plan)
-    held.keeper = _ipca_pack_views(model, fields, context, plan, state, provider, False)
+    var verdicts = List[Int]()
+    var state = _ipca_state_read(model, fields, context, plan, reads, verdicts)
+    # complete: every block the other caller reads came in with that caller's finite test
+    var complete = verdicts[1] == _UNREAD_SCANNED and verdicts[3] == _UNREAD_SCANNED
+    if reads == _IPCA_READS_PARTIAL:
+        complete = verdicts[4] == _UNREAD_SCANNED
+    var held_words = List[Float64]()
+    if not complete:
+        held_words.append(Float64(reads))
+    held.keeper = _ipca_pack_views(model, fields, context, plan, state, provider, False, verdicts, held_words^)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -3399,7 +4010,7 @@ def ipca_public_fit(model: PythonObject, source: PythonObject, context: PythonOb
     except error:
         member_free(plan, call)
         raise error^
-    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True)
+    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True, List[Int](), List[Float64]())
     return x^
 
 
@@ -3424,7 +4035,7 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
         _ = _ipca_attr(model, fields, nk[].k_singular_values_)
         _ = _ipca_attr(model, fields, nk[].k_mean_)
         _ = _ipca_attr(model, fields, nk[].k_var_)
-        var held = _ipca_hold(model, fields, connection, context)
+        var held = _ipca_hold(model, fields, connection, context, _IPCA_READS_PARTIAL)
         previous = held.state
         prior = held.keeper  # the previous state stays alive through the partial fit
     var provider = ipca_provider(connection)
@@ -3448,7 +4059,7 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
         raise error^
     _ = words[0]
     _ = x^
-    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True)
+    _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True, List[Int](), List[Float64]())
     _ = prior
     return model
 
@@ -3460,7 +4071,7 @@ def ipca_public_query(model: PythonObject, x: AdmittedX, inverse: Bool, context:
     var fields = py_fields(model)
     lifecycle_admit_fields(fields)
     var connection = ipca_connection(model, fields, context)
-    var held = _ipca_hold(model, fields, connection, context)
+    var held = _ipca_hold(model, fields, connection, context, _IPCA_READS_QUERY)
     var shape = py_item(fields, nk[].k_components_).shape
     var count = Int(py=shape[0])
     var features = Int(py=shape[1])
@@ -3796,7 +4407,7 @@ def _dl_hold(model: PythonObject, fields: PythonObject, spca: Bool, entries: Pyt
         var minibatch = dl_is_a(model, py_item(context, nk[].k_minibatch_sparse_pca_class))
         kind = XDECOMP_KIND_MBSPCA if minibatch else XDECOMP_KIND_SPCA
     var plan = _dl_public_plan(model, kind, entries, mode, context)
-    var state = _kit_state(fields, context, plan)
+    var state = _kit_state_read(fields, context, plan)
     var owner = _dl_pack_views(model, fields, context, plan, state, entries, False)
     held.plan = plan^
     held.state = state
@@ -4238,7 +4849,7 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
         plan.params[5] = Float64(nn)
         plan.params[6] = Float64(em_owner.downcast_value_ptr[ManifoldMatrix]()[].cols)
         plan.params[7] = reg
-        var state = _lle_state(fields, context, plan)
+        var state = _lle_state(fields, context, plan, True)
         var embedding = PythonObject(None)
         held.keeper = _lle_pack_views(model, settings, binding, context, plan, state, pins, nn, False, embedding)
         held.plan = plan^
@@ -4304,8 +4915,15 @@ def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberP
     var components = py_get(fields, "n_connected_components_")
     var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_", "_Kc", "eigenvalues_m_"]
     var blocks: List[Int] = [8, 0, 1, 2, 7, 6, 3]
-    return _mani_state(fields, context, plan, names, blocks, 9, 4,
-                       Float64(decomp_int(components)) if components is not None else 1.0)
+    # n_connected_components_: read by neither old query; 1 when it does not convert. The owners in the old
+    # words (`_mani_state` query).
+    var fourth = 1.0
+    if components is not None:
+        try:
+            fourth = Float64(decomp_int(components))
+        except:
+            fourth = 1.0
+    return _mani_state(fields, context, plan, names, blocks, 9, 4, fourth, True)
 
 
 def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
