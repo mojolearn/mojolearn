@@ -76,6 +76,14 @@ METHOD_OP = {
     "transform": ["TRANSFORM"], "inverse_transform": ["INVERSE_TRANSFORM"], "partial_fit": ["PARTIAL_FIT"],
     "score_samples": ["SCORE_SAMPLES"], "fit_transform": ["FIT", "TRANSFORM"], "fit_predict": ["FIT", "PREDICT"],
     "save": ["EXPORT"], "load": ["IMPORT"],
+    # Methods a member answers with an existing operation and a family-local flag or block (audit lane A5c, wave 6;
+    # core/xdecomp_member.mojo): FactorAnalysis / MinCovDet / EllipticEnvelope get_covariance, get_precision =
+    # TRANSFORM with MEMBER_DERIVED; mahalanobis = SCORE_SAMPLES with XDECOMP_MCD_MAHALANOBIS;
+    # LatentDirichletAllocation perplexity = SCORE with XDECOMP_LDA_PERPLEXITY; Isomap reconstruction_error =
+    # TRANSFORM with XDECOMP_ISO_RECON (providers/python/member_xdecomp_boundary_door.mojo fa_public_query,
+    # mcd_public_query, lda_public_query, iso_public_reconstruction_error).
+    "get_covariance": ["TRANSFORM"], "get_precision": ["TRANSFORM"], "mahalanobis": ["SCORE_SAMPLES"],
+    "perplexity": ["SCORE"], "reconstruction_error": ["TRANSFORM"],
 }
 BOILER = {"get_params", "set_params", "get_metadata_routing", "set_output", "get_feature_names_out",
           "fit_predict_proba", "check", "vendor_used", "numeric_mode_used"}
