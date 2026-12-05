@@ -353,6 +353,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, arena_handle
 from bindings.arena_cache_run import (
     arena_scope_floor, arena_scope_cache, arena_cache_find_or_put, arena_cache_drop, arena_cache_route,
+    arena_unlink_epoch_at,
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -1033,6 +1034,12 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var dev_put: List[Int]
     var dev_store: EntryRef
     var dev_route: Int
+    # Audit lane L6f: the memo is served only while THE UNLINK EPOCH word (`dev_epoch_at`, its address) still reads
+    # `dev_epoch` and the caller's transport route is `dev_memo_route` (route + 1), all three set at the rebind under
+    # `dev_lock` and fixed while `dev_scope` names the memo's scope (bindings/arena_cache_run.mojo `_Unlinks`).
+    var dev_epoch: Int
+    var dev_epoch_at: Int
+    var dev_memo_route: Int
 
     def __init__(out self):
         self.generation = 0
@@ -1061,6 +1068,9 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.dev_put = List[Int]()
         self.dev_store = entry_ref_unresolved()
         self.dev_route = 0
+        self.dev_epoch = 0
+        self.dev_epoch_at = 0
+        self.dev_memo_route = 0
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -1100,7 +1110,8 @@ struct PrepMemberStore(Defaultable, Movable):
 # V3 (audit lane A6): PrepMemberSlot gained `extra_at` (core/shared_slot.mojo THE RULE: name and version move together
 # on a field change of the stored type; the slot list's element layout changed though size_of[PrepMemberStore] did not).
 # V4 (lane pyout-w6-L6e): PrepMemberSlot gained the device-copy words `dev_*` (`_dev_source`).
-comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV4", 4]
+# V5 (audit lane L6f): PrepMemberSlot gained `dev_epoch`, `dev_epoch_at`, `dev_memo_route`.
+comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV5", 5]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1219,12 +1230,25 @@ def _dev_source(slot: _Slot, call: _Call, address: Int, words: Int) raises -> In
     run copies it as before). The caller checked the scope, the route and that the record is the state's block."""
     var mine = Int64(call[].scope + 1)
     var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope)))
-    if Atomic.load[ordering=Ordering.ACQUIRE](flag) == mine:
+    if Atomic.load[ordering=Ordering.ACQUIRE](flag) == mine and _dev_memo_valid(slot, call):
         var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
         var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
         if found >= 0:
             return found
     return _dev_build(slot, call, address, words)
+
+
+@always_inline
+def _dev_memo_valid(slot: _Slot, call: _Call) -> Bool:
+    """Audit lane L6f: whether the memo (its scope already matched) may serve this run: the caller's transport
+    route is the memo's (a store id names a slot of one store), and no entry left a live cache since the memo began
+    (THE UNLINK EPOCH: an in-out drop, a release or a scope release may have unlinked and freed a copy the memo
+    names; the door looked every record up per call and re-put it). The three words are written at the rebind,
+    before the scope flag's release, and never while the flag names the scope: one more acquire load per run."""
+    if slot[].dev_epoch_at == 0 or slot[].dev_memo_route != arena_cache_route(call[].route.second) + 1:
+        return False
+    var epoch = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](epoch)) == slot[].dev_epoch
 
 
 def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int:
@@ -1246,9 +1270,14 @@ def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int
         var memo = True
         var current = Atomic.load[ordering=Ordering.ACQUIRE](flag)
         if current == mine:
-            var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
-            if found >= 0:
-                return found
+            if _dev_memo_valid(slot, call):
+                var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
+                if found >= 0:
+                    return found
+            else:
+                # Audit lane L6f: an entry left a live cache since this scope's memo began (or another route): the
+                # memo serves this scope no more (no key is rewritten under a reader; the next scope rebinds it).
+                memo = False
         elif current != 0 and _dev_cache_live(slot[].dev_cache):
             memo = False
         if words < arena_scope_floor(call[].scope):
@@ -1268,6 +1297,12 @@ def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int
             if len(slot[].dev_keys) == 0:
                 slot[].dev_keys = List[Int](length=3 * _DEV_CAP, fill=0)
             slot[].dev_cache = cache
+            # Audit lane L6f: the memo's validity words, before the flag's release (`_dev_memo_valid`). The epoch is
+            # read BEFORE the entries below are found or put, so an unlink after that read invalidates them.
+            slot[].dev_epoch_at = arena_unlink_epoch_at()
+            slot[].dev_epoch = Int(Atomic.load[ordering=Ordering.ACQUIRE](
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)))
+            slot[].dev_memo_route = route
             Atomic.store[ordering=Ordering.RELEASE](flag, mine)
         var put = arena_cache_find_or_put(cache, store, address, words, 0)
         if put.pinned:
@@ -1317,7 +1352,9 @@ def _dev_drop(slot: _Slot) -> String:
                     addresses.append(slot[].dev_put[3 * k + 1])
                     counts.append(slot[].dev_put[3 * k + 2])
             try:
-                var released = arena_cache_drop(cache, slot[].dev_store, addresses, counts)
+                # epoch False: only this state's own entries, which no other memo names (another state's blocks
+                # are at other addresses), so the other states' memos stay valid (audit lane L6f)
+                var released = arena_cache_drop(cache, slot[].dev_store, addresses, counts, False)
                 if released.failure.byte_length() > 0 and failure.byte_length() == 0:
                     failure = String(released.failure)
             except error:
