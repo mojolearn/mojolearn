@@ -821,24 +821,40 @@ def _ipca_state_read(model: PythonObject, fields: PythonObject, context: PythonO
     return call.state
 
 
-def _nmf_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def _nmf_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
     # The old door took the component count and width from components_'s shape (h.rows / h.cols of its admitted
     # components_), never from n_components_ / n_features_in_: a model carrying components_ alone (loaded, cloned,
     # user-assigned) was accepted. Kept the same: the shape decides, so the view is always components_'s own shape.
     # Import path only (a hold hit never gets here); transform still checks X against n_features_in_ in its door.
     var components = py_get(fields, "components_")
-    if components is None:
+    if components is None and not query:
         raise Error("NotFittedError: this member is not fitted yet")
     var iterations = py_get(fields, "n_iter_")
     var residual = py_get(fields, "reconstruction_err_")
     var call = member_new(plan)
     var scalars = List[Float64]()
     try:
-        # components_ admitted first (2-D f32, the old door's refusal), then its shape is the count and width
-        _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
-        scalars = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
-            Float64(nmf_int(iterations, context)) if iterations is not None else 0.0,
-            Float64(py=residual) if residual is not None else 0.0]
+        if query:
+            # the public hold's miss (`query`), as the old transform / inverse_transform read the state
+            # (f2ed0dbf1e bindings/nmf_native_door.mojo :266, :280): components_ alone, admit_f32 2-D with its finite
+            # test (presence was the caller's decomp_check), its admitted rows / cols the count and width.
+            # n_iter_ / reconstruction_err_ are read by neither: a value that does not convert is 0.0 here, never
+            # a refusal (the re-point publishes neither)
+            var h = admit_f32(py_item(fields, "components_"), 2, "components_", context)
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS, h.address, h.rows * h.cols)
+            var iterations_word = Float64(0.0)
+            try:
+                iterations_word = Float64(nmf_int(iterations, context)) if iterations is not None else 0.0
+            except:
+                iterations_word = 0.0
+            scalars = [Float64(h.rows), Float64(h.cols), iterations_word, _xd_lenient_float(residual)]
+            _ = h^
+        else:
+            # components_ admitted first (2-D f32, the old door's refusal), then its shape is the count and width
+            _import(plan, call, fields, "components_", 2, XDECOMP_BLOCK_COMPONENTS, context)
+            scalars = [Float64(Int(py=components.shape[0])), Float64(Int(py=components.shape[1])),
+                Float64(nmf_int(iterations, context)) if iterations is not None else 0.0,
+                Float64(py=residual) if residual is not None else 0.0]
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -2777,7 +2793,7 @@ def _nmf_hold(model: PythonObject, fields: PythonObject, connection: Int, mode: 
             params[index] = current[index]
     params[0] = Float64(XDECOMP_KIND_NMF)
     plan.params = params^
-    var state = _nmf_state(fields, context, plan)
+    var state = _nmf_state(fields, context, plan, True)
     var owner = _nmf_pack_views(model, fields, context, plan, state, provider, False)
     held.plan = plan^
     held.state = state
