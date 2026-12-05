@@ -200,6 +200,28 @@ def _bytes_total(lengths: List[Int]) raises -> Int:
     return total
 
 
+def tokenizer_ids_unpack(packed: List[UInt8], count: Int, itemsize: Int, big_endian: Bool,
+                         signed: Bool) raises -> List[Int]:
+    """The ids of an admitted one-dimensional integer buffer: `count` items of `itemsize` bytes
+    copied once into `packed` (the door's UNPACK), decoded into a List sized once and filled by
+    index. Moved unchanged from bindings/tokenizer_public_native_door.mojo `_ids` (lane FW-LM2
+    wave 6); `signed` is the buffer format's signedness, read once by the caller."""
+    var result = List[Int](length=count, fill=0)
+    for i in range(count):  # typed Mojo over the admitted buffer: no CPython call per element
+        var bits = UInt64(0)
+        if itemsize != 1 and itemsize != 2 and itemsize != 4 and itemsize != 8:
+            raise Error("TypeError: tokenizer integer buffer is wider than 64 bits")
+        for byte in range(itemsize):  # cpu-route: capture admitted native integer input storage without scalar callbacks
+            var source = itemsize - 1 - byte if big_endian else byte
+            bits |= UInt64(packed[i * itemsize + source]) << UInt64(8 * byte)
+        if signed and itemsize < 8 and (bits & (UInt64(1) << UInt64(itemsize * 8 - 1))) != 0:
+            bits |= UInt64(0xffffffffffffffff) << UInt64(itemsize * 8)
+        if not signed and bits > UInt64(9223372036854775807):
+            raise Error("ValueError: tokenizer id exceeds the supported integer range")
+        result[i] = Int(bits)
+    return result^
+
+
 def _handle_from_table(var table: RankTable) raises -> BpeHandle:
     var handle = BpeHandle()
     var longest = len(String(GPT2_ENDOFTEXT).as_bytes())

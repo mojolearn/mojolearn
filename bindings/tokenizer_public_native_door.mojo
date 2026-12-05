@@ -65,7 +65,7 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
     bpe_handle_load, bpe_encode_into, bpe_encode_batch_into, bpe_check_ids,
     bpe_decode_seq_bytes, bpe_train_fill, trained_vocab_settle,
     tokenizer_append_bytes, vocab_check_pairs, vocab_encode_ids, vocab_decode_ids, vocab_ids_sabotage,
-    vocab_fingerprint_hex, SpelledVocab, SpelledMerges, SPELLED_OK,
+    vocab_fingerprint_hex, tokenizer_ids_unpack, SpelledVocab, SpelledMerges, SPELLED_OK,
     SPELLED_BAD_ID, SPELLED_NOT_STR, SPELLED_RAISED, SPELLED_NOT_PAIR,
     SPELLED_NOT_LEVEL, spelled_vocab_tokens, spelled_merges_text, spelled_merges_list,
 )
@@ -513,22 +513,11 @@ def _ids(var value: PythonObject) raises -> List[Int]:
             raise Error("TypeError: tokenizer ids require a native integer buffer")
         var packed = List[UInt8](length=layout.count * layout.itemsize, fill=0)
         layout.copy_to(Int(packed.unsafe_ptr()))
-        # Typed Mojo decode of the one packed copy: the result is sized once
-        # and filled by index (no CPython call, no per-element growth).
-        result = List[Int](length=layout.count, fill=0)
-        for i in range(layout.count):  # typed Mojo over the admitted buffer: no CPython call per element
-            var bits = UInt64(0)
-            if layout.itemsize != 1 and layout.itemsize != 2 and layout.itemsize != 4 and layout.itemsize != 8:
-                raise Error("TypeError: tokenizer integer buffer is wider than 64 bits")
-            for byte in range(layout.itemsize):  # cpu-route: capture admitted native integer input storage without scalar callbacks
-                var source = layout.itemsize - 1 - byte if big_endian else byte
-                bits |= UInt64(packed[i * layout.itemsize + source]) << UInt64(8 * byte)
-            var signed = format == "b" or format == "h" or format == "i" or format == "l" or format == "q" or format == "n"
-            if signed and layout.itemsize < 8 and (bits & (UInt64(1) << UInt64(layout.itemsize * 8 - 1))) != 0:
-                bits |= UInt64(0xffffffffffffffff) << UInt64(layout.itemsize * 8)
-            if not signed and bits > UInt64(9223372036854775807):
-                raise Error("ValueError: tokenizer id exceeds the supported integer range")
-            result[i] = Int(bits)
+        # RUN: the typed decode of the one packed copy (tokenizer/impl/tokenizer_host_shell_impl.mojo
+        # `tokenizer_ids_unpack`, the loop moved there unchanged, lane FW-LM2 wave 6; the signedness of the
+        # format, which the loop recomputed per element, is read once here).
+        var signed = format == "b" or format == "h" or format == "i" or format == "l" or format == "q" or format == "n"
+        result = tokenizer_ids_unpack(packed, layout.count, layout.itemsize, big_endian, signed)
     except error:
         pin.release()
         raise error
