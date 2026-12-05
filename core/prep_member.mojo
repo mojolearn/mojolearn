@@ -3793,6 +3793,16 @@ def prep_sc_pointwise_dst_words(n: Int, d: Int, csr: Bool, nnz: Int, op: Int, ha
     return words
 
 
+def prep_sc_pointwise_in_region(n: Int, d: Int, csr: Bool, nnz: Int, route_flags: Int) -> Bool:
+    """True when the one-stage program's output takes the image's output region (`EncProgram.output`): the caller
+    then hands the door's separate output store as `dst` (no MEMBER_DST_ARENA; the member runs its own host arena,
+    as the door ran its `xprep_storage(host)` beside the store), so the returned array keeps only its own words
+    (audit A6: in one storage with the host words it kept those alive with it, and was a slice copy with R3
+    'mapped' off)."""
+    var count = nnz if csr else n * d
+    return count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+
+
 def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
     # The door's fit: X's width (the parameter check and X's admission are the caller's UNPACK); no program.
     var estimator = _name(slot)
