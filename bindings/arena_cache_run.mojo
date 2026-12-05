@@ -411,20 +411,27 @@ def arena_cache_release(word: Int, store: EntryRef, address: Int, words: Int) ra
     var released = ArenaCacheReleased()
     var removed = lease[].remove(address, words)
     if removed.store_id != -1:
+        _unlinked(1)  # THE UNLINK EPOCH, before the free
         _free_or_restore(lease, store, arena_store_ops_transport(), removed, released)
     return released^
 
 
-def arena_cache_drop(word: Int, store: EntryRef, addresses: List[Int], words: List[Int]) raises -> ArenaCacheReleased:
+def arena_cache_drop(word: Int, store: EntryRef, addresses: List[Int], words: List[Int],
+                     epoch: Bool = True) raises -> ArenaCacheReleased:
     """Drop the resident copies of a run's in-out inputs: a stage rewrote
     their host words, so the copies are stale. Unpublish first, then free: a
-    failed free never leaves a stale entry behind (the slot is reported)."""
+    failed free never leaves a stale entry behind (the slot is reported).
+    `epoch` False: the caller drops only entries it published itself and no
+    other caller memoizes (core/prep_member.mojo `_dev_drop`), so THE UNLINK
+    EPOCH does not move."""
     var lease = ARENA_CACHES.acquire(arena_handle(word))
     var released = ArenaCacheReleased()
     for i in range(len(addresses)):  # driver-loop: over the run's in-out inputs
         var removed = lease[].remove(addresses[i], words[i])
         if removed.store_id == -1:
             continue
+        if epoch:
+            _unlinked(1)  # THE UNLINK EPOCH, before the free
         released.pins.append(removed.pin)
         if removed.store_id == ARENA_STORE_ID_DEFERRED:
             continue  # held: its last unhold frees it
@@ -493,6 +500,36 @@ def arena_scopes_live() raises -> Bool:
     thread's scope as before. A state whose release failed stays counted
     (the caller then only takes the full read)."""
     return Atomic.load[ordering=Ordering.ACQUIRE](_scopes_live_word()) > 0
+
+
+struct _Unlinks(Defaultable, Movable):
+    """THE UNLINK EPOCH (audit lane L6f, wave 6): one Int64 word, changed only by atomic adds, counting the entries
+    a release, an in-out drop or a scope release removed from a LIVE cache (`arena_cache_release`,
+    `arena_cache_drop`, `arena_scope_release`; a close or finalize ends its cache and moves nothing). A caller that
+    memoizes a resident id beyond one lookup (core/prep_member.mojo THE STATE'S DEVICE COPY) records the word when it
+    starts its memo and serves the memo only while the word is unchanged: an entry another caller unlinked (and
+    freed) is never served from it. Heap word: its address is stable for the process."""
+    var count: List[Int64]
+
+    def __init__(out self):
+        self.count = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _ARENA_UNLINKS = SharedSlot[_Unlinks, "MojolearnArenaUnlinksV1", 1]
+
+
+def arena_unlink_epoch_at() raises -> Int:
+    """The address of THE UNLINK EPOCH word (stable for the process): a memo keeps it and reads the word with one
+    acquire load per use, no slot lookup."""
+    var slot = _ARENA_UNLINKS.get_or_create_ptr()
+    return Int(slot[].count.unsafe_ptr())
+
+
+def _unlinked(count: Int) raises:
+    # THE UNLINK EPOCH moves after `count` entries left a live cache (nothing when none did).
+    if count > 0:
+        _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arena_unlink_epoch_at()),
+                                    Int64(count))
 
 
 def arena_scope_new(min_words: Int) raises -> Int:
@@ -626,6 +663,7 @@ def arena_scope_release(scope: Int, address: Int, words: Int) raises -> ArenaCac
             var cache = ARENA_CACHES.acquire(arena_handle(caches[i].cache))
             var removed = cache[].remove(address, words)
             if removed.store_id != -1:
+                _unlinked(1)  # THE UNLINK EPOCH, before the free
                 released.pins.append(removed.pin)
                 if removed.store_id != ARENA_STORE_ID_DEFERRED:
                     var family = _scope_cache_store(caches[i])

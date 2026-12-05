@@ -62,6 +62,7 @@ from bindings.arena_owner_door import ARENA_OWNER_SCOPE, arena_owner_new
 from core.entry_table import entry_ref_unresolved
 # lane sc-scrublet-1: the doublet detector (kind "sc_scrublet", the last row of the fit dispatch)
 from std.math import sqrt
+from std.memory import unsafe_memcpy
 from core.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scrublet import db_round_half_even, db_check, DB_THRESHOLD_OK
 from bindings.prep_scrublet_run import (

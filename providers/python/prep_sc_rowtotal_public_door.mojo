@@ -60,7 +60,7 @@ from core.prep_member import (
 )
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_sc_rowtotal_state
 from providers.python.prep_binarizer_public_door import (
-    prep_record_x, prep_stateless_member_call, prep_csr_member_call,
+    prep_record_x, prep_member_call_pinned, prep_csr_member_call_pinned,
 )
 
 
@@ -157,11 +157,20 @@ def _run(plan: MemberPlan, mut call: MemberCall, operation: Int, csr: Bool, n: I
     values: PythonObject, indptr: PythonObject, indices: PythonObject, data: PythonObject, run: PythonObject) raises:
     # RUN one member operation over the door's admitted X (the CSR buffers as the request block, read in place:
     # owners 1..3, kept resident in a scope with their pins: `prep_csr_member_call`, lane pyout-w6-L6d).
+    _run_y(plan, call, operation, csr, n, d, nnz, values, indptr, indices, data, PythonObject(None), run)
+
+
+def _run_y(plan: MemberPlan, mut call: MemberCall, operation: Int, csr: Bool, n: Int, d: Int, nnz: Int,
+    values: PythonObject, indptr: PythonObject, indices: PythonObject, data: PythonObject, y_object: PythonObject,
+    run: PythonObject) raises:
+    # `_run` with `call.y`'s object (None: none) offered as its pin inside a scope: the fit's columns (here) or batch
+    # codes (HighlyVariableGenes), which the door's fit owned in its program and its run kept resident (audit lane
+    # L6f, orchestrator item 2a).
     if csr:
-        prep_csr_member_call(plan, call, operation, n, d, nnz, indptr, indices, data, run)
+        prep_csr_member_call_pinned(plan, call, operation, n, d, nnz, indptr, indices, data, y_object, run)
     else:
         var x = prep_record_x(values)
-        prep_stateless_member_call(plan, call, operation, x.x, x.row_index, x.record[1], run)
+        prep_member_call_pinned(plan, call, operation, x.x, x.row_index, x.record[1], y_object, PythonObject(None), run)
         _ = x^
 
 
@@ -212,7 +221,9 @@ def sc_rowtotal_public_fit(model: PythonObject, median: Bool, target: Float64, r
                 call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
                 call.flags |= MEMBER_DST_ARENA
         # RUN: the fit program (the transform's stages chained after it for fit_transform); the median refusal.
-        _run(plan, call, MEMBER_OP_FIT, csr, n, d, nnz, values, indptr, indices, data, run)
+        # `columns` offered as `call.y`'s pin: the door's `_rowtotal_fit` owned it (`p.own(idx, ...)`, f2ed0dbf1e
+        # prep_scprep_native_door.mojo:364) and its run kept it resident in a scope.
+        _run_y(plan, call, MEMBER_OP_FIT, csr, n, d, nnz, values, indptr, indices, data, columns, run)
     except error:
         member_free(plan, call)
         raise error^

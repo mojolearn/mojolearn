@@ -76,7 +76,9 @@ from core.prep_member import (
 from providers.python.member_prep_route_unpack import (
     prep_route_admit, prep_target_admit_on, prep_target_serving_words, prep_target_serving_state,
 )
-from providers.python.prep_binarizer_public_door import _BinarizerX, prep_record_x, prep_stateless_member_call
+from providers.python.prep_binarizer_public_door import (
+    _BinarizerX, prep_record_x, prep_stateless_member_call, prep_member_call_pinned,
+)
 
 comptime _ROWS = "mojolearn: X and y have different numbers of rows"
 
@@ -300,11 +302,16 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
             call.dst = MemberMatrix(Int(py=fit_arena[1]), 1, fit_words)
             call.flags |= MEMBER_DST_ARENA
         call.flags |= PREP_TARGET_CATEGORIES
+        # THE PER-INPUT PINS (audit lane L6f, orchestrator item 2a): the door's integral test owned the target's
+        # words in its program (`_all_integral`), its run kept them resident in a scope; their view is offered.
+        var y_pin = PythonObject(None)
         if target.pending != TARGET_Y_READY:
             var f64 = admitted_dtype(target.view, run) == "<f8"
             call.y = MemberMatrix(Int(py=classical_address(target.view)), target.size, 1,
                                   MEMBER_F64 if f64 else MEMBER_F32)
-        prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+            y_pin = target.view
+        prep_member_call_pinned(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], y_pin, PythonObject(None),
+                                run)
         var codes = Int(py=fit_arena[1]) + 4 * Int(call.value) if capture else 0
         # The rest of the door's `_target_info` (its label encoding at the boundary).
         var info = target_y_finish(y, target, call.out_cols == 1, tt, run)
@@ -367,11 +374,15 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
                                   MEMBER_F32 if continuous else MEMBER_I32)
         if splits is not None:
             run_call.weights = MemberMatrix(Int(py=classical_address(folds)), folds_words, 1, MEMBER_I32)
+        # The target and the given folds as the door's `_target_run` :2407 / :2415 owned them (its run kept them
+        # resident in a scope): offered as their pins (audit lane L6f, orchestrator item 2a).
+        var folds_pin = folds if splits is not None else PythonObject(None)
         if capture:
-            prep_stateless_member_call(run_plan, run_call, MEMBER_OP_FIT, MemberMatrix(codes, n, d), MemberMatrix(),
-                                       fit_arena[0], run)
+            prep_member_call_pinned(run_plan, run_call, MEMBER_OP_FIT, MemberMatrix(codes, n, d), MemberMatrix(),
+                                    fit_arena[0], info.target, folds_pin, run)
         else:
-            prep_stateless_member_call(run_plan, run_call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+            prep_member_call_pinned(run_plan, run_call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], info.target,
+                                    folds_pin, run)
         _ = table^  # read through its address by the FIT above
         var applied = Int(run_call.value)
         var enc_word = run_call.out_cols

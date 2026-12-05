@@ -60,7 +60,7 @@ from core.prep_member import (
 )
 from x_prep.sc_prep import SP_SEURAT_V3
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_sc_hvg_state
-from providers.python.prep_sc_rowtotal_public_door import _empty, _run, _result
+from providers.python.prep_sc_rowtotal_public_door import _empty, _run, _run_y, _result
 
 
 def _words(flavor: Int, n_top: Int, n_bins: Int, span: Float64, cuts: List[Float64], batches: Int) -> List[Float64]:
@@ -206,7 +206,10 @@ def sc_hvg_public_fit(model: PythonObject, flavor: Int, n_top: Int, n_bins: Int,
         if codes is not None:
             call.y = MemberMatrix(Int(py=classical_address(codes)), n, 1, MEMBER_I32)
         # RUN: the flavor's one program (the moments of every gene block, the selection, the kept-column tables).
-        _run(plan, call, MEMBER_OP_FIT, csr, n, d, nnz, values, indptr, indices, data, run)
+        # The batch codes offered as `call.y`'s pin: the door's `_hvg_fit` owned them (`p.own(codes, x.n)`,
+        # f2ed0dbf1e prep_scprep_native_door.mojo:693 / :714) and its run kept them resident in a scope (audit lane
+        # L6f, orchestrator item 2a).
+        _run_y(plan, call, MEMBER_OP_FIT, csr, n, d, nnz, values, indptr, indices, data, codes, run)
     except error:
         member_free(plan, call)
         raise error^
