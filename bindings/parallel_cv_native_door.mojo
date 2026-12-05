@@ -218,10 +218,12 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
         # THE OLD ROUTE (the worker before lane typed-core-L8 wave 5, word for word): the fold's rows gathered
         # here, then this fold's own estimator and scorer unpacked (a fresh pair per fold), the estimator's own
         # fit and the scorer (or its own score).
-        var x_train = rows.rows(rows.x, train, context)
-        x_test = rows.rows(rows.x, test, context)
-        var y_train = rows.rows(rows.y, train, context)
-        y_test = rows.rows(rows.y, test, context)
+        var x = rows.x  # the old worker's form (f2ed0dbf1e): a reference, once per fold
+        var y = rows.y
+        var x_train = rows.rows(x, train, context)
+        x_test = rows.rows(x, test, context)
+        var y_train = rows.rows(y, train, context)
+        y_test = rows.rows(y, test, context)
         # The fold's index arrays are this request's objects: drop their device
         # copies now (X and y stay resident for the next fold).
         rows.resident_release(train, context)
@@ -270,7 +272,8 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
                 if failure.startswith(SCORER_NUMBER_WORDS):
                     failed = 2
                 elif failure.startswith(prefix):
-                    failure = String(failure[byte=prefix.byte_length():])
+                    var cut = String(failure[byte=prefix.byte_length():])
+                    failure = cut^
             if failed == 0:
                 if len(taps.fit_failed) > 0:
                     failed = 1
@@ -289,8 +292,10 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
         if run.served == 0:
             captured = msel_parallel_capture(estimator, x_test, y_test, score, inventory, context)
         else:
-            x_test = rows.rows(rows.x, test, context)
-            y_test = rows.rows(rows.y, test, context)
+            var x = rows.x  # a reference, once per fold (rows.rows takes rows mutably)
+            var y = rows.y
+            x_test = rows.rows(x, test, context)
+            y_test = rows.rows(y, test, context)
             rows.resident_release(test, context)
             captured = msel_parallel_capture(by["estimator"][0], x_test, y_test, score, inventory, context)
     # The reply record (fold index, score, capture), written as typed nodes:
