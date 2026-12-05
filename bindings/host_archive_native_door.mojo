@@ -274,9 +274,10 @@ def host_archive_layout_refusal(cls: PythonObject, context: PythonObject) raises
 
 def host_archive_new(cls: PythonObject) raises -> PythonObject:
     """`object.__new__(cls)` of a class whose layout the reader already
-    admitted (`host_archive_allocate` without its repeated check)."""
-    var b = native_loaded_module("builtins")
-    var model = py_call(b.object.__new__, cls)
+    admitted (`host_archive_allocate` without its repeated check). `object`
+    is `type.__base__` (the admitted builtin table holds `type`, not `object`)."""
+    var b = builtin_types()
+    var model = py_call(b[].t_type.__base__.__new__, cls)
     return model
 
 
