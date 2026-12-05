@@ -2536,7 +2536,13 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
     var run = _set_of_call(slot, call, y_dtype)
     for u in range(m):  # driver-loop: over the voting members (admission into the set, once each)
         _add(slot, run, u, classes, call[].y.data, weights, _draw(call), _draw_count(call))
-    _fit_offered(slot, run, call, m)
+    if _vote_refs_call(slot, call):
+        # THE PIN REFERENCES of a public Voting FIT (audit R1-MSE, wave 7; `META_VOTE_REFS_FIT`): every scoped
+        # member offered the caller's tokens on any image, the references its cache took counted, as the
+        # public door's member set offered each member its own reference.
+        _stack_fit_offered(slot, run, call, call[].params, m, 0, True)
+    else:
+        _fit_offered(slot, run, call, m)
     slot[].states = List[Int](length=m, fill=0)
     _keep_states(slot, run, 0)
     slot[].classes = classes
@@ -2556,6 +2562,15 @@ def _fit_vote(slot: _SlotPtr, call: _CallPtr) raises:
 #: meta features with the fit's own targets / weights / given y (`y_fold`, `w_fold`, `given_fold`: what the
 #: public door's final fit read; no gather).
 comptime META_STACK_FOLDS_FIT = 3
+
+#: THE PIN REFERENCES of a public Voting fit (audit R1-MSE, wave 7): the family-local meaning of `call.params` /
+#: `call.param_count` of a META_VOTE_* FIT: `param_count` is META_VOTE_REFS_FIT and `params` the address of ONE
+#: `MetaStackFit` of which only `pin_refs` (references the caller took on EACH token, one per voting member) and
+#: the three taken counts are read and written (`_stack_offer` / `_stack_taken`, stride = the members, first 0):
+#: each image's scope cache may keep X, as the public door's member set at f2ed0dbf1e let every member take its
+#: own reference (bindings/member_set_door.mojo `member_set_pins_take`). Without it (a nested vote: a search
+#: candidate, a member of another meta-estimator) the caller's one reference goes to one cache (`_scope_offers`).
+comptime META_VOTE_REFS_FIT = 5
 
 
 struct MetaStackFit(Movable):
@@ -2619,6 +2634,12 @@ def _stack_folds_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """A Stacking FIT whose caller handed THE DOOR'S FOLDS (`META_STACK_FOLDS_FIT`)."""
     return (_stack_kind_code(slot[].kind) and call[].params != 0
             and call[].param_count == META_STACK_FOLDS_FIT)
+
+
+def _vote_refs_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A public Voting FIT whose caller took one pin reference per member (`META_VOTE_REFS_FIT`)."""
+    return ((slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR) and call[].params != 0
+            and call[].param_count == META_VOTE_REFS_FIT)
 
 
 def _stack_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:

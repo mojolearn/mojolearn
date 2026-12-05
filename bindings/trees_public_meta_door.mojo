@@ -142,7 +142,7 @@ from core.ensemble_member import META_BLOCK_NESTED, META_EXPORT_RELEASE, meta_no
 from core.ensemble_member import META_CAL_NO_SCORES, meta_state_fail_notices
 from core.ensemble_member import MetaMultiRidge, META_MULTI_RIDGE_FIT, meta_ridge_store_take
 from core.ensemble_member import MetaMultiHeld, META_MULTI_HELD_FIT
-from core.ensemble_member import MetaStackFit, META_STACK_FOLDS_FIT
+from core.ensemble_member import MetaStackFit, META_STACK_FOLDS_FIT, META_VOTE_REFS_FIT
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from core.member_abi import (
     MemberCall, member_new, member_call, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_CAPABILITIES,
@@ -1350,8 +1350,14 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     # (`_meta_refuse`). The door's clone-set route is deleted.
     if not adm.owner.published:
         _meta_refuse(active.ests, len(classes_of) if classifier else 0, owner, context, PythonObject(None))
-    _meta_member_fit(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
-                     weights, classes_of, active, context, PythonObject(None))
+    # THE PIN REFERENCES (audit R1-MSE, wave 7; core `META_VOTE_REFS_FIT`): inside a resident scope one reference
+    # per member on each token, so every image's cache may keep X, as the door's member set took one per member.
+    var refs = MetaStackFit(mx.n)
+    var units = _MultiUnits()
+    _meta_member_fit_units(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
+                           weights, classes_of, active, context, PythonObject(None), units, False, 0,
+                           Int(UnsafePointer(to=refs)))
+    _ = refs.pin_refs  # read and written through `call.params` by the FIT and the settle
     if classifier:
         _ = _voting_weights(model)
     _ = fields
@@ -1460,7 +1466,8 @@ def _meta_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: PythonObje
 def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: PythonObject, classifier: Bool,
                            mx: _MetaX, codes: PythonObject, y: PythonObject, weights: PythonObject,
                            classes: PythonObject, active: Active, context: PythonObject, columns: PythonObject,
-                           mut units: _MultiUnits, fold_codes: Bool = False, stack_box: Int = 0) raises:
+                           mut units: _MultiUnits, fold_codes: Bool = False, stack_box: Int = 0,
+                           refs_box: Int = 0) raises:
     """THE META ROUTE of a vote / stack / unit fit (lane typed-core-L7, wave 4h; wave 4i: the admission
     is the caller's `_meta_fit_admit`, made before X was admitted, published):
     UNPACK (X as `mx`: a fold's whole base with its rows as the row index,
@@ -1536,6 +1543,9 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
     var held_box = MetaMultiHeld(List[List[Int32]]())  # THE UNIT CLASSES the FIT reads (filled when given)
     if units.given:
         held_box.held = units.held.copy()
+    # The box whose counts settle the pin references (THE PIN REFERENCES): the Stacking fit's, else a public
+    # Voting fit's (audit R1-MSE, wave 7), else none (one reference, `call.pin_kept`).
+    var refs_at = stack_box if stack_box != 0 else refs_box
     if stack_box != 0:
         # THE DOOR'S ROUTE ON A MEMBER'S REFUSAL (audit L7f; a public Stacking fit): True from here until the
         # FIT returned, so a META NEW / FIT that raises sends the public fit to the door's route whole.
@@ -1563,6 +1573,10 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
                 # folds and its final estimator's inputs, read by the stack FIT through `call.params`.
                 call.params = stack_box
                 call.param_count = META_STACK_FOLDS_FIT
+            elif refs_box != 0:
+                # THE PIN REFERENCES of a public Voting fit (audit R1-MSE; core `META_VOTE_REFS_FIT`).
+                call.params = refs_box
+                call.param_count = META_VOTE_REFS_FIT
         if wt is not None:
             call.weights = MemberMatrix(trees_address(wt), n, 1)
         if mx.draw is not None:
@@ -1620,10 +1634,11 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             # THE PIN REFERENCES (audit L7f; THE DOOR'S FOLDS only): one reference per nested member on each
             # token, as the door's member sets took one per member (`member_set_pins_take`), so each image's
             # cache may keep one; the stack FIT counts those taken (core `MetaStackFit.pin_refs`).
+            # (audit R1-MSE, wave 7: a public Voting fit's `refs_box` takes them the same way.)
             var refs = 1
-            if stack_box != 0:
+            if refs_at != 0:
                 refs = max(len(active.ests), 1)
-                var stack_refs = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
+                var stack_refs = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=refs_at)
                 stack_refs[].pin_refs = refs
             pin = member_pin_take(mx.x, refs)
             if multi:
@@ -1655,7 +1670,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             else:
                 _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
         except error:
-            _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
+            _meta_pins_settle(call, pin, y_pin, w_pin, refs_at)
             _meta_column_pins_settle(y_tokens)
             pin = 0
             y_pin = 0
@@ -1681,7 +1696,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
         if stack_box != 0:
             var fit_done = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
             fit_done[].fit_failed = False
-        _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
+        _meta_pins_settle(call, pin, y_pin, w_pin, refs_at)
         _meta_column_pins_settle(y_tokens)
         pin = 0
         y_pin = 0
@@ -1693,7 +1708,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
         _meta_adopt(adm.owner, call.state, leaves)
     finally:
         if pin != 0 or y_pin != 0 or w_pin != 0:
-            _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
+            _meta_pins_settle(call, pin, y_pin, w_pin, refs_at)
         _meta_column_pins_settle(y_tokens)
         member_free(adm.owner.plan, call)
     _ = mx.x  # every view above was read through its address until the pack and the adoptions
@@ -3359,9 +3374,9 @@ def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonO
     each output's labels (a class_weight dict read over them, a META base admitted per output, a kind whose fit
     reads no target: `_admit_multi_outputs`) -> one META member FIT (THE COLUMN TABLE: each output's codes, a
     lacking output's re-coded; its class count; no second cover pass) -> PACK (each output's member labelled
-    with the codes its rows hold, the units adopted). A refused admission raises the door's words: the door's
-    own admissions replayed in output order (`_multioutput_classifier_refuse`, failure path only). Deleted:
-    the door's member-set route `_fit_members_x` (recoverable at e302448748).
+    with the codes its rows hold, the units adopted). A refused admission takes the door's route
+    (`_fit_members_x`, restored by audit L7f), whose set fits what the door fitted and raises the door's words
+    for what it refused (audit R1-MSE, wave 7: no replay of its admissions first).
 
     Per site: loop = one public fit; old = m clones, per output a take, a class pass (and a re-code for a
     lacking output), an admission, then the set's scans, fits, packs and adoptions; new = the same takes,
@@ -3450,13 +3465,15 @@ def _multioutput_classifier_fit(model: PythonObject, X: PythonObject, y: PythonO
     var adm = _meta_fit_admit(model, fields, unit_labels, context,
                               META_PUBLIC_UNITS_WEIGHTED if weights is not None else META_PUBLIC_UNITS)
     if not adm.owner.published:
-        _multioutput_classifier_refuse(adm, est, device, origin, _owner(model), mx, units, unit_labels, weights,
-                                       context)
-        # THE DOOR'S ROUTE (audit L7f, wave 6; item d of the brief): the door's own admissions admitted every
-        # output, so the door FITTED this configuration (the META admission was refused for something only it
-        # needs: the x_trees image's native key, `_finish` -> `_trees_key`, or any other refusal its set did not
-        # make): its member set over the output columns, whole (`_fit_members_x`, e302448748 / f2ed0dbf1e), one
-        # clone per output, the same attributes. Failure path of the META route only.
+        # THE DOOR'S ROUTE (audit L7f, wave 6; item d of the brief): the META admission was refused (for something
+        # only it needs: the x_trees image's native key, `_finish` -> `_trees_key`, or for something the door's
+        # own set refuses too): its member set over the output columns, whole (`_fit_members_x`, e302448748 /
+        # f2ed0dbf1e), one clone per output, the same attributes. Its set admits every output before any fit and
+        # raises the first refusal in the words of whoever refuses, in output order (`member_set_admit_or_raise`,
+        # the same arguments per output), so a configuration the door refused is refused in the door's words.
+        # (audit R1-MSE, wave 7: straight here; before, the door's admissions were first replayed on m clones of
+        # their own (`_multioutput_classifier_refuse`, deleted) and then made again by this set: m clones and m
+        # admissions twice per fit on this route. Recoverable at the parent of the commit that deleted it.)
         var clones = Python.list()
         for j in range(m):  # driver-loop: over the output columns (one clone each, as the door)
             _ = py_call(clones.append, _clone(est, device, origin, context))
@@ -3518,33 +3535,9 @@ def _multioutput_unit_classes(mx: _MetaX, code_columns: PythonObject, counts: Py
     return Python.tuple(taken, labels)
 
 
-def _multioutput_classifier_refuse(adm: _MetaAdmitted, est: PythonObject, device: PythonObject, origin: String,
-                                   owner_name: String, mx: _MetaX, units: _MultiUnits, unit_labels: PythonObject,
-                                   weights: PythonObject, context: PythonObject) raises:
-    """THE REFUSAL of a public MultiOutputClassifier fit (failure path only): the META admission answered
-    False or raised, so the door's own admissions are replayed in output order on one clone each, as its member
-    set admitted them (`member_set_admit_or_raise`: a held output's labels its held codes, else none, so the
-    codes 0 .. k_j-1; its class count), and the first refusal raises in the words of whoever refuses (a foreign
-    class, a family's own refusal, a class_weight dict refused over that output's labels, no native fit,
-    weights it does not read). Nothing is fitted. If every output is admitted there it returns (audit L7f,
-    wave 6): the door fitted that configuration, and its caller takes the door's route. Before, it raised the
-    META admission's own words (`adm.failure`, e.g. `_trees_key`'s for an x_trees image without its native
-    key) or the set's last words (`_meta_refuse`), refusing what the door fitted."""
-    var b = trees_builtins()
-    var set = MemberSet(trees_address(mx.x), mx.base_rows, mx.d, MEMBER_I32, MEMBER_I32)
-    var w_address = trees_address(weights) if weights is not None else 0
-    var draw = trees_address(mx.draw) if mx.draw is not None else 0
-    var draw_n = mx.n if draw != 0 else 0
-    try:
-        for j in range(len(units.table)):  # driver-loop: over the outputs (failure path only, one admission each)
-            set.labels = unit_labels[j] if units.lacking[j] else PythonObject(None)
-            member_set_admit_or_raise(set, _clone(est, device, origin, context), units.table[j], w_address, draw,
-                                      draw_n, 0, 0, units.counts[j], context, b)
-    finally:
-        set.labels = PythonObject(None)
-        member_set_release(set)
-    _ = weights  # its address was handed above
-    _ = mx.draw
+# DELETED (audit R1-MSE, wave 7): `_multioutput_classifier_refuse` (the door's admissions replayed on m clones of
+# their own before the door's route, which then made the same m clones and admissions again); its one caller goes
+# straight to that route, whose set raises the same words in the same order (`_multioutput_classifier_fit`).
 
 
 def _multioutput_member_codes(model: PythonObject, X: PythonObject, mx: _MetaX,
