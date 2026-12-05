@@ -757,9 +757,13 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
     host tree door's grove snapshot on the forest host entry when the saved
     engine is parallel_groves (its `host_tree_groves`, moved unchanged:
     built at the first predict, the same five arrays and words), else
-    nothing (the door's sequential vote prepares nothing)."""
-    slot[].lru_kept = False
+    nothing (the door's sequential vote prepares nothing).
+    THE KEPT WORD ON A REBUILD (w7 round 3 R3-TREE): `lru_kept` is written once, with its final value, never
+    cleared first. A rebuild after an eviction runs while another predict may have read `prepared` 1 just before
+    the eviction and is about to read `lru_kept` in `_hold`: a transient False there made that predict run the
+    snapshot kernel unpinned on handle 0 or on this build's handle (released at its transient unpin)."""
     if slot[].has_host:
+        slot[].lru_kept = False
         slot[].route = FOREST_ROUTE_SEQUENTIAL
         slot[].labels = False
         if slot[].groves:
@@ -773,6 +777,7 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
     slot[].route = state.route
     slot[].labels = slot[].classifier and forest_labels_route(state)
     if state.route == FOREST_ROUTE_SEQUENTIAL:
+        slot[].lru_kept = False
         return
     var model = _model_addresses(slot)
     if state.route == FOREST_ROUTE_STRICT:
@@ -790,12 +795,19 @@ def _prepare(slot: _SlotPtr, key: EntryRef) raises:
         # THE TREE RESIDENT BOUND (wave 7b D5): listed in the process registry, PINNED for the builder (so no other
         # build evicts it before the caller's `prepared` store), within the old table's bound per image (the
         # evicted ones, other states of this family group, are released here, after the registry's lock).
-        var victims = trees_lru_register(trees_lru_image(TREES_LRU_ET if slot[].et else TREES_LRU_RF, key),
-            key, slot[].release_op, slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
-            Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
-            Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+        var victims = List[TreesLruVictim]()
+        try:
+            victims = trees_lru_register(trees_lru_image(TREES_LRU_ET if slot[].et else TREES_LRU_RF, key),
+                key, slot[].release_op, slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
+                Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
+                Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+        except error:
+            slot[].lru_kept = False  # unlisted: the slot's own snapshot (`_release_snapshot` releases it)
+            raise error^
         slot[].lru_kept = True
         _release_victims(victims)
+    else:
+        slot[].lru_kept = False
 
 
 def _unprepared(slot: _SlotPtr, key: EntryRef):
