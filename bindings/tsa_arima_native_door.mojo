@@ -39,22 +39,16 @@ from core.admitted_input_nd import admitted_cast_nd_f32
 from bindings.admitted_sequence_door import admitted_array_f32
 from bindings.tsa_arima_route_unpack import arima_route
 from bindings.tsa_hw_route_unpack import TsaHwCall
-from core.arima_run import (
-    arima_ic_run, arima_route_fits, arima_route_has_ic, arima_route_resident,
-)
+from core.arima_run import arima_ic_run, arima_route_fits, arima_route_has_ic
 from core.device_route import DeviceRoute, DEVICE_INSTALL
-from bindings.member_held_view_door import (
-    member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_UNKEYED,
-)
+from bindings.member_held_view_door import member_held_view, MEMBER_HELD_UNKEYED
 from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
 from bindings.member_view_array_pack import member_view_native_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
+from bindings.tsa_arima_held_door import arima_plan, arima_held_keys, arima_held_words, arima_held_import
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
-    MEMBER_OP_IMPORT, MEMBER_OP_PREDICT, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
+    MEMBER_OP_PREDICT, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_BLOCK_FAMILY, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
 )
-from core.member_families import MEMBER_FAMILY_FORECAST
 from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item
 
@@ -223,7 +217,7 @@ def _arima_fit(model: PythonObject, args: PythonObject, context: PythonObject, r
     if not arima_route_fits(call.route):
         raise Error("AttributeError: the ARIMA binding has no arima_fit")
     var method_code = Int(py=py_item(context, nk[].k_arima_methods)[method])
-    var plan = _arima_plan(model, call, context, order, k)
+    var plan = arima_plan(model, call, context, order, k)
     plan.params[9] = Float64(method_code)
     plan.params[10] = Float64(maxiter)
     var fit = member_new(plan)
@@ -448,11 +442,8 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
     var y_obj = py_get(fields, nk[].k__y)
     var params_obj = py_get(fields, nk[].k_params_)
     var ex_obj = py_get(fields, nk[].k__exog, PythonObject(None))
-    var views: List[Int] = [Int(y_obj._obj_ptr), Int(params_obj._obj_ptr), Int(ex_obj._obj_ptr)]
-    var key: List[Float64] = [
-        Float64(batch), Float64(n_obs), Float64(n_exog), Float64(k), Float64(order[0]), Float64(order[1]),
-        Float64(order[2]), Float64(order[3]), Float64(order[4]), Float64(order[5]), Float64(order[6]),
-    ]
+    var views = arima_held_keys(y_obj, params_obj, ex_obj)
+    var key = arima_held_words(batch, n_obs, n_exog, k, order)
     var held = member_held_view(model, call.owner, context, views, key)
     var plan: MemberPlan
     var state: Int
@@ -471,49 +462,12 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
             ex_owner = arima_buffer(py_item(fields, nk[].k__exog), "exog", context, True)
             if ex_owner.count != Int(py=PythonObject(batch) * n_obs * n_exog):
                 raise Error("ValueError: ARIMA fitted exog dimensions disagree")
-        # The old resident record's rule (bindings/tsa_arima_resident_pack.mojo
-        # `arima_resident_mint`): on a resident route, freezable arrays are
-        # frozen read-only and uploaded once; otherwise every predict reads
-        # them in place.
-        var frozen = False
-        if arima_route_resident(call.route):
-            if fitted_is_freezable_any(y_obj) and fitted_is_freezable_any(params_obj) and (
-                    n_exog == 0 or fitted_is_freezable_any(ex_obj)):
-                _ = fitted_freeze_any(y_obj)
-                _ = fitted_freeze_any(params_obj)
-                if n_exog > 0:
-                    _ = fitted_freeze_any(ex_obj)
-                frozen = True
-        plan = _arima_plan(model, call, context, order, k)
-        var st = member_new(plan)
-        var scalars: List[Float64] = [0.0, Float64(batch), Float64(n_obs), Float64(n_exog), Float64(complexity)]
-        try:
-            st.flags = MEMBER_SERIES_MAJOR
-            st.block = MEMBER_BLOCK_FAMILY
-            st.x = MemberMatrix(y.address, batch, n_obs)
-            _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
-            if n_exog > 0:
-                st.block = MEMBER_BLOCK_FAMILY + 1
-                st.x = MemberMatrix(ex_owner.address, batch * n_obs, n_exog)
-                _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
-            st.block = MEMBER_BLOCK_FAMILY + 2
-            st.x = MemberMatrix(params.address, batch, complexity)
-            _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
-            st.block = MEMBER_BLOCK_SCALARS
-            st.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
-            st.flags = MEMBER_SERIES_MAJOR | MEMBER_IMPORT_DONE
-            st.classes = 1 if frozen else 0
-            _ = member_call(plan.member, MEMBER_OP_IMPORT, st)
-        except error:
-            member_free(plan, st)
-            raise error^
-        _ = len(scalars)
-        # The owner frees the state from here; it pins the route's image and
-        # the three borrowed arrays (and their admitted owners).
-        keeper = member_held_view_keep(model, call.owner, context,
-            Python.tuple(call.owner, y_obj, params_obj, ex_obj, y.keep, y.owner, params.keep, params.owner,
-                         ex_owner.keep, ex_owner.owner), plan, st.state, views^, key^)
-        state = st.state
+        keeper = arima_held_import(model, call, context, order, k, batch, n_obs, n_exog, complexity, y_obj,
+            params_obj, ex_obj, y.address, params.address, ex_owner.address,
+            Python.tuple(y.keep, y.owner, params.keep, params.owner, ex_owner.keep, ex_owner.owner), views^, key^)
+        var native = keeper.downcast_value_ptr[MemberHeldOwner]()
+        plan = native[].plan.copy()
+        state = native[].state
     var future = PythonObject(None)
     var fb_keep = PythonObject(None)
     var x = MemberMatrix()
@@ -540,27 +494,6 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
     _ = fb_keep
     _ = keeper  # the owner (the state, its borrowed arrays and the route image) outlives the query
     return result
-
-
-def _arima_plan(model: PythonObject, call: TsaHwCall, context: PythonObject, order: List[Int], k: Int) raises -> MemberPlan:
-    """The member plan of this estimator's route: the held one (a new state
-    on a replaced array resolves nothing), else resolved ONCE here. The NEW
-    words carry the order and k the predict reads; method and maxiter are
-    fit-only words, 0 for an imported state."""
-    var plan = MemberPlan()
-    var prior = member_held_route_plan(model, call.owner, context)
-    if prior.published:
-        plan = prior.plan.copy()
-    else:
-        plan.family = MEMBER_FAMILY_FORECAST
-        plan.kind = 0
-        plan.route = call.route
-        plan.member = member_resolve_family(MEMBER_FAMILY_FORECAST, plan.route)
-    plan.params = [
-        0.0, Float64(order[0]), Float64(order[1]), Float64(order[2]), Float64(order[3]), Float64(order[4]),
-        Float64(order[5]), Float64(order[6]), Float64(k), 0.0, 0.0,
-    ]
-    return plan^
 
 
 def arima_forecast(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
