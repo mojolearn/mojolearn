@@ -17,9 +17,6 @@ from bindings.native_loaded_module_door import native_loaded_module, NativeModul
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
 from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.py_typed_call import py_call_typed
-from bindings.classical_warnings_unpack import classical_warning
-from bindings.native_caller_frame_pack import native_frame_globals
-from bindings.py_cpython_table import cpython_table
 from bindings.prep_native_estimator_door import prep_native_split
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_arrays_door import classical_address, classical_typed, classical_wrap_array
@@ -37,15 +34,15 @@ from bindings.prep_encode_words_unpack import (
 # Lane pyout-w5-L6: the category encoders' UNPACK helpers moved unchanged to a leaf (the Prep member's encoder
 # admission leaf imports them without a cycle).
 from bindings.prep_encode_cats_unpack import (
-    _floats, _str_text, _index_list, _to_floats, _fast_unique, _cls2_cat, _c08_route, _category_freeze,
-    _category_record, encode_given_words, encode_min_frequency, EncodeDropGiven, encode_drop_given, encode_drop_word,
-    _cmp, _check_infrequent_params,
+    _fast_unique, _cls2_cat, _c08_route, _category_freeze, _category_record, encode_given_words, _cmp,
+    _check_infrequent_params, _list_text, _check_width, _record_sizes,
 )
 # Lane pyout-w5-L6: the encoders' fit PACK moved unchanged to a leaf (the Prep member boundary and the public
-# encoder adapter import it without a cycle).
-from bindings.prep_encode_cats_pack import (
-    _int_list, _f32_array, encode_infrequent_fields, encode_auto_categories, encode_auto_drops, encode_drop_fields,
-)
+# encoder adapter import it without a cycle); this door keeps TargetEncoder's `_f32_array`.
+from bindings.prep_encode_cats_pack import _f32_array
+# Lane pyout-w5-L6 (wave 5b): OrdinalEncoder / OneHotEncoder are the public adapter over the Prep member kinds 10 / 11.
+from providers.python.prep_encoder_public_door import encoder_public_fit, encoder_public_transform, encoder_public_inverse
+from core.prep_member import PREP_KIND_ORDINAL, PREP_KIND_ONEHOT
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
 from providers.python.prep_spline_public_door import spline_public_fit, spline_public_transform
 from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform, kbins_public_inverse
@@ -55,16 +52,8 @@ from bindings.prep_encode_prog_run import (
     enc_col_stats)
 from bindings.prep_encode_kbins_run import enc_seed_words
 from bindings.prep_encode_cats_run import (
-    CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
-    CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_grouped_sizes,
-    cat_infrequent_stage, CatAuto, cat_auto_held, cat_auto_state, CatInfrequent, cat_infrequent_lists,
-    cat_infrequent_ks, cat_infrequent_threshold, cat_given_column)
-from bindings.prep_encode_onehot_run import (
-    OneHotApply, OneHotInverse, onehot_transform_stage, onehot_inverse_stage, onehot_auto_drops, OH_DROP_NONE,
-    OH_DROP_GIVEN, onehot_drop_index)
-from bindings.prep_encode_ordinal_run import (
-    OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_auto_clash,
-    ordinal_auto_refusal, ordinal_cards_clash)
+    CatFit, CatFitPlan, CatBlock, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
+    CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_given_column)
 from bindings.prep_encode_target_run import (
     TargetFit, TargetApply, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN, target_fit_stage,
     target_transform_stage)
@@ -250,12 +239,7 @@ def _take2(ran: PythonObject, offset: Int, rows: Int, cols: Int, context: Python
 # Lane pyout-w5-L6: `_int_list` moved unchanged to bindings/prep_encode_cats_pack.mojo (imported back).
 
 
-def _list_text(values: List[Int]) -> String:
-    # A Python list's str of ints.
-    var text = String("[")
-    for i in range(len(values)):  # driver-loop: over reported row or column indices
-        text += (", " if i > 0 else "") + String(values[i])
-    return text + "]"
+# Lane pyout-w5-L6: `_list_text` moved unchanged to bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
 # ---------------------------------------------------------------- shared stages
@@ -264,14 +248,6 @@ def _cs(mut p: EncProg, mode: PythonObject, entries: PythonObject, xo: Int, n: I
     family word (IDN_STATS_BLOCKED, IDENTICAL), then the typed stages
     (bindings/prep_encode_prog_run.mojo `enc_col_stats`)."""
     enc_col_stats(p.prog, (_fam(mode, entries) & IDN_STATS_BLOCKED) != 0, xo, n, d, out_buf, variance)
-
-
-def _bad_rows(ran: PythonObject, staged: Tuple[Int, Int], limit: Int) raises -> List[Int]:
-    var k = _iword(ran, staged[1])
-    var rows = List[Int]()
-    for i in range(min(k, limit)):  # driver-loop: over at most `limit` reported rows
-        rows.append(_iword(ran, staged[0] + i))
-    return rows^
 
 
 def _seed_words(lo: Int, hi: Int) -> List[Int]:
@@ -286,11 +262,8 @@ def _fitted(model: PythonObject) raises:
         raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
 
 
-def _check_width(model: PythonObject, d: Int) raises:
-    # `_check_width`.
-    var fitted = py_fields(model)["n_features_in_"]
-    if py_type(fitted) is not builtin_types()[].t_int or Int(py=fitted) != d:
-        raise Error("mojolearn: X has " + String(d) + " features, " + _name(model) + " was fitted with " + _str_text(fitted))
+# Lane pyout-w5-L6: `_check_width` moved to bindings/prep_encode_cats_unpack.mojo (imported back; the public encoder
+# adapter reads it too).
 
 
 def _default_mode(context: PythonObject) raises -> PythonObject:
@@ -422,51 +395,15 @@ def _cat_block(mut p: EncProg, record: PythonObject, sizes: Bool) raises -> CatB
     return CatBlock(block, words, Int(py=record[3]), p.own(record[5], count) if sizes else NONE, count if sizes else 0)
 
 
-def _group_lists(grouping: PythonObject) raises -> List[List[Int]]:
-    # The fitted `_grouping` as native lists: column j's grouped code of each
-    # category, empty for a column that is not grouped (None).
-    var groups = List[List[Int]]()
-    for j in range(len(grouping)):  # driver-loop: over the per-column grouping lists (feature metadata)
-        if grouping[j] is None:
-            groups.append(List[Int]())
-        else:
-            groups.append(_index_list(grouping[j]))
-    return groups^
+# Lane pyout-w5-L6: `_group_lists` and `_record_sizes` moved unchanged to bindings/prep_encode_cats_unpack.mojo
+# (`encode_group_lists`; `_record_sizes` imported back); `_record_column` and `_record_last_is_nan` are deleted with
+# the encoders' door programs (their fits run in the Prep member, core/prep_member.mojo `_fit_encoder`).
 
 
 def _sizes(categories: PythonObject) raises -> List[Int]:
     var out = List[Int]()
     for j in range(len(categories)):  # driver-loop: over the per-column category arrays
         out.append(Int(py=categories[j].size))
-    return out^
-
-
-def _record_column(record: PythonObject, j: Int) raises -> List[Float32]:
-    # Column j's float32 category words (`_cat_values`) from the record's
-    # block (row j, the column's size words).
-    var size = Int(py=record[4][j])
-    var kmax = Int(py=record[3])
-    var block = record[2]
-    var source = _ptr(block)
-    var out = List[Float32]()
-    for i in range(size):  # driver-loop: over one column's fitted categories
-        out.append(source[j * kmax + i])
-        _ = block  # keep the Python object alive through the reads above
-    return out^
-
-
-def _record_last_is_nan(record: PythonObject, j: Int) raises -> Bool:
-    # `_last_is_nan` of column j from the record.
-    var values = _record_column(record, j)
-    return len(values) > 0 and values[len(values) - 1] != values[len(values) - 1]
-
-
-def _record_sizes(record: PythonObject) raises -> List[Int]:
-    # `_sizes` from a category record (exact ints, no attribute reads).
-    var held = record[4]
-    var out = List[Int]()
-    for j in range(len(held)):  # driver-loop: over the per-column category counts
-        out.append(Int(py=held[j]))
     return out^
 
 
@@ -527,545 +464,14 @@ def _given_categories(categories: PythonObject, values: PythonObject, entries: P
 # bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
-def _fit_infrequent(model: PythonObject, values: PythonObject, entries: PythonObject, caps: XprepCaps,
-                    ignore_missing: Bool, inverse: PythonObject, context: PythonObject) raises:
-    """`_fit_infrequent`: one program (code_counts, c2_inf_m0, c2_inf_m1,
-    c2_inf_map) whose masks and codes come back as the fitted per-column
-    `_infrequent`, `_grouping` and `infrequent_categories_`."""
-    # UNPACK
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var cats_all = fields["categories_"]
-    # The fitted category record (built here once; the transforms reuse it):
-    # sizes and each column's float32 words come from it, not from a fresh
-    # admission of every category array.
-    var record = _category_record(model, cats_all, context)
-    var sizes = _record_sizes(record)
-    var missing = List[Int](capacity=len(sizes))
-    var kmax = 0
-    for j in range(len(sizes)):  # driver-loop: one size per column
-        missing.append(sizes[j] - 1 if sizes[j] > 0 and _record_last_is_nan(record, j) else -1)
-        kmax = max(kmax, sizes[j])
-    # The groupable counts, the threshold and the PACK lists: one body with
-    # the Prep member (bindings/prep_encode_cats_run.mojo, lane mf-enc6).
-    var ks = cat_infrequent_ks(sizes, missing, ignore_missing)
-    var max_categories = fields["max_categories"]
-    var maxc = -1 if max_categories is None else Int(py=py_call(builtin_types()[].t_int, max_categories))
-    var mf = encode_min_frequency(fields["min_frequency"], context)
-    var threshold = cat_infrequent_threshold(n, mf[0], mf[1])
-    var p = EncProg()
-    var from_inverse = inverse is not None
-    var x = NONE
-    var held = NONE
-    var block = CatBlock(NONE, 0, 0, NONE, 0)
-    if from_inverse:
-        held = p.own(inverse, n * d)
-    else:
-        x = p.own_x(values)
-        block = _cat_block(p, record, True)
-    var request = InfrequentFit(n, d, x, block.copy(), from_inverse, held, ks.copy(), kmax, threshold, maxc)
-    # RUN
-    var plan = cat_infrequent_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    var lists = cat_infrequent_lists(Int(py=ran[0][1]), plan, ks, kmax)
-    # PACK
-    var columns = List[List[Float32]](capacity=len(ks))
-    for j in range(len(ks)):  # driver-loop: over the per-column category words (feature metadata)
-        columns.append(_record_column(record, j))
-    encode_infrequent_fields(fields, lists, columns, context)
-    _ = ran^
-
-
-# Lane pyout-w5-L6: `encode_infrequent_fields` moved unchanged to bindings/prep_encode_cats_pack.mojo (imported back).
-
-
-def _num_text(value: PythonObject) raises -> String:
-    # A number in an f-string (format(value, "")).
-    return String(py_call(native_loaded_module("builtins").format, value, ""))
-
-
-# ---------------------------------------------------------------- the restricted category fit
-# categories='auto' without infrequent grouping: the fit's orchestration is
-# typed (bindings/prep_encode_cats_run.mojo `cat_auto_state`, the ordinal
-# checks and one-hot drop words in their RUN files), and the Prep member
-# (core/prep_member.mojo kinds 10, 11) runs the same functions on the same
-# program. This door runs the program and PACKs the state.
-def _auto_run(values: PythonObject, entries: PythonObject, caps: XprepCaps, route: Int, context: PythonObject,
-              mut state: CatAuto) raises -> Tuple[Bool, PythonObject]:
-    """One category program on `route` over X (an owner of the program) and
-    its typed state; (False, None) when a packed plan did not hold the
-    values. The second word is the C08 (n, d) inverse on CAT_FIT_INVERSE."""
-    # UNPACK
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var p = EncProg()
-    var x = p.own_x(values)
-    # RUN: the typed stages, the typed run, the typed state.
-    var plan = cat_fit_stage(p.prog, CatFit(n, d, x, NONE, route))
-    var ran = p.run_caps(entries, context, caps)
-    var arena = Int(py=ran[0][1])
-    if not cat_auto_held(arena, plan, d):
-        return (False, PythonObject(None))
-    state = cat_auto_state(arena, plan, n, d)
-    # PACK
-    var inverse = _take2(ran, plan.inverse, n, d, context) if route == CAT_FIT_INVERSE else PythonObject(None)
-    _ = ran^  # the arena the state was read from lives past the read
-    return (True, inverse)
-
-
-def _auto_fit(values: PythonObject, mode: PythonObject, entries: PythonObject, caps: XprepCaps, capture: Bool,
-              context: PythonObject, mut state: CatAuto) raises -> PythonObject:
-    """The restricted category fit: with `capture` the C08 program (its
-    inverse is returned for the transform); else the packed program first
-    where the FAST image has it, then the sort with a run scan or with
-    unique_cols (the image's route, as `_cat_fit`). None without capture."""
-    if capture:
-        var held = _auto_run(values, entries, caps, CAT_FIT_INVERSE, context, state)
-        return held[1]
-    var fast = _fast_unique(mode, entries)
-    var cls2 = _cls2_cat(mode, entries)
-    if (cls2 & 1) != 0 and fast:
-        var got = _auto_run(values, entries, caps, CAT_FIT_PACK_PRESENT if (cls2 & 2) != 0 else CAT_FIT_PACK_SORT,
-                            context, state)
-        if got[0]:
-            return PythonObject(None)
-    _ = _auto_run(values, entries, caps, CAT_FIT_SCAN if fast else CAT_FIT_UNIQUE, context, state)
-    return PythonObject(None)
-
-
-# Lane pyout-w5-L6: `encode_auto_categories`, `encode_auto_drops` and `encode_drop_fields` moved unchanged to
-# bindings/prep_encode_cats_pack.mojo (imported back); `encode_drop_word` to bindings/prep_encode_cats_unpack.mojo.
-
-
-# ---------------------------------------------------------------- OrdinalEncoder
-def _ordinal_fit(model: PythonObject, values: PythonObject, capture: Bool, context: PythonObject) raises -> PythonObject:
-    """OrdinalEncoder.fit; with `capture` (the C08 fit_transform) the fit's
-    (n, d) inverse is returned for the transform, else None."""
-    var fields = py_fields(model)
-    var grouping = _check_infrequent_params(fields, context)
-    var handle = fields["handle_unknown"]
-    var handle_text = String(handle) if _is_str(handle) else String("")
-    if handle_text != "error" and handle_text != "use_encoded_value":
-        raise Error("mojolearn: invalid handle_unknown " + _repr(handle))
-    var unknown_value = fields["unknown_value"]
-    if handle_text == "use_encoded_value" and not _real_like(unknown_value, context):
-        raise Error("TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'")
-    var emv = fields["encoded_missing_value"]
-    if not _real_like(emv, context):
-        raise Error("TypeError: mojolearn: encoded_missing_value must be a number (or NaN)")
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var auto = _is_str(fields["categories"]) and String(fields["categories"]) == "auto"
-    var inverse = PythonObject(None)
-    if auto and not grouping:
-        # The restricted form: the typed fit the Prep member also runs.
-        var state = CatAuto()
-        inverse = _auto_fit(values, mode, entries, caps, capture, context, state)
-        encode_auto_categories(model, fields, state, context)
-        var use = handle_text == "use_encoded_value"
-        var clash = ordinal_auto_clash(state, use, _float(unknown_value) if use else 0.0, _float(emv))
-        if len(clash) > 0:
-            raise Error(ordinal_auto_refusal(clash, _num_text(unknown_value) if use else String(""), _num_text(emv)))
-        py_setitem(fields, "numeric_mode_", mode)
-        py_setitem(fields, "n_features_in_", d)
-        return inverse
-    if capture and auto:
-        var got = _fit_categories_with_codes(values, entries, caps, context)
-        py_setitem(fields, "categories_", got[0])
-        inverse = got[1]
-    elif auto:
-        py_setitem(fields, "categories_", _fit_categories_caps(values, mode, entries, caps, context))
-    else:
-        py_setitem(fields, "categories_", _given_categories(fields["categories"], values, entries, caps, handle_text == "error", "OrdinalEncoder", context))
-    var cats = fields["categories_"]
-    _ = _category_freeze(cats, context)  # hazard A: fitted categories are read-only (p3-prep)
-    # The fitted category record, built here once (the transforms reuse it):
-    # the sizes and the NaN slots come from it, not from an admission of
-    # every category array.
-    var record = _category_record(model, cats, context)
-    var sizes = _record_sizes(record)
-    var missing = List[Int]()
-    var any_missing = False
-    for j in range(len(sizes)):  # driver-loop: per-column NaN category slot (fitted per-column category counts)
-        missing.append(sizes[j] - 1 if sizes[j] > 0 and _record_last_is_nan(record, j) else -1)
-        any_missing = any_missing or missing[j] >= 0
-    py_setitem(fields, "_missing", _int_list(missing))
-    py_setitem(fields, "_infrequent", PythonObject(None))
-    py_setitem(fields, "_grouping", PythonObject(None))
-    if grouping:
-        _fit_infrequent(model, values, entries, caps, True, inverse, context)
-    var cards = List[Int]()
-    for j in range(len(sizes)):  # driver-loop: per-column category cardinalities (fitted per-column category counts)
-        cards.append(sizes[j] - (1 if missing[j] >= 0 else 0))
-    if grouping:
-        cards = cat_grouped_sizes(cards, _group_lists(fields["_grouping"]))
-    # The code checks: one body with the Prep member (bindings/prep_encode_ordinal_run.mojo
-    # `ordinal_cards_clash`, lane mf-enc6), in the estimator's order and words.
-    var use = handle_text == "use_encoded_value"
-    var clash = ordinal_cards_clash(cards, missing, use, _float(unknown_value) if use else 0.0,
-                                    _float(emv) if any_missing else 0.0)
-    if len(clash) > 0:
-        raise Error(ordinal_auto_refusal(clash, _num_text(unknown_value) if use else String(""), _num_text(emv)))
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    return inverse
-
-
-def _ordinal_transform(model: PythonObject, values: PythonObject, inverse: PythonObject, context: PythonObject) raises -> PythonObject:
-    """OrdinalEncoder `_transform_encoded`: lookup (or the C08 fit's
-    inverse), the grouping remap, where_neg and where_code."""
-    # UNPACK: the parameters and fitted fields, read once into the typed
-    # request; X (or the fit's inverse) and the category block as owners.
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var handle = fields["handle_unknown"]
-    var handle_text = String(handle) if _is_str(handle) else String("")
-    var use_unknown = handle_text == "use_encoded_value"
-    var unknown_value = _float(fields["unknown_value"]) if use_unknown else 0.0
-    var missing = _index_list(fields["_missing"])
-    var any_missing = False
-    for j in range(len(missing)):  # driver-loop: checks for a NaN category slot (per-column NaN category slots)
-        any_missing = any_missing or missing[j] >= 0
-    var encoded_missing = _float(fields["encoded_missing_value"]) if any_missing else 0.0
-    var grouping = fields["_grouping"]
-    var grouped = grouping is not None
-    var groups = List[List[Int]]()
-    if grouped:
-        groups = _group_lists(grouping)
-    var p = EncProg()
-    var from_inverse = inverse is not None
-    var x = NONE
-    var held = NONE
-    var block = CatBlock(NONE, 0, 0, NONE, 0)
-    if from_inverse:
-        held = p.own(inverse, Int(py=inverse.size))
-    else:
-        var record = _category_record(model, fields["categories_"], context)
-        x = p.own_x(values)
-        block = _cat_block(p, record, True)
-    var request = OrdinalApply(n, d, x, block.copy(), from_inverse, held, grouped, groups^, use_unknown, unknown_value,
-                               any_missing, missing^, encoded_missing)
-    # RUN: the typed stages (bindings/prep_encode_ordinal_run.mojo), then the typed run.
-    var plan = ordinal_transform_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    if handle_text == "error":
-        var bad = _unknown_columns(ran, plan.unknown, d)
-        if len(bad) > 0:
-            raise Error("mojolearn: OrdinalEncoder found unknown categories in column(s) " + _list_text(bad) + " during transform")
-    return _take2(ran, plan.encoded, n, d, context)
-
-
-def _ordinal_inverse(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    """OrdinalEncoder.inverse_transform: ord_inverse (`_inverse_codes`), the
-    inverse grouping remap, cat_gather and the bad-row compaction."""
-    # UNPACK: the parameters and fitted fields, read once into the typed
-    # request; X and the category block as owners.
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    _check_width(model, d)
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var handle = fields["handle_unknown"]
-    var encoded = _is_str(handle) and String(handle) == "use_encoded_value"
-    var record = _category_record(model, fields["categories_"], context)
-    var sizes = _record_sizes(record)
-    var grouping = fields["_grouping"]
-    var grouped = grouping is not None
-    var groups = List[List[Int]]()
-    if grouped:
-        groups = _group_lists(grouping)
-        sizes = cat_grouped_sizes(sizes, groups)
-    var missing = _index_list(fields["_missing"])
-    var encoded_missing = _float(fields["encoded_missing_value"])
-    var unknown_value = _float(fields["unknown_value"]) if encoded else 0.0
-    var p = EncProg()
-    var x = p.own_x(values)
-    var block = _cat_block(p, record, False)
-    var request = OrdinalInverse(n, d, x, block.copy(), grouped, groups^, sizes^, missing^, encoded_missing, encoded,
-                                 unknown_value)
-    # RUN: the typed stages, then the typed run.
-    var plan = ordinal_inverse_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the refusal's first rows, or the category values.
-    var bad = _bad_rows(ran, (plan.bad_rows, plan.bad_count), 10)
-    if len(bad) > 0:
-        raise Error("mojolearn: rows " + _list_text(bad) + " hold codes that name no category")
-    return _take2(ran, plan.values, n, d, context)
-
-
-# ---------------------------------------------------------------- OneHotEncoder
-def _grouped_sizes(fields: PythonObject, owner: PythonObject, context: PythonObject) raises -> List[Int]:
-    # With an `owner` (a fitted model), the sizes come from its category record.
-    var sizes = _sizes(fields["categories_"]) if owner is None else _record_sizes(_category_record(owner, fields["categories_"], context))
-    var groups = fields["_grouping"]
-    if groups is None:
-        return sizes^
-    return cat_grouped_sizes(sizes, _group_lists(groups))
-
-
-def _set_drop_idx(model: PythonObject, context: PythonObject) raises:
-    """`_set_drop_idx`: `_drop_after` in grouped codes, drop_idx_ in category
-    indices (None, or one int or None per column). UNPACK of the fitted
-    fields and the drop argument, then the typed body the Prep member also
-    runs (bindings/prep_encode_onehot_run.mojo `onehot_drop_index`, lane
-    mf-enc6), then PACK."""
-    var fields = py_fields(model)
-    var record = _category_record(model, fields["categories_"], context)
-    var sizes = _record_sizes(record)
-    var d = len(sizes)
-    var groups = fields["_grouping"]
-    var group_lists = List[List[Int]]()
-    var infrequent = List[List[Int]]()
-    if groups is not None:
-        group_lists = _group_lists(groups)
-        sizes = cat_grouped_sizes(sizes, group_lists)
-        var inf = fields["_infrequent"]
-        for j in range(d):  # driver-loop: over the per-column infrequent lists (feature metadata)
-            infrequent.append(List[Int]() if inf[j] is None else _index_list(inf[j]))
-    var drop = fields["drop"]
-    var word = encode_drop_word(drop)
-    var given = EncodeDropGiven()
-    var columns = List[List[Float32]]()
-    if word < 0:
-        word = OH_DROP_GIVEN
-        given = encode_drop_given(drop, context)
-        for j in range(d):  # driver-loop: over the per-column category words (feature metadata)
-            columns.append(_record_column(record, j))
-    var drops = onehot_drop_index(word, sizes, columns, group_lists, infrequent, given.nan, given.values,
-                                  given.texts)
-    encode_drop_fields(fields, drops.after, drops.idx, drops.none)
-
-
-def _onehot_drops(fields: PythonObject) raises -> List[Int]:
-    # `_widths`' drop indices per column in grouped codes (-1: none).
-    var d = len(fields["categories_"])
-    var after = fields["_drop_after"]
-    var drops = List[Int]()
-    for j in range(d):  # driver-loop: per-column drop indices
-        var dr = PythonObject(None) if after is None else after[j]
-        drops.append(-1 if dr is None else Int(py=dr))
-    return drops^
-
-
-def _onehot_widths(fields: PythonObject) raises -> List[Int]:
-    # `_widths`: per-column one-hot block widths.
-    return _onehot_widths_of(_grouped_sizes(fields, PythonObject(None), PythonObject(None)), _onehot_drops(fields))
-
-
-def _onehot_widths_of(sizes: List[Int], drops: List[Int]) -> List[Int]:
-    # `_widths` from sizes and drops the caller already read (the transform
-    # and inverse read the drops once, not twice).
-    var widths = List[Int]()
-    for j in range(len(sizes)):  # driver-loop: per-column one-hot block widths
-        widths.append(sizes[j] - (0 if drops[j] < 0 else 1))
-    return widths^
-
-
-def _onehot_fit(model: PythonObject, values: PythonObject, capture: Bool, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
-    var grouping = _check_infrequent_params(fields, context)
-    var handle = fields["handle_unknown"]
-    var handle_text = String(handle) if _is_str(handle) else String("")
-    if handle_text != "error" and handle_text != "ignore" and handle_text != "infrequent_if_exist" and handle_text != "warn":
-        raise Error("mojolearn: OneHotEncoder handle_unknown=" + _repr(handle) + " is not valid")
-    var drop = fields["drop"]
-    if _is_str(drop) and String(drop) != "first" and String(drop) != "if_binary":
-        raise Error("mojolearn: OneHotEncoder drop must be None, 'first', 'if_binary' or one category "
-                    + "per feature")
-    var d = Int(py=values[4])
-    var mode = _default_mode(context)
-    var entries = scaler_entries(model, mode, context)
-    var caps = enc_caps(model, entries)
-    var auto = _is_str(fields["categories"]) and String(fields["categories"]) == "auto"
-    var inverse = PythonObject(None)
-    if auto and not grouping:
-        # The restricted form: the typed fit the Prep member also runs.
-        var state = CatAuto()
-        inverse = _auto_fit(values, mode, entries, caps, capture, context, state)
-        encode_auto_categories(model, fields, state, context)
-        var word = encode_drop_word(drop)
-        if word >= 0:
-            encode_auto_drops(fields, onehot_auto_drops(state.sizes, word), word == OH_DROP_NONE)
-        else:
-            _set_drop_idx(model, context)
-        py_setitem(fields, "numeric_mode_", mode)
-        py_setitem(fields, "n_features_in_", d)
-        return inverse
-    if capture and auto:
-        var got = _fit_categories_with_codes(values, entries, caps, context)
-        py_setitem(fields, "categories_", got[0])
-        inverse = got[1]
-    elif auto:
-        py_setitem(fields, "categories_", _fit_categories_caps(values, mode, entries, caps, context))
-    else:
-        py_setitem(fields, "categories_", _given_categories(fields["categories"], values, entries, caps, handle_text == "error", "OneHotEncoder", context))
-    _ = _category_freeze(fields["categories_"], context)  # hazard A: fitted categories are read-only (p3-prep)
-    # `_missing` as the restricted fit and OrdinalEncoder pack it (the Prep
-    # member's state reads it; lane mf-enc6), from the category record.
-    var record = _category_record(model, fields["categories_"], context)
-    var sizes = _record_sizes(record)
-    var missing = List[Int](capacity=len(sizes))
-    for j in range(len(sizes)):  # driver-loop: per-column NaN category slot (fitted per-column category counts)
-        missing.append(sizes[j] - 1 if sizes[j] > 0 and _record_last_is_nan(record, j) else -1)
-    py_setitem(fields, "_missing", _int_list(missing))
-    py_setitem(fields, "_infrequent", PythonObject(None))
-    py_setitem(fields, "_grouping", PythonObject(None))
-    if grouping:
-        _fit_infrequent(model, values, entries, caps, False, inverse, context)
-    _set_drop_idx(model, context)
-    py_setitem(fields, "numeric_mode_", mode)
-    py_setitem(fields, "n_features_in_", d)
-    return inverse
-
-
-def _onehot_caller_location() raises -> PythonObject:
-    """(filename, line, module) of the code that called the public method
-    (the Python frame below the shell's), read through public CPython frame
-    accessors (no sys._getframe or frame attribute audit hook); None when
-    the stack is not that deep (the context's default location is used)."""
-    ref cpy = Python().cpython()
-    var pointer = cpy.lib.get_function[PyObjectPtr]("PyEval_GetFrame")()
-    if not pointer:
-        return PythonObject(None)
-    var current = PythonObject(from_borrowed=pointer)
-    pointer = cpy.lib.get_function[PyObjectPtr]("PyFrame_GetBack")(current._obj_ptr)
-    _ = current^
-    if not pointer:
-        if cpython_table()[].PyErr_Occurred():
-            raise cpy.unsafe_get_error()
-        return PythonObject(None)
-    var frame = PythonObject(from_owned=pointer)
-    pointer = cpy.lib.get_function[PyObjectPtr]("PyFrame_GetCode")(frame._obj_ptr)
-    if not pointer:
-        raise cpy.unsafe_get_error()
-    var code = PythonObject(from_owned=pointer)
-    var line = cpy.lib.get_function[Int32]("PyFrame_GetLineNumber")(frame._obj_ptr)
-    var module = py_get(native_frame_globals(frame), "__name__", "")
-    if py_type(module) is not builtin_types()[].t_str:
-        module = PythonObject("")
-    return Python.tuple(code.co_filename, Int(line), module)
-
-
-def _onehot_transform(model: PythonObject, values: PythonObject, inverse: PythonObject, context: PythonObject) raises -> PythonObject:
-    """OneHotEncoder `_transform_encoded`: lookup (or the C08 fit's inverse),
-    the grouping remap with the unknown slots, and onehot."""
-    # UNPACK: the parameters and fitted fields, read once into the typed
-    # request; X (or the fit's inverse) and the category block as owners.
-    var b = native_loaded_module("builtins")
-    var fields = py_fields(model)
-    var n = Int(py=values[3])
-    var d = Int(py=values[4])
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    var record = _category_record(model, fields["categories_"], context)
-    var grouping = fields["_grouping"]
-    var grouped = grouping is not None
-    var groups = List[List[Int]]()
-    var sizes = _record_sizes(record)
-    if grouped:
-        groups = _group_lists(grouping)
-        sizes = cat_grouped_sizes(sizes, groups)
-    var drops = _onehot_drops(fields)
-    var widths = _onehot_widths_of(sizes, drops)
-    var total = 0
-    for j in range(len(widths)):  # driver-loop: total one-hot output width
-        total += widths[j]
-    var handle = fields["handle_unknown"]
-    var handle_text = String(handle) if _is_str(handle) else String("")
-    var p = EncProg()
-    var from_inverse = inverse is not None
-    var x = NONE
-    var held = NONE
-    var block = CatBlock(NONE, 0, 0, NONE, 0)
-    if from_inverse:
-        held = p.own(inverse, Int(py=inverse.size))
-    else:
-        x = p.own_x(values)
-        block = _cat_block(p, record, True)
-    var request = OneHotApply(n, d, x, block.copy(), from_inverse, held, grouped, groups^,
-                              handle_text == "infrequent_if_exist" or handle_text == "warn", widths^, drops^)
-    # RUN: the typed stages (bindings/prep_encode_onehot_run.mojo), then the typed run.
-    var plan = onehot_transform_stage(p.prog, request, caps.has_out)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    var dropping = fields["drop"] is not None
-    if handle_text == "error":
-        var bad = _unknown_columns(ran, plan.unknown, d)
-        if len(bad) > 0:
-            raise Error("mojolearn: OneHotEncoder found unknown categories in column(s) " + _list_text(bad) + " during transform")
-    elif handle_text == "warn" or (dropping and (handle_text == "ignore" or handle_text == "infrequent_if_exist")):
-        var bad = _unknown_columns(ran, plan.unknown, d)
-        if len(bad) > 0:
-            var where = String("encoded as the infrequent category") if handle_text != "ignore" else String("encoded as all zeros")
-            # TOMBSTONE: P1_ONEHOT_WARN_IN_NATIVE (removed: warnings.warn through Python inside the native transform; filters and any showwarning hook ran in the operation) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
-            # Restore: experiments/removed/P1_ONEHOT_WARN_IN_NATIVE.patch.
-            # Delivered by the native warning path (bindings/classical_warnings
-            # .mojo: the filters read natively, only the standard display
-            # hooks admitted, a custom showwarning refused), attributed to the
-            # caller of the public method.
-            classical_warning("Found unknown categories in columns " + _list_text(bad)
-                              + " during transform. These unknown categories will be " + where + ".",
-                              b.UserWarning, context, _onehot_caller_location(), "UserWarning")
-    return _take2(ran, plan.encoded, n, total, context)
-
-
-def _onehot_inverse(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
-    """OneHotEncoder.inverse_transform: block_argmax, the inverse grouping
-    remap, cat_gather and the strict bad-row compaction."""
-    # UNPACK: the parameters and fitted fields, read once into the typed
-    # request; X and the category block as owners.
-    var fields = py_fields(model)
-    var record = _category_record(model, fields["categories_"], context)
-    var grouping = fields["_grouping"]
-    var grouped = grouping is not None
-    var groups = List[List[Int]]()
-    var sizes = _record_sizes(record)
-    if grouped:
-        groups = _group_lists(grouping)
-        sizes = cat_grouped_sizes(sizes, groups)
-    var drops = _onehot_drops(fields)
-    var widths = _onehot_widths_of(sizes, drops)
-    var n = Int(py=values[3])
-    var cols = Int(py=values[4])
-    var d = len(widths)
-    var total = 0
-    for j in range(d):  # driver-loop: over the per-column block widths
-        total += widths[j]
-    if cols != total:
-        raise Error("mojolearn: X has " + String(cols) + " columns, expected " + String(total))
-    var entries = scaler_entries(model, fields["numeric_mode_"], context)
-    var caps = enc_caps(model, entries)
-    # an all-zero block is unknown (NaN) under 'ignore', and under
-    # 'infrequent_if_exist' / 'warn' for a column with no infrequent
-    # category; anywhere else it cannot be inverted
-    var handle = fields["handle_unknown"]
-    var handle_text = String(handle) if _is_str(handle) else String("")
-    var infrequent = fields["_infrequent"]
-    var strict = List[Float64]()
-    for j in range(d):  # driver-loop: over the per-column strictness flags
-        var hard = handle_text == "error" or (handle_text != "ignore" and infrequent is not None and infrequent[j] is not None)
-        strict.append(1.0 if hard else 0.0)
-    var p = EncProg()
-    var x = p.own_x(values)
-    var block = _cat_block(p, record, False)
-    var request = OneHotInverse(n, x, block.copy(), widths^, drops^, grouped, groups^, strict^)
-    # RUN: the typed stages, then the typed run.
-    var plan = onehot_inverse_stage(p.prog, request)
-    var ran = p.run_caps(entries, context, caps)
-    # PACK: the refusal's first rows, or the category values.
-    var bad = _bad_rows(ran, (plan.bad_rows, plan.bad_count), 10)
-    if len(bad) > 0:
-        raise Error("mojolearn: samples " + _list_text(bad) + " can not be inverted when drop=None and "
-                    + "handle_unknown='error' because they contain all zeros")
-    return _take2(ran, plan.values, n, d, context)
+# Lane pyout-w5-L6 (wave 5b): OrdinalEncoder's and OneHotEncoder's door programs are deleted (whole-repo rg: no
+# other caller; recoverable at 9c992b02ff): `_fit_infrequent`, `_num_text`, `_auto_run`, `_auto_fit`,
+# `_ordinal_fit`, `_ordinal_transform`, `_ordinal_inverse`, `_grouped_sizes`, `_set_drop_idx`, `_onehot_drops`,
+# `_onehot_widths`, `_onehot_widths_of`, `_onehot_fit`, `_onehot_transform`, `_onehot_inverse`, `_bad_rows`. The
+# encoders are the public adapter providers/python/prep_encoder_public_door.mojo over the Prep member kinds 10 / 11
+# (core/prep_member.mojo `_fit_encoder`, `_transform_ordinal`, `_inverse_ordinal`, `_transform_onehot`,
+# `_inverse_onehot`: the same typed stage builders, programs and arenas); `_onehot_caller_location` and the
+# warning moved there, `_onehot_drops` and `_num_text` too.
 
 
 # ---------------------------------------------------------------- TargetEncoder
@@ -1724,9 +1130,10 @@ def _precheck(model: PythonObject, kind: String, context: PythonObject) raises:
         _ = _kbins_strategy(fields)
 
 
-def _fit(model: PythonObject, kind: String, values: PythonObject, weights: PythonObject, capture: Bool,
-         context: PythonObject) raises -> PythonObject:
-    # The fit; an encoder's C08 fit (`capture`) returns its (n, d) inverse.
+def _fit(model: PythonObject, kind: String, values: PythonObject, weights: PythonObject,
+         context: PythonObject) raises:
+    # The fit. Lane pyout-w5-L6: OrdinalEncoder / OneHotEncoder (and their C08 fit_transform) are served by
+    # `_encode_dispatch` through their public adapter, never here.
     if kind == "simple_imputer":
         # Lane pyout-w4g-L6: the public adapter over the Prep member (kind 7) on the view hold
         # (providers/python/prep_imputer_public_door.mojo); the door's imputer programs moved into the member.
@@ -1735,30 +1142,26 @@ def _fit(model: PythonObject, kind: String, values: PythonObject, weights: Pytho
         # Lane pyout-w4h-L6: the public adapter over the Prep member (kind 8) on the view hold
         # (providers/python/prep_kbins_public_door.mojo); the door's kbins fit and transform programs moved into the member.
         kbins_public_fit(model, values, weights, context)
-    elif kind == "ordinal":
-        return _ordinal_fit(model, values, capture, context)
-    elif kind == "onehot":
-        return _onehot_fit(model, values, capture, context)
     elif kind == "spline":
         # Lane pyout-w4i-L6: the public adapter over the Prep member (kind 9) on the view hold
         # (providers/python/prep_spline_public_door.mojo); lane pyout-w5-L6: the fused fit_transform too.
         _ = spline_public_fit(model, values, weights, context, False)
     else:
         raise Error("TypeError: the native encode owner does not fit this class")
-    return PythonObject(None)
 
 
-def _transform(model: PythonObject, kind: String, values: PythonObject, inverse: PythonObject, context: PythonObject) raises -> PythonObject:
+def _transform(model: PythonObject, kind: String, values: PythonObject, context: PythonObject) raises -> PythonObject:
     if kind == "simple_imputer":
         return imputer_public_transform(model, values, context)
     if kind == "kbins":
         return kbins_public_transform(model, values, context)
     if kind == "ordinal":
-        _check_width(model, Int(py=values[4]))
-        return _ordinal_transform(model, values, inverse, context)
+        # Lane pyout-w5-L6: the public adapter over the Prep member (kind 10) on the category record hold
+        # (providers/python/prep_encoder_public_door.mojo; its `_check_width` first, as here before).
+        return encoder_public_transform(model, PREP_KIND_ORDINAL, values, context)
     if kind == "onehot":
-        _check_width(model, Int(py=values[4]))
-        return _onehot_transform(model, values, inverse, context)
+        # Lane pyout-w5-L6: the public adapter over the Prep member (kind 11), as OrdinalEncoder's.
+        return encoder_public_transform(model, PREP_KIND_ONEHOT, values, context)
     if kind == "target":
         return _target_transform(model, values, context)
     if kind == "spline":
@@ -1809,12 +1212,7 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
         var mode = _default_mode(context)
         var entries = scaler_entries(model, mode, context)
         var values = xprep_values(args[0], entries, context)
-        # The C08 fit_transform (OneHotEncoder bit 2, OrdinalEncoder bit
-        # 4, categories='auto'): the fit's inverse is the transform's codes.
         var fields = py_fields(model)
-        var auto = py_contains(fields, "categories") and _is_str(fields["categories"]) and String(fields["categories"]) == "auto"
-        var capture = operation == "fit_transform" and auto and (
-            (kind == "onehot" and _c08_route(mode, entries, 2)) or (kind == "ordinal" and _c08_route(mode, entries, 4)))
         var fused = False
         if kind == "spline" and operation == "fit_transform":
             # with x_prep_spline_fused one program fits and applies; 'error'
@@ -1822,28 +1220,38 @@ def _encode_dispatch(model: PythonObject, kind: String, operation: String, args:
             var extrap = fields["extrapolation"]
             var order = fields["order"]
             fused = not (_is_str(extrap) and String(extrap) == "error") and _is_str(order) and String(order) == "C" and _spline_fused(mode, entries)
-        var inverse = PythonObject(None)
+        var encoder = kind == "ordinal" or kind == "onehot"
         if fused:
             # Lane pyout-w5-L6: the fused program on the Prep member (kind 9) in the door's arena.
             result = spline_public_fit(model, values, weights, context, True)
+        elif encoder:
+            # Lane pyout-w5-L6: OrdinalEncoder / OneHotEncoder fit and fit_transform (the C08 route among them: the
+            # fit's codes are the transform's, OneHotEncoder bit 2, OrdinalEncoder bit 4, categories='auto') are the
+            # public adapter over the Prep member kinds 10 / 11 (providers/python/prep_encoder_public_door.mojo), on
+            # this image selection; it returns the model, or the encoded rows of fit_transform.
+            result = encoder_public_fit(model, PREP_KIND_ORDINAL if kind == "ordinal" else PREP_KIND_ONEHOT, values,
+                                        entries, context, operation == "fit_transform")
         else:
-            inverse = _fit(model, kind, values, weights, capture, context)
+            _fit(model, kind, values, weights, context)
             result = model
-        if operation == "fit_transform" and not fused:
+        if operation == "fit_transform" and not fused and not encoder:
             # The X converted for the fit is the transform's input.
-            result = _transform(model, kind, values, inverse, context)
+            result = _transform(model, kind, values, context)
         _ = values^
+        _ = entries
     elif operation == "transform" or operation == "inverse_transform":
         _fitted(model)
         var values = xprep_values(args[0], scaler_entries(model, py_fields(model)["numeric_mode_"], context), context)
         if operation == "transform":
-            result = _transform(model, kind, values, PythonObject(None), context)
+            result = _transform(model, kind, values, context)
         elif kind == "kbins":
             result = kbins_public_inverse(model, values, context)
         elif kind == "ordinal":
-            result = _ordinal_inverse(model, values, context)
+            # Lane pyout-w5-L6: the public adapter over the Prep member (kind 10).
+            result = encoder_public_inverse(model, PREP_KIND_ORDINAL, values, context)
         elif kind == "onehot":
-            result = _onehot_inverse(model, values, context)
+            # Lane pyout-w5-L6: the public adapter over the Prep member (kind 11).
+            result = encoder_public_inverse(model, PREP_KIND_ONEHOT, values, context)
         else:
             raise Error("TypeError: the native encode owner does not invert this class")
         _ = values^

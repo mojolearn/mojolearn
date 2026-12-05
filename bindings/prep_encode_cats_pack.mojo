@@ -27,7 +27,7 @@ from bindings.prep_encode_onehot_run import OH_DROP_NONE
 from core.hostptr import f32_ptr
 from core.prep_member import (
     PREP_KIND_ONEHOT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_GROUPS,
-    PREP_BLOCK_INFREQUENT, PREP_BLOCK_DROP_IDX,
+    PREP_BLOCK_INFREQUENT, PREP_BLOCK_DROP_IDX, PREP_EXPORT_REFUSED,
 )
 from core.member_abi import MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT
 
@@ -85,6 +85,14 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
     `categories_` as frozen float32 Arrays, the category record of
     `_category_record` built from the state's block (no admission of the
     new Arrays), `_missing`, and `_infrequent` / `_grouping` None."""
+    encode_auto_categories(model, fields, state, context, PythonObject(None))
+
+
+def encode_auto_categories(model: PythonObject, fields: PythonObject, state: CatAuto, context: PythonObject,
+                           owner: PythonObject) raises:
+    """`encode_auto_categories` whose record also keeps `owner` as its eighth word (lane pyout-w5-L6, THE CATEGORY
+    RECORD HOLD of the public encoder adapter, providers/python/prep_encoder_public_door.mojo: the held member owner of
+    this fit; None: a seven-word record, as before). The same one registry write."""
     var b = builtin_types()
     var categories = Python.list()
     for j in range(state.d):  # driver-loop: over the per-column category arrays
@@ -98,8 +106,11 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
     var size_list = Python.list()
     for j in range(state.d):  # driver-loop: over the per-column category counts
         _ = py_call(size_list.append, PythonObject(state.sizes[j]))
-    var record = Python.tuple(categories, py_call(b[].t_tuple, categories), block, state.kmax, py_call(b[].t_tuple, size_list),
-                              _floats(_to_floats(state.sizes), context), words)
+    var items = py_call(b[].t_tuple, categories)
+    var sizes = py_call(b[].t_tuple, size_list)
+    var size_words = _floats(_to_floats(state.sizes), context)
+    var record = Python.tuple(categories, items, block, state.kmax, sizes, size_words, words) if owner is None else (
+        Python.tuple(categories, items, block, state.kmax, sizes, size_words, words, owner))
     var mods = NativeModules()
     prepared_put(mods, _CAT_SLOT, model, record if frozen else PythonObject(None))
     py_setitem(fields, "_missing", _int_list(state.missing))
@@ -134,17 +145,27 @@ def encode_drop_fields(fields: PythonObject, after: List[Int], idx: List[Int], n
 # ---------------------------------------------------------------- PACK over a member state (the boundary's)
 def prep_block_export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
     # A view of one fitted block of `call.state` (the boundary's `_export`).
+    return prep_block_export(plan, call, block, 0)
+
+
+def prep_block_export(plan: MemberPlan, mut call: MemberCall, block: Int, flags: Int) raises -> MemberMatrix:
+    # `prep_block_export` with the EXPORT flags word `flags` (lane pyout-w5-L6: PREP_EXPORT_REFUSED).
     call.block = block
-    call.flags = 0
+    call.flags = flags
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     return call.dst
 
 
 def encode_state_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int) raises -> CatAuto:
     # The fitted category state from the member's blocks (the docstring's table).
-    var block = prep_block_export(plan, call, PREP_BLOCK_CENTER)
-    var sizes = prep_block_export(plan, call, PREP_BLOCK_SCALE)
-    var missing = prep_block_export(plan, call, PREP_BLOCK_EXTRA)
+    return encode_state_of(plan, call, d, kmax, 0)
+
+
+def encode_state_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int, flags: Int) raises -> CatAuto:
+    # `encode_state_of` exporting under `flags` (lane pyout-w5-L6: a refused fit's blocks, PREP_EXPORT_REFUSED).
+    var block = prep_block_export(plan, call, PREP_BLOCK_CENTER, flags)
+    var sizes = prep_block_export(plan, call, PREP_BLOCK_SCALE, flags)
+    var missing = prep_block_export(plan, call, PREP_BLOCK_EXTRA, flags)
     if (block.rows * block.cols != max(d * kmax, 1) or sizes.rows * sizes.cols != d
             or missing.rows * missing.cols != d):
         raise Error("RuntimeError: mojolearn: a fitted encoder block has the wrong size")
@@ -196,20 +217,31 @@ def encode_member_pack(model: PythonObject, fields: PythonObject, context: Pytho
     `encode_infrequent_fields`: `_infrequent`, `_grouping`,
     infrequent_categories_; OneHotEncoder's `encode_drop_fields`:
     `_drop_after` / drop_idx_), then its fields."""
-    var state = encode_state_of(plan, call, d, kmax)
-    encode_auto_categories(model, fields, state, context)
-    var groups = prep_block_export(plan, call, PREP_BLOCK_GROUPS)
+    encode_member_fields(model, fields, context, plan, call, d, kmax, PythonObject(None), False)
+    py_setitem(fields, "numeric_mode_", context["backend_fields"]["_DEFAULT_MODE"])
+    py_setitem(fields, "n_features_in_", d)
+
+
+def encode_member_fields(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    mut call: MemberCall, d: Int, kmax: Int, owner: PythonObject, refused: Bool) raises:
+    """`encode_member_pack` before its last two fields (lane pyout-w5-L6, split unchanged; the public adapter writes
+    numeric_mode_ / n_features_in_ itself). `owner`: the held member owner the category record keeps (None: none).
+    `refused`: the state of a fit the member refused after the encode door had written its categories and grouping
+    (an OrdinalEncoder code clash, a OneHotEncoder drop not found): its blocks are exported under
+    PREP_EXPORT_REFUSED and the drops are not written (the door raised before them)."""
+    var flags = PREP_EXPORT_REFUSED if refused else 0
+    var state = encode_state_of(plan, call, d, kmax, flags)
+    encode_auto_categories(model, fields, state, context, owner)
+    var groups = prep_block_export(plan, call, PREP_BLOCK_GROUPS, flags)
     if groups.rows * groups.cols > 0:
         var lists = CatInfrequent()
         lists.groups = encode_block_lists(groups, d)
-        lists.infrequent = encode_block_lists(prep_block_export(plan, call, PREP_BLOCK_INFREQUENT), d)
+        lists.infrequent = encode_block_lists(prep_block_export(plan, call, PREP_BLOCK_INFREQUENT, flags), d)
         var columns = List[List[Float32]](capacity=d)
         for j in range(d):  # driver-loop: over the per-column category words (feature metadata)
             columns.append(state.column(j))
         encode_infrequent_fields(fields, lists, columns, context)
-    if plan.kind == PREP_KIND_ONEHOT:
+    if plan.kind == PREP_KIND_ONEHOT and not refused:
         var after = encode_block_ints(prep_block_export(plan, call, PREP_BLOCK_ANCHOR))
         var idx = encode_block_ints(prep_block_export(plan, call, PREP_BLOCK_DROP_IDX))
         encode_drop_fields(fields, after, idx, Int(plan.params[5]) == OH_DROP_NONE)
-    py_setitem(fields, "numeric_mode_", context["backend_fields"]["_DEFAULT_MODE"])
-    py_setitem(fields, "n_features_in_", d)

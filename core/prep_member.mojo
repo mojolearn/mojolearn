@@ -142,7 +142,12 @@ its value, [t + 4] c given category lists (-1 'auto'), [t + 5] e given drop
 entries; then c lists `[k, k float32 values]` (the user's values as the
 door's `encode_given_words` reads them, checked at FIT in the door's order),
 then e entries `[a Python float NaN 0 / 1, float32 value, m, the m
-codepoints of str(value)]`.
+codepoints of str(value)]`. The public encoder adapter's words (lane
+pyout-w5-L6, default off): PREP_ENC_WORDS_GIVEN (a transform's current
+handle words and fitted lists, in the caller's arena), PREP_ENC_CODES_GIVEN
+(the C08 fit's codes), PREP_EXPORT_REFUSED (a refused fit's categories),
+and FIT under MEMBER_DST_ARENA (the C08 fit in the caller's arena,
+`prep_cat_codes_fit_words`); each note is beside its flag.
 
 MaxAbsScaler's direct fit (`maxabs_fit_direct`, x_prep/fastmaxabs.mojo, the
 measured PREP3_MAXABS route of the public door; lane pyout-w4-L6) is a member
@@ -265,7 +270,7 @@ from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, CatAuto, CatInfrequent, InfrequentFit, cat_fit_stage, cat_auto_state, cat_auto_held,
     cat_codes_stage, cat_infrequent_stage, cat_infrequent_ks, cat_infrequent_threshold, cat_infrequent_lists,
     cat_grouped_sizes, cat_given_column, cat_given_state, CAT_FIT_INVERSE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
-    CAT_FIT_PACK_PRESENT,
+    CAT_FIT_PACK_PRESENT, cat_list_max,
 )
 from x_prep.cat_cls2 import CAT_PACK_OPS
 from bindings.prep_encode_ordinal_run import (
@@ -348,6 +353,34 @@ comptime PREP_ONEHOT_ERROR = 0
 comptime PREP_ONEHOT_IGNORE = 1
 comptime PREP_ONEHOT_INFREQUENT = 2
 comptime PREP_ONEHOT_WARN = 3
+#: A handle_unknown set after the fit that is none of the fit's values (a caller's per-call words only, below): the
+#: public door's transform took neither branch for it (OrdinalEncoder: no refusal, no unknown_value; OneHotEncoder: no
+#: refusal, no infrequent slot, an inverse's infrequent column strict).
+comptime PREP_ORDINAL_OTHER = 2
+comptime PREP_ONEHOT_OTHER = 4
+# Call flag (OrdinalEncoder / OneHotEncoder TRANSFORM and INVERSE_TRANSFORM; lane pyout-w5-L6, the Prep-family bit
+# 2^48 as KBinsDiscretizer's and SplineTransformer's, read by kinds 10 / 11 only; default off): THE PUBLIC ADAPTER'S
+# PER-CALL WORDS. `call.params` holds the kind's fixed words with the caller's CURRENT handle words (OrdinalEncoder [4]
+# 0 'error', 1 'use_encoded_value', PREP_ORDINAL_OTHER, [5] unknown_value, [7] encoded_missing_value; OneHotEncoder [4]
+# the handle code or PREP_ONEHOT_OTHER, [5] 0 when `drop` is None, else 1), then the fitted lists the public door read
+# on every call, in this order:
+# OrdinalEncoder `[m, the m `_missing` words]`; both `[c, then c lists [k, k grouped codes]]` (`_grouping`; c -1:
+# None, k 0: a None entry); OneHotEncoder the d `_drop_after` words (-1: None) and, inverse_transform only, d flags
+# (1: `_infrequent[j]` is not None). The state then gives only the category block, its sizes, kmax and the width.
+# The flag requires MEMBER_DST_ARENA (the caller's arena, `prep_encoder_dst_words` words): the member writes nothing
+# in the state (a held state is read by concurrent transforms: no notices), answers the output's word in the arena
+# as `call.value` and OneHotEncoder's / OrdinalEncoder's per-column unknown counts' word as `call.out_cols`.
+comptime PREP_ENC_WORDS_GIVEN = PREP_KBINS_WIDTHS_GIVEN
+# Call flag (kinds 10 / 11 TRANSFORM under PREP_ENC_WORDS_GIVEN; lane pyout-w5-L6, 2^49 as a Prep-family word,
+# default off): `call.y` is the n x d dense host float32 codes of a C08 fit (fit_transform's FIT left them in the
+# caller's arena, see MEMBER_DST_ARENA on FIT below); the transform reads them and looks nothing up in X, as the
+# encode door's transform of the fit's inverse did.
+comptime PREP_ENC_CODES_GIVEN = 562949953421312
+# EXPORT flag (kinds 10 / 11; lane pyout-w5-L6, 2^48 on EXPORT, default off): a fit the member REFUSED after the encode
+# door had written its categories and grouping (an OrdinalEncoder code clash, a OneHotEncoder drop not found) keeps
+# those blocks in the (unfitted) state; this flag exports them by name (CENTER, SCALE, EXTRA, GROUPS, INFREQUENT and
+# SCALARS). Without it an unfitted state refuses every export, as before. The next fit, import or free clears them.
+comptime PREP_EXPORT_REFUSED = PREP_KBINS_WIDTHS_GIVEN
 
 comptime PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY
 comptime PREP_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 1
@@ -618,6 +651,119 @@ def prep_spline_dst_arena(n: Int, d: Int, knots_words: Int, features: Int, check
     if region:
         return PrepDstArena(0, 0)
     return PrepDstArena(host, out)
+
+
+# ---------------------------------------------------------------- the encoders' caller arenas (lane pyout-w5-L6)
+# The words of the arena the encode door ran each public OrdinalEncoder / OneHotEncoder program in (its `EncProg`
+# storage), so the public adapter allocates that storage and the member runs there under MEMBER_DST_ARENA and
+# copies nothing (the door took the output with `_take2`: a view of a large mapped arena, else one copy). Pure
+# arithmetic over the builders' allocations in their order (bindings/prep_encode_ordinal_run.mojo,
+# bindings/prep_encode_onehot_run.mojo, bindings/prep_encode_cats_run.mojo); the member checks the caller's word
+# count against the program it builds (`_enc_arena_at`) and answers the output's and the unknown counts' words, so a
+# miscount refuses and never misplaces a read. 0: past the Int32 bound (the caller hands one word; the member
+# refuses in the door's words before it reads dst). OneHotEncoder's large output (the image's output region) is
+# placed right after the host words in the same storage (the door's separate output store: the same bytes).
+def prep_enc_table_words(groups: List[List[Int]], inverse: Bool) -> Int:
+    """The words `cat_grouping_table` lays out for `groups` (its padded table, then the lengths)."""
+    var stride = 1
+    for j in range(len(groups)):  # driver-loop: over the per-column grouping lists (feature metadata)
+        var size = len(groups[j])
+        if inverse and size > 0:
+            size = cat_list_max(groups[j]) + 1
+        stride = max(stride, size)
+    return max(len(groups) * stride, 1) + max(len(groups), 1)
+
+
+def _enc_codes_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool) -> Int:
+    # `cat_codes_stage` (X, the block, the sizes, the codes) or `cat_held_codes_stage` (the given codes), then the
+    # d unknown counts.
+    var host = n * d
+    if not from_codes:
+        host += max(block_words, 0) + max(sizes_words, 0) + n * d
+    return host + d
+
+
+def prep_ordinal_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool,
+    missing: List[Int], grouped: Bool, table_words: Int, use_unknown: Bool) -> Int:
+    """The arena of `ordinal_transform_stage`: the codes, the grouping table and remap, where_neg's value and
+    block, where_code's block, NaN slots and value."""
+    var host = _enc_codes_words(n, d, block_words, sizes_words, from_codes)
+    if grouped:
+        host += table_words + n * d
+    if use_unknown:
+        host += 1 + n * d
+    var any_missing = False
+    for j in range(len(missing)):  # driver-loop: checks for a NaN category slot (per-column NaN category slots)
+        any_missing = any_missing or missing[j] >= 0
+    if any_missing:
+        host += n * d + max(len(missing), 1) + 1
+    return host if host <= _INT32_BOUND else 0
+
+
+def prep_onehot_dst_words(n: Int, d: Int, block_words: Int, sizes_words: Int, from_codes: Bool, grouped: Bool,
+    table_words: Int, unknown_slots: Bool, group_count: Int, total: Int) -> Int:
+    """The arena of `onehot_transform_stage`: the codes, the grouping table, the unknown slots (one word per
+    grouping list, `group_count`) and remap, the block starts and drops, then the n x `total` output (past the host
+    words when it takes the image's output region: the same count)."""
+    var host = _enc_codes_words(n, d, block_words, sizes_words, from_codes)
+    if grouped:
+        host += table_words
+        if unknown_slots:
+            host += max(group_count, 1)
+        host += n * d
+    host += max(d, 1) + max(d, 1)
+    host += n * total
+    return host if host <= _INT32_BOUND else 0
+
+
+def prep_ordinal_inverse_dst_words(n: Int, d: Int, block_words: Int, missing_count: Int, grouped: Bool,
+    table_words: Int) -> Int:
+    """The arena of `ordinal_inverse_stage`: the inverse grouping table, X, the NaN slots, the two value words, the
+    code counts, the codes (and their remap), the gathered values and `enc_bad_rows_stages`' words."""
+    var host = table_words if grouped else 0
+    host += n * d + max(missing_count, 1) + 1 + 1 + max(d, 1) + n * d
+    if grouped:
+        host += n * d
+    host += max(block_words, 0) + n * d
+    host += n + n + enc_sel_chunks(n)[1] + 1
+    return host if host <= _INT32_BOUND else 0
+
+
+def prep_onehot_inverse_dst_words(n: Int, d: Int, total: Int, block_words: Int, grouped: Bool,
+    table_words: Int) -> Int:
+    """The arena of `onehot_inverse_stage`: X, the block starts, widths and drops, the codes (and the inverse
+    grouping table and remap), the gathered values, the strict flags and `enc_bad_rows_stages`' words."""
+    var host = n * total + 3 * max(d, 1) + n * d
+    if grouped:
+        host += table_words + n * d
+    host += max(block_words, 0) + n * d + max(d, 1)
+    host += n + n + enc_sel_chunks(n)[1] + 1
+    return host if host <= _INT32_BOUND else 0
+
+
+def prep_cat_codes_fit_words(n: Int, d: Int, work_on: Bool, route_flags: Int) -> Int:
+    """The arena of the C08 category fit (`cat_fit_stage` on CAT_FIT_INVERSE: the sort, the dictionary, the counts
+    and the (n, d) codes the fit_transform's transform reads), as `_enc_run` sizes it; built from the stage (one
+    small build per fit_transform, no run). 0: past the Int32 bound."""
+    var prog = EncProgram(work_on)
+    _ = cat_fit_stage(prog, CatFit(n, d, 0, -1, CAT_FIT_INVERSE))
+    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
+        return 0
+    return _enc_arena_words(prog, route_flags)
+
+
+def _enc_arena_at(call: _Call, prog: EncProgram, given: Bool, estimator: String) raises -> Int:
+    """The caller's arena under MEMBER_DST_ARENA (`given`) for `prog`: the door's refusal past the Int32 bound
+    first, then the caller's word count checked against the program's (its host words, then its output region);
+    0 when not given (the member's own arena)."""
+    if not given:
+        return 0
+    prog.check_bound()
+    var words = _enc_arena_words(prog, call[].route.flags) + prog.out_words
+    _dense(call[].dst, "the caller's arena", estimator)
+    if call[].dst.rows != 1 or call[].dst.cols != words:
+        raise Error("ValueError: the caller's arena holds the program's " + String(words) + " host words")
+    return call[].dst.data
 
 
 def _dst_arena_given(call: _Call, layout: PrepDstArena, n: Int, d: Int, estimator: String) raises -> Bool:
@@ -2588,24 +2734,34 @@ def _words_lists(words: List[Float32], d: Int, mut lists: List[List[Int]]) -> Bo
     return at == len(words)
 
 
-def _cat_fit(slot: _Slot, call: _Call, capture: Bool, mut arena: Optional[HostZeroArena]) raises -> CatFitPlan:
+def _cat_fit(slot: _Slot, call: _Call, capture: Bool, mut arena: Optional[HostZeroArena],
+    mut base: Int) raises -> CatFitPlan:
     """The category program over the caller's X (owner 0) on the admit's
     route (the door's `_auto_fit` / `_cat_fit`), its host words left in
     `arena`; a packed route whose region did not hold the values runs the
-    sort with a run scan, as the door."""
+    sort with a run scan, as the door. `base`: the address of the words the
+    program left (the member's arena, or under MEMBER_DST_ARENA the caller's,
+    lane pyout-w5-L6: the C08 fit of a public fit_transform, whose (n, d)
+    codes stay in the caller's storage for its transform; `call.value`
+    answers their word)."""
     var n = _rows(call)
     var d = call[].x.cols
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var route = CAT_FIT_INVERSE if capture else Int(w[1])
     var prog = EncProgram(w[3] != 0.0)
     var plan = cat_fit_stage(prog, CatFit(n, d, 0, -1, route))
-    arena = Optional[HostZeroArena](_enc_run(call, prog, List[Int](), 0))
+    var at = _enc_arena_at(call, prog, (call[].flags & MEMBER_DST_ARENA) != 0, _name(slot))
+    if at != 0:
+        call[].value = Float64(plan.inverse)
+    arena = Optional[HostZeroArena](_enc_run(call, prog, List[Int](), 0, True, at))
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    if (route == CAT_FIT_PACK_SORT or route == CAT_FIT_PACK_PRESENT) and not cat_auto_held(arena.value().address, plan, d):
+    base = at if at != 0 else arena.value().address
+    if (route == CAT_FIT_PACK_SORT or route == CAT_FIT_PACK_PRESENT) and not cat_auto_held(base, plan, d):
         var again = EncProgram(w[3] != 0.0)
         plan = cat_fit_stage(again, CatFit(n, d, 0, -1, CAT_FIT_SCAN))
         arena = Optional[HostZeroArena](_enc_run(call, again, List[Int](), 0))
         _ = len(again.consts_f)  # the program's own input words live past the run
+        base = arena.value().address
     return plan^
 
 
@@ -2721,7 +2877,12 @@ def _code_sizes(slot: _Slot) -> List[Int]:
 
 def _unknown_text(arena: HostZeroArena, offset: Int, d: Int) -> String:
     # The columns whose unknown count the program set, as the door prints them ("" when none).
-    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    return _unknown_text_at(Int(arena.unsafe_ptr()), offset, d)
+
+
+def _unknown_text_at(address: Int, offset: Int, d: Int) -> String:
+    # `_unknown_text` of the words at `address` (the member's arena or the caller's; lane pyout-w5-L6).
+    var ap = _F32P(unsafe_from_address=address)
     var text = String("")
     var count = 0
     for j in range(d):  # driver-loop: over the per-column unknown flags (feature metadata)
@@ -2735,7 +2896,16 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
     """The encode door's `_ordinal_fit` / `_onehot_fit` in their order and
     words (the module note above); with `fit_output` the transform, reading
     the C08 program's inverse when the image has it and the categories are
-    'auto', as the door."""
+    'auto', as the door. MEMBER_DST_ARENA (lane pyout-w5-L6; with no
+    `fit_output`): the C08 fit runs in the caller's arena of
+    `prep_cat_codes_fit_words` words and leaves its (n, d) codes there at the
+    word `call.value` answers (the public fit_transform's FIT; its TRANSFORM
+    reads them under PREP_ENC_CODES_GIVEN), as the door's fit left its
+    inverse in its arena; only where the C08 route applies (the image's
+    word [2], categories 'auto'). A code clash (OrdinalEncoder) or a drop
+    not found (OneHotEncoder) is refused AFTER the categories and the
+    grouping are kept, the state unfitted (PREP_EXPORT_REFUSED reads them:
+    the door had written those fields before raising)."""
     _fit_begin(slot, call)
     var kind = slot[].kind()
     var who = _name(slot)
@@ -2743,44 +2913,55 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
     var tail = _enc_tail(kind)
     var grouping = w[tail] != 0.0
     var auto = w[tail + 4] < 0.0
-    var capture = call[].fit_output == MEMBER_OP_TRANSFORM and w[2] != 0.0 and auto
+    var arena_given = (call[].flags & MEMBER_DST_ARENA) != 0
+    if arena_given and (call[].fit_output != 0 or w[2] == 0.0 or not auto):
+        raise Error("member ABI: an encoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories 'auto' on "
+                    + "an image with the C08 route, no fit output)")
+    var capture = (call[].fit_output == MEMBER_OP_TRANSFORM or arena_given) and w[2] != 0.0 and auto
     var n = _rows(call)
     var d = call[].x.cols
     var arena = Optional[HostZeroArena](None)
     var inverse = 0
     var state = CatAuto()
     if auto:
-        var plan = _cat_fit(slot, call, capture, arena)
-        state = cat_auto_state(arena.value().address, plan, n, d)
+        var base = 0
+        var plan = _cat_fit(slot, call, capture, arena, base)
+        state = cat_auto_state(base, plan, n, d)
         if capture:
-            inverse = arena.value().address + 4 * plan.inverse
+            inverse = base + 4 * plan.inverse
     else:
         state = _given_state(slot, call, who)
     var lists = CatInfrequent()
     if grouping:
         lists = _infrequent_fit(slot, call, state, kind == PREP_KIND_ORDINAL, inverse)
-    var drops = OneHotDrops()
-    if kind == PREP_KIND_ORDINAL:
-        var clash = ordinal_cards_clash(cat_grouped_sizes(state.cards(), lists.groups), state.missing, w[4] != 0.0,
-                                        w[5], w[7])
-        if len(clash) > 0:
-            raise Error(ordinal_auto_refusal(clash, ord_number_text(w[5], w[6] != 0.0),
-                                             ord_number_text(w[7], w[8] != 0.0)))
-    else:
-        var word = Int(w[5])
-        var given = _drop_given(slot)
-        var columns = List[List[Float32]]()
-        if word == OH_DROP_GIVEN:
-            for j in range(d):  # driver-loop: over the per-column category words (feature metadata)
-                columns.append(state.column(j))
-        drops = onehot_drop_index(word, cat_grouped_sizes(state.sizes, lists.groups), columns, lists.groups,
-                                  lists.infrequent, given.nan, given.values, given.texts)
+    # The categories and the grouping are kept first (lane pyout-w5-L6): the refusals below leave them for
+    # PREP_EXPORT_REFUSED, the state unfitted.
     _cat_keep(slot, state)
     if grouping:
         slot[].groups = lists.groups.copy()
         slot[].infrequent = lists.infrequent.copy()
         slot[].groups_words = _lists_words(lists.groups)
         slot[].inf_words = _lists_words(lists.infrequent)
+    var drops = OneHotDrops()
+    try:
+        if kind == PREP_KIND_ORDINAL:
+            var clash = ordinal_cards_clash(cat_grouped_sizes(state.cards(), lists.groups), state.missing,
+                                            w[4] != 0.0, w[5], w[7])
+            if len(clash) > 0:
+                raise Error(ordinal_auto_refusal(clash, ord_number_text(w[5], w[6] != 0.0),
+                                                 ord_number_text(w[7], w[8] != 0.0)))
+        else:
+            var word = Int(w[5])
+            var given = _drop_given(slot)
+            var columns = List[List[Float32]]()
+            if word == OH_DROP_GIVEN:
+                for j in range(d):  # driver-loop: over the per-column category words (feature metadata)
+                    columns.append(state.column(j))
+            drops = onehot_drop_index(word, cat_grouped_sizes(state.sizes, lists.groups), columns, lists.groups,
+                                      lists.infrequent, given.nan, given.values, given.texts)
+    except error:
+        slot[].fitted = False
+        raise error^
     if kind == PREP_KIND_ONEHOT:
         for j in range(d):  # driver-loop: over the per-column drop indices (feature metadata)
             slot[].anchor.append(Float32(-1) if drops.none else Float32(drops.after[j]))
@@ -2795,39 +2976,190 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
     _ = arena^  # the C08 inverse the transform read lives past it
 
 
+struct _EncWords(Movable):
+    """The words one encoder transform or inverse_transform reads (lane pyout-w5-L6): the handle words at
+    `address` (the caller's under PREP_ENC_WORDS_GIVEN, `given`; else the state's NEW words), OrdinalEncoder's NaN
+    slots, the grouping, OneHotEncoder's drops and, for its inverse_transform, the columns holding an infrequent
+    category: the caller's current fitted lists under the flag (the public door read them per call), else the
+    state's."""
+    var given: Bool
+    var address: Int
+    var missing: List[Int]
+    var grouped: Bool
+    var groups: List[List[Int]]
+    var drops: List[Int]
+    var infrequent: List[Bool]
+
+    def __init__(out self):
+        self.given = False
+        self.address = 0
+        self.missing = List[Int]()
+        self.grouped = False
+        self.groups = List[List[Int]]()
+        self.drops = List[Int]()
+        self.infrequent = List[Bool]()
+
+
+def _enc_words_refusal() -> Error:
+    return Error("member ABI: PREP_ENC_WORDS_GIVEN takes MEMBER_DST_ARENA, the kind's words and the per-call fitted "
+                 + "lists (core/prep_member.mojo, the flag's note)")
+
+
+def _enc_words(slot: _Slot, call: _Call, inverse: Bool) raises -> _EncWords:
+    """The words of one encoder transform (`inverse` False) or inverse_transform: under PREP_ENC_WORDS_GIVEN the
+    caller's (the flag's layout; a list shorter than the fitted width refuses, as the door's programs read d words
+    of each), else the state's (the meta callers, as before)."""
+    var kind = slot[].kind()
+    var d = slot[].features
+    var out = _EncWords()
+    if (call[].flags & PREP_ENC_WORDS_GIVEN) == 0:
+        out.address = Int(slot[].words.unsafe_ptr())
+        if kind == PREP_KIND_ORDINAL:
+            out.missing = _cat_words(slot[].extra)
+        out.grouped = _grouped(slot)
+        out.groups = slot[].groups.copy()
+        if kind == PREP_KIND_ONEHOT:
+            out.drops = _cat_words(slot[].anchor)
+        # (`infrequent` stays empty: the inverse reads the state's lists, as before.)
+        return out^
+    var fixed = _new_count(kind)
+    var count = call[].param_count
+    if (call[].flags & MEMBER_DST_ARENA) == 0 or call[].params == 0 or count < fixed:
+        raise _enc_words_refusal()
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    if w[0] != Float64(kind):
+        raise _enc_words_refusal()
+    out.given = True
+    out.address = call[].params
+    var at = fixed
+    var short = False
+    if kind == PREP_KIND_ORDINAL:
+        if at >= count or w[at] < 0.0 or at + 1 + Int(w[at]) > count:
+            raise _enc_words_refusal()
+        var m = Int(w[at])
+        for i in range(m):  # driver-loop: over the per-column NaN slots (feature metadata)
+            out.missing.append(Int(w[at + 1 + i]))
+        at += 1 + m
+        short = m < d
+    if at >= count or w[at] < -1.0:
+        raise _enc_words_refusal()
+    var c = Int(w[at])
+    at += 1
+    if c >= 0:
+        out.grouped = True
+        for _ in range(c):  # driver-loop: over the per-column grouping lists (feature metadata)
+            if at >= count or w[at] < 0.0 or at + 1 + Int(w[at]) > count:
+                raise _enc_words_refusal()
+            var k = Int(w[at])
+            var column = List[Int](capacity=k)
+            for i in range(k):  # driver-loop: over one column's grouping
+                column.append(Int(w[at + 1 + i]))
+            out.groups.append(column^)
+            at += 1 + k
+        short = short or c < d
+    if kind == PREP_KIND_ONEHOT:
+        if at + d > count:
+            raise _enc_words_refusal()
+        for j in range(d):  # driver-loop: over the per-column drop indices (feature metadata)
+            out.drops.append(Int(w[at + j]))
+        at += d
+        if inverse:
+            if at + d > count:
+                raise _enc_words_refusal()
+            for j in range(d):  # driver-loop: over the per-column infrequent flags (feature metadata)
+                out.infrequent.append(w[at + j] != 0.0)
+            at += d
+    if at != count:
+        raise _enc_words_refusal()
+    if short:
+        # The door's programs read d words of `_missing` and d grouping tables: fewer read past them.
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+    return out^
+
+
+def _enc_drops_check(e: _EncWords, sizes: List[Int]) raises:
+    # The caller's `_drop_after` (PREP_ENC_WORDS_GIVEN): each a code of its column or -1 (the door's one-hot program
+    # wrote, and its inverse read, past a column's block for any other), as the import checks the state's.
+    if not e.given:
+        return
+    for j in range(min(len(e.drops), len(sizes))):  # driver-loop: over the per-column drop indices (feature metadata)
+        if e.drops[j] < -1 or e.drops[j] >= sizes[j]:
+            raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+
+
+def _enc_codes(slot: _Slot, call: _Call, e: _EncWords, n: Int, d: Int, inverse: Int) raises -> Int:
+    # The C08 codes a transform reads: the fit's own at `inverse` (fit_output), the caller's `call.y` under
+    # PREP_ENC_CODES_GIVEN (lane pyout-w5-L6: the public fit_transform's), else 0 (X is looked up).
+    if inverse != 0 or not e.given or (call[].flags & PREP_ENC_CODES_GIVEN) == 0:
+        return inverse
+    _dense(call[].y, "the fit's codes", _name(slot))
+    if call[].y.rows != n or call[].y.cols != d:
+        raise Error("ValueError: the fit's codes hold one word per element of X")
+    return call[].y.data
+
+
 def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     """The encode door's `_ordinal_transform`: `ordinal_transform_stage`
     (lookup, or the C08 fit's inverse at `inverse` when nonzero; the
     grouping remap; where_neg, where_code), the unknown refusal under
-    handle_unknown='error' in the door's words."""
+    handle_unknown='error' in the door's words. Under PREP_ENC_WORDS_GIVEN
+    (lane pyout-w5-L6) the handle words and the fitted lists are the
+    caller's current ones, the C08 codes may be the caller's
+    (PREP_ENC_CODES_GIVEN) and the program runs in the caller's arena: no
+    copy, `call.value` the output's word, `call.out_cols` the unknown
+    counts'."""
     var d = slot[].features
-    _apply_begin(slot, call, d)
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    var e = _enc_words(slot, call, False)
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
     var n = _rows(call)
+    if not e.given and (call[].dst.rows != n or call[].dst.cols != d):
+        raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
     if n * d == 0:
         return
-    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var use = w[4] != 0.0
-    var missing = _cat_words(slot[].extra)
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
+    # [4]: 0 'error' (unknown categories refused), 1 'use_encoded_value'; 2 (a caller's words only) any other value
+    # set after the fit: neither, as the door's transform treated it.
+    var use = w[4] == 1.0
     var any_missing = False
-    for j in range(len(missing)):  # driver-loop: checks for a NaN category slot (per-column NaN category slots)
-        any_missing = any_missing or missing[j] >= 0
-    var held = inverse != 0
-    var request = OrdinalApply(n, d, 0, _cat_block(slot, True), held, 1 if held else -1, _grouped(slot),
-                               slot[].groups.copy(), use, w[5] if use else 0.0, any_missing, missing^,
+    for j in range(len(e.missing)):  # driver-loop: checks for a NaN category slot (per-column NaN category slots)
+        any_missing = any_missing or e.missing[j] >= 0
+    var codes = _enc_codes(slot, call, e, n, d, inverse)
+    var held = codes != 0
+    # The lists move into the request (swapped out of `e`: no copy, as the state's lists did before).
+    var groups = List[List[Int]]()
+    swap(groups, e.groups)
+    var missing = List[Int]()
+    swap(missing, e.missing)
+    var request = OrdinalApply(n, d, 0, _cat_block(slot, True), held, 1 if held else -1, e.grouped,
+                               groups^, use, w[5] if use else 0.0, any_missing, missing^,
                                w[7] if any_missing else 0.0)
-    var prog = EncProgram(w[3] != 0.0)
+    var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = ordinal_transform_stage(prog, request)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
     if held:
-        seconds = [inverse]
-    var arena = _enc_run(call, prog, seconds, 0)
+        seconds = [codes]
+    var at = _enc_arena_at(call, prog, e.given, estimator)
+    var arena = _enc_run(call, prog, seconds, 0, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    if not use:
-        var bad = _unknown_text(arena, plan.unknown, d)
+    var base = at if at != 0 else Int(arena.unsafe_ptr())
+    if w[4] == 0.0:
+        var bad = _unknown_text_at(base, plan.unknown, d)
         if bad.byte_length() > 0:
             raise Error("mojolearn: OrdinalEncoder found unknown categories in column(s) " + bad + " during transform")
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.encoded, count=n * d)
+    if e.given:
+        call[].value = Float64(plan.encoded)
+        call[].out_cols = plan.unknown
+    else:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.encoded, count=n * d)
     _ = arena^
 
 
@@ -2842,31 +3174,45 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
+    var e = _enc_words(slot, call, True)
     var d = slot[].features
     var n = _rows(call)
     if call[].x.cols != d:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
-    if call[].dst.rows != n or call[].dst.cols != d:
+    if not e.given and (call[].dst.rows != n or call[].dst.cols != d):
         raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
     if n == 0:
         return
-    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    var encoded = w[4] != 0.0
-    var request = OrdinalInverse(n, d, 0, _cat_block(slot, False), _grouped(slot), slot[].groups.copy(),
-                                 _code_sizes(slot), _cat_words(slot[].extra), w[7], encoded, w[5] if encoded else 0.0)
-    var prog = EncProgram(w[3] != 0.0)
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
+    var encoded = w[4] == 1.0  # [4] 2 (a caller's words): neither 'error' nor 'use_encoded_value', as the door
+    var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
+    var groups = List[List[Int]]()
+    swap(groups, e.groups)
+    var missing = List[Int]()
+    swap(missing, e.missing)
+    var request = OrdinalInverse(n, d, 0, _cat_block(slot, False), e.grouped, groups^, sizes^, missing^, w[7],
+                                 encoded, w[5] if encoded else 0.0)
+    var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = ordinal_inverse_stage(prog, request)
-    var arena = _enc_run(call, prog, Int(slot[].center.unsafe_ptr()), 0)
+    var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
+    var at = _enc_arena_at(call, prog, e.given, estimator)
+    var arena = _enc_run(call, prog, seconds, 0, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    var k = _iword(arena, plan.bad_count)
+    # The words the run wrote: the caller's arena (PREP_ENC_WORDS_GIVEN) or the member's own.
+    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
+    var k = Int(words[plan.bad_count])
     if k > 0:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
-            text += (", " if i > 0 else "") + String(_iword(arena, plan.bad_rows + i))
+            text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
         raise Error("mojolearn: rows " + text + "] hold codes that name no category")
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.values, count=n * d)
+    if e.given:
+        call[].value = Float64(plan.values)
+        call[].out_cols = -1
+    else:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.values, count=n * d)
     _ = arena^
 
 
@@ -2884,39 +3230,77 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     words. Where the door warns ('warn', or 'ignore' / 'infrequent_if_exist'
     with a drop) the state keeps the warning as notice words
     (MEMBER_NOTICE_ONEHOT_UNKNOWN, one per column), replacing the last
-    transform's: the caller raises them (core/member_notices.mojo)."""
-    var widths = _onehot_widths(slot) if slot[].fitted else List[Int]()
+    transform's: the caller raises them (core/member_notices.mojo). Under
+    PREP_ENC_WORDS_GIVEN (lane pyout-w5-L6) the handle words and the fitted
+    lists are the caller's current ones, the C08 codes may be the caller's
+    (PREP_ENC_CODES_GIVEN), the program runs in the caller's arena (a large
+    output in the region right after its host words: no copy), the state is
+    not written (no notices: the caller reads the unknown counts at the word
+    `call.out_cols` answers; `call.value` is the output's word), and a
+    transform with no output column still runs (the door's program refused
+    unknown categories under 'error' then too)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    var e = _enc_words(slot, call, False)
+    var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
+    _enc_drops_check(e, sizes)
+    var widths = onehot_widths(sizes, e.drops)
     var total = onehot_total(widths)
-    _apply_begin(slot, call, total)
-    slot[].notices = List[Float64]()
-    var n = _rows(call)
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
-    if n * total == 0:
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var n = _rows(call)
+    if not e.given:
+        if call[].dst.rows != n or call[].dst.cols != total:
+            raise Error("ValueError: the output buffer holds " + String(total) + " values per row of X")
+        slot[].notices = List[Float64]()
+        if n * total == 0:
+            return
+    elif n * d == 0:
         return
-    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
     var handle = Int(w[4])
-    var held = inverse != 0
-    var request = OneHotApply(n, d, 0, _cat_block(slot, True), held, 1 if held else -1, _grouped(slot),
-                              slot[].groups.copy(), handle == PREP_ONEHOT_INFREQUENT or handle == PREP_ONEHOT_WARN,
-                              widths^, _cat_words(slot[].anchor))
-    var prog = EncProgram(w[3] != 0.0)
+    var codes = _enc_codes(slot, call, e, n, d, inverse)
+    var held = codes != 0
+    var groups = List[List[Int]]()
+    swap(groups, e.groups)
+    var drops = List[Int]()
+    swap(drops, e.drops)
+    var request = OneHotApply(n, d, 0, _cat_block(slot, True), held, 1 if held else -1, e.grouped,
+                              groups^, handle == PREP_ONEHOT_INFREQUENT or handle == PREP_ONEHOT_WARN,
+                              widths^, drops^)
+    var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = onehot_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
     if held:
-        seconds = [inverse]
-    var arena = _enc_run(call, prog, seconds, call[].dst.data)
+        seconds = [codes]
+    var at = _enc_arena_at(call, prog, e.given, estimator)
+    # The output region's buffer: the caller's output (as before), or under the flag the words right after the
+    # program's host arena in the caller's storage.
+    var host_words = _enc_arena_words(prog, call[].route.flags)
+    var output = call[].dst.data if at == 0 else at + 4 * host_words
+    var arena = _enc_run(call, prog, seconds, output, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
+    var base = at if at != 0 else Int(arena.unsafe_ptr())
     if handle == PREP_ONEHOT_ERROR:
-        var bad = _unknown_text(arena, plan.unknown, d)
+        var bad = _unknown_text_at(base, plan.unknown, d)
         if bad.byte_length() > 0:
             raise Error("mojolearn: OneHotEncoder found unknown categories in column(s) " + bad + " during transform")
-    elif handle == PREP_ONEHOT_WARN or Int(w[5]) != OH_DROP_NONE:
-        var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    elif not e.given and (handle == PREP_ONEHOT_WARN or Int(w[5]) != OH_DROP_NONE):
+        var ap = _F32P(unsafe_from_address=base)
         var zeros = 1.0 if handle == PREP_ONEHOT_IGNORE else 0.0
         for j in range(d):  # driver-loop: over the per-column unknown flags (feature metadata)
             if ap[plan.unknown + j] > 0:
                 member_notice_add(slot[].notices, MEMBER_NOTICE_ONEHOT_UNKNOWN, Float64(j), zeros)
-    if prog.out_words == 0:
+    if e.given:
+        call[].value = Float64(host_words if prog.out_words > 0 else plan.encoded)
+        call[].out_cols = plan.unknown
+    elif prog.out_words == 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.encoded, count=n * total)
     _ = arena^
@@ -2928,46 +3312,64 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     bad-row compaction: an all-zero block is refused under
     handle_unknown='error', and under the other settings but 'ignore' for a
     column with an infrequent category; NaN otherwise), in the door's words
-    (the first ten rows)."""
+    (the first ten rows). Under PREP_ENC_WORDS_GIVEN (lane pyout-w5-L6)
+    the handle words and the fitted lists (`_grouping`, `_drop_after`, which
+    columns hold an infrequent category) are the caller's current ones and
+    the program runs in the caller's arena (no copy; `call.value` the
+    output's word)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
-    var widths = _onehot_widths(slot)
+    var e = _enc_words(slot, call, True)
+    var sizes = cat_grouped_sizes(_cat_words(slot[].scale), e.groups)
+    _enc_drops_check(e, sizes)
+    var widths = onehot_widths(sizes, e.drops)
     var total = onehot_total(widths)
     var d = slot[].features
     var n = _rows(call)
     if call[].x.cols != total:
         raise Error("mojolearn: X has " + String(call[].x.cols) + " columns, expected " + String(total))
-    if call[].dst.rows != n or call[].dst.cols != d:
+    if not e.given and (call[].dst.rows != n or call[].dst.cols != d):
         raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
     if n == 0:
         return
-    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
     var handle = Int(w[4])
-    var grouped = _grouped(slot)
+    var grouped = e.grouped
     var strict = List[Float64](capacity=d)
     for j in range(d):  # driver-loop: over the per-column strictness flags
-        var hard = handle == PREP_ONEHOT_ERROR or (handle != PREP_ONEHOT_IGNORE and grouped
-                                                   and len(slot[].infrequent[j]) > 0)
+        var infrequent = e.infrequent[j] if e.given else (grouped and len(slot[].infrequent[j]) > 0)
+        var hard = handle == PREP_ONEHOT_ERROR or (handle != PREP_ONEHOT_IGNORE and infrequent)
         strict.append(1.0 if hard else 0.0)
-    var request = OneHotInverse(n, 0, _cat_block(slot, False), widths^, _cat_words(slot[].anchor), grouped,
-                                slot[].groups.copy(), strict^)
-    var prog = EncProgram(w[3] != 0.0)
+    var groups = List[List[Int]]()
+    swap(groups, e.groups)
+    var drops = List[Int]()
+    swap(drops, e.drops)
+    var request = OneHotInverse(n, 0, _cat_block(slot, False), widths^, drops^, grouped, groups^, strict^)
+    var prog = EncProgram(slot[].words[3] != 0.0)
     var plan = onehot_inverse_stage(prog, request)
-    var arena = _enc_run(call, prog, Int(slot[].center.unsafe_ptr()), 0)
+    var seconds: List[Int] = [Int(slot[].center.unsafe_ptr())]
+    var at = _enc_arena_at(call, prog, e.given, estimator)
+    var arena = _enc_run(call, prog, seconds, 0, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
-    var k = _iword(arena, plan.bad_count)
+    # The words the run wrote: the caller's arena (PREP_ENC_WORDS_GIVEN) or the member's own.
+    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
+    var k = Int(words[plan.bad_count])
     if k > 0:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
-            text += (", " if i > 0 else "") + String(_iword(arena, plan.bad_rows + i))
+            text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
         raise Error("mojolearn: samples " + text + "] can not be inverted when drop=None and "
                     + "handle_unknown='error' because they contain all zeros")
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.values, count=n * d)
+    if e.given:
+        call[].value = Float64(plan.values)
+        call[].out_cols = -1
+    else:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.values, count=n * d)
     _ = arena^
 
 
@@ -2998,10 +3400,18 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
                                   MEMBER_NOTICE_WORDS, MEMBER_F64)
         return
-    if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var count = _block_count(slot[].kind())
     var block = call[].block
+    if not slot[].fitted:
+        # PREP_EXPORT_REFUSED (lane pyout-w5-L6): the categories and grouping an encoder fit kept before its refusal
+        # (`_fit_encoder`), by name only.
+        var refused = ((call[].flags & PREP_EXPORT_REFUSED) != 0 and _encoder(slot[].kind())
+                       and len(slot[].scalars) == 2
+                       and (block == MEMBER_BLOCK_SCALARS or block == PREP_BLOCK_CENTER or block == PREP_BLOCK_SCALE
+                            or block == PREP_BLOCK_EXTRA or block == PREP_BLOCK_GROUPS
+                            or block == PREP_BLOCK_INFREQUENT))
+        if not refused:
+            raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
