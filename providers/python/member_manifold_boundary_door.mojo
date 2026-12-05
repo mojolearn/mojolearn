@@ -778,6 +778,20 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     return embedding
 
 
+def _umap_fit_graph_pack(plan: MemberPlan, mut call: MemberCall, stores: PythonObject, n: Int, cap: Int,
+    b: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`umap_graph_pack` of the graph fit's stores, between its FIT and the keep (or the no-X free): the pack's
+    refusal (a count past the capacity) frees the new state, which nothing holds yet, and re-raises (obligation 4;
+    wave 7 round 3, lane R3-NEI: before, that state was left unowned)."""
+    var graph = PythonObject(None)
+    try:
+        graph = umap_graph_pack(stores, n, cap, b, context)
+    except error:
+        member_free(plan, call)
+        raise error^
+    return graph
+
+
 def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, source: PythonObject, y: PythonObject,
     supplied: PythonObject, config: PythonObject, extras: PythonObject, binding: PythonObject,
     context: PythonObject, b: PythonObject) raises -> PythonObject:
@@ -876,13 +890,8 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     _ = target
     _ = init_meta^
     _ = init_pin^
-    var graph = PythonObject(None)
-    try:
-        graph = umap_graph_pack(g_stores, n, cap, b, context)
-    except error:
-        member_free(plan, call)  # obligation 4 (R3-NEI): the pack's refusal frees the state nothing holds yet
-        raise error^
-    var kept =(PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None))
+    var graph = _umap_fit_graph_pack(plan, call, g_stores, n, cap, b, context)
+    var kept = (PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None))
     plan.params = List[Float64]()  # read at NEW only (the call's own words were cleared above); see `_umap_public_fit`
     if has_x:
         kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc, False)
