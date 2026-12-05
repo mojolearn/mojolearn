@@ -139,8 +139,10 @@ def neighbors_member_pack(model: PythonObject, fields: PythonObject, context: Py
         # device index and starts a fresh holder, as its fit and
         # `neighbors_public_finish` do).
         if plan.kind == 2:
-            knn_release(model)
+            knn_release(model)  # with its member state (audit lane L4e)
             py_setitem(fields, "_resident_holder", Python.dict())
+        else:
+            member_held_drop(model)  # RadiusNeighbors' member state borrows the replaced `_index` (L4e)
         py_setitem(fields, "_index", index)
         py_setitem(fields, "n_samples_fit_", PythonObject(rows))
         py_setitem(fields, "n_features_in_", PythonObject(cols))
@@ -148,9 +150,8 @@ def neighbors_member_pack(model: PythonObject, fields: PythonObject, context: Py
     call.block = NEIGHBORS_BLOCK_TARGETS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     # A refit drops the device copy of the previous index, as the fit does (lane L4c: the public class's
-    # member state holds that copy now, bindings/neighbors_knn_native_door.mojo THE MEMBER).
+    # member state holds that copy now; `knn_release` drops it, audit lane L4e).
     knn_release(model)
-    member_held_drop(model)
     py_setitem(fields, "_resident_holder", Python.dict())
     py_setitem(fields, "_index", index)
     py_setitem(fields, "n_samples_fit_", PythonObject(rows))

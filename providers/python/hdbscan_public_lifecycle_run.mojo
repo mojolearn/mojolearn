@@ -8,12 +8,7 @@
 # work is the typed driver call of core/hdbscan_query_api.mojo and
 # core/hdbscan_fit_api.mojo.
 from std.math import isinf
-from core.kmeans_variants_api import VariantsSpan
-from core.hdbscan_fit_api import HdbscanFitOptions, HdbscanFitRequest
-from core.hdbscan_query_api import (
-    HdbscanQueryDimensions, HdbscanQueryBuffers, HdbscanQueryRequest,
-    HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_MEMBERSHIP, HDBSCAN_QUERY_ALL_POINTS,
-)
+from core.hdbscan_query_api import HdbscanQueryDimensions, HdbscanQueryBuffers, HdbscanQueryRequest
 from bindings.operation_names_hdbscan import (
     HDBSCAN_OPN_FAMILY_HDBSCAN_PUBLIC_APPROXIMATE_PREDICT, HDBSCAN_OPN_FAMILY_HDBSCAN_PUBLIC_MEMBERSHIP_VECTOR)
 
@@ -38,13 +33,10 @@ def _query_method(operation: Int) -> String:
     return "all_points_membership_vectors"
 
 
-def hdbscan_query_kind(operation: Int) -> Int:
-    """The provider's query code of a public query's leaf code."""
-    if operation == HDBSCAN_OPN_FAMILY_HDBSCAN_PUBLIC_APPROXIMATE_PREDICT:
-        return HDBSCAN_QUERY_APPROXIMATE
-    if operation == HDBSCAN_OPN_FAMILY_HDBSCAN_PUBLIC_MEMBERSHIP_VECTOR:
-        return HDBSCAN_QUERY_MEMBERSHIP
-    return HDBSCAN_QUERY_ALL_POINTS
+# TOMBSTONE-NOTE (lane L4d, wave 6): `hdbscan_query_kind` (the provider's query code of a leaf code) and
+# `hdbscan_fit_request` lost their only callers when the RUN moved into hdbscan/hdbscan_member.mojo (the member
+# picks the query code by its operation and block word and builds the fit request itself, the same expression);
+# whole-repo rg: no other caller. Recoverable at 742af83e5c.
 
 
 def hdbscan_fitted_dimensions(selected: Int, columns: Int) raises:
@@ -96,8 +88,3 @@ def hdbscan_epsilon_refused(epsilon: Float64) -> Bool:
     """cluster_selection_epsilon outside scikit-learn's range (finite, >= 0).
     The refusal text quotes the Python value, so UNPACK raises it."""
     return not (epsilon >= 0.0) or (isinf(epsilon) and epsilon > 0)
-
-
-def hdbscan_fit_request(source: VariantsSpan, labels: VariantsSpan, core_distances: VariantsSpan,
-                        probabilities: VariantsSpan, options: HdbscanFitOptions) -> HdbscanFitRequest:
-    return HdbscanFitRequest(source, labels, core_distances, probabilities, options.copy())

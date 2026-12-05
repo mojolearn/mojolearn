@@ -114,8 +114,9 @@ from std.memory import unsafe_memcpy
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
 from core.neighbors_entry_table import NB_OPERATION_COUNT
 from core.neighbors_member import (
-    NB_ROUTE_DOOR, NB_SCAN_INDEX, NB_QUERY_FOLD, NB_ROUTE_FP, NEIGHBORS_BLOCK_INDEX, NEIGHBORS_BLOCK_UNIQ,
+    NB_ROUTE_DOOR, NB_SCAN_INDEX, NB_QUERY_FOLD, NB_ROUTE_FP, NB_KN_RBC, NB_QUERY_KNEIGHBORS,
 )
+from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_I64
 # RUN (typed, no Python): the checks, refusal wording, host scans and copies.
 from neighbors.neighbors_knn_run import (
     KNN_DIST_LP, KNN_DIST_JS, KNN_CODE_F32, KNN_CODE_F64, KNN_CODE_I64, KNN_REDUCE_MIN, KNN_REDUCE_MAX,
@@ -416,7 +417,12 @@ def knn_release(model: PythonObject) raises:
     """`NearestNeighbors._release_resident_index`: drop the device copy of
     the index, if one is held, through the minting binding's
     `knn_index_release`. Quiet on a binding that cannot be reached any more
-    and on a handle already released."""
+    and on a handle already released. Audit lane L4e (wave 6): the device
+    copy is the estimator's member state's (THE MEMBER), dropped here with
+    the state, at every release point (refit, setstate, a META pack, a shard
+    release, `_release_resident_index`): one record drop. The holder handle
+    below is no longer minted; its refusals of a malformed holder stay."""
+    member_held_drop(model)
     var b = _b()
     var fields = py_fields(model)
     var holder = py_get(fields, PythonObject("_resident_holder"), PythonObject(None))
@@ -501,60 +507,10 @@ def knn_index_scan_done(fields: PythonObject, key: PythonObject) raises:
     py_setitem(_holder(fields), "index_finite", key)
 
 
-def _resident_handle(model: PythonObject, binding: PythonObject, idx: PythonObject) raises -> PythonObject:
-    """`NearestNeighbors._resident_index_handle(binding, idx)`: the handle of
-    the device-resident copy of `idx`, prepared on the first query and reused
-    while the index keeps its address and shape; None where the binding has
-    no `knn_index_prepare`. The prepare that mints a handle tests the index
-    behind its one upload (lane a7b's finite test, moved from fit to the
-    first query as 0.8.55 had no fit-time upload): a non-finite index is
-    refused with `admitted_finite_refuse`'s wording and nothing is held; a
-    reused handle is never tested again."""
-    var b = _b()
-    var ops = knn_ops_key(binding)
-    if ops.vendor == 0:
-        return PythonObject(None)
-    var fields = py_fields(model)
-    var key = Python.tuple(classical_address(idx), family_call(b.tuple, idx.shape))
-    var holder = py_get(fields, PythonObject("_resident_holder"), PythonObject(None))
-    var cached = PythonObject(None)
-    if holder is not None:
-        cached = py_get(_holder(fields), PythonObject("index"), PythonObject(None))
-    if cached is not None:
-        if py_type(cached) is not b.tuple or len(cached) != 3 or py_type(cached[1]) is not b.int:
-            raise Error("TypeError: neighbor resident state must retain its native handle and module")
-        var previous = cached[0]
-        if (py_type(previous) is not b.tuple or len(previous) != 2 or py_type(previous[0]) is not b.int
-                or py_type(previous[1]) is not b.tuple or len(previous[1]) != 2
-                or py_type(previous[1][0]) is not b.int or py_type(previous[1][1]) is not b.int):
-            raise Error("TypeError: neighbor resident key must contain native address and shape words")
-        _ = knn_ops_key(cached[2])
-    # Hazard H4 (lane pass2-cluster-nbr): `identical` and `fast` keep
-    # separate handle registries, so a handle is reused only by the binding
-    # that minted it; another binding releases it through its minter below
-    # and prepares its own.
-    if cached is not None and cached[2] is binding and _eq(cached[0], key):
-        return cached[1]
-    if cached is not None:
-        knn_release(model)
-    var status = List[Int32](length=1, fill=Int32(0))
-    var n_index = Int(py=family_call(b.int, idx.shape[0]))
-    var n_features = Int(py=family_call(b.int, idx.shape[1]))
-    var index_address = Int(py=key[0])
-    var status_address = Int(status.unsafe_ptr())
-    var entry = neighbors_ops_entry(ops)
-    var handle_word = 0
-    with GILReleased(Python()):
-        handle_word = nb_index_prepare_call(entry, index_address, status_address, n_index, n_features)
-    var handle = PythonObject(handle_word)
-    _ = idx  # keep the Python object alive through the native call above
-    admitted_finite_refuse(Int(status[0]), _class_name(model))
-    _ = status^
-    # The minting binding travels with the handle: the release (here, and
-    # the native finalizer when the instance is dropped) is its own
-    # `knn_index_release`.
-    py_setitem(_holder(fields), "index", Python.tuple(key, handle, binding))
-    return handle
+# TOMBSTONE (audit lane L4e, wave 6): `_resident_handle` (NearestNeighbors' holder index, minted at its first
+# query and keyed on the index's address and shape AND the minting binding object, so a predict / kneighbors
+# alternation through the family and query doors re-minted it) deleted: every class's one resident index is
+# its member state's (core/neighbors_member.mojo `_door_handle`, moved from here). Recoverable at 2ca8738664.
 
 
 # ------------------------------------------------------------------ THE MEMBER
@@ -626,17 +582,22 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
     var fp = index is None
     if fp:
         index = py_get(fields, "_fp_index")
-    var y_cols = family_field(fields, "_y_cols")
+    # The point kinds (NearestNeighbors 2, RadiusNeighbors 3; audit lane L4e) hold the points only.
+    var supervised = kind < 2
+    var y_cols = PythonObject(None)
+    if supervised:
+        y_cols = family_field(fields, "_y_cols")
     var keys = List[Int](capacity=6)
     member_held_key(keys, index, Int(py=classical_address(index)))
-    member_held_key(keys, y_cols, Int(py=classical_address(y_cols)))
+    if supervised:
+        member_held_key(keys, y_cols, Int(py=classical_address(y_cols)))
     # The table's words as two plain key words beside the pairs (no second list per query).
     keys.append(key.mode)
     keys.append(key.vendor)
     var held = member_held_object_view(model, scope, scope, keys, List[Float64]())
     if held.published:
         return held^
-    # MISS: the state borrows the two fields as the door's queries read them, once.
+    # MISS: the state borrows the fields as the door's queries read them, once.
     var plan = _knn_route(model, binding, key, kind, scope)
     var pins = Python.tuple(index, y_cols, binding)
     var rows = Int(py=index.shape[0])
@@ -659,15 +620,22 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
     member_words_append_text(words, name)
     plan.params = words^
     var call = member_new(plan)
+    # THE FAMILY WORD (core/neighbors_member.mojo; L4e: an option word under the shared MEMBER_FIT_OPTIONS
+    # selector, no family bit in the shared `call.flags`).
+    var option: List[Float64] = [Float64(NB_ROUTE_FP if fp else 0)]
     try:
         call.x = MemberMatrix(Int(py=classical_address(index)), rows, cols)
-        call.y = MemberMatrix(Int(py=classical_address(y_cols)), Int(py=y_cols.shape[0]), Int(py=y_cols.shape[1]),
-                              MEMBER_I32 if kind == 0 else MEMBER_F32)
-        call.flags = NB_ROUTE_DOOR | (NB_ROUTE_FP if fp else 0)
+        if supervised:
+            call.y = MemberMatrix(Int(py=classical_address(y_cols)), Int(py=y_cols.shape[0]),
+                                  Int(py=y_cols.shape[1]), MEMBER_I32 if kind == 0 else MEMBER_F32)
+        call.params = Int(option.unsafe_ptr())
+        call.param_count = 1
+        call.flags = NB_ROUTE_DOOR
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
         raise error^
+    _ = len(option)  # the member read the option word by address
     var owner = member_held_object_keep(model, scope, scope, pins, plan, call.state, List[Float64]())
     member_held_view_identify(owner, keys, List[Int]())
     held = MemberHeldView()
@@ -678,29 +646,65 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
     return held^
 
 
-def _knn_member_handle(model: PythonObject, binding: PythonObject, fields: PythonObject, metric: Int,
-                       context: PythonObject) raises -> Int:
-    """THE SHARED INDEX for `kneighbors` of a k-NN classifier / regressor: the handle of its member state's
-    resident index (the copy its predict reads), minted with its finite test when the state holds none."""
-    var held = _knn_held(model, binding, fields, _knn_member_kind(fields), metric, context)
+def knn_member_kind(fields: PythonObject, radius_family: Bool) raises -> Int:
+    """The member kind of a neighbor estimator's door-route state (audit lane L4e): a k-NN or radius
+    classifier 0 / regressor 1 (they hold `_y_cols`; the classifier's fit keeps `_classes_list`), else the
+    point kinds: RadiusNeighbors 3 for the radius family, NearestNeighbors 2. One or two dictionary reads."""
+    if py_get(fields, "_y_cols") is not None:
+        return _knn_member_kind(fields)
+    return 3 if radius_family else 2
+
+
+# TOMBSTONE (audit lane L4e, wave 6): `_knn_member_handle` (the k-NN classes' kneighbors read their state's
+# resident index by EXPORT NEIGHBORS_BLOCK_INDEX, then searched in the door) deleted with `knn_query_unpack`,
+# `knn_query_refuse` and `_resident_handle` (NearestNeighbors' holder index): every kneighbors runs on its
+# estimator's member state now (`knn_member_kneighbors`, core/neighbors_member.mojo NB_QUERY_KNEIGHBORS).
+# Recoverable at 2ca8738664.
+
+
+def knn_member_kneighbors(model: PythonObject, binding: PythonObject, fields: PythonObject, index: PythonObject,
+                          q_addr: Int, nq: Int, q_cols: Int, k: Int, tested: Bool, rbc: Bool, dist: KnnDistWords,
+                          dist_address: Int, ids_address: Int, context: PythonObject) raises -> Int:
+    """UNPACK and RUN of `kneighbors` (bindings/parallel_neighbor_worker_door.mojo `neighbor_kneighbors`, every
+    class with `_index`: NearestNeighbors and the k-NN estimators, a shard snapshot too) on the estimator's
+    member state (THE HOLD; NB_QUERY_KNEIGHBORS): the request words the door built (`knn_query_unpack`'s
+    query_tile read per call, the ball cover's words under `rbc`), the index scan when the holder says it is
+    due (CPU column, ball cover), the queries' deferred test. The device column searches THE SHARED INDEX (one
+    upload per fitted model, the copy predict reads). Returns the entry's word (`used`); the member raised the
+    door's refusals in `knn_query_refuse`'s order."""
+    var held = _knn_held(model, binding, fields, knn_member_kind(fields, False), dist.metric, context)
     var call = member_call_of(held.plan, held.state)
-    call.params = 0
-    call.param_count = 0
-    call.block = NEIGHBORS_BLOCK_INDEX
-    var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
-    _ = held.keeper  # the owner keeps the state (and its index) alive past the query that reads the handle
-    return call.dst.data
+    var words: Array[Float64, 7] = [0.0, Float64(k), Float64(dist.metric), dist.metric_arg, Float64(dist.weights),
+                                    0.0, 0.0]
+    var family = 0
+    if rbc:
+        family |= NB_KN_RBC
+    else:
+        words[5] = Float64(Int(py=family_field(fields, "query_tile")))
+    var scan_key = PythonObject(None)
+    if (rbc or held.plan.route.vendor == 0) and knn_index_scan_due(fields, index, scan_key):
+        family |= NB_SCAN_INDEX
+    words[6] = Float64(family)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = 7
+    call.block = NB_QUERY_KNEIGHBORS
+    call.x = MemberMatrix(q_addr, nq, q_cols)
+    call.dst = MemberMatrix(dist_address, nq, k)
+    call.y = MemberMatrix(ids_address, nq, k, MEMBER_I32)
+    call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY | (0 if tested else MEMBER_X_UNTESTED)
+    _knn_query_run(held, MEMBER_OP_PREDICT, call, fields, scan_key)
+    _ = words  # the member read this call's words by address
+    _ = held.keeper  # the owner keeps the state (and its index) alive past the query
+    return Int(call.value)
 
 
 def _knn_query_call(held: MemberHeldView, fields: PythonObject, q_addr: Int, nq: Int, q_cols: Int, tested: Bool,
-                    fold: DoorRowsStore, dist: KnnDistWords, idx: PythonObject, mut words: Array[Float64, 6],
+                    fold: DoorRowsStore, dist: KnnDistWords, idx: PythonObject, mut words: Array[Float64, 7],
                     mut scan_key: PythonObject) raises -> MemberCall:
     """UNPACK of one door-route query (the door's `knn_query_unpack` words): this call's six words (k and
-    query_tile read from the fields per call, the resolved distance words), the queries or the fold's store
-    ids, the deferred finite test, and on the CPU column the index scan when the holder says it is due.
-    `words` must outlive the call (the member reads them by address)."""
+    query_tile read from the fields per call, the resolved distance words) and THE FAMILY WORD (the fold's
+    store ids, and on the CPU column the index scan when the holder says it is due), the queries or the
+    fold, the deferred finite test. `words` must outlive the call (the member reads them by address)."""
     var call = member_call_of(held.plan, held.state)
     words[0] = 0.0
     words[1] = Float64(Int(py=family_field(fields, "n_neighbors")))
@@ -708,8 +712,7 @@ def _knn_query_call(held: MemberHeldView, fields: PythonObject, q_addr: Int, nq:
     words[3] = dist.metric_arg
     words[4] = Float64(dist.weights)
     words[5] = Float64(Int(py=family_field(fields, "query_tile")))
-    call.params = Int(words.unsafe_ptr())
-    call.param_count = 6
+    var family = 0
     var flags = NB_ROUTE_DOOR
     if fold.active():
         # THE FOLD QUERIES: gathered and tested by the resident entry on the device.
@@ -717,13 +720,16 @@ def _knn_query_call(held: MemberHeldView, fields: PythonObject, q_addr: Int, nq:
         call.x.home = MEMBER_HOME_DEVICE
         call.row_index = MemberMatrix(fold.index_id, fold.rows, 1)
         call.row_index.home = MEMBER_HOME_DEVICE
-        flags |= NB_QUERY_FOLD
+        family |= NB_QUERY_FOLD
     else:
         call.x = MemberMatrix(q_addr, nq, q_cols)
         if not tested:
             flags |= MEMBER_X_UNTESTED
     if held.plan.route.vendor == 0 and knn_index_scan_due(fields, idx, scan_key):
-        flags |= NB_SCAN_INDEX
+        family |= NB_SCAN_INDEX
+    words[6] = Float64(family)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = 7
     call.flags = flags
     return call^
 
@@ -745,12 +751,13 @@ def _knn_query_run(held: MemberHeldView, operation: Int, mut call: MemberCall, f
         knn_index_scan_done(fields, scan_key)
 
 
-def _knn_class_set(held: MemberHeldView, fields: PythonObject, y_cols: PythonObject, classes_list: PythonObject,
-                   context: PythonObject) raises:
+def _knn_class_set(uniq_address: Int, total: Int, fields: PythonObject, y_cols: PythonObject,
+                   classes_list: PythonObject, context: PythonObject) raises:
     """POLICY 7 (moved unchanged from `_classify_on`): the entry's class set against ours, made visible, once
     per fitted state: skipped while `_y_cols` and `_classes_list` are the objects it passed for and the class
-    lists' admission record still holds. The entry's set is the member's export (the words its last query
-    wrote), read only when the check runs."""
+    lists' admission record still holds. The entry's set is THIS call's buffer (`uniq_address`, `total`
+    int32 words, the door's per-call `uniq`; audit lane L4e: the state keeps none), copied into an array
+    only when the check runs."""
     var b = _b()
     var class_holder = py_get(fields, "_resident_holder")
     if class_holder is not None and py_type(class_holder) is b.dict:
@@ -761,15 +768,10 @@ def _knn_class_set(held: MemberHeldView, fields: PythonObject, y_cols: PythonObj
                                          py_get(class_holder, "admitted_lists"))):
             knn_door_clock_mark("predict_class_set_skip")
             return
-    var call = member_call_of(held.plan, held.state)
-    call.params = 0
-    call.param_count = 0
-    call.block = NEIGHBORS_BLOCK_UNIQ
-    _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
-    var uniq = family_array(Python.tuple(call.dst.cols), "<i4", context)
-    unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(uniq))),
-                  src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call.dst.data), count=call.dst.cols)
-    _ = held.keeper
+    var uniq = family_array(Python.tuple(total), "<i4", context)
+    if total > 0:
+        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(uniq))),
+                      src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=uniq_address), count=total)
     var flat = py_call(native_buffer_view(uniq._mv).tolist)
     var list_item = py_call(b.getattr, b.list, "__getitem__")
     var off = 0
@@ -1139,9 +1141,8 @@ def _clf_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
     """`KNeighborsClassifier.fit(X, y)`: the index, then int32 label columns
     (POLICY 6: `n_outputs` contiguous columns) and the classes per column."""
     _nn_fit(model, args[1], context)
-    # Lane L4c: the last fit's member state (and its resident index) is released HERE, where `_nn_fit`
-    # released the door's copy; the first query makes the new one (THE MEMBER).
-    member_held_drop(model)
+    # Lane L4c: the last fit's member state (and its resident index) is released by `_nn_fit`'s
+    # `knn_release` (audit lane L4e: one drop there, not a second here); the first query makes the new one.
     knn_clf_targets(model, args, context)
 
 
@@ -1259,7 +1260,6 @@ def _reg_fit(model: PythonObject, args: PythonObject, context: PythonObject) rai
     """`KNeighborsRegressor.fit(X, y)`: the index, then float32 target
     columns (POLICY 6)."""
     _nn_fit(model, args[1], context)
-    member_held_drop(model)  # lane L4c: as `_clf_fit`
     knn_reg_targets(model, args, context)
 
 
@@ -1375,61 +1375,8 @@ def _knn_fold(model: PythonObject, binding: PythonObject, x_source: PythonObject
     return store
 
 
-def knn_query_unpack(model: PythonObject, binding: PythonObject, ops: NeighborsEntryKey, idx: PythonObject,
-                     q_addr: Int, nq: Int, k: Int, tested: Bool, fold: DoorRowsStore, dist: KnnDistWords,
-                     mut scan_key: PythonObject, context: PythonObject) raises -> KnnQueryRequest:
-    """UNPACK of one k-NN query: the fitted index's address and shape, k,
-    the query tile and the resolved distance words as the typed request of
-    neighbors/neighbors_knn_run.mojo.
-
-    The resident reference rows keep their handle rule: on a GPU image
-    (`ops.vendor != 0`) the request carries the handle that image minted
-    (`_resident_handle`: prepared at the first query, reused while the index
-    keeps its address and shape, a handle another image minted released
-    through its minter); the CPU column mints none and its request names
-    the host scans it needs instead (`scan_key` receives the index's scan
-    key when that scan is due)."""
-    var fields = py_fields(model)
-    var request = KnnQueryRequest(
-        Int(py=classical_address(idx)), q_addr, Int(py=idx.shape[0]), nq, Int(py=idx.shape[1]), k,
-        Int(py=family_field(fields, "query_tile")), dist)
-    if fold.active():
-        request.fold = NbFold(1, fold.base_id, fold.base_rows, fold.index_id)
-    if ops.vendor != 0:
-        # THE INDEX STAYS ON THE DEVICE (DEVIATION 3002): the first call
-        # uploads it, every later call runs against the device copy. Lane
-        # a7b: the queries are tested behind the entry's upload; lane
-        # a8b-device-x-neighbors-rest: a fold is gathered and tested there.
-        request.resident = True
-        if py_get(fields, "_y_cols") is not None:
-            # THE SHARED INDEX (lane L4c): a k-NN classifier / regressor
-            # searches its member state's resident index, the copy its
-            # predict reads (one upload per fitted model, never two).
-            request.handle = _knn_member_handle(model, binding, fields, dist.metric, context)
-        else:
-            request.handle = Int(py=_resident_handle(model, binding, idx))
-        request.device_status = not tested
-    else:
-        # The CPU column's index test, first query only (see `_nn_fit`).
-        request.scan_index = knn_index_scan_due(fields, idx, scan_key)
-        request.scan_queries = not tested
-    return request^
-
-
-def knn_query_refuse(model: PythonObject, request: KnnQueryRequest, outcome: KnnQueryOutcome,
-                     fold: DoorRowsStore, scan_key: PythonObject) raises:
-    """PACK of a query's status words: the finite refusals in
-    `admitted_finite_refuse`'s wording (a fold's in `door_rows_refuse`'s),
-    and the record of the index's host scan when it ran and passed."""
-    var cls_name = _class_name(model)
-    if request.scan_index:
-        admitted_finite_refuse(outcome.index_status, cls_name)
-        knn_index_scan_done(py_fields(model), scan_key)
-    if fold.active():
-        door_rows_refuse(outcome.status, outcome.range_status, cls_name, fold.base_rows)
-        knn_refuse_metric_status(cls_name, outcome.metric_status)  # lane vdf-scope-cluster8: Jensen-Shannon
-    else:
-        admitted_finite_refuse(outcome.status, cls_name)
+# TOMBSTONE (audit lane L4e, wave 6): `knn_query_unpack` and `knn_query_refuse` deleted (their request and
+# refusals are core/neighbors_member.mojo `_door_kneighbors` / `_door_query`). Recoverable at 2ca8738664.
 
 
 def _classify(model: PythonObject, binding: PythonObject, x_source: PythonObject, want_proba: Bool,
@@ -1491,22 +1438,27 @@ def _classify_on(model: PythonObject, binding: PythonObject, q_addr: Int, nq: In
     var total = 0
     for i in range(len(class_counts)):  # small-loop(the outputs' class counts)
         total += class_counts[i]
-    if len(class_counts) != n_out:
-        raise Error("TypeError: neighbor classes must be the native list fit stored")
     var labels = PythonObject(None)
     var proba = PythonObject(None)
     if want_proba:
         proba = family_array(Python.tuple(nq * total), "<f4", context)
     else:
         labels = family_array(Python.tuple(nq, n_out), "<i4", context)
+    # The entry's class set: this call's own buffer, as the door's `uniq` array was (audit lane L4e: a
+    # buffer in the shared state was written by two threads querying one model).
+    var uniq = List[Int32](length=max(total, 1), fill=Int32(0))
     var idx = family_field(fields, "_index")
     knn_door_clock_mark("predict_outputs_alloc")
     # UNPACK: the member state (THE HOLD), this call's words and views.
     var held = _knn_held(model, binding, fields, 0, dist.metric, context)
-    var words: Array[Float64, 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var words: Array[Float64, 7] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var scan_key = PythonObject(None)
     var call = _knn_query_call(held, fields, q_addr, nq, q_cols, tested, fold, dist, idx, words, scan_key)
+    # The counts as the door counted them (the entry votes on that many outputs; more than the fitted
+    # outputs is the member's refusal).
+    call.classes = len(class_counts)
     call.class_counts = Int(class_counts.unsafe_ptr())
+    call.y = MemberMatrix(Int(uniq.unsafe_ptr()), 1, max(total, 1), MEMBER_I32)
     if want_proba:
         call.dst = MemberMatrix(Int(py=classical_address(proba)), nq, total)
     else:
@@ -1525,8 +1477,9 @@ def _classify_on(model: PythonObject, binding: PythonObject, q_addr: Int, nq: In
     _ = proba  # keep the Python object alive through the native call above
     _report(fields, "used_query_tile_", used)
     knn_door_clock_mark("predict_status_report")
-    _knn_class_set(held, fields, y_cols, classes_list, context)
-    _ = held.keeper  # the owner keeps the state alive past the export the check read
+    _knn_class_set(Int(uniq.unsafe_ptr()), total, fields, y_cols, classes_list, context)
+    _ = len(uniq)  # the entry wrote, and the check read, this call's class set by address
+    _ = held.keeper  # the owner keeps the state alive past the query
     return Python.tuple(labels, proba, n_classes)
 
 
@@ -1559,12 +1512,17 @@ def _fp_classify(model: PythonObject, binding: PythonObject, fields: PythonObjec
         proba = family_array(Python.tuple(max(nq * total, 1)), "<f4", context)
     else:
         labels = family_array(Python.tuple(nq, n_out), "<i4", context)
+    # The vote's class set: this call's own buffer, as the door's `uniq` array was (audit lane L4e).
+    var uniq = List[Int32](length=max(total, 1), fill=Int32(0))
     var held = _knn_held(model, binding, fields, 0, 0, context)
     var call = member_call_of(held.plan, held.state)
-    var words: Array[Float64, 6] = [0.0, Float64(k), 0.0, 2.0, Float64(weights), 0.0]
+    # Six words and THE FAMILY WORD (0: a fingerprint state is queried on its own route).
+    var words: Array[Float64, 7] = [0.0, Float64(k), 0.0, 2.0, Float64(weights), 0.0, 0.0]
     call.params = Int(words.unsafe_ptr())
-    call.param_count = 6
+    call.param_count = 7
+    call.classes = len(class_counts)
     call.class_counts = Int(class_counts.unsafe_ptr())
+    call.y = MemberMatrix(Int(uniq.unsafe_ptr()), 1, max(total, 1), MEMBER_I32)
     call.x = MemberMatrix(query.rows.x, nq, query.rows.width)
     if want_proba:
         call.dst = MemberMatrix(Int(py=classical_address(proba)), nq, total)
@@ -1577,13 +1535,10 @@ def _fp_classify(model: PythonObject, binding: PythonObject, fields: PythonObjec
     _ = words
     _ = class_counts^
     _ = query^  # keep the admitted rows and the fitted array alive through the native call above
-    # PACK: POLICY 7's class-set check (the vote kernel's class set is the fitted one)
-    var set_call = member_call_of(held.plan, held.state)
-    set_call.params = 0
-    set_call.param_count = 0
-    set_call.block = NEIGHBORS_BLOCK_UNIQ
-    _ = member_call(held.plan.member, MEMBER_OP_EXPORT, set_call)
-    neighbor_class_sets_admit(set_call.dst.data, fitted)
+    # PACK: POLICY 7's class-set check (the vote kernel's class set is the fitted one), on every call as the
+    # door made it, over this call's buffer.
+    neighbor_class_sets_admit(Int(uniq.unsafe_ptr()), fitted)
+    _ = len(uniq)
     _ = held.keeper
     _ = labels
     _ = proba
@@ -1734,7 +1689,7 @@ def _reg_predict_on(model: PythonObject, binding: PythonObject, q_addr: Int, nq:
     knn_door_clock_mark("predict_outputs_alloc")
     # UNPACK: the member state (THE HOLD), this call's words and views.
     var held = _knn_held(model, binding, fields, 1, dist.metric, context)
-    var words: Array[Float64, 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var words: Array[Float64, 7] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var scan_key = PythonObject(None)
     var call = _knn_query_call(held, fields, q_addr, nq, q_cols, tested, fold, dist, idx, words, scan_key)
     call.dst = MemberMatrix(Int(py=classical_address(out)), nq, n_out)
@@ -1771,9 +1726,10 @@ def _fp_regress(model: PythonObject, binding: PythonObject, fields: PythonObject
     var out = family_array(Python.tuple(nq, n_out), "<f4", context)
     var held = _knn_held(model, binding, fields, 1, 0, context)
     var call = member_call_of(held.plan, held.state)
-    var words: Array[Float64, 6] = [0.0, Float64(k), 0.0, 2.0, Float64(weights), 0.0]
+    # Six words and THE FAMILY WORD (0: a fingerprint state is queried on its own route).
+    var words: Array[Float64, 7] = [0.0, Float64(k), 0.0, 2.0, Float64(weights), 0.0, 0.0]
     call.params = Int(words.unsafe_ptr())
-    call.param_count = 6
+    call.param_count = 7
     call.x = MemberMatrix(query.rows.x, nq, query.rows.width)
     call.dst = MemberMatrix(Int(py=classical_address(out)), nq, n_out)
     call.flags = NB_ROUTE_DOOR
@@ -1788,6 +1744,47 @@ def _fp_regress(model: PythonObject, binding: PythonObject, fields: PythonObject
     if Bool(py=py_get(fields, "outputs_2d_")):
         return out
     return labels_reshape(out, Python.tuple(nq), context)
+
+
+def knn_fp_kneighbors(model: PythonObject, source: PythonObject, k_arg: PythonObject, distance_arg: PythonObject,
+                      binding: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`kneighbors(X, n_neighbors, return_distance)` on a fingerprint fit (moved from
+    bindings/neighbors_fp_knn_door.mojo `knn_fp_kneighbors`, audit lane L4e: its UNPACK and PACK here,
+    unchanged, its RUN, the search and the widening, the member state's NB_QUERY_KNEIGHBORS on the
+    fingerprint route): distances ascending, the lower index on a tie, int64 indices."""
+    # UNPACK
+    var fields = py_fields(model)
+    var cls_name = String(py_type(model).__name__)
+    var k = _fp_k(model, fields, k_arg, cls_name)
+    host_inference_scalar(distance_arg, context, True)
+    var return_distance = Bool(py=distance_arg)
+    var query = _fp_query(model, fields, source, cls_name, context)
+    var nq = query.rows.n
+    var dist = family_array(Python.tuple(nq, k), "<f4", context)
+    var wide = family_array(Python.tuple(nq, k), "<i8", context)
+    # RUN: the member state's fingerprint route (its x_neighbors entry connected once per state, where the
+    # door connected it per query); the int32 ids are the member's temporary, as they were the door's.
+    var held = _knn_held(model, binding, fields, knn_member_kind(fields, False), 0, context)
+    var call = member_call_of(held.plan, held.state)
+    var words: Array[Float64, 7] = [0.0, Float64(k), 0.0, 2.0, 0.0, 0.0, 0.0]
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = 7
+    call.block = NB_QUERY_KNEIGHBORS
+    call.x = MemberMatrix(query.rows.x, nq, query.rows.width)
+    call.dst = MemberMatrix(Int(py=classical_address(dist)), nq, k)
+    call.y = MemberMatrix(Int(py=classical_address(wide)), nq, k, MEMBER_I64)
+    call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = words
+    _ = query^  # keep the admitted rows and the fitted array alive through the native calls above
+    _ = held.keeper
+    # PACK
+    _fp_report(fields)
+    if return_distance:
+        return Python.tuple(dist, wide)
+    return wide
 
 
 # ------------------------------------------------------------------ score
@@ -1912,8 +1909,7 @@ def neighbors_knn_operation(model: PythonObject, operation: String, args: Python
             if py_type(keys[i]) is not b.str:
                 raise Error("TypeError: neighbor pickle state keys must be exact strings")
         var fields = _fields(model)
-        knn_release(model)
-        member_held_drop(model)  # lane L4c: a k-NN classifier / regressor's member state with its index
+        knn_release(model)  # with the member state and its index (audit lane L4e)
         _ = py_call(fields.update, state)
         py_setitem(fields, "_resident_holder", Python.dict())
         return PythonObject(None)

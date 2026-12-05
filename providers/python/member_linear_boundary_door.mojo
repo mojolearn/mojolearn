@@ -165,6 +165,20 @@ def linear_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
     The caller frees it (`member_free`)."""
+    var mean_left = False
+    return _linear_state(model, fields, context, b, plan, False, mean_left)
+
+
+def _linear_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
+    plan: MemberPlan, query: Bool, mut mean_left: Bool) raises -> Int:
+    """`linear_member_state`; `query`: the public hold's miss (predict / score after unpickle, load, clone or an
+    assigned field), which reads coef_ and intercept_ as the old predict / score doors did (7f24405063^
+    providers/python/linear_predict_boundary_unpack.mojo :43-67: admit_x with its finite test, the intercept's
+    float) and never refuses for what they never read: `_x_mean` imports its own words without a scan when they
+    admit as one per feature, else it is not imported and `mean_left` tells the re-point to leave the field as
+    the user's; `_y_mean` is 0.0 when it does not convert; a coef_ without `.ndim` (a list the old admit_x
+    took) is one target. The META callers (`query` False) are unchanged."""
+    mean_left = False
     var coefficient_source = py_get(fields, "coef_")
     if coefficient_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
@@ -174,7 +188,14 @@ def linear_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     # THE 2-D y (lane w3f3-k): a multi-target Ridge's targets x features
     # coef_ and one intercept per target.
     var targets = 1
-    var two_d = Int(py=coefficient_source.ndim) == 2
+    var two_d = False
+    if query:
+        try:
+            two_d = Int(py=coefficient_source.ndim) == 2
+        except:
+            two_d = False
+    else:
+        two_d = Int(py=coefficient_source.ndim) == 2
     if two_d:
         targets = Int(py=coefficient_source.shape[0])
     var coef = admit_x(coefficient_source, 2 if two_d else 1, "coef_", context)
@@ -191,13 +212,35 @@ def linear_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     else:
         scalars[0] = Float64(py=intercept_source)
     if ymean_source is not None:
-        scalars[targets] = Float64(py=ymean_source)
+        if query:
+            try:
+                scalars[targets] = Float64(py=ymean_source)
+            except:
+                scalars[targets] = 0.0
+        else:
+            scalars[targets] = Float64(py=ymean_source)
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_COEF
         call.x = MemberMatrix(Int(py=classical_address(coef)), targets, cols)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        if mean_source is not None:
+        if query and mean_source is not None:
+            # no predict or score reads `_x_mean`: never refused here
+            var mean = PythonObject(None)
+            try:
+                mean = admit_x(mean_source, 1, "_x_mean", context, finite=False)
+                if Int(py=mean.size) != cols:
+                    mean = PythonObject(None)
+            except:
+                mean = PythonObject(None)
+            if mean is None:
+                mean_left = True
+            else:
+                call.block = MEMBER_BLOCK_FAMILY
+                call.x = MemberMatrix(Int(py=classical_address(mean)), 1, cols)
+                _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+                _ = mean
+        elif mean_source is not None:
             var mean = admit_x(mean_source, 1, "_x_mean", context)
             if Int(py=mean.size) != cols:
                 raise Error("ValueError: the fitted column means and coef_ differ in length")
@@ -309,7 +352,8 @@ def _linear_fit_state(plan: MemberPlan, x: Int, y: Int, weights: Int, rows: Int,
 
 
 def _linear_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
-    state: Int, plan_key: PythonObject, pins: PythonObject, fit: Bool, ridge: Bool, copied: Bool) raises -> PythonObject:
+    state: Int, plan_key: PythonObject, pins: PythonObject, fit: Bool, ridge: Bool, copied: Bool,
+    mean_left: Bool = False) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
     write) and point `coef_`, `_x_mean` (and a multi-target `intercept_`) at
     views of its blocks; `fit`: also the scalar fitted attributes, in the old
@@ -365,8 +409,9 @@ def _linear_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
         if fit:
             py_setitem(fields, "intercept_", scalars[0])
     member_held_view_identify(owner, keys, List[Int]())
-    if fit or py_get(fields, "_x_mean") is not None:
-        # a loaded estimator has no `_x_mean`: the re-point adds none
+    if fit or (py_get(fields, "_x_mean") is not None and not mean_left):
+        # a loaded estimator has no `_x_mean`: the re-point adds none; `mean_left` (the import found no `_x_mean`
+        # of one value per feature, `_linear_state`): the user's field stays as it is
         py_setitem(fields, "_x_mean", member_view_array(owner, mean_address, cols, 0, "<f4", context))
     if fit:
         py_setitem(fields, "_y_mean", scalars[scalar_count - 1])
@@ -526,9 +571,10 @@ def _linear_hold(model: PythonObject, fields: PythonObject, coefficient_source: 
     # the imported state holds the same values, and the re-pointed fields are
     # its views, so later in-place writes through the model reach predict.
     var plan = _linear_public_plan(model, routed, context, ridge, True, 0.0)
-    var state = linear_member_state(model, fields, context, b, plan)
+    var mean_left = False
+    var state = _linear_state(model, fields, context, b, plan, True, mean_left)
     var owner = _linear_pack_views(model, fields, context, plan, state, routed.owner, routed.owner, False, ridge,
-        False)
+        False, mean_left)
     held.plan = plan^
     held.state = state
     held.keeper = owner

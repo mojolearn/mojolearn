@@ -3,22 +3,17 @@
 
 The typed connection records are in `x_decomp/kpca_descriptor_boundary_run.mojo`."""
 from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
 from core.shared_slot import SharedSlot
-from core.native_descriptor_abi import NativeDescriptorCall
 from core.neighbors_native_driver import XnDriver
 from core.kpca_native_api import (
-    KPCA_NATIVE_ABI, KPCA_NATIVE_COUNT, KPCA_CAP_EIGEN, KPCA_CAP_NEIGHBORS, KPCANativeDriver, KPCAEigenRequest,
+    KPCA_NATIVE_ABI, KPCA_NATIVE_COUNT, KPCA_CAP_EIGEN, KPCA_CAP_NEIGHBORS, KPCANativeDriver,
 )
 from x_decomp.kpca_descriptor_boundary_run import (
-    kpca_near_index, kpca_near_add, kpca_near_facts, kpca_near_driver,
-    kpca_decomp_index, kpca_decomp_add, kpca_decomp_facts, kpca_decomp_driver, kpca_decomp_reduction,
+    kpca_near_index, kpca_near_add, kpca_near_facts,
+    kpca_decomp_index, kpca_decomp_add, kpca_decomp_facts,
 )
 from bindings.py_provider_pins import provider_word
-from core.kpca_native_plan import (
-    KPCANeighborDriver, KPCAAlphaRequest, KPCAQueryRequest, KPCACenteredQuery,
-    KPCAFitPrepareRequest, KPCADenseFit,
-)
+from core.kpca_native_plan import KPCANeighborDriver
 from core.pca_native_api import pca_vendor_name
 from x_neighbors.descriptor_schema import XN_ABI_NAME, XN_OPERATION_COUNT
 from x_decomp.descriptor_schema import XD_ABI_NAME, XD_OPERATION_COUNT
@@ -135,85 +130,7 @@ def kpca_decomp_connection(mode: String, cpu_image: Bool, vendor: String, contex
     return index
 
 
-@fieldwise_init
-struct KPCANearCall(Movable):
-    var provider: PythonObject
-    var metadata: PythonObject
-    var driver: KPCANeighborDriver
-
-
-@fieldwise_init
-struct KPCADecompCall(Movable):
-    var provider: PythonObject
-    var reduction_provider: PythonObject
-    var driver: KPCANativeDriver
-    var reduction: NativeDescriptorCall
-
-
-def _near_call(connection: Int) raises -> KPCANearCall:
-    var pins = KPCA_PROVIDER_PINS.get_or_create_ptr()
-    return KPCANearCall(pins[].near_providers[connection], pins[].near_metadata[connection],
-        kpca_near_driver(connection))
-
-
-def _decomp_call(connection: Int) raises -> KPCADecompCall:
-    var pins = KPCA_PROVIDER_PINS.get_or_create_ptr()
-    return KPCADecompCall(pins[].decomp_providers[connection], pins[].decomp_reductions[connection],
-        kpca_decomp_driver(connection), kpca_decomp_reduction(connection))
-
-
-def kpca_run_prepare(near: Int, decomp: Int, request: KPCAFitPrepareRequest) raises -> KPCADenseFit:
-    var n = _near_call(near)
-    var d = _decomp_call(decomp)
-    try:
-        with GILReleased(Python()):
-            return KPCADenseFit(n.driver, d.reduction, request)
-    finally:
-        _ = n
-        _ = d
-
-
-def kpca_run_eigen(connection: Int, request: KPCAEigenRequest) raises -> Int:
-    var call = _decomp_call(connection)
-    try:
-        with GILReleased(Python()):
-            return call.driver.eigen(request)
-    finally:
-        _ = call
-
-
-def kpca_run_alpha(connection: Int, request: KPCAAlphaRequest) raises:
-    var call = _near_call(connection)
-    try:
-        with GILReleased(Python()):
-            call.driver.alpha(request)
-    finally:
-        _ = call
-
-
-def kpca_run_fused(connection: Int, request: KPCAQueryRequest) raises:
-    var call = _near_call(connection)
-    try:
-        with GILReleased(Python()):
-            call.driver.fused_query(request)
-    finally:
-        _ = call
-
-
-def kpca_run_centered(connection: Int, request: KPCAQueryRequest) raises -> KPCACenteredQuery:
-    var call = _near_call(connection)
-    try:
-        with GILReleased(Python()):
-            return KPCACenteredQuery(call.driver, request)
-    finally:
-        _ = call
-
-
-def kpca_run_finish(connection: Int, plan: KPCACenteredQuery, alphas: Int, dst: Int, count: Int) raises:
-    var call = _near_call(connection)
-    try:
-        with GILReleased(Python()):
-            plan.finish(call.driver, alphas, dst, count)
-    finally:
-        _ = call
-        _ = plan
+# TOMBSTONE-NOTE (lane L4d, wave 6): `kpca_run_prepare` / `_eigen` / `_alpha` / `_fused` / `_centered` /
+# `_finish` and their `_near_call` / `_decomp_call` records were the public KernelPCA door's RUN calls; the door
+# is adapter only over the XNEIGHBORS member (bindings/kpca_native_door.mojo), which runs the same drivers over
+# the same connection records. Whole-repo rg: no other caller. Recoverable at 742af83e5c.

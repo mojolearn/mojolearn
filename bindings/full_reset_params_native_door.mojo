@@ -28,6 +28,23 @@ from bindings.py_optional import py_present
 from bindings.parameter_names_unpack import resolve_parameter_names
 from bindings.py_c_entry import c_entry_args
 from bindings.member_held_view_door import member_records_drop
+from bindings.member_held_owner_unpack import MemberHeldOwner, MEMBER_HELD_SLOT
+from bindings.py_model_records import records_get, RECORDS_PREPARED
+from core.member_families import MEMBER_FAMILY_NEIGHBORS
+
+
+def _hold_keys_its_table(model: PythonObject) raises -> Bool:
+    """True when `model`'s held member state keys its own route: a k-NN classifier / regressor's door-route
+    state (bindings/neighbors_knn_native_door.mojo THE MEMBER, the only NEIGHBORS-family hold on a public
+    model), whose hold key carries the neighbors table's (mode, vendor) and whose route record is re-resolved
+    for a different table. A device move keeps both records: the next query on the same table finds the
+    state and its resident index (the old door kept its handle while the query's binding was the minting
+    one), a query on another table misses and makes the state (and its one upload) once, as the old door
+    re-minted there. One record read, at set_params only (audit lane L4e, wave 6)."""
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+    if record is None:
+        return False
+    return record.downcast_value_ptr[MemberHeldOwner]()[].plan.family == MEMBER_FAMILY_NEIGHBORS
 
 
 def _plan(model: PythonObject, fields: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -289,7 +306,9 @@ def _dispatch(model: PythonObject, params: PythonObject, context: PythonObject, 
             is_generic or _connected_plan(cls, context) is not None):
         var moved = _device_move(model, params, context)
         if moved:
-            member_records_drop(model)
+            # The fitted state stays (`_device_move`); a hold keyed on its own table stays with it.
+            if not _hold_keys_its_table(model):
+                member_records_drop(model)
             return model
     if is_generic:
         # The generic setter is explicitly kept for classes without a native

@@ -15,6 +15,14 @@ def _kmeans(add, meta):
         ('_mojolearn','_mojolearn_x_cluster'),check='kmeans')
 
 
+# The owners below are the inner operations the classes' public methods call for their work (one path for the
+# work): DBSCAN.fit -> family_density_dbscan_fit -> cfb_dbscan_operation(CFB_OPN_FAMILY_CFB_DBSCAN_FIT)
+# (providers/python/density_public_lifecycle_pyapi_pack.mojo:240-243); GaussianMixture.fit / predict* ->
+# mixture_operation(gmm_public_plain(...)) / _gmm_infer (bindings/mixture_public_native_pack.mojo:335-337, :362);
+# HDBSCAN.fit -> hdbscan_fit (providers/python/hdbscan_public_lifecycle_pyapi_pack.mojo:172). The parallel
+# functions keep their own contract around that work: X admitted and refused in the driver's words ('matrix'),
+# the old ValueError for an unfitted GaussianMixture ('gmm_predict'), no feature-name bookkeeping, DBSCAN's
+# input_copied_ as the member sets it for an X it admits itself (lane MG3 restored these, 2026-12-04).
 def _dbscan(add, meta):
     # glue: import-time plan rows of density's DBSCAN.
     from . import density as den

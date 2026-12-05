@@ -92,7 +92,7 @@ from bindings.member_leaf_boundary_door import (
 from bindings.member_owner_unpack import MemberOwner, member_labels_take, member_labels_hold, member_mark, MEMBER_SET_FOREIGN
 from bindings.member_class_weight_unpack import member_cw_fill, member_cw_fill_plan
 from core.member_class_weight import member_cw_pending, member_cw_start
-from core.member_abi import MEMBER_IGNORES_Y, MEMBER_BORROWS_FIT
+from core.member_abi import MEMBER_IGNORES_Y, MEMBER_BORROWS_FIT, MEMBER_CAN_SCOPE
 from bindings.class_weight_boundary_unpack import class_weight_dictionary_values, CLASS_WEIGHT_TREES
 from bindings.meta_plan_capsule_pack import meta_plan_capsule
 from bindings.prep_native_estimator_door import prep_estimator_plan, prep_estimator_clone, prep_estimator_has
@@ -110,6 +110,7 @@ from bindings.native_unit_threads_unpack import native_unit_jobs
 from bindings.native_unit_os_threads_run import native_unit_cores
 from core.ensemble_member import (
     meta_plan_mint_with, meta_state_plans, meta_state_notices, meta_state_search_failures, meta_state_search_targets,
+    meta_state_notice_cut,
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_NESTED,
     META_BLOCK_WIDTHS, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_KIND_LAST,
     META_BLOCK_CAL, META_BLOCK_DRAWS, META_BLOCK_OOB, META_BLOCK_BATCHED,
@@ -737,21 +738,44 @@ def _admit_outputs(outer_fields: PythonObject, context: PythonObject, b: PythonO
         return
     var base_fields = py_call(plan["fields_get"], base, py_type(base))
     var base_context = plan["context"]
+    # AUDIT L7e (wave 6): each output's base is admitted as the door's set admitted its clone
+    # (`member_set_admit` -> `member_admit_serving_labeled` -> `ensemble_member_admit`: the work-list over its
+    # nested meta-estimators, then the base itself, its labels `labels[j]`, no public fit), and its kind mask is
+    # asked ONCE, of the first output, and read again for the others on the same route (the set's rule: a clone
+    # of the member before it answers as it did). Before, the walk admitted the base as a nested one, which asks
+    # its kind mask (one META state minted and freed) for EVERY output, and recorded a raising mask question as
+    # the base's refusal, where the set fell back to its safe readings.
     for j in range(len(labels)):  # driver-loop: over the outputs (one admission of the base each, as the door's set)
         var one = _Done()
-        _ = _admit_walk(base, base_fields, mark.kind, base_context, labels[j], False, b, one, Python.dict(), 0,
-                        False)
-        var at = one.find(base)
-        if at < 0:
-            var failed = one.failure(base)
-            if failed >= 0:
-                _ = py_call(outputs.failed_objs.append, base)
-                outputs.failed_words.append(one.failed_words[failed])
+        var prepared = Python.dict()  # the base's search candidates, once per admission (as `ensemble_member_admit`)
+        var base_view = _admit_walk(base, base_fields, mark.kind, base_context, labels[j], False, b, one, prepared,
+                                    1, False)
+        var sub = MemberOwner()
+        sub.plan.family = MEMBER_FAMILY_ENSEMBLE
+        sub.plan.kind = mark.kind
+        sub.labels = labels[j]
+        var served = False
+        try:
+            served = _admit_one(base, base_view, mark.kind, base_context, b, sub, one, prepared, labels[j], one)
+        except e:
+            # Its words are the door's at that unit (the set's refusal re-ran this admission, which raised them).
+            _ = py_call(outputs.failed_objs.append, base)
+            outputs.failed_words.append(String(e))
             return
+        if not served:
+            return
+        sub.plan.member = member_resolve_family(MEMBER_FAMILY_ENSEMBLE, sub.plan.route)
+        var mask = 0
+        if (len(outputs.plans) > 0 and outputs.plans[0].route.device == sub.plan.route.device
+                and outputs.plans[0].route.vendor == sub.plan.route.vendor
+                and outputs.plans[0].route.mode == sub.plan.route.mode):
+            mask = outputs.masks[0]
+        else:
+            mask = _multi_unit_mask(sub.plan)
         _ = py_call(outputs.objs.append, base)
-        outputs.plans.append(one.plans[at].copy())
-        outputs.masks.append(one.masks[at])
-        _ = py_call(outputs.pins.append, one.pins[at])
+        outputs.plans.append(sub.plan.copy())
+        outputs.masks.append(mask)
+        _ = py_call(outputs.pins.append, sub.pins)
 
 
 def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -1150,6 +1174,9 @@ struct _PackJobs(Movable):
     # listed in `leaves` for the caller to adopt into its clone's hold.
     var collect: Bool
     var leaves: MetaPackLeaves
+    # THE NOTICE PHASES (audit L7f): the next queued state to pack, so the work-list may be drained more
+    # than once (`_stack_pack_phased` packs a stack's nested META members before their phase's notices).
+    var next: Int
 
     def __init__(out self) raises:
         self.objs = Python.list()
@@ -1159,6 +1186,7 @@ struct _PackJobs(Movable):
         self.states = List[Int]()
         self.collect = False
         self.leaves = MetaPackLeaves()
+        self.next = 0
 
 
 struct MetaPackLeaves(Movable):
@@ -1225,7 +1253,10 @@ def ensemble_member_pack(model: PythonObject, fields: PythonObject, context: Pyt
     nested META state (lane mf-meta3c) is packed into its clone through the
     work-list `_PackJobs`, after its parent, never by recursion."""
     var jobs = _PackJobs()
-    _pack_one(model, fields, context, b, plan, state, jobs)
+    if _stack_phased(plan, state):
+        _stack_pack_phased(model, fields, context, b, plan, state, jobs)
+    else:
+        _pack_one(model, fields, context, b, plan, state, jobs)
     _pack_queued(b, jobs)
 
 
@@ -1239,7 +1270,10 @@ def ensemble_member_pack_leaves(model: PythonObject, fields: PythonObject, conte
     first predict after the fit imports nothing."""
     var jobs = _PackJobs()
     jobs.collect = True
-    _pack_one(model, fields, context, b, plan, state, jobs)
+    if _stack_phased(plan, state):
+        _stack_pack_phased(model, fields, context, b, plan, state, jobs)
+    else:
+        _pack_one(model, fields, context, b, plan, state, jobs)
     jobs.collect = False
     _pack_queued(b, jobs)
     var leaves = MetaPackLeaves()
@@ -1248,17 +1282,140 @@ def ensemble_member_pack_leaves(model: PythonObject, fields: PythonObject, conte
 
 
 def _pack_queued(b: PythonObject, mut jobs: _PackJobs) raises:
-    """The work-list of `ensemble_member_pack`: the nested META states queued, packed after their parent."""
-    var next = 0
-    while next < len(jobs.states):  # driver-loop: over the nested META states queued (the work-list)
+    """The work-list of `ensemble_member_pack`: the nested META states queued, packed after their parent,
+    from the first not yet packed (`jobs.next`: a drained work-list is not packed twice)."""
+    while jobs.next < len(jobs.states):  # driver-loop: over the nested META states queued (the work-list)
         # Locals first: `jobs` is passed mutably below (it may grow).
-        var job_plan = jobs.plans[next].copy()
-        var job_state = jobs.states[next]
-        var job_model = jobs.objs[next]
-        var job_fields = jobs.fields[next]
-        var job_context = jobs.contexts[next]
+        var at = jobs.next
+        jobs.next = at + 1
+        var job_plan = jobs.plans[at].copy()
+        var job_state = jobs.states[at]
+        var job_model = jobs.objs[at]
+        var job_fields = jobs.fields[at]
+        var job_context = jobs.contexts[at]
         _pack_one(job_model, job_fields, job_context, b, job_plan, job_state, jobs)
-        next += 1
+
+
+def _stack_drain(b: PythonObject, mut jobs: _PackJobs) raises:
+    """THE NOTICE PHASES (audit L7f): the nested META members queued so far packed now, collecting no leaves
+    (only the outermost state's leaves are adopted), as the door's member set published a nested META member
+    before that set's notices."""
+    var collect = jobs.collect
+    jobs.collect = False
+    _pack_queued(b, jobs)
+    jobs.collect = collect
+
+
+def _stack_phased(plan: MemberPlan, state: Int) raises -> Bool:
+    """A public Stacking FIT's state (core `meta_state_notice_cut` >= 0: THE NOTICE PHASES), packed by
+    `_stack_pack_phased`. Every other state (a nested stack's included) by `_pack_one`."""
+    return _stack(Int(plan.params[0])) and meta_state_notice_cut(state) >= 0
+
+
+def _stack_pack_phased(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
+                       plan: MemberPlan, state: Int, mut jobs: _PackJobs) raises:
+    """THE NOTICE PHASES (audit L7f, wave 6): the PACK of a public Stacking FIT, `_pack_one`'s stack PACK
+    with each nested fit notice raised where the public door's route raised it (`_stacking_fit_run` at
+    f2ed0dbf1e: each member set's notices once that set was published, before the door's next write): the
+    full set's members packed (a nested META one too, `_stack_drain`), their notices, `estimators_`,
+    `stack_method_`, the fold units' notices, `_widths_`, `named_estimators_`, the final estimator packed and
+    set as `final_estimator_`, its notices, then `classes_` / `_binary` (the values the public fit set before)
+    and `n_features_in_`, `_fitted`. A notice that a warnings filter turns into an error so stops the fit where
+    the door's stopped, with what the door had written. Before (e149dc7b9d), every notice came after every
+    attribute: a fit stopped by its first warning looked fitted. No call into a mutual recursion: this calls
+    `_pack_queued` -> `_pack_one`, which never calls back here.
+
+    Per site: loop = one public fit; old = the same packs, writes and notices in another order; new = one
+    more word read (the cut). No data is read."""
+    var kind = Int(plan.params[0])
+    var classifier = _classifier(kind)
+    var labels = member_labels_take(fields, b) if classifier else PythonObject(None)
+    var nested = meta_state_plans(state)
+    var handles = _export_i64(plan, state, META_BLOCK_NESTED)
+    var scalars = MemberCall(plan.route, state)
+    scalars.block = MEMBER_BLOCK_SCALARS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, scalars)
+    var words = _F64P(unsafe_from_address=scalars.dst.data)
+    var features = Int(words[0])
+    var k = Int(words[1])
+    if classifier and labels is None:
+        raise Error("RuntimeError: mojolearn: a meta classifier member is packed without its labels")
+    var active = _active(fields, b)
+    if not active.ok:
+        raise Error("RuntimeError: mojolearn: the meta-estimator's estimators changed since its admission")
+    var bases = len(active.ests)
+    if len(handles) != len(nested) or bases + 1 != len(nested):
+        raise Error("RuntimeError: mojolearn: the meta member state does not match its estimators")
+    # The phases: notices [0, cut) are the full set's, then the fold units' (each owner < bases), then the
+    # final estimator's (owner == bases), in fit order.
+    var cut = meta_state_notice_cut(state)
+    var owners = List[Int]()
+    var notices = List[List[Float64]]()
+    meta_state_notices(state, owners, notices)
+    var codes = py_call(b.list, py_call(b.range, PythonObject(k)))
+    var contexts = Python.list()
+    var fitted = Python.list()
+    for u in range(bases):  # driver-loop: over the nested members (one clone and one pack each)
+        var clone = prep_estimator_clone(active.ests[u], context)
+        meta_device_handed(fields, model, clone)  # the meta-estimator's explicit device (lane vdf-meta)
+        var clone_plan = prep_estimator_plan(clone, context)
+        var clone_fields = py_call(clone_plan["fields_get"], clone, py_type(clone))
+        var clone_context = clone_plan["context"]
+        _pack_into(clone, clone_fields, clone_context, b, nested[u], handles[u],
+                   codes if classifier else PythonObject(None), jobs)
+        if jobs.collect and nested[u].family != MEMBER_FAMILY_ENSEMBLE:
+            jobs.leaves.add(clone, clone_plan, clone_context, nested[u], handles[u], u, u)
+        _ = py_call(fitted.append, clone)
+        _ = py_call(contexts.append, clone_context)
+    _stack_drain(b, jobs)
+    var full_end = min(cut, len(owners))
+    for i in range(full_end):  # driver-loop: over the full set's notices (a few warnings each)
+        if owners[i] < bases:
+            member_fit_notices_raise(notices[i], contexts[owners[i]])
+    py_setattr(model, "estimators_", fitted)
+    var methods = Python.list()
+    var widths = Python.list()
+    var width_words = _export_i64(plan, state, META_BLOCK_WIDTHS)
+    for u in range(bases):  # driver-loop: over the stacked members
+        var method = _stack_method(fields, active.ests[u], classifier, context)
+        _ = py_call(methods.append, PythonObject(_stack_name(method)))
+        _ = py_call(widths.append, PythonObject(width_words[u]))
+    py_setattr(model, "stack_method_", methods)
+    var final_at = len(owners)
+    for i in range(full_end, len(owners)):  # driver-loop: over the later notices (the final's first index)
+        if owners[i] == bases:
+            final_at = i
+            break
+    for i in range(full_end, final_at):  # driver-loop: over the fold units' notices (a few warnings each)
+        if owners[i] < bases:
+            member_fit_notices_raise(notices[i], contexts[owners[i]])
+    py_setattr(model, "_widths_", widths)
+    var named = Python.dict()
+    for u in range(bases):  # driver-loop: over the nested members
+        py_setitem(named, active.names[u], fitted[u])
+    py_setattr(model, "named_estimators_", named)
+    var final = py_get(fields, "final_estimator")
+    if final is None:
+        final = py_get(py_get(context, "native_estimator_defaults"), "LogisticRegression" if classifier else "Ridge")
+    var final_ = prep_estimator_clone(final, context)
+    meta_device_handed(fields, model, final_)  # the meta-estimator's explicit device (lane vdf-meta)
+    var final_plan = prep_estimator_plan(final_, context)
+    var final_fields = py_call(final_plan["fields_get"], final_, py_type(final_))
+    var final_context = final_plan["context"]
+    _pack_into(final_, final_fields, final_context, b, nested[bases], handles[bases],
+               codes if classifier else PythonObject(None), jobs)
+    if jobs.collect and nested[bases].family != MEMBER_FAMILY_ENSEMBLE:
+        jobs.leaves.add(final_, final_plan, final_context, nested[bases], handles[bases], bases, bases)
+    py_setattr(model, "final_estimator_", final_)
+    _stack_drain(b, jobs)
+    for i in range(final_at, len(owners)):  # driver-loop: over the final estimator's notices (a few warnings)
+        if owners[i] == bases:
+            member_fit_notices_raise(notices[i], final_context)
+    if classifier:
+        py_setattr(model, "classes_", labels)
+        py_setattr(model, "_binary", PythonObject(k == 2))
+    py_setattr(model, "n_features_in_", PythonObject(features))
+    py_setattr(model, "_fitted", PythonObject(True))
 
 
 def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -6364,6 +6521,23 @@ comptime META_PUBLIC_RIDGE = 2
 comptime META_PUBLIC_UNITS_WEIGHTED = 3
 
 
+def _multi_unit_mask(plan: MemberPlan) -> Int:
+    """A public MultiOutputClassifier unit's kind mask, asked once (`member_kind_capabilities`: one state minted,
+    asked, released), as the door's member set asked it of its first clone. No answer: the set's safe readings
+    (bindings/member_set_door.mojo `member_set_admit`: a borrowing kind that tests nothing, fitted with the GIL
+    held), and the resident scope offered as the set offered it there, on the family's union mask
+    (`_resident_last`: `member.can(MEMBER_CAN_SCOPE)`), so the unit's device still takes the scope's rows. AUDIT
+    L7e (wave 6): the no-answer reading dropped the scope bit (core `_scoped` reads the mask), a device route the
+    door kept."""
+    try:
+        return member_kind_capabilities(plan)
+    except:
+        var mask = MEMBER_BORROWS_FIT
+        if plan.member.can(MEMBER_CAN_SCOPE):
+            mask |= MEMBER_CAN_SCOPE
+        return mask
+
+
 def _admit_multi_outputs(fields: PythonObject, context: PythonObject, b: PythonObject, mut owner: MemberOwner,
                          labels: PythonObject, outputs: _Done, weighted: Bool) raises -> Bool:
     """THE OUTPUT LABELS (lane L7d, wave 6): the public MultiOutputClassifier fit's base admitted as the door's
@@ -6401,7 +6575,11 @@ def _admit_multi_outputs(fields: PythonObject, context: PythonObject, b: PythonO
                        words^, List[List[Int32]](), List[List[Int32]]())
     var base_fields = py_call(plan["fields_get"], base, py_type(base))
     var base_context = plan["context"]
-    var leaf = member_leaf_admit_serving(base, base_fields, plan, base_context, b, needs)
+    # The labels the leaf's fit sees: the codes (an EMPTY list, not None), as the door's set admitted each output's
+    # clone (`member_set_admit`: `deferred` an empty list, or the held codes, never the -1 marker). AUDIT L7e (wave
+    # 6): admitted here with None, a LabelPropagation / LabelSpreading base (`_lp_admit` answers False for None
+    # labels) was not served and the fit raised "no native member fit", where the door fitted it on the codes.
+    var leaf = member_leaf_admit_serving_labeled(base, base_fields, plan, base_context, b, needs, Python.list())
     if not leaf.published:
         # A kind whose fit reads no target (MEMBER_IGNORES_Y: NearestNeighbors, OPTICS, ...) is fitted on the
         # codes, as scikit-learn's meta fit hands it y (the door's set, lane mf-member8).
@@ -6418,11 +6596,7 @@ def _admit_multi_outputs(fields: PythonObject, context: PythonObject, b: PythonO
         if not unread:
             return False
         leaf = plain^
-    var mask = MEMBER_BORROWS_FIT  # no answer: the door's safe readings (a borrowing kind, no worker)
-    try:
-        mask = member_kind_capabilities(leaf.plan)
-    except:
-        mask = MEMBER_BORROWS_FIT
+    var mask = _multi_unit_mask(leaf.plan)
     var pending = member_cw_pending(leaf.plan.params, member_cw_start(leaf.plan.family, leaf.plan.kind,
                                                                        leaf.plan.params))
     if not pending:

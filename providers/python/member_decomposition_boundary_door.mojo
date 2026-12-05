@@ -25,6 +25,8 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_address
+from bindings.classical_validate_unpack import classical_view
+from providers.python.array_metadata_pyapi_door import ArrayPin, array_shape_once, array_metadata_once
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_call, py_get, py_item, py_type, py_setitem
 from bindings.sequential_arrays_door import sequential_array, sequential_address
@@ -471,31 +473,164 @@ def _import(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: 
     _ = words
 
 
+# The public query miss's stand-in bits (`_decomposition_state`'s `stand_in`): a fitted array the old public query
+# never read, whose own words did not admit, imported as zero words; the re-point neither publishes that block nor
+# keys it from the state (the user's attribute is left as it was and keyed as it is).
+comptime _STAND_VARIANCE = 1
+comptime _STAND_RATIO = 2
+comptime _STAND_SINGULAR = 4
+
+
+def _import_words(plan: MemberPlan, mut call: MemberCall, block: Int, address: Int, size: Int) raises:
+    call.block = block
+    call.x = MemberMatrix(address, 1, size)
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+
+
+def _import_pca_read(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: String,
+    expected: List[Int], block: Int, context: PythonObject) raises:
+    """A PCA fitted array the old public query read, read as it read it (f2ed0dbf1e
+    providers/python/pca_input_pyapi_unpack.mojo `pca_state_snapshot`, its tests, order and words): present, then
+    C-order native float32 of the fitted shape, borrowed (no cast, no scan: the whitened transform's finite and
+    sign scans are the member's per-call retest under MEMBER_STATE_UNTESTED, in the old order). An empty block
+    (n_components_ 0) imports no word."""
+    if not py_contains(fields, name):
+        raise Error("PCA fitted state is missing " + name)
+    var source = py_item(fields, name)
+    var pin = ArrayPin()
+    var view = classical_view(source, context, name)
+    var shape = array_shape_once(view, context)
+    var captured = array_metadata_once(view, shape^, name, context, pin,
+                                      allow_non_native=True, allow_unsupported=True)
+    var same_shape = len(captured.shape) == len(expected)
+    if same_shape:
+        for axis in range(len(expected)):  # small-loop(fitted vector/matrix dimensions)
+            same_shape = same_shape and captured.shape[axis] == expected[axis]
+    if not same_shape or not captured.castable or not captured.native_byte_order or not captured.f32_c():
+        raise Error("PCA requires C-order float32 " + name + " with the fitted shape")
+    var size = captured.count
+    var spare = List[Float32](length=1, fill=0.0)
+    _import_words(plan, call, block, captured.source.addr if size > 0 else Int(spare.unsafe_ptr()), size)
+    _ = len(spare)
+    _ = view
+    _ = source
+    _ = pin^
+
+
+def _import_unread(plan: MemberPlan, mut call: MemberCall, fields: PythonObject, name: String, block: Int,
+    keep: Int, context: PythonObject) raises -> Bool:
+    """A fitted array the old public query never read (no value of it can change that query's result): its own
+    words when they admit as `keep` float32 values (cast, NO finite scan: the NaN explained_variance_ratio_ of a
+    zero-variance fit imports), else `keep` zero words stand in and False is returned (the caller then leaves the
+    user's attribute as it was). Never refuses: the old query did not read the field."""
+    var source = py_get(fields, name)
+    var words = PythonObject(None)
+    if source is not None and keep > 0:
+        try:
+            words = admit_x(source, 1, name, context, finite=False)
+            if Int(py=words.size) != keep:
+                words = PythonObject(None)
+        except:
+            words = PythonObject(None)
+    if words is None:
+        var zeros = List[Float32](length=keep + 1, fill=0.0)
+        _import_words(plan, call, block, Int(zeros.unsafe_ptr()), keep)
+        _ = len(zeros)
+        # an empty block (keep 0) of a present field is that field's value: re-pointed as before
+        return keep == 0 and source is not None
+    _import_words(plan, call, block, Int(py=classical_address(words)), keep)
+    _ = words
+    return True
+
+
 def decomposition_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
     plan: MemberPlan) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`.
     The caller frees it (`member_free`)."""
+    var stand_in = 0
+    return _decomposition_state(model, fields, context, plan, False, False, 0, 0, 0, stand_in)
+
+
+def _import_tsvd_components(plan: MemberPlan, mut call: MemberCall, model: PythonObject, fields: PythonObject,
+    context: PythonObject) raises:
+    """TruncatedSVD components_ as the old public queries read it (f2ed0dbf1e bindings/tsvd_native_door.mojo
+    `_attr` :119-123 then admit_x with its finite test, `_project` :644-645 / `tsvd_inverse_transform` :699-700):
+    an absent field is Python's AttributeError (transform tested presence before, in its own words)."""
+    var stored = tsvd_attr(model, fields, "components_")
+    var words = admit_x(stored, 2, "components_", context)
+    _import_words(plan, call, DECOMP_BLOCK_COMPONENTS, Int(py=classical_address(words)), Int(py=words.size))
+    _ = words
+    _ = stored
+
+
+def _decomposition_state(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    query: Bool, whiten: Bool, count: Int, features: Int, fit_rows: Int, mut stand_in: Int) raises -> Int:
+    """`decomposition_member_state`; `query`: the public query's hold miss (after unpickle, load, clone or an
+    assigned field), which imports each field as the old public query read it and nothing it did not read:
+    PCA components_ / mean_ (and, whitening, singular_values_ / explained_variance_) by `_import_pca_read`;
+    TruncatedSVD components_ by admit_x with its finite test (f2ed0dbf1e bindings/tsvd_native_door.mojo
+    `_project` :645, `_csr_transform` :477, `tsvd_inverse_transform` :700); every other array by `_import_unread`
+    (its stand-in bits in `stand_in`); PCA noise_variance_ (never read by the query) 0.0 when not a number. The
+    META callers (`query` False) are unchanged. Under `query` the counts are the words the public query already
+    admitted and converted (`count`, `features`, PCA `fit_rows`), not read again."""
     var pca = plan.kind == DECOMP_KIND_PCA
-    var keep_source = py_get(fields, "n_components_")
-    var cols_source = py_get(fields, "n_features_in_")
-    if keep_source is None or cols_source is None or py_get(fields, "components_") is None:
-        raise Error("NotFittedError: this member is not fitted yet")
     var scalars = List[Float64]()
-    if pca:
-        var rows_source = py_get(fields, "n_samples_")
-        var noise_source = py_get(fields, "noise_variance_")
-        scalars = [Float64(py=noise_source) if noise_source is not None else 0.0, Float64(Int(py=keep_source)),
-            Float64(Int(py=cols_source)), Float64(Int(py=rows_source)) if rows_source is not None else 0.0]
+    var keep = count
+    var cols = features
+    if query:
+        if pca:
+            # noise_variance_: never read by transform / inverse_transform; 0.0 when absent or not a number
+            var noise = Float64(0.0)
+            var noise_source = py_get(fields, "noise_variance_")
+            if noise_source is not None:
+                try:
+                    noise = Float64(py=noise_source)
+                except:
+                    noise = 0.0
+            scalars = [noise, Float64(count), Float64(features), Float64(fit_rows)]
+        else:
+            scalars = [Float64(count), Float64(features)]
     else:
-        scalars = [Float64(Int(py=keep_source)), Float64(Int(py=cols_source))]
+        var keep_source = py_get(fields, "n_components_")
+        var cols_source = py_get(fields, "n_features_in_")
+        if keep_source is None or cols_source is None or py_get(fields, "components_") is None:
+            raise Error("NotFittedError: this member is not fitted yet")
+        if pca:
+            var rows_source = py_get(fields, "n_samples_")
+            var noise_source = py_get(fields, "noise_variance_")
+            scalars = [Float64(py=noise_source) if noise_source is not None else 0.0, Float64(Int(py=keep_source)),
+                Float64(Int(py=cols_source)), Float64(Int(py=rows_source)) if rows_source is not None else 0.0]
+        else:
+            scalars = [Float64(Int(py=keep_source)), Float64(Int(py=cols_source))]
+    stand_in = 0
     var call = member_new(plan)
     try:
-        _import(plan, call, fields, "components_", 2, DECOMP_BLOCK_COMPONENTS, context)
-        if pca:
-            _import(plan, call, fields, "mean_", 1, DECOMP_BLOCK_MEAN, context)
-        _import(plan, call, fields, "explained_variance_", 1, DECOMP_BLOCK_VARIANCE, context)
-        _import(plan, call, fields, "explained_variance_ratio_", 1, DECOMP_BLOCK_RATIO, context)
-        _import(plan, call, fields, "singular_values_", 1, DECOMP_BLOCK_SINGULAR, context)
+        if query:
+            if pca:
+                _import_pca_read(plan, call, fields, "components_", [keep, cols], DECOMP_BLOCK_COMPONENTS, context)
+                _import_pca_read(plan, call, fields, "mean_", [cols], DECOMP_BLOCK_MEAN, context)
+            else:
+                _import_tsvd_components(plan, call, model, fields, context)
+            if pca and whiten:
+                _import_pca_read(plan, call, fields, "singular_values_", [keep], DECOMP_BLOCK_SINGULAR, context)
+                _import_pca_read(plan, call, fields, "explained_variance_", [keep], DECOMP_BLOCK_VARIANCE, context)
+            else:
+                if not _import_unread(plan, call, fields, "singular_values_", DECOMP_BLOCK_SINGULAR, keep, context):
+                    stand_in |= _STAND_SINGULAR
+                if not _import_unread(plan, call, fields, "explained_variance_", DECOMP_BLOCK_VARIANCE, keep,
+                                      context):
+                    stand_in |= _STAND_VARIANCE
+            if not _import_unread(plan, call, fields, "explained_variance_ratio_", DECOMP_BLOCK_RATIO, keep,
+                                  context):
+                stand_in |= _STAND_RATIO
+        else:
+            _import(plan, call, fields, "components_", 2, DECOMP_BLOCK_COMPONENTS, context)
+            if pca:
+                _import(plan, call, fields, "mean_", 1, DECOMP_BLOCK_MEAN, context)
+            _import(plan, call, fields, "explained_variance_", 1, DECOMP_BLOCK_VARIANCE, context)
+            _import(plan, call, fields, "explained_variance_ratio_", 1, DECOMP_BLOCK_RATIO, context)
+            _import(plan, call, fields, "singular_values_", 1, DECOMP_BLOCK_SINGULAR, context)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
         call.flags = MEMBER_IMPORT_DONE
@@ -609,11 +744,14 @@ def _pca_field_address(value: PythonObject) -> Int:
 
 
 def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObject, plan: MemberPlan,
-    member_state: Int, provider: PythonObject, whiten: Bool, fit: Bool, copied: Bool, mut keep_out: Int) raises -> PythonObject:
+    member_state: Int, provider: PythonObject, whiten: Bool, fit: Bool, copied: Bool, mut keep_out: Int,
+    stand_in: Int = 0) raises -> PythonObject:
     """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one record write) and point the five
     fitted arrays of `state` (the admitted instance dictionary) at views of its blocks; `fit`: also the old
     door's scalar attributes, in its order. Returns the owner, n_components_ in `keep_out`. Used by fit and by
-    the hold's import (the re-point)."""
+    the hold's import (the re-point). `stand_in` (the import's `_STAND_*` bits): a block whose field the old
+    query never read and whose words did not admit is not re-pointed; a compared one is keyed from the field the
+    user left (the key `_pca_view_keys` reads on the next call, so it hits)."""
     var nk = pca_keys()
     var call = MemberCall(plan.route, member_state)
     var noise = Float64(0.0)
@@ -638,7 +776,11 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
         raise error^
     var has_components = keep > 0
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(rows), Float64(cols), Float64(keep)]
-    var owner = member_held_object_keep(model, provider, context, provider, plan, member_state, words^)
+    # a compared field left as the user's (a stand-in) is keyed as it is, so the owner pins it (the hold's rule)
+    var pins = provider
+    if (stand_in & (_STAND_VARIANCE | _STAND_SINGULAR)) != 0:
+        pins = Python.tuple(provider, py_get(state, nk[].k_explained_variance_), py_get(state, nk[].k_singular_values_))
+    var owner = member_held_object_keep(model, provider, context, pins, plan, member_state, words^)
     var components = member_view_array(owner, blocks[0], keep, cols, "<f4", context)
     var mean = member_view_array(owner, blocks[1], cols, 0, "<f4", context)
     var variance = member_view_array(owner, blocks[2], keep, 0, "<f4", context)
@@ -653,8 +795,14 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
         _pca_empty_key(keys)
     member_held_key(keys, mean, blocks[1])
     if has_components:
-        member_held_key(keys, variance, blocks[2])
-        member_held_key(keys, singular, blocks[4])
+        if (stand_in & _STAND_VARIANCE) != 0:
+            _pca_key(keys, py_get(state, nk[].k_explained_variance_))
+        else:
+            member_held_key(keys, variance, blocks[2])
+        if (stand_in & _STAND_SINGULAR) != 0:
+            _pca_key(keys, py_get(state, nk[].k_singular_values_))
+        else:
+            member_held_key(keys, singular, blocks[4])
     else:
         _pca_empty_key(keys)
         _pca_empty_key(keys)
@@ -663,9 +811,12 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
         py_setitem(state, nk[].k_input_copied_, copied)
     py_setitem(state, nk[].k_components_, components)
     py_setitem(state, nk[].k_mean_, mean)
-    py_setitem(state, nk[].k_explained_variance_, variance)
-    py_setitem(state, nk[].k_explained_variance_ratio_, ratio)
-    py_setitem(state, nk[].k_singular_values_, singular)
+    if (stand_in & _STAND_VARIANCE) == 0:
+        py_setitem(state, nk[].k_explained_variance_, variance)
+    if (stand_in & _STAND_RATIO) == 0:
+        py_setitem(state, nk[].k_explained_variance_ratio_, ratio)
+    if (stand_in & _STAND_SINGULAR) == 0:
+        py_setitem(state, nk[].k_singular_values_, singular)
     if fit:
         py_setitem(state, nk[].k_noise_variance_, PythonObject(noise))
         py_setitem(state, nk[].k_n_components_, keep)
@@ -962,10 +1113,11 @@ def _pca_hold(model: PythonObject, fields: PythonObject, connection: Int, whiten
     params[1] = -1.0
     params[5] = 1.0 if whiten else 0.0
     plan.params = params^
-    var state = decomposition_member_state(model, fields, context, PythonObject(None), plan)
+    var stand_in = 0
+    var state = _decomposition_state(model, fields, context, plan, True, whiten, count, features, fit_rows, stand_in)
     var keep = 0
     var owner = _pca_pack_views(model, classical_family_admit(model), context, plan, state, provider, whiten, False,
-                                False, keep)
+                                False, keep, stand_in)
     held.plan = plan^
     held.state = state
     held.keeper = owner
@@ -1120,9 +1272,11 @@ def _tsvd_random_words(fields: PythonObject, context: PythonObject, mut words: L
 
 
 def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
-    member_state: Int, provider: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
+    member_state: Int, provider: PythonObject, pins: PythonObject, fit: Bool, stand_in: Int = 0) raises -> PythonObject:
     """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one record write) and point the four
-    fitted arrays at views of its blocks, in the old door's order; `fit`: also n_components_, n_features_in_."""
+    fitted arrays at views of its blocks, in the old door's order; `fit`: also n_components_, n_features_in_.
+    `stand_in` (the import's `_STAND_*` bits): a block whose field the old query never read and whose words did
+    not admit is not re-pointed (none of the three is compared by the hold)."""
     var nk = tsvd_keys()
     var call = MemberCall(plan.route, member_state)
     var keep = 0
@@ -1147,9 +1301,13 @@ def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     member_held_key(keys, components, blocks[0])  # THE OBJECT KEY of the one compared view
     member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, nk[].k_components_, components)
-    py_setitem(fields, nk[].k_singular_values_, member_view_array(owner, blocks[1], keep, 0, "<f4", context))
-    py_setitem(fields, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
-    py_setitem(fields, nk[].k_explained_variance_ratio_, member_view_array(owner, blocks[3], keep, 0, "<f4", context))
+    if (stand_in & _STAND_SINGULAR) == 0:
+        py_setitem(fields, nk[].k_singular_values_, member_view_array(owner, blocks[1], keep, 0, "<f4", context))
+    if (stand_in & _STAND_VARIANCE) == 0:
+        py_setitem(fields, nk[].k_explained_variance_, member_view_array(owner, blocks[2], keep, 0, "<f4", context))
+    if (stand_in & _STAND_RATIO) == 0:
+        py_setitem(fields, nk[].k_explained_variance_ratio_,
+                   member_view_array(owner, blocks[3], keep, 0, "<f4", context))
     if fit:
         py_setitem(fields, nk[].k_n_components_, PythonObject(keep))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))
@@ -1309,8 +1467,9 @@ def _tsvd_hold(model: PythonObject, fields: PythonObject, held: DecompRoute, fea
     params[0] = Float64(DECOMP_KIND_TSVD)
     params[1] = -1.0
     plan.params = params^
-    var state = decomposition_member_state(model, fields, context, PythonObject(None), plan)
-    var owner = _tsvd_pack_views(model, fields, context, plan, state, provider, provider, False)
+    var stand_in = 0
+    var state = _decomposition_state(model, fields, context, plan, True, False, count, features, 0, stand_in)
+    var owner = _tsvd_pack_views(model, fields, context, plan, state, provider, provider, False, stand_in)
     hold.plan = plan^
     hold.state = state
     hold.keeper = owner

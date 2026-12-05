@@ -42,7 +42,7 @@ from bindings.admitted_input_unpack import admit_x
 from bindings.classical_arrays_door import classical_array, classical_address
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_get, py_item, py_setitem
-from bindings.x_linear_common_unpack import _truth, _float, _int
+from bindings.x_linear_common_unpack import _truth, _float, _int, _xl_words
 from bindings.x_linear_keys_unpack import x_linear_keys
 from bindings.x_linear_cd_unpack import _xl_cd_validate, xl_cd_host_fit_words
 from bindings.x_linear_route_unpack import xl_route, xl_ops_require, xl_host_only
@@ -125,22 +125,46 @@ def cd_member_pack(model: PythonObject, fields: PythonObject, context: PythonObj
 
 
 def cd_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding `coef_`, `intercept_` and
-    `n_iter_`. The caller frees it (`member_free`)."""
+    `n_iter_`. The caller frees it (`member_free`). `query`: the public
+    predict's hold miss, which reads coef_ as the old predict did (f2ed0dbf1e
+    bindings/x_linear_cd_unpack.mojo :191, `_xl_words`: its words as they are,
+    any rank, no finite scan, a Python number as one word) and n_iter_ (never
+    read by predict, never published by the re-point) as 0 when it does not
+    convert. META callers are unchanged."""
     var nk = x_linear_keys()
     var coefficient_source = py_get(fields, nk[].k_coef_)
     if coefficient_source is None:
         raise Error("mojolearn ElasticNet: call fit before predict")
-    var coef = admit_x(coefficient_source, 1, "coef_", context)
-    var cols = Int(py=coef.size)
+    var coef = PythonObject(None)
+    var coef_address = 0
+    var cols = 0
+    if query:
+        var words = _xl_words(coefficient_source, "coef_", context)
+        coef = words.array
+        coef_address = words.address
+        cols = words.rows * words.cols
+    else:
+        coef = admit_x(coefficient_source, 1, "coef_", context)
+        coef_address = Int(py=classical_address(coef))
+        cols = Int(py=coef.size)
+    var intercept = _float(py_item(fields, nk[].k_intercept_))
     var n_iter = py_get(fields, nk[].k_n_iter_)
-    var scalars: List[Float64] = [_float(py_item(fields, nk[].k_intercept_)),
-        0.0 if n_iter is None else Float64(_int(n_iter))]
+    var iterations = Float64(0.0)
+    if n_iter is not None:
+        if query:
+            try:
+                iterations = Float64(_int(n_iter))
+            except:
+                iterations = 0.0
+        else:
+            iterations = Float64(_int(n_iter))
+    var scalars: List[Float64] = [intercept, iterations]
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_COEF
-        call.x = MemberMatrix(Int(py=classical_address(coef)), 1, cols)
+        call.x = MemberMatrix(coef_address, 1, cols)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
@@ -344,7 +368,7 @@ def _cd_hold(model: PythonObject, fields: PythonObject, entries: XLinearOps,
     # imported state holds the same values, and the re-pointed coef_ is its
     # view, so later in-place writes through the model reach predict.
     var plan = _cd_public_plan(model, entries, context, fields, False)
-    var state = cd_member_state(model, fields, context, PythonObject(None), plan)
+    var state = cd_member_state(model, fields, context, PythonObject(None), plan, True)
     var owner = _cd_pack_views(model, fields, context, plan, state, entries.owner, False, False)
     held.plan = plan^
     held.state = state

@@ -62,7 +62,6 @@ def fit_scaler(estimator, X, *, devices=(0,), columns_per_shard=16, sample_weigh
     # native fit in a worker process per device (block i on device
     # i % len(devices)); each statistic is per column, so every block's
     # statistics are placed at its column offset.
-    # py-out-owed: bindings/parallel_shard_native_door.mojo:395 shard requests carry Python payloads (shard_map)
     return _native_parallel_shard('fit_scaler', (estimator, X, devices, columns_per_shard, sample_weight))
 
 
@@ -91,5 +90,4 @@ def transform_scaler(estimator, X, *, devices=(0,), columns_per_shard=16, invers
     # the plain native transform with its columns' statistics in a worker
     # process, the blocks joined at their column offsets; the plain method's
     # public conversion for our caller.
-    # py-out-owed: bindings/parallel_shard_native_door.mojo:463 shard requests carry Python payloads (shard_map)
     return _native_parallel_shard('transform_scaler', (estimator, X, devices, columns_per_shard, inverse))

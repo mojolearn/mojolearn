@@ -23,7 +23,7 @@ THE BLOCK LIST of MaxAbsScaler: `scale_` -> PREP_BLOCK_SCALE (a view, compared: 
 address per call); `n_features_in_` -> SCALARS[0] (a word, compared: the door's transform read it per call);
 `max_abs_` -> PREP_BLOCK_MAX_ABS (a view, not compared: no transform reads it); `n_samples_seen_` -> SCALARS[1]
 (nothing after fit reads it). A MISS (no owner: unpickle, clone, copy; a reassigned `scale_`; a changed
-`n_features_in_`) imports the fields once (`prep_member_state`) and re-points the non-None fitted arrays at the new
+`n_features_in_`) imports the fields once (`prep_maxabs_serving_state`) and re-points the non-None fitted arrays at the new
 state's views. Without the owner type loaded (`member_held_type_ready` False) the fit copies the attributes
 (`prep_member_pack`) and each transform imports once and frees (the meta callers' loose rule).
 
@@ -58,7 +58,7 @@ from core.prep_member import (
     prep_dst_arena, prep_fit_dst_arena,
 )
 from providers.python.member_prep_boundary_door import (
-    prep_maxabs_fill, prep_maxabs_words, prep_member_pack, prep_member_state,
+    prep_maxabs_fill, prep_maxabs_words, prep_member_pack, prep_maxabs_serving_state,
 )
 from providers.python.prep_public_member_door import PrepPublicX, prep_public_x
 
@@ -112,6 +112,7 @@ def _maxabs_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
     var max_address = 0
     var scale_address = 0
     var scale_words = 0
+    var max_words = 0
     var d = 0
     var seen = 0
     try:
@@ -124,6 +125,7 @@ def _maxabs_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
         call.block = PREP_BLOCK_MAX_ABS
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         max_address = call.dst.data
+        max_words = call.dst.cols
         call.block = PREP_BLOCK_SCALE
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         scale_address = call.dst.data
@@ -131,7 +133,9 @@ def _maxabs_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var repoint_max = fit or py_get(fields, "max_abs_") is not None
+    # The miss import (`prep_maxabs_serving_state`) leaves an unusable max_abs_ out (the transform never reads it):
+    # then the field stays as it was.
+    var repoint_max = fit or (py_get(fields, "max_abs_") is not None and max_words == d and d > 0)
     var repoint_scale = fit or py_get(fields, "scale_") is not None
     # THE OBJECT FORM (wave 6, w5-hold-key-RESULT.md recipe): the held key is the (data address, identity) of the
     # scale_ the next transform reads: the new view, or None (address 0) for a None scale_.
@@ -257,7 +261,7 @@ def maxabs_public_transform(model: PythonObject, fields: PythonObject, source: P
         # A MISS: a serving admission on the fitted mode's image, the fields imported ONCE, then held and the
         # fitted arrays re-pointed at the new state's views.
         plan = _maxabs_plan(model, entries, scaler_held_flags(scaler_route_held(model, entries), entries), run, True)
-        state = prep_member_state(model, fields, run, PythonObject(None), plan)
+        state = prep_maxabs_serving_state(fields, plan, x.cols, run)
         if member_held_type_ready():
             keeper = _maxabs_pack_views(model, fields, run, plan, state, entries, False, PythonObject(None))
         else:

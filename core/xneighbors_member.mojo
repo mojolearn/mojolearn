@@ -106,7 +106,13 @@ fitted row, in `kpca_fit` / `kpca_transform`'s words.
 Views: X float32 rows x features (host, dense; no y, weights, index or
 device view). FIT with `fit_output = MEMBER_OP_TRANSFORM` writes
 fit_transform's rows x kept float32. TRANSFORM: rows x kept float32 (the
-scaled alphas are computed once per fitted state). OUTPUTS needs a fitted
+scaled alphas are computed once per fitted state). The public adapter's
+TRANSFORM words (`call.block`, x_decomp/kpca_member_words.mojo, lane L4d):
+KPCA_QUERY_CURRENT, the old public door's transform (the scaled alphas from
+the current eigenpair words at every call, the kernel options from
+`call.params` [kind, degree, gamma, coef0], the door's query checks made by
+the caller); KPCA_FIT_ALPHAS, fit_transform's unscaled alphas of the fitted
+rows into `dst` (no X). OUTPUTS needs a fitted
 state (the kept count is the fit's). Blocks: 64 the fitted rows float32 rows
 x features, 65 eigenvalues float32 1 x kept, 66 eigenvectors float32 rows x
 kept, 67 the fitted column means float32 1 x rows, 68 their total float32
@@ -283,6 +289,10 @@ from x_decomp.kpca_run import (
     _f32_scalar, kpca_gamma, kpca_check_precomputed_fit, kpca_check_precomputed_query, kpca_check_query_features,
     kpca_query_fused,
 )
+from x_decomp.kpca_member_words import (
+    KPCA_MEMBER_KIND, KPCA_BLOCK_ROWS, KPCA_BLOCK_VALUES, KPCA_BLOCK_VECTORS, KPCA_BLOCK_COLUMNS, KPCA_BLOCK_TOTAL,
+    KPCA_BLOCK_GAMMA, KPCA_QUERY_CURRENT, KPCA_FIT_ALPHAS, KPCA_QUERY_WORDS,
+)
 from core.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
 from neighbors.chi2_run import (
     Achi2FitRequest, Achi2Request, achi2_fit_run, achi2_interval_check, achi2_transform_run,
@@ -328,7 +338,7 @@ comptime _INDEX_SPAN = 16777216
 comptime XNEIGHBORS_KIND_NEAREST_CENTROID = 0
 comptime XNEIGHBORS_KIND_LOF = 1
 comptime XNEIGHBORS_KIND_OCSVM = 2
-comptime XNEIGHBORS_KIND_KERNEL_PCA = 3
+comptime XNEIGHBORS_KIND_KERNEL_PCA = KPCA_MEMBER_KIND  # 3 (x_decomp/kpca_member_words.mojo, lane L4d)
 comptime XNEIGHBORS_KIND_PCS = 4
 comptime XNEIGHBORS_KIND_ACHI2 = 5
 comptime XNEIGHBORS_KIND_SCHI2 = 6
@@ -400,12 +410,13 @@ comptime _OC_BLOCKS = 4
 #: support_. Its export then answers zero rows, so the re-point publishes nothing for it. Off (fit, every META
 #: import): every block must be whole, as before.
 comptime XN_IMPORT_QUERY = 1125899906842624
-comptime KP_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
-comptime KP_BLOCK_VALUES = MEMBER_BLOCK_FAMILY + 1
-comptime KP_BLOCK_VECTORS = MEMBER_BLOCK_FAMILY + 2
-comptime KP_BLOCK_COLUMNS = MEMBER_BLOCK_FAMILY + 3
-comptime KP_BLOCK_TOTAL = MEMBER_BLOCK_FAMILY + 4
-comptime KP_BLOCK_GAMMA = MEMBER_BLOCK_FAMILY + 5
+# KernelPCA's block ids and transform words live in x_decomp/kpca_member_words.mojo (the public adapter's leaf).
+comptime KP_BLOCK_ROWS = KPCA_BLOCK_ROWS
+comptime KP_BLOCK_VALUES = KPCA_BLOCK_VALUES
+comptime KP_BLOCK_VECTORS = KPCA_BLOCK_VECTORS
+comptime KP_BLOCK_COLUMNS = KPCA_BLOCK_COLUMNS
+comptime KP_BLOCK_TOTAL = KPCA_BLOCK_TOTAL
+comptime KP_BLOCK_GAMMA = KPCA_BLOCK_GAMMA
 comptime _KP_BLOCKS = 6
 comptime PC_BLOCK_INDEX_HASH = MEMBER_BLOCK_FAMILY
 comptime PC_BLOCK_BIT_HASH = MEMBER_BLOCK_FAMILY + 1
@@ -2120,37 +2131,86 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
         _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != kept:
             raise Error("ValueError: the transform buffer holds " + String(kept) + " components per row of X")
-        near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
-            call[].dst.data, rows, kept, False))
+        _kp_fit_alphas(slot, near, call[].dst.data)
+
+
+def _kp_fit_alphas(slot: _SlotPtr, near: KPCANeighborDriver, dst: Int) raises:
+    """fit_transform's result: the fitted rows' unscaled alphas into `dst` (fitted rows x kept), the old door's
+    `kpca_fit_transform` alpha step (`kpca_run_alpha(..., scale=False)`). The one body of the FIT
+    `fit_output = MEMBER_OP_TRANSFORM` result and of a KPCA_FIT_ALPHAS transform."""
+    near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
+        dst, slot[].rows, slot[].kp_kept, False))
 
 
 def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """`KernelPCA.transform` (`kpca_transform`): the scaled alphas (computed
     once per fitted state here; the door recomputes them per call), then the
     fused query, or the centered query and its finish (an empty query or no
-    components)."""
+    components). `call.block` KPCA_QUERY_CURRENT (the public adapter, lane
+    L4d): the old door's transform as it was, the scaled alphas from the
+    current eigenpair words at every call into the call's own words, the
+    kernel options of `call.params`, the door's query checks already made by
+    the caller. KPCA_FIT_ALPHAS: fit_transform's unscaled alphas into `dst`
+    (x_decomp/kpca_member_words.mojo)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before transform")
     _whole(call, estimator)
-    _dense(call[].x, MEMBER_F32, "X", estimator)
-    # `kpca_transform`'s RUN: a precomputed query holds one column per fitted row, else the fitted width
-    var precomputed = slot[].kp_kernel == KPCA_PRECOMPUTED
-    kpca_check_precomputed_query(precomputed, call[].x.cols, slot[].rows)
-    kpca_check_query_features(precomputed, call[].x.cols, slot[].features)
-    var rows = call[].x.rows
     var count = slot[].kp_kept
-    _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
+    if call[].block == KPCA_FIT_ALPHAS:
+        # The door's fit_transform result: (fitted rows x kept), no word when nothing was kept.
+        if call[].dst.rows != slot[].rows or call[].dst.cols != count:
+            raise Error("ValueError: the transform buffer holds " + String(count) + " components per fitted row")
+        if count > 0:
+            _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
+        _kp_fit_alphas(slot, _kp_neighbor(call), call[].dst.data)
+        return
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var current = call[].block == KPCA_QUERY_CURRENT
+    var kernel = slot[].kp_kernel
+    var degree = slot[].kp_degree
+    var gamma = slot[].kp_gamma
+    var coef0 = slot[].kp_coef0
+    if current:
+        # The door's per-call kernel words (its checks were made by the caller, in its order).
+        if call[].param_count != KPCA_QUERY_WORDS or call[].params == 0:
+            raise Error("member ABI: a KernelPCA current-words transform takes " + String(KPCA_QUERY_WORDS)
+                + " parameters")
+        var asked = _F64P(unsafe_from_address=call[].params)
+        kernel = Int(asked[0])
+        degree = Int(asked[1])
+        gamma = asked[2]
+        coef0 = asked[3]
+    else:
+        # `kpca_transform`'s RUN: a precomputed query holds one column per fitted row, else the fitted width
+        var precomputed = slot[].kp_kernel == KPCA_PRECOMPUTED
+        kpca_check_precomputed_query(precomputed, call[].x.cols, slot[].rows)
+        kpca_check_query_features(precomputed, call[].x.cols, slot[].features)
+    var rows = call[].x.rows
+    if not current or count > 0:
+        # (The door's empty result of no kept component holds no word.)
+        _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != count:
         raise Error("ValueError: the transform buffer holds " + String(count) + " components per row of X")
     var near = _kp_neighbor(call)
-    if not slot[].kp_alphas_ready:
-        slot[].kp_alphas = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
+    var scaled = List[Float32]()
+    var alphas = 0
+    if current:
+        # The door's `_kpca_scaled_alphas` at every call, into this call's own words (the door allocated a fresh
+        # rows x kept array per call): nothing of the state is written, so concurrent transforms of one state
+        # share nothing mutable.
+        scaled = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
+        alphas = Int(scaled.unsafe_ptr())
         near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
-            Int(slot[].kp_alphas.unsafe_ptr()), slot[].rows, count, True))
-        slot[].kp_alphas_ready = True
-    var options = KPCAKernelOptions(slot[].kp_kernel, slot[].kp_degree, slot[].kp_gamma, slot[].kp_coef0)
-    var alphas = Int(slot[].kp_alphas.unsafe_ptr())
+            alphas, slot[].rows, count, True))
+    else:
+        if not slot[].kp_alphas_ready:
+            slot[].kp_alphas = List[Float32](length=max(slot[].rows * count, 1), fill=Float32(0.0))
+            near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
+                Int(slot[].kp_alphas.unsafe_ptr()), slot[].rows, count, True))
+            slot[].kp_alphas_ready = True
+        alphas = Int(slot[].kp_alphas.unsafe_ptr())
+    var options = KPCAKernelOptions(kernel, degree, gamma, coef0)
     if kpca_query_fused(rows, count):  # RUN, as the door
         near.fused_query(KPCAQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].kp_columns.unsafe_ptr()),
             Int(slot[].kp_total.unsafe_ptr()), alphas, call[].dst.data, rows, slot[].rows, call[].x.cols, count,
@@ -2161,6 +2221,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
         var centered = KPCACenteredQuery(near, request)
         centered.finish(near, alphas, call[].dst.data, count)
         _ = centered^
+    _ = scaled^  # this call's scaled alphas, read by the query above through `alphas`
 
 
 def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:

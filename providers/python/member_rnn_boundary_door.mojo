@@ -767,9 +767,22 @@ def _rnn_state_from(fields: PythonObject, context: PythonObject, plan: MemberPla
     var classes = 0
     if plan.kind == 1:
         classes = len(py_item(fields, nk[].k_classes_))
+    # n_iter_ / n_timesteps_: read by no query of the old door (f2ed0dbf1e bindings/xseq_neural_native_door.mojo
+    # `_rnn_run` :897-925 / `_rnn_run_options`) and never published by the re-point: 0 when absent, None or not an
+    # integer (this import runs on the public hold's miss only)
+    var iterations = Float64(0.0)
+    var timesteps = Float64(0.0)
+    try:
+        iterations = Float64(xseq_int(py_get(fields, nk[].k_n_iter_, PythonObject(0))))
+    except:
+        iterations = 0.0
+    try:
+        timesteps = Float64(xseq_int(py_get(fields, nk[].k_n_timesteps_, PythonObject(0))))
+    except:
+        timesteps = 0.0
     var scalars: List[Float64] = [
-        Float64(xseq_int(py_get(fields, nk[].k_n_iter_, PythonObject(0)))),
-        Float64(xseq_int(py_get(fields, nk[].k_n_timesteps_, PythonObject(0)))),
+        iterations,
+        timesteps,
         Float64(xseq_int(py_item(fields, nk[].k_n_features_in_))),
         Float64(xseq_int(py_item(fields, nk[].k_n_outputs_))), Float64(classes),
     ]

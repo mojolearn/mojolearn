@@ -8,7 +8,7 @@ A cooperative driver used to pickle its estimator to ONE worker process
 whose visibility mask held the selected devices. Its door now validates the
 devices exactly as `_parallel_pool.DevicePool` did, refuses the routes the
 pool refused, binds the devices to the calling thread in the family's GPU
-binding (`device_plan_enter`, bindings/device_plan_binding.mojo) and runs
+binding (its plan table, core/device_plan_native.mojo; `plan_enter`) and runs
 the plain owner, releasing the plan whatever happens (`plan_exit` in the
 door's `finally`). No Python frame runs: every call below is a compiled
 entry or a builtin.
@@ -22,6 +22,8 @@ from core.device_plan_native import (
     DEVICE_PLAN_NATIVE_ABI_NAME, DEVICE_PLAN_NATIVE_OPERATION_COUNT, DEVICE_PLAN_OP_ENTER, DEVICE_PLAN_OP_EXIT,
 )
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from std.python.bindings import ExceptionType, raise_python_exception
+from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.parallel_plan_run import (
     PLAN_DEVICES_REFUSAL, plan_indices_admit, plan_vendor_admit, plan_vendor_is_gpu, plan_mode_admitted,
 )
@@ -78,7 +80,25 @@ def plan_enter(binding: PythonObject, devices: PythonObject, rebuild: String,
     ints.append(len(devices))
     for i in range(len(devices)):  # driver-loop: over the selected device indices
         ints.append(Int(py=devices[i]))
-    _ = neural_descriptor_execute(provider, DEVICE_PLAN_OP_ENTER, List[Int](), ints, List[Float64](), False)
+    try:
+        _ = neural_descriptor_execute(provider, DEVICE_PLAN_OP_ENTER, List[Int](), ints, List[Float64](), False)
+    except problem:
+        raise _plan_refusal(problem)
+
+
+def _plan_refusal(problem: Error) -> Error:
+    """The plan's own refusal (core/device_plan.mojo: "RuntimeError: a device plan is already bound ...",
+    "ValueError: a device plan names ...", "RuntimeError: no device plan is bound ...") as the deleted Python
+    entries raised it (lane MG2 audit, O3): `def_function` raised every Error as a plain `Exception` carrying
+    the whole labelled text, `family_call` stashed it and the caller's door restored it unchanged. The
+    descriptor transport hands back the same text (`native_descriptor_report` -> `Error(text)`); without this the
+    caller's error mapping (bindings/classical_error_boundary_pack.mojo `classical_python_error`) would raise it
+    as a `RuntimeError` / `ValueError` without its label. Failure path only; nothing on a successful call."""
+    _ = raise_python_exception(problem, ExceptionType("PyExc_Exception"))
+    try:
+        return stash_python_error()
+    except nested:
+        return nested^
 
 
 def _plan_provider(binding: PythonObject, rebuild: String) raises -> PythonObject:
@@ -96,7 +116,10 @@ def plan_exit(binding: PythonObject) raises:
     `getattr` of `device_plan_exit` and a PyObject_Call)."""
     var provider = neural_descriptor_connect_once(binding, "device_plan_native_api_v1", DEVICE_PLAN_NATIVE_ABI_NAME,
                                                   DEVICE_PLAN_NATIVE_OPERATION_COUNT)
-    _ = neural_descriptor_execute(provider, DEVICE_PLAN_OP_EXIT, List[Int](), List[Int](), List[Float64](), False)
+    try:
+        _ = neural_descriptor_execute(provider, DEVICE_PLAN_OP_EXIT, List[Int](), List[Int](), List[Float64](), False)
+    except problem:
+        raise _plan_refusal(problem)
 
 
 def plan_field(model: PythonObject, name: String) raises -> PythonObject:
