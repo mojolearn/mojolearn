@@ -636,8 +636,17 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
     # The door's stage (`_stage`: caps and the route state, read per call as here), only where it is read: the
     # deferred finite test and a decoded predict's code dtype.
     var labels_route = False
+    # THE GIL (audit w7 R1-TREE), read where the door read it: the host image's binding entry released the GIL
+    # around its sequential walk (XF_PREDICT) and its strict walk (XF_STRICT_PREDICT) only
+    # (`forest_host_entry_releases`); the GPU images and the host resident (groves) route held it. The member
+    # marks its entry GIL-free, so the release is decided here, once per call: the host image (vendor word 0)
+    # off the resident route. The caps word is read only where the door's `_stage` needed it or for this test.
+    var host_image = held.plan.route.vendor == 0
+    var caps = 0
+    if host_image or not x.finite or label_codes:
+        caps = xf_caps(held.plan.route.entry)
+    var release = host_image and forest_route(groves, caps) != FOREST_ROUTE_RESIDENT
     if not x.finite or label_codes:
-        var caps = xf_caps(held.plan.route.entry)
         var trees = Int(py=py_item(fields, nk[].k__n_trees))
         var state = ForestState(held.plan.route.entry, 0, caps, mode == "fast", groves, x.cols, trees, outputs)
         # The door's deferred finite test (`_public_deferred`): the resident route tests the words it uploads,
@@ -666,10 +675,12 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         result = admitted_vector(rows, "<f4", context)
         call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_F32)
     try:
-        # THE GIL (audit w7 R1-TREE): the door's sequential and strict walks ran with the GIL released by the
-        # image entry (`forest_host_entry_releases`); the member's entry is marked GIL-free, so the release is
-        # here, around the whole GIL-free member call (MEMBER_GIL_FREE), as the GBDT door does.
-        with GILReleased(Python()):
+        # THE GIL (`release` above): around the whole GIL-free member call (MEMBER_GIL_FREE) where the door's
+        # walk ran released; held where the door held it (a user's X read with the GIL held stays so).
+        if release:
+            with GILReleased(Python()):
+                _ = member_call(held.plan.member, op, call)
+        else:
             _ = member_call(held.plan.member, op, call)
     except error:
         if not x.finite:
