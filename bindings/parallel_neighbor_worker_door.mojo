@@ -40,16 +40,17 @@ from bindings.neighbors_fp_knn_door import knn_fp_fitted
 from bindings.neighbors_knn_native_door import knn_fp_kneighbors
 from bindings.neighbors_fp_radius_door import radius_fp_query
 from core.neighbors_entry_table import neighbors_ops_entry
-from neighbors.neighbors_knn_run import (
-    KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_search_run, knn_rbc_search_run,
-    knn_vote_classify_run, knn_vote_regress_run,
+from neighbors.neighbors_knn_run import KnnDistWords, knn_vote_classify_run, knn_vote_regress_run
+# Audit lane L4e (wave 6): the radius passes on the estimator's member state.
+from core.member_abi import (
+    MemberMatrix, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_I64, MEMBER_X_UNTESTED,
+    MEMBER_FAMILY_QUERY,
 )
-from bindings.device_rows_door_run import DoorRowsStore
-from neighbors.radius_run import (
-    RadiusRequest, RadiusCount,
-    radius_count_run, radius_fill_run, radius_sort_run, radius_widen_run,
+from core.neighbors_member import (
+    NB_ROUTE_DOOR, NB_QUERY_RADIUS_COUNT, NB_QUERY_RADIUS_FILL, NB_RADIUS_SELF, NB_RADIUS_SORT,
 )
-from bindings.admitted_input_unpack import admitted_finite_refuse
+from core.entry_table import EntryRef, entry_ref_word
+from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from bindings.kde_public_native_unpack import _kde_release
 from providers.python.member_density_boundary_door import kde_public_scores
 from bindings.member_held_view_door import member_held_drop
@@ -244,7 +245,7 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
         if knn_fp_fitted(fields):
             # lane chem-graph-3: a fingerprint fit holds `_fp_index`, never
             # `_index`; routed only from this refusal branch.
-            return radius_fp_query(model, source, kwargs, context)
+            return radius_fp_query(model, source, kwargs, binding, words is None, context)
         raise Error("ValueError: fit the estimator before radius_neighbors")
     # UNPACK: every public value once, into the typed request of
     # neighbors/radius_run.mojo. RUN is that module (no Python import), in two
@@ -284,43 +285,49 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     var ptr = family_array(Python.tuple(nq + 1), "<i4", context)
     var metric_value = Int(py=py_item(fields, nk[].k__metric_value)) if words is None else Int(py=words[0])
     var metric_arg = Float64(py=py_item(fields, nk[].k__metric_arg)) if words is None else Float64(py=words[1])
-    var request = RadiusRequest(Int(py=classical_address(index)), Int(py=classical_address(q)),
-        Int(py=classical_address(ptr)), Int(py=index.shape[0]), nq, features,
-        metric_value, r, metric_arg, device_status)
-    var entry = neighbors_ops_entry(ops)
-    var count = RadiusCount()
+    # RUN (audit lane L4e, wave 6): the two passes on the estimator's member state (core/neighbors_member.mojo
+    # NB_QUERY_RADIUS_COUNT / _FILL, moved from here unchanged: the same RadiusRequest, the count's finite
+    # refusal, the fill, the optional row sort, the widening), each with the GIL released, around the one
+    # allocation whose size the count returns. The radius entries take host addresses: the index is uploaded
+    # by the count pass per call, as before. The pass temporaries the door never returned (the int32 ids, and
+    # under sort_results the unsorted distances and sorted ids) are the member's.
+    var held = _knn_held(model, binding, fields, knn_member_kind(fields, words is None), metric_value, context)
+    var family = 0
+    if source is None:
+        family |= NB_RADIUS_SELF
+    if sort:
+        family |= NB_RADIUS_SORT
+    var option: Array[Float64, 7] = [0.0, r, Float64(metric_value), metric_arg, 0.0, 0.0, Float64(family)]
+    var call = member_call_of(held.plan, held.state)
+    call.params = Int(option.unsafe_ptr())
+    call.param_count = 7
+    call.block = NB_QUERY_RADIUS_COUNT
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, features)
+    call.y = MemberMatrix(Int(py=classical_address(ptr)), 1, nq + 1, MEMBER_I32)
+    call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY | (MEMBER_X_UNTESTED if device_status else 0)
     with GILReleased(Python()):
-        count = radius_count_run(entry, request)
-    if count.status != 0:
-        admitted_finite_refuse(count.status, String(py_type(model).__name__))
-    var nnz = count.edges
-    var ids = family_array(Python.tuple(nnz), "<i4", context)
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    var nnz = Int(call.value)
     var dist = family_array(Python.tuple(nnz), "<f4", context)
     var wide = family_array(Python.tuple(nnz), "<i8", context)
-    var ids_address = Int(py=classical_address(ids))
-    var dist_address = Int(py=classical_address(dist))
-    var wide_address = Int(py=classical_address(wide))
+    option[4] = Float64(nnz)
+    call.block = NB_QUERY_RADIUS_FILL
+    call.dst = MemberMatrix(Int(py=classical_address(wide)), 1, max(nnz, 1), MEMBER_I64)
+    call.weights = MemberMatrix(Int(py=classical_address(dist)), 1, max(nnz, 1))
     if sort and nnz > 0:
+        # The row sort's x_neighbors entry, resolved for this call only (an unsorted query never loads it).
         var sorter = _sort_connection(tables)
-        var sorted_ids = family_array(Python.tuple(nnz), "<i4", context)
-        var sorted_dist = family_array(Python.tuple(nnz), "<f4", context)
-        var sorted_ids_address = Int(py=classical_address(sorted_ids))
-        var sorted_dist_address = Int(py=classical_address(sorted_dist))
+        call.route.second = EntryRef(sorter.driver.entry,
+                                     entry_ref_word(call.route.mode, call.route.vendor, XN_OPERATION_COUNT))
+        call.route.has_second = True
         with GILReleased(Python()):
-            radius_fill_run(entry, request, nnz, ids_address, dist_address)
-            radius_sort_run(sorter.driver, request, nnz, ids_address, dist_address,
-                            sorted_ids_address, sorted_dist_address)
-            radius_widen_run(sorted_ids_address, wide_address, nnz)
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
         _ = sorter^
-        _ = ids
-        _ = dist
-        _ = sorted_ids
-        dist = sorted_dist
     else:
         with GILReleased(Python()):
-            radius_fill_run(entry, request, nnz, ids_address, dist_address)
-            radius_widen_run(ids_address, wide_address, nnz)
-        _ = ids
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = option  # the member read the words by address
+    _ = held.keeper
     _ = index
     _ = q
     return Python.tuple(ptr, wide, dist, distances)

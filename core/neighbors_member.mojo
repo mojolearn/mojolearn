@@ -153,7 +153,7 @@ from core.member_abi import MEMBER_FAMILY_QUERY
 from neighbors.neighbors_knn_run import knn_search_run, knn_rbc_search_run
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
 from neighbors.radius_run import radius_widen_run
-from neighbors.fp_run import fp_radius_request_check, fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
+from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
 
 comptime _CHUNK = 256
 # ---------------------------------------------------------------- THE DOOR ROUTE
@@ -1360,7 +1360,7 @@ def _door_family_state(slot: _SlotPtr, call: _CallPtr, estimator: String) raises
 
 
 def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
-    """NB_QUERY_KNEIGHBORS (see its constant). Moved unchanged: the brute request and refusals are
+    """NB_QUERY_KNEIGHBORS (see its constant). Moved unchanged (file:line at 2ca8738664): the brute request and refusals are
     bindings/parallel_neighbor_worker_door.mojo `neighbor_kneighbors` :207-216 (with `knn_query_unpack`,
     bindings/neighbors_knn_native_door.mojo, and `knn_query_refuse`), the ball cover :191-202, the fingerprint
     search bindings/neighbors_fp_knn_door.mojo `knn_fp_kneighbors` :172-183. Per query row and neighbour
@@ -1423,12 +1423,13 @@ def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _door_radius(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
-    """NB_QUERY_RADIUS_COUNT / NB_QUERY_RADIUS_FILL (see their constants). Moved unchanged: the dense passes
-    are bindings/parallel_neighbor_worker_door.mojo `radius_query_csr` :295-331 (count, the finite refusal,
-    then fill, the optional row sort and the widening), the fingerprint passes
-    bindings/neighbors_fp_radius_door.mojo `_fp_radius_triple` :128-167 (the request check, the query's MinMax
-    admission, count; then emit, the optional sort, the widening). The radius entries take host addresses:
-    the index is uploaded by the count pass per call, as before (no resident radius entry exists)."""
+    """NB_QUERY_RADIUS_COUNT / NB_QUERY_RADIUS_FILL (see their constants). Moved unchanged (file:line at
+    2ca8738664): the dense passes are bindings/parallel_neighbor_worker_door.mojo `radius_query_csr` :287-322
+    (count, the finite refusal, then fill, the optional row sort and the widening), the fingerprint passes
+    bindings/neighbors_fp_radius_door.mojo `_fp_radius_triple` :133-167 (the query's MinMax admission and the
+    count; then emit, the optional sort, the widening; its request check stays the caller's, first, as
+    there). The radius entries take host addresses: the index is uploaded by the count pass per call, as
+    before (no resident radius entry exists)."""
     var estimator = _name(slot)
     var family = _door_family_state(slot, call, estimator)
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
@@ -1442,9 +1443,9 @@ def _door_radius(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
     var edges = 0
     if which == NB_QUERY_RADIUS_FILL:
         edges = Int(words[4])
-        if (not call[].dst.dense_host(MEMBER_I64) or call[].dst.rows * call[].dst.cols < max(edges, 1)
-                or not call[].weights.dense_host(MEMBER_F32)
-                or call[].weights.rows * call[].weights.cols < max(edges, 1)):
+        # An empty result writes nothing (the outputs may be zero-length arrays at any address).
+        if edges > 0 and (not call[].dst.dense_host(MEMBER_I64) or call[].dst.rows * call[].dst.cols < edges
+                or not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows * call[].weights.cols < edges):
             raise Error("ValueError: the radius fill writes the edges' int64 ids and float32 distances")
     var sort = (family & NB_RADIUS_SORT) != 0
     if slot[].fp:
@@ -1458,7 +1459,7 @@ def _door_radius(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
             raise Error("ValueError: a fingerprint radius query keeps its per-cell offsets in the caller's buffer")
         var driver = XnDriver(call[].route.second.call)
         if which == NB_QUERY_RADIUS_COUNT:
-            fp_radius_request_check(estimator, rows, r)
+            # `fp_radius_request_check` is the caller's: it runs before the caller sizes the offsets.
             fp_query_admit_run(driver, rows, estimator)
             call[].value = Float64(fp_radius_count_into(driver, rows, starts.data, off.data, r, False))
             return

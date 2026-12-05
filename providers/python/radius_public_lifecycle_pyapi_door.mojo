@@ -29,6 +29,7 @@ from bindings.py_optional import py_or_none, py_present
 from bindings.fingerprint_input_unpack import fp_input
 from bindings.neighbors_fp_radius_door import radius_fp_metric_code, radius_fp_refusals, radius_fp_store
 from neighbors.fp_run import fp_knn_metric_word
+from bindings.member_held_view_door import member_held_drop
 
 
 def radius_settings(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -313,6 +314,9 @@ def radius_fit_settings(model: PythonObject, args: PythonObject, settings: Pytho
     it out): RadiusNeighborsClassifier / Regressor read their settings, map
     scikit-learn's algorithm names onto the one exact search and fit here."""
     var fields = _fields(model)
+    # Audit lane L4e (wave 6): the last fit's member state (it borrows, and pins, the replaced `_index`) is
+    # released at the refit, as NearestNeighbors' fit releases its own (`knn_release`): one record drop.
+    member_held_drop(model)
     var depth = py_get(fields, "_mojolearn_fitting", PythonObject(0))
     if py_type(depth) is not py_type(PythonObject(0)):
         raise Error("TypeError: native radius fit depth requires an exact integer")
