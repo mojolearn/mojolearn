@@ -91,7 +91,7 @@ RandomForestClassifier	MEMBER-FULL	-
 RandomForestRegressor	MEMBER-FULL	-
 Ridge	MEMBER-FULL	-
 TruncatedSVD	MEMBER-FULL	-
-UMAP	MEMBER-PARTIAL	fit,fit_transform
+UMAP	MEMBER-FULL	-
 SmallByteLanguageModelTrainer	NATIVE-DOOR	-
 ByteLanguageModelConfig	NATIVE-DOOR	-
 LanguageModelConfig	ALIAS	-
@@ -308,7 +308,7 @@ MultiLabelBinarizer	NATIVE-DOOR	-
 IterativeImputer	NATIVE-DOOR	-
 VarianceThreshold	MEMBER-FULL	-
 SelectKBest	MEMBER-FULL	-
-RFE	MEMBER-PARTIAL	fit
+RFE	MEMBER-FULL	-
 ComplementNB	MEMBER-FULL	-
 CategoricalNB	MEMBER-FULL	-
 LSTMRegressor	MEMBER-FULL	-
