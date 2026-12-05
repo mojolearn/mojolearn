@@ -135,7 +135,7 @@ DEBT = {
     'bindings/cfb_agglo_validate_unpack.mojo': {'native_loaded_module': 1},
     # lane typed-core-L4 wave 5: the UNPACK helpers moved unchanged to cfb_spectral_admit_unpack (5 of 7).
     'bindings/cfb_spectral_admit_unpack.mojo': {'native_loaded_module': 5},
-    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 2},
+    'bindings/cfb_spectral_door.mojo': {'native_loaded_module': 1},
     'bindings/chem_door.mojo': {'native_loaded_module': 1},
     'bindings/class_weight_boundary_unpack.mojo': {'cpython': 1, 'native_loaded_module': 1},
     'bindings/classical_archive_door.mojo': {'cpython': 5},
@@ -544,7 +544,8 @@ DEBT = {
     'providers/python/member_manifold_boundary_door.mojo': {'native_loaded_module': 4},  # +3: UMAP's public door (wave 4i)
     'providers/python/member_naive_bayes_boundary_door.mojo': {'native_loaded_module': 1},
     'providers/python/member_rnn_boundary_door.mojo': {'native_loaded_module': 1},
-    'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 2},
+    # lane typed-core-L4 wave 5: `_sc_predict`'s operator read moved with the predict to the member door's adapter.
+    'providers/python/member_spectral_boundary_door.mojo': {'native_loaded_module': 3},
     'providers/python/member_xcluster_boundary_door.mojo': {'cpython': 1, 'native_loaded_module': 5},
     # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
     # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
