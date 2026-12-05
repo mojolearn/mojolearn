@@ -176,7 +176,7 @@ comptime SELECT_EXPORT_REFUSED = 281474976710656
 comptime SELECT_Y_OF_ROWS = 562949953421312
 # Call flag (FIT of SelectKBest; lane pyout-w6-L6c, 2^50 as a Select-family word, default off): THE SCORES IN THE
 # CALLER'S ARENA. The scoring program (the score stages or the mutual-information program, with the top-k stages)
-# runs in the caller's arena `call.dst` (1 x `select_kbest_dst_words` float32 words), as the encode door ran it in its
+# runs in the caller's arena `call.dst` (1 x `select_kbest_build(...).words` float32 words), as the encode door ran it in its
 # `xprep_storage`, so that the caller takes `scores_` / `pvalues_` from there as the door's `_take1` did (a view of a
 # large mapped arena, else one copy). The member answers the scores' word in `call.value` and the p-values' in
 # `call.out_cols` (-1: none) once the program has run, before its refusals; the state keeps its words as before.
@@ -191,7 +191,9 @@ comptime SELECT_SCORES_IN_ARENA = 1125899906842624
 # target's class counts, known only after the member's class-count run, are written into the given program's count
 # words (`_kbest_counts_into`: the words `mi_stage` puts first). Only a caller in THIS image may set it: the struct's
 # layout is this build's (the public score functions and mutual_info_*, which run the member compiled into their own
-# image: providers/python/member_prep_route_unpack.mojo `prep_function_route`). Without it the FIT builds as before.
+# image: providers/python/member_prep_route_unpack.mojo `prep_function_route`; SelectKBest's fit, whose never-held
+# state runs on that same local member: providers/python/select_public_door.mojo `kbest_public_fit`, wave 7 round 1
+# R1-PREP). Without it the FIT builds as before.
 comptime SELECT_PROGRAM_GIVEN = 2251799813685248
 
 
@@ -208,7 +210,7 @@ struct KbestStaged(ImplicitlyCopyable, Movable):
 def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], classes: Int,
     var counts: List[Int]) -> KbestStaged:
     """SelectKBest's scoring program on `prog` (lane pyout-w6-L6c: one builder for the member's FIT and the caller's
-    arena size, `select_kbest_dst_words`): the encode door's score stages (`_scores_classif` / `_pearson`) or
+    arena size, `select_kbest_build`): the encode door's score stages (`_scores_classif` / `_pearson`) or
     `prep_mutual_info_call`'s program as `_select_fit` called it (dense X, discrete_features 'auto': every column
     continuous; n_neighbors 3; random_state None: seed 0), then the top-k stages on the float32 scores when k is in
     range and not 'all'. X is owner 0, y owner 1 (n words). `counts`: a discrete target's class counts (their number
@@ -283,12 +285,6 @@ def select_kbest_build(n: Int, d: Int, words: List[Float64], classes: Int, route
     if prog.host + prog.scratch_size <= _INT32_BOUND:
         arena = prep_enc_arena_words(prog, route_flags)
     return KbestBuilt(prog^, staged, n, d, classes, arena)
-
-
-def select_kbest_dst_words(n: Int, d: Int, words: List[Float64], classes: Int, route_flags: Int) raises -> Int:
-    """The arena words of `select_kbest_build` (0: past the Int32 bound; the member refuses in the door's words
-    first), for a caller whose member may be another image's (SelectKBest's fit): the FIT then builds again."""
-    return select_kbest_build(n, d, words, classes, route_flags).words
 
 
 comptime _BuiltP = MutPointer[KbestBuilt, MutUntrackedOrigin]
