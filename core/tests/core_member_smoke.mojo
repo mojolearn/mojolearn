@@ -20,7 +20,9 @@ except the oracle. Build and run (from the repository root, the CPU column's def
         -o build/core-only/core_member_smoke core/tests/core_member_smoke.mojo
     env -i PATH=/usr/bin:/bin build/core-only/core_member_smoke
 
-It prints `core_member_smoke: PASS` and exits 0, or raises with the failed claim.
+It prints `core_member_smoke: PASS` and exits 0, or raises with the failed claim. With no Python adapter present
+(the closure staged alone, compiled and run there, a libpython link refused): `pixi run core-only-build`
+(tools/ops/core_only_build.sh, lane SPLIT 2026-12-05).
 """
 from std.math import sqrt
 from std.memory import bitcast

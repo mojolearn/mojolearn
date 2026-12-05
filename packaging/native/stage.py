@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 
+#: The Python adapter's tree as a module prefix (and the folded providers.python); see sources().
+ADAPTER_TOPS = ("bindings", "providers")
+
 
 def sources(root, entries):
     """Resolve every local import, including parent initializers and conditional imports."""
@@ -29,6 +32,10 @@ def sources(root, entries):
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: {module}")
             if module == "std" and "python" in names:
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: std.python")
+            # The core never imports the Python adapter (bindings/, where providers/python/ folded in; lane SPLIT,
+            # 2026-12-05): a native distribution that reached it would carry adapter code.
+            if module.split(".")[0] in ADAPTER_TOPS:
+                raise ValueError(f"Python adapter dependency in {path.relative_to(root)}: {module}")
             # bincache's conservative resolver can return a parent initializer
             # even when the final module is absent. A distributor must refuse
             # that case rather than emit a package with a broken import.

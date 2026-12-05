@@ -29,6 +29,8 @@
 #                                                               count = offending lines (no allow list:
 #             Python only in bindings/, the adapter's one tree; tests/, bench/, experiments/ exempt; and no
 #             file outside those imports a bindings/ module: the core never imports the adapter, lane SPLIT)
+#   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
+#             test's closure stages with no adapter module and no Python import; no compile)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -40,7 +42,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports status names hand adapter)
+names=(admitted pyfree keys imports status names hand adapter core)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -52,6 +54,7 @@ script_of() {
         names) echo tools/ops/check_names_used_defined.py ;;
         hand) echo tools/ops/check_hand_numbers.py ;;
         adapter) echo tools/ops/check_python_only_in_adapter.py ;;
+        core) echo tools/ops/core_only_build.sh ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -69,6 +72,7 @@ run_one() {
                    --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
+        core) bash tools/ops/core_only_build.sh --stage-only ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"

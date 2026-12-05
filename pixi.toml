@@ -44,6 +44,10 @@ check-device-zero = "mojo run -I . core/device_zero_check.mojo"
 # Every check of a column: tools/ops/native_checks_steps.sh build + shard (the CI and the CPU box; group programs).
 check-native-cpu = "bash tools/ops/native_testsuite.sh one cpu"
 check-native-gpu = "bash tools/ops/native_testsuite.sh one gpu"
+# The core with no Python adapter present (lane SPLIT, 2026-12-05): stages the closure of the Mojo-only member test
+# (core/tests/core_member_smoke.mojo; other roots as arguments) into a tree with no bindings/ and no Python import,
+# compiles it there, runs it, and fails on a libpython link. Core's dependencies: the Mojo toolchain only.
+core-only-build = "bash tools/ops/core_only_build.sh"
 # The checks that decide an opt-in arm, built with the arm's define (lane fx-missing-checks,
 # 2026-11-19). Each is the default build's check file: the host words, the oracle and the device follow the define.
 # Lane tmig-lm-1 (2026-11-14): byte LM and embedding tests moved from Python.
