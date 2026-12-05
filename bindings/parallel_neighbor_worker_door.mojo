@@ -23,7 +23,7 @@ from bindings.admitted_input_unpack import admit_ids
 from bindings.family_common_pack import family_call, family_array
 from bindings.ivf_ops_native_door import ivf_ops_key, ivf_door_search, ivf_door_prepare, ivf_door_export, ivf_door_release
 from core.ivf_entry_table import IvfIndexSpans, IvfIndexWords
-from ivf.ivf_query_run import IVF_NO_HANDLE, IvfSearchRequest
+from ivf.ivf_query_run import IvfSearchRequest
 from bindings.parallel_shard_common_door import shard_model, shard_rows, shard_dtype
 from bindings.parallel_shard_common_run import shard_item
 from bindings.arena_materialize_native_door import arena_ragged_rows
@@ -78,17 +78,25 @@ from bindings.parallel_neighbor_worker_run import (
     neighbor_ivf_mode_admit, neighbor_ivf_metric_admit, neighbor_ivf_counts_admit, neighbor_ivf_binding_admit,
     neighbor_ivf_data_admit, neighbor_ivf_lists_admit,
     NEIGHBOR_VOTE_REGRESS, neighbor_knn_rbc, neighbor_ids_dtype, neighbor_vote_route,
+    IvfShardRecord, ivf_shard_keep, ivf_shard_record, ivf_shard_drop,
 )
 
 
 struct NeighborSnapshots(Defaultable, Movable):
     var models: PythonObject
+    # Distributed IVF shards by store token (audit lane AMG): the received
+    # state record until the first search prepares the shard, then the int
+    # slot of its typed record (bindings/parallel_neighbor_worker_run.mojo
+    # `IvfShardRecord`). Transport bookkeeping only.
+    var ivf: PythonObject
 
     def __init__(out self):
         self.models = PythonObject(None)
+        self.ivf = PythonObject(None)
 
 
-comptime NEIGHBOR_SNAPSHOTS = SharedSlot[NeighborSnapshots, "MojolearnParallelNeighborSnapshotsV1"]
+# V2 (audit lane AMG, 2026-12-04): the `ivf` field.
+comptime NEIGHBOR_SNAPSHOTS = SharedSlot[NeighborSnapshots, "MojolearnParallelNeighborSnapshotsV1", 2]
 
 
 def _snapshots() raises -> PythonObject:
@@ -96,6 +104,25 @@ def _snapshots() raises -> PythonObject:
     if state[].models is None:
         state[].models = Python.dict()
     return state[].models
+
+
+def _ivf_shards() raises -> PythonObject:
+    var state = NEIGHBOR_SNAPSHOTS.get_or_create_ptr()
+    if state[].ivf is None:
+        state[].ivf = Python.dict()
+    return state[].ivf
+
+
+def _ivf_shard_release(token: PythonObject) raises:
+    """Drop the IVF shard stored under `token`: a prepared one's handle is
+    released in the image that minted it (as the snapshot's `_resident`
+    handle was); a received record not yet prepared holds no handle."""
+    var entry = py_call(_ivf_shards().pop, token, PythonObject(None))
+    if entry is None or py_type(entry) is not builtin_types()[].t_int:
+        return
+    var record = ivf_shard_drop(Int(py=entry))
+    if record.live:
+        ivf_door_release(record.key, record.handle)
 
 
 def neighbor_binding(tables: PythonObject, name: String) raises -> PythonObject:
@@ -448,19 +475,17 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
 
 
 def _release(token: PythonObject, tables: PythonObject, context: PythonObject) raises:
+    # A distributed IVF shard is no longer a snapshot model (audit lane AMG):
+    # its token names an entry of the IVF shard map (`_ivf_shards`), which
+    # no release request names (the driver releases query ("nq-") and
+    # reference ("rs-") tokens only; an IVF pool's shards end with its
+    # workers, as before), so this pop is not paid by a release here.
     var model = py_call(_snapshots().pop, token, PythonObject(None))
     if model is None:
         return
     var cls = py_type(model)
     var nk = parallel_keys()
-    if cls is py_item(tables, nk[].k_ivf_class):
-        var held = py_get(py_fields(model), nk[].k__resident)
-        if held is not None:
-            # The minting image's table entry (before: its release export
-            # read by name and called). Once per released snapshot.
-            ivf_door_release(ivf_ops_key(held[2]), Int(py=held[1]))
-            py_setitem(py_fields(model), nk[].k__resident, PythonObject(None))
-    elif cls is py_item(tables, nk[].k_kde_class):
+    if cls is py_item(tables, nk[].k_kde_class):
         _kde_release(py_fields(model))
         # Lane typed-core-L4 wave 5: KernelDensity's resident fit is its held member state's now
         # (providers/python/member_density_boundary_door.mojo `kde_public_scores`): drop it with the snapshot.
@@ -471,10 +496,39 @@ def _release(token: PythonObject, tables: PythonObject, context: PythonObject) r
         knn_release(model)
 
 
-def _ivf_partial(model: PythonObject, source: PythonObject, tables: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
-    var q = admit_family(source, 2, "queries", context, dense=True).array
+def _ivf_partial(token: PythonObject, source: PythonObject, tables: PythonObject, context: PythonObject) raises -> PythonObject:
+    """One partial search of the shard stored under `token`. The shard's
+    first search reads the received state record (the fields, in the order
+    the snapshot model's search read them), prepares the shard once and
+    keeps it as a typed record (`IvfShardRecord`, Python-free: the table
+    key, the index words, the handle, k and n_probes); every later search
+    reads that record. Audit lane AMG: the handle and the words were kept in
+    the instance dictionary of a rebuilt IVFIndex (`_resident`)."""
+    var shards = _ivf_shards()
+    var entry = py_get(shards, token)
+    if entry is None:
+        raise Error("RuntimeError: shard worker has no stored snapshot")
     var nk = parallel_keys()
+    if py_type(entry) is builtin_types()[].t_int:
+        # A prepared shard: the typed record alone (the round's spans are
+        # zero and the handle names the shard, as the held path was).
+        var record = ivf_shard_record(Int(py=entry))
+        var q = admit_family(source, 2, "queries", context, dense=True).array
+        neighbor_ivf_features_admit(Int(py=q.shape[1]), record.index.dim)
+        var m = Int(py=q.shape[0])
+        var k = record.k
+        var dist = family_array(Python.tuple(m, k), "<f4", context)
+        var ids = family_array(Python.tuple(m, k), "<i4", context)
+        var counts = family_array(Python.tuple(m), "<i4", context)
+        ivf_door_search(record.key, IvfSearchRequest(
+            record.index.copy(), record.handle, IvfIndexSpans(0, 0, 0, 0, 0), Int(py=classical_address(q)),
+            Int(py=classical_address(dist)), Int(py=classical_address(ids)), Int(py=classical_address(counts)), 0,
+            m, k, record.n_probes, True))
+        _ = q
+        return Python.tuple(dist, ids, counts)
+    # The shard's first search: the received state record (`entry`).
+    var fields = entry
+    var q = admit_family(source, 2, "queries", context, dense=True).array
     neighbor_ivf_features_admit(Int(py=q.shape[1]), Int(py=py_item(fields, nk[].k_n_features_in_)))
     var m = Int(py=q.shape[0])
     var k = Int(py=py_item(fields, nk[].k_n_neighbors))
@@ -483,36 +537,31 @@ def _ivf_partial(model: PythonObject, source: PythonObject, tables: PythonObject
     var counts = family_array(Python.tuple(m), "<i4", context)
     var binding = neighbor_binding(tables, "_mojolearn_ivf")
     # RUN (ivf/ivf_query_run.mojo): the process set's IVF image through its
-    # operations table, under the key read here (one exact dictionary read
-    # per query round). Before, per round: `ivf_flat_index_prepare` and the
-    # search export read by name, a five-address, a four-address and an
-    # eight-word Python list (plus a copy of the sizes on the first round)
-    # and a Python call. Nothing is added per query.
+    # operations table, under the key read here once per shard (it was one
+    # exact dictionary read per query round; the record keeps it).
     var ops_key = ivf_ops_key(binding)
     var index_words = IvfIndexWords(Int(py=py_item(fields, nk[].k_n_rows_)), Int(py=py_item(fields, nk[].k_n_features_in_)),
                                     Int(py=py_item(fields, nk[].k_n_lists_)), Int(py=py_item(fields, nk[].k_metric_code_)))
-    var held = py_get(fields, nk[].k__resident)
-    var handle = IVF_NO_HANDLE
-    var spans = IvfIndexSpans(0, 0, 0, 0, 0)
-    # Worker snapshots are private and immutable until released. Unlike a public
-    # mutable index, their five input buffers never change during a query round:
-    # the first round prepares the shard's disjoint storage once (every image
-    # that publishes the table prepares an index).
-    if held is None:
-        spans = IvfIndexSpans(
-            Int(py=classical_address(py_item(fields, nk[].k_centers_))), Int(py=classical_address(py_item(fields, nk[].k_center_norms_))),
-            Int(py=classical_address(py_item(fields, nk[].k_list_offsets_))), Int(py=classical_address(py_item(fields, nk[].k_list_indices_))),
-            Int(py=classical_address(py_item(fields, nk[].k_list_data_))))
-        handle = ivf_door_prepare(ops_key, spans, index_words, True)
-        py_setitem(fields, nk[].k__resident, Python.tuple(PythonObject(None), PythonObject(handle), binding))
-    else:
-        handle = Int(py=held[1])
+    # Worker shards are private and immutable: the first round prepares the
+    # shard's disjoint storage once (every image that publishes the table
+    # prepares an index; the image copies the five arrays into its own host
+    # lists or device buffers, ivf/ops_entry_host.mojo / ops_entry_device.mojo
+    # IVF_OP_INDEX_PREPARE), so the received record is dropped once the
+    # shard's typed record holds the handle.
+    var spans = IvfIndexSpans(
+        Int(py=classical_address(py_item(fields, nk[].k_centers_))), Int(py=classical_address(py_item(fields, nk[].k_center_norms_))),
+        Int(py=classical_address(py_item(fields, nk[].k_list_offsets_))), Int(py=classical_address(py_item(fields, nk[].k_list_indices_))),
+        Int(py=classical_address(py_item(fields, nk[].k_list_data_))))
+    var handle = ivf_door_prepare(ops_key, spans, index_words, True)
+    var n_probes = Int(py=py_item(fields, nk[].k_n_probes))
+    var slot = ivf_shard_keep(IvfShardRecord(ops_key.copy(), index_words.copy(), handle, k, n_probes, True))
+    py_setitem(shards, token, PythonObject(slot))
     ivf_door_search(ops_key, IvfSearchRequest(
         index_words^, handle, spans^, Int(py=classical_address(q)), Int(py=classical_address(dist)),
         Int(py=classical_address(ids)), Int(py=classical_address(counts)), 0,
-        m, k, Int(py=py_item(fields, nk[].k_n_probes)), True))
+        m, k, n_probes, True))
     _ = q
-    _ = model
+    _ = fields  # the received arrays outlive the first round's prepare and search above
     return Python.tuple(dist, ids, counts)
 
 
@@ -551,17 +600,29 @@ def parallel_neighbor_worker(operation: Int, args: PythonObject, tables: PythonO
         _release(args[0], tables, context)
         return PythonObject(None)
     if operation == PARALLEL_SHARD_WORKER_OPN_IVF_STORE:
-        var model = shard_model(py_item(tables, nk[].k_ivf_class), args[1])
+        # (token, state record): the shard's received record is kept under the
+        # token until its first search prepares it (`_ivf_partial`); no
+        # IVFIndex is rebuilt here (audit lane AMG: the snapshot model and its
+        # `_resident` handle are replaced by the typed `IvfShardRecord`). The
+        # kept record is a dict filled from the received one exactly as the
+        # snapshot model's instance dictionary was (`shard_model`: one
+        # `dict.update`; `dict(...)` takes the same values and refuses the
+        # same), so the fields read are the same.
+        var state = py_call(builtin_types()[].t_dict, args[1])
         # The store step proves the image answers the partial search before
         # any round runs (before: its export probed by name).
         _ = ivf_ops_key(neighbor_binding(tables, "_mojolearn_ivf"))
-        py_setitem(_snapshots(), args[0], model)
-        return py_item(py_fields(model), nk[].k_n_rows_)
+        # A shard stored again under the same token replaces the old one,
+        # whose prepared handle is released now (the replaced snapshot model
+        # used to drop its `_resident` handle without releasing it).
+        _ivf_shard_release(args[0])
+        py_setitem(_ivf_shards(), args[0], state)
+        return py_item(state, nk[].k_n_rows_)
+    if operation == PARALLEL_SHARD_WORKER_OPN_IVF_SEARCH:
+        return _ivf_partial(args[0], args[1], tables, context)
     var model = py_get(_snapshots(), args[0])
     if model is None:
         raise Error("RuntimeError: shard worker has no stored snapshot")
-    if operation == PARALLEL_SHARD_WORKER_OPN_IVF_SEARCH:
-        return _ivf_partial(model, args[1], tables, context)
     if operation == PARALLEL_SHARD_WORKER_OPN_REFERENCE_QUERY:
         # (token, query rows, k): the stored block's k nearest, with distances.
         return neighbor_kneighbors(model, args[1], args[2], PythonObject(True), neighbor_binding(tables, "neighbors_base"), context)

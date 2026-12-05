@@ -7,6 +7,8 @@ unpacks the Python values into these arguments, calls the neighbor family's
 compiled entries and packs the results; no Python object reaches this file.
 A few words per shard request: nothing to split across cores."""
 from std.math import isfinite
+from core.ivf_entry_table import IvfEntryKey, IvfIndexWords
+from core.shared_slot import SharedSlot
 
 # A query-rows method, by its public name.
 comptime NEIGHBOR_METHOD_OTHER = 0
@@ -152,3 +154,60 @@ def neighbor_vote_route(regressor: Bool, classifier: Bool, method: String) raise
     if not classifier or (method != "predict" and method != "predict_proba"):
         raise Error("ValueError: unsupported reference-sharded vote")
     return NEIGHBOR_VOTE_CLASSIFY
+
+
+# ------------------------------------------------------------ the worker's IVF shards
+# Audit lane AMG, 2026-12-04: a worker's stored distributed-IVF shard, once its
+# first partial search has prepared it, is this typed record: the IVF table key
+# of the worker's image, the four index words, the prepared handle (the
+# image's own copy of the shard: host lists or device buffers) and the two
+# search words. Before, the handle sat in a Python tuple in the instance
+# dictionary of a rebuilt IVFIndex, beside the received shard arrays, for the
+# worker's lifetime. The door keeps only the token -> slot name and, until the
+# first search prepares the shard, the received state record (transport).
+
+@fieldwise_init
+struct IvfShardRecord(Copyable, Movable):
+    var key: IvfEntryKey
+    var index: IvfIndexWords
+    var handle: Int
+    var k: Int
+    var n_probes: Int
+    var live: Bool
+
+
+struct IvfShardStore(Defaultable, Movable):
+    var records: List[IvfShardRecord]
+
+    def __init__(out self):
+        self.records = List[IvfShardRecord]()
+
+
+comptime IVF_SHARD_STORE = SharedSlot[IvfShardStore, "MojolearnParallelIvfShardStoreV1"]
+
+
+def ivf_shard_keep(var record: IvfShardRecord) raises -> Int:
+    """Store a prepared shard; returns its slot (slots are never reused)."""
+    var store = IVF_SHARD_STORE.get_or_create_ptr()
+    store[].records.append(record^)
+    return len(store[].records) - 1
+
+
+def ivf_shard_record(slot: Int) raises -> IvfShardRecord:
+    """A live slot's record (a copy of its words), refused in the words of a
+    missing snapshot otherwise."""
+    var store = IVF_SHARD_STORE.get_or_create_ptr()
+    if slot < 0 or slot >= len(store[].records) or not store[].records[slot].live:
+        raise Error("RuntimeError: shard worker has no stored snapshot")
+    return store[].records[slot].copy()
+
+
+def ivf_shard_drop(slot: Int) raises -> IvfShardRecord:
+    """End a slot; returns its record (the key and handle the caller
+    releases). A slot already ended returns a record that is not live."""
+    var store = IVF_SHARD_STORE.get_or_create_ptr()
+    if slot < 0 or slot >= len(store[].records):
+        raise Error("RuntimeError: shard worker has no stored snapshot")
+    var record = store[].records[slot].copy()
+    store[].records[slot].live = False
+    return record^

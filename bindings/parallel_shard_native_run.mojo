@@ -281,6 +281,55 @@ def reference_merge_admit(status: Int) raises:
 
 
 # ------------------------------------------------------------ distributed IVF
+struct IvfShardMaps(Movable):
+    """The coordinating process's typed state of one distributed IVF index:
+    the words a search decides on (closed, the feature and neighbor counts,
+    the metric code) and the shard plan's global-id map, ONE owned int32
+    buffer of the index's rows (shard p's map is its words [start_p,
+    start_p + rows_p)), written once by the plan at construction
+    (`parallel_ivf_shard_plan`) and read by every merge
+    (`parallel_ivf_merge_shards`). Audit lane AMG, 2026-12-04: these maps were
+    Python Arrays (a per-shard copy of the plan's map) pinned in a list by the
+    door's owner; they are derived state the result depends on, so they live
+    here, Python-free, and the door's owner keeps only its transport pins."""
+    var closed: Bool
+    var n_features: Int
+    var n_neighbors: Int
+    var metric: Int
+    var map_rows: List[Int]
+    var map_starts: List[Int]
+    var map: List[Int32]
+
+    def __init__(out self, n_features: Int, n_neighbors: Int, metric: Int, rows: Int):
+        self.closed = False
+        self.n_features = n_features
+        self.n_neighbors = n_neighbors
+        self.metric = metric
+        self.map_rows = List[Int]()
+        self.map_starts = List[Int]()
+        # At least one word, so the plan always receives a valid address.
+        self.map = List[Int32](length=max(rows, 1), fill=0)
+
+
+def ivf_maps_address(mut maps: IvfShardMaps) -> Int:
+    """The address of the whole global-id map, where the plan writes it."""
+    return Int(maps.map.unsafe_ptr())
+
+
+def ivf_maps_add_shard(mut maps: IvfShardMaps, start: Int, rows: Int):
+    """Record stored shard [start, start + rows) of the map."""
+    maps.map_starts.append(start)
+    maps.map_rows.append(rows)
+
+
+def ivf_maps_shard_address(mut maps: IvfShardMaps, shard: Int) -> Int:
+    """Shard `shard`'s global-id map address (0 for an empty shard, as the
+    per-shard copy's address was recorded)."""
+    if maps.map_rows[shard] < 1:
+        return 0
+    return Int(maps.map.unsafe_ptr()) + maps.map_starts[shard] * 4
+
+
 def ivf_open_admit(closed: Bool) raises:
     if closed:
         raise Error("RuntimeError: distributed IVF index is closed")

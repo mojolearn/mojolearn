@@ -123,6 +123,7 @@ from bindings.parallel_shard_native_run import (
     forest_offsets_admit, reference_algorithm_admit, reference_knn_admit, reference_k_admit, reference_cell_limit,
     reference_width, reference_ids_admit, reference_merge_admit, ivf_open_admit, ivf_offsets_admit,
     ivf_receipt_admit, ivf_queries_admit, ivf_features_admit, ivf_parts_admit, ivf_merge_admit,
+    IvfShardMaps, ivf_maps_address, ivf_maps_add_shard, ivf_maps_shard_address,
 )
 from bindings.rbf_shard_transform_door import rbf_shard_transform
 from bindings.gp_classifier_native_door import (
@@ -804,40 +805,29 @@ def _rebase_offsets(arrays: PythonObject, key: EntryRef, context: PythonObject) 
 
 struct ParallelIvfOwner(Movable, Writable):
     """One distributed IVF index's native owner, stored once in the instance
-    dictionary as `_native`. The words a search decides on are typed: closed,
-    the feature and neighbor counts, the metric code, and per stored shard
-    the row count and the address of its global-id map. The Python objects
-    are pins the door built itself at construction: the process pool, the
-    list that keeps the map arrays alive, and the store token as the one
-    str every search request carries. `_closed`, `devices`, `n_neighbors`,
-    `n_features_in_`, `metric_code_` and `n_candidates_` on the instance are
-    mirrors for callers; this door writes them and never reads them."""
+    dictionary as `_native`. Its state is typed and Python-free
+    (`IvfShardMaps`, bindings/parallel_shard_native_run.mojo): closed, the
+    feature and neighbor counts, the metric code, and the shard plan's
+    global-id map with each stored shard's rows (audit lane AMG: the maps
+    were Python Arrays pinned by a list here). The Python objects are the
+    transport pins the door built itself at construction: the process pool
+    and the store token as the one str every search request carries.
+    `_closed`, `devices`, `n_neighbors`, `n_features_in_`, `metric_code_` and
+    `n_candidates_` on the instance are mirrors for callers; this door writes
+    them and never reads them."""
     var owner_id: Int
-    var closed: Bool
-    var n_features: Int
-    var n_neighbors: Int
-    var metric: Int
-    var map_rows: List[Int]
-    var map_addrs: List[Int]
+    var state: IvfShardMaps
     var token: PythonObject
     var pool: PythonObject
-    var maps: PythonObject
 
-    def __init__(out self, owner_id: Int, n_features: Int, n_neighbors: Int, metric: Int,
-                 token: PythonObject, pool: PythonObject, maps: PythonObject):
+    def __init__(out self, owner_id: Int, var state: IvfShardMaps, token: PythonObject, pool: PythonObject):
         self.owner_id = owner_id
-        self.closed = False
-        self.n_features = n_features
-        self.n_neighbors = n_neighbors
-        self.metric = metric
-        self.map_rows = List[Int]()
-        self.map_addrs = List[Int]()
+        self.state = state^
         self.token = token
         self.pool = pool
-        self.maps = maps
 
     def write_to(self, mut writer: Some[Writer]):
-        writer.write("ParallelIvfOwner(closed=", self.closed, ", shards=", len(self.map_rows), ")")
+        writer.write("ParallelIvfOwner(closed=", self.state.closed, ", shards=", len(self.state.map_rows), ")")
 
     def write_repr_to(self, mut writer: Some[Writer]):
         self.write_to(writer)
@@ -1442,20 +1432,23 @@ def _ivf_from_index(args: PythonObject) raises -> PythonObject:
     var parts_count = ivf_parts_count(len(all_devices), n)
     var soff = shard_array("<i4", Python.tuple(parts_count, n_lists + 1), parts_count * (n_lists + 1), context)
     var local_all = shard_array("<i4", Python.tuple(n), n, context)
-    var map_all = shard_array("<i4", Python.tuple(n), n, context)
+    # The global-id map is written by the plan into the owner's typed state
+    # (`IvfShardMaps`, Python-free), not into an Array: the words the admission
+    # above already read (parallel_ivf_admit), read here once.
+    var maps_state = IvfShardMaps(Int(py=py_item(fields, nk[].k_n_features_in_)), Int(py=py_item(fields, nk[].k_n_neighbors)),
+                                  Int(py=py_item(fields, nk[].k_metric_code_)), n)
     var ivf_key = _table_key("ivf", host)
     var ind_addr = Int(py=classical_address(ind))
     var offs_addr = Int(py=classical_address(offs))
     var soff_addr = Int(py=classical_address(soff))
     var local_addr = Int(py=classical_address(local_all))
-    var map_addr = Int(py=classical_address(map_all))
+    var map_addr = ivf_maps_address(maps_state)
     var status = 0
     with GILReleased(Python()):
         status = parallel_ivf_shard_plan(ivf_key, ind_addr, offs_addr, soff_addr, local_addr, map_addr,
                                          n, n_lists, parts_count)
     _ = soff  # keep the Python object alive through the native call above
     _ = local_all  # keep the Python object alive through the native call above
-    _ = map_all  # keep the Python object alive through the native call above
     # `ind` and `offs` are fresh int32 copies owned only by these locals (and
     # `admitted`): without these uses Mojo released them at their last named
     # use, before the plan read their addresses, and the plan saw freed
@@ -1477,10 +1470,6 @@ def _ivf_from_index(args: PythonObject) raises -> PythonObject:
     var owner_id = Int(py=py_call(b.id, obj))
     # The store token as one str, built once: every store and search request carries this object.
     var token = PythonObject(String("ivf-") + String(external_call["getpid", Int32]()) + "-" + String(owner_id))
-    var maps = b.list()
-    var held = ParallelIvfOwner(owner_id, Int(py=py_item(fields, nk[].k_n_features_in_)),
-                                Int(py=py_item(fields, nk[].k_n_neighbors)), Int(py=py_item(fields, nk[].k_metric_code_)),
-                                token, pool, maps)
     var requests = shard_wave()
     var base = shard_state(fields, b.frozenset(Python.list("_resident", "_resident_holder", "list_data_",
                                                            "list_indices_", "list_offsets_", "n_rows_")), context)
@@ -1493,24 +1482,22 @@ def _ivf_from_index(args: PythonObject) raises -> PythonObject:
         py_setitem(state, nk[].k_list_offsets_, shard_row_vector(soff, part, context))
         py_setitem(state, nk[].k_list_indices_, shard_rows(local_all, lo, hi, context))
         py_setitem(state, nk[].k_list_data_, shard_rows(py_item(fields, nk[].k_list_data_), lo, hi, context))
-        var mapping = shard_rows(map_all, lo, hi, context)
-        _ = py_call(maps.append, mapping)
-        # The map array is pinned by `maps` for the owner's lifetime: its row
-        # count and address are read here once, never again per search.
-        held.map_rows.append(hi - lo)
-        held.map_addrs.append(Int(py=classical_address(mapping)) if hi > lo else 0)
+        # The shard's map is words [lo, hi) of the typed map: its start and
+        # row count are recorded here once, never read again per search (it
+        # was a per-shard Array copy pinned by a Python list).
+        ivf_maps_add_shard(maps_state, lo, hi - lo)
         requests.add(PARALLEL_SHARD_WORKER_OPN_IVF_STORE, PythonObject(None), Python.tuple(token, state))
-    # PACK, once per index: the native owner.
-    var record = PythonObject(alloc=held^)
+    # PACK, once per index: the native owner, holding the typed state.
+    var record = PythonObject(alloc=ParallelIvfOwner(owner_id, maps_state^, token, pool))
     py_setitem(own, nk[].k__native, record)
     try:
         var receipts = _map(pool, requests)
         var rec = record.downcast_value_ptr[ParallelIvfOwner]()
         for part in range(parts_count):  # driver-loop: one storage receipt per shard
-            ivf_receipt_admit(Int(py=receipts[part]), rec[].map_rows[part])
+            ivf_receipt_admit(Int(py=receipts[part]), rec[].state.map_rows[part])
     except error:
         process_pool_close(pool)
-        record.downcast_value_ptr[ParallelIvfOwner]()[].closed = True
+        record.downcast_value_ptr[ParallelIvfOwner]()[].state.closed = True
         py_setitem(own, nk[].k__closed, True)
         raise error^
     _ = record  # the owner record is read through its pointer above
@@ -1526,11 +1513,11 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
     var record = _ivf_record(args[0])
     var rec = record.downcast_value_ptr[ParallelIvfOwner]()
     var nk = parallel_keys()
-    ivf_open_admit(rec[].closed)
+    ivf_open_admit(rec[].state.closed)
     var q = admit_family(args[1], 2, "queries", context).array
     ivf_queries_admit(Int(py=q.shape[0]))
-    ivf_features_admit(Int(py=q.shape[1]), rec[].n_features)
-    var shards = len(rec[].map_rows)
+    ivf_features_admit(Int(py=q.shape[1]), rec[].state.n_features)
+    var shards = len(rec[].state.map_rows)
     try:
         var requests = shard_wave()
         # One operand tuple for the wave: every shard's request carries the same token and queries.
@@ -1540,7 +1527,7 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
         var parts = _map(rec[].pool, requests)
         ivf_parts_admit(len(parts), shards)
         var m = Int(py=q.shape[0])
-        var k = rec[].n_neighbors
+        var k = rec[].state.n_neighbors
         for i in range(len(parts)):  # driver-loop: checks one result shard
             var p = parts[i]
             if (Int(py=p[0].shape[0]) != m or Int(py=p[0].shape[1]) != k or Int(py=p[1].shape[0]) != m
@@ -1559,10 +1546,10 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
             addrs.append(Int(py=classical_address(p[0])))
             addrs.append(Int(py=classical_address(p[1])))
             addrs.append(counts_addr)
-            # The shard's global-id map: its address and rows are the owner's words (an empty map
+            # The shard's global-id map: its address and rows are the owner's typed state (an empty map
             # passes the counts address, as before, so the merge never sees a null pointer).
-            addrs.append(ivf_map_address(rec[].map_rows[i], rec[].map_addrs[i], counts_addr))
-            sizes.append(rec[].map_rows[i])
+            addrs.append(ivf_map_address(rec[].state.map_rows[i], ivf_maps_shard_address(rec[].state, i), counts_addr))
+            sizes.append(rec[].state.map_rows[i])
         var status = 0
         with GILReleased(Python()):
             status = parallel_ivf_merge_shards(ivf_key, addrs, sizes)
@@ -1571,15 +1558,15 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
         _ = ids  # keep the Python object alive through the native call above
         _ = counts  # keep the Python object alive through the native call above
         ivf_merge_admit(status)
-        if ivf_cosine_finalize(rec[].metric):
+        if ivf_cosine_finalize(rec[].state.metric):
             var result_addr = Int(py=classical_address(result))
-            var metric = rec[].metric
+            var metric = rec[].state.metric
             with GILReleased(Python()):
                 _ = parallel_ivf_finalize(ivf_key, result_addr, m * k, metric)
             _ = result  # keep the Python object alive through the native call above
         # PACK: the candidate counts mirror on the instance.
         py_setitem(py_fields(args[0]), nk[].k_n_candidates_, counts)
-        _ = record  # the owner (and through it the pinned map arrays) outlives the merge above
+        _ = record  # the owner (and through it the typed map) outlives the merge above
         return Python.tuple(result, ids)
     except error:
         _ivf_close(args[0])
@@ -1594,7 +1581,7 @@ def _ivf_close(obj: PythonObject) raises:
     if record is None:
         return
     var rec = record.downcast_value_ptr[ParallelIvfOwner]()
-    rec[].closed = True
+    rec[].state.closed = True
     if not process_pool_closed(rec[].pool):
         process_pool_close(rec[].pool)
     _ = record  # the owner record is read through its pointer above
@@ -1809,7 +1796,7 @@ def parallel_shard_call(operation: Int, name: PythonObject, args: PythonObject) 
         raise Error("TypeError: use DistributedIVFIndex.from_index(index, devices=...)")
     if operation == PARALLEL_SHARD_OPN_IVF_ENTER:
         var entered = _ivf_record(args[0])
-        ivf_open_admit(entered.downcast_value_ptr[ParallelIvfOwner]()[].closed)
+        ivf_open_admit(entered.downcast_value_ptr[ParallelIvfOwner]()[].state.closed)
         return args[0]
     if operation == PARALLEL_SHARD_OPN_REFERENCE_QUERY:
         return _reference_query(args)
