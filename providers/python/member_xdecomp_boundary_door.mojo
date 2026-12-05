@@ -4751,7 +4751,7 @@ def _als_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     return owner
 
 
-def als_public_fit(model: PythonObject, source: PythonObject, context: PythonObject) raises -> PythonObject:
+def als_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`AlternatingLeastSquares.fit(user_items)`: the old `als_fit`'s reads in its order, one member FIT into a NEW
     state (the GIL released, as the door released it around the same run), PACK as views."""
     var nk = als_keys()
@@ -4762,7 +4762,8 @@ def als_public_fit(model: PythonObject, source: PythonObject, context: PythonObj
     py_setitem(fields, nk[].k_numeric_mode_, mode)
     var entries = decomp_entries_routed(model, fields, mode, context)
     var plan = _kit_public_plan(model, XDECOMP_KIND_ALS, XDECOMP_ALS_PARAM_COUNT, entries, mode, context)
-    var r = kit_input(source, "user_items", context)
+    # `args[0]` (user_items) read here, after the mode and the route, where the old `als_fit` read it
+    var r = kit_input(args[0], "user_items", context)
     # The unit verdict is Python's `alpha == 1.0` on the caller's value; `float(alpha)` is read only off the unit
     # path (the old door's reads, tc-audit-L3)
     var alpha = py_item(fields, nk[].k_alpha)
@@ -4835,16 +4836,20 @@ def _als_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
 
 
 def _als_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, mut imported: Bool) raises -> MemberHeldView:
     """THE VIEW HOLD (THE OBJECT KEY): the held state when user_factors and item_factors are still its views (for
-    this route's table); else both imported ONCE (`_als_state`), kept and re-pointed to the new state's views."""
+    this route's table); else both imported ONCE (`_als_state`), kept and re-pointed to the new state's views.
+    `imported`: True when this call imported them (their admission tested them, as the old door's `_fitted` did:
+    the member does not test them again in this call)."""
     var nk = als_keys()
     var keys = List[Int](capacity=4)
     _held_field_key(keys, py_get(fields, nk[].k_user_factors))
     _held_field_key(keys, py_get(fields, nk[].k_item_factors))
     var held = member_held_object_view(model, entries, context, keys, List[Float64]())
+    imported = False
     if held.published:
         return held^
+    imported = True
     var plan = _kit_public_plan(model, XDECOMP_KIND_ALS, XDECOMP_ALS_PARAM_COUNT, entries, mode, context)
     var state = _als_state(fields, context, plan)
     held.keeper = _als_pack_views(model, fields, context, plan, state, entries, False)
@@ -4854,12 +4859,12 @@ def _als_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, 
     return held^
 
 
-def _als_store(count: Int, code: String, context: PythonObject) raises -> PythonObject:
-    """The old door's `_typed` store (`array(code, bytes(count * 4))`, zero-filled) at `count` items."""
-    var nk = als_keys()
-    var output = py_item(context, nk[].k_output_context)
-    return py_call(py_item(output, nk[].k_array_type), PythonObject(code),
-                   py_call(py_item(output, nk[].k_native_bytes_type), count * 4))
+def _als_store(count: Int, code: String) raises -> PythonObject:
+    """A result store of `count` items: an array.array of `code` left unfilled (`native_array_unfilled`, the store
+    the old device route's scores took through `decomp_kit_out_shape`): the member writes every item it keeps and
+    the tail is deleted before anything reads it (audit lane A5c: the zero-filled `bytes(count * 4)` form paid a
+    fill and a copy pass the old device route's scores did not)."""
+    return native_array_unfilled(code, count)
 
 
 def _als_take(store: PythonObject, count: Int, bound: Int, typestr: String, context: PythonObject) raises -> PythonObject:
@@ -4881,7 +4886,8 @@ def als_public_query(model: PythonObject, similar: Bool, args: PythonObject, con
         raise Error("RuntimeError: AlternatingLeastSquares is not fitted; call fit first")
     var mode = py_get(fields, nk[].k_numeric_mode_)
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var held = _als_hold(model, fields, entries, mode, context)
+    var imported = False
+    var held = _als_hold(model, fields, entries, mode, context, imported)
     var flags = held.plan.route.flags
     if (flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0 and (flags & XDECOMP_ROUTE_POOL) != 0:
         # the member keeps their device copies: frozen at the first query that uploads them, as the old door
@@ -4907,13 +4913,15 @@ def als_public_query(model: PythonObject, similar: Bool, args: PythonObject, con
     words[2] = Float64(count)
     # the bound of the count: min(N, n_items) (the top-N of one score row over the items)
     var bound = min(count, Int(py=py_item(fields, nk[].k_item_factors).shape[0]))
-    var ids = _als_store(bound, "i", context)
-    var scores = _als_store(bound, "f", context)
+    var ids = _als_store(bound, "i")
+    var scores = _als_store(bound, "f")
     var table: List[Int] = [umap_store_address(ids), umap_store_address(scores), bound]
     call.params = Int(words.unsafe_ptr())
     call.param_count = XDECOMP_ALS_QUERY_WORDS
     call.dst = MemberMatrix(Int(table.unsafe_ptr()), 1, 3, MEMBER_I64)
-    call.flags = MEMBER_STATE_UNTESTED
+    # a held state's factors are re-tested where the old door admitted them per call; just imported, they were
+    # admitted (and tested) by `_als_state` in this call (one scan, as the old door's one `_fitted` per factor)
+    call.flags = 0 if imported else MEMBER_STATE_UNTESTED
     var py = Python()
     with GILReleased(py):
         _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)

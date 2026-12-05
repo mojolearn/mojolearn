@@ -68,7 +68,7 @@ def als_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
         var result = PythonObject(None)
         try:
             if op == ALS_OPN_FIT:
-                result = als_public_fit(model, args[0], context)
+                result = als_public_fit(model, args, context)
             elif op == ALS_OPN_NUMERIC_MODE_USED:
                 # lane mode-readback-2: the tier of the x_decomp image the
                 # route names, as vendor_used reads it (method "" above: no
