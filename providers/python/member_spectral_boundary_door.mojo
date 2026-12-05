@@ -999,6 +999,9 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
         bitcast[DType.float64](Int64(options.seed)), Float64(config.assignment), Float64(affinity_code),
         1.0 if options.keep_state else 0.0, config.gamma, 1.0 if fit_dense else 0.0, 1.0]
     plan.params = words^
+    # The keep's pins, built before NEW (obligation 4 of bindings/member_held_view_door.mojo THE SAFETY RULES; wave 7
+    # round 3, lane R3-SPEC): a raise here leaves no state behind.
+    var kept = Python.tuple(pins, lent)
     var call = member_new(plan)
     try:
         call.x = MemberMatrix(x_address, rows, cols, MEMBER_F64 if wide else MEMBER_F32)
@@ -1012,7 +1015,6 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
     # The admitted X, the k-NN admission's arrays and the COO triples stay alive through the fit above.
     _ = held_x
     _ = len(coo_words)
-    var kept = Python.tuple(pins, lent)
     _ = _sc_pack_views(model, fields, context, plan, call.state, binding, kept, True, cols, lent)
 
 
