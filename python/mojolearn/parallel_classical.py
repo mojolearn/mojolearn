@@ -99,7 +99,6 @@ def fit_logistic(estimator, X, y, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the owner is the estimator's own compiled entry, reached by a PyObject_Call (family_call); its member has no device-plan route
     return _FAMILY(estimator, 'family_par_public', ('fit_logistic', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -150,7 +149,6 @@ def fit_gram_estimator(estimator, X, y=None, *, devices=(0,), sample_weight=None
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the owner is the estimator's own compiled entry, reached by a PyObject_Call (family_call); its member has no device-plan route
     return _FAMILY(estimator, 'family_par_public', ('fit_gram_estimator', (X, y, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -227,7 +225,6 @@ def fit_coordinate_descent(estimator, X, y, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the owner is the estimator's own compiled entry, reached by a PyObject_Call (family_call); its member has no device-plan route
     return _FAMILY(estimator, 'family_par_public', ('fit_coordinate_descent', (X, y, devices)), _FAMILY_CONTEXT)
 
 

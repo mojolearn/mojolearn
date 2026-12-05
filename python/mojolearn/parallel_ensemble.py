@@ -72,7 +72,6 @@ def fit_boosting(estimator, X, y, *, devices=(0,), sample_weight=None, eval_set=
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(X, y)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the tree owner is its own compiled entry, reached by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_boosting', (X, y, devices, sample_weight, eval_set)), _FAMILY_CONTEXT)
 
 
@@ -131,7 +130,6 @@ def fit_isolation_forest(estimator, X, *, devices=(0,), sample_weight=None):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(X)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the tree owner is its own compiled entry, reached by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_isolation_forest', (X, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -153,7 +151,6 @@ def score_isolation_forest(estimator, X, *, devices=(0,), method='score_samples'
     -------
     The same value ``estimator.<method>(X)`` returns.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the tree owner is its own compiled entry, reached by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('score_isolation_forest', (X, devices, method)), _FAMILY_CONTEXT)
 
 
@@ -181,7 +178,6 @@ def fit_ordered_rmse(estimator, X, y, *, permutation, devices=(0,), sample_weigh
         The same estimator, fitted, equal to a one-GPU
         ``estimator.fit(X, y, permutation=permutation)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the tree owner is its own compiled entry, reached by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_ordered_rmse', (X, y, permutation, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -206,7 +202,6 @@ def fit_feature_freq(estimator, X, y, *, devices=(0,), sample_weight=None):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(X, y)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:97 the tree owner is its own compiled entry, reached by a PyObject_Call (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_feature_freq', (X, y, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -255,7 +250,6 @@ class ParallelForestPredictor:
     # This pools inference model storage; fit_forest remains a separate API.
     # Use as a context manager, or call close to release GPU state.
     def __init__(self, estimator, *, devices=(0, 1)):
-        # py-out-owed: bindings/classical_parallel_door.mojo:97 the plain forest door is the trees image's compiled entry, reached by a PyObject_Call (family_call)
         return _FAMILY(self, 'family_par_public', ('predictor_init', (estimator, devices)), _FAMILY_CONTEXT)
 
     def predict(self, X):
