@@ -8,6 +8,7 @@ from bindings.mode_metadata_native_door import _class_fields
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from bindings.native_keys_unpack import native_keys
+from bindings.native_owner_registry_unpack import registered_native_owner_pins
 from bindings.py_balanced import py_item
 
 
@@ -124,8 +125,18 @@ def native_array_snapshot(mut mods: NativeModules, value: PythonObject, context:
     var store = py_item(values, nk[].k__store)
     if store is None:
         store = py_item(values, nk[].k__mv)
-        if py_type(store) is not b.memoryview or store.obj is None:
+        if py_type(store) is not b.memoryview:
             raise Error("TypeError: neural Array needs retained native storage")
+        if store.obj is None:
+            # A public fitted VIEW (bindings/member_view_array_pack.mojo and its kin): a raw `_mv` over a member
+            # state's block whose words the Array's `_pin`, an exact registered native owner (the estimator's
+            # MemberHeldOwner), owns. The snapshot keeps `value` in `_base` and the owner in `_pin` (copied
+            # below), so the words outlive it; bindings/native_array_view_pack.mojo pins an exporter-less store
+            # through that `_pin` (audit lane ARL, wave 6: refused here before; the old doors' Arrays had a
+            # `_store`). Refusal path only.
+            var owner = py_item(values, nk[].k__pin)
+            if owner is None or not registered_native_owner_pins(py_type(owner)):
+                raise Error("TypeError: neural Array needs retained native storage")
     admit_native_buffer_exporter(store)
     var pin = AdmittedBorrowedBuffer(store)
     var layout = pin.layout.value().copy()

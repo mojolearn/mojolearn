@@ -87,6 +87,11 @@ def native_array_ndarray_view(value: PythonObject, context: PythonObject) raises
             pinned = _registered_pin(value, cls, namespace, slots)
             if pinned is None:
                 raise Error("TypeError: native output Array has no retained storage exporter")
+    elif py_type(store) is b[].t_memoryview and store.obj is None:
+        # An exporter-less `_store` (a neural snapshot of a public fitted view,
+        # bindings/native_array_snapshot_door.mojo): pinned the same way when its `_pin` is a registered native
+        # owner; otherwise served as before.
+        pinned = _registered_pin(value, cls, namespace, slots)
     var store_type = py_type(store)
     if store_type is b[].t_memoryview:
         sequential_admit_value(store, context)
