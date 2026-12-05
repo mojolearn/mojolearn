@@ -13,8 +13,8 @@ door that allocates it), the pattern of bindings/xcnn_graph_store_owner_pack.moj
 registration per process; one owner per layer and binding.
 """
 from std.python import Python, PythonObject
-from std.python.bindings import PythonModuleBuilder, lookup_py_type_object
-from std.python._cpython import GILReleased
+from std.python.bindings import PythonModuleBuilder, lookup_py_type_object, ExceptionType, raise_python_exception
+from std.python._cpython import GILReleased, PyObjectPtr
 from bindings.py_type_registry import py_type_absent, py_type_attach
 from bindings.py_balanced import py_type
 from bindings.native_loaded_module_door import native_interpreter_finalizing
@@ -52,6 +52,13 @@ struct XcnnResidentOwner(Movable, Writable):
         self.write_to(writer)
 
 
+def xcnn_resident_reduce_ex_c(py_self: PyObjectPtr, args: PyObjectPtr, kwargs: PyObjectPtr) abi("C") -> PyObjectPtr:
+    """`owner.__reduce_ex__(protocol)`: always TypeError "cannot pickle 'module' object", the words pickle and
+    copy.deepcopy of a layer raised at f2ed0dbf1e when they reached the old `_Dev` (its `b` field
+    was the binding module). Without it they name this type. The error path only: no resident call reaches it."""
+    return raise_python_exception(Error("cannot pickle 'module' object"), ExceptionType.TypeError)
+
+
 def register_xcnn_resident_owner(mut module: PythonModuleBuilder) raises:
     """Module setup of the ONE registering image (before `finalize()`)."""
     var existing = PythonObject(None)
@@ -60,7 +67,11 @@ def register_xcnn_resident_owner(mut module: PythonModuleBuilder) raises:
     except error:
         if not py_type_absent(error):
             raise error
-        _ = module.add_type[XcnnResidentOwner]("_XcnnResidentOwner")
+        _ = (
+            module.add_type[XcnnResidentOwner]("_XcnnResidentOwner")
+            .def_py_c_method(xcnn_resident_reduce_ex_c, "__reduce_ex__",
+                "__reduce_ex__($self, protocol)\n--\n\nA layer's resident arrays are not picklable (TypeError).")
+        )
         return
     py_type_attach(module.module, "_XcnnResidentOwner", existing)
 
