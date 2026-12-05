@@ -817,8 +817,11 @@ def _sc_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         # the fields they replace (an unpickled model whose resident predict froze them holds read-only Arrays,
         # which the old predict read as they were on every route). One flag for the four, `_pd_centroids`',
         # the one `_sc_query_freeze` reads, so a resident predict never finds a half-frozen set.
+        # A lent `_fit_X` keeps its own flag: a writable one beside read-only arrays takes writable views, so the
+        # resident freeze (which reads `_pd_centroids` alone) still freezes it with the four.
         var prior = py_get(fields, nk[].k__pd_centroids, PythonObject(None))
-        frozen = classical_is_array(prior, context) and Bool(py=prior._readonly)
+        frozen = (classical_is_array(prior, context) and Bool(py=prior._readonly)
+                  and (not rows_kept or lent is None or Bool(py=lent._readonly)))
     var fit_x = PythonObject(None)
     if rows_kept:
         if lent is not None:
