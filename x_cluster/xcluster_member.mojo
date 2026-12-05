@@ -1568,7 +1568,9 @@ def _import(slot: _Slot, call: _Call) raises:
     # k-means kinds fix it.
     var k = Int(slot[].words[1]) if _fixed_k(kind) else (len(slot[].centers) // d if d > 0 else 0)
     var least = 0 if kind == _KIND_AFFINITY else 1
-    if d == 0 or k < least or len(slot[].centers) != k * d or len(slot[].scalars) != _scalar_count(kind):
+    # By division too (R3-SAVE): `k` may be the NEW word of a pickled n_clusters; a wrapped product is no match.
+    if (d == 0 or k < least or len(slot[].centers) != k * d or len(slot[].centers) // d != k
+            or len(slot[].scalars) != _scalar_count(kind)):
         raise Error("member ABI: a fitted " + _name(kind) + " state needs its centers and scalars blocks")
     if kind == _KIND_BISECT and (len(slot[].tree_nodes) == 0
             or len(slot[].tree_centers) != (len(slot[].tree_nodes) // 3) * d):

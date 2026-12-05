@@ -1212,7 +1212,8 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var keep = Int(slot[].scalars[1] if pca else slot[].scalars[0])
     var cols = Int(slot[].scalars[2] if pca else slot[].scalars[1])
-    if (keep < 0 or cols < 1 or len(slot[].components) != keep * cols or len(slot[].variance) != keep
+    if (keep < 0 or cols < 1 or len(slot[].components) != keep * cols or len(slot[].components) // cols != keep
+            or len(slot[].variance) != keep
             or len(slot[].ratio) != keep or len(slot[].singular) != keep or (pca and len(slot[].mean) != cols)):
         raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].keep = keep

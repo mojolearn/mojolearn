@@ -3243,6 +3243,20 @@ def _lists_words(lists: List[List[Int]]) -> List[Float32]:
     return words^
 
 
+def _exact_mul(a: Int, b: Int) -> Int:
+    """`a * b` of two nonnegative fitted words as an import compares it with a block's length: the exact
+    product, or -1 (which no length equals) for a negative factor or a product past Int (lane R3-SAVE: a
+    hand-edited `_stride` / `_nk` / `_k` / `_cmax` / `_T` whose product wrapped could equal a short block's
+    length and admit words the transform then indexes past)."""
+    if a < 0 or b < 0:
+        return -1
+    if a == 0 or b == 0:
+        return 0
+    if a > 9223372036854775807 // b:
+        return -1
+    return a * b
+
+
 def _words_lists(words: List[Float32], d: Int, mut lists: List[List[Int]]) -> Bool:
     """The inverse of `_lists_words` for d columns; False when the words are
     not d whole lists."""
@@ -5733,8 +5747,8 @@ def _import(slot: _Slot, call: _Call) raises:
         var nq = Int(slot[].scalars[1])
         # quantiles_ (extra) is never read by a transform: a serving import leaves it empty (lane pyout-w4i-L6;
         # the old door's transform accepted any quantiles_).
-        complete = (complete and nq >= 1 and len(slot[].center) == nq * d and len(slot[].scale) == nq
-                    and (len(slot[].extra) == nq * d or len(slot[].extra) == 0))
+        complete = (complete and nq >= 1 and len(slot[].center) == _exact_mul(nq, d) and len(slot[].scale) == nq
+                    and (len(slot[].extra) == _exact_mul(nq, d) or len(slot[].extra) == 0))
     elif kind == PREP_KIND_IMPUTER:
         # statistics_ (center) is never read by the transform: a serving import of an unusable one is an empty
         # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_). `_keep` / `_indicator`
@@ -5744,15 +5758,19 @@ def _import(slot: _Slot, call: _Call) raises:
     elif kind == PREP_KIND_SPLINE:
         var nk = Int(slot[].scalars[1])
         var k = Int(slot[].scalars[2])
-        complete = complete and nk >= 2 and k >= 0 and Int(slot[].scalars[3]) >= 0 and len(slot[].center) == d * (nk + 2 * k)
+        # Each term is bounded by the block's length before the sum and the product (R3-SAVE: no wrap).
+        var span = len(slot[].center)
+        complete = (complete and nk >= 2 and k >= 0 and nk <= span and k <= span and Int(slot[].scalars[3]) >= 0
+                    and span == _exact_mul(d, nk + 2 * k))
     elif kind == PREP_KIND_KBINS:
         var stride = Int(slot[].scalars[1])
-        complete = complete and stride >= 2 and len(slot[].center) == d * stride and len(slot[].scale) == d
+        complete = complete and stride >= 2 and len(slot[].center) == _exact_mul(d, stride) and len(slot[].scale) == d
         for j in range(len(slot[].scale)):  # driver-loop: over the fitted per-column edge counts
             complete = complete and Int(slot[].scale[j]) >= 2 and Int(slot[].scale[j]) <= stride
     elif _encoder(kind):
         var kmax = Int(slot[].scalars[1])
-        complete = (complete and kmax >= 0 and len(slot[].center) == max(d * kmax, 1) and len(slot[].scale) == d
+        complete = (complete and kmax >= 0 and len(slot[].center) == max(_exact_mul(d, kmax), 1)
+                    and _exact_mul(d, kmax) >= 0 and len(slot[].scale) == d
                     and len(slot[].extra) == d and (kind != PREP_KIND_ONEHOT or len(slot[].anchor) == d)
                     and (len(slot[].drop_idx) == 0 or len(slot[].drop_idx) == d))
         for j in range(min(len(slot[].scale), len(slot[].extra))):  # driver-loop: over the fitted per-column sizes
@@ -5770,6 +5788,10 @@ def _import(slot: _Slot, call: _Call) raises:
                         and _words_lists(slot[].inf_words, d, infrequent))
             if complete:
                 for j in range(d):  # driver-loop: over the fitted per-column groupings
+                    # A grouped code is a one-hot column offset and an inverse table index (cat_grouping_table):
+                    # never negative (R3-SAVE; a pickled `_grouping` is read as it is, encode_group_lists).
+                    for g in range(len(groups[j])):  # driver-loop: over one column's grouped codes
+                        complete = complete and groups[j][g] >= 0
                     complete = (complete and len(groups[j]) <= Int(slot[].scale[j])
                                 and len(infrequent[j]) <= len(groups[j])
                                 and (len(groups[j]) > 0) == (len(infrequent[j]) > 0))
@@ -5795,7 +5817,7 @@ def _import(slot: _Slot, call: _Call) raises:
         # word the transform reads (the door refused other sizes in its own words before the program).
         var k = Int(slot[].scalars[1])
         complete = (complete and k >= 1 and len(slot[].center) == k and len(slot[].scale) == k
-                    and len(slot[].extra) == d and len(slot[].anchor) == k * d)
+                    and len(slot[].extra) == d and len(slot[].anchor) == _exact_mul(k, d))
     elif kind == PREP_KIND_SC_HVG:
         # Lane pyout-w6-L6d: a transform reads only `_keep_idx` (k words, dense X) or `_keep_inv` (d words, CSR X);
         # a miss imports the one its X needs (and the other when usable): the transform refuses a block shorter than
@@ -5813,10 +5835,11 @@ def _import(slot: _Slot, call: _Call) raises:
         var kmax = Int(slot[].scalars[1])
         var T = Int(slot[].scalars[2])
         var cmax = Int(slot[].scalars[3])
-        var per = cmax * T
-        var enc_ok = len(slot[].extra) == 0 if per <= 0 else (len(slot[].extra) % per == 0
-                                                              and len(slot[].extra) <= d * per)
-        complete = (complete and kmax >= 0 and T >= 1 and cmax >= 0 and len(slot[].center) == max(d * kmax, 1)
+        var per = _exact_mul(cmax, T)
+        var enc_ok = per >= 0 and (len(slot[].extra) == 0 if per == 0 else (len(slot[].extra) % per == 0
+                                                                            and len(slot[].extra) // per <= d))
+        complete = (complete and kmax >= 0 and T >= 1 and cmax >= 0 and len(slot[].center) == max(_exact_mul(d, kmax), 1)
+                    and _exact_mul(d, kmax) >= 0
                     and len(slot[].scale) == d and enc_ok and len(slot[].anchor) == 2 * T)
         for j in range(len(slot[].scale)):  # driver-loop: over the fitted per-column sizes
             complete = complete and Int(slot[].scale[j]) >= 0 and Int(slot[].scale[j]) <= kmax

@@ -695,10 +695,18 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var k = Int(slot[].words[8])
     if batch <= 0 or n_obs <= 0 or n_exog < 0 or big_n != _complexity(_order(slot), k, n_exog):
         raise Error("ValueError: ARIMA fitted dimension metadata is invalid")
-    if _series_len(slot) != batch * n_obs or _params_len(slot) != batch * big_n:
+    # The counts are pickled words (`batch_size_`, `n_obs_`, `n_exog_`, `complexity_`): each product is compared
+    # by division (lane R3-SAVE: a wrapped product equal to a short buffer admitted it, and the forecast indexed
+    # past it). batch, n_obs > 0 here.
+    var series = _series_len(slot)
+    var params = _params_len(slot)
+    if (series % batch != 0 or series // batch != n_obs or big_n < 0 or params % batch != 0
+            or params // batch != big_n):
         raise Error("ValueError: ARIMA fitted buffer dimensions disagree with model metadata")
-    if n_exog > 0 and _exog_len(slot) != batch * n_obs * n_exog:
-        raise Error("ValueError: ARIMA fitted exog dimensions disagree")
+    if n_exog > 0:
+        var exog = _exog_len(slot)
+        if exog % series != 0 or exog // series != n_exog:
+            raise Error("ValueError: ARIMA fitted exog dimensions disagree")
     # Borrowed blocks: the caller says whether it froze them (`call.classes`);
     # owned copies cannot change under a resident copy.
     var borrowed = slot[].series_at != 0 or slot[].params_at != 0 or slot[].exog_at != 0

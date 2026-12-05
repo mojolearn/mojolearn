@@ -584,7 +584,9 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a KMeans member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if slot[].features == 0 or len(slot[].centers) != slot[].clusters * slot[].features or len(slot[].scalars) != 4:
+    # By division too (R3-SAVE): `clusters` is the NEW word of a pickled n_clusters; a wrapped product is no match.
+    if (slot[].features == 0 or len(slot[].centers) != slot[].clusters * slot[].features
+            or len(slot[].centers) // slot[].features != slot[].clusters or len(slot[].scalars) != 4):
         raise Error("member ABI: a fitted KMeans state needs its centers and scalars blocks")
     slot[].fitted = True
 

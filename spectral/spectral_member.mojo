@@ -1208,7 +1208,7 @@ def _import_se(slot: _Slot, call: _Call) raises:
         return
     var k = slot[].components
     if (len(slot[].scalars) != 4 or Int(slot[].scalars[0]) != k or slot[].rows <= 0
-            or len(slot[].embedding) != slot[].rows * k):
+            or len(slot[].embedding) != slot[].rows * k or len(slot[].embedding) // slot[].rows != k):
         raise Error("member ABI: a fitted SpectralEmbedding state needs its embedding and scalars blocks")
     slot[].features = max(Int(slot[].scalars[2]), 0)
     slot[].fitted = True
@@ -1459,8 +1459,9 @@ def _import(slot: _Slot, call: _Call) raises:
     var rows_ok = (len(slot[].refs) == 0) if precomputed else (
         slot[].features > 0 and (slot[].borrowed != 0 or len(slot[].refs) == n * slot[].features))
     if (not rows_ok or n <= 0
-            or len(slot[].eigenvalues) != k or len(slot[].eigenvectors) != n * k
+            or len(slot[].eigenvalues) != k or len(slot[].eigenvectors) != n * k or len(slot[].eigenvectors) // n != k
             or len(slot[].diagonal) != n or len(slot[].centroids) != slot[].clusters * k
+            or (k != 0 and len(slot[].centroids) // k != slot[].clusters)
             or len(slot[].scalars) != _SCALARS):
         raise Error("member ABI: a fitted SpectralClustering state needs its training rows, eigenvalues,"
             + " eigenvectors, degree diagonal, centroids and scalars blocks")

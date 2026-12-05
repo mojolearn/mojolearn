@@ -115,6 +115,36 @@ def ann_check_stored_strides(name: String, shape: List[Int], strides: List[Int],
 # ---------------------------------------------------------------- filter
 
 
+def ann_check_stored_lists(offsets: Int, n_lists: Int, indices: Int, n: Int, codes: Int, code_count: Int,
+                           code_bound: Int) raises:
+    """THE STORED VALUES (lane R3-SAVE): the IVF kinds' searches (host and
+    resident) walk slots `list_offsets_[l] .. list_offsets_[l + 1]`, read a
+    row id from `list_indices_` at each and, for IVF-PQ, a codebook entry by
+    each `codes_` word, with no bound. A loaded, unpickled or assigned index
+    is checked once per admitted state (the door's stamp miss, never per
+    query): offsets nondecreasing inside [0, n], ids in [0, n), PQ codes in
+    [0, code_bound) (`codes` 0: no host codes to check). The shapes and
+    32-bit C storage were admitted first (`_stored`)."""
+    var off = _ANN_Q_I32P(unsafe_from_address=offsets)
+    var last = 0
+    for l in range(n_lists + 1):  # cpu-route: once per admitted fitted state
+        var value = Int(off[l])
+        if value < last or value > n:
+            raise Error("ValueError: invalid fitted list_offsets_ values")
+        last = value
+    var ids = _ANN_Q_I32P(unsafe_from_address=indices)
+    for s in range(n):  # cpu-route: once per admitted fitted state
+        var row = Int(ids[s])
+        if row < 0 or row >= n:
+            raise Error("ValueError: invalid fitted list_indices_ values")
+    if codes != 0:
+        var words = _ANN_Q_I32P(unsafe_from_address=codes)
+        for e in range(code_count):  # cpu-route: once per admitted fitted state
+            var code = Int(words[e])
+            if code < 0 or code >= code_bound:
+                raise Error("ValueError: invalid fitted codes_ values")
+
+
 def ann_mask_refusal(owner: String, n: Int) -> String:
     return ("ValueError: mojolearn " + owner + ": filter must be a boolean array of shape (" + String(n)
             + ",), one flag per indexed row")
