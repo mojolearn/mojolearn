@@ -137,8 +137,15 @@ def operation_lock_c[operation: Int](py_self: PyObjectPtr, args_ptr: PyObjectPtr
                         raise Error("TypeError: native operation lock timeout must be numeric")
                     timeout = Float64(py=args[3])
                 var acquired = False
-                with GILReleased(Python()):
-                    acquired = operation_lock_acquire(handle, blocking, timeout)
+                try:
+                    with GILReleased(Python()):
+                        acquired = operation_lock_acquire(handle, blocking, timeout)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = result
+                    _ = owner
+                    _ = args
+                    raise released_error^
                 result = PythonObject(acquired)
             elif operation == 2 or operation == 4:
                 if len(args) != (5 if operation == 4 else 2):

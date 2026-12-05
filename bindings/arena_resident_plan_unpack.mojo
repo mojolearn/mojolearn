@@ -91,8 +91,13 @@ struct ArenaResidentPlan(Movable):
                 var source_bytes = record.nbytes
                 var store = self.store_entry
                 var put_id = -1
-                with GILReleased(Python()):
-                    put_id = msel_store_put(store, source_address, source_bytes)
+                try:
+                    with GILReleased(Python()):
+                        put_id = msel_store_put(store, source_address, source_bytes)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = record
+                    raise released_error^
                 record.sid = put_id
             finally:
                 pin.release()
@@ -133,8 +138,13 @@ struct ArenaResidentPlan(Movable):
             var base_id = base.sid
             var index_id = indices.sid
             var count = indices.size
-            with GILReleased(Python()):
-                _ = msel_store_take_rows(store, base_id, n, row_bytes, index_id, count, dst)
+            try:
+                with GILReleased(Python()):
+                    _ = msel_store_take_rows(store, base_id, n, row_bytes, index_id, count, dst)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = output
+                raise released_error^
         return output
 
     def release(mut self, values: PythonObject) raises:
@@ -152,6 +162,8 @@ struct ArenaResidentPlan(Movable):
                 with GILReleased(Python()):
                     _ = msel_store_free(store, freed_id)
         except problem:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = first
             first.keep(problem)
             try:
                 self.records[key] = record^
@@ -175,6 +187,8 @@ struct ArenaResidentPlan(Movable):
                     with GILReleased(Python()):
                         _ = msel_store_free(store, freed_id)
             except problem:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = first
                 first.keep(problem)
                 failed.append(item.key)
         for i in range(len(failed)):  # driver-loop: failed records stay owned for a retry

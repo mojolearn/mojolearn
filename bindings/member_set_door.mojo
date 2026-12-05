@@ -871,8 +871,13 @@ def _member_held_call(mut opened: MemberHeldCall, x: Int, n: Int, d: Int, contex
     var plan_member = opened.held.plan.member
     var operation = opened.operation
     if opened.gil_free:
-        with GILReleased(Python()):
-            _ = member_call(plan_member, operation, call)
+        try:
+            with GILReleased(Python()):
+                _ = member_call(plan_member, operation, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = dst
+            raise released_error^
     else:
         _ = member_call(plan_member, operation, call)
     _ = opened.served   # the hold (its plan words, its owner pin) outlives the call

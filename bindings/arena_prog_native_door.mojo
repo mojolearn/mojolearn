@@ -528,6 +528,9 @@ def metrics_run_plan_slots(plan: MetricProgramPlan, inputs: List[PythonObject], 
         with GILReleased(Python()):
             arena = metric_slots_run(pin.route, plan, ins.addresses, ins.sizes, ins.slots)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = ins
+        _ = pin
         var cleanup = metric_inputs_release(ins)
         if cleanup.byte_length() > 0:
             raise metric_inputs_cleanup_error(error, cleanup)
