@@ -730,6 +730,15 @@ def _mlp_public_forward(model: PythonObject, fields: PythonObject, source: Pytho
     var x = xseq_as_f32_c(source, 2, "X", context)
     var rows = Int(py=x.shape[0])
     var columns = Int(py=x.shape[1])
+    # The old door's order (f2ed0dbf1e bindings/xseq_neural_native_door.mojo `_mlp_forward`): the width check right
+    # after X, before the fitted arrays, the activation codes and the route; a wrong-width X together with an edited
+    # setting or route raised the width words first (round 2 R2-NN; de1a84629b checked it after them, and on a hit
+    # only in the member). The member's own check stays (same words). Per call: the one field read and compare the
+    # old door made per call.
+    var n_features = py_item(fields, nk[].k_n_features_in_)
+    if not Bool(py=PythonObject(columns) == n_features):
+        raise Error("X has " + String(columns) + " features, the model was fitted on "
+                    + String(py=py_call(bt[].t_str, n_features)))
     var route = xseq_route(model, fields, context)
     var words = _mlp_words(fields, context)
     var outputs = Int(words[2])
@@ -745,11 +754,8 @@ def _mlp_public_forward(model: PythonObject, fields: PythonObject, source: Pytho
         state = held.state
         keeper = held.keeper
     else:
-        # The old door's order: the width check, then the layers packed
+        # The old door's order: the width check (made above, before the route), then the layers packed
         # against X's width, then the output check.
-        if not Bool(py=PythonObject(columns) == py_item(fields, nk[].k_n_features_in_)):
-            raise Error("X has " + String(columns) + " features, the model was fitted on "
-                        + String(py=py_call(bt[].t_str, py_item(fields, nk[].k_n_features_in_))))
         # The import reads what the old predict read (audit A7, wave 5: no fit-time settings check).
         var owner = _mlp_owner(model, fields, kind, context, True)
         var fit = member_new(owner.plan)
