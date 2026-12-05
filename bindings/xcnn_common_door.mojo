@@ -1543,7 +1543,12 @@ def xcnn_res_get(fields: PythonObject, entries: PythonObject, name: String, coun
     if at >= 0:
         var old = t[].table.handles[at]
         _ = xcnn_call(xc, XC_RES_FREE, [old], List[Int]())
-        t[].table.remove(at)
+        # found again after the GIL window (miss path only): another thread on the same layer (never supported, no
+        # lock before or now) can have emptied the table meanwhile; the old dict pop raised there, an index must not
+        # run past the list
+        var again = t[].table.find(name)
+        if again >= 0:
+            t[].table.remove(again)
     var handle = xcnn_call(xc, XC_RES_ALLOC, List[Int](), [n])
     t[].table.add(name, handle, n)
     _ = owner   # the record the pointer above reads stays alive through every call above
