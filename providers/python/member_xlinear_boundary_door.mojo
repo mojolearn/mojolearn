@@ -75,6 +75,7 @@ from core.xlinear_member import (
     XL_MEMBER_BLOCK_ACTIVE, XL_MEMBER_LASSO_CV, XL_MEMBER_ELASTIC_NET_CV, XL_MEMBER_LOGISTIC_CV, XL_MEMBER_ISOTONIC,
     XL_MEMBER_BLOCK_ALPHAS, XL_MEMBER_BLOCK_MSE_PATH, XL_MEMBER_BLOCK_SCORES, XL_MEMBER_BLOCK_THRESHOLDS,
     XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR, xl_member_param_count,
+    XL_MEMBER_VIEWS_READ,
 )
 from bindings.classical_labels_door import labels_full_f32
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_OP_COUNT
@@ -105,7 +106,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE_SAMPLES
 from core.sgd_member import (
     SGD_MEMBER_PA_REGRESSOR, SGD_MEMBER_CLASSIFIER, SGD_MEMBER_PA_CLASSIFIER, SGD_MEMBER_ONE_CLASS,
-    SGD_MEMBER_PARAMS, SGD_MEMBER_BLOCK_FIT_LOOP, SGD_MEMBER_PROBA_ASKED,
+    SGD_MEMBER_PARAMS, SGD_MEMBER_BLOCK_FIT_LOOP, SGD_MEMBER_PROBA_ASKED, SGD_MEMBER_VIEWS_READ,
 )
 from providers.python.member_sgd_boundary_door import (
     sgd_member_words, sgd_member_state, sgd_member_kind_refuse, sgd_batch_refuse,
@@ -2172,7 +2173,11 @@ def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, sourc
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.dst = MemberMatrix(labels_address(prediction), x.rows, 1)
-    call.flags = 0 if x.finite else MEMBER_X_UNTESTED
+    # an Sgd regressor's decision reads its published coef_ / intercept_
+    # views on this call (SGD_MEMBER_VIEWS_READ, lane R2-LIN); an XLinear
+    # regressor's coef_ already views the block its decision reads
+    call.flags = ((0 if x.finite else MEMBER_X_UNTESTED)
+        | (SGD_MEMBER_VIEWS_READ if held.plan.family == MEMBER_FAMILY_SGD else 0))
     var py = Python()
     try:
         with GILReleased(py):
@@ -2575,7 +2580,10 @@ def xl_classifier_public_query(model: PythonObject, fields: PythonObject, source
         operation = MEMBER_OP_DECISION
     if x.rows > 0:
         call.x = MemberMatrix(x.address, x.rows, x.cols)
-        call.flags = 0 if x.finite else MEMBER_X_UNTESTED
+        # the decision reads the published coef_ / intercept_ views on this
+        # call (lane R2-LIN: the old door built its block from them per call)
+        call.flags = ((0 if x.finite else MEMBER_X_UNTESTED)
+            | (SGD_MEMBER_VIEWS_READ if held.plan.family == MEMBER_FAMILY_SGD else XL_MEMBER_VIEWS_READ))
         var py = Python()
         try:
             with GILReleased(py):
@@ -2808,7 +2816,9 @@ def _xl_sgd_query(model: PythonObject, held: MemberHeldView, x: AdmittedX, opera
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.address, x.rows, x.cols)
     call.dst = dst
-    call.flags = (0 if x.finite else MEMBER_X_UNTESTED) | extra_flags
+    # SGD_MEMBER_VIEWS_READ (lane R2-LIN): the decision reads the published
+    # coef_ / intercept_ (offset_) views on this call, as the old door did
+    call.flags = (0 if x.finite else MEMBER_X_UNTESTED) | extra_flags | SGD_MEMBER_VIEWS_READ
     var py = Python()
     try:
         with GILReleased(py):
@@ -3187,7 +3197,8 @@ def xl_logistic_cv_public_proba(model: PythonObject, source: PythonObject, entri
         var query = MemberCall(held.plan.route, held.state)
         query.x = MemberMatrix(x.address, x.rows, x.cols)
         query.dst = MemberMatrix(labels_address(result), x.rows, width)
-        query.flags = 0 if x.finite else MEMBER_X_UNTESTED
+        # XL_MEMBER_VIEWS_READ (lane R2-LIN): the published coef_ / intercept_
+        query.flags = (0 if x.finite else MEMBER_X_UNTESTED) | XL_MEMBER_VIEWS_READ
         var py = Python()
         try:
             with GILReleased(py):

@@ -224,6 +224,15 @@ comptime XL_MEMBER_BLOCK_OUTLIERS = MEMBER_BLOCK_FAMILY
 comptime XL_MEMBER_BLOCK_SIGMA = MEMBER_BLOCK_FAMILY + 8
 comptime XL_MEMBER_BLOCK_X_OFFSET = MEMBER_BLOCK_FAMILY + 9
 comptime XL_MEMBER_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY + 10
+# Family flag of a classifier kind's PREDICT / DECISION / PREDICT_PROBA /
+# SCORE (lane R2-LIN; 2^48: a family-local bit, not core/sgd_member.mojo's
+# SGD_MEMBER_VIEWS_READ 2^47, since one public door sets both): the caller
+# PUBLISHED the state's COEF / INTERCEPT blocks as the estimator's coef_ /
+# intercept_ views, so the decision reads THOSE words on this call
+# (`_cls_block_now`), as the old public door built its block from coef_ /
+# intercept_ on every call: an in-place write to the views reaches it. 0 (the
+# default, META callers, whose states publish nothing): the block kept at fit.
+comptime XL_MEMBER_VIEWS_READ = 281474976710656
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -299,10 +308,10 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     var active: List[Int32]
     # True after a fit (the training records are held), False after an import.
     var trained: Bool
-    # Classifier kinds: the class count and the decision rows T (`record`
-    # holds the fit's [coef (T x features) | intercept (T)] words the export
-    # views, and each decision builds its block from them, `_cls_block_now`;
-    # `block` only stages an import's coefficient words).
+    # Classifier kinds: the class count and the decision rows T (`block`
+    # then holds T rows of [coef | intercept], kept for callers without
+    # XL_MEMBER_VIEWS_READ; `record` the fit's [coef (T x features) |
+    # intercept (T)] words the export views, which a public decision reads).
     var classes: Int
     var outputs: Int
     # A second fitted record (the CV paths' mse_path_, LogisticRegressionCV's
@@ -1576,10 +1585,13 @@ def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) 
 
 
 def _keep_classes(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):
-    """Hold the fit's [coef (T x d) | intercept (T)] words, the words the
-    public coef_ / intercept_ views publish. No decision block is kept beside
-    them (`_cls_block_now` reads them per call; lane R2-LIN)."""
-    slot[].block = List[Float32]()
+    """Hold the fit's [coef (T x d) | intercept (T)] words (the words the
+    public coef_ / intercept_ views publish) and build the decision block (T
+    rows of [coef | intercept]) from them once, for the callers that publish
+    no views (`_cls_block_now`)."""
+    slot[].block = List[Float32](length=outputs * (d + 1), fill=0.0)
+    xl_run_block(Int(slot[].block.unsafe_ptr()), Int(record.unsafe_ptr()), Int(record.unsafe_ptr()) + 4 * outputs * d,
+        outputs, d)
     slot[].record = record^
     slot[].outputs = outputs
     slot[].features = d
@@ -1811,17 +1823,22 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     slot[].fitted = True
 
 
-def _cls_block_now(slot: _SlotP, mut scratch: List[Float32]) -> Int:
+def _cls_block_now(slot: _SlotP, call: _CallP, mut scratch: List[Float32]) -> Int:
     """The address of THIS call's decision block (T rows of [coef |
-    intercept]) of a classifier kind, read from the held record, the words
+    intercept]) of a classifier kind. Without XL_MEMBER_VIEWS_READ: the block
+    kept at fit, no work. With it (the public doors): read from the held
+    record, the words
     the public coef_ / intercept_ views publish, so an in-place write to
     those views reaches the next decision as it reached the old door, which
     built the block from coef_ / intercept_ on every call (f2ed0dbf1e
     bindings/x_linear_common_unpack.mojo `_xl_block`). One decision row (two
     classes): the record IS the block ([coef d | intercept 1]), no copy.
     T > 1 rows: the block built into `scratch`, the old door's per-call
-    T x (d + 1) copy. Lane R2-LIN: the block kept at fit since 01d51610db
-    (published as views by the wave-4f door) hid such writes."""
+    T x (d + 1) copy. Lane R2-LIN: the block kept at fit (01d51610db), read
+    by the public doors since they published views (946d238c49), hid such
+    writes."""
+    if (call[].flags & XL_MEMBER_VIEWS_READ) == 0:
+        return Int(slot[].block.unsafe_ptr())
     var outputs = slot[].outputs
     var d = slot[].features
     var words = Int(slot[].record.unsafe_ptr())
@@ -1858,7 +1875,7 @@ def _cls_codes(slot: _SlotP, call: _CallP, dst: Int) raises:
         status_at = Int(status.unsafe_ptr())
     var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_CODES, call[].x.data,
-        _cls_block_now(slot, scratch), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 1,
+        _cls_block_now(slot, call, scratch), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 1,
         0, status_at))
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
@@ -1885,7 +1902,7 @@ def _cls_decision(slot: _SlotP, call: _CallP) raises:
         status_at = Int(status.unsafe_ptr())
     var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data,
-        _cls_block_now(slot, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        _cls_block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         True, 0, 0, 0, status_at))
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
@@ -1914,7 +1931,7 @@ def _cls_proba(slot: _SlotP, call: _CallP) raises:
         status_at = Int(status.unsafe_ptr())
     var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_ROWS, call[].x.data,
-        _cls_block_now(slot, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        _cls_block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         False, 0, 0, ROWS_LRCV_PROBA, status_at))
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
