@@ -110,7 +110,7 @@ from bindings.native_unit_threads_unpack import native_unit_jobs
 from bindings.native_unit_os_threads_run import native_unit_cores
 from core.ensemble_member import (
     meta_plan_mint_with, meta_state_plans, meta_state_notices, meta_state_search_failures, meta_state_search_targets,
-    META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_NESTED,
+    meta_state_notice_cut, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_NESTED,
     META_BLOCK_WIDTHS, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_KIND_LAST,
     META_BLOCK_CAL, META_BLOCK_DRAWS, META_BLOCK_OOB, META_BLOCK_BATCHED,
     META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_BLOCK_ADA,
@@ -1173,6 +1173,9 @@ struct _PackJobs(Movable):
     # listed in `leaves` for the caller to adopt into its clone's hold.
     var collect: Bool
     var leaves: MetaPackLeaves
+    # THE NOTICE PHASES (audit L7f): the next queued state to pack, so the work-list may be drained more
+    # than once (`_stack_pack_phased` packs a stack's nested META members before their phase's notices).
+    var next: Int
 
     def __init__(out self) raises:
         self.objs = Python.list()
@@ -1182,6 +1185,7 @@ struct _PackJobs(Movable):
         self.states = List[Int]()
         self.collect = False
         self.leaves = MetaPackLeaves()
+        self.next = 0
 
 
 struct MetaPackLeaves(Movable):
@@ -1248,7 +1252,10 @@ def ensemble_member_pack(model: PythonObject, fields: PythonObject, context: Pyt
     nested META state (lane mf-meta3c) is packed into its clone through the
     work-list `_PackJobs`, after its parent, never by recursion."""
     var jobs = _PackJobs()
-    _pack_one(model, fields, context, b, plan, state, jobs)
+    if _stack_phased(plan, state):
+        _stack_pack_phased(model, fields, context, b, plan, state, jobs)
+    else:
+        _pack_one(model, fields, context, b, plan, state, jobs)
     _pack_queued(b, jobs)
 
 
@@ -1262,7 +1269,10 @@ def ensemble_member_pack_leaves(model: PythonObject, fields: PythonObject, conte
     first predict after the fit imports nothing."""
     var jobs = _PackJobs()
     jobs.collect = True
-    _pack_one(model, fields, context, b, plan, state, jobs)
+    if _stack_phased(plan, state):
+        _stack_pack_phased(model, fields, context, b, plan, state, jobs)
+    else:
+        _pack_one(model, fields, context, b, plan, state, jobs)
     jobs.collect = False
     _pack_queued(b, jobs)
     var leaves = MetaPackLeaves()
@@ -1271,17 +1281,140 @@ def ensemble_member_pack_leaves(model: PythonObject, fields: PythonObject, conte
 
 
 def _pack_queued(b: PythonObject, mut jobs: _PackJobs) raises:
-    """The work-list of `ensemble_member_pack`: the nested META states queued, packed after their parent."""
-    var next = 0
-    while next < len(jobs.states):  # driver-loop: over the nested META states queued (the work-list)
+    """The work-list of `ensemble_member_pack`: the nested META states queued, packed after their parent,
+    from the first not yet packed (`jobs.next`: a drained work-list is not packed twice)."""
+    while jobs.next < len(jobs.states):  # driver-loop: over the nested META states queued (the work-list)
         # Locals first: `jobs` is passed mutably below (it may grow).
-        var job_plan = jobs.plans[next].copy()
-        var job_state = jobs.states[next]
-        var job_model = jobs.objs[next]
-        var job_fields = jobs.fields[next]
-        var job_context = jobs.contexts[next]
+        var at = jobs.next
+        jobs.next = at + 1
+        var job_plan = jobs.plans[at].copy()
+        var job_state = jobs.states[at]
+        var job_model = jobs.objs[at]
+        var job_fields = jobs.fields[at]
+        var job_context = jobs.contexts[at]
         _pack_one(job_model, job_fields, job_context, b, job_plan, job_state, jobs)
-        next += 1
+
+
+def _stack_drain(b: PythonObject, mut jobs: _PackJobs) raises:
+    """THE NOTICE PHASES (audit L7f): the nested META members queued so far packed now, collecting no leaves
+    (only the outermost state's leaves are adopted), as the door's member set published a nested META member
+    before that set's notices."""
+    var collect = jobs.collect
+    jobs.collect = False
+    _pack_queued(b, jobs)
+    jobs.collect = collect
+
+
+def _stack_phased(plan: MemberPlan, state: Int) raises -> Bool:
+    """A public Stacking FIT's state (core `meta_state_notice_cut` >= 0: THE NOTICE PHASES), packed by
+    `_stack_pack_phased`. Every other state (a nested stack's included) by `_pack_one`."""
+    return _stack(Int(plan.params[0])) and meta_state_notice_cut(state) >= 0
+
+
+def _stack_pack_phased(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
+                       plan: MemberPlan, state: Int, mut jobs: _PackJobs) raises:
+    """THE NOTICE PHASES (audit L7f, wave 6): the PACK of a public Stacking FIT, `_pack_one`'s stack PACK
+    with each nested fit notice raised where the public door's route raised it (`_stacking_fit_run` at
+    f2ed0dbf1e: each member set's notices once that set was published, before the door's next write): the
+    full set's members packed (a nested META one too, `_stack_drain`), their notices, `estimators_`,
+    `stack_method_`, the fold units' notices, `_widths_`, `named_estimators_`, the final estimator packed and
+    set as `final_estimator_`, its notices, then `classes_` / `_binary` (the values the public fit set before)
+    and `n_features_in_`, `_fitted`. A notice that a warnings filter turns into an error so stops the fit where
+    the door's stopped, with what the door had written. Before (e149dc7b9d), every notice came after every
+    attribute: a fit stopped by its first warning looked fitted. No call into a mutual recursion: this calls
+    `_pack_queued` -> `_pack_one`, which never calls back here.
+
+    Per site: loop = one public fit; old = the same packs, writes and notices in another order; new = one
+    more word read (the cut). No data is read."""
+    var kind = Int(plan.params[0])
+    var classifier = _classifier(kind)
+    var labels = member_labels_take(fields, b) if classifier else PythonObject(None)
+    var nested = meta_state_plans(state)
+    var handles = _export_i64(plan, state, META_BLOCK_NESTED)
+    var scalars = MemberCall(plan.route, state)
+    scalars.block = MEMBER_BLOCK_SCALARS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, scalars)
+    var words = _F64P(unsafe_from_address=scalars.dst.data)
+    var features = Int(words[0])
+    var k = Int(words[1])
+    if classifier and labels is None:
+        raise Error("RuntimeError: mojolearn: a meta classifier member is packed without its labels")
+    var active = _active(fields, b)
+    if not active.ok:
+        raise Error("RuntimeError: mojolearn: the meta-estimator's estimators changed since its admission")
+    var bases = len(active.ests)
+    if len(handles) != len(nested) or bases + 1 != len(nested):
+        raise Error("RuntimeError: mojolearn: the meta member state does not match its estimators")
+    # The phases: notices [0, cut) are the full set's, then the fold units' (each owner < bases), then the
+    # final estimator's (owner == bases), in fit order.
+    var cut = meta_state_notice_cut(state)
+    var owners = List[Int]()
+    var notices = List[List[Float64]]()
+    meta_state_notices(state, owners, notices)
+    var codes = py_call(b.list, py_call(b.range, PythonObject(k)))
+    var contexts = Python.list()
+    var fitted = Python.list()
+    for u in range(bases):  # driver-loop: over the nested members (one clone and one pack each)
+        var clone = prep_estimator_clone(active.ests[u], context)
+        meta_device_handed(fields, model, clone)  # the meta-estimator's explicit device (lane vdf-meta)
+        var clone_plan = prep_estimator_plan(clone, context)
+        var clone_fields = py_call(clone_plan["fields_get"], clone, py_type(clone))
+        var clone_context = clone_plan["context"]
+        _pack_into(clone, clone_fields, clone_context, b, nested[u], handles[u],
+                   codes if classifier else PythonObject(None), jobs)
+        if jobs.collect and nested[u].family != MEMBER_FAMILY_ENSEMBLE:
+            jobs.leaves.add(clone, clone_plan, clone_context, nested[u], handles[u], u, u)
+        _ = py_call(fitted.append, clone)
+        _ = py_call(contexts.append, clone_context)
+    _stack_drain(b, jobs)
+    var full_end = min(cut, len(owners))
+    for i in range(full_end):  # driver-loop: over the full set's notices (a few warnings each)
+        if owners[i] < bases:
+            member_fit_notices_raise(notices[i], contexts[owners[i]])
+    py_setattr(model, "estimators_", fitted)
+    var methods = Python.list()
+    var widths = Python.list()
+    var width_words = _export_i64(plan, state, META_BLOCK_WIDTHS)
+    for u in range(bases):  # driver-loop: over the stacked members
+        var method = _stack_method(fields, active.ests[u], classifier, context)
+        _ = py_call(methods.append, PythonObject(_stack_name(method)))
+        _ = py_call(widths.append, PythonObject(width_words[u]))
+    py_setattr(model, "stack_method_", methods)
+    var final_at = len(owners)
+    for i in range(full_end, len(owners)):  # driver-loop: over the later notices (the final's first index)
+        if owners[i] == bases:
+            final_at = i
+            break
+    for i in range(full_end, final_at):  # driver-loop: over the fold units' notices (a few warnings each)
+        if owners[i] < bases:
+            member_fit_notices_raise(notices[i], contexts[owners[i]])
+    py_setattr(model, "_widths_", widths)
+    var named = Python.dict()
+    for u in range(bases):  # driver-loop: over the nested members
+        py_setitem(named, active.names[u], fitted[u])
+    py_setattr(model, "named_estimators_", named)
+    var final = py_get(fields, "final_estimator")
+    if final is None:
+        final = py_get(py_get(context, "native_estimator_defaults"), "LogisticRegression" if classifier else "Ridge")
+    var final_ = prep_estimator_clone(final, context)
+    meta_device_handed(fields, model, final_)  # the meta-estimator's explicit device (lane vdf-meta)
+    var final_plan = prep_estimator_plan(final_, context)
+    var final_fields = py_call(final_plan["fields_get"], final_, py_type(final_))
+    var final_context = final_plan["context"]
+    _pack_into(final_, final_fields, final_context, b, nested[bases], handles[bases],
+               codes if classifier else PythonObject(None), jobs)
+    if jobs.collect and nested[bases].family != MEMBER_FAMILY_ENSEMBLE:
+        jobs.leaves.add(final_, final_plan, final_context, nested[bases], handles[bases], bases, bases)
+    py_setattr(model, "final_estimator_", final_)
+    _stack_drain(b, jobs)
+    for i in range(final_at, len(owners)):  # driver-loop: over the final estimator's notices (a few warnings)
+        if owners[i] == bases:
+            member_fit_notices_raise(notices[i], final_context)
+    if classifier:
+        py_setattr(model, "classes_", labels)
+        py_setattr(model, "_binary", PythonObject(k == 2))
+    py_setattr(model, "n_features_in_", PythonObject(features))
+    py_setattr(model, "_fitted", PythonObject(True))
 
 
 def _pack_one(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,

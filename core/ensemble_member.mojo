@@ -1059,6 +1059,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # The nested fit notices, in fit order: the nested member index and its words.
     var notice_owner: List[Int]
     var notice_words: List[List[Float64]]
+    # THE NOTICE PHASES (audit L7f, a public Stacking FIT under THE DOOR'S FOLDS): how many of the notices
+    # above the full set's fits left (its members' notices first, then the folds', then the final's); -1
+    # otherwise. The PACK raises each phase where the door raised it (`meta_state_notice_cut`).
+    var notice_cut: Int
     var fail_notices: List[List[Float64]]  # a failed FIT's notices to raise before its words (wave 4j)
     # Lane mf-meta3b. The entry's settings words and a stack's user folds;
     # THE UNIT KINDS' base plan and mask (the entry's; `plans` / `masks` hold
@@ -1207,6 +1211,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.iota = List[Int32]()
         self.notice_owner = List[Int]()
         self.notice_words = List[List[Float64]]()
+        self.notice_cut = -1
         self.fail_notices = List[List[Float64]]()
         self.words = List[Float64]()
         self.fold_train = List[List[Int32]]()
@@ -1410,6 +1415,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].meta32 = List[Float32]()
     slot[].notice_owner = List[Int]()
     slot[].notice_words = List[List[Float64]]()
+    slot[].notice_cut = -1
     slot[].unit_held = List[List[Int32]]()
     slot[].unit_codes = List[List[Int32]]()
     slot[].unit_rows = List[List[Int32]]()
@@ -2716,6 +2722,9 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         _fit_set(full, call, bases)
     _keep_states(slot, full, 0)
+    if door_folds:
+        # THE NOTICE PHASES (audit L7f): the full set's notices end here (the door raised them after that set).
+        slot[].notice_cut = len(slot[].notice_owner)
     _nested_outputs(slot)
     var counts = _stack_counts(slot, k, every)
     # THE TEST ROWS BY NUMBER (the door's `indexable`, its full fit's kind masks): inside a resident scope,
@@ -6512,6 +6521,13 @@ def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[F
     words = slot[].notice_words.copy()
     slot[].notice_owner = List[Int]()
     slot[].notice_words = List[List[Float64]]()
+
+
+def meta_state_notice_cut(state: Int) raises -> Int:
+    """PACK (audit L7f): THE NOTICE PHASES of a public Stacking FIT, read BEFORE `meta_state_notices` hands
+    the notices over: how many of them the full set left (the first phase), else -1 (one phase)."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    return slot[].notice_cut
 
 
 def meta_state_search_failures(state: Int, mut fit_failed: List[String], mut score_failed: List[String]) raises:
