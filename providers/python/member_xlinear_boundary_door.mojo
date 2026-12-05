@@ -1416,12 +1416,11 @@ def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: Member
 # bindings/x_linear_regressors_pack.mojo `xl_fit_glm_pack`, `xl_fit_huber_pack`,
 # `xl_fit_lars_pack`, `xl_fit_quantile_pack`.
 #
-# THE SPLIT of the shared regressor predict: a regressor fitted on its member
-# holds `_link` in its fields (a GLM's fit always wrote it; a converted kind's fit
-# writes its identity link too), and the old predict already read `_link` on
-# every call, so the split costs the regressors still on the old door nothing.
-# A model saved before its kind was converted (no `_link`) predicts through the
-# old door's decision, as before.
+# THE LINK of the shared regressor predict: a GLM's fit writes `_link` in its
+# fields (as the old `xl_fit_glm_pack`); every other regressor kind's predict
+# reads the class's `_link` (LINK_IDENTITY), as the old predict did (lane
+# R2-LIN: no `_link` written for them); an Sgd regressor's fit writes the mark
+# XL_LINK_SGD_MEMBER (design item D3 of w7-round2-R2-LIN-RESULT.md).
 
 
 def _xl_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObject) raises -> MemberPlan:
@@ -1497,7 +1496,7 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
     write) and point `coef_` at a view of its COEF block; `fit`: also the
     other fitted attributes in the old pack's order (coef_, intercept_,
-    n_iter_, n_features_in_), then `_link`. Returns the owner. Used by fit
+    n_iter_, n_features_in_), then a GLM's `_link`. Returns the owner. Used by fit
     and by the hold's import fallback (the re-point)."""
     var nk = x_linear_keys()
     var call = MemberCall(plan.route, state)
@@ -1620,7 +1619,12 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         call.flags = 0
         py_setitem(fields, nk[].k_outliers_, _xl_huber_mask(PythonObject(None), call.dst.data, call.dst.cols))
-    py_setitem(fields, nk[].k__link, PythonObject(link))
+    if plan.kind <= 2:
+        # `_link` in the fields for the GLMs only, as the old `xl_fit_glm_pack`
+        # (lane R2-LIN: every other kind's predict reads the class's
+        # `_link`, LINK_IDENTITY, as the old door did; written for every
+        # regressor since wave 4c)
+        py_setitem(fields, nk[].k__link, PythonObject(link))
     member_held_view_identify(owner, keys, _xl_posterior_keys(fields, plan, blocks))
     return owner
 
@@ -2463,7 +2467,7 @@ def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context
     estimator's held owner (one record write) and point `coef_` (T, d) and
     `intercept_` (T,) at views of its COEF / INTERCEPT blocks; `fit`: the old
     `xl_fit_ridge_classifier_pack` order (classes_, coef_, intercept_,
-    n_features_in_), then `_link` (the mark the public decision splits on).
+    n_features_in_; no `_link`, as the old pack).
     Returns the owner. Used by fit and by the hold's import fallback."""
     var nk = x_linear_keys()
     var call = MemberCall(plan.route, state)
@@ -2500,8 +2504,9 @@ def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context
     member_held_key(keys, intercept, intercept_address)
     member_held_view_identify(owner, keys, List[Int]())
     if fit:
+        # no `_link` in the fields (lane R2-LIN): the old classifier packs
+        # wrote none and no classifier query reads it
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-        py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY))
     return owner
 
 
@@ -2691,7 +2696,7 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     else (d,)) and `intercept_` ((T,); SGDOneClassSVM `offset_` (1,)) at
     views of its COEF / INTERCEPT blocks; `fit`: the old
     `xl_fit_sgd_*_pack` order (classes_, n_iter_, t_, n_features_in_,
-    fit_loop_, coef_, intercept_ / offset_), then `_link` (the split mark;
+    fit_loop_, coef_, intercept_ / offset_), then a regressor's `_link` (the split mark;
     SGDOneClassSVM has none). Returns the owner. Used by fit and by the
     hold's import fallback (`fit` False: the two re-pointed fields only)."""
     var nk = x_linear_keys()
@@ -2756,8 +2761,11 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     else:
         py_setitem(fields, nk[].k_intercept_, intercept)
     member_held_view_identify(owner, keys, List[Int]())
-    if fit and kind != SGD_MEMBER_ONE_CLASS:
-        py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY if classifier else XL_LINK_SGD_MEMBER))
+    if fit and kind != SGD_MEMBER_ONE_CLASS and not classifier:
+        # the regressors' split mark (design item D3: the old door wrote no
+        # `_link`); a classifier gets none (lane R2-LIN: the old pack wrote
+        # none and no classifier query reads it)
+        py_setitem(fields, nk[].k__link, PythonObject(XL_LINK_SGD_MEMBER))
     return owner
 
 
@@ -3235,7 +3243,6 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
     var view_call = MemberCall(plan.route, state)
     _xl_logistic_cv_pack(fields, context, plan, view_call, labels.classes, kp, k, 4)
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-    py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY))
     return model
 
 
