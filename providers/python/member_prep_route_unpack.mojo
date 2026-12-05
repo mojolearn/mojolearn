@@ -92,15 +92,21 @@ def prep_member_resolve(family: Int, route: DeviceRoute) raises -> MemberRef:
         if (family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_SELECT) or (
                 String(error).find("provider is not published") < 0):
             raise error^
+    # The capability probe `member_resolve_family` makes, through this image's entry.
+    var probe = MemberCall(route)
+    var member = MemberRef(prep_member_local(family, route), 0)
+    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
+    return member
+
+
+def prep_member_local(family: Int, route: DeviceRoute) -> EntryRef:
+    """The Prep (`MEMBER_FAMILY_PREP`) or else the Select member entry compiled into THIS image, with the layout word
+    the member table gives a published entry of `route`'s tier and vendor (`entry_ref_word`, core/member_families.mojo
+    `_member_slot`). No table read."""
     var local: NativeDescriptorCall = select_member_v2
     if family == MEMBER_FAMILY_PREP:
         local = prep_member_v2
-    var entry = EntryRef(local, entry_ref_word(route.mode, route.vendor, MEMBER_OPERATION_COUNT))
-    # The capability probe `member_resolve_family` makes, through this image's entry.
-    var probe = MemberCall(route)
-    var member = MemberRef(entry, 0)
-    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
-    return member
+    return EntryRef(local, entry_ref_word(route.mode, route.vendor, MEMBER_OPERATION_COUNT))
 
 
 def prep_route_admit(model: PythonObject, entries: PythonObject, context: PythonObject, mut owner: MemberOwner,
@@ -152,17 +158,17 @@ def prep_route_flags(entries: PythonObject, caps: XprepCaps) raises -> Int:
     return flags
 
 
-def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: Int) raises -> Bool:
-    """Audit lane A6g (item 4a): the route of a public preprocessing FUNCTION (f_classif, chi2, f_regression,
-    r_regression, mutual_info_classif, mutual_info_regression) on the member `family`, decided once per call before
-    any row is read. Those functions' doors needed only the x_prep transport of `entries` (`xprep_caps`); the
-    member is published by the PREPROCESSING image of the same tier and vendor (`select_member_publish`, beside the
-    scaler table), which a process may not have loaded (a function called before any scaler, `device='cpu'` beside a
-    GPU set) or a tier set may not ship. So the route is the transport's own: its tier and vendor words, its entry
-    and the PREP_ROUTE_* words `prep_route_admit` derives (no scaler table read), then the member resolved. False,
-    raising nothing, when any of that refuses: the caller then runs the door's own route, which refuses (or serves)
-    exactly where and as it did. Per call: the `xprep_caps` reads the door's run made, one member table read and one
-    capability call."""
+def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: Int) raises -> String:
+    """The route of a public preprocessing FUNCTION (f_classif, chi2, f_regression, r_regression,
+    mutual_info_classif, mutual_info_regression) on the member `family`, decided once per call before any row is read
+    (audit lane A6g item 4a; wave 7b PREP-IMG). Those functions' doors needed only the x_prep transport of `entries`
+    (`xprep_caps`), so the route is the transport's own: its tier and vendor words, its entry and the PREP_ROUTE_*
+    words `prep_route_admit` derives. The member is the one compiled into THIS image (`prep_member_local`): the
+    function makes and frees its state inside the call, so nothing is shared with another binary, no member table is
+    read and no capability is asked (the doors never read one). Per call: the `xprep_caps` reads the door's run made.
+    Returns the empty String when routed; else the text of the transport's refusal (an image that publishes no
+    x_prep transport), which the caller raises where its door's run raised it (`EncProg.run`'s `xprep_caps`: after
+    X, the targets and their checks), so the refusal, its words and its order are the door's."""
     try:
         var caps = xprep_caps(entries)
         var vendor = entry_ref_vendor(caps.key)
@@ -174,10 +180,10 @@ def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: I
         route.flags = prep_route_flags(entries, caps)
         owner.plan.route = route
         owner.pins = entries
-        owner.plan.member = member_resolve_family(family, owner.plan.route)
-    except:
-        return False
-    return True
+    except error:
+        return String(error)
+    owner.plan.member = MemberRef(prep_member_local(family, owner.plan.route), 0)
+    return String()
 
 
 def prep_stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
