@@ -33,7 +33,7 @@ from core.native_archive_unicode import archive_text_equal, archive_text_string
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from std.math import isfinite
 from core.host_finite_scan import host_finite_status
-from core.host_archive_impl import host_archive_unique_i32
+from core.host_archive_impl import host_archive_unique_i32, host_archive_mean_f64
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 
 
@@ -205,6 +205,12 @@ def archive_i32(member: NativeArchiveDecoded, index: Int) raises -> Int:
 def archive_f64(member: NativeArchiveDecoded, index: Int) raises -> Float64:
     """Element `index` (C order) of a float64 member (`classical_f64`)."""
     return bitcast[DType.float64](archive_data_word(member.layout.payload, 8 * archive_physical(member, index), 8))
+
+
+def archive_f32(member: NativeArchiveDecoded, index: Int) raises -> Float64:
+    """Element `index` (C order) of a float32 member, widened exactly."""
+    var word = archive_data_word(member.layout.payload, 4 * archive_physical(member, index), 4)
+    return Float64(bitcast[DType.float32](UInt32(word)))
 
 
 def archive_meta_word(member: NativeArchiveDecoded, index: Int) raises -> Int:
@@ -1689,3 +1695,131 @@ def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
         if name == text:
             return True
     return False
+
+
+# ---- Gaussian process classifier (GaussianProcessClassifier load, `mojolearn.gpc.v1`; lane ARCH2) ----
+# blocks: kinds, kparams, ls_len, ls, then (tail) x, classes, y, L, pi, wsr, lml, n_iter, nb.
+# ints: the six meta words, the node kinds (nodes), the node lengths (nodes), then (tail) n_iter and nb (n_est each).
+# reals: the node parameters (nodes, float32 widened), the scale table (float32 widened), then (tail) lml (n_est)
+# and, multiclass only, its mean (Array.sum's ascending binary64 reduction / n_est, as before).
+comptime ARCHIVE_GPC_KINDS = 0
+comptime ARCHIVE_GPC_PARAMS = 1
+comptime ARCHIVE_GPC_LENGTHS = 2
+comptime ARCHIVE_GPC_SCALES = 3
+comptime ARCHIVE_GPC_X = 4
+comptime ARCHIVE_GPC_CLASSES = 5
+comptime ARCHIVE_GPC_Y = 6
+comptime ARCHIVE_GPC_L = 7
+comptime ARCHIVE_GPC_PI = 8
+comptime ARCHIVE_GPC_WSR = 9
+
+
+def native_archive_gpc_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int) raises -> NativeArchivePlan:
+    """GaussianProcessClassifier.load, first part (the old `host_archive_gpc`,
+    in its order): the saved mode, meta (6), the four kernel arrays, and
+    their agreement (`GPArchiveKernelPlan.valid`: one parameter and one
+    length per node, the lengths summing to meta's scale count). The words
+    are read byte-wise from the members in place (the old plan made typed
+    loads at the published Arrays' addresses; a stored member's words sit at
+    the raw file offset, not aligned in general). The adapter then builds the
+    saved kernel object from the plan (PACK) and calls the tail."""
+    var plan = NativeArchivePlan()
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var meta = archive_held(members, "meta", "<i8", 6)
+    var kinds = archive_exact(members, "kinds", "<i4")
+    var parameters = archive_exact(members, "kparams", "<f4")
+    var lengths = archive_exact(members, "ls_len", "<i4")
+    var scales = archive_exact(members, "ls", "<f4")
+    plan.ints = _archive_words_i64(members[meta])
+    var nodes = members[kinds].layout.count
+    var parameter_count = members[parameters].layout.count
+    var length_count = members[lengths].layout.count
+    var total = 0
+    for i in range(length_count):  # driver-loop: saved postfix node metadata, same validation order
+        total += archive_i32(members[lengths], i)
+    if parameter_count != nodes or length_count != nodes or total != plan.ints[4]:
+        raise Error(archive_where() + " kernel arrays disagree with each other")
+    for i in range(nodes):  # driver-loop: saved postfix node kinds
+        plan.ints.append(archive_i32(members[kinds], i))
+    for i in range(nodes):  # driver-loop: saved postfix node lengths
+        plan.ints.append(archive_i32(members[lengths], i))
+    for i in range(nodes):  # driver-loop: saved postfix node parameters
+        plan.reals.append(archive_f32(members[parameters], i))
+    for i in range(members[scales].layout.count):  # driver-loop: the saved length-scale table
+        plan.reals.append(archive_f32(members[scales], i))
+    plan.blocks = [kinds, parameters, lengths, scales]
+    return plan^
+
+
+def _archive_gpc_rows(members: List[NativeArchiveDecoded], name: String, dtype: String, count: Int,
+                      width: Int) raises -> Int:
+    """`host_archive_gpc_rows`: a (count, width) block, or a (count,) vector
+    when width is 0, refused as `{path!r} {name} has shape {shape}`."""
+    var want = archive_dims(count)
+    if width != 0:
+        want.append(width)
+    var index = archive_exact(members, name, dtype)
+    ref got = members[index].layout.shape
+    var same = len(got) == len(want)
+    if same:
+        for i in range(len(want)):  # small-loop(rank): one member's dimensions
+            same = same and got[i] == want[i]
+    if not same:
+        raise Error(archive_where() + " " + name + " has shape " + archive_shape_text(got))
+    return index
+
+
+def native_archive_gpc_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
+                            print_mode: Int, ancestry: ArchiveClass) raises:
+    """GaussianProcessClassifier.load, second part (after the saved kernel
+    object): max_iter_predict, the saving class (with the layout check), x
+    against meta, the classes and the binary-fit count, then the seven
+    per-fit blocks with their shapes, and the per-fit scalars."""
+    var n_train = plan.ints[0]
+    var n_features = plan.ints[1]
+    var n_est = plan.ints[2]
+    var max_iter = plan.ints[3]
+    var n_classes = plan.ints[5]
+    if max_iter < 1:
+        raise Error("mojolearn GaussianProcessClassifier: max_iter_predict must be at least 1, got " + String(max_iter))
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    var x = archive_exact(members, "x", "<f4")
+    ref xs = members[x].layout.shape
+    if len(xs) != 2 or xs[0] != n_train or xs[1] != n_features:
+        raise Error(archive_where() + " x has shape " + archive_shape_text(xs) + ", meta says ("
+                    + String(n_train) + ", " + String(n_features) + ")")
+    var classes = native_archive_field_index(members, "classes")
+    if classes < 0:
+        raise Error(archive_where() + " has no classes member")
+    var count = archive_class_count(members, classes, numpy)
+    var want = 1 if n_classes == 2 else n_classes
+    if count != n_classes or n_classes < 2 or n_est != want:
+        raise Error(archive_where() + " holds " + String(count) + " classes and " + String(n_est)
+                    + " binary fits for n_classes " + String(n_classes))
+    var n = n_train
+    var ys = _archive_gpc_rows(members, "y", "<f4", n_est, n)
+    var factors = _archive_gpc_rows(members, "L", "<f4", n_est, archive_mul(n, n))
+    var pis = _archive_gpc_rows(members, "pi", "<f4", n_est, n)
+    var wsrs = _archive_gpc_rows(members, "wsr", "<f4", n_est, n)
+    var likelihoods = _archive_gpc_rows(members, "lml", "<f8", n_est, 0)
+    var iterations = _archive_gpc_rows(members, "n_iter", "<i8", n_est, 0)
+    var panels = _archive_gpc_rows(members, "nb", "<i8", n_est, 0)
+    for i in range(n_est):  # driver-loop: saved per-class Laplace scalars
+        plan.ints.append(archive_i64(members[iterations], i))
+    for i in range(n_est):  # driver-loop: saved per-class Laplace scalars
+        plan.ints.append(archive_i64(members[panels], i))
+    var lml = List[Float64](capacity=n_est)
+    for i in range(n_est):  # driver-loop: saved per-class Laplace scalars
+        lml.append(archive_f64(members[likelihoods], i))
+        plan.reals.append(lml[i])
+    if n_classes != 2:
+        # Array.sum's ascending binary64 reduction over the saved values (as the old loader summed the
+        # published Array), over an owned aligned copy of the n_est words.
+        plan.reals.append(host_archive_mean_f64(Int(lml.unsafe_ptr()), n_est))
+        _ = lml^
+    plan.blocks.append(x)
+    plan.blocks.append(classes)
+    plan.blocks.append(ys)
+    plan.blocks.append(factors)
+    plan.blocks.append(pis)
+    plan.blocks.append(wsrs)

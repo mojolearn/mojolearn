@@ -6,8 +6,7 @@ from core.mode_answer import MODE_FAMILY_GBDT, answer_mode_word
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.py_cpython_table import cpython_table
-from core.gp_native_api import GPKernelView
-from core.gp_native_archive import GPArchiveKernelPlan
+from core.gp_native_archive import gp_archive_scale_span
 from bindings.native_loaded_module_door import native_loaded_module
 from std.memory import bitcast
 from std.math import isfinite
@@ -24,7 +23,7 @@ from core.native_archive_read import NativeArchiveDecoded, native_archive_read_s
 from core.native_archive_linear import native_archive_string, native_archive_ancestry_matches, native_linear_archive_plan
 from bindings.classical_arrays_door import classical_numpy, classical_i64, classical_f64, classical_wrap_array, classical_array, classical_address, classical_is_array
 from bindings.host_array_native_pack import host_archive_typed
-from core.host_archive_impl import host_archive_copy_f32, host_archive_unique_i32, host_archive_mean_f64, host_archive_reorder_f32, host_archive_reorder_bytes, host_archive_copy_words, host_archive_support_bound, host_archive_svc_gather
+from core.host_archive_impl import host_archive_copy_f32, host_archive_unique_i32, host_archive_reorder_f32, host_archive_reorder_bytes, host_archive_copy_words, host_archive_support_bound, host_archive_svc_gather
 from bindings.standard_archive_native_pack import standard_archive_decoded
 from std.python import PythonObject
 from bindings.py_balanced import py_fields, py_setitem
@@ -61,7 +60,8 @@ from core.native_archive_reader import (
     native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE, native_archive_spectral_plan, native_archive_gpr_plan,
     native_archive_iforest_plan, native_archive_public_iforest_plan, native_archive_public_iforest_tail,
     ArchiveClass, native_archive_forest_device, native_archive_text_check, native_archive_public_gbdt_meta,
-    native_archive_gpr_class,
+    native_archive_gpr_class, native_archive_gpc_plan, native_archive_gpc_tail, ARCHIVE_GPC_KINDS, ARCHIVE_GPC_SCALES,
+    ARCHIVE_GPC_X, ARCHIVE_GPC_CLASSES, ARCHIVE_GPC_Y, ARCHIVE_GPC_L, ARCHIVE_GPC_PI, ARCHIVE_GPC_WSR,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -1456,11 +1456,23 @@ def host_archive_reshape_words(array: PythonObject, shape: PythonObject, dtype: 
     return result
 
 
-def host_archive_gp_row(array: PythonObject, row: Int, cols: Int, shape: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
+def host_archive_member_row(member: NativeArchiveDecoded, row: Int, cols: Int, shape: PythonObject,
+                            context: PythonObject) raises -> PythonObject:
+    """Row `row` of a stored (count, cols) float32 member, copied byte-wise
+    from the member in place into a fresh Array of `shape` (lane ARCH2: the
+    old `host_archive_gp_row` copied it from the published, reordered Array:
+    two copies of every word, and typed loads; the member's words sit at the
+    raw file offset, not aligned in general). The reader checked the shape."""
     var result = host_archive_typed(shape, "<f4", context)
-    host_archive_copy_f32(Int(py=classical_address(array)) + row * Int(py=array.strides[0]), 0,
-                          Int(py=array.strides[1]), 1, cols, Int(py=classical_address(result)))
+    if len(member.layout.shape) < 2:
+        # n_train == 0 gives a (count,) member: the old row read `array.strides[1]` of the 1-D Array.
+        raise Error("IndexError: tuple index out of range")
+    var strides = archive_contiguous_strides(member.layout.shape, 4, member.layout.fortran)
+    var dims = List[Int](length=1, fill=cols)
+    var steps = List[Int](length=1, fill=strides[1])
+    archive_copy_bytes(member.layout.payload.address + row * strides[0], dims, steps, cols, 4,
+                       Int(py=classical_address(result)))
+    _ = member
     _ = result  # keep the Python object alive through the native call above
     return result
 
@@ -1541,35 +1553,29 @@ def host_archive_gpr(cls: PythonObject, members: List[NativeArchiveDecoded], pat
     return model
 
 
-def host_archive_gpc_rows(arrays: PythonObject, name: String, dtype: String, count: Int, width: Int,
-                          path: PythonObject, context: PythonObject) raises -> PythonObject:
-    """GaussianProcessClassifier.load's `rows`: a (count, width) block, or a
-    (count,) vector when width is 0, refused as `{path!r} {name} has shape {shape}`."""
-    var value = _archive_exact(arrays, name, dtype, context)
-    var shape = Python.tuple(count, width) if width != 0 else Python.tuple(count)
-    if Bool(py=value.shape != shape):
-        raise Error(host_archive_where(path, context) + " " + name + " has shape " + _archive_builtin_repr(value.shape))
-    return value
+# host_archive_gpc_rows: moved to core/native_archive_reader.mojo `_archive_gpc_rows` (lane ARCH2, wave 6) with its
+# one caller, the GaussianProcessClassifier loader.
 
 
-def host_archive_gpc_nodes(plan: GPArchiveKernelPlan, where: String) raises -> PythonObject:
+def host_archive_gpc_nodes(plan: NativeArchivePlan, node_count: Int, scale_count: Int) raises -> PythonObject:
+    """PACK of the saved kernel's postfix nodes from the reader's plan
+    (`native_archive_gpc_plan`, which checked their agreement): ints[6 ..]
+    the kinds then the lengths, reals[0 ..] the parameters then the scales."""
     # These are output scalar identity pins, not numerical working state.
     # The old table boxed each source scale once; overlapping/negative slices
     # can reuse that exact object in multiple public saved-kernel nodes.
-    var scale_pins = List[PythonObject](capacity=plan.view.scale_count)
-    for i in range(plan.view.scale_count):  # PACK immutable saved scale objects under the GIL
-        scale_pins.append(PythonObject(plan.scale(i)))
-    if not plan.valid():
-        raise Error(where + " kernel arrays disagree with each other")
+    var scale_pins = List[PythonObject](capacity=scale_count)
+    for i in range(scale_count):  # PACK immutable saved scale objects under the GIL
+        scale_pins.append(PythonObject(plan.reals[node_count + i]))
     ref cpy = Python().cpython()
     var api = cpython_table()
-    var raw = api[].PyList_New(plan.view.nodes)
+    var raw = api[].PyList_New(node_count)
     if not raw:
         raise cpy.unsafe_get_error()
     var nodes = PythonObject(from_owned=raw)
     var offset = 0
-    for i in range(plan.view.nodes):  # PACK saved postfix node metadata in original order
-        var span = plan.span(i, offset)
+    for i in range(node_count):  # PACK saved postfix node metadata in original order
+        var span = gp_archive_scale_span(plan.ints[6 + node_count + i], offset, scale_count)
         var raw_scales = api[].PyList_New(span.count)
         if not raw_scales:
             raise cpy.unsafe_get_error()
@@ -1577,7 +1583,7 @@ def host_archive_gpc_nodes(plan: GPArchiveKernelPlan, where: String) raises -> P
         for j in range(span.count):  # PACK retained scalar identities through exact list slots
             if api[].PyList_SetItem(raw_scales, j, cpy.Py_NewRef(scale_pins[span.start + j]._obj_ptr)) != 0:
                 raise cpy.unsafe_get_error()
-        var node = Python.tuple(PythonObject(plan.kind(i)), PythonObject(plan.parameter_value(i)), node_scales)
+        var node = Python.tuple(PythonObject(plan.ints[6 + i]), PythonObject(plan.reals[i]), node_scales)
         if api[].PyList_SetItem(raw, i, node.steal_data()) != 0:
             raise cpy.unsafe_get_error()
         offset = span.next_offset
@@ -1586,42 +1592,38 @@ def host_archive_gpc_nodes(plan: GPArchiveKernelPlan, where: String) raises -> P
     return nodes
 
 
-def host_archive_gpc(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                     context: PythonObject) raises -> PythonObject:
+def host_archive_gpc(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                     context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """GaussianProcessClassifier.load (lane ARCH2, wave 6): the reader's first
+    part (mode, meta, the kernel arrays and their agreement), PACK of the
+    saved kernel object, the reader's tail (max_iter_predict, the saving
+    class, x, the classes, the per-fit blocks), PACK. The refusals keep the
+    old loader's wording and order; the fields follow the constructor's,
+    _validate_params's, then the loader's and _set_fitted's assignments."""
     var nk = host_tree_archive_keys()
-    # The refusals keep GaussianProcessClassifier.load's wording and order;
-    # the fields follow the constructor's, _validate_params's, then the
-    # loader's and _set_fitted's assignments.
-    var where = host_archive_where(path, context)
-    var mode = host_archive_mode_value(arrays, context)
-    var meta = host_archive_meta(arrays, "meta", 6, path, context)
-    var n_train = classical_i64(meta, 0)
-    var n_features = classical_i64(meta, 1)
-    var n_est = classical_i64(meta, 2)
-    var max_iter = classical_i64(meta, 3)
-    var n_ls = classical_i64(meta, 4)
-    var n_classes = classical_i64(meta, 5)
-    var kinds = _archive_exact(arrays, "kinds", "<i4", context)
-    var parameters = _archive_exact(arrays, "kparams", "<f4", context)
-    var lengths = _archive_exact(arrays, "ls_len", "<i4", context)
-    var scales = _archive_exact(arrays, "ls", "<f4", context)
-    var view = GPKernelView(Int(py=classical_address(kinds)), Int(py=classical_address(parameters)),
-        Int(py=classical_address(lengths)), Int(py=classical_address(scales)),
-        Int(py=kinds.size), Int(py=scales.size))
-    var plan = GPArchiveKernelPlan(view^, Int(py=parameters.size), Int(py=lengths.size), n_ls)
-    var nodes = host_archive_gpc_nodes(plan, where)
-    # Raw descriptor addresses remain borrowed from these admitted owners
-    # through validation and every public node/scalar PACK.
-    _ = kinds
-    _ = parameters
-    _ = lengths
-    _ = scales
-    _ = plan
+    var numpy = classical_numpy(context)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_gpc_plan(members, numpy, print_mode)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var node_count = members[plan.blocks[ARCHIVE_GPC_KINDS]].layout.count
+    var scale_count = members[plan.blocks[ARCHIVE_GPC_SCALES]].layout.count
+    var nodes = host_archive_gpc_nodes(plan, node_count, scale_count)
     var kernel = host_archive_allocate(py_item(context, nk[].k_host_archive_gpc_saved_kernel), context)
     py_setitem(sequential_fields(kernel), nk[].k__node_list, nodes)
-    if max_iter < 1:
-        raise Error("mojolearn GaussianProcessClassifier: max_iter_predict must be at least 1, got " + String(max_iter))
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls, context)
+    try:
+        native_archive_gpc_tail(members, plan, numpy, print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var n_train = plan.ints[0]
+    var n_features = plan.ints[1]
+    var n_est = plan.ints[2]
+    var max_iter = plan.ints[3]
+    var n_classes = plan.ints[5]
+    var mode = host_archive_text_pack(members, "numeric_mode", context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_kernel, kernel)
     py_setitem(fields, nk[].k_optimizer, PythonObject(None))
@@ -1638,39 +1640,28 @@ def host_archive_gpc(cls: PythonObject, arrays: PythonObject, path: PythonObject
     py_setitem(fields, "device", PythonObject(None))
     py_setitem(fields, nk[].k__kernel, kernel)
     py_setitem(fields, nk[].k__max_iter_predict, max_iter)
-    var x = _archive_exact(arrays, "x", "<f4", context)
-    if Bool(py=x.shape != Python.tuple(n_train, n_features)):
-        raise Error(where + " x has shape " + _archive_builtin_repr(x.shape) + ", meta says ("
-                    + String(n_train) + ", " + String(n_features) + ")")
-    if not py_contains(arrays, nk[].k_classes):
-        raise Error(where + " has no classes member")
-    var classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
-    var want = 1 if n_classes == 2 else n_classes
-    if len(classes) != n_classes or n_classes < 2 or n_est != want:
-        raise Error(where + " holds " + String(len(classes)) + " classes and " + String(n_est)
-                    + " binary fits for n_classes " + String(n_classes))
+    var x = host_archive_exact_pack(members[plan.blocks[ARCHIVE_GPC_X]], "<f4", context)
+    var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_GPC_CLASSES]], context), context)
     var n = n_train
-    var ys = host_archive_gpc_rows(arrays, "y", "<f4", n_est, n, path, context)
-    var factors = host_archive_gpc_rows(arrays, "L", "<f4", n_est, n * n, path, context)
-    var pis = host_archive_gpc_rows(arrays, "pi", "<f4", n_est, n, path, context)
-    var wsrs = host_archive_gpc_rows(arrays, "wsr", "<f4", n_est, n, path, context)
-    var likelihoods = host_archive_gpc_rows(arrays, "lml", "<f8", n_est, 0, path, context)
-    var iterations = host_archive_gpc_rows(arrays, "n_iter", "<i8", n_est, 0, path, context)
-    var panels = host_archive_gpc_rows(arrays, "nb", "<i8", n_est, 0, path, context)
+    var cells = n * n  # the reader checked L's shape against the exact product, so this fits
+    var at_iter = 6 + 2 * node_count
+    var at_lml = node_count + scale_count
+    var laplace = py_item(context, nk[].k_host_archive_binary_laplace)
     var fits = Python.list()
     var counts = Python.list()
     for i in range(n_est):  # driver-loop: saved per-class Laplace state reconstruction
-        var fit = host_archive_allocate(py_item(context, nk[].k_host_archive_binary_laplace), context)
+        # The Laplace class's layout check once (the old loader repeated it per fit; the first refused).
+        var fit = host_archive_allocate(laplace, context) if i == 0 else host_archive_new(laplace)
         var state = sequential_fields(fit)
-        py_setitem(state, nk[].k_y_train_, host_archive_gp_row(ys, i, n, Python.tuple(n), context))
-        py_setitem(state, nk[].k_L_, host_archive_gp_row(factors, i, n * n, Python.tuple(n, n), context))
-        py_setitem(state, nk[].k_pi_, host_archive_gp_row(pis, i, n, Python.tuple(n), context))
-        py_setitem(state, nk[].k_W_sr_, host_archive_gp_row(wsrs, i, n, Python.tuple(n), context))
-        py_setitem(state, nk[].k_log_marginal_likelihood_value_, classical_f64(likelihoods, i))
-        py_setitem(state, nk[].k_n_iter_, classical_i64(iterations, i))
-        py_setitem(state, nk[].k_nb_, classical_i64(panels, i))
+        py_setitem(state, nk[].k_y_train_, host_archive_member_row(members[plan.blocks[ARCHIVE_GPC_Y]], i, n, Python.tuple(n), context))
+        py_setitem(state, nk[].k_L_, host_archive_member_row(members[plan.blocks[ARCHIVE_GPC_L]], i, cells, Python.tuple(n, n), context))
+        py_setitem(state, nk[].k_pi_, host_archive_member_row(members[plan.blocks[ARCHIVE_GPC_PI]], i, n, Python.tuple(n), context))
+        py_setitem(state, nk[].k_W_sr_, host_archive_member_row(members[plan.blocks[ARCHIVE_GPC_WSR]], i, n, Python.tuple(n), context))
+        py_setitem(state, nk[].k_log_marginal_likelihood_value_, plan.reals[at_lml + i])
+        py_setitem(state, nk[].k_n_iter_, plan.ints[at_iter + i])
+        py_setitem(state, nk[].k_nb_, plan.ints[at_iter + n_est + i])
         _ = py_call(fits.append, fit)
-        _ = py_call(counts.append, classical_i64(iterations, i))
+        _ = py_call(counts.append, plan.ints[at_iter + i])
     py_setitem(fields, nk[].k_X_train_, x)
     py_setitem(fields, nk[].k_n_features_in_, n_features)
     py_setitem(fields, nk[].k_classes_, classes)
@@ -1684,8 +1675,8 @@ def host_archive_gpc(cls: PythonObject, arrays: PythonObject, path: PythonObject
             py_setitem(fields, aliases[j], only[aliases[j]])
     else:
         py_setitem(fields, nk[].k_n_iter_, counts)
-        py_setitem(fields, nk[].k_log_marginal_likelihood_value_, host_archive_mean_f64(Int(py=classical_address(likelihoods)), n_est))
-        _ = likelihoods  # keep the Python object alive through the native call above
+        # The reader's mean (Array.sum's ascending binary64 reduction of the saved values, / n_est).
+        py_setitem(fields, nk[].k_log_marginal_likelihood_value_, plan.reals[at_lml + n_est])
     return model
 
 
@@ -2677,6 +2668,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-gp-1":
         _host_archive_admit(members, context)
         result.value = host_archive_gpr(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn.gpc.v1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_gpc(cls, members, path, context, print_mode)
     elif (fmt == "mojolearn-iforest-1" and public) or fmt == "mojolearn-iforest-2":
         _host_archive_admit(members, context)
         result.value = host_archive_public_iforest(cls, members, path, context, print_mode, fmt == "mojolearn-iforest-2")
@@ -2756,8 +2750,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_hdbscan(cls, arrays, path, context)
     elif fmt == "mojolearn-umap-1":
         model = host_archive_umap(cls, arrays, path, context)
-    elif fmt == "mojolearn.gpc.v1":
-        model = host_archive_gpc(cls, arrays, path, context)
     elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
         model = host_archive_svm(cls, arrays, fmt == "mojolearn-svc-1", path, context)
     else:
