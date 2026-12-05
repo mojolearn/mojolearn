@@ -1454,7 +1454,7 @@ def _gmm_ext_hold(model: PythonObject, binding: PythonObject, context: PythonObj
     var params: List[Float64] = [Float64(_KIND_BGMM), Float64(k), 0.0, 0.0, 0.0, -1.0, -1.0, -1.0, 0.0, 0.0, 1.0,
         1.0, 0.0]
     plan.params = params^
-    var state = _gmm_plain_state(model, context, plan)
+    var state = _gmm_plain_state(model, context, plan, True)
     var owner = _gmm_ext_pack_views(model, context, plan, state, binding, pins, PythonObject(None), ext, False)
     held.plan = plan^
     held.state = state
