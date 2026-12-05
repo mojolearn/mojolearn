@@ -3816,6 +3816,12 @@ def _causal_digest_members(mut mods: NativeModules, model: PythonObject, mut mem
         _digest_array_member(members, pins, sources, String("norm"), model._norm)
     _digest_array_member(members, pins, sources, String("head"), model._head)
     var kind = String(model.kind)
+    # A Mamba-1 model's state profile: the model owner's typed word
+    # (`CausalModelWords.mamba1_profile`, read once per model generation from
+    # the same admitted registry), taken at the first Mamba-1 layer, where the
+    # registry value was read before (by name, once per layer).
+    var profile_word = 0
+    var profile_read = False
     for i in range(len(model._blocks)):  # driver-loop: over model layers
         var blk = _block(mods, model, i)
         _causal_array_guard()
@@ -3831,7 +3837,13 @@ def _causal_digest_members(mut mods: NativeModules, model: PythonObject, mut mem
         elif kind == "mamba2":
             _digest_scalar_member(members, at + "dt_limit", blk["dt_limit"])
         else:
-            _digest_scalar_member(members, at + "mamba1_profile", model._native_entries["mamba1_profile"])
+            if not profile_read:
+                var model_held = causal_model_owner(mods, model)
+                profile_word = model_held.downcast_value_ptr[CausalModelOwner]()[].words.mamba1_profile
+                _ = model_held
+                profile_read = True
+            # str() of the same int: the text the digest always hashed.
+            _digest_scalar_member(members, at + "mamba1_profile", PythonObject(profile_word))
         for j in range(len(blk["_w"])):  # driver-loop: over block weight slots
             if blk["_w"][j] is not None:
                 _digest_array_member(members, pins, sources, at + "w" + String(j), blk["_w"][j])
@@ -4132,7 +4144,14 @@ def causal_lm_resume_binding(mut mods: NativeModules, model: PythonObject, check
         if len(checkpoint["layers"]) != len(s[].state.layers):
             raise Error("generation: checkpoint layer count differs")
         var kind = String(model.kind)
-        var profile = Int(py=model._native_entries["mamba1_profile"]) if kind == "mamba1" else 1
+        # The Mamba-1 profile from the model owner's typed word, as the
+        # snapshot reads it (before: the registry value by name). The owner
+        # is on this capture already (the stream's state allocation took it).
+        var profile = 1
+        if kind == "mamba1":
+            var model_held = causal_model_owner(mods, model)
+            profile = model_held.downcast_value_ptr[CausalModelOwner]()[].words.mamba1_profile
+            _ = model_held
         var arrays = _state_arrays(kind, profile)
         var parallel = py_get(model._native_entries, "parallel_call")
         for i in range(len(s[].state.layers)):  # driver-loop: over model layer states
