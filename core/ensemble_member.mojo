@@ -1193,8 +1193,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var rows_y: List[Int64]
     var rows_w: List[Int64]
     var rows_given: List[Int64]
-    # Lane ENS2, THE ITERATIVEIMPUTER KIND: a supplied estimator's fitted steps (each step's plan and OWNED
-    # member state, its feature, neighbours, classes and code type; freed by `_drop_states`), whether the fit
+    # Lane ENS2, THE ITERATIVEIMPUTER KIND: a supplied estimator's fitted steps (each step's plan and BORROWED
+    # member state, its feature, neighbours, classes and code type: audit lane AIMP, the states stay their
+    # step estimators' or the caller's, who frees them after the state's TRANSFORM; `_drop_states` only
+    # forgets them), whether the fit
     # was a supplied estimator's (`ii_member`), the GIL bits its steps' kinds allow (`ii_gil`, answered by
     # CAPABILITIES), and the run words a result state keeps for a caller's view (`ii_words`, libc words freed by
     # `_drop_states`).
@@ -1479,12 +1481,8 @@ def _drop_states(slot: _SlotPtr):
     slot[].rfe_ranking = List[Float32]()
     slot[].rfe_columns = List[Int32]()
     slot[].rfe_words = List[Float64]()
-    # Lane ENS2, THE ITERATIVEIMPUTER KIND: its owned step states and kept run words.
-    for s in range(len(slot[].ii_steps)):  # driver-loop: over the fitted imputation steps (one state each)
-        if slot[].ii_steps[s].state != 0:
-            var step_call = MemberCall(slot[].ii_steps[s].plan.route, slot[].ii_steps[s].state)
-            member_free(slot[].ii_steps[s].plan, step_call)
-            slot[].ii_steps[s].state = 0
+    # Lane ENS2, THE ITERATIVEIMPUTER KIND: its borrowed step states (forgotten, never freed here: audit lane
+    # AIMP) and its kept run words (freed).
     slot[].ii_steps = List[IterImpHeldStep]()
     slot[].ii_member = False
     for w in range(len(slot[].ii_words)):  # driver-loop: over the kept run words (an arena and a store)
@@ -6096,6 +6094,11 @@ def _outputs(call: _CallPtr) raises:
             raise Error("member ABI: a meta member takes six parameters")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[0])
+        if kind == META_ITERIMP:
+            # audit lane AIMP: THE ITERATIVEIMPUTER KIND answers no OUTPUTS (its adapter sizes nothing through it);
+            # refused in the ABI's words, never read as a vote kind's plan entry 0
+            member_unsupported(_name(kind), MEMBER_OP_OUTPUTS)
+            return
         if _ada_kind(kind):
             _outputs_ada(call, kind, call[].classes)
             return
@@ -6159,6 +6162,9 @@ def _outputs(call: _CallPtr) raises:
             call[].classes = 0
         return
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind == META_ITERIMP:
+        member_unsupported(_name(slot[].kind), MEMBER_OP_OUTPUTS)  # audit lane AIMP (as above)
+        return
     if _ada_kind(slot[].kind):
         _outputs_ada(call, slot[].kind, slot[].classes if slot[].fitted else call[].classes)
         return
@@ -6625,10 +6631,12 @@ def _new_iterimp(call: _CallPtr) raises:
 def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """FIT (`MetaIterImpFitBox`) and TRANSFORM (`MetaIterImpApplyBox`) of META_ITERIMP over the call's X / row
     index / scope / pin and the x_prep route (core/meta_iterimp_run.mojo); every other operation is refused.
-    A FIT drops what the state held (a NEW state holds nothing) and keeps the supplied estimator's step states;
+    A FIT drops what the state held (a NEW state holds nothing) and leaves the supplied estimator's step states
+    in its box, the caller's (audit lane AIMP: the adapter hands them to the step estimators, as the door did);
     its GIL bits are the box's `gil` (the caller's: MEMBER_GIL_DOOR for the ridge's x_prep programs only, as the
     door released the GIL around each of them, or a supplied estimator's kind that allows it, the door's
-    `_member` :593 `release`; else 0, the GIL held)."""
+    `_member` :593 `release`; a kind without either bit never reaches this member: the adapter takes the door's
+    route for it)."""
     if operation != MEMBER_OP_FIT and operation != MEMBER_OP_TRANSFORM:
         member_unsupported(_name(slot[].kind), operation)
         return
@@ -6638,7 +6646,7 @@ def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var box = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin](unsafe_from_address=call[].params)
         _drop_states(slot)
         slot[].ii_gil = box[].gil
-        meta_iterimp_fit(call, box, slot[].ii_steps)
+        meta_iterimp_fit(call, box)
         # the door's transform route: the member transform whenever an estimator was supplied (its steps may be
         # none: fewer than two kept features), else the ridge's (door `_transform` :1006)
         slot[].ii_member = box[].has_member
@@ -6648,24 +6656,27 @@ def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     meta_iterimp_transform(call, apply, slot[].ii_steps, slot[].ii_member)
 
 
-def meta_iterimp_keep_result(state: Int, mut out: MetaIterImpOut) raises:
-    """A RESULT STATE (lane ENS2): the run words of one handed result (`out`'s arena and store) kept by the
-    META_ITERIMP `state` until its FREE, so a caller's view of them lives as long as its owner; `out` is empty
+def meta_iterimp_keep_result(state: Int, mut words: MetaIterImpOut) raises:
+    """A RESULT STATE (lane ENS2): the run words of one handed result (`words`' arena and store) kept by the
+    META_ITERIMP `state` until its FREE, so a caller's view of them lives as long as its owner; `words` is empty
     after (the state frees them). A direct write of this process-wide store (as `meta_state_plans` reads it):
-    the ABI has no word for handing words over."""
+    the ABI has no word for handing words over. (Audit lane AIMP: the parameter was named `out`, a reserved
+    word, AGENTS.md part 6.)"""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
     if slot[].kind != META_ITERIMP:
         raise Error("member ABI: a result state is an IterativeImputer member state")
-    slot[].ii_words.append(out.arena)
-    slot[].ii_words.append(out.store)
-    out.arena = 0
-    out.store = 0
+    slot[].ii_words.append(words.arena)
+    slot[].ii_words.append(words.store)
+    words.arena = 0
+    words.store = 0
 
 
 def meta_iterimp_adopt(state: Int, var steps: List[IterImpHeldStep], gil: Int) raises:
-    """THE IMPORT of a supplied estimator's fitted steps (lane ENS2: the caller's miss imports each step's state
-    from its estimator's fields once, as the door's `_held_steps` did per transform): the META_ITERIMP `state`
-    owns `steps` from here; when this raises it took nothing (the caller frees them), its GIL bits `gil`."""
+    """The steps one transform of a supplied estimator runs (audit lane AIMP: the adapter read them this call
+    as the door's `_held_steps` did, each its step estimator's held state or one imported for the call): the
+    per-call META_ITERIMP `state` BORROWS them (it never frees their states: the caller frees the imported
+    ones after the TRANSFORM and before or after this state's FREE, the held ones stay their estimators'),
+    with its GIL bits `gil`. When this raises it took nothing."""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
     if slot[].kind != META_ITERIMP:
         raise Error("member ABI: imported imputation steps go to an IterativeImputer member state")

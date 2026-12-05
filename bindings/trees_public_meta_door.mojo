@@ -4410,9 +4410,18 @@ def _cal_scope_op(obj: PythonObject, op: String, args: PythonObject, mctx: Pytho
     per operation). The same rows context, the same state (core/arena_state.mojo ARENA_SCOPES, one named
     registry per process; this door's image already compiles the cache door). A failure raises what the C
     function raised: its one error ladder (`arena_rows_error_raise`), held as the pending exception, as the
-    by-name call's `stash_python_error` left it."""
+    by-name call's `stash_python_error` left it.
+    Audit lane AIMP (wave 6): the direct call stands for the by-name one only when the context's rows entry IS
+    that C function (a builtin function, the test model selection's twin `_rows_scope_call` makes,
+    bindings/msel_cv_door.mojo); any other entry (a build whose rows binding is not loaded) is called by name
+    as before, so it raises (or runs) exactly what the old call did, never a scope the old door refused to
+    open. One dict read and one type compare per scope operation, as the old call read the entry."""
     var nk = trees_keys()
+    var entry = py_item(mctx, nk[].k_family_msel_rows_entry)
     var rows_context = py_item(mctx, nk[].k_family_msel_rows_context)
+    if py_type(entry) is not py_type(trees_builtins().len):
+        _ = family_call(entry, obj, PythonObject(op), args, rows_context)
+        return
     try:
         _ = arena_cache_release_operation(obj, op, args, rows_context)
     except error:
