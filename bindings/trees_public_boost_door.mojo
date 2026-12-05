@@ -92,7 +92,7 @@ from xtrees.trees_boost_run import (
     boost_ada_session_choice, boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate,
     boost_count_fraction_ok, boost_count_check, boost_weight_flags_check,
     rte_fit_run, rte_numbering_run, rte_transform_run,
-    boost_count_resolve, boost_bag_fraction, boost_uniform_weight,
+    boost_count_resolve, boost_bag_fraction, boost_uniform_weight, boost_weight_flags_words,
 )
 from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict
 from bindings.trees_public_forest_door import (
@@ -1337,13 +1337,13 @@ def _normalized_weights(xt: PythonObject, sample_weight: PythonObject, n: Int, c
     var out = admitted_vector(n + 1, "<f8", context)
     var flags = admitted_vector(8, "<i4", context)
     var glue = _xr(xt)
-    _ = xt_exact_sum(glue, sw.address, trees_address(out), trees_address(flags), n, 1)
-    _ = flags  # keep the Python object alive through the native call above
+    var flags_at = trees_address(flags)
+    _ = xt_exact_sum(glue, sw.address, trees_address(out), flags_at, n, 1)
     _ = out  # keep the Python object alive through the native call above
     _ = sw  # keep the Python object alive through the native call above
-    boost_weight_flags_check(
-        _i32_word(flags, 0) != 0 or _i32_word(flags, 1) != 0 or _i32_word(flags, 2) != 0 or _i32_word(flags, 3) != 0,
-        _i32_word(flags, 4) != 0)
+    # RUN `boost_weight_flags_words` (audit lane ATB): the refusals from the kernel's flag words, typed.
+    boost_weight_flags_words(flags_at)
+    _ = flags  # keep the Python object alive through the native call and the flag reads above
     var w = admitted_vector(n, "<f8", context)
     trees_cast(trees_address(out) + 8, "<f8", trees_address(w), "<f8", n, context)
     _ = w  # keep the Python object alive through the native call above
