@@ -53,7 +53,7 @@ from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite
 from bindings.arena_prog_run import MetricRoute
 from bindings.metrics_exp_common_run import (
-    cluster_request_run, CLU_PROGRAMS, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB, CLU_MAX_CELLS,
+    cluster_request_run, CLU_PROGRAMS, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB, CLU_MAX_CELLS,
 )
 
 comptime METRICS_CLUSTER_ABI = "mojolearn.metrics.clustering.v1"
@@ -95,7 +95,12 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var flags = q[5]
         var rows = program == CLU_CH or program == CLU_DB
         var scored = program == CLU_NMI or program == CLU_AMI or rows
-        if n < 0 or ka < 0 or kb < 0 or not a[3] or (scored and not a[2]) or (not scored and not a[4]):
+        # The matrix out is required only when it has words: an empty contingency matrix (no labels, 0 x 0) is a
+        # zero-item store whose address is 0, and the door answered it before (audit lane A1, wave 5: this check
+        # refused it as a layout error).
+        var matrix_words = 8 if program == CLU_PAIR else 2 * ka * kb
+        if (n < 0 or ka < 0 or kb < 0 or not a[3] or (scored and not a[2])
+                or (not scored and matrix_words > 0 and not a[4])):
             raise Error("RuntimeError: metrics clustering entry: the request layout differs")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         if not admitted and rows:
