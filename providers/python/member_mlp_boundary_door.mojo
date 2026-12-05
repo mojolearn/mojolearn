@@ -503,10 +503,10 @@ def _mlp_resume(model: PythonObject, fields: PythonObject, owner: MemberOwner, x
     var mode = owner.plan.route.mode
     if Int(py=kept[3]) != solver or Int(py=kept[4]) != activation or Int(py=kept[5]) != mode:
         raise Error("ValueError: partial_fit requires the same solver, activation and numerical mode")
-    # The loss history's length is the checkpoint's epoch count (the member
-    # checks the epochs and samples against n_iter_ and t_).
-    if len(py_item(fields, nk[].k_loss_curve_)) != xseq_int(py_item(fields, nk[].k_n_iter_)):
-        raise Error("ValueError: invalid MLP optimizer checkpoint counters")
+    # The loss history's length is checked by the member's counters check
+    # (`call.block` at PARTIAL_FIT, `_mlp_public_fit`), after the layout and
+    # vector checks, the old door's order (audit A7, wave 5: it was checked here,
+    # before them).
     var held = member_held_view(model, owner.pins[0], context, _mlp_views(fields), _mlp_words(fields, context))
     if held.published and _mlp_same_checkpoint(held, kept, fields):
         var src = MemberCall(held.plan.route, held.state)
@@ -606,6 +606,9 @@ def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
             call.y = MemberMatrix(Int(py=xseq_addr(target)), rows, 1, MEMBER_I32)
         call.classes = classes
         call.flags = MEMBER_FIT_CHECKPOINT
+        # A continued partial_fit: the loss history's length for the member's
+        # counters check (training/mlp_member.mojo, `call.block` at PARTIAL_FIT).
+        call.block = len(py_item(fields, nk[].k_loss_curve_)) if continuing else 0
         # The state is NEW with this call's settings: no words to renew.
         call.params = 0
         call.param_count = 0
