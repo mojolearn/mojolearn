@@ -624,6 +624,12 @@ def causal_state_counters_load(mut mods: NativeModules, held: PythonObject, laye
     var owner = held.downcast_value_ptr[CausalStateOwner]()
     var key = _causal_counter_key(kind)
     var nk = causal_keys()
+    # A word left loaded by an earlier read whose PACK did not finish is not
+    # current: every unique layer state is read again from its dictionary
+    # (the flag below only skips the second layer of a shared state within
+    # this one load). Audit ALMS.
+    for slot in range(len(owner[].layers)):  # driver-loop: over the state's unique layer states, once per public read
+        owner[].layers[slot].counter_loaded = False
     for i in range(len(layers)):  # driver-loop: over the state's layers, once per public read
         var slot = owner[].slots[i]
         if owner[].layers[slot].counter_loaded:
