@@ -4094,6 +4094,9 @@ def _admit_search(model: PythonObject, fields: PythonObject, context: PythonObje
     # member that does not predict). Before, the PREDICT need refused every
     # such base and the caller raised "schema is pending migration".
     var all_missing = len(keys) > 0
+    # AUDIT AM3 (wave 6): a stand-in row was written (the RUN asks predict for it of a member that predicts;
+    # the element-type check below asks it too).
+    var stood_in = False
     for j in range(len(keys)):  # driver-loop: over the scorers (once per admission)
         var kw = _ScorerKw()
         var name = _scorer_name(givens[j], context, b, kw)
@@ -4132,6 +4135,7 @@ def _admit_search(model: PythonObject, fields: PythonObject, context: PythonObje
             positives.append(-1)
             options.append(ropts)
             others = True
+            stood_in = True
             if not all_missing:
                 # (a lacked response's row asks no response when every scorer
                 # lacks one: `all_missing`, no predict probed)
@@ -4713,6 +4717,18 @@ def _admit_search(model: PythonObject, fields: PythonObject, context: PythonObje
         else:
             raise Error("ValueError: Supported target types are: ('binary', 'multiclass'). Got '"
                         + _labels_multi_type(labels, b) + "' instead.")
+    if stood_in and tool_respond < 0 and len(nested.masks) > 0 and (nested.masks[0] & MEMBER_CAN_PREDICT) != 0:
+        # AUDIT AM3 (wave 6): the RUN asks predict for a stand-in row of a member that predicts (core/
+        # msel_search_run.mojo: only `no_predict`, the first mask without MEMBER_CAN_PREDICT, asks none) and
+        # refuses its element type before any fit ("member ABI: a search scored by labels ..." / "... needs
+        # float32 or float64 member outputs"). A stand-in written while every scorer so far lacked its response
+        # (`all_missing`) appended no predict above, so the element-type check below asks it here, before any
+        # fit too: the parallel cross_val_score worker's probe then takes the old worker route for such a member.
+        var seen_s = False
+        for o in range(len(responses)):  # small-loop(the distinct responses, at most three)
+            seen_s = seen_s or responses[o] == MEMBER_OP_PREDICT
+        if not seen_s:
+            responses.append(MEMBER_OP_PREDICT)
     for c in range(len(nested.plans)):  # driver-loop: over the candidates (their responses' element types)
         var multi = (nested.masks[c] & MEMBER_CAN_MULTI_OUTPUT) != 0
         # LANE mf-rows8b (rows :3777 / :3779): a member that may take a
@@ -4729,21 +4745,33 @@ def _admit_search(model: PythonObject, fields: PythonObject, context: PythonObje
         # several (core/ensemble_member.mojo `_joined_rows`). Not typed
         # (rows.tsv): a probability or decision scorer on a regressor that
         # answers one (no regressor kind answers it).
-        if multi and not classifier:
-            for q in range(len(codes)):  # small-loop(the scorers)
-                if msel_scorer_row(codes[q]).op != MEMBER_OP_PREDICT:
-                    # lane mf-rows8d (row :4066): a non-classifier's probability
-                    # or decision row returns at its scorer's admission above
-                    # (a class without the method scores a stand-in), and no
-                    # multi-capable regressor kind answers one: an invariant
-                    raise Error("RuntimeError: search admission invariant: a multi-output regressor member is "
-                                + "scored by a probability or decision response")
         # THE CV TOOLS over a multi-output TARGET (lane mf-rows8b, rows :3790,
         # :3800, :3852, :3876): the target's own outputs (`tool[5]`, 0 a 1-D
         # y), not the member's capability, decide; a multi-capable member on
         # a 1-D y answers as any (before, every such member's cv tool with a
         # response kept the door).
         var multi_y = multi and tool is not None and Int(py=tool[5]) > 1
+        if multi and not classifier:
+            for q in range(len(codes)):  # small-loop(the scorers)
+                var row_q = msel_scorer_row(codes[q])
+                if row_q.op != MEMBER_OP_PREDICT:
+                    # lane mf-rows8d (row :4066): a non-classifier's probability
+                    # or decision row returns at its scorer's admission above
+                    # (a class without the method scores a stand-in), and no
+                    # multi-capable regressor kind answers one: an invariant
+                    raise Error("RuntimeError: search admission invariant: a multi-output regressor member is "
+                                + "scored by a probability or decision response")
+                # AUDIT AM3 (wave 6): a cv tool's scorer over a target of several outputs, by its EFFECTIVE
+                # response (a regression row over the make_scorer's own response, `resp`, the RUN's row op): the
+                # RUN's multi-output scorer rule (core/msel_search_run.mojo `_multi_output_scorers`, raised
+                # before any fit in these words) is decided here, before any fit too. A candidate the `needs`
+                # above admitted with that response (a refused-first META state's mask, core/ensemble_member.mojo
+                # `_refused_mask`, under a nested search) reached the RUN's words; now the parallel
+                # cross_val_score worker's probe (`msel_member_admits`) takes the old worker route for it.
+                var resp = options[q].resp if q < len(options) else 0
+                if (multi_y and tool_respond < 0 and resp != 0 and resp != MEMBER_OP_PREDICT
+                        and not (resp == MEMBER_OP_TRANSFORM and msel_scorer_regression(row_q))):
+                    raise Error("member ABI: a search over a multi-output member folds by KFold and scores by the member")
         if multi_y and tool_respond >= 0 and tool_respond != MEMBER_OP_PREDICT:
             # decision_function / predict_log_proba / predict_proba of a class
             # without the method (MultiOutputClassifier has no
@@ -6040,12 +6068,19 @@ def _search_pack(model: PythonObject, fields: PythonObject, context: PythonObjec
         var t_fit_failed = List[List[String]]()
         var t_score_failed = List[List[String]]()
         var t_notices = List[List[List[Float64]]]()
-        meta_state_search_targets(state, t_fits, t_fit_failed, t_score_failed, t_notices)
+        var t_error = String("")
+        meta_state_search_targets(state, t_fits, t_fit_failed, t_score_failed, t_notices, t_error)
         for t in range(len(t_fits)):  # driver-loop: over the permuted targets (permutation_test_score), in order
             for i in range(len(t_notices[t])):  # driver-loop: over this target's notices (a few warnings each)
                 _search_notices_raise(t_notices[t][i], t_score_failed[t], many, error_score, notice_context, context,
                                       b)
             _search_failure_warnings(t_fit_failed[t], t_fits[t], error_score, context, b)
+        if t_error.byte_length() > 0:
+            # THE DEFERRED TARGET ERROR (audit AM, second run; core/msel_search_run.mojo `msel_search_run_targets`):
+            # a permuted target raised (every fit failed, ...): its words now, after the base search's warnings,
+            # every earlier target's and its own splitter notice, as the old door raised them (its carrier's
+            # RUN raised before that carrier's PACK). The caller frees the state (`_member_fit`'s PACK guard).
+            raise Error(t_error)
     if tool is None:
         _nonfinite_warnings(shown_means, shown_train, context, b)
 

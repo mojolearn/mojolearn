@@ -198,6 +198,10 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
             run.served = 0
         else:
             run.served = 1
+            # THE FOLD'S y (audit AM, second run): this run's scope outlives each fold, so each fold's fit drops
+            # the copy of the target its UNPACK made for that fold once the fit has joined (the old worker's own
+            # fit let go of its y when it returned); X, uploaded once, stays for every fold.
+            run.carrier.drop_y = True
             # THE RESIDENT SCOPE, once per worker run (the condition the carrier opens its own scope on), kept
             # for every later fold of the run, so X goes up once per worker; closed with the run's rows
             # (`MselFoldRows.close`: the next data request or the worker's end).

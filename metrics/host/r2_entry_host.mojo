@@ -10,7 +10,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.metrics_entry_table import (
-    MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, metrics_r2_check_spans,
+    MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
+    metrics_r2_check_spans,
     metrics_r2_publish,
 )
 from core.hostptr import f32_ptr
@@ -44,6 +45,9 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var value: Float32
+        if operation == MR_R2_SLOTS or operation == MR_R2_WEIGHTED_SLOTS:
+            # the device-input R^2 (lane SC, wave 6): a host image has no resident store
+            raise Error("RuntimeError: metrics r2: the device-input R^2 needs the GPU image's resident store")
         if operation == MR_R2:
             value = _r2_value(a[0], a[1], n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)

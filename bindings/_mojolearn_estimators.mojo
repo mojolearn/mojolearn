@@ -26,7 +26,7 @@ from glm.linear_svc_native_device import LINEAR_SVC_DEVICE_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from core.label_weights_native import LABEL_WEIGHTS_API
 from glm.estimators_store import ESTIMATORS_STORE_API
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 
@@ -360,8 +360,7 @@ def build__mojolearn_estimators() -> PythonObject:
     comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_estimators")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch

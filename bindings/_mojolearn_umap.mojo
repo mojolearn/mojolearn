@@ -24,7 +24,7 @@ binding is). Its source fixture evidence is recorded in umap/README.md; its
 Python surface is gated separately by tests/test_umap_surface.py.
 """
 from core.experiment_guards_base import BASE_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -179,8 +179,7 @@ def build__mojolearn_umap() -> PythonObject:
     comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         var m = PythonModuleBuilder("_mojolearn_umap")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("umap_vendor")
         # The metrics binding's registrations of these entries, in its order

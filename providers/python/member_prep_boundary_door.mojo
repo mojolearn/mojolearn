@@ -58,13 +58,12 @@ from providers.python.member_prep_route_unpack import (
 # device-route names, scaler_door_calls and the moved kinds' word counts).
 from bindings.classical_arrays_door import classical_typed
 from x_prep.prep_stateless_native_run import I64P, _poly_powers
-from bindings.prep_encode_native_door import (
-    _int_list as enc_int_list, encode_auto_categories, encode_drop_fields, encode_infrequent_fields,
-)
 # Lane pyout-w5-L6: the encoders' admission and import moved to the route leaf (imported above); the UNPACK helpers
-# they read live in bindings/prep_encode_cats_unpack.mojo.
-from bindings.prep_encode_cats_run import CatAuto, CatInfrequent
-from bindings.prep_encode_onehot_run import OH_DROP_NONE
+# they read live in bindings/prep_encode_cats_unpack.mojo, their fit PACK (and this file's block export) in
+# bindings/prep_encode_cats_pack.mojo (no import of the encode door is left here).
+from bindings.prep_encode_cats_pack import (
+    _int_list as enc_int_list, prep_block_export as _export, encode_member_pack as _pack_encoder,
+)
 from bindings.scaler_route_unpack import (
     scaler_route_held, scaler_held_caps, scaler_held_flags, ScalerHeld, SCALER_CAP_MAXABS_DIRECT,
 )
@@ -226,11 +225,8 @@ def prep_member_admit(model: PythonObject, fields: PythonObject, kind: Int, cont
     raise Error("ValueError: mojolearn: Prep member kind " + String(kind) + " is not published")
 
 
-def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
-    call.block = block
-    call.flags = 0
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    return call.dst
+# Lane pyout-w5-L6: `_export` moved unchanged to bindings/prep_encode_cats_pack.mojo (`prep_block_export`, imported
+# back under its name).
 
 
 def _vector(view: MemberMatrix, context: PythonObject) raises -> PythonObject:
@@ -327,79 +323,9 @@ def _pack_kbins(fields: PythonObject, context: PythonObject, plan: MemberPlan, m
     py_setitem(fields, "n_features_in_", d)
 
 
-def _encoder_state_of(plan: MemberPlan, mut call: MemberCall, d: Int, kmax: Int) raises -> CatAuto:
-    # The fitted category state from the member's blocks (the docstring's table).
-    var block = _export(plan, call, PREP_BLOCK_CENTER)
-    var sizes = _export(plan, call, PREP_BLOCK_SCALE)
-    var missing = _export(plan, call, PREP_BLOCK_EXTRA)
-    if (block.rows * block.cols != max(d * kmax, 1) or sizes.rows * sizes.cols != d
-            or missing.rows * missing.cols != d):
-        raise Error("RuntimeError: mojolearn: a fitted encoder block has the wrong size")
-    var state = CatAuto()
-    state.d = d
-    state.kmax = kmax
-    state.block = List[Float32](length=block.rows * block.cols, fill=Float32(0))
-    unsafe_memcpy(dest=f32_ptr(Int(state.block.unsafe_ptr())), src=f32_ptr(block.data), count=len(state.block))
-    var sp = f32_ptr(sizes.data)
-    var mp = f32_ptr(missing.data)
-    for j in range(d):  # driver-loop: over the per-column category counts (feature metadata)
-        state.sizes.append(Int(sp[j]))
-        state.missing.append(Int(mp[j]))
-    return state^
-
-
-def _block_lists(view: MemberMatrix, d: Int) raises -> List[List[Int]]:
-    # Per-column lists from export words `[k, k words]` (core/prep_member.mojo `_lists_words`).
-    var words = f32_ptr(view.data)
-    var count = view.rows * view.cols
-    var lists = List[List[Int]]()
-    var at = 0
-    for _ in range(d):  # driver-loop: over the per-column lists (feature metadata)
-        if at >= count:
-            raise Error("RuntimeError: mojolearn: a fitted encoder block has the wrong size")
-        var k = Int(words[at])
-        var column = List[Int](capacity=k)
-        for i in range(k):  # driver-loop: over one column's list
-            column.append(Int(words[at + 1 + i]))
-        lists.append(column^)
-        at += 1 + k
-    return lists^
-
-
-def _block_ints(view: MemberMatrix) raises -> List[Int]:
-    # A fitted float32 index block as ints (-1: None).
-    var words = f32_ptr(view.data)
-    var out = List[Int](capacity=view.rows * view.cols)
-    for i in range(view.rows * view.cols):  # driver-loop: over the per-column indices (feature metadata)
-        out.append(Int(words[i]))
-    return out^
-
-
-def _pack_encoder(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
-    mut call: MemberCall, d: Int, kmax: Int) raises:
-    """The encode door's fit PACK in its order (bindings/prep_encode_native_door.mojo
-    `encode_auto_categories`: categories_, the category record, `_missing`,
-    `_infrequent` / `_grouping` None; with the grouping
-    `encode_infrequent_fields`: `_infrequent`, `_grouping`,
-    infrequent_categories_; OneHotEncoder's `encode_drop_fields`:
-    `_drop_after` / drop_idx_), then its fields."""
-    var state = _encoder_state_of(plan, call, d, kmax)
-    encode_auto_categories(model, fields, state, context)
-    var groups = _export(plan, call, PREP_BLOCK_GROUPS)
-    if groups.rows * groups.cols > 0:
-        var lists = CatInfrequent()
-        lists.groups = _block_lists(groups, d)
-        lists.infrequent = _block_lists(_export(plan, call, PREP_BLOCK_INFREQUENT), d)
-        var columns = List[List[Float32]](capacity=d)
-        for j in range(d):  # driver-loop: over the per-column category words (feature metadata)
-            columns.append(state.column(j))
-        encode_infrequent_fields(fields, lists, columns, context)
-    if plan.kind == PREP_KIND_ONEHOT:
-        var after = _block_ints(_export(plan, call, PREP_BLOCK_ANCHOR))
-        var idx = _block_ints(_export(plan, call, PREP_BLOCK_DROP_IDX))
-        encode_drop_fields(fields, after, idx, Int(plan.params[5]) == OH_DROP_NONE)
-    py_setitem(fields, "numeric_mode_", context["backend_fields"]["_DEFAULT_MODE"])
-    py_setitem(fields, "n_features_in_", d)
+# Lane pyout-w5-L6: `_encoder_state_of`, `_block_lists`, `_block_ints` and `_pack_encoder` moved unchanged to
+# bindings/prep_encode_cats_pack.mojo (`encode_state_of`, `encode_block_lists`, `encode_block_ints`,
+# `encode_member_pack`; the last imported back as `_pack_encoder`), shared with the public encoder adapter.
 
 
 def _pack_spline(fields: PythonObject, context: PythonObject, plan: MemberPlan, mut call: MemberCall, d: Int,

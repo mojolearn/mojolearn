@@ -17,8 +17,11 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields
-from bindings.family_common_pack import family_call
 from core.device_plan import DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
+from core.device_plan_native import (
+    DEVICE_PLAN_NATIVE_ABI_NAME, DEVICE_PLAN_NATIVE_OPERATION_COUNT, DEVICE_PLAN_OP_ENTER, DEVICE_PLAN_OP_EXIT,
+)
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from bindings.parallel_plan_run import (
     PLAN_DEVICES_REFUSAL, plan_indices_admit, plan_vendor_admit, plan_vendor_is_gpu, plan_mode_admitted,
 )
@@ -62,19 +65,38 @@ def plan_enter(binding: PythonObject, devices: PythonObject, rebuild: String,
     families the old worker enabled (`families`; the default is its
     environment, every family but Cholesky). A binding built before the plan
     entries is refused by name (`rebuild`, the old worker's capability
-    refusal)."""
-    var b = native_loaded_module("builtins")
-    var enter = py_call(b.getattr, binding, PythonObject("device_plan_enter"), PythonObject(None))
-    var leave = py_call(b.getattr, binding, PythonObject("device_plan_exit"), PythonObject(None))
-    if enter is None or leave is None:
+    refusal).
+
+    Lane MG (2026-12-04): one typed call of the binding's plan table ("mojolearn.device_plan.v1",
+    core/device_plan_native.mojo op 0, GIL held), the same `device_plan_enter` in the same DSO. It was a
+    `getattr` of `device_plan_enter` and of `device_plan_exit` and a PyObject_Call of the first with the device
+    tuple and a boxed families word. A binding without the table is refused with `rebuild`, as one without the
+    two entries was. `devices` is the admitted exact tuple of exact ints (`plan_devices`)."""
+    var provider = _plan_provider(binding, rebuild)
+    var ints = List[Int](capacity=2 + len(devices))
+    ints.append(families)
+    ints.append(len(devices))
+    for i in range(len(devices)):  # driver-loop: over the selected device indices
+        ints.append(Int(py=devices[i]))
+    _ = neural_descriptor_execute(provider, DEVICE_PLAN_OP_ENTER, List[Int](), ints, List[Float64](), False)
+
+
+def _plan_provider(binding: PythonObject, rebuild: String) raises -> PythonObject:
+    """The binding's plan table, connected once per process and binding (`neural_descriptor_connect_once`);
+    a binding that does not publish it is refused with `rebuild`."""
+    try:
+        return neural_descriptor_connect_once(binding, "device_plan_native_api_v1", DEVICE_PLAN_NATIVE_ABI_NAME,
+                                              DEVICE_PLAN_NATIVE_OPERATION_COUNT)
+    except:
         raise Error("ImportError: " + rebuild)
-    _ = family_call(enter, devices, PythonObject(families))
 
 
 def plan_exit(binding: PythonObject) raises:
-    """Release the calling thread's plan in `binding`'s DSO."""
-    var b = native_loaded_module("builtins")
-    _ = family_call(py_call(b.getattr, binding, PythonObject("device_plan_exit")))
+    """Release the calling thread's plan in `binding`'s DSO (op 1 of its plan table, GIL held; it was a
+    `getattr` of `device_plan_exit` and a PyObject_Call)."""
+    var provider = neural_descriptor_connect_once(binding, "device_plan_native_api_v1", DEVICE_PLAN_NATIVE_ABI_NAME,
+                                                  DEVICE_PLAN_NATIVE_OPERATION_COUNT)
+    _ = neural_descriptor_execute(provider, DEVICE_PLAN_OP_EXIT, List[Int](), List[Int](), List[Float64](), False)
 
 
 def plan_field(model: PythonObject, name: String) raises -> PythonObject:

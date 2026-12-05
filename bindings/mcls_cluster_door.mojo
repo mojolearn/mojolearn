@@ -38,7 +38,9 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE
+from core.metrics_entry_table import (
+    MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
+)
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
@@ -68,9 +70,9 @@ from bindings.mcls_common_unpack import (
 from core.host_finite_scan import host_all_finite_f32
 from bindings.metrics_slot_door import mc_slots_open, mc_slots_call, mc_slot_inputs
 from bindings.metric_resident_pair_door import mc_resident_caller_pair
-from bindings.arena_prog_run import metric_source_word
+from bindings.arena_prog_run import metric_source_word, metric_input_source
 from metrics.slot_ops import (
-    MS_RAND, MS_ARI, MS_ENTROPY, MS_R2, MS_R2_W, MS_MSE, MS_MAE, MS_RMSE, MS_KL, MS_SILHOUETTE, MS_TRUST,
+    MS_RAND, MS_ARI, MS_ENTROPY, MS_MSE, MS_MAE, MS_RMSE, MS_KL, MS_SILHOUETTE, MS_TRUST,
     MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_HCV,
 )
 from core.mcls_impl import mcls_min_i32, mcls_max_i32
@@ -475,6 +477,54 @@ def _reg_default_run(entry: EntryRef, operation: Int, first: Int, second: Int, w
     return answer
 
 
+def _r2_slots(binding: PythonObject, operation: Int, values: List[PythonObject], args: PythonObject, src: UInt64,
+              context: PythonObject) raises -> Optional[Float64]:
+    """The device-input R^2 (MR_R2_SLOTS / MR_R2_WEIGHTED_SLOTS of the R^2
+    table; lane SC, wave 6): UNPACK as `mc_slot_inputs` (the call's slot
+    state, each input's resident slot or -1 and its host address, in input
+    order; nothing else is read when none is resident), then ONE typed call
+    of the binding's R^2 table entry (`_reg_default_entry`, the key it
+    published) with the GIL released: the same body (metrics/r2_slot_device.mojo
+    `r2_slot_run`) the score binding's by-name `metric_slots` ran over Python
+    lists; then the call's own slots freed (a free failure after a good
+    answer raises with the slots named, as `mc_slots_call`). None: no input
+    is resident and the caller runs its host route, unchanged."""
+    var state = mc_slots_open(context)
+    var count = len(values)
+    var slots = List[Int](capacity=count)
+    var addrs = List[Int](capacity=count)
+    var any = False
+    for i in range(count):  # small-loop(values: the inputs of one R^2 call, at most 3)
+        var s = state.slot_from(binding, values[i], args, metric_input_source(src, i), False)
+        slots.append(s)
+        addrs.append(Int(py=classical_address(values[i])))
+        any = any or s >= 0
+    if not any:
+        return Optional[Float64]()
+    var n = Int(py=values[0].size)
+    var value: Array[Float64, 1] = [0.0]
+    try:
+        var entry = _reg_default_entry(binding)
+        var f: Array[Float64, 0] = []
+        with GILReleased(Python()):
+            if operation == MR_R2_WEIGHTED_SLOTS:
+                var a4: Array[Int, 4] = [addrs[0], addrs[1], addrs[2], Int(value.unsafe_ptr())]
+                var p4: Array[Int, 4] = [n, slots[0], slots[1], slots[2]]
+                _ = entry_ref_call(entry, operation, a4, p4, f)
+            else:
+                var a3: Array[Int, 3] = [addrs[0], addrs[1], Int(value.unsafe_ptr())]
+                var p3: Array[Int, 3] = [n, slots[0], slots[1]]
+                _ = entry_ref_call(entry, operation, a3, p3, f)
+    except error:
+        _ = state.close()
+        raise error^
+    var failures = state.close()
+    if failures.byte_length() > 0:
+        raise Error("RuntimeError: metric device slots could not be freed: " + failures)
+    _ = values  # read by address inside the call above
+    return Optional[Float64](value[0])
+
+
 def _regression_error(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """`_regression_error`; args = (binding, name, y_true, y_pred,
     sample_weight, multioutput, numeric_mode)."""
@@ -545,12 +595,10 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
     if args[3] is not None:
         var w = mc_weights(args[3], n, "r2_score", context)
         var w_values: List[PythonObject] = [y, yh, w]
-        var w_ints: List[Int] = [n]
-        var device = mc_slot_inputs(args[0], MS_R2_W, w_values, w_ints, List[Float64](), List[Int](), args, UInt64(0),
-                                    metric_source_word(0, 1) | metric_source_word(1, 2) | metric_source_word(2, 3),
-                                    context)
+        var device = _r2_slots(args[0], MR_R2_WEIGHTED_SLOTS, w_values, args,
+                               metric_source_word(0, 1) | metric_source_word(1, 2) | metric_source_word(2, 3), context)
         if device:
-            result = _as_float(device.value())
+            result = PythonObject(device.value())
         else:
             # UNPACK -> MR_R2_WEIGHTED of the regression default table, GIL released (lane typed-core-L8 wave 4g;
             # was the by-name `r2_score_weighted` entry and a params list)
@@ -568,11 +616,10 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
         _ = w^
     else:
         var r2_values: List[PythonObject] = [y, yh]
-        var r2_ints: List[Int] = [n]
-        var device = mc_slot_inputs(args[0], MS_R2, r2_values, r2_ints, List[Float64](), List[Int](), args, UInt64(0),
-                                    metric_source_word(0, 1) | metric_source_word(1, 2), context)
+        var device = _r2_slots(args[0], MR_R2_SLOTS, r2_values, args,
+                               metric_source_word(0, 1) | metric_source_word(1, 2), context)
         if device:
-            result = _as_float(device.value())
+            result = PythonObject(device.value())
         else:
             # UNPACK -> MR_R2 of the regression default table, GIL released (lane typed-core-L8 wave 4g; was the
             # by-name `r2_score` entry and a params list)

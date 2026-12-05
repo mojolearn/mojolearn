@@ -76,18 +76,40 @@ def _gpr_score_snapshot(source: Int, rows: Int, name: String) raises -> List[Flo
     return values^
 
 
+struct GPRScoreSnapshots(Movable):
+    """The two forced float32 snapshots of `gpr_score_prepare`, in its order
+    (y_true, then y_pred), each refused when not finite (lane SC, wave 6: the
+    score door takes them at UNPACK, before the metrics image is selected,
+    and the typed entry core/metrics_reg_entry.mojo METRICS_REG_GP_R2 builds
+    and runs the program over them)."""
+    var truth: List[Float32]
+    var prediction: List[Float32]
+
+    def __init__(out self, prediction_address: Int, target: Int, rows: Int) raises:
+        var truth = _gpr_score_snapshot(target, rows, "y_true")
+        var prediction = _gpr_score_snapshot(prediction_address, rows, "y_pred")
+        self.truth = truth^
+        self.prediction = prediction^
+
+
+def gpr_score_program(truth: Int, prediction: Int, scalar: Int, rows: Int) raises -> GPRScoreProgram:
+    """The program over the two snapshots' words (`rows` each) and the one
+    scalar word: `gpr_score_prepare`'s program input copies."""
+    var program = GPRScoreProgram(rows)
+    var y_offset = program.layout.y
+    var p_offset = program.layout.p
+    program.input(y_offset, rows, truth, -1)
+    program.input(p_offset, rows, prediction, -1)
+    program.input(2 * rows, 1, scalar, -1)
+    return program^
+
+
 def gpr_score_prepare(values: GPRScoreValues, target: Int) raises -> GPRScoreProgram:
     # Original _Reg target order, including each forced input snapshot, then
     # program input copies. Private native ownership replaces Array wrappers.
-    var truth = _gpr_score_snapshot(target, values.rows, "y_true")
-    var prediction = _gpr_score_snapshot(values.prediction_address(), values.rows, "y_pred")
-    var program = GPRScoreProgram(values.rows)
-    var y_offset = program.layout.y
-    var p_offset = program.layout.p
-    program.input(y_offset, values.rows, Int(truth.unsafe_ptr()), -1)
-    program.input(p_offset, values.rows, Int(prediction.unsafe_ptr()), -1)
-    program.input(2 * values.rows, 1, values.scalar_address(), -1)
-    _ = truth
-    _ = prediction
+    var snapshots = GPRScoreSnapshots(values.prediction_address(), target, values.rows)
+    var program = gpr_score_program(Int(snapshots.truth.unsafe_ptr()), Int(snapshots.prediction.unsafe_ptr()),
+                                    values.scalar_address(), values.rows)
+    _ = snapshots^
     _ = values
     return program^

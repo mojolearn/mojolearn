@@ -120,7 +120,7 @@ FAMILIES = (
             "x_trees_apply", "x_trees_tree_score_add", "x_trees_uniform",
             "x_trees_onehot_leaves", "x_trees_transpose_f32", "x_trees_log64",
             "x_trees_normalize_rows", "x_trees_scatter", "x_trees_platt_fit", "x_trees_platt_apply",
-            "x_trees_isotonic_fit", "x_trees_isotonic_predict", "x_trees_tree_shap_prepare", "x_trees_tree_shap",
+            "x_trees_isotonic_fit", "x_trees_isotonic_predict",
             "x_trees_leaf_newton_rows", "x_trees_accumulate_rows",
             "x_trees_check_weights_f32", "x_trees_mul_f32",
             "x_trees_exact_sum_f32", "x_trees_margin2",
@@ -129,16 +129,13 @@ FAMILIES = (
             "x_trees_transpose_f64", "x_trees_bag_rows", "x_trees_unseen_rows",
             "x_trees_stack_w64", "x_trees_rows_any_unset", "x_trees_binary_proba", "x_trees_exact_sum",
             "x_trees_count_rows", "x_trees_count_equal", "x_trees_oob_r2", "x_trees_class_counts",
-            "x_trees_remap_cols", "x_trees_positive_codes", "x_trees_spread_leaves", "x_trees_leaf_numbering",
+            "x_trees_remap_cols", "x_trees_positive_codes", "x_trees_leaf_numbering",
             "x_trees_iota_i32", "x_trees_fill_class_major_f64", "x_trees_code_counts", "x_trees_class_rows",
-            # fam2-forests: native tree shape, SHAP device-model entries (the x_trees_dart_* round and
-            # predict entries left with lane calltable-gbdt-forest-dart: native DART table only)
-            "x_trees_tree_shape",
+            # (x_trees_tree_shape: removed, the tree shape walk is the forest member's FM_QUERY_TREE_SHAPE)
             # perf lanes: the fused OneVsRest and calibrated-probability epilogues
             "x_trees_ovr_assemble", "x_trees_calibrated_proba",
             # manifest sync (lane rehearsal-suite-green, 2026-10-08): registered in the binding source
-            "x_trees_tree_shap_cache_create", "x_trees_tree_shap_cache_values", "x_trees_tree_shap_cache_release",
-            "x_trees_tree_shap_cache_enabled", "x_trees_forest_auxiliary", "x_trees_fast_switches",
+            "x_trees_forest_auxiliary", "x_trees_fast_switches",
             "x_trees_device_folds", "x_trees_class_priors", "x_trees_dart_thresholds",
             "x_trees_dart_rescale", "x_trees_normalized_weights",
             # resident permutation SHAP over the linear model (IDN_PSHAP_RESIDENT, the IDENTICAL default since 2026-10-11);
@@ -146,13 +143,11 @@ FAMILIES = (
             "x_trees_pshap_linear_ok",
             # lane gbdt-import-1: imported XGBoost / LightGBM models
             "x_trees_import_load", "x_trees_import_objective", "x_trees_import_predict", "x_trees_import_release",
-            # lane shap-interact-1: SHAP interaction values, TreeSHAP over imported models
-            "x_trees_tree_shap_interactions", "x_trees_tree_shap_cache_interactions", "x_trees_import_shap_prepare",
-            "x_trees_import_shap_values", "x_trees_import_shap_interactions", "x_trees_import_shap_release",
+            # (TreeExplainer's spread / tree_shap / cache / import_shap prepare-values-interactions-release exports:
+            # removed by wave 6 lane L3e; the explainer runs them as x_trees glue operations, XT_TREE_SHAP_* /
+            # XT_IMPORT_SHAP_*, xtrees/glue_runs.mojo)
             # lane gbdt-gaps-1: the imported model's stored feature names
             "x_trees_import_feature_names",
-            # lane shap-gbdt-1: the release of a GradientBoosting explainer and its converted forest
-            "x_trees_import_shap_release_model",
             # lane api-gaps-tab: ImportedTreeModel.predict(pred_contribs / pred_interactions)
             "x_trees_import_shap_contribs",
         ),
