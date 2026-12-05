@@ -2366,8 +2366,10 @@ def _refit_release_device(model: PythonObject, kind: Int) raises:
     `decomp_resident_drop(model)`): the device copies of the state `model` holds now (its held owner, any route)
     are released (XDECOMP_DEVICE_RELEASE), so the new fit allocates with no old copy beside it, the old door's
     peak. The old state stays held and fitted on its host words: a refit that fails leaves the model as the old
-    door left it (fitted, its next query uploading again). No held state, or one of another kind: nothing. One
-    record read per fit."""
+    door left it (fitted, its next query uploading again). A query still running on that state on another
+    thread keeps reading live copies: the member frees them when it ends (core/xdecomp_member.mojo THE REFIT
+    RELEASE), as the old record entry that query held kept its buffer. No held state, or one of another kind:
+    nothing. One record read per fit."""
     var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
     if record is None:
         return
