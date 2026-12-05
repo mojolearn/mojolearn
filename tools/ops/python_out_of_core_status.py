@@ -80,6 +80,7 @@ METHOD_OP = {
 BOILER = {"get_params", "set_params", "get_metadata_routing", "set_output", "get_feature_names_out",
           "fit_predict_proba", "check", "vendor_used", "numeric_mode_used"}
 OP_RE = re.compile(r"operation\s*==\s*MEMBER_OP_(\w+)")
+FAMILY_QUERY_RE = re.compile(r"&\s*MEMBER_FAMILY_QUERY\b")
 IMPORT_RE = re.compile(r"^from ([\w.]+) import", re.M)
 OPS_LIST_RE = re.compile(r'^comptime \w+_OPERATIONS = "([^"]*)"', re.M)
 
@@ -261,7 +262,13 @@ def published_ops(repo, rows):
                     member.append(p)
         found = set()
         for mf in member:  # a publish site and its few member modules
-            found |= set(OP_RE.findall(read(os.path.join(repo, mf))))
+            text = read(os.path.join(repo, mf))
+            found |= set(OP_RE.findall(text))
+            # a member that dispatches its own named queries (core/member_abi.mojo MEMBER_FAMILY_QUERY: PREDICT
+            # with call.block naming the query) serves the public methods the ABI has no operation for
+            # (predict_joint_log_proba, sample_y, log_marginal_likelihood(theta), latent_mean_and_variance)
+            if FAMILY_QUERY_RE.search(text):
+                found.add("FAMILY_QUERY")
         for fam in fams:
             ops[fam] |= found
     return ops
@@ -376,7 +383,13 @@ def python_classes(repo, functions=None, infos=None):
                 for st in node.body:
                     if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         decos = {getattr(d, "id", getattr(d, "attr", "")) for d in st.decorator_list}
-                        if not decos & {"property", "cached_property", "setter"}:
+                        # a body that only raises AttributeError is no method (the `available_if` form of a
+                        # method the class does not have: _prep_classify.py `_Classifier.fit_transform`)
+                        body = [b for b in st.body if not (isinstance(b, ast.Expr) and isinstance(
+                            getattr(b, "value", None), ast.Constant) and isinstance(b.value.value, str))]
+                        absent = len(body) == 1 and isinstance(body[0], ast.Raise) and isinstance(
+                            body[0].exc, ast.Call) and getattr(body[0].exc.func, "id", "") == "AttributeError"
+                        if not decos & {"property", "cached_property", "setter"} and not absent:
                             methods.add(st.name)
                     elif isinstance(st, ast.Assign):
                         for t in st.targets:
@@ -695,7 +708,7 @@ def surface(repo, rows_scanned):
                         public = [m for m in methods if not m.startswith("_") and m not in BOILER
                                   and not m.startswith("set_") and not m.endswith("_")]
                         missing = [m for m in public if m in METHOD_OP and any(o not in have for o in METHOD_OP[m])]
-                        uncovered = [m for m in public if m not in METHOD_OP]
+                        uncovered = [m for m in public if m not in METHOD_OP and "FAMILY_QUERY" not in have]
                         if predict_only:
                             missing.append("fit(predict_only)")
                         if missing or uncovered:
