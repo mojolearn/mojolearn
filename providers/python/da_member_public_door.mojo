@@ -534,7 +534,8 @@ def da_public_fit(model: PythonObject, fields: PythonObject, kind_word: String, 
         _gnb_run(plan, call, MEMBER_OP_FIT, x.pin_source, context)
     except error:
         member_free(plan, call)
-        raise _da_refuse(error, fields)
+        var refused = _da_refuse(error, fields)
+        raise refused^
     _ = x.keep  # X's words are read by address through the call above
     _ = codes
     _ = _da_pack_views(model, fields, context, plan, call.state, route_pins, mode, True)

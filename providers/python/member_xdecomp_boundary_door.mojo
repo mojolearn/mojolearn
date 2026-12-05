@@ -2553,7 +2553,8 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
     except error:
         member_free(plan, call)
         _rp_refuse(error, est, kind)
-        raise _rp_fit_words(error, fields)
+        var refused = _rp_fit_words(error, fields)
+        raise refused^
     var state = call.state
     var owner = _rp_pack_views(model, fields, context, plan, state, entries, True, 0, List[Float64]())
     if not transform:
@@ -5047,7 +5048,8 @@ def lle_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
-        raise _lle_refusal(error)
+        var refused = _lle_refusal(error)
+        raise refused^
     _ = x
     var embedding = PythonObject(None)
     _ = _lle_pack_views(model, settings, binding, context, plan, call.state, pins, lle.nn, True, embedding)
