@@ -284,6 +284,40 @@ def _buffer_wrapper_referents(value: PythonObject, cls: PythonObject, b: PythonO
     return held
 
 
+def _interface_carrier_slots(value: PythonObject, cls: PythonObject, b: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The values of the two slots (`_owner`, `__array_interface__`) of
+    `value` when its class is exactly the import-time
+    `owner_array_interface_class` (python/mojolearn/_array.py
+    `_ArrayInterface`) and still a plain class (ancestry itself and object,
+    no finalizer or attribute hook, both slots the member descriptors of
+    such a class), for the caller to admit; None otherwise. The slots are
+    read through those descriptors (C), never a Python property. The key is
+    literal because only this refusal-path test reads it."""
+    var carrier_class = py_get(context, "owner_array_interface_class")
+    if carrier_class is None or cls is not carrier_class:
+        return PythonObject(None)
+    var nk = native_keys()
+    var type_fields = py_item(b, nk[].k_type).__dict__
+    var ancestry = py_call(py_item(type_fields, nk[].k___mro__).__get__, cls)
+    if len(ancestry) != 2 or ancestry[1] is not py_item(b, nk[].k_object):
+        return PythonObject(None)
+    var mapping = py_call(py_item(type_fields, nk[].k___dict__).__get__, cls)
+    if not native_mapping_string_keys(mapping, py_item(b, nk[].k_str)):
+        return PythonObject(None)
+    if py_get(mapping, nk[].k___del__) is not None or py_get(mapping, nk[].k___getattribute__) is not None:
+        return PythonObject(None)
+    # The Array's own slot descriptors are member descriptors (connect_owner_context checks it): the same type.
+    var member_type = py_type(py_item(py_item(context, nk[].k_owner_array_slots), "_pin"))
+    var held = Python.list()
+    for name in ["_owner", "__array_interface__"]:  # small-loop(the carrier's two slots)
+        var descriptor = py_get(mapping, name)
+        if descriptor is None or py_type(descriptor) is not member_type:
+            return PythonObject(None)
+        _ = py_call(held.append, py_call(descriptor.__get__, value, cls))
+    return held
+
+
 def native_release_admit(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
     # Reinitialization decrements the previous fields' references. Admit the
     # complete owners that could be destroyed before replacing any field.
@@ -431,6 +465,16 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
     if wrapped is not None:
         for i in range(len(wrapped)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
             native_release_admit(wrapped[i], context, depth + 1)
+        return
+    # The base of the ndarray a user reads from a native-Array VIEW field (bindings/native_array_view_pack.mojo
+    # `_pinned_ndarray`; also `Array.__array__`): the `_ArrayInterface` carrier, whose two slots hold the Array
+    # and its interface dictionary. Admitted through those slots as the Array is through its own (audit lane ARL,
+    # wave 6: such an ndarray stored in another model's field or parameter was refused here at set_params; the old
+    # doors' read gave an ndarray over the store, admitted). Refusal path only.
+    var carried = _interface_carrier_slots(value, cls, b, context)
+    if carried is not None:
+        for i in range(len(carried)):  # driver-loop: the carrier's two slots (the Array, its interface dict)
+            native_release_admit(carried[i], context, depth + 1)
         return
     # The refused value's class leads the words (lane gs-fix-2: GaussianProcessClassifier.set_params on the GPU
     # install was refused with no hint of which fitted field held it). Refusal path only.

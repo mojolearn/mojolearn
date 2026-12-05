@@ -81,6 +81,10 @@ def connect_owner_context(context):
     if not _PROBED:  # glue: probed once per process, then shared by every family's context
         _PROBED.append((_buffer_wrapper_class(), _referents()))
     context.update(owner_buffer_wrapper_class=_PROBED[0][0], owner_referents=_PROBED[0][1])
+    # the base of the ndarray read from a native-Array view field (bindings/native_owner_lifetime_door.mojo
+    # `_interface_carrier_slots`)
+    from ._array import _ArrayInterface
+    context["owner_array_interface_class"] = _ArrayInterface
     # The shared native Array materializer is also used by training-buffer
     # copies (including CPU ByteLM inference/training). Its historical arena
     # key must reference these same admitted builtins and retained Array slots.
