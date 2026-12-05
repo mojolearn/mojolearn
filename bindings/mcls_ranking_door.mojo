@@ -54,14 +54,6 @@ from bindings.native_array_storage_door import native_array_unfilled
 from bindings.native_buffer_address_unpack import native_buffer_address
 from core.metrics_cluster_table import cluster_ops_entry, cluster_roc_auc_run, cluster_pr_curve_run
 from core.entry_table import EntryRef
-
-
-def _ranking_entry(binding: PythonObject) raises -> EntryRef:
-    """UNPACK: the metrics image's label table entry (core/metrics_cluster_table.mojo), from the key the image
-    published (`metrics_cluster_key = (mode, vendor)`), once per call (lane typed-core-L8 wave 4f; as
-    bindings/mcls_cluster_door.mojo `_cluster_entry`)."""
-    var key = binding.metrics_cluster_key
-    return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
 from bindings.mcls_ranking_run import (
     _CF_OUT, _CF_CHUNK, _OVO_WORDS, _RANK_ROW_SUM, _RANK_CURVE_SCORE, _RANK_AVERAGE, _RANK_OVO_MASK, _RANK_OVO_PAIR,
     _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS, mc_fold_stages, mc_stage_average, mc_roc_binary_stages, mc_roc_ovr_stages,
@@ -70,6 +62,15 @@ from bindings.mcls_ranking_run import (
 from bindings.mcls_classify_door import mc_targets, mc_pos_label, mc_binary_sets
 from core.host_finite_scan import host_all_finite_f32
 from checks.numerics import pinned_mul_f64
+
+
+def _ranking_entry(binding: PythonObject) raises -> EntryRef:
+    """UNPACK: the metrics image's label table entry (core/metrics_cluster_table.mojo), from the key the image
+    published (`metrics_cluster_key = (mode, vendor)`), once per call (lane typed-core-L8 wave 4f; as
+    bindings/mcls_cluster_door.mojo `_cluster_entry`)."""
+    var key = binding.metrics_cluster_key
+    return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
+
 
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
 comptime _ROWS_MSG = "Target scores need to be probabilities for multiclass roc_auc, i.e. they should sum up to 1.0 over classes"
