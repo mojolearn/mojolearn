@@ -25,11 +25,13 @@ UNPACK / RUN / PACK: the rows are admitted by
 bindings/fingerprint_input_unpack.mojo (the caller's words borrowed, a bool
 copied to 0/1 bytes, MinMax counts as float32); RUN is neighbors/fp_run.mojo
 (`fp_admit_run` at fit, `fp_knn_fitted_run` per query: the x_neighbors
-fingerprint operations, the same bits on every column) and, for the two
-estimators, the neighbors table's vote on given neighbours
-(`knn_vote_classify_run` / `knn_vote_regress_run`, the reference-sharded
-predict's vote, so the vote rule and weights are the older metrics' own);
-PACK is the output arrays and the class-set check.
+fingerprint operations, the same bits on every column); PACK is the output
+arrays. The two estimators' predict (lane L4c, wave 6) runs on their member
+state's fingerprint route (core/neighbors_member.mojo `_door_fp_query`: the
+same search, then the neighbors table's vote on given neighbours, the
+reference-sharded predict's vote), with this file's admission (`_fp_k`,
+`_fp_query`) and report (`_fp_report`) called from
+bindings/neighbors_knn_native_door.mojo `_fp_classify` / `_fp_regress`.
 
 Not here (refused where they read `_index`, with their existing wording):
 save/load (the archive schema needs `_index`) and the parallel shard
@@ -43,15 +45,11 @@ from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem
 from bindings.family_common_pack import family_call, family_array
 from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.classical_pandas_door import classical_admit_value
-from bindings.classical_labels_door import labels_reshape
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.lof_provider_unpack import LofConnection
 from bindings.fingerprint_input_unpack import FpInput, fp_input
-from bindings.parallel_neighbor_worker_run import neighbor_class_sets_admit
 from providers.python.estimator_binding_pyapi_door import estimator_arguments
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit_arguments
-from core.native_descriptor_abi import NativeDescriptorCall
-from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
 from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import (
     FpRows, fp_knn_metric_word, fp_admit_run, fp_fitted_width_check, fp_neighbors_check, fp_knn_fitted_run,
@@ -193,106 +191,7 @@ def knn_fp_kneighbors(model: PythonObject, source: PythonObject, k_arg: PythonOb
     return wide
 
 
-def _fp_neighbors(model: PythonObject, fields: PythonObject, x_source: PythonObject, cls_name: String,
-                  connection: LofConnection, context: PythonObject, mut nq: Int, mut k: Int) raises -> PythonObject:
-    """The constructor's n_neighbors nearest fitted rows of every query, as
-    `(distances float32, ids int32)` for the vote; `nq` and `k` receive the
-    shape."""
-    k = _fp_k(model, fields, PythonObject(None), cls_name)
-    var query = _fp_query(model, fields, x_source, cls_name, context)
-    nq = query.rows.n
-    var dist = family_array(Python.tuple(nq, k), "<f4", context)
-    var idx = family_array(Python.tuple(nq, k), "<i4", context)
-    var dist_address = Int(py=classical_address(dist))
-    var idx_address = Int(py=classical_address(idx))
-    var kk = k
-    with GILReleased(Python()):
-        fp_knn_fitted_run(connection.driver, query.rows, dist_address, idx_address, kk, cls_name)
-    _ = query^
-    return Python.tuple(dist, idx)
-
-
-def knn_fp_classify(model: PythonObject, fields: PythonObject, entry: NativeDescriptorCall, weights: Int,
-                    x_source: PythonObject, want_proba: Bool, context: PythonObject) raises -> PythonObject:
-    """`KNeighborsClassifier._predict(X, want_proba)` on a fingerprint fit:
-    `(labels, proba, n_classes)` as the older metrics' `_classify_on` returns
-    them; the neighbours from the fingerprint search, the vote the neighbors
-    table's (`weights` the resolved vote weights code)."""
-    # UNPACK
-    var cls_name = String(py_type(model).__name__)
-    var y_cols = py_get(fields, "_y_cols")
-    var n_out = Int(py=y_cols.shape[0])
-    var classes_list = py_get(fields, "_classes_list")
-    var n_classes = Python.list()
-    var class_counts = List[Int]()
-    var fitted = List[Int]()
-    var total = 0
-    for i in range(len(classes_list)):  # driver-loop: over class counts per output column
-        var count = len(classes_list[i])
-        total += count
-        class_counts.append(count)
-        _ = py_call(n_classes.append, PythonObject(count))
-        for j in range(count):  # driver-loop: over the fitted class ids of one output (class metadata)
-            fitted.append(Int(py=classes_list[i][j]))
-    var connection = LofConnection(_fp_xn_binding(model, context))
-    var nq = 0
-    var k = 0
-    var found = _fp_neighbors(model, fields, x_source, cls_name, connection, context, nq, k)
-    var dist = found[0]
-    var idx = found[1]
-    var labels = family_array(Python.tuple(nq, n_out), "<i4", context)
-    var proba = family_array(Python.tuple(max(nq * total, 1)), "<f4", context)
-    var uniq = family_array(Python.tuple(max(total, 1)), "<i4", context)
-    var n_fit = Int(py=py_get(fields, "n_samples_fit_"))
-    var dist_address = Int(py=classical_address(dist))
-    var idx_address = Int(py=classical_address(idx))
-    var y_address = Int(py=classical_address(y_cols))
-    var labels_address = Int(py=classical_address(labels))
-    var proba_address = Int(py=classical_address(proba))
-    var uniq_address = Int(py=classical_address(uniq))
-    # RUN
-    with GILReleased(Python()):
-        knn_vote_classify_run(entry, dist_address, idx_address, y_address, labels_address, proba_address,
-                              uniq_address, n_fit, nq, k, want_proba, class_counts, weights)
-    _ = connection^
-    _ = class_counts^
-    _ = dist
-    _ = idx
-    _ = y_cols
-    # PACK: POLICY 7's class-set check (the vote kernel's class set is the fitted one)
-    neighbor_class_sets_admit(uniq_address, fitted)
-    _ = uniq
-    _fp_report(fields)
-    return Python.tuple(labels, proba, n_classes)
-
-
-def knn_fp_regress(model: PythonObject, fields: PythonObject, entry: NativeDescriptorCall, weights: Int,
-                   x_source: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`KNeighborsRegressor.predict(X)` on a fingerprint fit: the (weighted)
-    mean target of the neighbours, float32, shaped as the older metrics'
-    `_reg_predict_on` returns it."""
-    var cls_name = String(py_type(model).__name__)
-    var y_cols = py_get(fields, "_y_cols")
-    var n_out = Int(py=y_cols.shape[0])
-    var connection = LofConnection(_fp_xn_binding(model, context))
-    var nq = 0
-    var k = 0
-    var found = _fp_neighbors(model, fields, x_source, cls_name, connection, context, nq, k)
-    var dist = found[0]
-    var idx = found[1]
-    var out = family_array(Python.tuple(nq, n_out), "<f4", context)
-    var n_fit = Int(py=py_get(fields, "n_samples_fit_"))
-    var dist_address = Int(py=classical_address(dist))
-    var idx_address = Int(py=classical_address(idx))
-    var y_address = Int(py=classical_address(y_cols))
-    var out_address = Int(py=classical_address(out))
-    with GILReleased(Python()):
-        knn_vote_regress_run(entry, dist_address, idx_address, y_address, out_address, n_fit, nq, k, n_out, weights)
-    _ = connection^
-    _ = dist
-    _ = idx
-    _ = y_cols
-    _fp_report(fields)
-    if Bool(py=py_get(fields, "outputs_2d_")):
-        return out
-    return labels_reshape(out, Python.tuple(nq), context)
+# `_fp_neighbors`, `knn_fp_classify` and `knn_fp_regress` moved (lane L4c, wave 6): their UNPACK and PACK to
+# bindings/neighbors_knn_native_door.mojo `_fp_classify` / `_fp_regress`, their RUN (the fingerprint search and
+# the vote on given neighbours) to core/neighbors_member.mojo `_door_fp_query` (THE FINGERPRINT ROUTE of the
+# k-NN member state). Recoverable at 5cbd5440eb.
