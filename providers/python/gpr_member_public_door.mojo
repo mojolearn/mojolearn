@@ -205,11 +205,15 @@ def gpr_member_route(model: PythonObject, binding: PythonObject, normalize: Bool
     return route
 
 
-def gpr_member_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, with_y: Bool) raises -> Int:
+def gpr_member_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, with_y: Bool,
+    query: Bool = False, strict_ridge: Bool = True) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes in `fields`
     (X_train_, L_, alpha_, the fitted kernel `kernel_`; `with_y`: y_train_
     too, which log_marginal_likelihood reads; the ridge used `_alpha`). The
-    caller frees it (`member_free`)."""
+    caller frees it (`member_free`). `query` (the public queries' hold miss,
+    `_gpr_hold`; wave 6 lane ANB): `nb_`, which no old query read, is an export
+    word only (0 when not an integer), and `_alpha` is read as
+    `_gpr_ridge_word(strict_ridge)`. The META import keeps both strict."""
     classical_connect_numpy(context)
     var nk = gp_keys()
     var xt = gp_f32(fields, nk[].k_X_train_, "X_train_", 2, context)
@@ -232,14 +236,23 @@ def gpr_member_state(fields: PythonObject, context: PythonObject, plan: MemberPl
     scalars[1] = Float64(n)
     scalars[2] = Float64(d)
     scalars[3] = Float64(Int(py=py_item(fields, nk[].k_info_)))
-    scalars[4] = Float64(Int(py=py_get(fields, nk[].k_nb_, PythonObject(0))))
+    if query:
+        try:
+            scalars[4] = Float64(Int(py=py_get(fields, nk[].k_nb_, PythonObject(0))))
+        except:
+            scalars[4] = 0.0
+    else:
+        scalars[4] = Float64(Int(py=py_get(fields, nk[].k_nb_, PythonObject(0))))
     scalars[8] = Float64(py=py_item(fields, nk[].k__y_train_mean)) if normalize else 0.0
     scalars[9] = Float64(py=py_item(fields, nk[].k__y_train_std)) if normalize else 1.0
     scalars[10] = 1.0 if normalize else 0.0
     # The ridge the fit used (`_gpr_fit` left `_alpha` at it): what
     # log_marginal_likelihood(theta) refactors with.
-    var ridge = py_get(fields, nk[].k__alpha, PythonObject(None))
-    scalars[11] = Float64(py=ridge) if ridge is not None else 0.0
+    if query:
+        scalars[11] = _gpr_ridge_word(fields, strict_ridge)
+    else:
+        var ridge = py_get(fields, nk[].k__alpha, PythonObject(None))
+        scalars[11] = Float64(py=ridge) if ridge is not None else 0.0
     scalars[15] = Float64(len(storage.kinds))
     var call = member_new(plan)
     try:
@@ -336,22 +349,44 @@ def gp_hold_key_keep(owner: PythonObject, var keys: List[Int], kernel: PythonObj
     native[].pins = pins
 
 
-def _gpr_key_words(fields: PythonObject) raises -> List[Float64]:
+def _gpr_ridge_word(fields: PythonObject, strict: Bool) raises -> Float64:
+    """The ridge `_alpha` as a held word: 0.0 when absent. `strict`
+    (log_marginal_likelihood(theta), which the old door refactored with it:
+    f2ed0dbf1e bindings/gp_regressor_native_door.mojo `_gpr_lml_grad` :231):
+    float(_alpha), its refusal as before. Otherwise (predict, predict's
+    covariance, sample_y: the old queries never read `_alpha`; wave 6 lane
+    ANB) NaN when it is not a number: no refusal, and the hold's word compare
+    takes NaN as equal to NaN, so the query keeps hitting; an lml(theta) whose
+    strict read gives a NaN number computes with that same NaN, as the old."""
+    var nk = gp_keys()
+    var ridge = py_get(fields, nk[].k__alpha, PythonObject(None))
+    if ridge is None:
+        return 0.0
+    if strict:
+        return Float64(py=ridge)
+    try:
+        return Float64(py=ridge)
+    except:
+        var nan = Float64(0.0)
+        return nan / nan
+
+
+def _gpr_key_words(fields: PythonObject, strict_ridge: Bool = True) raises -> List[Float64]:
     """The fitted scalars the old door read on its queries, as held words:
     info_, normalize_y_, _y_train_mean / _y_train_std (read only when
     normalize_y_ is set, as the old `_gpr_normalization`), and the ridge
-    `_alpha` log_marginal_likelihood(theta) refactors with. A user's change of
-    any of them is a hold miss: the next query imports once."""
+    `_alpha` log_marginal_likelihood(theta) refactors with (`_gpr_ridge_word`,
+    lenient unless `strict_ridge`). A user's change of any of them is a hold
+    miss: the next query imports once."""
     var nk = gp_keys()
     var b_mod = builtin_types()
     var normalize = Bool(py=py_call(b_mod[].t_bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
-    var ridge = py_get(fields, nk[].k__alpha, PythonObject(None))
     var words: List[Float64] = [
         Float64(Int(py=py_item(fields, nk[].k_info_))),
         Float64(1.0 if normalize else 0.0),
         Float64(py=py_item(fields, nk[].k__y_train_mean)) if normalize else 0.0,
         Float64(py=py_item(fields, nk[].k__y_train_std)) if normalize else 1.0,
-        Float64(py=ridge) if ridge is not None else 0.0,
+        _gpr_ridge_word(fields, strict_ridge),
     ]
     return words^
 
@@ -573,12 +608,14 @@ def _gpr_fitted(fields: PythonObject, message: String) raises:
 
 
 def _gpr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, strict_ridge: Bool = True) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state while X_train_, y_train_, L_
     and alpha_ are still its blocks and kernel_ and the fitted scalars the
     ones it was kept with; else (unpickle, clone, an assigned array, kernel_
     or a scalar) the fitted fields imported ONCE (`gpr_member_state`), kept, and
-    the four fields re-pointed to the new state's views."""
+    the four fields re-pointed to the new state's views. `strict_ridge` False
+    (predict, its covariance, sample_y; wave 6 lane ANB): `_alpha`, which those
+    old queries never read, is no refusal (`_gpr_ridge_word`)."""
     var nk = gp_keys()
     var keys = List[Int](capacity=10)
     var x_train = py_get(fields, nk[].k_X_train_)
@@ -592,17 +629,16 @@ def _gpr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject,
     # The fitted kernel's identity and the fitted scalars (the old door read
     # them on every query): a user's replacement is a miss, imported once.
     gp_kernel_key(keys, gp_model_kernel(fields))
-    var held = member_held_object_view(model, binding, context, keys, _gpr_key_words(fields))
+    var held = member_held_object_view(model, binding, context, keys, _gpr_key_words(fields, strict_ridge))
     if held.published:
         return held^
     var b_mod = builtin_types()
     var normalize = Bool(py=py_call(b_mod[].t_bool, py_get(fields, nk[].k_normalize_y_, PythonObject(False))))
-    var ridge = py_get(fields, nk[].k__alpha, PythonObject(None))
-    var words = gpr_member_words(gp_model_kernel(fields), Float64(py=ridge) if ridge is not None else 0.0,
+    var words = gpr_member_words(gp_model_kernel(fields), _gpr_ridge_word(fields, strict_ridge),
         normalize, PythonObject(None), 0, PythonObject(None), context)
     var route_pins = PythonObject(None)
     var plan = _gpr_plan(model, binding, context, words^, False, route_pins)
-    var state = gpr_member_state(fields, context, plan, True)
+    var state = gpr_member_state(fields, context, plan, True, query=True, strict_ridge=strict_ridge)
     var owner = _gpr_pack_views(model, fields, context, binding, plan, state, route_pins, PythonObject(None),
         PythonObject(None), False)
     held.plan = plan^
@@ -651,7 +687,7 @@ def _gpr_predict_result(model: PythonObject, fields: PythonObject,
                         private_mean: Bool, context: PythonObject) raises -> GPRPredictionRoom:
     """One query of the held state; score can retain its mean in native storage."""
     _gpr_fitted(fields, "call fit() first (the unfitted-prior arm of sklearn's predict is not implemented)")
-    var held = _gpr_hold(model, fields, binding, context)
+    var held = _gpr_hold(model, fields, binding, context, strict_ridge=False)
     var resident = (held.plan.route.flags & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
     var gq = _gpr_query(fields, source, context, resident)
     var n_star = gq.rows
@@ -716,7 +752,7 @@ def _gpr_predict_cov(model: PythonObject, args: GPArgumentPins, context: PythonO
     var gq = _gpr_query(fields, args[1], context)
     gp_query_scan(gq, "GaussianProcessRegressor", context)
     var n_star = gq.rows
-    var held = _gpr_hold(model, fields, args[0], context)
+    var held = _gpr_hold(model, fields, args[0], context, strict_ridge=False)
     # n_star >= 1 (as_f32_c refuses an empty X), so max(n, 1) is n.
     var mean = family_array(Python.tuple(n_star), "<f4", context)
     var cov = family_array(Python.tuple(n_star, n_star), "<f4", context)
@@ -759,7 +795,7 @@ def _gpr_sample_y(model: PythonObject, args: GPArgumentPins, context: PythonObje
     var gq = _gpr_query(fields, args[1], context)
     gp_query_scan(gq, "GaussianProcessRegressor", context)
     var n_star = gq.rows
-    var held = _gpr_hold(model, fields, args[0], context)
+    var held = _gpr_hold(model, fields, args[0], context, strict_ridge=False)
     # Never a zero-length buffer: a refused n still addresses real memory
     # (the provider refuses n_samples < 1 by name).
     var whole = n_star * n >= 1
