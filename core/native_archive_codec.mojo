@@ -85,6 +85,14 @@ def archive_inflate_deflate(raw: ArchiveSpan, expected: Int) raises -> List[UInt
     var status = library.get_function[Int32]("inflateInit2_")(ptr, Int32(-15), version, Int32(112))
     if status != 0:
         raise Error("native archive: zlib initialization failed: " + String(status))
+    # Deflate cannot expand past 1032 output bytes per input byte (one
+    # 258-byte match per two bits). A directory length beyond that bound (a
+    # corrupt ZIP64 size word) is refused in the words the stream end gives,
+    # before it sizes the output allocation (no huge allocation, no abort).
+    if raw.size <= (9223372036854775807 - 1024) // 1032 and expected > raw.size * 1032 + 1024:
+        _ = library.get_function[Int32]("inflateEnd")(ptr)
+        _ = state
+        raise Error("ZIP member length differs from its directory")
     var bytes = List[UInt8](length=expected + 1, fill=0)
     var input_at = 0
     var output_at = 0
