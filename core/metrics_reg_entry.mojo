@@ -42,18 +42,32 @@ one binary64 (d with 'raw_values'); regression_report three such results
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.entry_table import EntryRef, entry_ref_call
 from core.native_resolve import (
     native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_REGRESSION, NATIVE_RESOLVE_UNKNOWN,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.arena_prog_run import MetricRoute
+from core.gp_native_score import GPRScoreSnapshots, gpr_score_program, gp_r2_value
+from core.linear_score_run import MetricR2Sums
 from bindings.metrics_reg_run import (
     reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM,
 )
 
 comptime METRICS_REG_ABI = "mojolearn.metrics.regression.v1"
-#: The metric codes REG_R2 (0) .. REG_REPORT (17).
-comptime METRICS_REG_OPERATION_COUNT = 18
+#: GaussianProcessRegressor.score's R^2 (lane SC, wave 6): its own program
+#: (core/gp_native_score.mojo: the linear R^2 layout over the two forced
+#: float32 snapshots and the stored prediction's one scalar word, run with
+#: ranges asked) and GP's constant-target policy (`gp_r2_value`), moved whole
+#: from bindings/gp_score_boundary_door.mojo `gpr_score_result`. Its request:
+#: address 0 y_true, 1 the prediction (n float32 each), 2 THE SCALAR WORD (one
+#: float32; this operation has no weights), 4 the value out, 5 the program
+#: entry; ints 0 n, 1 d = 1, 5 capacity. With METRICS_REG_OP_ADMITTED the two
+#: are the caller's snapshots (`GPRScoreSnapshots`, refused at its UNPACK
+#: before the image was selected); without it the entry takes them here.
+comptime METRICS_REG_GP_R2 = 18
+#: The metric codes REG_R2 (0) .. REG_REPORT (17), then METRICS_REG_GP_R2.
+comptime METRICS_REG_OPERATION_COUNT = 19
 #: Bit 20 of the operation word: the caller admitted the values.
 comptime METRICS_REG_OP_ADMITTED = 1048576
 comptime METRICS_REG_ADDRESSES = 7
@@ -67,7 +81,7 @@ comptime METRICS_REG_FLAG_STORE = 16
 
 #: The operation list a later tool reads to generate adapters (one row per
 #: operation: code, public name, the parameter the float word carries).
-comptime METRICS_REG_OPERATIONS = "0 r2_score -;1 mean_squared_error -;2 mean_absolute_error -;3 root_mean_squared_error -;4 mean_squared_log_error -;5 root_mean_squared_log_error -;6 mean_absolute_percentage_error -;7 median_absolute_error -;8 explained_variance_score -;9 max_error -;10 mean_poisson_deviance -;11 mean_gamma_deviance -;12 d2_absolute_error_score -;13 mean_pinball_loss alpha;14 mean_tweedie_deviance power;15 d2_tweedie_score power;16 d2_pinball_score alpha;17 regression_report -"
+comptime METRICS_REG_OPERATIONS = "0 r2_score -;1 mean_squared_error -;2 mean_absolute_error -;3 root_mean_squared_error -;4 mean_squared_log_error -;5 root_mean_squared_log_error -;6 mean_absolute_percentage_error -;7 median_absolute_error -;8 explained_variance_score -;9 max_error -;10 mean_poisson_deviance -;11 mean_gamma_deviance -;12 d2_absolute_error_score -;13 mean_pinball_loss alpha;14 mean_tweedie_deviance power;15 d2_tweedie_score power;16 d2_pinball_score alpha;17 regression_report -;18 gpr_score_r2 -"
 
 
 def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -91,6 +105,28 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if n < 0 or d < 1 or not a[4] or not a[5]:
             raise Error("RuntimeError: metrics regression entry: the request layout differs")
         var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[5])[0]
+        if metric == METRICS_REG_GP_R2:
+            if d != 1 or capacity < 1 or not a[2] or (n > 0 and (not a[0] or not a[1])):
+                raise Error("RuntimeError: metrics regression entry: the request layout differs")
+            # The program copies the words into its arena (the snapshots are
+            # not read after); the runner asks the ranges route, as the door did.
+            var sums: MetricR2Sums
+            if admitted:
+                var gp_program = gpr_score_program(a[0], a[1], a[2], n)
+                sums = gp_program.run(program, True)
+                _ = gp_program^
+            else:
+                # an outside caller: the snapshots and their refusals here, in the door's order
+                var snapshots = GPRScoreSnapshots(a[1], a[0], n)
+                var gp_program = gpr_score_program(Int(snapshots.truth.unsafe_ptr()),
+                                                   Int(snapshots.prediction.unsafe_ptr()), a[2], n)
+                _ = snapshots^
+                sums = gp_program.run(program, True)
+                _ = gp_program^
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[4])[] = gp_r2_value(sums)
+            _ = program
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            return 0
         var route = MetricRoute(program, (flags & METRICS_REG_FLAG_RANGES) != 0,
                                 (flags & METRICS_REG_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_REG_FLAG_STORE) != 0)
         # The custom weights, read once (the door read them once at UNPACK).
@@ -156,6 +192,31 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
+
+
+def metrics_reg_gp_r2(call: NativeDescriptorCall, truth: Int, prediction: Int, scalar: Int, rows: Int) raises -> Float64:
+    """One admitted METRICS_REG_GP_R2 request through this entry (the typed
+    call of GaussianProcessRegressor.score's door, made with the GIL
+    released): `truth` and `prediction` the caller's snapshots (`rows`
+    float32 words each, `GPRScoreSnapshots`, kept alive by the caller),
+    `scalar` the stored prediction's one scalar word, `call` the image's
+    program entry. Answers the R^2."""
+    var value: Array[Float64, 1] = [0.0]
+    var program = call
+    var a: Array[Int, METRICS_REG_ADDRESSES] = [
+        truth, prediction, scalar, 0, Int(value.unsafe_ptr()), Int(MutPointer(to=program)), 0,
+    ]
+    var q: Array[Int, METRICS_REG_INTS] = [rows, 1, 0, 0, 0, 1, -1, -1, -1]
+    var f: Array[Float64, METRICS_REG_FLOATS] = [0.0]
+    _ = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), METRICS_REG_GP_R2 + METRICS_REG_OP_ADMITTED,
+                       Int(a.unsafe_ptr()), METRICS_REG_ADDRESSES, Int(q.unsafe_ptr()), METRICS_REG_INTS,
+                       Int(f.unsafe_ptr()), METRICS_REG_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = program
+    return value[0]
 
 
 def metrics_reg_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int, image_vendor: Int) -> Int:
