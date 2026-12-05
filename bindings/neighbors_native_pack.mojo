@@ -16,7 +16,7 @@ from providers.python.neighbors_public_lifecycle_pyapi_door import neighbors_pub
 from bindings.family_common_pack import family_field
 from providers.python.radius_public_lifecycle_pyapi_door import radius_fit, radius_refusals
 from bindings.neighbors_knn_native_door import neighbors_knn_operation, knn_release
-from bindings.neighbors_semi_native_door import neighbors_semi_operation, schi2_public_weights, schi2_public_set_weights
+from bindings.neighbors_semi_native_door import schi2_public_weights, schi2_public_set_weights
 from providers.python.xneighbors_public_door import xn_sampler_public_operation, xn_local_public_operation
 from providers.python.neighbors_feature_names_pyapi_door import neighbors_feature_names
 from bindings.neighbors_graph_native_door import neighbors_graph_operation
@@ -101,11 +101,10 @@ def neighbors_operation(model: PythonObject, operation: String, args: PythonObje
     # (lane typed-core-L4).
     if operation.startswith("family_xn_loc_"):
         return xn_local_public_operation(model, operation, args, context)
-    # AdditiveChi2Sampler, SkewedChi2Sampler: adapters over the XNEIGHBORS member (wave 4b, lane typed-core-L4).
-    if operation.startswith("family_xn_semi_achi2_") or operation.startswith("family_xn_semi_schi2_"):
-        return xn_sampler_public_operation(model, operation, args, context)
+    # AdditiveChi2Sampler, SkewedChi2Sampler (wave 4b), LabelPropagation, LabelSpreading (wave 5): adapters over
+    # the XNEIGHBORS member (lane typed-core-L4); the old semi door's operation is deleted.
     if operation.startswith("family_xn_semi_"):
-        return neighbors_semi_operation(model, operation, args, context)
+        return xn_sampler_public_operation(model, operation, args, context)
     if operation.startswith("family_xn_graph_"):
         return neighbors_graph_operation(model, operation, args, context)
     if operation.startswith("family_xn_ann_"):

@@ -9,6 +9,8 @@ and XNEIGHBORS_KIND_SCHI2 (`_sc_fit`, `_sc_transform`): UNPACK -> member_call
 -> PACK. The member is the only implementation (wave 4b, lane typed-core-L4);
 the old door's `_achi2_fit` / `_achi2_transform` / `_schi2_fit` /
 `_schi2_transform` (bindings/neighbors_semi_native_door.mojo) are deleted.
+NearestCentroid, KNNImputer, OneClassSVM, PolynomialCountSketch and
+LabelPropagation / LabelSpreading follow in their own sections, the same way.
 
 SkewedChi2Sampler (THE VIEW HOLD of the recipe): `_random_weights` (what the
 public `random_weights_` property reads) -> SC_BLOCK_WEIGHTS and
@@ -140,6 +142,17 @@ from neighbors.neighbors_local_run import (
 )
 from neighbors.nearest_centroid_run import NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN
 from providers.python.member_xneighbors_boundary_door import _nc_state
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_BLOCK_ROWS, LP_BLOCK_DISTRIBUTIONS,
+    LP_BLOCK_TRANSDUCTION, LP_BLOCK_LOOP, LP_CODES_ADMITTED, LP_FITTED_CODES,
+)
+from bindings.neighbors_semi_native_door import _semi_eq, _semi_truth, _lp_alpha_f32, _semi_class_array
+from bindings.neighbors_lp_query_unpack import lp_dense_available
+from bindings.member_family_view_pack import member_family_view
+from bindings.family_common_unpack import family_repr, family_is_str
+from neighbors.neighbors_semi_run import xn_lp_alpha_check, xn_lp_static_weight
+from neighbors.neighbors_graph_run import xn_rows_match_check
+from providers.python.member_xneighbors_boundary_door import _lp_state
 
 
 # TOMBSTONE: `_ACHI2_HOLD_MARKER` (the local one view word, 1) deleted by lane typed-core-L4 wave 5: the
@@ -1386,14 +1399,27 @@ def _xn_public_route(model: PythonObject, operation: String, var args: PythonObj
         return _schi2_public_transform(model, args, context)
     if operation == "family_xn_semi_schi2_fit_transform":
         return _schi2_public_fit(model, args, context, True)
+    # LabelPropagation / LabelSpreading (wave 5): adapters over the XNEIGHBORS member, kinds 7 / 8.
+    if operation == "family_xn_semi_lp_fit":
+        _lp_public_fit(model, args, context)
+        return model
+    if operation == "family_xn_semi_lp_predict_proba":
+        return _lp_public_query(model, args[0], args[1], False, context)
+    if operation == "family_xn_semi_lp_predict":
+        return _lp_public_predict(model, args[0], args[1], context)
+    if operation == "family_xn_semi_lp_score":
+        var prediction = _lp_public_predict(model, args[0], args[1], context)
+        return PythonObject(classical_accuracy(args[2], prediction, args[3], PythonObject(None),
+            labels_scope(model, context)))
     raise Error("RuntimeError: unknown neighbors operation " + operation)
 
 
 def xn_sampler_public_operation(model: PythonObject, operation: String, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
-    """The public operation inside its lifecycle (the same lifecycle the old
-    door's `neighbors_semi_operation` ran: begin, refusal translation, end,
-    finish)."""
+    """A `family_xn_semi_*` public operation (the chi2 samplers; LabelPropagation
+    and LabelSpreading, wave 5) inside its lifecycle (the same lifecycle the
+    deleted door's `neighbors_semi_operation` ran for every such operation:
+    each has a lifecycle spec; begin, refusal translation, end, finish)."""
     var lifecycle = family_lifecycle_spec(operation)
     var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
     var result = PythonObject(None)
@@ -1680,3 +1706,284 @@ def _nc_public_score(model: PythonObject, args: PythonObject, context: PythonObj
     var label_context = labels_scope(model, context)
     var prediction = _nc_public_predict(model, args[0], args[1], context, labels, label_context)
     return PythonObject(classical_accuracy(args[2], prediction, args[3], PythonObject(None), label_context))
+
+
+# ---------------------------------------------------------------- LabelPropagation / LabelSpreading
+#
+# LabelPropagation / LabelSpreading (wave 5, lane typed-core-L4) are adapters over the XNEIGHBORS member, kinds 7
+# and 8 (core/xneighbors_member.mojo `_lp_fit`, `_lp_predict`, `_lp_proba`: neighbors/label_propagation_run.mojo
+# `lp_fit_run` and `lp_query_run`, the RUN the deleted door ran, same requests). UNPACK is the old door's
+# `_lp_fit` / `_lp_query` (with `lp_query_unpack`'s reads) read for read, in its order; the member fits the
+# encoder's codes with the -1 marker's code as its marker word (word [13]), skips the presence pass
+# (LP_CODES_ADMITTED: the old door made none) and predicts the fitted classes' codes (LP_FITTED_CODES: no per-row
+# shift; decoded through classes_ as before). The plan (route, entry) is resolved once per estimator
+# (`_lof_plan_kind`); the image's dense-proba operation and the graph-normalization switch are NEW words, read
+# once per fit (the old query read the dense-proba export per call).
+# THE VIEW HOLD: X_ (the admitted X itself, BORROWED by the member and pinned in the owner as (route pins, X), as
+# the estimator keeps it; after an import, a view of the imported rows block) and label_distributions_ (block
+# 65, a view), compared (every query read them by address); words: kernel == 'knn', and n_neighbors ('knn') or
+# gamma ('rbf'), the query's own reads. transduction_ is decoded from block 66 at fit, as before; n_iter_ and
+# fit_loop_ come from the member (block LP_BLOCK_LOOP: the door's FitLoop pair). A miss (load, unpickle, clone,
+# an assigned field, a changed n_neighbors / gamma / kernel) imports X_, label_distributions_ and n_iter_ ONCE
+# (`_lp_state`) and re-points X_ and label_distributions_.
+comptime _LP_ADAPTER_BITS = LP_CODES_ADMITTED | LP_FITTED_CODES
+
+
+def _lp_refuse(error: Error, model: PythonObject) -> Error:
+    """Failure path only: the member names LabelPropagation / LabelSpreading
+    in its non-finite refusal ("Input X contains NaN or infinity (...)."); the
+    old door named the model's own class (a subclass's name), as `_lof_refuse`."""
+    var name = String("")
+    try:
+        name = String(py_type(model).__name__)
+    except:
+        return Error(String(error))
+    if name == "LabelPropagation" or name == "LabelSpreading":
+        return Error(String(error))
+    var text = String(error).replace("(LabelPropagation).", "(" + name + ").")
+    return Error(text.replace("(LabelSpreading).", "(" + name + ")."))
+
+
+def _lp_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, fit_x: PythonObject, classes: PythonObject,
+    label_context: PythonObject, fit: Bool, var words: List[Float64]) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    publish. `fit`: the old `_lp_fit`'s fields in its order
+    (`_classical_raw_graph` for 'rbf', X_ = the admitted `fit_x`,
+    classes_, label_distributions_, n_iter_, fit_loop_, transduction_,
+    n_features_in_); else (the hold's import) X_ and label_distributions_
+    re-pointed to the new state's views. Returns the owner."""
+    var call = MemberCall(plan.route, state)
+    var rows_address = 0
+    var rows = 0
+    var features = 0
+    var dist_address = 0
+    var classes_count = 0
+    var codes_address = 0
+    var iterations = 0
+    var milliseconds = Float64(0.0)
+    try:
+        if fit:
+            # The rows are the caller's admitted X, borrowed (no export: an export would copy them).
+            rows_address = Int(py=classical_address(fit_x))
+            features = Int(py=fit_x.shape[1])
+        else:
+            call.block = LP_BLOCK_ROWS
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            rows_address = call.dst.data
+            features = call.dst.cols
+        call.block = LP_BLOCK_DISTRIBUTIONS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        dist_address = call.dst.data
+        rows = call.dst.rows
+        classes_count = call.dst.cols
+        if fit:
+            call.block = LP_BLOCK_TRANSDUCTION
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            codes_address = call.dst.data
+            call.block = LP_BLOCK_LOOP
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+            var loop = _LOF_F64P(unsafe_from_address=call.dst.data)
+            iterations = Int(loop[0])
+            milliseconds = loop[1]
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [rows_address, dist_address]
+    var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
+    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    var distributions = member_family_view(owner, dist_address, rows, classes_count, "<f4", False, context)
+    if not fit:
+        py_setitem(fields, "X_", member_family_view(owner, rows_address, rows, features, "<f4", False, context))
+        py_setitem(fields, "label_distributions_", distributions)
+        return owner
+    if plan.params[1] == 0.0:
+        py_setitem(fields, "_classical_raw_graph", PythonObject(plan.params[5] != 0.0))
+    py_setitem(fields, "X_", fit_x)
+    py_setitem(fields, "classes_", classes)
+    py_setitem(fields, "label_distributions_", distributions)
+    py_setitem(fields, "n_iter_", PythonObject(iterations))
+    # `fit_loop_`: (n_iter_, the propagation loop's milliseconds), the old door's FitLoop pair.
+    py_setitem(fields, "fit_loop_", Python.tuple(PythonObject(iterations), PythonObject(milliseconds)))
+    var codes = member_family_view(owner, codes_address, rows, 0, "<i4", False, context)
+    py_setitem(fields, "transduction_", _semi_class_array(classes, codes, label_context))
+    py_setitem(fields, "n_features_in_", PythonObject(features))
+    return owner
+
+
+def _lp_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`_LabelPropagationBase.fit(X, y)` (and `LabelSpreading.fit`'s alpha
+    refusal first), in the old `_lp_fit`'s order and words: the variant,
+    alpha, X, the labels on the estimator's label scope, the rows check, the
+    -1 marker and the classes without it, the clamp weight, the kernel's
+    words, tol, max_iter, alpha's float32 word; then a NEW member state
+    fitted with the GIL released (`lp_fit_run`; its finite refusal), PACK
+    as views. args: (binding, X, y)."""
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var variant = py_call(b.getattr, py_type(model), PythonObject("_variant"))
+    var spreading = not _semi_eq(variant, PythonObject("propagation"))
+    if spreading:
+        xn_lp_alpha_check(_semi_float(family_field(fields, "alpha")))
+    var x = _semi_x(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    # The label steps run on the estimator's device (labels_scope), read once.
+    var label_context = labels_scope(model, context)
+    var encoded = classical_encode_labels(args[2], label_context)
+    var allc = encoded.classes
+    var codes = encoded.codes
+    xn_rows_match_check(Int(py=codes.size), n)
+    var skip = -1
+    for i in range(len(allc)):  # driver-loop: over the k class labels (the unlabeled marker)
+        var c = allc[i]
+        if _semi_eq(c, PythonObject(-1)) and not family_is_str(c):
+            skip = i
+            break
+    var classes = Python.list()
+    for i in range(len(allc)):  # driver-loop: over the k class labels without the marker
+        if i != skip:
+            _ = py_call(classes.append, allc[i])
+    var weight = Float64(1.0)
+    if spreading:
+        weight = xn_lp_static_weight(_semi_float(family_field(fields, "alpha")))
+    var kernel = family_field(fields, "kernel")
+    var knn = _semi_eq(kernel, PythonObject("knn"))
+    var neighbors = 0
+    var code = 0
+    var gamma = Float64(0.0)
+    var raw = False
+    var unfused = False
+    if knn:
+        neighbors = _semi_int(family_field(fields, "n_neighbors"))
+        unfused = _semi_truth(context["family_xn_semi_unfused_knn"])
+    else:
+        if not _semi_eq(kernel, PythonObject("rbf")):
+            raise Error("NotImplementedError: " + String(py_type(model).__name__) + ": kernel=" + family_repr(kernel)
+                        + " is not implemented ('rbf' or 'knn')")
+        var kind_word = context["family_svc_xn_kernels"]["rbf"]
+        gamma = _semi_float(family_field(fields, "gamma"))
+        code = _semi_int(kind_word)
+        # LabelPropagation's row normalization or LabelSpreading's normalized Laplacian; the raw affinity under
+        # the image's classical-normalization switch (read per fit, as before).
+        var flag = family_call(b.getattr, xn_module(binding), PythonObject("x_neighbors_classical_graph_normalization"),
+                               PythonObject(None))
+        raw = flag is not None and _semi_truth(family_call(flag))
+    var tol = _semi_float(family_field(fields, "tol"))
+    var max_iter = _semi_int(family_field(fields, "max_iter"))
+    var alpha = _lp_alpha_f32(fields, spreading)
+    var kind = XNEIGHBORS_KIND_LABEL_SPREADING if spreading else XNEIGHBORS_KIND_LABEL_PROPAGATION
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, kind, pins)
+    # The image's dense-proba operation, read once per fit (the old query read it per call).
+    var dense = (not knn) and lp_dense_available(binding)
+    var words: List[Float64] = [Float64(kind), 1.0 if knn else 0.0, Float64(neighbors), Float64(code), gamma,
+        1.0 if raw else 0.0, weight, alpha, tol, Float64(max_iter), 1.0 if unfused else 0.0,
+        Float64(_LP_ADAPTER_BITS), 1.0 if dense else 0.0, Float64(skip)]
+    plan.params = words^
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        call.y = MemberMatrix(Int(py=classical_address(codes)), n, 1, MEMBER_I32)
+        call.classes = len(allc)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        var failure = _lp_refuse(error, model)
+        raise failure^
+    _ = codes  # the label codes outlive the fit above (X is pinned by the owner from here on)
+    var held_words: List[Float64] = [1.0 if knn else 0.0, Float64(neighbors) if knn else gamma]
+    _ = _lp_pack_views(model, fields, binding, context, pins, plan, call.state, x, classes, label_context, True,
+        held_words^)
+
+
+def _lp_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    fit_x: PythonObject, distributions: PythonObject, knn: Bool, words: List[Float64]) raises -> MemberHeldView:
+    """THE VIEW HOLD of a query: the held state while X_ and
+    label_distributions_ are its rows and block and `words` (kernel ==
+    'knn', n_neighbors or gamma) the ones it was kept with; else the fitted
+    fields imported ONCE (`_lp_state`: X_, label_distributions_, n_iter_)
+    with the query's words (`lp_query_unpack`'s: the kNN arm and the 'rbf'
+    kernel code from the family context, the image's dense-proba operation),
+    kept, and re-pointed."""
+    var views: List[Int] = [_field_address(fit_x), _field_address(distributions)]
+    var held = member_held_view(model, binding, context, views, words)
+    if held.published:
+        return held^
+    var b = _semi_b()
+    var spreading = not _semi_eq(py_call(b.getattr, py_type(model), PythonObject("_variant")),
+        PythonObject("propagation"))
+    var kind = XNEIGHBORS_KIND_LABEL_SPREADING if spreading else XNEIGHBORS_KIND_LABEL_PROPAGATION
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, kind, pins)
+    var code = 0
+    var unfused = False
+    if knn:
+        unfused = _semi_truth(context["family_xn_semi_unfused_knn"])
+    else:
+        code = _semi_int(context["family_svc_xn_kernels"]["rbf"])
+    var dense = (not knn) and lp_dense_available(binding)
+    # A query reads the kernel's words, the kNN arm and the dense-proba operation; the fit-only words are NEW's
+    # admissible defaults (no marker: the state predicts the fitted classes' codes).
+    var params: List[Float64] = [Float64(kind), 1.0 if knn else 0.0, words[1] if knn else 0.0, Float64(code),
+        0.0 if knn else words[1], 0.0, 1.0, 0.0, 0.0, 0.0, 1.0 if unfused else 0.0, Float64(_LP_ADAPTER_BITS),
+        1.0 if dense else 0.0, -1.0]
+    plan.params = params^
+    var state = _lp_state(fields, context, b, plan, False)
+    held.keeper = _lp_pack_views(model, fields, binding, context, pins, plan, state, PythonObject(None),
+        PythonObject(None), PythonObject(None), False, words.copy())
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def _lp_public_query(model: PythonObject, binding: PythonObject, source: PythonObject, want_labels: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """predict_proba's float32 (nq, C) Array, or predict's int32 (nq,)
+    class codes: the old `_lp_query`'s reads in its order (the queries, the
+    kernel, X_, n_neighbors or gamma, label_distributions_), the hold, the
+    output, one member query with the GIL released (its finite refusal)."""
+    var q = _semi_x(source, context)
+    var fields = py_fields(model)
+    var knn = _semi_eq(family_field(fields, "kernel"), PythonObject("knn"))
+    var fit_x = family_field(fields, "X_")
+    _ = Int(py=fit_x.shape[0])  # the old unpack read X_'s shape here (its refusal of a field without one)
+    var second: Float64
+    if knn:
+        second = Float64(_semi_int(family_field(fields, "n_neighbors")))
+    else:
+        second = _semi_float(family_field(fields, "gamma"))
+    var distributions = family_field(fields, "label_distributions_")
+    var c = Int(py=distributions.shape[1])
+    var words: List[Float64] = [1.0 if knn else 0.0, second]
+    var held = _lp_hold(model, fields, binding, context, fit_x, distributions, knn, words)
+    var nq = Int(py=q.shape[0])
+    var result: PythonObject
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), nq, Int(py=q.shape[1]))
+    if want_labels:
+        result = _semi_out(Python.tuple(nq), "<i4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(result)), nq, 1, MEMBER_I32)
+    else:
+        result = _semi_out(Python.tuple(nq, c), "<f4", context)
+        call.dst = MemberMatrix(Int(py=classical_address(result)), nq, c)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT if want_labels else MEMBER_OP_PREDICT_PROBA, call)
+    except error:
+        var failure = _lp_refuse(error, model)
+        raise failure^
+    _ = held.keeper  # the held owner (its state and pinned rows) through the member call above
+    _ = q
+    return result
+
+
+def _lp_public_predict(model: PythonObject, binding: PythonObject, source: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`_LabelPropagationBase.predict(X)`: the fitted classes' codes decoded
+    through classes_ (`_semi_class_array`, as before)."""
+    var codes = _lp_public_query(model, binding, source, True, context)
+    return _semi_class_array(family_field(py_fields(model), "classes_"), codes, labels_scope(model, context))
