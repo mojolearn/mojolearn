@@ -1590,7 +1590,15 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
         # `_meta_column_pins_settle` returns the rest.
         call.scope = member_scope_word(prep_native_context(context)["family_msel_rows_context"])
         if call.scope != MEMBER_SCOPE_NONE:
-            pin = member_pin_take(mx.x, 1)
+            # THE PIN REFERENCES (audit L7f; THE DOOR'S FOLDS only): one reference per nested member on each
+            # token, as the door's member sets took one per member (`member_set_pins_take`), so each image's
+            # cache may keep one; the stack FIT counts those taken (core `MetaStackFit.pin_refs`).
+            var refs = 1
+            if stack_box != 0:
+                refs = max(len(active.ests), 1)
+                var stack_refs = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
+                stack_refs[].pin_refs = refs
+            pin = member_pin_take(mx.x, refs)
             if multi:
                 for j in range(len(taken)):  # driver-loop: over the outputs (one reference on each column)
                     # A re-coded output's unit reads its re-coded codes, not the column: no reference (the door's
@@ -1600,8 +1608,8 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
                     else:
                         y_tokens.append(member_pin_take(taken[j], 1))
             else:
-                y_pin = member_pin_take(yt, 1)
-            w_pin = member_pin_take(wt, 1) if wt is not None else 0
+                y_pin = member_pin_take(yt, refs)
+            w_pin = member_pin_take(wt, refs) if wt is not None else 0
             call.pin = pin
             call.y_pin = Int(y_tokens.unsafe_ptr()) if multi else y_pin
             call.weights_pin = w_pin
@@ -1620,7 +1628,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             else:
                 _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
         except error:
-            _meta_pins_settle(call, pin, y_pin, w_pin)
+            _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
             _meta_column_pins_settle(y_tokens)
             pin = 0
             y_pin = 0
@@ -1639,7 +1647,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
             # A nested tester's own entry refusal (wave 4j) arrives here as META_NONFINITE with THE
             # nested member that refused (core/ensemble_member.mojo `_fit_set`), named above.
             raise error^
-        _meta_pins_settle(call, pin, y_pin, w_pin)
+        _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
         _meta_column_pins_settle(y_tokens)
         pin = 0
         y_pin = 0
@@ -1651,7 +1659,7 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
         _meta_adopt(adm.owner, call.state, leaves)
     finally:
         if pin != 0 or y_pin != 0 or w_pin != 0:
-            _meta_pins_settle(call, pin, y_pin, w_pin)
+            _meta_pins_settle(call, pin, y_pin, w_pin, stack_box)
         _meta_column_pins_settle(y_tokens)
         member_free(adm.owner.plan, call)
     _ = mx.x  # every view above was read through its address until the pack and the adoptions
@@ -1673,9 +1681,28 @@ def _meta_member_fit_units(adm: _MetaAdmitted, model: PythonObject, fields: Pyth
     _ = adm.owner.published  # the owner's pins keep the images loaded through the calls above
 
 
-def _meta_pins_settle(mut call: MemberCall, pin: Int, y_pin: Int, w_pin: Int):
+def _meta_pins_settle(mut call: MemberCall, pin: Int, y_pin: Int, w_pin: Int, stack_box: Int = 0):
     """After the META FIT returned or raised: each pin reference no nested cache took is dropped
-    (THE PIN RULE, as `member_set_pins_return` drops the set's)."""
+    (THE PIN RULE, as `member_set_pins_return` drops the set's). THE PIN REFERENCES (audit L7f; `stack_box`
+    nonzero, a public Stacking fit): the caller took `pin_refs` references on each token and the FIT counted
+    the ones the caches took, so the rest are returned (once: the counts are cleared)."""
+    if stack_box != 0:
+        var held = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=stack_box)
+        var refs = held[].pin_refs
+        if pin != 0 and refs > held[].pin_taken:
+            member_pin_return(pin, refs - held[].pin_taken)
+        if y_pin != 0 and refs > held[].y_pin_taken:
+            member_pin_return(y_pin, refs - held[].y_pin_taken)
+        if w_pin != 0 and refs > held[].weights_pin_taken:
+            member_pin_return(w_pin, refs - held[].weights_pin_taken)
+        held[].pin_refs = 0
+        held[].pin_taken = 0
+        held[].y_pin_taken = 0
+        held[].weights_pin_taken = 0
+        call.pin = 0
+        call.y_pin = 0
+        call.weights_pin = 0
+        return
     if pin != 0 and call.pin_kept == 0:
         member_pin_return(pin, 1)
     if y_pin != 0 and call.y_pin_kept == 0:
@@ -2447,10 +2474,11 @@ def _stacking_member_fit(adm: _MetaAdmitted, model: PythonObject, fields: Python
     its row index, the targets and weights at its rows, THE GIVEN y of a regressor, the resident scope and the
     pins) -> PACK and THE NESTED ADOPTION. Routes, door (e9704b4913) -> member (core/ensemble_member.mojo):
     the fold rows by number in the resident scope (`_fit_units_drawn` draws + `member_set_resident`) ->
-    `_fit_stack` `_set_of_call` / `_fit_offered` / `_offer_scope_strided`; the test rows read by number
+    `_fit_stack` `_set_of_call` / `_stack_fit_offered` (THE PIN REFERENCES, audit L7f: one reference per
+    member on each token, every image's cache offered, as `member_set_pins_take`); the test rows read by number
     (`_stack_place_indexed`) -> `_fit_stack` THE TEST ROWS BY NUMBER (`VoteRows` with the index, scope and
-    pin); the fold in place (`_meta_compose`, `_meta_take`) -> `_stack_reads_index` + the composed rows; the
-    `_splits` row check and fold refusals -> unchanged, in the public UNPACK before X (the FIT computes none).
+    the pin, one answer byte per member call, as `_FoldPin`); the fold in place (`_meta_compose`,
+    `_meta_take`) -> `_stack_reads_index` + the composed rows; the `_splits` row check and fold refusals -> unchanged, in the public UNPACK before X (the FIT computes none).
 
     Per site: loop = one public fit; old = the door's member sets (one admission per member and per fold
     unit, their scans, fits, packs and adoptions), its head and fold gathers and placements; new = one META
