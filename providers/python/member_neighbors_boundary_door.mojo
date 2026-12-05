@@ -45,6 +45,7 @@ from bindings.label_admission_native_pack import classifier_label_list
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.family_common_pack import family_array, family_field
 from bindings.member_owner_unpack import MemberOwner, member_labels_take, member_host_only
+from bindings.member_held_view_door import member_held_drop
 from bindings.neighbors_knn_native_door import _check_refusals, _encode_column, knn_dist_words, knn_ops_key, knn_release
 from bindings.py_balanced import py_call, py_get, py_setitem
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
@@ -146,8 +147,10 @@ def neighbors_member_pack(model: PythonObject, fields: PythonObject, context: Py
         return
     call.block = NEIGHBORS_BLOCK_TARGETS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    # A refit drops the device copy of the previous index, as the fit does.
+    # A refit drops the device copy of the previous index, as the fit does (lane L4c: the public class's
+    # member state holds that copy now, bindings/neighbors_knn_native_door.mojo THE MEMBER).
     knn_release(model)
+    member_held_drop(model)
     py_setitem(fields, "_resident_holder", Python.dict())
     py_setitem(fields, "_index", index)
     py_setitem(fields, "n_samples_fit_", PythonObject(rows))

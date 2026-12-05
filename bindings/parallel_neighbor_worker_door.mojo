@@ -209,7 +209,7 @@ def neighbor_kneighbors(model: PythonObject, source: PythonObject, k_arg: Python
             # (`knn_query_unpack` -> `_resident_handle`); the CPU column mints
             # none and scans and searches the host rows.
             var request = knn_query_unpack(model, binding, ops, index, query.source.addr, nq, k, tested,
-                DoorRowsStore.none(), words, scan_key)
+                DoorRowsStore.none(), words, scan_key, context)
             with GILReleased(Python()):
                 outcome = knn_search_run(entry, request, dist_address, ids_address)
             knn_query_refuse(model, request, outcome, DoorRowsStore.none(), scan_key)
@@ -468,6 +468,9 @@ def _release(token: PythonObject, tables: PythonObject, context: PythonObject) r
         member_held_drop(model)
     else:
         knn_release(model)
+        # Lane L4c (wave 6): a k-NN classifier / regressor snapshot's member state (and its one resident
+        # index, bindings/neighbors_knn_native_door.mojo THE MEMBER) goes with the snapshot.
+        member_held_drop(model)
 
 
 def _ivf_partial(model: PythonObject, source: PythonObject, tables: PythonObject, context: PythonObject) raises -> PythonObject:
