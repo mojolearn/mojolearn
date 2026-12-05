@@ -42,7 +42,9 @@ from bindings.user_object_flatten_door import user_object_flatten
 from bindings.py_cpython_table import cpython_table
 from bindings.cpython_borrowed_unpack import borrowed_type_word
 from bindings.cpython_borrowed_pack import borrowed_item
-from bindings.user_objects_native_run import _refusal, _index_at, _float_is_integer
+from bindings.user_objects_native_run import (
+    _refusal, _index_at, _float_is_integer, uo_group_counts, uo_group_scatter,
+)
 
 comptime KIND_STR = 0         # isinstance(v, str)
 comptime KIND_BOOL = 1        # bool or NumPy bool_ (_labels.is_bool)
@@ -669,11 +671,12 @@ def _sorted_codes(env: _Env, values: PythonObject, unknown: PythonObject) raises
 
 def _group_rows(env: _Env, codes: PythonObject, k: Int) raises -> PythonObject:
     # the rows of each code 0..k-1, increasing, one int64 store per code
+    # UNPACK the code store's address, RUN the two native passes (bindings/user_objects_native_run.mojo
+    # `uo_group_counts` / `uo_group_scatter`, moved there unchanged), PACK one int64 array.array per code.
     var n = len(codes)
-    var cp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_address(codes))
+    var codes_address = _address(codes)
     var counts = List[Int](length=k, fill=0)
-    for i in range(n):  # native data loop (not a driver loop): counts over the caller's int32 code store (no CPython call)
-        counts[Int(cp[i])] += 1
+    uo_group_counts(codes_address, n, counts)
     var stores = Python.list()
     var at = List[Int](length=k, fill=0)
     var ptrs = List[Int](capacity=k)
@@ -682,10 +685,7 @@ def _group_rows(env: _Env, codes: PythonObject, k: Int) raises -> PythonObject:
         ptrs.append(_address(st) if counts[c] > 0 else 0)
         _ = st  # keep the Python object alive through the native call above
         _ = py_call(stores.append, st)
-    for i in range(n):  # native data loop (not a driver loop): row scatter over the caller's int32 code store (no CPython call)
-        var c = Int(cp[i])
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ptrs[c])[at[c]] = Int64(i)
-        at[c] += 1
+    uo_group_scatter(codes_address, n, ptrs, at)  # `codes` is the caller's argument: alive through both passes
     return stores
 
 
