@@ -393,10 +393,13 @@ def hierarchy_member_pack(model: PythonObject, fields: PythonObject, context: Py
 
 
 def hierarchy_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the reference rows (`_fit_X`),
     labels_, children_ and the fitted scalars of a fitted model. The caller
-    frees it (`member_free`)."""
+    frees it (`member_free`). `query` (the public predict's hold miss): a
+    children_ that has no C-order bytes is not imported and a scalar that is
+    not a number imports as 0.0, instead of a refusal: the old predict read
+    neither (wave 6 audit AN)."""
     classical_connect_numpy(context)
     var source = py_get(fields, PythonObject("_fit_X"), PythonObject(None))
     var label_source = py_get(fields, PythonObject("labels_"), PythonObject(None))
@@ -412,14 +415,30 @@ def hierarchy_member_state(model: PythonObject, fields: PythonObject, context: P
     var children = PythonObject(None)
     var merges = 0
     if child_source is not None:
-        children = classical_c_bytes(child_source, "children_", context)
-        merges = len(children) // 8
+        if query:
+            # f2ed0dbf1e bindings/cfb_agglo_door.mojo `_agglo_predict` :306-333 read _fit_X and labels_ only;
+            # the import's re-point (`_agglo_pack_views`, fit False) publishes no children_ view either.
+            try:
+                children = classical_c_bytes(child_source, "children_", context)
+                merges = len(children) // 8
+            except:
+                children = PythonObject(None)
+                merges = 0
+        else:
+            children = classical_c_bytes(child_source, "children_", context)
+            merges = len(children) // 8
     var names: List[String] = ["n_clusters_", "n_boruvka_rounds_", "n_connected_components_"]
     var scalars = List[Float64](length=3, fill=0.0)
     for i in range(3):  # driver-loop: three fitted scalar attributes
         var value = py_get(fields, PythonObject(names[i]), PythonObject(None))
         if value is not None:
-            scalars[i] = Float64(py=value)
+            if query:
+                try:
+                    scalars[i] = Float64(py=value)
+                except:
+                    scalars[i] = 0.0
+            else:
+                scalars[i] = Float64(py=value)
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY + 2
@@ -738,7 +757,7 @@ def _agglo_hold(model: PythonObject, fields: PythonObject, refs_source: PythonOb
     var words: List[Float64] = [Float64(_KIND_AGGLO), 0.0, 0.0, Float64(agglo_linkage_code("single")),
         Float64(metric), 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     plan.params = words^
-    var state = hierarchy_member_state(model, fields, context, PythonObject(None), plan)
+    var state = hierarchy_member_state(model, fields, context, PythonObject(None), plan, True)
     var options = _options(plan)
     var pins = Python.tuple(head[0], head[1], PythonObject(None), PythonObject(None), PythonObject(None),
         PythonObject(None))
