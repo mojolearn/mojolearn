@@ -589,9 +589,9 @@ def aj_band_rows(fit: AjFit) -> List[Float64]:
     return out^
 
 
-# ================================================================ the fit request of `x_survx_run`
+# ================================================================ the fit request of the survx GPU image's table
 
-#: The request words of an Aalen-Johansen fit run by `x_survx_run` (the GPU image: survx/survx_device.mojo
+#: The request words of an Aalen-Johansen fit run by `x_survx_native_api_v1` (the GPU image: survx/survx_device.mojo
 #: `aj_fit_device`; the host binding: `aj_fit_run_host`). The door owns every buffer: the seven table columns hold
 #: n + max(n, 1) rows (the most keys there can be), the five output columns max(m, 1) words with m the caller's
 #: timeline length or that same bound; the row count comes back in AJW_OSCALARS.

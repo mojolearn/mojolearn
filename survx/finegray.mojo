@@ -412,9 +412,9 @@ def fg_expand(dur: F64P, codes: F64P, wt: F64P, x: F64P, n: Int, p: Int, cause: 
     return out^
 
 
-# ================================================================ the row request of `x_survx_run`
+# ================================================================ the row request of the survx GPU image's table
 
-#: The request words of a Fine-Gray row expansion run by `x_survx_run` (the GPU image: survx/survx_device.mojo
+#: The request words of a Fine-Gray row expansion run by `x_survx_native_api_v1` (the GPU image: survx/survx_device.mojo
 #: `fg_expand_device`; the host binding: `fg_expand_run_host`). The door owns every buffer for the call. The output
 #: buffers hold FGW_CAP rows; when the expansion has more, only the scalars are written (the row count first) and the
 #: door calls again with that capacity (a second expansion, once per fit, only when the first room was short).

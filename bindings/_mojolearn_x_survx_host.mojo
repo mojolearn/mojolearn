@@ -5,8 +5,9 @@ bindings/release_families.json, survx/REGISTRATION.md), expansion lane `survx` (
 
 `x_survx_call` is the family's one entry (bindings/survx_family_door.mojo): every public operation of
 python/mojolearn/survx.py is one call of it. The doors run here; their RUN is the host column (the CPU column) or,
-for a call whose admitted device is the GPU, the family's GPU image `_mojolearn_x_survx` (`x_survx_run`, the same
-bodies; lane cov-nf-b, GPU-gap round, 2026-12-01). The Fine-Gray and cause-specific fits call the survival family's
+for a call whose admitted device is the GPU, the family's GPU image `_mojolearn_x_survx` (its typed table
+`x_survx_native_api_v1` since lane typed-core-L8 wave 5, the same bodies; lane cov-nf-b, GPU-gap round, 2026-12-01).
+The host `x_survx_run` export below keeps its name; no door reads it. The Fine-Gray and cause-specific fits call the survival family's
 Cox door (bindings/survival_cox_door.mojo), compiled into this image a second time: those files hold no module state
 (no global, table, cache or once-flag; the door reads its context's `survival_gpu_image` and runs the host column or
 that image), so the two copies are independent and give the same words.
