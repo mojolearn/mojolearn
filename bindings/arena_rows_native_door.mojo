@@ -25,7 +25,7 @@ from bindings.arena_cache_upload_door import arena_cache_id_of
 from bindings.arena_cache_lifecycle_pack import arena_cache_lifecycle
 from bindings.arena_cache_binding_pack import arena_cache_supports
 from bindings.arena_cache_release_door import arena_cache_release_operation
-from bindings.arena_resident_native_door import arena_resident_operation
+from bindings.arena_resident_native_door import arena_resident_operation, arena_rows_error_raise
 from bindings.optimizer_public_words_unpack import optimizer_python_error, PYTHON_ERROR_PENDING
 from core.arena_state import (
     ARENA_ROWS, ARENA_HANDLE_NONE, ARENA_ROWS_PIN_BASE, ARENA_ROWS_PIN_INDICES, ARENA_ROWS_PIN_RESIDENT,
@@ -210,8 +210,8 @@ def arena_rows_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObje
             raise Error("ValueError: unknown native DeviceRows metadata operation")
         return result.steal_data()
     except error:
-        if String(error) == PYTHON_ERROR_PENDING or String(error).startswith("OverflowError:") or String(error).startswith("RuntimeError:"):
-            return optimizer_python_error(error)
-        # The rung above stays: optimizer_python_error strips only "<Class>: " (with the space), which B3 does not
-        # reproduce for a bare "OverflowError:"/"RuntimeError:" prefix.
-        return native_error_raise(error, ERR_TYPE | ERR_INDEX | ERR_ATTRIBUTE)
+        # The one error ladder of this door (bindings/arena_resident_native_door.mojo `arena_rows_error_raise`, moved
+        # there unchanged by audit AMS, wave 6, so the typed resident callers raise the same classes): the
+        # optimizer_python_error rung stays first, because it strips only "<Class>: " (with the space), which B3
+        # does not reproduce for a bare "OverflowError:"/"RuntimeError:" prefix.
+        return arena_rows_error_raise(error)

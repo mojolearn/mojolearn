@@ -41,7 +41,7 @@ from bindings.msel_common_door import (
     msel_take_labels, msel_b, msel_n_samples, msel_admit, msel_try, msel_missed, msel_is_bool, msel_is_integral, msel_is_real, msel_int,
     msel_cmp, msel_materialize, msel_try_materialize, msel_flatten, msel_is_array, msel_addr, msel_p64, msel_pf64,
     msel_new, msel_f64_list, msel_index_i64, msel_resident_new, msel_resident_take,
-    msel_resident_release, msel_resident_close, msel_get_scorer,
+    msel_resident_release, msel_resident_close, msel_get_scorer, MselResident,
 )
 from bindings.msel_split_door import msel_split, msel_check_cv, msel_default_folds, msel_flag_truth, msel_cls, msel_sabotage
 from bindings.msel_member_units_door import (
@@ -338,7 +338,8 @@ struct MselFoldRows(Movable):
     var x: PythonObject
     var y: PythonObject
     var folds: PythonObject
-    var res: PythonObject
+    # The device set's resident rows (audit AMS, wave 6: the typed resident state, was a Python `_Resident`).
+    var res: MselResident
     var resident: ArenaResidentPlan
     var dev: Bool
     var scope: PythonObject
@@ -365,7 +366,7 @@ struct MselFoldRows(Movable):
         self.x = x
         self.y = y
         self.folds = folds
-        self.res = PythonObject(None)
+        self.res = MselResident()
         self.resident = ArenaResidentPlan(context["family_msel_resident_context"])
         self.dev = (device_rows and msel_is_array(x, context) and String(py=x.dtype) == "<f4" and Int(py=x.ndim) == 2
                     and Int(py=x.size) > 0 and msel_has_c(x))

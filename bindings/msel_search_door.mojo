@@ -476,8 +476,30 @@ def _train_sizes(requested: PythonObject, n_max: Int, context: PythonObject) rai
     var counts = List[Int]()
     if fractions:
         floats = List[Float64](capacity=count)
+        var unconverted = False
         for i in range(count):  # small-loop(the requested train sizes: float())
-            floats.append(Float64(py=family_call(b.float, values[i])))
+            try:
+                floats.append(Float64(py=family_call(b.float, values[i])))
+            except:
+                # An int beyond float range (the one admitted number float() refuses). The words and their order
+                # are the old door's, which converted only Python's min and max before the bounds check: the
+                # reductions over the Python numbers (exact int / float comparison) run on this refusal path only
+                # (audit AMS, wave 6: the typed read raised OverflowError where an infinite float beside the
+                # int made the old door raise the fractions ValueError).
+                unconverted = True
+                floats.append(0.0)
+        if unconverted:
+            var low = Float64(py=family_call(b.float, family_call(b.min, values)))  # the old door's OverflowError
+            var high = Float64(py=family_call(b.float, family_call(b.max, values)))
+            if low <= 0.0 or high > 1.0:
+                var bound_fmt = PythonObject("%f")
+                raise Error("ValueError: train_sizes has been interpreted as fractions of the maximum number of"
+                            + " training samples and must be within (0, 1], but is within ["
+                            + String(py=family_call(msel_op("mod"), bound_fmt, PythonObject(low))) + ", "
+                            + String(py=family_call(msel_op("mod"), bound_fmt, PythonObject(high))) + "].")
+            for i in range(count):  # small-loop(the requested train sizes: the old door's per-value float())
+                _ = family_call(b.float, values[i])  # raises at the int beyond float range, as the old loop did
+            raise Error("OverflowError: int too large to convert to float")
     else:
         counts = List[Int](capacity=count)
         for i in range(count):  # small-loop(the requested train sizes: int())

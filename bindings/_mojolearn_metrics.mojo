@@ -554,13 +554,21 @@ def _publish_cluster_ops(module: PythonObject) raises:
     py_setattr(module, "metrics_r2_key", Python.tuple(PythonObject(r2_key[0]), PythonObject(r2_key[1]),
                                                       PythonObject(r2_key[2])))
     var word = neighbors_vendor_word(COMPILED_VENDOR)
+    var cluster_api = METRICS_CLUSTER_DEVICE_API.get_or_create_ptr()
     if word < 0:
+        # A build with no GPU vendor publishes no cluster table and records no `metrics_cluster_key` (the keyed table
+        # has no slot for it). It records instead the address of its image-lifetime entry list as
+        # `metrics_cluster_unkeyed_entry`, read only by the classification doors' label-table resolver
+        # (bindings/mcls_classify_door.mojo `_label_table_entry`: confusion_matrix, precision / recall / f1,
+        # roc_auc_score, precision_recall_curve), whose by-name exports such an image served before they moved onto
+        # the table (audit AMS, wave 6; as c14e40e8e1 and bf93c61d65 did for the r2 and ANN tables). The keyed users
+        # (the cluster scores, the resident label paths, the search scorers) still find no key, as before.
+        py_setattr(module, "metrics_cluster_unkeyed_entry", PythonObject(Int(cluster_api[].entries.unsafe_ptr())))
         return
     # THE CLUSTER LABEL-PAIR METRICS TABLE (lane mf-cluster5, core/metrics_cluster_table.mojo):
     # rand / adjusted rand / mutual information / homogeneity / completeness / v-measure /
     # Fowlkes-Mallows, the bodies the exports above run; the public doors and the search scorers'
     # RUN read the key from `metrics_cluster_key` and resolve the entry once.
-    var cluster_api = METRICS_CLUSTER_DEVICE_API.get_or_create_ptr()
     cluster_ops_publish(Int(GLOBAL_NUMERIC_MODE), word, Int(cluster_api[].entries.unsafe_ptr()), metrics_cluster_device_v1)
     py_setattr(module, "metrics_cluster_key", Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(word)))
 
