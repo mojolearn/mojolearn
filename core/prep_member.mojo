@@ -4238,7 +4238,10 @@ def _import(slot: _Slot, call: _Call) raises:
     var d = Int(slot[].scalars[0])
     var complete = d >= 1
     if kind == PREP_KIND_MAXABS:
-        complete = complete and len(slot[].center) == d and len(slot[].scale) == d
+        # max_abs_ (center) is never read by a transform, and a None scale_ is a transform with no divisor (the
+        # door's `_maxabs_apply`): either may be an empty block (lane pyout-w6-L6c, the public transform's miss).
+        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0)
+                    and (len(slot[].scale) == d or len(slot[].scale) == 0))
     elif kind == PREP_KIND_POLYNOMIAL:
         var nout = Int(slot[].scalars[1])
         complete = complete and nout >= 0 and len(slot[].scale) == nout + 1 and len(slot[].center) >= 1
