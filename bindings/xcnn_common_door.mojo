@@ -1494,6 +1494,11 @@ def _xcnn_res_free(owner: PythonObject) raises:
     var t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()
     var entry = t[].table.entry
     var handles = t[].table.take_all()
+    # R3-NN (safety): the bits that say "slot X holds Y" go with the slots. A shallow `copy.copy(layer)` shares this
+    # owner; after the other copy's binding change emptied it, a set XR_IDX_LIVE / XR_MASK_LIVE / XR_GW_PENDING ...
+    # made that copy's next backward or read-back pass handle 0 (no slot) to the device as an address. Only the
+    # layer-level bits (XR_CARRIED) stay, as the binding change carries them.
+    t[].table.flags &= XR_CARRIED
     _ = owner
     for i in range(len(handles)):  # driver-loop: over the layer's resident array table
         _ = xcnn_call(entry, XC_RES_FREE, [handles[i]], List[Int]())

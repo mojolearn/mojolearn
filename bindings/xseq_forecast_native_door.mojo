@@ -56,6 +56,7 @@ from bindings.member_held_view_door import (
     member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 from providers.python.device_route_boundary_door import DeviceRouteOwner
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
@@ -275,6 +276,12 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
         except error:
             member_free(plan, fit)
             raise error^
+        # R3-NN (safety): the hold's one raise before its owner takes the state is its type refusal; the state is
+        # still this call's then and is freed here, as the MLP / RNN / CNN doors' keeps free it (it leaked).
+        if not member_held_type_ready():
+            member_free(plan, fit)
+            raise Error("ImportError: mojolearn: the held member state type is not loaded "
+                + "(the runtime classical host image registers it)")
         # The owner frees the state from here; it pins the route's images
         # and `_y` (the object, which makes its identity a safe key), which
         # the state reads in place.
@@ -536,6 +543,12 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
         except error:
             member_free(plan, fit)
             raise error^
+        # R3-NN (safety): the hold's one raise before its owner takes the state is its type refusal; the state is
+        # still this call's then and is freed here, as the MLP / RNN / CNN doors' keeps free it (it leaked).
+        if not member_held_type_ready():
+            member_free(plan, fit)
+            raise Error("ImportError: mojolearn: the held member state type is not loaded "
+                + "(the runtime classical host image registers it)")
         # The owner frees the state from here; it pins the route's images
         # and `_y` (the object, which makes its identity a safe key), which
         # the state reads in place.
