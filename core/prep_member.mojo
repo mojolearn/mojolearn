@@ -1013,7 +1013,9 @@ struct PrepMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV2", 2]
+# V3 (audit lane A6): PrepMemberSlot gained `extra_at` (core/shared_slot.mojo THE RULE: name and version move together
+# on a field change of the stored type; the slot list's element layout changed though size_of[PrepMemberStore] did not).
+comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV3", 3]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
