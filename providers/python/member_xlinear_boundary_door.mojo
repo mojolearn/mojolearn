@@ -79,7 +79,8 @@ from core.xlinear_member import (
 from bindings.classical_labels_door import labels_full_f32
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_OP_COUNT
 from providers.python.device_route_boundary_door import device_route_value
-from x_linear.door_run import LINK_IDENTITY, LINK_EXP
+from x_linear.door_run import LINK_IDENTITY, LINK_EXP, xl_block_dims
+from bindings.x_linear_common_unpack import _xl_words
 from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_vector
 from bindings.classical_attributes_door import classical_getattribute
@@ -958,17 +959,96 @@ def _xl_posterior_pack(fields: PythonObject, context: PythonObject, plan: Member
     py_setitem(fields, nk[].k_X_scale_, labels_full_f32(cols, 1.0, context))
 
 
+def _xl_posterior_read(fields: PythonObject, context: PythonObject, plan: MemberPlan, mut call: MemberCall,
+    ard: Bool, s_source: PythonObject, offset_source: PythonObject) raises:
+    """`_xl_posterior_state(query=True)`: the posterior read as the old predict(return_std) read it (f2ed0dbf1e
+    bindings/x_linear_native_door.mojo `xl_bayes_predict_std` :404-434: `_xl_words` each, no finite scan, an
+    empty ARD sigma_ not read), ALL admitted before ANY block is imported: a field that does not admit, or a
+    BayesianRidge factor whose sizes disagree, imports no posterior at all (a plain predict does not read it;
+    predict(return_std) then finds no held posterior and refuses in the old words, `_xl_posterior_refuse`)."""
+    var nk = x_linear_keys()
+    var s_keep = PythonObject(None)
+    var s_address = 0
+    var s_rows = 0
+    var s_cols = 0
+    var offset_keep = PythonObject(None)
+    var offset_address = 0
+    var offset_words = 0
+    var other_keep = PythonObject(None)
+    var other_address = 0
+    var other_words = 0
+    try:
+        if Int(py=s_source.size) > 0:
+            var s = _xl_words(s_source, "sigma_" if ard else "posterior factor", context)
+            s_keep = s.array
+            s_address = s.address
+            s_rows = s.rows
+            s_cols = s.cols
+        var offset = _xl_words(offset_source, "X_offset_", context)
+        offset_keep = offset.array
+        offset_address = offset.address
+        offset_words = offset.rows * offset.cols
+        if ard:
+            var lambdas = _xl_words(py_item(fields, nk[].k_lambda_), "lambda_", context)
+            other_keep = lambdas.array
+            other_address = lambdas.address
+            other_words = lambdas.rows * lambdas.cols
+        else:
+            var ev_source = py_get(fields, nk[].k__bayes_ev)
+            if ev_source is None:
+                return
+            var ev = _xl_words(ev_source, "posterior factor", context)
+            other_keep = ev.array
+            other_address = ev.address
+            other_words = ev.rows * ev.cols
+    except:
+        return
+    if ard and s_rows != s_cols:
+        return  # the member's sigma block is square: a non-square sigma_ comes in as no posterior
+    call.flags = 0
+    if ard:
+        if s_rows * s_cols > 0:
+            call.block = XL_MEMBER_BLOCK_SIGMA
+            call.x = MemberMatrix(s_address, s_rows, s_cols)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    else:
+        var d = other_words
+        if s_rows * s_cols != d * d or d < 1:
+            return
+        # one (d + 1) x d block: V's rows, then ev
+        var block = classical_array(d + 1, d, context)
+        unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(block))), src=f32_ptr(s_address), count=d * d)
+        unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(block))) + d * d, src=f32_ptr(other_address), count=d)
+        call.block = XL_MEMBER_BLOCK_FACTOR
+        call.x = MemberMatrix(Int(py=classical_address(block)), d + 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        _ = block
+    call.block = XL_MEMBER_BLOCK_X_OFFSET
+    call.x = MemberMatrix(offset_address, 1, offset_words)
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    if ard:
+        call.block = XL_MEMBER_BLOCK_LAMBDA
+        call.x = MemberMatrix(other_address, 1, other_words)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    _ = s_keep
+    _ = offset_keep
+    _ = other_keep
+
+
 def _xl_posterior_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, mut call: MemberCall,
-    kind: Int) raises:
+    kind: Int, query: Bool = False) raises:
     """IMPORT of the fitted posterior when the estimator holds it, before
     DONE: X_offset_ and BayesianRidge's factor (its private fields, never
     the public sigma_, which is not read here) or ARDRegression's sigma_
-    and lambda_."""
+    and lambda_. `query`: a public hold's miss (`_xl_posterior_read`)."""
     var nk = x_linear_keys()
     var ard = kind == XL_MEMBER_ARD
     var s_source = py_get(fields, nk[].k_sigma_ if ard else nk[].k__bayes_v)
     var offset_source = py_get(fields, nk[].k_X_offset_)
     if s_source is None or offset_source is None:
+        return
+    if query:
+        _xl_posterior_read(fields, context, plan, call, ard, s_source, offset_source)
         return
     var offset = admit_x(offset_source, 1, "X_offset_", context)
     call.flags = 0
@@ -1022,11 +1102,41 @@ def _count_word(fields: PythonObject, key: PythonObject) raises -> Float64:
     return Float64(Int(py=value))
 
 
+def _xl_unread_float(fields: PythonObject, key: PythonObject) raises -> Float64:
+    """A fitted scalar no prediction reads, on a public hold miss: its float, 0.0 when absent or not a number
+    (the re-point publishes none of them)."""
+    var value = py_get(fields, key)
+    if value is None:
+        return 0.0
+    try:
+        return Float64(py=value)
+    except:
+        return 0.0
+
+
+def _xl_unread_count(fields: PythonObject, key: PythonObject) raises -> Float64:
+    """`_count_word` on a public hold miss: 0 when absent or not an integer."""
+    try:
+        return _count_word(fields, key)
+    except:
+        return 0.0
+
+
 def xlinear_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`
     (coef_ and the kind's scalars; training records are not imported).
-    The caller frees it (`member_free`)."""
+    The caller frees it (`member_free`). `query`: a public hold's miss
+    (predict, decision_function, predict_proba, score, predict(return_std)
+    after unpickle, load, clone or an assigned field), which reads coef_ and
+    intercept_ as the old decision read them (f2ed0dbf1e
+    bindings/x_linear_common_unpack.mojo `xl_decision_build` -> `_xl_block`
+    -> `_xl_words`: their words as they are, any rank, NO finite scan, a
+    Python number as one word), the kind's scalars (read by no prediction:
+    scale_, alpha_, lambda_, best_score_, l1_ratio_, n_iter_, C_) as 0 when
+    absent or not numbers, and the posterior as the old predict(return_std)
+    read it (`xl_bayes_predict_std` :397-430: `_xl_words`, no scan), whole or
+    not at all (`_xl_posterior_state`). META callers are unchanged."""
     var nk = x_linear_keys()
     var kind = Int(plan.params[0])
     if kind == XL_MEMBER_ISOTONIC:
@@ -1035,7 +1145,9 @@ def xlinear_member_state(model: PythonObject, fields: PythonObject, context: Pyt
     if coefficient_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
     if kind == XL_MEMBER_RIDGE_CLASSIFIER or kind == XL_MEMBER_LOGISTIC_CV:
-        return _xl_classifier_state(fields, context, plan, coefficient_source)
+        return _xl_classifier_state(fields, context, plan, coefficient_source, query)
+    if query:
+        return _xl_regressor_state_read(fields, context, plan, kind, coefficient_source)
     var coef = admit_x(coefficient_source, 1, "coef_", context)
     var cols = Int(py=coef.size)
     var intercept = Float64(py=py_item(fields, nk[].k_intercept_))
@@ -1081,33 +1193,118 @@ def xlinear_member_state(model: PythonObject, fields: PythonObject, context: Pyt
     return call.state
 
 
-def _xl_classifier_state(fields: PythonObject, context: PythonObject, plan: MemberPlan,
+def _xl_regressor_state_read(fields: PythonObject, context: PythonObject, plan: MemberPlan, kind: Int,
     coefficient_source: PythonObject) raises -> Int:
-    """Kind 9: coef_ (T, d), intercept_ (T,) and the class count of classes_."""
+    """`xlinear_member_state(query=True)` of a regressor kind: coef_ by `_xl_words` (the old decision's read),
+    intercept_ as the hold's word reads it (`_float`), the kind's scalars by `_xl_unread_float` /
+    `_xl_unread_count` in the META layout, the posterior (BayesianRidge / ARDRegression) by
+    `_xl_posterior_state(query=True)`."""
+    var nk = x_linear_keys()
+    var coef = _xl_words(coefficient_source, "coef_", context)
+    var cols = coef.rows * coef.cols
+    var intercept = _float(py_item(fields, nk[].k_intercept_))
+    var scalars: List[Float64]
+    if kind == XL_MEMBER_HUBER:
+        scalars = [intercept, _xl_unread_float(fields, nk[].k_scale_), _xl_unread_count(fields, nk[].k_n_iter_)]
+    elif kind == XL_MEMBER_BAYES:
+        scalars = [intercept, _xl_unread_float(fields, nk[].k_alpha_), _xl_unread_float(fields, nk[].k_lambda_),
+            _xl_unread_count(fields, nk[].k_n_iter_)]
+    elif kind == XL_MEMBER_ARD:
+        scalars = [intercept, _xl_unread_float(fields, nk[].k_alpha_), _xl_unread_count(fields, nk[].k_n_iter_)]
+    elif kind == XL_MEMBER_RIDGE_CV:
+        scalars = [intercept, _xl_unread_float(fields, nk[].k_alpha_), _xl_unread_float(fields, nk[].k_best_score_)]
+    elif kind == XL_MEMBER_LARS or kind == XL_MEMBER_LASSO_LARS:
+        scalars = [intercept, _xl_unread_count(fields, nk[].k_n_iter_), _xl_unread_float(fields, nk[].k_alpha_)]
+    elif kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV:
+        var l1_ratio = 1.0
+        if kind == XL_MEMBER_ELASTIC_NET_CV:
+            l1_ratio = _xl_unread_float(fields, nk[].k_l1_ratio_)
+        scalars = [intercept, _xl_unread_float(fields, nk[].k_alpha_), l1_ratio,
+            _xl_unread_count(fields, nk[].k_n_iter_)]
+    else:
+        scalars = [intercept, _xl_unread_count(fields, nk[].k_n_iter_)]
+    var call = member_new(plan)
+    try:
+        call.block = MEMBER_BLOCK_COEF
+        call.x = MemberMatrix(coef.address, 1, cols)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if kind == XL_MEMBER_BAYES or kind == XL_MEMBER_ARD:
+            _xl_posterior_state(fields, context, plan, call, kind, True)
+        call.block = 0
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = coef^
+    _ = len(scalars)
+    return call.state
+
+
+def _xl_classifier_state(fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    coefficient_source: PythonObject, query: Bool = False) raises -> Int:
+    """Kind 9: coef_ (T, d), intercept_ (T,) and the class count of classes_. `query` (a public hold's miss):
+    coef_ and intercept_ by `_xl_words` as the old decision read them (no scan, any rank: T is intercept_'s
+    word count, d coef_'s words over T, `xl_block_dims`), LogisticRegressionCV's C_ / n_iter_ (read by no query)
+    0 when they do not convert."""
     var nk = x_linear_keys()
     var classes_source = py_get(fields, nk[].k_classes_)
     if classes_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
-    var coef = admit_x(coefficient_source, 2, "coef_", context)
-    var outputs = Int(py=coef.shape[0])
-    var d = Int(py=coef.shape[1])
-    var intercept = admit_x(py_item(fields, nk[].k_intercept_), 1, "intercept_", context)
+    var coef = PythonObject(None)
+    var coef_address = 0
+    var intercept = PythonObject(None)
+    var intercept_address = 0
+    var intercept_words = 0
+    var outputs = 0
+    var d = 0
+    if query:
+        var c = _xl_words(coefficient_source, "coef_", context)
+        var i = _xl_words(py_item(fields, nk[].k_intercept_), "intercept_", context)
+        intercept_words = i.rows * i.cols
+        var dims = xl_block_dims(c.rows * c.cols, intercept_words)
+        outputs = dims[0]
+        d = dims[1]
+        coef = c.array
+        coef_address = c.address
+        intercept = i.array
+        intercept_address = i.address
+    else:
+        coef = admit_x(coefficient_source, 2, "coef_", context)
+        coef_address = Int(py=classical_address(coef))
+        outputs = Int(py=coef.shape[0])
+        d = Int(py=coef.shape[1])
+        intercept = admit_x(py_item(fields, nk[].k_intercept_), 1, "intercept_", context)
+        intercept_address = Int(py=classical_address(intercept))
+        intercept_words = Int(py=intercept.size)
     var logcv = Int(plan.params[0]) == XL_MEMBER_LOGISTIC_CV
     var scalars = List[Float64]()
     if logcv:
         # [C_ (the one chosen C), n_iter_]
-        scalars = [Float64(py=py_item(py_item(fields, nk[].k_C_), PythonObject(0))), _count_word(fields, nk[].k_n_iter_)]
+        if query:
+            var chosen = Float64(0.0)
+            try:
+                chosen = Float64(py=py_item(py_item(fields, nk[].k_C_), PythonObject(0)))
+            except:
+                chosen = 0.0
+            scalars = [chosen, _xl_unread_count(fields, nk[].k_n_iter_)]
+        else:
+            scalars = [Float64(py=py_item(py_item(fields, nk[].k_C_), PythonObject(0))),
+                _count_word(fields, nk[].k_n_iter_)]
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_COEF
-        call.x = MemberMatrix(Int(py=classical_address(coef)), outputs, d)
+        call.x = MemberMatrix(coef_address, outputs, d)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         if logcv:
             call.block = MEMBER_BLOCK_SCALARS
             call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
             _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_INTERCEPT
-        call.x = MemberMatrix(Int(py=classical_address(intercept)), 1, Int(py=intercept.size))
+        call.x = MemberMatrix(intercept_address, 1, intercept_words)
         call.classes = len(classes_source)
         call.flags = MEMBER_IMPORT_DONE
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
@@ -1120,22 +1317,53 @@ def _xl_classifier_state(fields: PythonObject, context: PythonObject, plan: Memb
     return call.state
 
 
-def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    """Kind 14: [increasing_, X_min_, X_max_] and the joined thresholds."""
+def _xl_isotonic_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
+    """Kind 14: [increasing_, X_min_, X_max_] and the joined thresholds. `query` (the public hold's miss): the
+    thresholds as the old transform read them (f2ed0dbf1e bindings/x_linear_isotonic_unpack.mojo
+    `_xl_isotonic_knots` :121-122: `_xl_words`, no finite scan), X_min_ / X_max_ by `_float` (its words), and
+    increasing_ (read by no transform) 0 when absent or without a truth value."""
     var nk = x_linear_keys()
     var x_source = py_get(fields, nk[].k_X_thresholds_)
     if x_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
-    var xs = admit_x(x_source, 1, "X_thresholds_", context)
-    var ys = admit_x(py_item(fields, nk[].k_y_thresholds_), 1, "y_thresholds_", context)
-    var k = Int(py=xs.size)
-    if Int(py=ys.size) != k:
+    var xs = PythonObject(None)
+    var ys = PythonObject(None)
+    var x_at = 0
+    var y_at = 0
+    var k = 0
+    var y_count = 0
+    if query:
+        var xt = _xl_words(x_source, "X_thresholds_", context)
+        var yt = _xl_words(py_item(fields, nk[].k_y_thresholds_), "y_thresholds_", context)
+        xs = xt.array
+        ys = yt.array
+        x_at = xt.address
+        y_at = yt.address
+        k = xt.rows * xt.cols
+        y_count = yt.rows * yt.cols
+    else:
+        xs = admit_x(x_source, 1, "X_thresholds_", context)
+        ys = admit_x(py_item(fields, nk[].k_y_thresholds_), 1, "y_thresholds_", context)
+        x_at = Int(py=classical_address(xs))
+        y_at = Int(py=classical_address(ys))
+        k = Int(py=xs.size)
+        y_count = Int(py=ys.size)
+    if y_count != k:
         raise Error("ValueError: X_thresholds_ and y_thresholds_ have different lengths")
     var knots = List[Float32](length=2 * k, fill=0.0)
-    unsafe_memcpy(dest=knots.unsafe_ptr(), src=f32_ptr(Int(py=classical_address(xs))), count=k)
-    unsafe_memcpy(dest=knots.unsafe_ptr() + k, src=f32_ptr(Int(py=classical_address(ys))), count=k)
-    var scalars: List[Float64] = [1.0 if _truth(py_item(fields, nk[].k_increasing_)) else 0.0,
-        Float64(py=py_item(fields, nk[].k_X_min_)), Float64(py=py_item(fields, nk[].k_X_max_))]
+    unsafe_memcpy(dest=knots.unsafe_ptr(), src=f32_ptr(x_at), count=k)
+    unsafe_memcpy(dest=knots.unsafe_ptr() + k, src=f32_ptr(y_at), count=k)
+    var scalars = List[Float64]()
+    if query:
+        var rising = 0.0
+        try:
+            rising = 1.0 if _truth(py_item(fields, nk[].k_increasing_)) else 0.0
+        except:
+            rising = 0.0
+        scalars = [rising, _float(py_item(fields, nk[].k_X_min_)), _float(py_item(fields, nk[].k_X_max_))]
+    else:
+        scalars = [1.0 if _truth(py_item(fields, nk[].k_increasing_)) else 0.0,
+            Float64(py=py_item(fields, nk[].k_X_min_)), Float64(py=py_item(fields, nk[].k_X_max_))]
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_SCALARS
@@ -1906,7 +2134,7 @@ def _xl_regressor_import(model: PythonObject, fields: PythonObject, link: Int, e
         return _xl_sgd_hold(model, fields, False, entries, context)
     var held = MemberHeldView()
     plan.params = _xl_import_words(model, fields, plan.kind, link)
-    var state = xlinear_member_state(model, fields, context, PythonObject(None), plan)
+    var state = xlinear_member_state(model, fields, context, PythonObject(None), plan, True)
     var owner = _xl_regressor_pack_views(model, fields, context, plan, state, entries.owner, False)
     held.plan = plan^
     held.state = state
@@ -2296,7 +2524,7 @@ def _xl_classifier_hold(model: PythonObject, fields: PythonObject, entries: XLin
         state = sgd_member_state(model, fields, context, PythonObject(None), plan)
     else:
         plan.params = _xl_import_words(model, fields, plan.kind, LINK_IDENTITY)
-        state = xlinear_member_state(model, fields, context, PythonObject(None), plan)
+        state = xlinear_member_state(model, fields, context, PythonObject(None), plan, True)
     var owner = _xl_classifier_pack_views(model, fields, context, plan, state, entries.owner, PythonObject(None),
         False)
     held.plan = plan^
@@ -2718,7 +2946,7 @@ def _xl_isotonic_hold(model: PythonObject, fields: PythonObject, entries: XLinea
     var fresh = MemberHeldView()
     var plan = _xl_public_plan(model, entries, context)
     plan.params = _xl_isotonic_import_words(fields)
-    var state = _xl_isotonic_state(fields, context, plan)
+    var state = _xl_isotonic_state(fields, context, plan, True)
     var owner = _xl_isotonic_pack_views(model, fields, context, plan, state, entries.owner, False)
     fresh.plan = plan^
     fresh.state = state
