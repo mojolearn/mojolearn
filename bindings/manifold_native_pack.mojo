@@ -6,8 +6,8 @@
 # bindings/mani_kit.mojo).
 from std.python import Python, PythonObject
 from bindings.mani_tsne_native_unpack import tsne_operation
-from bindings.mani_umap_native_door import umap_graph_attribute, umap_transform_refused_without_x
-from providers.python.member_manifold_boundary_door import umap_public_operation
+from bindings.mani_umap_native_door import umap_transform_refused_without_x
+from providers.python.member_manifold_boundary_door import umap_public_operation, umap_public_graph
 from bindings.mani_decomp_native_door import mani_decomp_vendor_used, mani_decomp_numeric_mode_used
 from providers.python.member_xdecomp_boundary_door import lle_public_fit, lle_public_transform, mds_public_fit
 from providers.python.member_xdecomp_boundary_door import cmds_public_fit
@@ -100,7 +100,7 @@ def manifold_operation(model: PythonObject, operation: Int, args: PythonObject,
         if operation == MANI_OPN_FAMILY_MANI_UMAP_GRAPH:
             # `UMAP.graph_`: a fitted attribute read, no input and no lifecycle step
             # (the record is absent before a fit: AttributeError).
-            return umap_graph_attribute(model, settings, b, context)
+            return umap_public_graph(model, settings, b, context)
         if operation == MANI_OPN_FAMILY_MANI_NUMERIC_MODE_USED:
             # `numeric_mode_used` of the decomp four (lane mode-readback-2): metadata, no input and no lifecycle
             # step, as vendor_used. Code 18, tested after UMAP_GRAPH inside the `>= UMAP_FIT` range: no existing

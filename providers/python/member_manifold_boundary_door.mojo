@@ -76,8 +76,10 @@ from core.manifold_member import (
     MANIFOLD_KIND_UMAP, MF_BLOCK_ROWS, MF_BLOCK_EMBEDDING, MANIFOLD_INIT_SPECTRAL, MANIFOLD_INIT_RANDOM,
     MANIFOLD_INIT_PCA, MANIFOLD_INIT_ARRAY, MANIFOLD_INIT_COMPONENTS, MF_EXACT_WORD,
     MANIFOLD_FIT_IVF, MANIFOLD_FIT_CURVE, MANIFOLD_Y_CODES, MANIFOLD_FIT_GRAPH, MANIFOLD_GRAPH_WORDS,
-    MANIFOLD_DST_ZEROED, MF_BLOCK_CURVE,
+    MANIFOLD_DST_ZEROED, MF_BLOCK_CURVE, MANIFOLD_GRAPH_OUT, MANIFOLD_GRAPH_OUT_WORDS,
 )
+from core.member_abi import MEMBER_I64
+from core.neighbors_entry_table_umap import UmapTargetWords
 from std.memory import bitcast
 from bindings.mani_kit_run import MRun
 from bindings.mani_kit_door import mk_image
@@ -366,12 +368,115 @@ def manifold_member_state(model: PythonObject, fields: PythonObject, context: Py
 # the rows export, the embedding once into `embedding_` by the fit's output, as before). THE VIEW HOLD keyed on
 # those two fields' addresses, under the entry's SHARED context (the entry hands each operation a fresh dict):
 # transform finds the held state (nothing re-admitted, no key re-read), else imports the two fields ONCE.
-# `graph_` stays the attribute's own door (`umap_graph_attribute`), which reads `_transform_training` as before.
+# `graph_` (`umap_public_graph`, below) reads `_transform_training` as before and runs the member's
+# MANIFOLD_GRAPH_OUT into the old door's three final stores.
 
 
 def _umap_hold(context: PythonObject) raises -> PythonObject:
     """The shared context the held owner is kept and found under (one dictionary read per operation)."""
     return py_item(context, mani_keys()[].k_family_mani_shared)
+
+
+def _graph_word_f64(value: Float64) -> Int:
+    """A float setting as its exact float64 bits in an Int word (MANIFOLD_GRAPH_OUT)."""
+    return Int(bitcast[DType.int64](value))
+
+
+def umap_public_graph(model: PythonObject, settings: ManifoldSettings, b: PythonObject,
+                      context: PythonObject) raises -> PythonObject:
+    """`UMAP.graph_` (audit lane A5, wave 5 second run): the old attribute door (bindings/mani_umap_native_door.mojo
+    `umap_graph_attribute`, recoverable at the parent of the switch commit) as UNPACK -> the UMAP member
+    (MANIFOLD_GRAPH_OUT: its one `umap_fit_graph_call`, moved) -> PACK. The fit's fuzzy simplicial set as the CSR
+    tuple, built on first read and kept until the next fit; AttributeError before a fit (and on a loaded model:
+    `graph_` is not saved). UNPACK is the old door's reads in its order (the cache, the fit's record, the fitted
+    mode's route and key, the training rows, the record's words, the capacity), then the member plan (the held
+    one's entry when its mode and vendor match, else resolved once per build). The three final stores are the old
+    door's (`umap_graph_stores`, at its capacity), handed to the member as THE DESTINATION AS A TABLE OF STORE
+    ADDRESSES and written in place by the same entry; PACK trims and wraps them exactly as before
+    (`umap_graph_pack`): no copy, the same owner per array."""
+    classical_connect_numpy(context)
+    var nk = mani_keys()
+    var cached = py_get(settings.fields, nk[].k__umap_graph_cache, PythonObject(None))
+    if cached is not None:
+        return cached
+    var record = py_get(settings.fields, nk[].k__umap_graph_record, PythonObject(None))
+    if record is None:
+        raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
+    var fitted_mode = record[4]
+    var mode = String(py=fitted_mode)
+    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", mani_route_context(context), False)
+    var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with fitted mode")
+    var training_pin = ArrayPin()
+    var training = _umap_state(mani_field(settings.fields, nk[].k__transform_training, "_transform_training"),
+                               "training", context, training_pin)
+    var n = training.source.rows
+    var d = training.source.cols
+    var cfg = _umap_config_words(record[0], record[1])
+    var neighbors = Int(py=record[2])
+    var target = record[3]
+    var target_words = UmapTargetWords.none()
+    var target_k = cfg.n_neighbors
+    var target_values = PythonObject(None)
+    if not (target is None):
+        target_values = target[4]
+        target_k = Int(py=target[2])
+        target_words = UmapTargetWords(Int(py=target[0]), Int(py=target[1]), target_k, Float64(py=target[3]),
+                                       Int(py=classical_address(target_values)))
+    var cap = umap_graph_capacity(n, cfg.n_neighbors, target_words.kind, target_k)
+    var g_stores = umap_graph_stores(n, cap)
+    var table: List[Int] = [umap_store_address(g_stores[0]), umap_store_address(g_stores[1]),
+                            umap_store_address(g_stores[2]), cap]
+    var words = List[Int](length=MANIFOLD_GRAPH_OUT_WORDS, fill=0)
+    words[0] = cfg.n_neighbors
+    words[1] = cfg.n_components
+    words[2] = cfg.n_epochs
+    words[3] = _graph_word_f64(cfg.min_dist)
+    words[4] = _graph_word_f64(cfg.spread)
+    words[5] = _graph_word_f64(cfg.set_op_mix_ratio)
+    words[6] = _graph_word_f64(cfg.local_connectivity)
+    words[7] = cfg.seed
+    words[8] = _graph_word_f64(cfg.learning_rate)
+    words[9] = _graph_word_f64(cfg.repulsion_strength)
+    words[10] = cfg.negative_sample_rate
+    words[11] = cfg.metric
+    words[12] = _graph_word_f64(cfg.metric_arg)
+    words[13] = _graph_word_f64(cfg.curve_a)
+    words[14] = _graph_word_f64(cfg.curve_b)
+    words[15] = target_words.kind
+    words[16] = target_words.dims
+    words[17] = target_words.n_neighbors
+    words[18] = _graph_word_f64(target_words.weight)
+    words[19] = target_words.address
+    words[20] = neighbors
+    # the member plan of the fitted mode's key (the entry the old door called)
+    var route = DeviceRoute(DEVICE_CPU if key.vendor == 0 else DEVICE_GPU)
+    route.mode = key.mode
+    route.vendor = key.vendor
+    route.entry = EntryRef(umap_ops_entry(key), entry_ref_word(key.mode, key.vendor, UMAP_OPERATION_COUNT))
+    var prior = member_held_route_plan(model, binding, _umap_hold(context))
+    var member = prior.plan.member
+    if not (prior.published and prior.plan.family == MEMBER_FAMILY_MANIFOLD and prior.plan.route.mode == route.mode
+            and prior.plan.route.vendor == route.vendor):
+        member = member_resolve_family(MEMBER_FAMILY_MANIFOLD, route)
+    var call = MemberCall(route, 0)
+    call.x = MemberMatrix(training.source.addr, n, d)
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = MANIFOLD_GRAPH_OUT_WORDS
+    call.dst = MemberMatrix(Int(table.unsafe_ptr()), 1, 4, MEMBER_I64)
+    call.flags = MANIFOLD_GRAPH_OUT
+    with GILReleased(Python()):
+        _ = member_call(member, MEMBER_OP_TRANSFORM, call)
+    _ = words^  # read through their addresses by the call above
+    _ = table^
+    _ = target_values  # keep the Python object alive through the native call above
+    _ = training  # keep the Python object alive through the native call above
+    _ = training_pin^  # the pin held the training copy through RUN
+    _ = prior.keeper
+    # `b`: the builtins manifold_operation admitted for this call (no per-call NativeModules)
+    var graph = umap_graph_pack(g_stores, n, cap, b, context)
+    _ = call.out_cols  # the pack reads the count from indptr[n] and refuses one past the capacity
+    py_setitem(settings.fields, nk[].k__umap_graph_cache, graph)
+    return graph
 
 
 def _umap_copied(source: PythonObject, x: ArrayMetadata, context: PythonObject, b: PythonObject) raises -> Bool:
