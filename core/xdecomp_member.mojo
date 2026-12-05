@@ -1527,23 +1527,17 @@ def _four(a: Int, b: Int, c: Int, d: Int) -> List[Float64]:
     return words^
 
 
-def _kit_copy(mut kit: DKit, a: Int, dst: Int) raises:
-    """Matrix a's words into `dst`: a device-only result comes down once,
-    straight into it (the door's `decomp_kit_out_shape`), else one copy."""
-    var n = kit.size(a)
-    if n < 1:
-        return
-    if kit.matrices[a].device >= 0 and kit.matrices[a].store < 0 and kit.matrices[a].borrowed == 0:
-        kit.dev_download(kit.matrices[a].device, dst, n)
-        kit.matrices[a].on_device = False
-    else:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=kit.at(a)), count=n)
+# TOMBSTONE-NOTE (audit lane AMISC, wave 6): `_kit_copy` was a second copy of the kit's PACK copy (one body per
+# operation): its test `device >= 0 and store < 0 and borrowed == 0` is `DKit._has_host`'s negation, its two branches
+# (one download straight into `dst`, `on_device` cleared; else one memcpy from `kit.at(a)`) and its empty-matrix
+# return are `DKit.copy_out`'s (bindings/decomp_kit_run.mojo), word for word. Its three callers call
+# `kit.copy_out` now. Recoverable at the parent of this commit.
 
 
 def _kit_take(mut kit: DKit, a: Int) raises -> List[Float32]:
     var words = List[Float32](length=kit.size(a), fill=Float32(0))
     if len(words) > 0:
-        _kit_copy(kit, a, Int(words.unsafe_ptr()))
+        kit.copy_out(a, Int(words.unsafe_ptr()))
     return words^
 
 
@@ -1551,7 +1545,7 @@ def _kit_out(call: _Call, mut kit: DKit, a: Int, estimator: String) raises:
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != kit.nrows(a) or call[].dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer holds " + String(kit.ncols(a)) + " values per row of X")
-    _kit_copy(kit, a, call[].dst.data)
+    kit.copy_out(a, call[].dst.data)
 
 
 def _kit_operand(slot: _Slot, call: _Call, mut kit: DKit, k: Int, rows: Int, cols: Int) raises -> Int:
@@ -3399,7 +3393,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
             if top.ids >= 0:
                 decomp_f32_to_i32(kit.ptr(top.ids), MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
                                   c)
-                _kit_copy(kit, top.values, table[1])
+                kit.copy_out(top.values, table[1])
             else:
                 unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
                               src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=kit.iaddr(top.order)),
