@@ -1247,11 +1247,14 @@ def _dev_memo_valid(slot: _Slot, call: _Call) -> Bool:
     (THE UNLINK EPOCH: an in-out drop, a release or a scope release may have unlinked and freed a copy the memo
     names; the door looked every record up per call and re-put it). The three words are written at the rebind,
     before the scope flag's release; while the flag names the scope only `dev_epoch` moves, atomically, when
-    `_dev_memo_recheck` re-arms the memo (lane L6g): two acquire loads and one compare per run, no lookup."""
+    `_dev_memo_recheck` re-arms the memo (lane L6g). Per run: one acquire load of the epoch and one RELAXED load of
+    `dev_epoch` (audit lane A6g: the cost of the plain read it replaced; no word is published through `dev_epoch`,
+    the keys are never rewritten under a reader, so a stale value only sends the run to the build path, whose
+    recheck re-arms it under the lock), one compare, no lookup."""
     if slot[].dev_epoch_at == 0 or slot[].dev_memo_route != arena_cache_route(call[].route.second) + 1:
         return False
     var epoch = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)
-    return Atomic.load[ordering=Ordering.ACQUIRE](epoch) == Atomic.load[ordering=Ordering.ACQUIRE](_dev_epoch_word(slot))
+    return Atomic.load[ordering=Ordering.ACQUIRE](epoch) == Atomic.load[ordering=Ordering.RELAXED](_dev_epoch_word(slot))
 
 
 @always_inline
@@ -1273,19 +1276,26 @@ def _dev_memo_recheck(slot: _Slot, call: _Call) -> Bool:
     them); only `dev_epoch` moves, atomically. Never raises: a cache that cannot be read is a stale memo."""
     if slot[].dev_epoch_at == 0 or slot[].dev_memo_route != arena_cache_route(call[].route.second) + 1:
         return False
+    # Audit lane A6g (class A): a memo found dead (one of its own entries gone, below) answers False at once on every
+    # later run of the scope: no lease and no finds again per run (the state takes the build path's lookup as e2d273a357
+    # did after any removal). `dev_epoch` -1 matches no epoch (a count from 0); the rebind sets it again.
+    if Atomic.load[ordering=Ordering.RELAXED](_dev_epoch_word(slot)) < 0:
+        return False
     var epoch = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)
     var now = Atomic.load[ordering=Ordering.ACQUIRE](epoch)  # before the finds: an unlink after it moves it again
     var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
     var count = min(Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), _DEV_CAP)
+    var alive = True
     try:
         var lease = ARENA_CACHES.acquire(arena_handle(slot[].dev_cache))
         for i in range(count):  # small-loop(_DEV_CAP): at most eight memoized blocks
             if lease[].find(slot[].dev_keys[3 * i], slot[].dev_keys[3 * i + 1], False) != slot[].dev_keys[3 * i + 2]:
-                return False
+                alive = False
+                break
     except error:
-        return False
-    Atomic.store[ordering=Ordering.RELEASE](_dev_epoch_word(slot), now)
-    return True
+        alive = False
+    Atomic.store[ordering=Ordering.RELEASE](_dev_epoch_word(slot), now if alive else Int64(-1))
+    return alive
 
 
 def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int:
