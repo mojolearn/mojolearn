@@ -39,7 +39,7 @@ def member_admit(model: PythonObject, fields: PythonObject, plan: PythonObject, 
 
 
 def member_admit_labeled(model: PythonObject, fields: PythonObject, plan: PythonObject, context: PythonObject,
-    b: PythonObject, labels: PythonObject, serving: Bool = False, public_fit: Bool = False) raises -> MemberOwner:
+    b: PythonObject, labels: PythonObject, serving: Bool = False, public_fit: Int = 0) raises -> MemberOwner:
     """`member_admit` for a FIT caller that holds the labels of the codes it
     fits on (`labels`, in code order; None or an empty list: none known).
     A META family reads them from `owner.labels` and hands each nested
@@ -49,8 +49,9 @@ def member_admit_labeled(model: PythonObject, fields: PythonObject, plan: Python
     leaf's; a leaf family does not read them (its caller fills its table).
     `serving` (lane mf-door7): the caller only predicts on fitted state; a
     META family then skips what only its FIT reads (`MemberOwner.serving`).
-    `public_fit` (lane 7 wave 5): the caller is the meta-estimator's own
-    public fit (`ensemble_member_admit`); no other family reads it."""
+    `public_fit` (lane 7 wave 5; a word since audit A7b, 0: not one): the
+    caller is the meta-estimator's own public fit and the route it took
+    (`ensemble_member_admit`); no other family reads it."""
     var owner = MemberOwner()
     owner.labels = labels
     owner.serving = serving

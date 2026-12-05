@@ -580,7 +580,7 @@ def _meta_children(est: PythonObject, fields: PythonObject, kind: Int, context: 
 
 
 def ensemble_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    b: PythonObject, mut owner: MemberOwner, public_fit: Bool = False) raises -> Bool:
+    b: PythonObject, mut owner: MemberOwner, public_fit: Int = 0) raises -> Bool:
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
     from the unfitted meta-estimator (module note). False: the caller keeps
     its own path.
@@ -599,11 +599,13 @@ def ensemble_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     each nested meta-estimator gets the labels its parent's fit hands it
     (`_child_labels`), and each admission hands its leaves theirs.
 
-    `public_fit` (lane 7 wave 5): the caller is the meta-estimator's OWN
-    public fit (bindings/trees_public_meta_door.mojo), read by the outermost
-    admission only: a public MultiOutputRegressor fit admits a plain Ridge
-    base (its one-program ridge is now the META member's route, chosen by
-    that fit's UNPACK); a nested one keeps the refusal (`_admit_multi`)."""
+    `public_fit` (lane 7 wave 5; a word since audit A7b: 0, META_PUBLIC_UNITS
+    or META_PUBLIC_RIDGE): the caller is the meta-estimator's OWN public fit
+    (bindings/trees_public_meta_door.mojo), read by the outermost admission
+    only: a public MultiOutputRegressor fit admits a plain Ridge base (its
+    one-program ridge is now the META member's route, chosen by that fit's
+    UNPACK, which says which route it took); a nested one keeps the refusal
+    (`_admit_multi`)."""
     if kind < META_VOTE_CLASSIFIER or kind > META_KIND_LAST:
         return False
     var done = _Done()
@@ -692,7 +694,7 @@ def ensemble_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
 
 def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     b: PythonObject, mut owner: MemberOwner, done: _Done, prepared: PythonObject,
-    labels: PythonObject, public_fit: Bool = False) raises -> Bool:
+    labels: PythonObject, public_fit: Int = 0) raises -> Bool:
     """One meta-estimator's admission (the body `ensemble_member_admit`'s
     work-list runs per meta-estimator): its nested meta-estimators are in
     `done`, a search's candidates in `prepared`; `labels` the labels of the
@@ -6236,8 +6238,16 @@ def _search_state(fields: PythonObject, context: PythonObject, b: PythonObject, 
 # ------------------------------------------------------------ the multi-output kind (lane mf-search4)
 
 
+#: `public_fit` of `ensemble_member_admit` (lane 7 wave 5; audit A7b made it a word): 0, a nested or
+#: serving admission; META_PUBLIC_UNITS, a meta-estimator's own public fit that fits its units;
+#: META_PUBLIC_RIDGE, the public MultiOutputRegressor fit that its UNPACK sent to THE ONE-PROGRAM RIDGE
+#: (`META_MULTI_RIDGE_FIT`), which fits no unit, so its base is not admitted as a unit at all.
+comptime META_PUBLIC_UNITS = 1
+comptime META_PUBLIC_RIDGE = 2
+
+
 def _admit_multi(fields: PythonObject, kind: Int, context: PythonObject, b: PythonObject,
-                 mut owner: MemberOwner, done: _Done, public_fit: Bool) raises -> Bool:
+                 mut owner: MemberOwner, done: _Done, public_fit: Int) raises -> Bool:
     """UNPACK of THE MULTI-OUTPUT KIND: the base admitted once through the
     LEAF dispatch. False (the door keeps it) for a plain Ridge base of a
     MultiOutputRegressor that may be FITTED here (the door's one-program
@@ -6247,10 +6257,16 @@ def _admit_multi(fields: PythonObject, kind: Int, context: PythonObject, b: Pyth
     only predicts) is the kind: its import reads every fitted output Ridge
     (`_multi_state`) and its predict is each output's Ridge member, the
     plumbing around the same fitted coefficients. `public_fit` (lane 7 wave
-    5): the class's own public fit, whose one-program ridge is the META
-    FIT's route (`META_MULTI_RIDGE_FIT`), admits a plain Ridge base too (its
-    units fit each output when the ridge program does not apply: sample
-    weights, a CPU-only or identical build, normalize, device='cpu')."""
+    5; a word since audit A7b): the class's own public fit admits a plain
+    Ridge base too. META_PUBLIC_RIDGE (its UNPACK chose the one-program ridge,
+    the META FIT's `META_MULTI_RIDGE_FIT` route): a RIDGE-ONLY plan (flag
+    word 1.0, no nested plan; core `_new`), with no unit admission, as the
+    door's ridge route admitted none (before A7b every such fit also ran the
+    Ridge's leaf admission and minted a state for its kind mask, for units
+    it never fits). META_PUBLIC_UNITS (sample weights, a CPU-only or
+    identical build, normalize, device='cpu'): the units are admitted as for
+    any base; a Ridge whose leaf refuses answers unpublished, and the public
+    fit raises the member set's words (`_meta_refuse`) as its old set did."""
     var classifier = kind == META_MULTI_CLASSIFIER
     var base = py_get(fields, "estimator")
     if base is None:
@@ -6264,34 +6280,24 @@ def _admit_multi(fields: PythonObject, kind: Int, context: PythonObject, b: Pyth
         var defaults = py_get(context, "native_estimator_defaults")
         var ridge = py_get(defaults, "Ridge") if defaults is not None else PythonObject(None)
         plain_ridge = ridge is not None and py_type(base) is py_type(ridge)
-        if plain_ridge and not public_fit:
+        if plain_ridge and public_fit == 0:
             return False
     var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
     if classifier:
         needs |= MEMBER_CAN_CLASSIFIER
     var nested = _Nested()
+    var words: List[Float64] = [0.0]
+    if plain_ridge and public_fit == META_PUBLIC_RIDGE:
+        # THE ONE-PROGRAM RIDGE (lane 7 wave 5): RIDGE-ONLY, no unit admitted (the door's ridge route admitted
+        # none, so no Ridge setting its leaf member refuses can refuse this route).
+        return _finish(fields, context, b, owner, nested, kind, 1.0, 0, List[Float64](), List[Int](), words^,
+                       List[List[Int32]](), List[List[Int32]]())
     # One base for every output, whose labels differ per output: a
     # class_weight dict stays pending (its FIT refuses; the door fits it).
-    var units = False
-    if plain_ridge and public_fit:
-        # THE ONE-PROGRAM RIDGE (lane 7 wave 5): the public fit's ridge route fits no unit, as the door's
-        # ridge route admitted none, so a Ridge setting the unit's member refuses must not refuse that route:
-        # the units are admitted when they can be, else the plan is RIDGE-ONLY (flag word 1.0, no nested
-        # plan; core `_new`), and the public fit raises the member set's words (`_meta_refuse`) only when it
-        # takes the units route (sample weights, no ridge program), as the door's set raised them there.
-        try:
-            units = _admit_nested(done, nested, base, classifier, needs, context, b, PythonObject(None))
-        except:
-            units = False
-        if not units:
-            nested = _Nested()
-    elif not _admit_nested(done, nested, base, classifier, needs, context, b, PythonObject(None)):
+    if not _admit_nested(done, nested, base, classifier, needs, context, b, PythonObject(None)):
         return False
-    else:
-        units = True
-    var words: List[Float64] = [0.0]
-    return _finish(fields, context, b, owner, nested, kind, 0.0 if units else 1.0, 0, List[Float64](), List[Int](),
-                   words^, List[List[Int32]](), List[List[Int32]]())
+    return _finish(fields, context, b, owner, nested, kind, 0.0, 0, List[Float64](), List[Int](), words^,
+                   List[List[Int32]](), List[List[Int32]]())
 
 
 def _multi_pack(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,

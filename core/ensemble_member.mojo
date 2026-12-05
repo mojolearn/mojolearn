@@ -4207,7 +4207,28 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
             run.given_target(given_table[j], MEMBER_F64)
         elif len(given_cols) > 0:
             run.given_target(Int(given_cols[j].unsafe_ptr()), MEMBER_F64)
-    _fit_offered(slot, run, call, 1)
+    # THE COLUMN PINS (audit A7b, wave 5; core/member_abi.mojo MEMBER_Y_COLUMNS): under the column table a
+    # nonzero `y_pin` is one token per column, offered to output j's unit by THE PIN RULE (`_scope_offers`, as
+    # `_offer_scope` offers X's), as the public door's member set offered each unit its target's own reference
+    # (a forest keeps its labels on the device only with it). A token a nested cache took is zeroed in the
+    # caller's table, which returns the rest. `_offer_scope` offers the generic y token to no unit here (no
+    # unit's target is `y.data`, the table).
+    var column_pins = 0
+    if table and call[].y_pin != 0 and call[].scope != MEMBER_SCOPE_NONE:
+        column_pins = call[].y_pin
+        var offers = _scope_offers(slot, outputs)
+        var tokens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=column_pins)
+        for j in range(outputs):  # small-loop(the outputs' column tokens)
+            if offers[j] != UInt8(0):
+                run.y_pin_tokens[j] = tokens[j]
+    try:
+        _fit_offered(slot, run, call, 1)
+    finally:
+        if column_pins != 0:
+            var taken = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=column_pins)
+            for j in range(outputs):  # small-loop(the outputs' column tokens)
+                if j < len(run.y_taken) and run.y_taken[j] != UInt8(0):
+                    taken[j] = 0
     _ = len(given_cols)  # read through their addresses by the fits above
     _ = len(given_table)
     _ = len(columns)
