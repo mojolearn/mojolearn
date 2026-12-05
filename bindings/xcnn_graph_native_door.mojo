@@ -780,7 +780,8 @@ def xcnn_sage_forward(layer: PythonObject, args: PythonObject, context: PythonOb
         with GILReleased(build_gil):
             store = sage_graph_store_run(build_key, edge_words, n)
         _ = edge_index  # the edge view's buffer pin stays alive through the conversion
-        g = graph_store_publish(store^, context)[0]
+        var published = graph_store_publish(store^, context)
+        g = published[0]
         # the key (and its owned snapshot) is built at the miss only
         py_setitem(fields, nk[].k__gcache, Python.tuple(_graph_key(n, arrays, views, _graph_cached(fields), context), g))
     _graph_admit(g, context)
