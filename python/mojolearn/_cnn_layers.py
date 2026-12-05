@@ -705,7 +705,6 @@ class BasicBlock(_Layer):
     digest_ = _DIGEST
     training_digest_ = _TRAINING_DIGEST
 
-    # py-out-owed: bindings/xcnn_conv_native_door.mojo:1321 the block composes the layer doors through Python Arrays
     def __init__(self, inplanes, planes, stride=1, downsample=None, random_state=0, input_shape=None,
                  numeric_mode=None, device=None):
         _XCNN(self, "block_init", (inplanes, planes, stride, downsample, random_state, input_shape, numeric_mode, device), _XCNN_CONTEXT)
