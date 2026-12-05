@@ -23,6 +23,7 @@ import ast
 import math
 import os
 import pathlib
+import re
 import sys
 import warnings
 from concurrent.futures import ProcessPoolExecutor
@@ -144,11 +145,15 @@ def gen_ada():
 
 
 def gpu_table():
-    tree = ast.parse((ROOT / "python" / "mojolearn" / "ensemble.py").read_text())
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "_GPU_AUTO_LEARNING_RATE":
-            return ast.literal_eval(node.value)
-    raise SystemExit("ensemble._GPU_AUTO_LEARNING_RATE not found")
+    # The GPU rows live in the core, gbdt/gbdt_auto_rate_table.mojo `_gpu_row` (lane PYW, wave 6, moved them there
+    # unchanged from ensemble._GPU_AUTO_LEARNING_RATE): read as the same {(target, use_best, bfa): (A, B, C, D)}.
+    text = (ROOT / "gbdt" / "gbdt_auto_rate_table.mojo").read_text()
+    body = text.split("\ndef _gpu_row(", 1)[1].split("\ndef ", 1)[0]
+    rows = re.findall(r'_key\("(\w+)", (True|False), (True|False)\):\s+return _row\(([^)]*)\)', body)
+    if not rows:
+        raise SystemExit("gbdt/gbdt_auto_rate_table.mojo: _gpu_row rows not found")
+    return {(target, use_best == "True", bfa == "True"): tuple(ast.literal_eval(v) for v in values.split(", "))
+            for target, use_best, bfa, values in rows}
 
 
 def gen_auto_lr():

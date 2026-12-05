@@ -260,42 +260,9 @@ _ORDERED_MIN_ITERATIONS = 500
 #: querywise_targets_impl.h::StochasticDer and weak_objective_impl.h do.
 _QUERYWISE_LOSSES = ("QueryRMSE", "PairLogit", "YetiRank", "lambdarank", "rank_xendcg", "QuerySoftMax")
 
-#: `TAutoLRParamsGuesser` (`libs/train_lib/options_helper.cpp:176-243`), the
-#: GPU rows (`:221-243`), keyed (target type, use_best_model,
-#: boost_from_average) -> (DatasetSizeCoeff A, DatasetSizeConst B,
-#: IterCountCoeff C, IterCountConst D). `GetTargetType` (`:179-192`) maps
-#: Logloss (and MultiLogloss / MultiCrossEntropy, absent here) to Logloss,
-#: MultiClass to MultiClass, RMSE to RMSE and every other loss to Unknown,
-#: which has no row and keeps 0.03.
-_GPU_AUTO_LEARNING_RATE = {
-    ("Logloss", True, True): (0.04, -3.226, -0.488, 0.758),
-    ("Logloss", False, True): (0.427, -7.316, -0.907, 2.354),
-    ("Logloss", True, False): (-0.085, -2.055, -0.414, 0.427),
-    ("Logloss", False, False): (-0.055, -3.01, -0.896, 2.366),
-    ("MultiClass", True, False): (0.101, -2.95, -0.437, 1.136),
-    ("MultiClass", False, False): (0.204, -4.144, -0.833, 2.889),
-    ("RMSE", True, True): (0.108, -3.525, -0.285, 0.058),
-    ("RMSE", False, True): (0.131, -4.114, -0.597, 1.693),
-    ("RMSE", True, False): (0.051, -3.001, -0.449, 0.859),
-    ("RMSE", False, False): (0.047, -3.034, -0.591, 1.554),
-}
-
-#: The CPU rows of the same table (`:196-219`). Not used to fit anything:
-#: it is here so the formula can be checked against the learning rate a
-#: CatBoost CPU install reports from `get_all_params()`, the one arm of
-#: their auto-selection this Mac can run (tests/test_gbdt_catboost_defaults.py).
-_CPU_AUTO_LEARNING_RATE = {
-    ("Logloss", True, True): (0.246, -5.127, -0.451, 0.978),
-    ("Logloss", False, True): (0.408, -7.299, -0.928, 2.701),
-    ("Logloss", True, False): (0.247, -5.158, -0.435, 0.934),
-    ("Logloss", False, False): (0.427, -7.525, -0.917, 2.63),
-    ("MultiClass", True, False): (0.02, -2.364, -0.382, 0.924),
-    ("MultiClass", False, False): (0.051, -2.889, -0.845, 2.928),
-    ("RMSE", True, True): (0.157, -4.062, -0.61, 1.557),
-    ("RMSE", False, True): (0.158, -4.287, -0.813, 2.571),
-    ("RMSE", True, False): (0.189, -4.383, -0.623, 1.439),
-    ("RMSE", False, False): (0.178, -4.473, -0.76, 2.133),
-}
+# CatBoost's automatic learning-rate coefficient rows (`TAutoLRParamsGuesser`, GPU and CPU rows) live in the
+# core beside the formula: gbdt/gbdt_auto_rate_table.mojo (lane PYW, wave 6, moved them out of this module's
+# option tables unchanged; the test's CPU rows are its own fixture, tests/test_gbdt_catboost_defaults.py).
 
 #: `AdjustBoostFromAverageDefaultValue`'s list (`options_helper.cpp:353-374`):
 #: an unset `boost_from_average` becomes True for these on a single host
@@ -1409,8 +1376,7 @@ _native_trees_bridge.register(GradientBoosting, "gbdt", trees_gbdt_tables=dict(
     multi_output_losses=MULTI_OUTPUT_LOSSES, multi_regression_losses=MULTI_REGRESSION_LOSSES,
     querywise_losses=_QUERYWISE_LOSSES, od_types=OD_TYPES, border_types=BORDER_TYPES,
     leaf_estimation_names=_LEAF_ESTIMATION_NAMES, score_function_names=_SCORE_FUNCTION_NAMES,
-    grow_policy_codes=_GROW_POLICY_CODES, gpu_auto_learning_rate=_GPU_AUTO_LEARNING_RATE,
-    cpu_auto_learning_rate=_CPU_AUTO_LEARNING_RATE, boost_from_average_losses=_BOOST_FROM_AVERAGE_LOSSES,
+    grow_policy_codes=_GROW_POLICY_CODES, boost_from_average_losses=_BOOST_FROM_AVERAGE_LOSSES,
     legacy_learning_rate=_LEGACY_LEARNING_RATE, catboost_learning_rate=_CATBOOST_LEARNING_RATE,
     catboost_random_strength=_CATBOOST_RANDOM_STRENGTH, legacy_random_strength=_LEGACY_RANDOM_STRENGTH,
     ordered_max_rows=_ORDERED_MAX_ROWS, ordered_min_iterations=_ORDERED_MIN_ITERATIONS,

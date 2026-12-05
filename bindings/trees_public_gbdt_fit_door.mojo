@@ -87,6 +87,7 @@ from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_auto_rate, gbdt_check_ordered_options,
     gbdt_validate_search_options, gbdt_id_code, gbdt_id_typestr_supported, gbdt_check_group_rows,
 )
+from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from bindings.trees_keys_unpack import trees_keys
 from bindings.base_helpers_key_unpack import base_helpers_key
 from core.base_helpers_calls import base_gather_i32
@@ -143,9 +144,15 @@ def gbdt_auto_learning_rate(loss: PythonObject, n_rows: Float64, iterations: Flo
         target = String(loss)
     if target == "":
         return PythonObject(None)
-    var nk = trees_keys()
-    var source = table if table is not None else py_item(_tables(context), nk[].k_gpu_auto_learning_rate)
-    var coeffs = py_get(source, Python.tuple(PythonObject(target), PythonObject(use_best), PythonObject(bfa)))
+    if table is None:
+        # The GPU rows are the core's (gbdt/gbdt_auto_rate_table.mojo; lane PYW moved them out of the Python
+        # adapter's option tables, same 80 values): the same key, the same row or none.
+        var row = gbdt_auto_rate_row(False, target, use_best, bfa)
+        if not row.found:
+            return PythonObject(None)
+        return PythonObject(gbdt_auto_rate(row.a, row.b, row.c, row.d, n_rows, iterations))
+    # A caller's own `table=` mapping: looked up as before.
+    var coeffs = py_get(table, Python.tuple(PythonObject(target), PythonObject(use_best), PythonObject(bfa)))
     if coeffs is None:
         return PythonObject(None)
     var a = _float(coeffs[0])
@@ -594,13 +601,17 @@ def gbdt_config(fields: PythonObject, model: PythonObject, texts: Bool, context:
         if _eq(loss, "Logloss") or _eq(loss, "MultiClass") or _eq(loss, "RMSE"):
             var bfa_obj = _field(fields, model, nk[].k_boost_from_average, "boost_from_average")
             var bfa = _in(loss, py_item(t, nk[].k_boost_from_average_losses)) if bfa_obj is None else _truthy(bfa_obj)
-            var source = py_item(t, nk[].k_cpu_auto_learning_rate) if _sabotaged() else py_item(t, nk[].k_gpu_auto_learning_rate)
+            # The rows are the core's (gbdt/gbdt_auto_rate_table.mojo; lane PYW): the CPU rows under the
+            # negative control, else the GPU rows, the same keys and values the option tables held.
+            var cpu_rows = _sabotaged()
             for u in range(2):  # small-loop(use_best_model): the two table rows
-                var coeffs = py_get(source, Python.tuple(PythonObject(String(py=loss)), PythonObject(u == 1), PythonObject(bfa)))
-                if coeffs is not None:
+                var row = gbdt_auto_rate_row(cpu_rows, String(py=loss), u == 1, bfa)
+                if row.found:
                     c.auto_have[u] = True
-                    for k in range(4):  # small-loop(four coefficients)
-                        c.auto_coef[4 * u + k] = _float(coeffs[k])
+                    c.auto_coef[4 * u] = row.a
+                    c.auto_coef[4 * u + 1] = row.b
+                    c.auto_coef[4 * u + 2] = row.c
+                    c.auto_coef[4 * u + 3] = row.d
     var fraction = py_get(fields, nk[].k_feature_fraction, PythonObject(1.0))
     var gain = _field(fields, model, nk[].k_min_split_gain, "min_split_gain")
     var hessian = _field(fields, model, nk[].k_min_child_hessian, "min_child_hessian")
