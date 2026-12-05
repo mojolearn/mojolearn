@@ -60,6 +60,10 @@ def build__mojolearn_hdbscan_infer_host() -> PythonObject:
         module.def_function[hdbscan_query_native_api_v1_binding]("hdbscan_query_native_api_v1")
         module.def_function[hdbscan_membership_vector_binding]("hdbscan_membership_vector")
         module.def_function[hdbscan_all_points_membership_vectors_binding]("hdbscan_all_points_membership_vectors")
-        return module.finalize()
+        return image_identity_register(module.finalize(), image_identity_host("hdbscan"))
     except e:
         abort(String("failed to create _mojolearn_hdbscan_infer_host: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host

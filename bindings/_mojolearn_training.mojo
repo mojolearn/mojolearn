@@ -767,6 +767,19 @@ def build__mojolearn_training() -> PythonObject:
         # Native Samba callers read this image's primitive entry from the
         # table, not through the module (lane calltable-samba-mamba).
         publish_samba_training_primitives()
-        return m.finalize()
+        return image_identity_register(m.finalize(), _image_identity_record())
     except e:
         abort(String("failed to create _mojolearn_training: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import ImageIdentity, image_identity_gpu, image_identity_provider
+
+
+def _image_identity_record() raises -> ImageIdentity:
+    """This image's identity record (core/image_identity.mojo; lane IDR): what `training_vendor`,
+    `training_numeric_mode` and `neural_primitives_api_v1` answer, from the same expressions."""
+    var record = image_identity_gpu("training")
+    var api = NATIVE_PRIMITIVE_API.get_or_create_ptr()
+    image_identity_provider(record, "neural_primitives_api_v1", api[].name, api[].entries)
+    return record^

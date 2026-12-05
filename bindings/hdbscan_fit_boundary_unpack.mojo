@@ -6,6 +6,7 @@ RUN is the typed driver call (core/hdbscan_fit_api.mojo) with the number
 refusals of providers/python/hdbscan_public_lifecycle_run.mojo; PACK is
 bindings/hdbscan_fit_boundary_pack.mojo."""
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of, image_identity_mode_of
 from std.memory import unsafe_memcpy
 from core.hdbscan_fit_api import HdbscanFitOptions
 from core.mode_answer import MODE_FAMILY_CLUSTER
@@ -89,13 +90,16 @@ def _hdbscan_mode(model: PythonObject, binding: PythonObject, context: PythonObj
     var nk = cluster_keys()
     if want is None or not _truthy(want):
         want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
-    var getter = neural_descriptor_entry(binding, "hdbscan_numeric_mode", False)
-    if getter is not None:
+    # Lane IDR (wave 6): `hdbscan_numeric_mode` from the binding's identity record (core/image_identity.mojo,
+    # no allocation) when it published one answering the stem; else the optional export by name.
+    var recorded_mode = image_identity_mode_of(binding, "hdbscan")
+    var getter = PythonObject(None) if recorded_mode >= 0 else neural_descriptor_entry(binding, "hdbscan_numeric_mode", False)
+    if recorded_mode >= 0 or getter is not None:
         # Perf (lane perf3-cluster-gp-gate): the compiled mode word is a
         # constant of the loaded binary, read once per (module, getter) for
         # the process, as GaussianMixture's _check_mode reads it
         # (bindings/mixture_public_native_pack.mojo), not called on every fit and query.
-        var got = _estimator_mode_word(binding, getter)
+        var got = recorded_mode if recorded_mode >= 0 else _estimator_mode_word(binding, getter)
         var codes = py_item(context, nk[].k_family_cfa_hdbscan_mode_codes)
         var wanted = py_get(codes, want, PythonObject(None))
         # The word `fast` answered by the identical set (core/mode_answer.mojo,
@@ -204,8 +208,12 @@ def hdbscan_member_plan(model: PythonObject, binding: PythonObject, context: Pyt
     if held.published:
         plan = held.plan.copy()
     else:
-        var mode = _estimator_mode_word(binding, neural_descriptor_entry(binding, "hdbscan_numeric_mode"))
-        var word = String(py_call(neural_descriptor_entry(binding, "hdbscan_vendor")))
+        # Lane IDR (wave 6): both words from the binding's identity record when it published one; else by name.
+        var word = String()
+        var mode = 0
+        if not image_identity_words_of(binding, "hdbscan", word, mode):
+            mode = _estimator_mode_word(binding, neural_descriptor_entry(binding, "hdbscan_numeric_mode"))
+            word = String(py_call(neural_descriptor_entry(binding, "hdbscan_vendor")))
         var vendor = device_vendor_code(word)
         if vendor < 0:
             raise Error("ImportError: mojolearn: _mojolearn_hdbscan was compiled with NO accelerator target (its "

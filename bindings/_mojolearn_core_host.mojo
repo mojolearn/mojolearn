@@ -991,6 +991,10 @@ def build__mojolearn_core_host() -> PythonObject:
         # The parallel base table (core/parallel_entry_table.mojo): the
         # parallel owners call its entry natively, not this module's doors.
         publish_parallel_base_host()
-        return published_module
+        return image_identity_register(published_module, image_identity_host("mojolearn"))
     except error:
         abort(String("failed to create _mojolearn_core_host: ", error))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
