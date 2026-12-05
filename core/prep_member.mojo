@@ -292,6 +292,7 @@ from core.preprocessing_program import prep_program_stage as _stage
 from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
 from bindings.prep_labels_prog_run import (
     LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
+    lab_lookup_codes_of,
 )
 from bindings.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
 from bindings.prep_encode_kbins_run import (
@@ -4971,6 +4972,17 @@ def prep_label_inverse_layout(kind: Int, n: Int, per: Int, classes: Int, ints: B
     """The arena words of `lab_inverse_stage` (it has no output region)."""
     var prog = EncProgram(work_on)
     _ = lab_inverse_stage(prog, LabelWords(kind, n, n * per, 1), LabelCats(2, classes, classes), ints)
+    return _enc_arena_words(prog, route_flags)
+
+
+def prep_label_list_layout(n: Int, classes: Int, work_on: Bool, route_flags: Int) -> Int:
+    """The arena words of `lab_list_transform_stage_at` over n label values: the builder's allocations in its order
+    (the label words' input record of max(n, 1) words as `put_floats_at` makes it, then `lab_lookup_codes_of` and the
+    n code words), without reading any value."""
+    var prog = EncProgram(work_on)
+    var xo = prog.input(max(n, 1), -1, 0)
+    _ = lab_lookup_codes_of(prog, xo, n, LabelCats(1, classes, classes))
+    _ = prog.alloc(n)
     return _enc_arena_words(prog, route_flags)
 
 
