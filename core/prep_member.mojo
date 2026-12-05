@@ -312,8 +312,10 @@ from bindings.prep_scprep_run import (
     SpInput, log1p_stage, asinh_stage, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_fit_transform_stage,
     rowtotal_apply_stage, ScaleApply, gene_blocks_begin, col_moments_stage, scale_apply_at, scale_apply_stage,
     RegressFit, RegressApply, regress_fit_stage, regress_apply_stage,
+    HvgDispersion, HvgV3Loess, HvgV3Select, hvg_dispersion_stage, hvg_v3_loess_stage, col_clipped_stage,
+    hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage, _blocks as sp_scan_blocks,
 )
-from x_prep.sc_prep import SP_PRE_NONE
+from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 from bindings.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
@@ -491,6 +493,26 @@ comptime PREP_SC_SCALE_PARAM_COUNT = 5
 #: [n_features_in_, n_covariates_].
 comptime PREP_KIND_SC_REGRESS = 16
 comptime PREP_SC_REGRESS_PARAM_COUNT = 2
+#: HighlyVariableGenes (lane pyout-w6-L6d; the count-data door's `_hvg_fit` / `_hvg_transform`). Words [17, flavor
+#: (SP_SEURAT / SP_CELL_RANGER / SP_SEURAT_V3), n_top_genes (-1: the cutoffs), n_bins, span, min_mean, max_mean,
+#: min_disp, max_disp, batches, the work region word]; a FIT's batch codes (`batches` > 1, or y given) are `call.y`
+#: (dense host int32, one per row X reads). State: means_ in CENTER, dispersions_ / variances_ in SCALE,
+#: dispersions_norm_ / variances_norm_ in EXTRA, highly_variable_rank_ in ANCHOR (seurat_v3; else empty), and as
+#: int32 words in float32 slots: highly_variable_ in ANCHOR_KIND, highly_variable_nbatches_ in GROUPS (empty: None),
+#: `_keep_idx` (max(k, 1) words) in INFREQUENT, `_keep_inv` (d words) in DROP_IDX; scalars [n_features_in_,
+#: n_highly_variable_]. A TRANSFORM of a CSR X runs in the caller's arena only (its result's size is the run's) and
+#: answers the result's indptr word in `call.value` (its indices follow at + n + 1, its data at + max(nnz, 1) more).
+comptime PREP_KIND_SC_HVG = 17
+comptime PREP_SC_HVG_PARAM_COUNT = 11
+# PREP_CSR_PINS (2^52, with MEMBER_X_CSR only; lane pyout-w6-L6d, default off; Prep uses 2^47..2^51): THE CSR
+#   BUFFERS' PINS. The count-data kinds' CSR request block (`_ScX`: [indptr, indices, data, nnz], owners 1..3) holds
+#   ten words: then a reference token on each of the three buffers' objects (words 4..6, THE PIN RULE at
+#   `MemberCall.pin`, word for word, one per buffer) and three kept words (7..9) the member writes 1 the moment its
+#   cache PUBLISHED an entry holding that token (0 from the caller). `_enc_run_gathered` then keeps each buffer
+#   resident in the caller's scope by the door's rule for a host record (bindings/x_prep_native_owner_door.mojo
+#   `xprep_run_records`: in a scope, at or above its floor), as the door's run kept them (pinning their objects):
+#   a scope's later run (HighlyVariableGenes.fit_transform's transform; a user's `resident()` block) finds them.
+comptime PREP_CSR_PINS = 4503599627370496
 
 comptime PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY
 comptime PREP_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 1
@@ -1142,6 +1164,8 @@ def _kind_name(kind: Int) -> String:
         return String("ClippedStandardScaler")
     if kind == PREP_KIND_SC_REGRESS:
         return String("RegressOut")
+    if kind == PREP_KIND_SC_HVG:
+        return String("HighlyVariableGenes")
     return String("RobustScaler")
 
 
@@ -1171,13 +1195,16 @@ def _block_count(kind: Int) -> Int:
         return 4  # SCALARS, CENTER (mean_), SCALE (scale_ / std_), EXTRA (var_)
     if kind == PREP_KIND_SC_REGRESS:
         return 5  # SCALARS, CENTER (covariate_mean_), SCALE (covariate_scale_), EXTRA (mean_), ANCHOR (coef_)
+    if kind == PREP_KIND_SC_HVG:
+        return 9  # SCALARS and the eight blocks of PREP_KIND_SC_HVG's note
     return 3
 
 
 def _scalar_count(kind: Int) -> Int:
     if (kind == PREP_KIND_MAXABS or kind == PREP_KIND_POLYNOMIAL or kind == PREP_KIND_QUANTILE
             or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)
-            or kind == PREP_KIND_SC_ROWTOTAL or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS):
+            or kind == PREP_KIND_SC_ROWTOTAL or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS
+            or kind == PREP_KIND_SC_HVG):
         return 2
     if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
@@ -1310,7 +1337,14 @@ def _resident_of(call: _Call, address: Int, words: Int, rows: Bool, of_y: Bool) 
     `call.y_pin_kept`; lane pyout-w6-L6d: RegressOut's covariates, which the
     door's run kept resident by the same rule as X). Lane pyout-w6-L6d: was
     `_resident` (X only; its one caller is `_gathered_record` now)."""
-    var pin = call[].y_pin if of_y else call[].pin
+    return _resident_pinned(call, address, words, rows, call[].y_pin if of_y else call[].pin, of_y, 0)
+
+
+def _resident_pinned(call: _Call, address: Int, words: Int, rows: Bool, pin: Int, of_y: Bool,
+    kept_at: Int) raises -> Int:
+    """The body of `_resident_of` with the input's pin token `pin` given; the kept word written is the Int at
+    `kept_at` when nonzero (a CSR buffer's, PREP_CSR_PINS; lane pyout-w6-L6d), else `call.y_pin_kept` (`of_y`) or
+    `call.pin_kept`, at the moment the cache published the entry."""
     if call[].scope < 0 or pin == 0:
         return -1
     if not rows and words < arena_scope_floor(call[].scope):
@@ -1319,7 +1353,9 @@ def _resident_of(call: _Call, address: Int, words: Int, rows: Bool, of_y: Bool) 
     var cache = arena_scope_cache(call[].scope, store, "x_prep")
     var put = arena_cache_find_or_put(cache, store, address, words, pin)
     if put.pinned:
-        if of_y:
+        if kept_at != 0:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=kept_at)[] = 1
+        elif of_y:
             call[].y_pin_kept = 1
         else:
             call[].pin_kept = 1
@@ -2151,6 +2187,12 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     # the range runner), read once per run.
     var direct = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
                   and (prog.scratch_size == 0 or (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0))
+    # PREP_CSR_PINS: owners 1..3 are the CSR request block's buffers with their pins (words 4..6) and kept words
+    # (7..9); on a device route with the range runner (`_gathered_record`'s rule) each is kept resident in the scope.
+    var csr_pins = scoped and (call[].flags & MEMBER_X_CSR) != 0 and (call[].flags & PREP_CSR_PINS) != 0
+    var resident_route = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
+                          and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
+    var block = call[].x.data if csr_pins else 0
     var inputs = List[XprepRunInput](capacity=len(prog.inputs))
     for i in range(len(prog.inputs)):  # driver-loop: over the program's input records
         var record = prog.inputs[i]
@@ -2163,6 +2205,15 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
                                            _in_out(prog, record.offset, record.words), scoped, call[].y, y_index, True))
         else:
             var address = record.address if record.owner < 0 else seconds[record.owner - 1]
+            if csr_pins and resident_route and record.owner >= 1 and record.owner <= 3 and address != 0:
+                var words_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=block)
+                var pin = words_at[3 + record.owner]
+                if pin != 0 and not _in_out(prog, record.offset, record.words):
+                    var source = _resident_pinned(call, address, record.words, False, pin, False,
+                                                  block + 8 * (6 + record.owner))
+                    if source >= 0:
+                        inputs.append(XprepRunInput(record.offset, record.words, 0, source, False, 0, False, 0, 0, 0))
+                        continue
             var put = (record.owner > 0 and direct and address != 0 and record.words >= _PUT_WORDS
                        and not _in_out(prog, record.offset, record.words))
             inputs.append(XprepRunInput(record.offset, record.words, address, -1, put, record.words if put else 0, False,
@@ -4485,6 +4536,213 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+# ---------------------------------------------------------------- HighlyVariableGenes (kind 17, lane pyout-w6-L6d)
+# The count-data door's `_hvg_fit` (one program per flavor: seurat / cell_ranger the batch moments and the
+# dispersion stages; seurat_v3 the moments with the whole-data segment, the loess, the clipped sums and the
+# selection; both then the kept-column tables) and `_hvg_transform` (`select_dense_stage` over `_keep_idx`, or
+# `select_csr_stage` over `_keep_inv`), the same builders and stages (bindings/prep_scprep_run.mojo). fit_transform
+# is FIT then TRANSFORM, two programs, as the door's (the transform's size is the fit's result); the door's own
+# scope keeps X's device copy across the two.
+def _hvg_i32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
+    # `count` int32 words of the arena at `offset`, kept as they are in a float32 slot (the door's `_take_i32` words).
+    var words = List[Float32](length=count, fill=Float32(0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=base + offset, count=count)
+    return words^
+
+
+def _hvg_f32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
+    # `count` float32 words of the arena at `offset` (the door's `_take1` words).
+    var words = List[Float32](length=count, fill=Float32(0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=base + offset, count=count)
+    return words^
+
+
+def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
+    """The door's `_hvg_fit` program of the flavor in words [1] over X (`_ScX`) and the batch codes (`call.y`),
+    every reported vector and the kept-column tables kept. The door's parameter refusals, X's admission, the
+    fewer-than-two-rows refusal and the batches' encoding and row count are the caller's UNPACK."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].weights.rows > 0 or call[].fit_output != 0:
+        raise Error("member ABI: a HighlyVariableGenes member's FIT takes X and its batch codes only (its transform "
+                    + "is a second call)")
+    var d = call[].x.cols
+    var sx = _ScX(call, d, estimator)
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var flavor = Int(w[1])
+    var n_top = Int(w[2])
+    var n_bins = Int(w[3])
+    var batches = Int(w[9])
+    var seconds = sx.seconds.copy()
+    var co = -1
+    if call[].y.rows > 0:
+        if not call[].y.dense_host(MEMBER_I32) or call[].y.rows * call[].y.cols != sx.n:
+            raise Error("member ABI: a HighlyVariableGenes member reads the batch codes as one dense host int32 "
+                        + "word per row of X (`call.y`)")
+        seconds.append(call[].y.data)
+        co = len(seconds)
+    elif batches != 1:
+        raise Error("member ABI: a HighlyVariableGenes member with several batches reads their codes (`call.y`)")
+    var prog = EncProgram(w[10] != 0.0)
+    var blk = gene_blocks_begin(prog, sx.x, co, batches)
+    var means = 0
+    var spread = 0
+    var norm = 0
+    var rank = -1
+    var hv = 0
+    var nbatches = -1
+    var keep = KeepPlanCopy(0, 0, 0)
+    if flavor != SP_SEURAT_V3:
+        var pre = SP_PRE_EXPM1 if flavor == SP_SEURAT else SP_PRE_NONE
+        var mo = col_moments_stage(prog, blk, pre, False)
+        var cuts: List[Float64] = [w[5], w[6], w[7], w[8]]
+        var plan = hvg_dispersion_stage(prog, HvgDispersion(d, batches, flavor, n_bins if flavor == SP_SEURAT else 20,
+                                                            mo, mo + batches * d, n_top, cuts^))
+        var kp = keep_stage(prog, d, plan.hv)
+        keep = KeepPlanCopy(kp.idx, kp.inv, kp.count)
+        means = plan.means
+        spread = plan.disp
+        norm = plan.disp_norm
+        hv = plan.hv
+        nbatches = plan.nbatches
+    else:
+        var segments = batches + 1
+        var mo = col_moments_stage(prog, blk, SP_PRE_NONE, True)
+        var vo = mo + segments * d
+        var lp = hvg_v3_loess_stage(prog, HvgV3Loess(d, batches, mo, vo, blk.start, w[4]))
+        var so = col_clipped_stage(prog, blk, lp.clip)
+        var sel = hvg_v3_select_stage(prog, HvgV3Select(d, batches, mo, lp.regstd, so, so + batches * d, lp.ncnt,
+                                                        n_top))
+        var kp = keep_stage(prog, d, sel.hv)
+        keep = KeepPlanCopy(kp.idx, kp.inv, kp.count)
+        # the whole-data moments (the segment after the batches)
+        means = mo + batches * d
+        spread = vo + batches * d
+        norm = sel.varnorm
+        rank = sel.rank
+        hv = sel.hv
+        nbatches = sel.nbatches
+    var arena = _enc_run(call, prog, seconds, 0, True)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    var base = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    var k = _iword(arena, keep.count)
+    slot[].clear()
+    slot[].center = _hvg_f32_block(base, means, d)
+    slot[].scale = _hvg_f32_block(base, spread, d)
+    slot[].extra = _hvg_f32_block(base, norm, d)
+    slot[].anchor = _hvg_f32_block(base, rank, d) if rank >= 0 else List[Float32]()
+    slot[].anchor_kind = _hvg_i32_block(base, hv, d)
+    slot[].groups_words = _hvg_i32_block(base, nbatches, d) if nbatches >= 0 else List[Float32]()
+    slot[].inf_words = _hvg_i32_block(base, keep.idx, max(k, 1))
+    slot[].drop_idx = _hvg_i32_block(base, keep.inv, d)
+    _ = arena^
+    slot[].features = d
+    slot[].scalars = [Float64(d), Float64(k)]
+    slot[].fitted = True
+
+
+@fieldwise_init
+struct KeepPlanCopy(ImplicitlyCopyable, Movable):
+    # The arena words of `keep_stage`'s tables (bindings/prep_scprep_run.mojo KeepPlan), held across the flavors.
+    var idx: Int
+    var inv: Int
+    var count: Int
+
+
+def prep_sc_hvg_dense_dst_words(n: Int, d: Int, k: Int, route_flags: Int) -> Int:
+    """The arena of `select_dense_stage` (the door's dense `_hvg_transform`): X, the k kept column numbers, then the
+    n x k output when it is not in the image's output region (then the caller's separate store). Pure arithmetic
+    over the builder's allocations; 0 past the Int32 bound."""
+    var host = max(n * d, 0) + max(k, 0)
+    var count = n * k
+    var region = count >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    if host + count > _INT32_BOUND:
+        return 0
+    return host if region else host + count
+
+
+def prep_sc_hvg_csr_dst_words(n: Int, d: Int, nnz: Int, work_on: Bool, route_flags: Int) -> Int:
+    """The arena of `select_csr_stage` (the door's CSR `_hvg_transform`): X's three buffers, the d renumbering
+    words, the row counts and the scan's block words (device scratch under the work change), then the result's
+    indptr (n + 1), indices and data (max(nnz, 1) each). Pure arithmetic over the builder's allocations; 0 past the
+    Int32 bound."""
+    var host = (n + 1 + max(nnz, 0) + max(nnz, 0)) + max(d, 0)
+    var scratch = 0
+    if work_on and n < SCRATCH_SPAN:
+        scratch += max(n, 0)
+    else:
+        host += max(n, 0)
+    var part = sp_scan_blocks(n) + 1
+    if work_on and scratch + part < SCRATCH_SPAN:
+        scratch += part
+    else:
+        host += part
+    host += (n + 1) + max(nnz, 1) + max(nnz, 1)
+    if host + scratch > _INT32_BOUND:
+        return 0
+    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
+    return host + (0 if device_scratch else scratch)
+
+
+def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
+    """The door's `_hvg_transform`: a dense X's kept columns (`select_dense_stage` over the state's k `_keep_idx`
+    words; in the caller's arena under MEMBER_DST_ARENA, `call.value` the output's word, else into `dst`), or a CSR
+    X's (`select_csr_stage` over the d `_keep_inv` words, in the caller's arena only: `call.value` the result's
+    indptr word)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
+                    + " was fitted with " + String(d))
+    var k = Int(slot[].scalars[1])
+    var sx = _ScX(call, d, estimator)
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    var seconds = sx.seconds.copy()
+    var prog = EncProgram(slot[].words[10] != 0.0)
+    if sx.csr:
+        if len(slot[].drop_idx) < d:
+            # `_keep_inv` shorter than the d words the door's stage read (an import that could not take it).
+            raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+        if not given:
+            raise Error("member ABI: a HighlyVariableGenes transform of a CSR X runs in the caller's arena "
+                        + "(MEMBER_DST_ARENA)")
+        seconds.append(Int(slot[].drop_idx.unsafe_ptr()))
+        var plan = select_csr_stage(prog, sx.x, len(seconds))
+        var at = _enc_arena_at(call, prog, True, estimator)
+        var arena = _enc_run(call, prog, seconds, 0, True, at)
+        _ = len(prog.consts_f)  # the program's own input words live past the run
+        call[].value = Float64(plan.indptr)
+        _ = arena^
+        return
+    if len(slot[].inf_words) < k:
+        # `_keep_idx` shorter than the k words the door's stage read.
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+    var count = sx.n * k
+    if not given and call[].dst.rows * call[].dst.cols != count:
+        raise Error("ValueError: the output buffer holds " + String(count) + " values")
+    seconds.append(Int(slot[].inf_words.unsafe_ptr()))
+    var o = select_dense_stage(prog, sx.x, len(seconds), k, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var at = _enc_arena_at(call, prog, given, estimator, True)
+    if given and prog.out_words > 0:
+        raise Error("member ABI: a HighlyVariableGenes transform with its output in the output region takes the "
+                    + "caller's separate store as dst (no MEMBER_DST_ARENA)")
+    var output = call[].dst.data if at == 0 else 0
+    var arena = _enc_run(call, prog, seconds, output, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if given:
+        call[].value = Float64(o)
+    elif prog.out_words == 0 and count > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + o, count=count)
+    _ = arena^
+
+
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
@@ -4648,7 +4906,8 @@ def _import(slot: _Slot, call: _Call) raises:
     # (`prep_fitted_vector` of 0 words against X's 0); every other kind's X admission refused zero columns before
     # any fitted field was read (bindings/scaler_door_unpack.mojo `_input`: "nonempty two-dimensional input").
     var complete = d >= 1 or (d == 0 and (kind == PREP_KIND_SC_POINTWISE or kind == PREP_KIND_SC_ROWTOTAL
-                                          or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS))
+                                          or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS
+                                          or kind == PREP_KIND_SC_HVG))
     if kind == PREP_KIND_MAXABS:
         # max_abs_ (center) is never read by a transform, and a None scale_ is a transform with no divisor (the
         # door's `_maxabs_apply`): either may be an empty block (lane pyout-w6-L6c, the public transform's miss).
@@ -4724,6 +4983,12 @@ def _import(slot: _Slot, call: _Call) raises:
         var k = Int(slot[].scalars[1])
         complete = (complete and k >= 1 and len(slot[].center) == k and len(slot[].scale) == k
                     and len(slot[].extra) == d and len(slot[].anchor) == k * d)
+    elif kind == PREP_KIND_SC_HVG:
+        # Lane pyout-w6-L6d: a transform reads only `_keep_idx` (k words, dense X) or `_keep_inv` (d words, CSR X);
+        # a miss imports the one its X needs (and the other when usable): the transform refuses a block shorter than
+        # its read. The fit's reporting blocks are never read after it (empty after an import).
+        var k = Int(slot[].scalars[1])
+        complete = complete and k >= 0 and k <= d and (len(slot[].drop_idx) == d or len(slot[].drop_idx) == 0)
     elif kind == PREP_KIND_TARGET:
         # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
         # the encodings of X's columns when a user-assigned `categories_` is wider than X; the transform refuses an X
@@ -4860,6 +5125,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_SC_SCALE_PARAM_COUNT
     if kind == PREP_KIND_SC_REGRESS:
         return PREP_SC_REGRESS_PARAM_COUNT
+    if kind == PREP_KIND_SC_HVG:
+        return PREP_SC_HVG_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -4970,6 +5237,11 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # the transport the count-data door's `EncProg.run` ran inside its GIL release; the covariates' resident
             # copy goes through the scope's cache with its own lock, as X's).
             mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_SC_HVG:
+            # HighlyVariableGenes (lane pyout-w6-L6d; its public door runs this member): the same three facts (the
+            # typed dispersion / seurat_v3 / keep / select builders over local words, `_enc_run`, the transport the
+            # count-data door's `EncProg.run` ran inside its GIL release).
+            mask |= MEMBER_GIL_DOOR
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
@@ -5063,6 +5335,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_sc_scale(slot, call)
         elif kind == PREP_KIND_SC_REGRESS:
             _fit_sc_regress(slot, call)
+        elif kind == PREP_KIND_SC_HVG:
+            _fit_sc_hvg(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -5096,6 +5370,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_sc_scale(slot, call)
         elif kind == PREP_KIND_SC_REGRESS:
             _transform_sc_regress(slot, call)
+        elif kind == PREP_KIND_SC_HVG:
+            _transform_sc_hvg(slot, call)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:

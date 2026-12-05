@@ -58,7 +58,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
     PREP_KIND_SC_REGRESS, PREP_SC_REGRESS_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA,
-    PREP_BLOCK_ANCHOR, PREP_ROUTE_RANGES, prep_sc_regress_fit_dst_words, prep_sc_regress_dst_words,
+    PREP_BLOCK_ANCHOR, PREP_ROUTE_RANGES, PREP_CSR_PINS, prep_sc_regress_fit_dst_words, prep_sc_regress_dst_words,
     prep_sc_pointwise_in_region,
 )
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_sc_regress_state
@@ -94,17 +94,37 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, serving
     return owner.plan.copy()
 
 
-def _member_call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: MemberMatrix, row_index: MemberMatrix,
-    x_pin_object: PythonObject, cov: MemberMatrix, cov_index: MemberMatrix, cov_pin_object: PythonObject,
+def _run(plan: MemberPlan, mut call: MemberCall, operation: Int, csr: Bool, n: Int, d: Int, nnz: Int,
+    values: PythonObject, indptr: PythonObject, indices: PythonObject, data: PythonObject, covariates: PythonObject,
     run: PythonObject) raises:
-    """RUN of one member operation with the GIL released, X and the covariates as the door's run owned them. On a
-    range-runner image inside a resident scope each of the two gathered inputs offers one reference on its base
-    (THE PIN RULE, X's in `call.pin`, the covariates' in `call.y_pin`: the door's run kept each record resident by
-    the same rule), settled after the call whether it returned or raised."""
-    call.x = x
-    call.row_index = row_index
-    call.y = cov
-    call.weights = cov_index
+    """RUN one member operation with the GIL released over the door's admitted X (dense: its record; CSR: the
+    request block of its three buffers, read in place, owners 1..3) and the door's covariates record
+    (`xprep_values`: its whole base and fold rows), as the door's run owned them. On a range-runner image inside the
+    thread's resident scope (read once) each input offers its references (THE PIN RULE: a dense X's base in
+    `call.pin`, a CSR X's three buffers in the block's words 4..6 under PREP_CSR_PINS, the covariates' base in
+    `call.y_pin`), as the door's run kept each record resident pinning its object; every reference no cache took is
+    returned after the call, returned or raised."""
+    var cov = prep_record_x(covariates)
+    var block: List[Int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    var x_pin_object = PythonObject(None)
+    var x_record = PythonObject(None)
+    if csr:
+        block[0] = Int(py=classical_address(indptr))
+        block[1] = Int(py=classical_address(indices))
+        block[2] = Int(py=classical_address(data))
+        block[3] = nnz
+        call.flags |= MEMBER_X_CSR
+        call.x = MemberMatrix(Int(block.unsafe_ptr()), n, d)
+        call.row_index = MemberMatrix()
+    else:
+        var x = prep_record_x(values)
+        call.x = x.x
+        call.row_index = x.row_index
+        x_pin_object = x.record[1]
+        x_record = x.record
+        _ = x^
+    call.y = cov.x
+    call.weights = cov.row_index
     call.scope = MEMBER_SCOPE_NONE
     call.pin = 0
     call.y_pin = 0
@@ -114,9 +134,15 @@ def _member_call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: Memb
         var scope = _scope_word(run)
         if scope >= 0:
             call.scope = scope
-            token = member_pin_take(x_pin_object, 1)
-            call.pin = token
-            y_token = member_pin_take(cov_pin_object, 1)
+            if csr:
+                block[4] = member_pin_take(indptr, 1)
+                block[5] = member_pin_take(indices, 1)
+                block[6] = member_pin_take(data, 1)
+                call.flags |= PREP_CSR_PINS
+            else:
+                token = member_pin_take(x_pin_object, 1)
+                call.pin = token
+            y_token = member_pin_take(cov.record[1], 1)
             call.y_pin = y_token
     try:
         with GILReleased(Python()):
@@ -126,25 +152,11 @@ def _member_call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: Memb
             member_pin_return(token, 1 - member_pin_settle(call))
         if y_token != 0:
             member_pin_return(y_token, 1 - member_y_pin_settle(call))
-
-
-def _run(plan: MemberPlan, mut call: MemberCall, operation: Int, csr: Bool, n: Int, d: Int, nnz: Int,
-    values: PythonObject, indptr: PythonObject, indices: PythonObject, data: PythonObject, covariates: PythonObject,
-    run: PythonObject) raises:
-    # RUN one member operation over the door's admitted X (the CSR buffers as the four-word request block, read in
-    # place: owners 1..3) and the door's covariates record (`xprep_values`: its whole base and fold rows).
-    var cov = prep_record_x(covariates)
-    if csr:
-        var block: List[Int] = [Int(py=classical_address(indptr)), Int(py=classical_address(indices)),
-                                Int(py=classical_address(data)), nnz]
-        call.flags |= MEMBER_X_CSR
-        _member_call(plan, call, operation, MemberMatrix(Int(block.unsafe_ptr()), n, d), MemberMatrix(), data, cov.x,
-                     cov.row_index, cov.record[1], run)
-        _ = len(block)  # the request block lives past the RUN
-    else:
-        var x = prep_record_x(values)
-        _member_call(plan, call, operation, x.x, x.row_index, x.record[1], cov.x, cov.row_index, cov.record[1], run)
-        _ = x^
+        for i in range(3):  # small-loop(pins: the CSR buffers' three tokens)
+            if block[4 + i] != 0:
+                member_pin_return(block[4 + i], 0 if block[7 + i] != 0 else 1)
+    _ = len(block)  # the request block lives past the RUN
+    _ = x_record  # X's record (its admitted words and fold rows) lives past the RUN
     _ = cov^  # the covariates' record (its base and fold rows) lives past the RUN
 
 
