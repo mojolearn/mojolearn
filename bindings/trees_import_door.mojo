@@ -265,12 +265,9 @@ def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, l
     var k = Int(py=state[2])
     # RUN through the image's typed glue entry (lane typed-core-L8 wave 5b: XT_IMPORT_SHAP_PREPARE / _CONTRIBS /
     # _RELEASE, xtrees/glue_runs.mojo, the bodies of the exports this read by name and called with boxed Python
-    # lists, :236-263 before): the key the constructor read from the model's table (state[10]).
-    var glue_key = state[10]
-    if glue_key is None:
-        raise Error("RuntimeError: " + _NAME + ".predict(pred_contribs) requires the compiled entries"
-                    " x_trees_import_shap_prepare / _contribs / _release (rebuild the x_trees bindings)")
-    var glue = trees_glue_ref(glue_key)
+    # lists, :236-263 before): the owner's entry, resolved once by the constructor from the key it read from the
+    # model's table (state[10]; the constructor refuses a table without one), so no table read per call (lane L9m).
+    var glue = owner[].glue
     var ev = admitted_vector(max(k, 1), "<f4", context)
     var meta = admitted_vector(3, "<i4", context)
     var handle = xt_import_shap_prepare(glue, trees_address(ev), trees_address(meta), owner[].handle, 0, 0, d)
