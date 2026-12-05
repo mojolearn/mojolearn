@@ -174,7 +174,8 @@ from core.metrics_entry_table import MR_R2
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 
-# V4 (wave 5 audit A3b): the slot gained `parse_ready` / `parse_lock` (core/shared_slot.mojo THE RULE).
+# V4 (wave 5 audit A3b): the slot gained `parse_ready` / `resident_ready` / `build_lock` (core/shared_slot.mojo
+# THE RULE).
 comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV4"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
@@ -315,11 +316,14 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     # THE CPU CTR APPLY's parse of `text` (wave 4g), made at its first apply and kept with the text (HostGBDT
     # held its parsed `_arrays` from construction); None after any change of `text`.
     var host_parsed: Optional[HostArchiveGBDT]
-    # 1 once `host_parsed` is built for the current text (read with acquire); `parse_lock` the slot's own lock
-    # word for that one build (wave 5 audit A3b: concurrent first predicts of one state, the GIL released, both
-    # assigned the Optional while the other read through it; `_ensure_parsed`, the forest member's pattern).
+    # 1 once `host_parsed` is built for the current text, and 1 once `resident` is prepared (read with acquire);
+    # `build_lock` the slot's own lock word for those two one-time builds (wave 5 audit A3b: concurrent first
+    # predicts of one state, the GIL released, both assigned the Optional while the other read through it, or
+    # both prepared a resident model and one leaked; `_ensure_parsed` / `_resident`, the forest member's
+    # `_ensure_prepared` pattern).
     var parse_ready: Int64
-    var parse_lock: Int64
+    var resident_ready: Int64
+    var build_lock: Int64
 
     def __init__(out self):
         self.generation = 0
@@ -357,7 +361,8 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.x_scalars = List[Float64]()
         self.host_parsed = None
         self.parse_ready = 0
-        self.parse_lock = 0
+        self.resident_ready = 0
+        self.build_lock = 0
 
 
 struct GbdtMemberStore(Defaultable, Movable):
@@ -392,6 +397,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
             I.release(handle)
         except:
             pass
+    slot[].resident_ready = 0
     slot[].fitted = False
     slot[].text = String("")
     slot[].host_parsed = None
@@ -523,6 +529,9 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         slot[].od_l2 = od_l2
         slot[].fitted = False
         slot[].resident = -1
+        slot[].resident_ready = 0
+        slot[].parse_ready = 0
+        slot[].host_parsed = None
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -1810,12 +1819,22 @@ def _x(slot: _SlotPtr, call: _CallPtr) raises:
 def _resident(slot: _SlotPtr, entry: EntryRef) raises -> Int:
     """The image's resident model of this state (prepared on the first
     predict, as `GradientBoosting._resident_handle`), or -1 on an image
-    without one."""
-    if slot[].resident >= 0:
+    without one. After the first prepare: one acquire load (was one Int compare); an image without one asks
+    its capability per call, as before. Concurrent first predicts of one state (the GIL released) prepare it
+    once under the slot's own lock word (wave 5 audit A3b: each prepared one before, and one leaked)."""
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].resident_ready)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
         return slot[].resident
     if not xg_resident(entry):
         return -1
-    slot[].resident = xg_resident_prepare(entry, Int(slot[].text.unsafe_ptr()), slot[].text.byte_length())
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].build_lock)))
+    shared_slot_lock(lock)
+    try:
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+            slot[].resident = xg_resident_prepare(entry, Int(slot[].text.unsafe_ptr()), slot[].text.byte_length())
+            Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
+    finally:
+        shared_slot_unlock(lock)
     return slot[].resident
 
 
@@ -1865,7 +1884,7 @@ def _ensure_parsed(slot: _SlotPtr) raises:
     var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].parse_ready)))
     if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
         return
-    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].parse_lock)))
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].build_lock)))
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
