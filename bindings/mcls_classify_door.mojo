@@ -72,10 +72,8 @@ from core.metrics_cluster_table import (
     cluster_ops_entry, cluster_confusion_run, CLUSTER_OP_CONFUSION, CLUSTER_OP_PRF, cluster_load_run,
     cluster_loaded_run, cluster_free_run,
 )
-from core.metrics_entry_table import (
-    metrics_accuracy_run, metrics_accuracy_load_run, metrics_accuracy_loaded_run, metrics_regression_free_run,
-)
 from bindings.mcls_cluster_door import _reg_default_entry, mcls_function_table_entry
+from bindings.metrics_r2_key_unpack import metrics_accuracy_two_phase
 
 
 def _label_table_entry(binding: PythonObject) raises -> EntryRef:
@@ -189,28 +187,6 @@ def mc_sums(mut prog: MetricDoorProg, pair: McPair, order: PythonObject, epis: L
 # --------------------------------------------------------------- accuracy
 
 
-def _accuracy_two_phase(entry: EntryRef, weighted: Bool, ta: Int, pa: Int, wa: Int, n: Int) raises -> Float64:
-    """The fraction of MR_ACCURACY / MR_ACCURACY_WEIGHTED in two phases (lane R3-FUN, wave 7 round 3;
-    core/metrics_entry_table.mojo "Two-phase accuracy"): MR_ACC_LOAD with the GIL HELD (the device image copies the
-    labels and weights as its by-name export did, into a handle), the fraction released on the handle, MR_FREE on
-    every path after the load. Handle 0 (the host image, which reads in place): the one-call operation released, as
-    before. The caller keeps the three arrays alive."""
-    var handle = metrics_accuracy_load_run(entry, weighted, ta, pa, wa, n)
-    var value = 0.0
-    if handle == 0:
-        with GILReleased(Python()):
-            value = metrics_accuracy_run(entry, weighted, ta, pa, wa, n)
-        return value
-    try:
-        with GILReleased(Python()):
-            value = metrics_accuracy_loaded_run(entry, handle, weighted, n)
-    except error:
-        metrics_regression_free_run(entry, handle)
-        raise error^
-    metrics_regression_free_run(entry, handle)
-    return value
-
-
 def _accuracy(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """args = (binding, y_true, y_pred, normalize, sample_weight, numeric_mode)."""
     var normalize = args[3]
@@ -249,7 +225,7 @@ def _accuracy(args: PythonObject, context: PythonObject) raises -> PythonObject:
             var ta = Int(py=classical_address(yt))
             var pa = Int(py=classical_address(yp))
             var wa = Int(py=classical_address(w))
-            var value = _accuracy_two_phase(entry, True, ta, pa, wa, n)
+            var value = metrics_accuracy_two_phase(entry, True, ta, pa, wa, n)
             result = PythonObject(value)
         _ = yt  # keep the Python object alive through the native call above
         _ = w  # keep the Python object alive through the native call above
@@ -268,7 +244,7 @@ def _accuracy(args: PythonObject, context: PythonObject) raises -> PythonObject:
             var entry = _reg_default_entry(args[0])
             var ta = Int(py=classical_address(yt))
             var pa = Int(py=classical_address(yp))
-            var value = _accuracy_two_phase(entry, False, ta, pa, 0, n)
+            var value = metrics_accuracy_two_phase(entry, False, ta, pa, 0, n)
             result = PythonObject(value)
         _ = yp  # keep the Python object alive through the native call above
         _ = yt  # keep the Python object alive through the native call above
