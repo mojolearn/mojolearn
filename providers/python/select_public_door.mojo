@@ -19,18 +19,18 @@ and computes nothing of its own; it admits X (`xprep_values`) before calling her
           handed as `dst` under MEMBER_DST_ARENA: the member runs there and copies nothing), the kept columns as
           float32 index words read in place (`call.column_index` under SELECT_COLUMNS_GIVEN: a native list built from
           the current `_mask` in place of the door's `_words` Array, or RFE's fitted `_support_words_` themselves).
-  PACK    `variances_` (a view of the state's VARIANCES block), `_mask` (a new list of bools, as the door),
-          `numeric_mode_`, `n_features_in_`, in the door's `_variance_fit` order; the output with the door's
+  PACK    `variances_` (a fresh copy of the state's VARIANCES words, as the door's), `_mask` (a new list of bools,
+          as the door), `numeric_mode_`, `n_features_in_`, in the door's `_variance_fit` order; the output with the door's
           `xprep_take(arena, out, n, k)` (a view of a large mapped arena, else one copy, by the door's thresholds).
 
-THE BLOCK LIST: `variances_` -> SELECT_BLOCK_VARIANCES (a view; not compared: no transform reads it); `_mask` -> a list
-built from SELECT_BLOCK_SUPPORT at fit (never a view; read per transform from the field, never compared);
+THE BLOCK LIST: `variances_` -> SELECT_BLOCK_VARIANCES (a copy, the door's; not compared: no transform reads it);
+`_mask` -> a list built from SELECT_BLOCK_SUPPORT at fit (never a view; read per transform from the field, never compared);
 `n_features_in_` -> SCALARS[0] (a word, compared: the transform reads only the width from the state). The hold is the
 no-array form (`member_held_scalars`, the one marker view): the transform hands the member the current kept columns,
 so a state that is stale in anything but the width cannot change an output. A MISS (no owner: unpickle, clone, copy,
 a SelectKBest, whose fit holds no state, a changed width) imports a SERVING state once (support of the current kept
 columns and the width, `select_serving_state`) and holds it. Without the owner type loaded (`member_held_type_ready`
-False) a fit's state is freed after its PACK (`variances_` copied) and each transform imports once and frees.
+False) a fit's state is freed after its PACK and each transform imports once and frees.
 
 SERIAL BY NATURE: one public operation's UNPACK and PACK (a few record reads, the support list over the features); the
 member's programs run X's words on the image.
@@ -48,7 +48,6 @@ from bindings.member_held_view_door import (
 )
 from bindings.classical_labels_door import classical_encode_labels
 from bindings.admitted_input_unpack import admit_f32, admitted_vector
-from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_words_unpack import _support_columns
 from bindings.x_prep_native_owner_door import xprep_take, xprep_storage
 from bindings.classical_arrays_door import classical_address, classical_typed
@@ -188,10 +187,10 @@ def variance_public_fit(model: PythonObject, values: PythonObject, entries: Pyth
         if member_held_type_ready():
             var words: List[Float64] = [Float64(d)]
             keeper = member_held_scalars_keep(model, entries, run, entries, plan, state, words^)
-            py_setitem(fields, "variances_", member_view_array(keeper, variances.data, d, 0, "<f4",
-                                                               run["output_context"]))
-        else:
-            py_setitem(fields, "variances_", _copy_words(variances.data, d, run))
+        # Round 2 (R2-PREP): a fresh writable Array of the d words, as the door's `xprep_take` of its arena (f2ed0dbf1e
+        # bindings/prep_stateless_native_door.mojo:318): the user's array never aliases the held state (6a82b25ebc had
+        # published a view of its VARIANCES block). One copy per fit, the door's own.
+        py_setitem(fields, "variances_", _copy_words(variances.data, d, run))
         py_setitem(fields, "_mask", _mask(support, d))
     except error:
         if keeper is None:
