@@ -1504,7 +1504,8 @@ def main(argv=None):
             f"git -C {repo} rev-parse --short=10 {args.integration} 2>/dev/null").read().strip()
     if args.tables:
         classes = ("WORK", "UNSURE", "ADAPTER", "PYTHON-ONLY")
-        for fname, keyf in (("modules.tsv", lambda r: (r[8], r[0])), ("families.tsv", lambda r: (r[8], r[10]))):
+        for fname, label, keyf in (("modules.tsv", "module", lambda r: (r[8], r[0])),
+                                   ("families.tsv", "family", lambda r: (r[8], r[10]))):
             agg = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
             for r in rows:
                 cell = agg[keyf(r)][r[5]]
@@ -1512,7 +1513,7 @@ def main(argv=None):
                 cell[1] += r[4]
             with open(os.path.join(args.tables, fname), "w", encoding="utf-8") as out:
                 out.write(f"# python_package_work_sweep.py at {head}: units / code lines per class\n")
-                out.write("scope\t%s\t%s\n" % (fname.split(".")[0][:-1], "\t".join(classes)))
+                out.write("scope\t%s\t%s\n" % (label, "\t".join(classes)))
                 for key in sorted(agg, key=lambda k: (k[0], -agg[k]["WORK"][1], -agg[k]["UNSURE"][1], k[1])):
                     out.write("%s\t%s\t%s\n" % (key[0], key[1], "\t".join(
                         "%d/%d" % tuple(agg[key][c]) for c in classes)))
