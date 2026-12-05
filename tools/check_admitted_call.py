@@ -331,15 +331,17 @@ DEBT = {
     'bindings/neighbors_ann_native_door.mojo': {'native_loaded_module': 9},
     'bindings/neighbors_ann_query_native_door.mojo': {'native_loaded_module': 3},
     'bindings/neighbors_fp_knn_door.mojo': {'native_loaded_module': 1},
-    # 6 -> 5: SVGP fit's operator.le read moved with `_svgp_fit` to providers/python/xneighbors_public_door.mojo (wave 5b).
-    'bindings/neighbors_graph_native_door.mojo': {'native_loaded_module': 5},
+    # 6 -> 4: SVGP fit's operator.le and Louvain fit's operator.lt reads moved with `_svgp_fit` / `_louvain_fit` to
+    # providers/python/xneighbors_public_door.mojo (wave 5b).
+    'bindings/neighbors_graph_native_door.mojo': {'native_loaded_module': 4},
     'bindings/neighbors_knn_native_door.mojo': {'cpython': 2, 'native_loaded_module': 5},
     'bindings/neighbors_local_native_door.mojo': {'native_loaded_module': 3},
     'bindings/neighbors_lp_query_unpack.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_semi_native_door.mojo': {'native_loaded_module': 6},
     'providers/python/select_public_door.mojo': {'native_loaded_module': 1},
-    # +1 (wave 5b): SVGP fit's operator.le read, moved with `_svgp_fit` from bindings/neighbors_graph_native_door.mojo.
-    'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 3},
+    # +2 (wave 5b): SVGP fit's operator.le and Louvain fit's operator.lt reads, moved with `_svgp_fit` / `_louvain_fit`
+    # from bindings/neighbors_graph_native_door.mojo.
+    'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 4},
     'bindings/neighbors_spatial_native_door.mojo': {'native_loaded_module': 5},
     'bindings/neural_labels_native_unpack.mojo': {'cpython': 4},
     'bindings/neural_prefill_native_door.mojo': {'native_loaded_module': 5},

@@ -50,8 +50,8 @@ from bindings.cluster_keys_unpack import cluster_keys
 from std.python._cpython import GILReleased
 from bindings.lof_provider_unpack import LofConnection
 from neighbors.graph_fit_run import (
-    ComponentsRequest, LouvainRequest, LouvainOutcome,
-    components_run, louvain_fit_run, LeidenRequest, LeidenOutcome, leiden_fit_run,
+    ComponentsRequest,
+    components_run, LeidenRequest, LeidenOutcome, leiden_fit_run,
     SnnRequest, SnnOutcome, snn_run, PagaRequest, PagaOutcome, paga_run, size_relabel_run, GroupCsr,
     paga_group_csr, PhenographRequest, PhenographOutcome, phenograph_run,
 )
@@ -433,50 +433,10 @@ def _connected_components(args: PythonObject, context: PythonObject) raises -> P
 # ---------------------------------------------------------------- Louvain
 
 
-def _louvain_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`Louvain.fit(A)`."""
-    # UNPACK
-    classical_connect_numpy(context)
-    var binding = args[0]
-    var fields = py_fields(model)
-    var max_level = _attr(model, "max_level")
-    var ml = PythonObject(0) if max_level is None else _int(max_level)
-    if max_level is not None and _truth(family_call(native_loaded_module("operator").lt, ml, PythonObject(1))):
-        raise Error("max_level must be a positive integer or None")
-    var csr = _csr_lists(args[1], True, context)
-    var a = PythonObject(None)
-    var n: Int
-    if csr.present:
-        n = csr.n
-    else:
-        a = _adjacency(args[1], context)
-        n = Int(py=a.shape[0])
-    var resolution = _float_of(model, "resolution")
-    var threshold = _float_of(model, "threshold")
-    var by_size = _label_order(model, fields)
-    # `_p2m_relabel`'s answer: one word for an empty graph, as before.
-    var labels = family_array(Python.tuple(max(n, 1)), "<i4", context)
-    var has_vals = csr.present and csr.vals is not None
-    var request = LouvainRequest(csr.present, _addr(csr.indptr) if csr.present else 0,
-                                 _addr(csr.indices) if csr.present else 0, _addr(csr.vals) if has_vals else 0,
-                                 Int(py=csr.indices.shape[0]) if csr.present else 0,
-                                 0 if csr.present else _addr(a), _addr(labels), n, Int(py=ml), resolution,
-                                 threshold)
-    var connection = LofConnection(binding)
-    var outcome = LouvainOutcome()
-    # RUN
-    with GILReleased(Python()):
-        outcome = louvain_fit_run(connection.driver, request)
-        if by_size:
-            size_relabel_run(connection.driver, request.labels, n, outcome.communities)
-    _ = csr^  # keep the admitted lists alive through the native call above
-    _ = a  # keep the Python object alive through the native call above
-    _ = labels  # keep the Python object alive through the native call above
-    # PACK
-    py_setitem(fields, "n_communities_", PythonObject(outcome.communities))
-    py_setitem(fields, "labels_", labels)
-    py_setitem(fields, "modularity_", PythonObject(outcome.modularity))
-    py_setitem(fields, "n_levels_", _int(PythonObject(outcome.levels)))
+# TOMBSTONE: `_louvain_fit` (Louvain's own fit) deleted by lane typed-core-L4 wave 5b: Louvain is an adapter over the
+# XNEIGHBORS member, kind 12 (providers/python/xneighbors_public_door.mojo section "Louvain": the same
+# `louvain_fit_run` / `size_relabel_run` requests, the reads and refusals in this door's order). Whole-repo rg: no
+# other caller. Recoverable at the parent of the commit that removed it.
 
 
 # ---------------------------------------------------------------- Leiden
@@ -895,16 +855,8 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
         for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
             _ = py_call(selected.append, args[i])
         return _connected_components(xn_admit_arguments(selected, context), context)
-    # Lane typed-core-L4 wave 5b: `family_xn_graph_pagerank_fit` left with PageRank (the adapter's
-    # `xn_graph_public_operation` takes it before this route).
-    if operation == "family_xn_graph_louvain_fit":
-        _louvain_fit(model, xn_admit_arguments(args, context), context)
-        return model
-    if operation == "family_xn_graph_louvain_fit_predict":
-        _louvain_fit(model, xn_admit_arguments(args, context), context)
-        return _attr(model, "labels_")
-    # Lane typed-core-L4 wave 5b: the five `family_xn_graph_svgp_*` branches left with SVGP (bindings/neighbors_native_pack.mojo
-    # routes them to providers/python/xneighbors_public_door.mojo `xn_svgp_public_operation`).
+    # Lane typed-core-L4 wave 5b: the PageRank, Louvain and SVGP branches left with their estimators
+    # (providers/python/xneighbors_public_door.mojo `xn_graph_public_operation` takes them before this route).
     if operation == "family_xn_graph_leiden_fit":
         _leiden_fit(model, xn_admit_arguments(args, context), context)
         return model

@@ -170,6 +170,8 @@ from neighbors.neighbors_graph_run import xn_unit_missing, xn_unit_length_check,
 from neighbors.graph_fit_run import XN_CAPABILITY_UNIT, xn_capabilities_run
 from core.neighbors_native_driver import XnDriver
 from core.xneighbors_member import XNEIGHBORS_KIND_PAGERANK, PR_BLOCK_RANK, PR_BLOCK_SCALARS
+from core.xneighbors_member import XNEIGHBORS_KIND_LOUVAIN, LV_BLOCK_LABELS, LV_BLOCK_SCALARS
+from bindings.neighbors_graph_native_door import _label_order as _graph_label_order
 from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
 from bindings.family_common_unpack import family_str
 from neighbors.svgp_run import SVGP_VARIANCE_NONE, SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
@@ -2412,13 +2414,116 @@ def _pagerank_public_operation(model: PythonObject, operation: String, args: Pyt
     return family_lifecycle_finish(model, lifecycle, result, call, context)
 
 
+# ---------------------------------------------------------------- Louvain
+#
+# Louvain (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 12 (core/xneighbors_member.mojo
+# `_lv_fit`: neighbors/graph_fit_run.mojo `louvain_fit_run`, then `size_relabel_run` for labels by size, the RUN the
+# deleted door ran, the same request). UNPACK is the old `_louvain_fit` read for read, in its order (max_level and its
+# refusal, the graph, resolution, threshold, the label order); the graph is borrowed for the fit; labels_ is a view of
+# the held state (fit_predict returns it, as before).
+
+
+def _louvain_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`Louvain.fit(A)`: the old `_louvain_fit`'s reads and refusals in its order, a NEW member state fitted with the
+    GIL released, PACK (n_communities_, labels_ as a view, modularity_, n_levels_). args: (binding, A)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var max_level = _graph_attr(model, "max_level")
+    var ml = PythonObject(0) if max_level is None else _graph_int(max_level)
+    if max_level is not None and _graph_truth(family_call(native_loaded_module("operator").lt, ml, PythonObject(1))):
+        raise Error("max_level must be a positive integer or None")
+    var csr = _graph_csr_lists(args[1], True, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var resolution = _graph_float_of(model, "resolution")
+    var threshold = _graph_float_of(model, "threshold")
+    var by_size = _graph_label_order(model, fields)
+    var has_vals = csr.present and csr.vals is not None
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LOUVAIN, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LOUVAIN), Float64(Int(py=ml)), resolution, threshold,
+        1.0 if by_size else 0.0, 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.vals))) if has_vals else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists and the adjacency stay alive through the fit above
+    _ = a
+    var labels_address = 0
+    var count = 0
+    var communities = 0
+    var modularity = Float64(0.0)
+    var levels = Float64(0.0)
+    try:
+        call.block = LV_BLOCK_LABELS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        labels_address = call.dst.data
+        count = call.dst.cols
+        call.block = LV_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        communities = Int(scalars[0])
+        modularity = scalars[1]
+        levels = scalars[2]
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [labels_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    py_setitem(fields, "n_communities_", PythonObject(communities))
+    py_setitem(fields, "labels_", member_family_view(owner, labels_address, count, 0, "<i4", False, context))
+    py_setitem(fields, "modularity_", PythonObject(modularity))
+    py_setitem(fields, "n_levels_", _graph_int(PythonObject(levels)))
+
+
+def _louvain_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_louvain_fit` / `_fit_predict` inside the lifecycle the old door's `neighbors_graph_operation`
+    ran for them, the arguments admitted once, as its route branches did."""
+    var predict = operation == "family_xn_graph_louvain_fit_predict"
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _louvain_public_fit(model, xn_admit_arguments(args, context), context)
+        return _graph_attr(model, "labels_") if predict else model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _louvain_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = _graph_attr(model, "labels_") if predict else model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
 def xn_graph_public_operation(model: PythonObject, operation: String, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
     """Every `family_xn_graph_*` public operation (bindings/neighbors_native_pack.mojo): the estimators whose public
-    methods are XNEIGHBORS member adapters (SVGP, PageRank; lane typed-core-L4 wave 5b), else the graph door's
-    own operation, unchanged."""
+    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain; lane typed-core-L4 wave 5b), else the graph
+    door's own operation, unchanged."""
     if operation.startswith("family_xn_graph_svgp_"):
         return xn_svgp_public_operation(model, operation, args, context)
     if operation == "family_xn_graph_pagerank_fit":
         return _pagerank_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_louvain_fit" or operation == "family_xn_graph_louvain_fit_predict":
+        return _louvain_public_operation(model, operation, args, context)
     return neighbors_graph_operation(model, operation, args, context)
