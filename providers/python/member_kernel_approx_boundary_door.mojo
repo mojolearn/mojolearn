@@ -35,7 +35,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.svm_keys_unpack import svm_keys
 from core.member_families import MEMBER_FAMILY_KERNEL_APPROX
 from bindings.family_common_pack import family_field
@@ -411,12 +411,15 @@ def _ka_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     # address and identity of each published view, the root of its base chain), in `_ka_hold`'s order.
     var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var keys = List[Int](capacity=10)
+    # mojolearn Arrays with or without NumPy, as the old door published them (f2ed0dbf1e
+    # bindings/kernel_methods_boundary_pack.mojo `km_matrix` / `km_vector`: `family_array`; the class docstrings
+    # say "Array"). w7 round 2 (R2-SVM): these were `member_view_array`, an ndarray when NumPy is connected.
     if nystroem:
-        var components = member_view_array(owner, addresses[0], q, d, "<f4", context)
-        var indices = member_view_array(owner, addresses[1], q, 0, "<i4", context)
-        var normalization = member_view_array(owner, addresses[2], q, q, "<f4", context)
-        var eigenvalues = member_view_array(owner, addresses[3], q, 0, "<f4", context)
-        var eigenvectors = member_view_array(owner, addresses[4], q, q, "<f4", context)
+        var components = member_view_native_array(owner,addresses[0], q, d, "<f4", context)
+        var indices = member_view_native_array(owner,addresses[1], q, 0, "<i4", context)
+        var normalization = member_view_native_array(owner,addresses[2], q, q, "<f4", context)
+        var eigenvalues = member_view_native_array(owner,addresses[3], q, 0, "<f4", context)
+        var eigenvectors = member_view_native_array(owner,addresses[4], q, q, "<f4", context)
         member_held_key(keys, components, addresses[0])
         member_held_key(keys, indices, addresses[1])
         member_held_key(keys, normalization, addresses[2])
@@ -433,8 +436,8 @@ def _ka_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         u.cols = d
         km_nys_fit_pack(u, components, indices, normalization, eigenvalues, eigenvectors, sweeps)
         return owner
-    var weights = member_view_array(owner, addresses[0], d, q, "<f4", context)
-    var offset = member_view_array(owner, addresses[1], q, 0, "<f4", context)
+    var weights = member_view_native_array(owner,addresses[0], d, q, "<f4", context)
+    var offset = member_view_native_array(owner,addresses[1], q, 0, "<f4", context)
     member_held_key(keys, weights, addresses[0])
     member_held_key(keys, offset, addresses[1])
     member_held_view_identify(owner, keys, List[Int]())
