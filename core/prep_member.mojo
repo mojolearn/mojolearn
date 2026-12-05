@@ -443,6 +443,12 @@ comptime PREP_TARGET_CALL_WORDS = 7
 #   block's word (apply). The state is then fitted: the encodings and the statistics of the full data.
 comptime PREP_TARGET_CATEGORIES = PREP_KBINS_WIDTHS_GIVEN
 comptime PREP_TARGET_RUN = PREP_ENC_CODES_GIVEN
+# PREP_TARGET_ENC_IN_ARENA (2^50, with PREP_TARGET_RUN only; audit lane A6): the full-data encodings (`_enc`) stay
+#   in the caller's arena, which the caller keeps alive as long as the state (the held owner pins it): the state
+#   reads them there (`extra_at`) and copies nothing. The public adapter sets it exactly where the encode door's
+#   `_take1` of `_enc` was a view of its mapped arena (no copy), so the fit makes no copy the door did not make.
+#   Every RUN call answers the encodings' word in `call.out_cols`.
+comptime PREP_TARGET_ENC_IN_ARENA = 1125899906842624
 #: Log1pTransformer / ArcsinhTransformer (lane pyout-w5-L6, wave 5b; the count-data door's `_log_transform` /
 #: `_asinh_apply`, bindings/prep_scprep_native_door.mojo): one stage over the dense words or a CSR's stored values.
 comptime PREP_KIND_SC_POINTWISE = 13
@@ -931,6 +937,9 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var infrequent: List[List[Int]]
     var drop_idx: List[Float32]
     var notices: List[Float64]
+    # TargetEncoder (kind 12) under PREP_TARGET_ENC_IN_ARENA: the address of its encodings in the caller's arena
+    # (0: they are `extra`, the state's own words). Audit lane A6.
+    var extra_at: Int
 
     def __init__(out self):
         self.generation = 0
@@ -950,6 +959,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.infrequent = List[List[Int]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
+        self.extra_at = 0
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -969,6 +979,7 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.infrequent = List[List[Int]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
+        self.extra_at = 0
 
 
 struct PrepMemberStore(Defaultable, Movable):
@@ -3543,6 +3554,14 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
 # caller's arena. The state: the category block in `center`, the sizes in `scale`, the full-data encodings
 # (`_enc`, d x cmax x T) in `extra`, their target statistics (`_meta`, T x 2) in `anchor`, scalars [n_features_in_,
 # kmax, T, cmax].
+def _target_enc(slot: _Slot) -> MemberMatrix:
+    # TargetEncoder's full-data encodings: the state's own words, or (PREP_TARGET_ENC_IN_ARENA) the d x cmax x T words
+    # the caller's arena keeps (audit lane A6).
+    if slot[].extra_at != 0:
+        return MemberMatrix(slot[].extra_at, 1, slot[].features * Int(slot[].scalars[3]) * Int(slot[].scalars[2]))
+    return MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, len(slot[].extra))
+
+
 def _target_integral(slot: _Slot, call: _Call) raises -> Int:
     """The door's `_all_integral` over `call.y` (a dense host float32 / float64 vector, read in place as its
     float32 words): 1 when every value is finite and an integer, else 0."""
@@ -3660,9 +3679,17 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
         raise Error("mojolearn: n_splits=" + String(F) + " cannot be greater than the number of members in "
                     + "each class")
     var words = d * cmax * T
-    slot[].extra = List[Float32](length=words, fill=Float32(0))
-    if words > 0:
-        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=ap + plan.enc + F * words, count=words)
+    var enc_word = plan.enc + F * words
+    if (call[].flags & PREP_TARGET_ENC_IN_ARENA) != 0 and words > 0:
+        # The encodings stay where the program wrote them (the caller keeps the arena with the state; audit A6).
+        slot[].extra = List[Float32]()
+        slot[].extra_at = at + 4 * enc_word
+    else:
+        slot[].extra = List[Float32](length=words, fill=Float32(0))
+        slot[].extra_at = 0
+        if words > 0:
+            unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=ap + enc_word, count=words)
+    call[].out_cols = enc_word
     slot[].anchor = List[Float32](length=2 * T, fill=Float32(0))
     unsafe_memcpy(dest=slot[].anchor.unsafe_ptr(), src=ap + plan.meta + 2 * F * T, count=2 * T)
     slot[].scalars = [Float64(d), slot[].scalars[1], Float64(T), Float64(cmax)]
@@ -3702,12 +3729,13 @@ def _transform_target(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: the output buffer holds " + String(d * T) + " values per row of X")
     if n * d == 0:
         return
+    var enc = _target_enc(slot)
     var request = TargetApply(n, d, T, Int(slot[].scalars[3]), 0, _cat_block(slot, True), slot[].words[4] != 0.0, 3,
-                              len(slot[].extra), 4, len(slot[].anchor))
+                              enc.cols, 4, len(slot[].anchor))
     var prog = EncProgram(slot[].words[3] != 0.0)
     var result = target_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr()),
-                              Int(slot[].extra.unsafe_ptr()), Int(slot[].anchor.unsafe_ptr())]
+                              enc.data, Int(slot[].anchor.unsafe_ptr())]
     var at = _enc_arena_at(call, prog, given, estimator)
     var host_words = _enc_arena_words(prog, call[].route.flags)
     var output = call[].dst.data if at == 0 else at + 4 * host_words
@@ -3993,6 +4021,8 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     if block == PREP_BLOCK_SCALE:
         return MemberMatrix(Int(slot[].scale.unsafe_ptr()), 1, len(slot[].scale))
     if block == PREP_BLOCK_EXTRA:
+        if slot[].extra_at != 0:
+            return _target_enc(slot)
         return MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, len(slot[].extra))
     if block == PREP_BLOCK_ANCHOR:
         return MemberMatrix(Int(slot[].anchor.unsafe_ptr()), 1, len(slot[].anchor))
@@ -4069,6 +4099,7 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].scale = words^
         elif block == PREP_BLOCK_EXTRA:
             slot[].extra = words^
+            slot[].extra_at = 0
         elif block == PREP_BLOCK_ANCHOR:
             slot[].anchor = words^
         elif block == PREP_BLOCK_GROUPS:
