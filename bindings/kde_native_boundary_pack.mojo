@@ -2,19 +2,12 @@
 """KDE admission/packing and lifetime pins around a Python-free native driver."""
 # The PACK half of the former `bindings/kde_native_boundary.mojo` (fence-flip-2 split, 2026-11-12);
 # the UNPACK half is `bindings/kde_native_boundary_unpack.mojo`.
-from std.python import Python, PythonObject
-from std.python._cpython import GILReleased
+from std.python import PythonObject
 from bindings.classical_arrays_door import classical_wrap_layout
 from bindings.native_array_storage_door import native_array_zeros
 from core.native_array_layout import NativeArrayLayout, native_array_code
-from core.kde_native_api import KDE_NATIVE_ABI, KDE_NATIVE_COUNT, KDE_CAPABILITIES, KDENativeDriver, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery
-from core.kde_native_state import KDEFitKey, KDEResidentState
-
-
-from bindings.kde_native_boundary_unpack import (
-    KDEConnection,
-    KDEResidentOwner,
-)
+# Lane typed-core-L4 wave 5b: the KDEConnection / KDEResidentOwner import and the KDE driver, request and state
+# imports are gone with the owner (bindings/kde_native_boundary_unpack.mojo tombstone): nothing here used them.
 
 
 # TOMBSTONE: `kde_owner_prepare` (the public door's resident fit owner `_resident`, minted at a query) deleted by

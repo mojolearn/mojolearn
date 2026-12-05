@@ -1,12 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """KDE admission/packing and lifetime pins around a Python-free native driver."""
 from std.python import Python, PythonObject
-from bindings.native_owner_registry_pack import borrowed_native_owner
-from std.python._cpython import GILReleased
-from bindings.native_loaded_module_door import native_interpreter_finalizing
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
-from core.kde_native_api import KDE_NATIVE_ABI, KDE_NATIVE_COUNT, KDE_CAPABILITIES, KDENativeDriver, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery
-from core.kde_native_state import KDEFitKey, KDEResidentState
+from core.kde_native_api import KDE_NATIVE_ABI, KDE_NATIVE_COUNT, KDE_CAPABILITIES, KDENativeDriver
 
 
 struct KDEConnection(Movable):
@@ -20,71 +16,22 @@ struct KDEConnection(Movable):
         self.capabilities = self.driver.metadata(KDE_CAPABILITIES)
 
 
-struct KDEResidentOwner(Movable, Writable):
-    var state: KDEResidentState
-    # Boundary-only image/source pins. RUN reads only native state/requests.
-    var provider: PythonObject
-    var train: PythonObject
-    var weights: PythonObject
-
-    def __init__(out self, var state: KDEResidentState, provider: PythonObject,
-                 train: PythonObject, weights: PythonObject):
-        self.state = state^
-        self.provider = provider
-        self.train = train
-        self.weights = weights
-
-    def __del__(deinit self):
-        # Queries retain this owner until their native call finishes. A public
-        # replacement cannot free the handle out from under an active query.
-        var handle = self.state.take_handle()
-        if handle >= 0:
-            try:
-                if not native_interpreter_finalizing():
-                    with GILReleased(Python()):
-                        self.state.driver.release(handle)
-            except:
-                pass
-        _ = self.provider
-        _ = self.train
-        _ = self.weights
-
-    def write_to(self, mut writer: Some[Writer]):
-        writer.write("KDEResidentOwner(", self.state.key.rows, ", ", self.state.key.features, ")")
-
-    def write_repr_to(self, mut writer: Some[Writer]):
-        self.write_to(writer)
+# TOMBSTONE: `KDEResidentOwner` (KernelDensity's `_resident` field owner: the resident fit handle with its image
+# and source pins) and `kde_resident_owner_pins` (its native registry inspector) deleted by lane typed-core-L4
+# wave 5b: nothing constructs it since wave 5 (c42eafa207: the resident fit is the held density member state's,
+# dbscan/density_member.mojo `_kde_scores_rows`); its registration in bindings/_mojolearn_runtime_cluster_host.mojo
+# went with it. Whole-repo rg: no other reference. Recoverable at 3c4d28cae2.
 
 
 def kde_owner_admit(value: PythonObject) raises:
+    """The `_resident` field's admission: no native owner type exists any more (see the tombstone above), so
+    anything but None there is a value Mojolearn never wrote (a user's tuple, a provider object) and is refused
+    with the old words, as before, without being read."""
     if value is not None:
-        try:
-            _ = value.downcast_value_ptr[KDEResidentOwner]()
-        except:
-            raise Error("TypeError: KDE resident state requires its native owner")
+        raise Error("TypeError: KDE resident state requires its native owner")
 
 
 # TOMBSTONE: `kde_run_query`, `kde_run_resident` (the public door's host and resident score runs) deleted by lane
 # typed-core-L4 wave 5: KernelDensity's queries run in the density member (dbscan/density_member.mojo
 # `_kde_scores_rows`, the same query and resident-query requests). Whole-repo rg: no caller left. Recoverable at
 # the parent of the commit that removed them.
-
-
-def kde_resident_owner_pins(value: Int, index: Int) abi("C") -> Int:
-    # Native registry inspection only; the caller retains the exact owner.
-    if value == 0 or index < -1 or index >= 3:
-        return -1
-    try:
-        var owner = borrowed_native_owner(value)
-        var native = owner.downcast_value_ptr[KDEResidentOwner]()
-        var result = 3
-        if index == 0:
-            result = Int(native[].provider._obj_ptr)
-        elif index == 1:
-            result = Int(native[].train._obj_ptr)
-        elif index == 2:
-            result = Int(native[].weights._obj_ptr)
-        _ = owner
-        return result
-    except:
-        return -1
