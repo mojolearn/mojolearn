@@ -30,12 +30,13 @@ from bindings.prep_encode_cats_unpack import _fast_unique, _cls2_cat
 from bindings.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
+from bindings.prep_encode_prog_run import EncProgram
 from bindings.member_owner_unpack import MemberOwner
 from core.member_abi import MemberMatrix, member_new, member_free, MEMBER_OP_FIT, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.select_member import (
     SELECT_KIND_KBEST, SELECT_MI_FUNCTION_HEAD, SELECT_SCORE_MI_CLASSIF, SELECT_SCORE_MI_REGRESSION,
-    SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, select_kbest_dst_words,
+    SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, SELECT_PROGRAM_GIVEN, select_kbest_build, KbestBuilt, KbestStaged,
 )
 from providers.python.member_prep_route_unpack import prep_function_route
 from providers.python.prep_binarizer_public_door import prep_record_x, prep_member_call_pinned
@@ -219,8 +220,13 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
     var arena_words = 1
     var storage = PythonObject(None)
     var out = PythonObject(None)
+    # The scoring program built ONCE (wave 7b PREP-IMG): sized here, run by the member as built (SELECT_PROGRAM_GIVEN:
+    # the member is this image's, `prep_function_route`), as the door built it once per call. With a discrete column
+    # the member builds its own programs (their sizes follow the category fit) and this stays empty.
+    var built = KbestBuilt(EncProgram(False), KbestStaged(-1, -1, -1, -1), 0, 0, 0, 0)
     if in_arena:
-        arena_words = max(select_kbest_dst_words(n, d, owner.plan.params, classes, owner.plan.route.flags), 1)
+        built = select_kbest_build(n, d, owner.plan.params, classes, owner.plan.route.flags)
+        arena_words = max(built.words, 1)
         storage = xprep_storage(arena_words, context)
     else:
         # The door's result Array of the scattered scores (audit lane A6g, class A: the member scatters them straight
@@ -233,6 +239,8 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
         call.classes = classes
         if in_arena:
             call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+            call.flags |= SELECT_PROGRAM_GIVEN
+            call.block = Int(MutPointer(to=built))
         else:
             call.dst = MemberMatrix(Int(py=classical_address(out)), 1, d)
         call.flags |= SELECT_SCORES_IN_ARENA
@@ -247,6 +255,7 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
             out = xprep_take(storage[0], Int(call.value), d, 0, py_item(context, nk[].k_output_context))
     finally:
         member_free(owner.plan, call)
+    _ = built^  # the given program lives past the run
     _ = y_owner  # the targets live past the run
     _ = storage  # the scoring arena lives past the take above (a large view pins it, as the door's)
     _ = x_rec^

@@ -58,7 +58,7 @@ from core.member_abi import MemberMatrix, member_new, member_free, MEMBER_OP_FIT
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.select_member import (
     SELECT_KIND_KBEST, SELECT_KBEST_SCORE_COUNT, SELECT_SCORE_F_CLASSIF, SELECT_SCORE_CHI2, SELECT_SCORE_F_REGRESSION,
-    SELECT_SCORE_R_REGRESSION, SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, select_kbest_dst_words,
+    SELECT_SCORE_R_REGRESSION, SELECT_SCORES_IN_ARENA, SELECT_Y_OF_ROWS, SELECT_PROGRAM_GIVEN, select_kbest_build,
 )
 # The functions' route, once per call: the x_prep transport's and this image's Select member (audit lane A6g item 4a,
 # wave 7b PREP-IMG).
@@ -499,7 +499,10 @@ def prep_encode_scores_call(operation: String, args: PythonObject, context: Pyth
         raise Error(refused)
     owner.plan.params = words^
     owner.plan.classes = classes
-    var arena_words = max(select_kbest_dst_words(n, d, owner.plan.params, classes, owner.plan.route.flags), 1)
+    # The scoring program built ONCE (wave 7b PREP-IMG): sized here, run by the member as built (SELECT_PROGRAM_GIVEN:
+    # the member is this image's, `prep_function_route`), as the door built it once per call.
+    var built = select_kbest_build(n, d, owner.plan.params, classes, owner.plan.route.flags)
+    var arena_words = max(built.words, 1)
     var storage = xprep_storage(arena_words, context)
     var call = member_new(owner.plan)
     var scores_at = -1
@@ -508,7 +511,8 @@ def prep_encode_scores_call(operation: String, args: PythonObject, context: Pyth
         call.y = y_view
         call.classes = classes
         call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
-        call.flags |= SELECT_SCORES_IN_ARENA
+        call.flags |= SELECT_SCORES_IN_ARENA | SELECT_PROGRAM_GIVEN
+        call.block = Int(MutPointer(to=built))
         if x.row_index.rows > 0:
             call.flags |= SELECT_Y_OF_ROWS  # X is a fold of a device-resident base: y is the fold's own targets
         call.value = -1.0
@@ -519,6 +523,7 @@ def prep_encode_scores_call(operation: String, args: PythonObject, context: Pyth
         pvalues_at = call.out_cols
     finally:
         member_free(owner.plan, call)
+    _ = built^  # the given program lives past the run
     _ = y_owner  # the targets live past the run
     var out = context["output_context"]
     var result = PythonObject(None)
