@@ -240,6 +240,49 @@ def prep_sc_scale_state(fields: PythonObject, plan: MemberPlan, d: Int, context:
     return call.state
 
 
+def prep_sc_regress_state(fields: PythonObject, plan: MemberPlan, d: Int, k: Int, context: PythonObject) raises -> Int:
+    """RegressOut's state imported ONCE (lane pyout-w6-L6d, a transform's MISS): covariate_mean_,
+    covariate_scale_, mean_ and `_coef` as the count-data door's `_regress_transform` read them
+    (`prep_fitted_vector`, in that order), their sizes refused in the door's words (k, k, X's width `d`, k x d;
+    `k` the n_covariates_ the door read and matched against the covariates). coef_ is not read by a transform. The
+    caller frees the state, or keeps it."""
+    var cm = prep_fitted_vector(fields["covariate_mean_"], context)
+    var cs = prep_fitted_vector(fields["covariate_scale_"], context)
+    var xm = prep_fitted_vector(fields["mean_"], context)
+    var coef = prep_fitted_vector(fields["_coef"], context)
+    if Int(py=cm.size) != k or Int(py=cs.size) != k or Int(py=xm.size) != d or Int(py=coef.size) != k * d:
+        raise Error("RuntimeError: RegressOut's fitted arrays do not match n_covariates_ and n_features_in_")
+    var scalars: List[Float64] = [Float64(d), Float64(k)]
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_CENTER
+        call.x = MemberMatrix(Int(py=classical_address(cm)), 1, k)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_SCALE
+        call.x = MemberMatrix(Int(py=classical_address(cs)), 1, k)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_EXTRA
+        call.x = MemberMatrix(Int(py=classical_address(xm)), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = PREP_BLOCK_ANCHOR
+        call.x = MemberMatrix(Int(py=classical_address(coef)), 1, k * d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = cm  # the converted words live past the imports
+    _ = cs
+    _ = xm
+    _ = coef
+    return call.state
+
+
 def prep_stateless_state(fields: PythonObject, plan: MemberPlan) raises -> Int:
     # A fitted Binarizer / Normalizer is its width.
     if not py_contains(fields, "n_features_in_"):

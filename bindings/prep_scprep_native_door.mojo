@@ -30,7 +30,6 @@ from bindings.admitted_input_unpack import classical_view
 from bindings.family_common_pack import family_array
 from bindings.scaler_door_unpack import _ptr
 from bindings.x_prep_native_owner_door import xprep_values
-from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_labels_door import classical_encode_labels
 from bindings.prep_classify_common_door import is_sparse, _i32_vector
 from bindings.admitted_input_unpack import admit_x
@@ -44,13 +43,15 @@ from providers.python.prep_sc_pointwise_public_door import sc_pointwise_public_f
 from providers.python.prep_sc_rowtotal_public_door import sc_rowtotal_public_fit, sc_rowtotal_public_transform
 # Lane pyout-w6-L6c: ClippedStandardScaler is the public adapter over the Prep member kind 15.
 from providers.python.prep_sc_scale_public_door import sc_scale_public_fit, sc_scale_public_transform
+# Lane pyout-w6-L6d: RegressOut is the public adapter over the Prep member kind 16 (the regression stages and
+# `prep_fitted_vector`, read only by its fit / transform here, are the member's and the adapter's imports now).
+from providers.python.prep_sc_regress_public_door import sc_regress_public_fit, sc_regress_public_transform
 from core.prep_member import PREP_SC_LOG1P, PREP_SC_ASINH
 from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.prep_scprep_run import (
-    SpInput, HvgDispersion, HvgV3Loess, HvgV3Select,
-    RegressFit, RegressApply, gene_blocks_begin,
+    SpInput, HvgDispersion, HvgV3Loess, HvgV3Select, gene_blocks_begin,
     col_moments_stage, col_clipped_stage, hvg_dispersion_stage, hvg_v3_loess_stage, hvg_v3_select_stage, keep_stage, select_dense_stage,
-    select_csr_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
+    select_csr_stage, SP_DEFAULT_BINS,
 )
 # Lane pyout-w5-L6 (wave 5b): `log1p_stage` / `asinh_stage` run in the Prep member (kind 13) now.
 from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3
@@ -688,30 +689,17 @@ struct _Cov(Movable):
 
 
 def _regress_fit(model: PythonObject, args: PythonObject, residuals: Bool, b: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
     var mode = _mode(context)
     var entries = stateless_entries(model, mode, context)
     var x = _SpX(args[0], entries, b, context)
     var cov = _Cov(args[1], x.n, entries, b, context)
-    var p = EncProg()
-    var xin = x.own(p)
-    var co = p.own_x(cov.values)
-    var plan = regress_fit_stage(p.prog, RegressFit(xin^, co, cov.k, residuals, _region(entries)))
-    var ran = p.run(entries, context, model)
-    py_setitem(fields, "covariate_mean_", _take1(ran, plan.cmean, cov.k, context))
-    py_setitem(fields, "covariate_scale_", _take1(ran, plan.cstd, cov.k, context))
-    py_setitem(fields, "mean_", _take1(ran, plan.xmean, x.d, context))
-    py_setitem(fields, "coef_", _take2(ran, plan.coef, cov.k, x.d, context))
-    py_setitem(fields, "_coef", _take1(ran, plan.coef, cov.k * x.d, context))
-    py_setitem(fields, "n_covariates_", cov.k)
-    py_setitem(fields, "n_features_in_", x.d)
-    py_setitem(fields, "numeric_mode_", mode)
-    var result = model
-    if residuals:
-        result = _take2(ran, plan.out, x.n, x.d, context)
+    # Lane pyout-w6-L6d: the program (`regress_fit_stage`, the residuals chained for fit_transform) and the PACK are
+    # the Prep member's (kind 16) through the public adapter (providers/python/prep_sc_regress_public_door.mojo), the
+    # covariates record its second gathered input; X's and the covariates' admissions and refusals stay here.
+    var result = sc_regress_public_fit(model, x.csr, x.n, x.d, x.nnz, x.values, x.indptr, x.indices, x.data, x.cls,
+                                       cov.values, cov.k, entries, residuals, mode, context)
     _ = cov^
     _ = x^
-    _ = p^
     return result
 
 
@@ -726,29 +714,13 @@ def _regress_transform(model: PythonObject, args: PythonObject, b: PythonObject,
     if cov.k != k:
         raise Error("ValueError: the covariates have " + String(cov.k) + " columns, RegressOut was fitted with "
                     + String(k))
-    var cm = prep_fitted_vector(fields["covariate_mean_"], context)
-    var cs = prep_fitted_vector(fields["covariate_scale_"], context)
-    var xm = prep_fitted_vector(fields["mean_"], context)
-    var coef = prep_fitted_vector(fields["_coef"], context)
-    if Int(py=cm.size) != k or Int(py=cs.size) != k or Int(py=xm.size) != x.d or Int(py=coef.size) != k * x.d:
-        raise Error("RuntimeError: RegressOut's fitted arrays do not match n_covariates_ and n_features_in_")
-    var p = EncProg()
-    var xin = x.own(p)
-    var co = p.own_x(cov.values)
-    var cmo = p.own(cm, k)
-    var cso = p.own(cs, k)
-    var xmo = p.own(xm, x.d)
-    var cfo = p.own(coef, k * x.d)
-    var request = RegressApply(xin^, co, k, cmo, cso, xmo, cfo, _region(entries))
-    var o = regress_apply_stage(p.prog, request)
-    var ran = p.run(entries, context, model)
-    var result = _take2(ran, o, x.n, x.d, context)
-    _ = cm
-    _ = cs
-    _ = xm
-    _ = coef
+    # Lane pyout-w6-L6d: the Prep member (kind 16) through the public adapter, which reads covariate_mean_,
+    # covariate_scale_, mean_ and `_coef` (the hold's keys; on a miss this door's conversions and size refusal, in
+    # order) and runs `regress_apply_stage` with the covariates record as its second gathered input.
+    var result = sc_regress_public_transform(model, x.csr, x.n, x.d, x.nnz, x.values, x.indptr, x.indices, x.data,
+                                             x.cls, cov.values, k, entries, context)
     _ = cov^
-    _ = p^
+    _ = x^
     return result
 
 
