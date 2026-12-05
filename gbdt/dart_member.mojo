@@ -691,7 +691,11 @@ def _ensure_snapshot(slot: _SlotPtr, mut built: Bool, mut kept: Bool) raises:
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
             built = True
-            slot[].lru_kept = False
+            # THE KEPT WORD ON A REBUILD (w7 round 3 R3-TREE): `lru_kept` is written once with its final value,
+            # never cleared first: a rebuild after an eviction runs while another predict may have read `prepared`
+            # 1 before the eviction and is about to read `lru_kept` in `_hold` (a transient False sent it to the
+            # per-call walk on a kept route).
+            var keep = False
             if (xd_caps(slot[].dart) & XD_CAP_RESIDENT) != 0:
                 var made: List[Int] = [0, 0]
                 slot[].snapshot = xd_forest_prepare(slot[].dart, Int(slot[].p_cols.unsafe_ptr()),
@@ -705,14 +709,20 @@ def _ensure_snapshot(slot: _SlotPtr, mut built: Bool, mut kept: Bool) raises:
                     trees_resident_built(made[1])
                     # THE TREE RESIDENT BOUND: listed, pinned for this caller, within the old table's bound per
                     # image (the evicted DART forests of this image released here, after the registry's lock).
-                    var victims = trees_lru_register(trees_lru_image(TREES_LRU_DART, slot[].dart), slot[].dart, 0,
-                        slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
-                        Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
-                        Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
-                    slot[].lru_kept = True
+                    var victims = List[TreesLruVictim]()
+                    try:
+                        victims = trees_lru_register(trees_lru_image(TREES_LRU_DART, slot[].dart), slot[].dart, 0,
+                            slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
+                            Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
+                            Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+                    except error:
+                        slot[].lru_kept = False  # unlisted: the slot's own forest (`_release_snapshot` releases it)
+                        raise error^
+                    keep = True
                     _release_victims(victims)
                 _ = len(made)
-            kept = slot[].lru_kept
+            slot[].lru_kept = keep
+            kept = keep
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)

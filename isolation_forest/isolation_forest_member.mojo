@@ -233,6 +233,12 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     serializes `_token_adopt` (wave 5 lane L3c): a resident run of a fitted or imported state that came back
     under a new token installs it, or releases its duplicate, under this lock word."""
     var run_lock: Int64
+    var readout_ready: Int64
+    """THE READ-OUT ONCE (w7 round 3 R3-TREE): 1 once a FITTED state's compact forest (`_read_out`, EXPORT) is
+    installed in `forest` (acquire / release); the read-out runs with the GIL released (the door's pickle / save
+    export), so two exports of one state at once each build their own forest on their own frame and the first
+    to take `run_lock` installs it (the other's is dropped): `forest` is written once and never replaced under a
+    reader. Reset wherever `forest` is reset (NEW, FIT, IMPORT, FREE)."""
     var fold_store: EntryRef
     var fold_slot: Int
     """The fold slot of a device FIT over a row index (lane vdf-scope-trees4;
@@ -266,6 +272,7 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
         self.fit_words = List[Float64]()
         self.token_ready = 0
         self.run_lock = 0
+        self.readout_ready = 0
         self.fold_store = entry_ref_unresolved()
         self.fold_slot = -1
 
@@ -286,7 +293,8 @@ struct IsolationForestMemberStore(Defaultable, Movable):
 
 # V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
 # V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
-comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV5", 5]
+# V6 (lane R3-TREE, wave 7 round 3): the slot gained `readout_ready` (THE READ-OUT ONCE).
+comptime _STORE = SharedSlot[IsolationForestMemberStore, "MojolearnIsolationForestMemberStoreV6", 6]
 
 
 def _slot_address(index: Int) raises -> Int:
@@ -320,6 +328,7 @@ def _mint(words: IFRunRequest) raises -> Int:
         slot[].imported = False
         slot[].token = 0
         slot[].token_ready = 0
+        slot[].readout_ready = 0
         slot[].train = 0
         slot[].fold_train = List[Float32]()  # a previous state's fold rows
         slot[].fold_slot = -1  # FREE handed a previous state's fold slot back
@@ -353,6 +362,7 @@ def _lookup(handle: Int, release: Bool, mut token: Int, mut entry: EntryRef,
             slot[].fitted = False
             slot[].token = 0
             slot[].token_ready = 0
+            slot[].readout_ready = 0
             slot[].train = 0
             slot[].imported = False
             swap(slot[].forest, dropped)
@@ -673,6 +683,7 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     slot[].fitted = False
     slot[].imported = False
     slot[].forest = IsolationForestMemberForest()  # a previous EXPORT's read-out or IMPORT's forest
+    slot[].readout_ready = 0
     slot[].entry = entry
     slot[].resident = (caps & IF_CAP_RESIDENT) != 0
     slot[].wide = slot[].resident and (caps & IF_CAP_SCORES_F64) != 0
@@ -734,23 +745,29 @@ def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) r
     """A FITTED state's compact forest into the slot's lists, once
     (IF_OP_EXPORT: the sizes, then the copy into lists of exactly that size;
     the resident forest the scores use, refit from the borrowed training
-    view only if the store evicted it)."""
-    if len(slot[].forest.offsets) > 0:
+    view only if the store evicted it). THE READ-OUT ONCE (`readout_ready`): the info words and the forest are
+    this call's own (its frame) until the install under `run_lock`; a concurrent export that installed first
+    wins and this call's copy is dropped (the door's export, pickle / save, runs with the GIL released: two of
+    them on one state used to write the slot's `info` words and replace `forest` while the other copied out of
+    it). After the install: one acquire load."""
+    var ready = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].readout_ready)))
+    if Atomic.load[ordering=Ordering.ACQUIRE](ready) != 0:
         return
+    var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var r = slot[].words.copy()
     r.train = slot[].train
     r.n_train = slot[].n_train
     r.n_features = slot[].n_features
-    r.info = Int(slot[].info.unsafe_ptr())
+    r.info = Int(info.unsafe_ptr())
     # The token by one acquire load: scores of this state may run beside an export (THE TOKEN ... above `_run`).
     var word = _token_word(slot)
     var passed = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     r.token = passed
     _plan_words(slot, r)
     _ = if_entry_export(slot[].entry, r, IFForestSpans(0, 0, 0, 0, 0, 0, 0))
-    var trees = Int(slot[].info[4])
-    var total = Int(slot[].info[5])
-    r.token = Int(slot[].info[3])
+    var trees = Int(info[4])
+    var total = Int(info[5])
+    r.token = Int(info[3])
     var forest = IsolationForestMemberForest()
     forest.offsets = List[Int32](length=trees + 1, fill=Int32(0))
     forest.feature = List[Int32](length=total, fill=Int32(0))
@@ -758,13 +775,21 @@ def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) r
     forest.left = List[Int32](length=total, fill=Int32(0))
     forest.right = List[Int32](length=total, fill=Int32(0))
     _ = if_entry_export(slot[].entry, r, forest.spans())
-    if slot[].resident and Int(slot[].info[3]) != passed:
+    if slot[].resident and Int(info[3]) != passed:
         # The export refit (the forest evicted or taken by a score): installed only if no score replaced it.
-        _token_adopt(slot, passed, Int(slot[].info[3]), 0.0, 0, False)
-    slot[].offset = slot[].info[0]
-    slot[].max_samples = Int(slot[].info[1])
-    forest.scalars = [slot[].offset, Float64(slot[].max_samples), Float64(slot[].n_features)]
-    slot[].forest = forest^
+        _token_adopt(slot, passed, Int(info[3]), 0.0, 0, False)
+    var offset = info[0]
+    var max_samples = Int(info[1])
+    forest.scalars = [offset, Float64(max_samples), Float64(slot[].n_features)]
+    _ = info
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
+    shared_slot_lock(lock)
+    if Atomic.load[ordering=Ordering.ACQUIRE](ready) == 0:
+        slot[].offset = offset
+        slot[].max_samples = max_samples
+        swap(slot[].forest, forest)
+        Atomic.store[ordering=Ordering.RELEASE](ready, Int64(1))
+    shared_slot_unlock(lock)
 
 
 def _view(forest: IsolationForestMemberForest, block: Int) raises -> MemberMatrix:
@@ -856,6 +881,7 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         slot[].imported = True
         slot[].token = 0
         slot[].token_ready = 0
+        slot[].readout_ready = 0
         slot[].train = 0
         slot[].n_train = 0
         slot[].forest = IsolationForestMemberForest()

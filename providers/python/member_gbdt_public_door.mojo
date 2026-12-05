@@ -140,8 +140,12 @@ def gbdt_predict(model: PythonObject, X: PythonObject, context: PythonObject) ra
     var out = admitted_vector(rows * dim, "<f4", context)
     var call = _gbdt_call(held, x, 0)
     call.dst = MemberMatrix(trees_address(out), rows, dim, MEMBER_F32)
-    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except error:
+        _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+        raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     if dim == 1:
@@ -178,8 +182,12 @@ def gbdt_predict_proba(model: PythonObject, X: PythonObject, context: PythonObje
     else:
         out = admitted_array(Python.tuple(rows, 2), "<f8", context)
         call.dst = MemberMatrix(trees_address(out), rows, 2, MEMBER_F64)
-    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
+    try:
+        with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
+    except error:
+        _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+        raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     if multi:
@@ -225,8 +233,12 @@ def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonOb
     var out = admitted_vector(rows, "<i8", context)
     var call = _gbdt_call(held, x, flags)
     call.dst = MemberMatrix(trees_address(out), rows, 1, MEMBER_I64)
-    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except error:
+        _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+        raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     return out
@@ -271,8 +283,12 @@ def _adapter_binary(model: PythonObject, X: PythonObject, probabilities: Bool, c
     else:
         output = admitted_vector(rows, "<i4", context)
         call.dst = MemberMatrix(trees_address(output), rows, 1, MEMBER_I32)
-    with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):  # the door released the GIL around its entries; the member is GIL-free
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA if probabilities else MEMBER_OP_PREDICT, call)
+    except error:
+        _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+        raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
     _ = x^
     return output

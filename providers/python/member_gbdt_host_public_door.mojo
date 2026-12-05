@@ -177,14 +177,22 @@ def _host_run(held: MemberHeldView, x_address: Int, rows: Int, cols: Int, dim: I
     if probability:
         var out = host_archive_typed(Python.tuple(rows, 2), "<f8", output_context)
         call.dst = MemberMatrix(Int(py=classical_address(out)), rows, 2, MEMBER_F64)
-        with GILReleased(Python()):  # the door released the GIL around its kernels; the member is GIL-free
-            _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
+        try:
+            with GILReleased(Python()):  # the door released the GIL around its kernels; the member is GIL-free
+                _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, call)
+        except error:
+            _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+            raise error^
         _ = held.keeper  # the owner (and the state) stay alive through the call above
         return out
     var out = host_archive_typed(Python.tuple(rows) if dim == 1 else Python.tuple(rows, dim), "<f4", output_context)
     call.dst = MemberMatrix(Int(py=classical_address(out)), rows, dim, MEMBER_F32)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except error:
+        _ = held.keeper  # OBLIGATION 1 (R3-SHR doubt 1): named on the refusal path, past the window
+        raise error^
     _ = held.keeper
     # predict: the estimator's type (lane predict-dtype, 2026-11-22): its float32 scores as a NumPy view when
     # NumPy is loaded, as the door returned them.
