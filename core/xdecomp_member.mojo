@@ -1655,7 +1655,10 @@ def _four(a: Int, b: Int, c: Int, d: Int) -> List[Float64]:
 
 
 def _kit_take(mut kit: DKit, a: Int) raises -> List[Float32]:
-    var words = List[Float32](length=kit.size(a), fill=Float32(0))
+    # The old PACK's store (bindings/decomp_kit_native_door.mojo `decomp_kit_out_shape`, f2ed0dbf1e): unfilled,
+    # since `copy_out` writes all size(a) words (one download or one memcpy; nothing for size 0). A zero fill
+    # here was one more write pass over every fitted block per fit (fb12-rows removed it from the old PACK).
+    var words = List[Float32](unsafe_uninit_length=kit.size(a))
     if len(words) > 0:
         kit.copy_out(a, Int(words.unsafe_ptr()))
     return words^
