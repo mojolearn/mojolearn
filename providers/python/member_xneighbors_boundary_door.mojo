@@ -856,11 +856,19 @@ def _lof_state(fields: PythonObject, context: PythonObject, b: PythonObject, pla
         # bindings/neighbors_local_native_door.mojo `_lof_query_unpack` :374-403) read offset_ only for a decision
         # or labels, which the adapter reads strictly before the hold (`_lof_offset_word`); the member's scores
         # query takes no offset (core/xneighbors_member.mojo, 0.0 for LOF_RESULT_SCORES). So an absent or
-        # non-number offset_ is no refusal here: 0.0, and a later decision's word read refuses it as before.
+        # non-number offset_ is no refusal here (wave 6 lane ANB: NaN, below, not 0.0), and a later decision's
+        # word read refuses it as before.
         try:
             offset[0] = Float64(py=py_call(b.float, offset_source))
         except:
-            offset[0] = 0.0
+            # wave 6 lane ANB: NaN, the adapter's word for an unreadable offset_ (`_lof_offset_word`), so a
+            # decision whose strict read gives a NaN offset_ and hits this state computes with that same NaN.
+            var unread = Float64(0.0)
+            offset[0] = unread / unread
+    else:
+        # wave 6 lane ANB: absent (score_samples only reaches here): NaN, the adapter's word (above).
+        var unread = Float64(0.0)
+        offset[0] = unread / unread
     var call = member_new(plan)
     try:
         call.block = LOF_BLOCK_ROWS
@@ -956,7 +964,7 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
     # before the hold (`_oc_query_words`, its per-kind word). So, on the public miss, a non-precomputed model's
     # support_ is imported only when present and admissible with one index per dual coefficient (else the state
     # does not hold it, XN_IMPORT_QUERY, and `_oc_pack_views` leaves the field as it is), and an absent or
-    # unconvertible offset_ (score_samples) imports as 0.0 (the adapter keeps it out of the hold's words).
+    # unconvertible offset_ (score_samples) imports as NaN, the adapter's word for it (below).
     # Before, either refused score_samples (and an absent support_ every query).
     var support_optional = lenient and not precomputed
     if ((support_source is None and not support_optional) or (offset_source is None and not lenient)
@@ -998,11 +1006,16 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
         gamma = Float64(py=py_call(b.float, gamma_source))
     var offset = 0.0
     if lenient:
+        # Absent or not a number (score_samples only reaches here: a decision's lookup read it strictly): NaN, the
+        # adapter's word (`_oc_query_words`), so a decision whose offset_ is a NaN number and hits this state
+        # computes with that same NaN.
+        var nan = Float64(0.0)
+        offset = nan / nan
         if offset_source is not None:
             try:
                 offset = Float64(py=py_call(b.float, offset_source))
             except:
-                offset = 0.0
+                offset = nan / nan
     else:
         offset = Float64(py=py_call(b.float, offset_source))
     var iterations = 0

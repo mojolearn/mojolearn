@@ -578,24 +578,22 @@ def _lof_plan_kind(model: PythonObject, binding: PythonObject, context: PythonOb
     return owner.plan.copy()
 
 
-def _lof_offset_word(fields: PythonObject, strict: Bool, mut unread: Float64) raises -> Float64:
+def _lof_offset_word(fields: PythonObject, strict: Bool) raises -> Float64:
     """offset_ as the state's word (the member negates it: the old door's
     shift). `strict` (decision_function, predict): the old door's reads and
-    refusals (an exact float read directly, else float(-offset_)), `unread`
-    0.0. score_samples never read offset_: an unreadable value is the stable
-    pair 0.0 with `unread` 1.0 (its import takes 0.0, which no score reads).
-    Before (wave 6 lane ANB) it was a NaN word: NaN never equals itself, so a
-    score_samples hold of such a model missed and re-imported on every call;
-    and a decision after it still misses ((v, 0) or a strict refusal against
-    (0, 1)), as the old per-call strict read refused."""
-    unread = 0.0
+    refusals (an exact float read directly, else float(-offset_)).
+    score_samples never read offset_: an unreadable value is a NaN word (the
+    hold's word compare takes NaN as equal to NaN, so the score_samples hold
+    keeps matching; the import takes NaN too, `_lof_state`, so a decision
+    whose strict read gives a NaN offset_ and hits that state computes with
+    the same NaN the old door read)."""
     if strict:
         return _lof_offset_value(fields)
     try:
         return _lof_offset_value(fields)
     except:
-        unread = 1.0
-        return 0.0
+        var unread = Float64(0.0)
+        return unread / unread
 
 
 def _lof_offset_value(fields: PythonObject) raises -> Float64:
@@ -658,8 +656,7 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
         raise error^
     if fit:
         var novelty = words[3]
-        # [4] 0.0: the fitted offset_ is read (`_lof_offset_word`'s unread word).
-        words = [Float64(k), Float64(rows), offset, novelty, 0.0]
+        words = [Float64(k), Float64(rows), offset, novelty]
     var kept = Python.tuple(pins, fit_x if fit else PythonObject(None))
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): `_fit_X` (the borrowed X the
     # owner pins, or a view of the imported rows), `_fit_dist` and `_lrd` keyed on their data address AND the
@@ -798,11 +795,10 @@ def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonOb
     var d = Int(py=q.shape[1])
     var fit_dist = family_field(fields, "_fit_dist")
     var fit_lrd = family_field(fields, "_lrd")
-    var unread = Float64(0.0)
-    var offset = _lof_offset_word(fields, kind != LOF_RESULT_SCORES, unread)
+    var offset = _lof_offset_word(fields, kind != LOF_RESULT_SCORES)
     var labels = kind == LOF_RESULT_LABELS
     var dst = admitted_storage_native([nq], "<i8" if labels else "<f4", context, as_array=True)
-    var words: List[Float64] = [Float64(k), Float64(nf), offset, 1.0 if novelty else 0.0, unread]
+    var words: List[Float64] = [Float64(k), Float64(nf), offset, 1.0 if novelty else 0.0]
     var held = _lof_hold(model, fields, binding, context, fit_x, fit_dist, fit_lrd, words)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(q)), nq, d)
@@ -908,38 +904,37 @@ def _oc_word(fields: PythonObject, key: PythonObject, name: String, context: Pyt
 
 def _oc_query_words(fields: PythonObject, kernel: PythonObject, precomputed: Bool, context: PythonObject,
     strict: Bool, scores: Bool = False) raises -> List[Float64]:
-    """[precomputed, kernel code, degree, coef0, _gamma, offset_, offset unread].
+    """[precomputed, kernel code, degree, coef0, _gamma, offset_].
 
-    THE OFFSET WORDS PER KIND (wave 6 lane ANB): the old score_samples (f2ed0dbf1e
+    THE OFFSET WORD PER KIND (wave 6 lane ANB): the old score_samples (f2ed0dbf1e
     bindings/svc_ocsvm_boundary_unpack.mojo `oc_query_unpack` :252-312) never read offset_; decision_function
-    and predict read it strictly (:286, :311-312). `scores`: offset_ is read leniently, strict or not: its value
-    and 0.0, or, when absent or not a number, 0.0 and 1.0 (a stable pair, so a score_samples hold keeps
-    matching; the import takes 0.0). Otherwise: strict, the old refusal; non-strict, the value and 0.0, or NaN
-    (never equal: a miss whose strict read refuses where the old door did). So a decision after a score_samples
-    import of a model without offset_ never hits that state (its words (NaN, 0) differ from (0, 1)). Before,
-    the miss's strict read refused score_samples of a model whose offset_ was absent."""
+    and predict read it strictly on every call (:286, :311-312). `scores`: offset_ is read leniently, strict or
+    not: its value, or NaN when absent or not a number (the hold's word compare takes NaN as equal to NaN, so a
+    score_samples hold keeps matching; the import takes NaN too, `_ocsvm_state`). Otherwise offset_ is read
+    STRICTLY, at the lookup too: the old per-call refusal, at the same point (nothing runs between this lookup
+    and the miss's strict read), so a decision never hits a state a score_samples imported without an offset_;
+    a decision whose offset_ is a NaN number and hits such a state computes with that same NaN. Before, the
+    miss's strict read refused score_samples of a model whose offset_ was absent, and the decision lookup read
+    offset_ leniently (a NaN word) only to refuse at the miss."""
     var nk = svm_keys()
     var offset = Float64(0.0)
-    var unread = Float64(0.0)
     if scores:
         try:
             offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
         except:
-            offset = 0.0
-            unread = 1.0
-    elif strict:
-        offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
+            var nan = Float64(0.0)
+            offset = nan / nan
     else:
-        offset = _oc_word(fields, nk[].k_offset_, "offset_", context, False)
+        offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
     if strict:
         if precomputed:
-            return [1.0, 0.0, 0.0, 0.0, 0.0, offset, unread]
+            return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
         return [0.0, Float64(_oc_kernel_code(kernel, context)),
             Float64(_oc_int(svc_field(fields, nk[].k_degree, "degree"), context)),
             _oc_float(svc_field(fields, nk[].k_coef0, "coef0"), context),
-            _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context), offset, unread]
+            _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context), offset]
     if precomputed:
-        return [1.0, 0.0, 0.0, 0.0, 0.0, offset, unread]
+        return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
     var code = Float64(0.0)
     try:
         code = Float64(_oc_kernel_code(kernel, context))
@@ -948,7 +943,7 @@ def _oc_query_words(fields: PythonObject, kernel: PythonObject, precomputed: Boo
         code = nan / nan
     return [0.0, code, _oc_word(fields, nk[].k_degree, "degree", context, True),
         _oc_word(fields, nk[].k_coef0, "coef0", context, False),
-        _oc_word(fields, nk[].k__gamma, "_gamma", context, False), offset, unread]
+        _oc_word(fields, nk[].k__gamma, "_gamma", context, False), offset]
 
 
 def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
@@ -1067,11 +1062,10 @@ def _oc_public_fit(model: PythonObject, binding: PythonObject, source: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    # [6] 0.0: the fitted offset_ is read (`_oc_query_words`' offset-unread word).
     var words: List[Float64] = [1.0 if request.precomputed else 0.0,
         0.0 if request.precomputed else Float64(request.kernel),
         0.0 if request.precomputed else Float64(request.degree),
-        0.0 if request.precomputed else request.coef0, 0.0, 0.0, 0.0]
+        0.0 if request.precomputed else request.coef0, 0.0, 0.0]
     var kept = Python.tuple(pins, Python.tuple(connection.provider, connection.resident_provider, labels_provider))
     _ = _oc_pack_views(model, unpacked.fields, binding, context, kept, plan, call.state, words^, True)
     _ = unpacked  # X and the weights through the member call above
