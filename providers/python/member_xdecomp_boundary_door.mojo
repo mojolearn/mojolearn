@@ -5041,16 +5041,51 @@ def _iso_public_words(prefix: List[Float64], knn: Int, kind: Int, pw: Float64, u
     return words^
 
 
-def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+#: THE CALLER of a partial Isomap import (round 2, behaviour): the hold word of a state that holds only what
+#: that query reads (`_iso_public_held`); a complete import (both queries' owners) has no word.
+comptime _ISO_READS_TRANSFORM = 1
+comptime _ISO_READS_RECON = 2
+
+
+def _iso_complete(fields: PythonObject, derive: Bool) raises -> Bool:
+    """True when every owner BOTH queries read is a `_ManifoldMatrix` (the import of all seven then refuses nothing
+    either old query would not have refused). Miss path only."""
+    var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_Kc", "eigenvalues_m_"]
+    names.append(String("eigenvectors_m_") if derive else String("_iso_v_m_"))
+    for j in range(len(names)):  # driver-loop: seven owners, once per import
+        var value = py_get(fields, PythonObject(names[j]))
+        if value is None:
+            return False
+        try:
+            _ = value.downcast_value_ptr[ManifoldMatrix]()[].rows
+        except:
+            return False
+    return True
+
+
+def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int) raises -> Int:
     # THE VIEW HOLD's import fallback: what `_iso_transform` and `_iso_reconstruction_error` read (_fit_X,
     # dist_matrix_m_, _k_col, _k_all, _iso_v_m_; _Kc, eigenvalues_m_), once. A model saved before _iso_v_m_ was
     # kept: it is made here, once per miss, from eigenvalues_m_ / eigenvectors_m_ with the fit's kit operations, as
     # the old transform made it per call (`_mani_state` `iso_derive`; lane w6-FW-TB, the orchestrator's decision;
     # was refused). The member's transform is unchanged: a hit reads the imported block as before.
+    # `reads` (round 2, behaviour): 0 all seven; _ISO_READS_TRANSFORM only the transform's five (the old
+    # `_iso_transform` :423-451 never read _Kc / eigenvalues_m_); _ISO_READS_RECON only _Kc and eigenvalues_m_, in
+    # the old `_iso_reconstruction_error`'s order (:480-483), so a model missing the other query's owners is served
+    # as before instead of refused.
     var derive = py_get(fields, "_iso_v_m_") is None
     var components = py_get(fields, "n_connected_components_")
     var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_", "_Kc", "eigenvalues_m_"]
     var blocks: List[Int] = [8, 0, 1, 2, 7, 6, 3]
+    var width_of = 4
+    if reads == _ISO_READS_TRANSFORM:
+        names = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_"]
+        blocks = [8, 0, 1, 2, 7]
+    elif reads == _ISO_READS_RECON:
+        names = ["_Kc", "eigenvalues_m_"]
+        blocks = [6, 3]
+        width_of = 1
+        derive = False
     # n_connected_components_: read by neither old query; 1 when it does not convert. The owners in the old
     # words (`_mani_state` query).
     var fourth = 1.0
@@ -5059,7 +5094,7 @@ def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberP
             fourth = Float64(decomp_int(components))
         except:
             fourth = 1.0
-    return _mani_state(fields, context, plan, names, blocks, 9, 4, fourth, True, derive)
+    return _mani_state(fields, context, plan, names, blocks, 9, width_of, fourth, True, derive)
 
 
 def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
@@ -5151,10 +5186,12 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
 
 
 def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, reads: Int) raises -> MemberHeldView:
     """The held Isomap state of this estimator (keyed on the seven fitted `_ManifoldMatrix` owners its queries
     read, `_mani_owner_key`), else those owners imported ONCE and kept under their identities, pinned (nothing
-    re-published)."""
+    re-published). `reads` the caller (_ISO_READS_TRANSFORM / _ISO_READS_RECON): when the other query's owners are
+    not all there, only the caller's are imported and the state carries the word [reads], so it serves that caller
+    alone (the second lookup runs on a miss only: a fitted model hits the first, as before)."""
     var fields = settings.values
     var nk = mani_keys()
     var binding = _mani_binding(settings, args, model, context)
@@ -5171,6 +5208,10 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     var held = member_held_object_view(model, binding, hold, keys, List[Float64]())
     if held.published:
         return held^
+    var partial_words: List[Float64] = [Float64(reads)]
+    held = member_held_object_view(model, binding, hold, keys, partial_words)
+    if held.published:
+        return held^
     # A model saved before `_iso_v_m_` was kept (lane w6-FW-TB): its import MAKES that block from eigenvalues_m_
     # and eigenvectors_m_ (`_iso_public_state`). Decided here, on the miss only (audit lane ATB, 2026-12-05: the
     # test and an eighth key, eigenvectors_m_, sat before the lookup, so every transform of every model paid them):
@@ -5178,11 +5219,15 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     # same on every call, so such a model hits from its second call. A replaced eigenvalues_m_ misses (keyed); a
     # replaced eigenvectors_m_ alone is not keyed (the difference is listed in the audit's RESULT).
     var derive = iv is None
+    # complete: both queries' owners present, all seven imported (no word); else the caller's own (word [reads])
+    var scope = 0 if _iso_complete(fields, derive) else reads
     var pins = PythonObject(None)
     var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
         PythonObject(None), context, pins)
     var width = 0
-    if not derive:
+    if scope == _ISO_READS_RECON:
+        pass  # the old reconstruction_error read neither _iso_v_m_ nor eigenvectors_m_; no transform reads this state
+    elif not derive:
         width = iv.downcast_value_ptr[ManifoldMatrix]()[].cols
     else:
         # the block the import makes has eigenvectors_m_'s columns (eigenvectors / sqrt(eigenvalues)); an absent
@@ -5191,12 +5236,15 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
         if vectors is not None:
             width = vectors.downcast_value_ptr[ManifoldMatrix]()[].cols
     plan.params = _iso_public_words(plan.params, 0, 0, 0.0, False, 0.0, String(""), width)
-    var state = _iso_public_state(fields, context, plan)
+    var state = _iso_public_state(fields, context, plan, scope)
     # the seven owners the import read, pinned so their identities (the keys) stay theirs while held
     var kept = Python.tuple(pins, py_get(fields, nk[].k__fit_X), py_get(fields, nk[].k_dist_matrix_m_),
         py_get(fields, nk[].k__k_col), py_get(fields, nk[].k__k_all), py_get(fields, nk[].k__iso_v_m_),
         py_get(fields, nk[].k__Kc), py_get(fields, nk[].k_eigenvalues_m_))
-    held.keeper = member_held_object_keep(model, binding, hold, kept, plan, state, List[Float64]())
+    var held_words = List[Float64]()
+    if scope != 0:
+        held_words.append(Float64(scope))
+    held.keeper = member_held_object_keep(model, binding, hold, kept, plan, state, held_words^)
     member_held_view_identify(held.keeper, keys, List[Int]())
     held.plan = plan^
     held.state = state
@@ -5211,7 +5259,7 @@ def iso_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     var nk = mani_keys()
     _mani_check(model, fields, "embedding_m_")
     classical_connect_numpy(context)
-    var held = _iso_public_held(model, settings, args, context)
+    var held = _iso_public_held(model, settings, args, context, _ISO_READS_TRANSFORM)
     # the old transform's per-call reads, in its order
     var knn = mani_field(fields, nk[].k__knn, "_knn")
     var kind = _mani_int(mani_field(fields, nk[].k__kind, "_kind"), context)
@@ -5248,7 +5296,7 @@ def iso_public_reconstruction_error(model: PythonObject, settings: ManifoldSetti
     context: PythonObject) raises -> PythonObject:
     """`Isomap.reconstruction_error()` by the held state (XDECOMP_ISO_RECON)."""
     _mani_check(model, settings.values, "embedding_m_")
-    var held = _iso_public_held(model, settings, args, context)
+    var held = _iso_public_held(model, settings, args, context, _ISO_READS_RECON)
     var error = Array[Float64, 1](fill=0.0)
     var call = MemberCall(held.plan.route, held.state)
     call.flags = XDECOMP_ISO_RECON
