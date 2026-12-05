@@ -81,8 +81,11 @@ from bindings.sha256_door import sha256_update, sha256_update_text
 from std.math import isfinite
 from std.sys.compile import is_defined
 
+from transformer.causal_host_decode_run import (
+    CausalHostDecodeCalls, CausalHostDecodeLayer, CausalHostDecodePlan, causal_host_decode_run, causal_lm_decode_done,
+)
 from transformer.causal_lm_public_impl import (
-    causal_lm_rows_done, causal_lm_join_resident, causal_lm_join_continuation,
+    causal_lm_join_resident, causal_lm_join_continuation,
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_drop_eos,
     causal_lm_utf8_cut, causal_lm_store_ids, causal_lm_flags_as_ints,
     causal_lm_restore_rows, causal_lm_tokens_from_record, causal_lm_last_ids,
@@ -2926,9 +2929,7 @@ struct GenerationHandle(Movable, Writable):
         self.write_to(writer)
 
     def done(self) -> Bool:
-        if self.produced >= self.max_new:
-            return True
-        return causal_lm_rows_done(self.finished)
+        return causal_lm_decode_done(self.produced, self.max_new, self.finished)
 
 
 def _options(mut mods: NativeModules, mut s: GenerationHandle, options: PythonObject) raises:
@@ -3492,8 +3493,11 @@ def _resident_read_cleanup(lm: PythonObject) raises:
 #     layer's request words (weights resolved once, state buffer addresses from the owner's words, the block
 #     session opened once), the embedding and head entries, and native scratch; the counters and the position
 #     become owner words (part 2, `causal_state_counters_load`).
-#   RUN (`_host_decode_tokens`): per token: the position check, embedding, every layer's request, head, pick,
-#     stop test. Typed words and native buffers only: no Python object, dictionary or Array per token.
+#   RUN (transformer/causal_host_decode_run.mojo `causal_host_decode_run`, lane LMD moved it out of this file
+#     unchanged): per token: the position check, embedding, every layer's request, head, pick, stop test. Typed
+#     words and native buffers only: no Python object, dictionary or Array per token. Its two image calls are
+#     this door's (`_CausalDoorDecodeCalls`: `_causal_table_call`, `transformer_block_session_run_words`), so the
+#     GIL windows are the ones the loop had here.
 #   PACK (`_read_typed_pack`, once per read, success or failure): counters and position back to the captured
 #     dictionaries, the Mamba-2 `h_last_` reports, the stream's current token, `_usable` on a failed forward.
 # Same kernels, same entries, same words, same order, and the same zero-filled inputs (a fresh Array was zero
@@ -3512,247 +3516,20 @@ comptime _TYPED_DECLINED = -1
 comptime _TYPED_DECLINED_CHECKED = -2
 
 
-struct CausalHostDecodeLayer(Copyable, Movable):
-    """One layer of the typed loop: the request words of
-    `_causal_layer_run_owned`, built once per read. Per token only the
-    input / output addresses, the length word and the counter word change."""
+struct _CausalDoorDecodeCalls(CausalHostDecodeCalls):
+    """The typed loop's two image calls, each with the GIL window it had in
+    the door's loop: a table call released around its entry, a block session
+    call reserved and released with the GIL held around its released run."""
 
-    var session: Bool
-    var entry: EntryRef
-    var handle: Int
-    var operation: Int
-    var addresses: List[Int]
-    var words: List[Int]
-    var floats: List[Float64]
-    # Index into the owner's unique layer states (`CausalStateOwner.slots`).
-    var slot: Int
-    # Address slots of the output and of the Mamba-2 h_last report (-1: none).
-    var y_index: Int
-    var last_index: Int
-    # Word slot of the counter in `words` (-1: not sent; Mamba-1 profile 1).
-    var counter_word: Int
-    # The old output / report Arrays were zero filled (not a device Mamba).
-    var zero_fill: Bool
-    # Float32 words of one h_last report (Mamba-2), else 0.
-    var report_count: Int
+    @staticmethod
+    def table_call(entry: EntryRef, operation: Int, addresses: List[Int], ints: List[Int],
+                   floats: List[Float64]) raises -> Int:
+        return _causal_table_call(entry, operation, addresses, ints, floats)
 
-    def __init__(out self):
-        self.session = False
-        self.entry = entry_ref_unresolved()
-        self.handle = 0
-        self.operation = 0
-        self.addresses = List[Int]()
-        self.words = List[Int]()
-        self.floats = List[Float64]()
-        self.slot = 0
-        self.y_index = -1
-        self.last_index = -1
-        self.counter_word = -1
-        self.zero_fill = True
-        self.report_count = 0
-
-
-struct CausalHostDecodePlan(Movable):
-    """Everything the typed loop reads, as words and native buffers."""
-
-    var layers: List[CausalHostDecodeLayer]
-    var kind: Int
-    # The owner words of part 2, held here for the run: one counter per unique
-    # layer state (`CausalStateOwner.layers`), the state's position.
-    var counters: List[Int]
-    var positions: Int
-    var state_capacity: Int
-    var limited: Bool
-    var max_positions: Int
-    var b: Int
-    var d: Int
-    var v: Int
-    # The current forward's length (the first: the stream's current tokens).
-    var l: Int
-    var ids_address: Int
-    var prim: EntryRef
-    var lin: EntryRef
-    var embed_weight: Int
-    var normalize: Bool
-    var packed: Bool
-    var norm_eps: Float64
-    var head_weights: List[Int]
-    # Native scratch, sized once per read for the first (longest) forward.
-    var x_a: List[Float32]
-    var x_b: List[Float32]
-    var hn: List[Float32]
-    var logits: List[Float32]
-    var hi: List[Int8]
-    var lo: List[Int8]
-    var ex: List[Int32]
-    # Two token rows (b words each): a pick writes the half the last committed
-    # pick did not, so a failed pick never overwrites the committed tokens.
-    var tokens2: List[Int32]
-    var committed: Int
-    # Per layer: the two h_last report Arrays' addresses (Mamba-2; 0 else) and
-    # which of the two the layer's last completed run wrote (-1: none).
-    var reports: List[Int]
-    var report_used: List[Int]
-    var wrote: Int
-    var forward_failed: Bool
-
-    def __init__(out self):
-        self.layers = List[CausalHostDecodeLayer]()
-        self.kind = CAUSAL_LAYER_TRANSFORMER
-        self.counters = List[Int]()
-        self.positions = 0
-        self.state_capacity = 0
-        self.limited = False
-        self.max_positions = 0
-        self.b = 0
-        self.d = 0
-        self.v = 0
-        self.l = 0
-        self.ids_address = 0
-        self.prim = entry_ref_unresolved()
-        self.lin = entry_ref_unresolved()
-        self.embed_weight = 0
-        self.normalize = False
-        self.packed = False
-        self.norm_eps = 0.0
-        self.head_weights = List[Int]()
-        self.x_a = List[Float32]()
-        self.x_b = List[Float32]()
-        self.hn = List[Float32]()
-        self.logits = List[Float32]()
-        self.hi = List[Int8]()
-        self.lo = List[Int8]()
-        self.ex = List[Int32]()
-        self.tokens2 = List[Int32]()
-        self.committed = -1
-        self.reports = List[Int]()
-        self.report_used = List[Int]()
-        self.wrote = 0
-        self.forward_failed = False
-
-
-def _host_decode_tokens(mut plan: CausalHostDecodePlan, mut s: GenerationHandle, capacity: Int,
-                        mut tokens: List[Int32], mut sampling: GenerationSamplingScratch) raises:
-    """RUN of the typed host decode loop: up to `capacity` tokens, while a row
-    is unfinished. Typed words, native buffers and the stream's typed fields
-    only (no PythonObject is read or written here). `plan.wrote`,
-    `plan.committed`, the counters and the position record the progress of
-    every completed step; `plan.forward_failed` is True when a forward (not
-    the position check before it, not the pick after it) raised."""
-    var b = plan.b
-    var d = plan.d
-    var v = plan.v
-    var no_floats = List[Float64]()
-    var emb_addresses: List[Int] = [0, plan.embed_weight, plan.ids_address]
-    var emb_words: List[Int] = [0, v, d]
-    var norm_addresses: List[Int] = [0, 0, plan.head_weights[0]]
-    var norm_words: List[Int] = [0, d]
-    var norm_floats: List[Float64] = [plan.norm_eps]
-    var hi_address = Int(plan.hi.unsafe_ptr())
-    var lo_address = Int(plan.lo.unsafe_ptr())
-    var ex_address = Int(plan.ex.unsafe_ptr())
-    var logits_address = Int(plan.logits.unsafe_ptr())
-    var head_words: List[Int] = [0, v, d]
-    var linear_addresses: List[Int] = [logits_address, 0, plan.head_weights[1]]
-    var quant_addresses: List[Int] = [hi_address, lo_address, ex_address, 0]
-    var quant_words: List[Int] = [0, d]
-    # The packed head's plane triple follows the norm and float32 head slots
-    # (GenerationHeadSnapshot: [norm, head or None, planes x3]).
-    var gemm_addresses = List[Int]()
-    if plan.packed:
-        gemm_addresses = [logits_address, hi_address, lo_address, ex_address,
-                          plan.head_weights[2], plan.head_weights[3], plan.head_weights[4]]
-    var mamba1 = plan.kind == CAUSAL_LAYER_MAMBA1
-    while plan.wrote < capacity and not s.done():  # driver-loop: over decode steps, one model forward each
-        var l = plan.l
-        # The read plan's position check, at its place: before the forward, outside its failure mark.
-        if l < 0 or plan.positions < 0:
-            raise Error("CausalLM: negative sequence position")
-        if plan.limited and plan.positions + l > plan.max_positions:
-            raise Error("CausalLM: max_tokens or sequence exceeds max_positions")
-        if plan.positions + l > plan.state_capacity:
-            raise Error("CausalLM: sequence exceeds allocated state capacity")
-        plan.forward_failed = True
-        var n = b * l
-        var x = Int(plan.x_a.unsafe_ptr())
-        var y = Int(plan.x_b.unsafe_ptr())
-        # Embedding (`_causal_model_embedding_prepared`: a zero-filled [b, l, d] output).
-        unsafe_memset_zero(f32_ptr(x), n * d)
-        emb_addresses[0] = x
-        emb_words[0] = n
-        _ = _causal_table_call(plan.prim, CAUSAL_PRIM_EMBED_FORWARD, emb_addresses, emb_words, no_floats)
-        # Layers (`_run_snapshot` -> `_causal_layer_run_owned`), in order; a counter is read after the layer
-        # before it ran (two layers may share one state).
-        for i in range(len(plan.layers)):  # driver-loop: over the model's layers
-            # The plan words this layer reads, taken before its request is borrowed.
-            var slot = plan.layers[i].slot
-            var counter = plan.counters[slot]
-            var which = -1
-            var report = 0
-            if plan.layers[i].last_index >= 0:
-                which = 1 if plan.report_used[i] == 0 else 0
-                report = plan.reports[2 * i + which]
-            var result = 0
-            if True:
-                ref layer = plan.layers[i]
-                if layer.zero_fill:
-                    unsafe_memset_zero(f32_ptr(y), n * d)
-                layer.addresses[0] = x
-                layer.addresses[layer.y_index] = y
-                layer.words[1] = l
-                if layer.counter_word >= 0:
-                    layer.words[layer.counter_word] = counter
-                if which >= 0:
-                    if layer.zero_fill:
-                        unsafe_memset_zero(f32_ptr(report), layer.report_count)
-                    layer.addresses[layer.last_index] = report
-                if layer.session:
-                    result = transformer_block_session_run_words(layer.entry, layer.handle, layer.operation,
-                        layer.addresses, layer.words)
-                else:
-                    result = _causal_table_call(layer.entry, layer.operation, layer.addresses, layer.words, layer.floats)
-            plan.counters[slot] = counter + l if mamba1 else result
-            if which >= 0:
-                plan.report_used[i] = which
-            var t = x
-            x = y
-            y = t
-        # Head (`_causal_model_head_prepared`, not flat; zero-filled norm output and logits).
-        var hn = x
-        if plan.normalize:
-            hn = Int(plan.hn.unsafe_ptr())
-            unsafe_memset_zero(f32_ptr(hn), n * d)
-            norm_addresses[0] = hn
-            norm_addresses[1] = x
-            norm_words[0] = n
-            _ = _causal_table_call(plan.prim, CAUSAL_PRIM_NORM_FORWARD, norm_addresses, norm_words, norm_floats)
-        unsafe_memset_zero(f32_ptr(logits_address), n * v)
-        head_words[0] = n
-        if not plan.packed:
-            linear_addresses[1] = hn
-            _ = _causal_table_call(plan.prim, CAUSAL_PRIM_LINEAR_FORWARD, linear_addresses, head_words, no_floats)
-        else:
-            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=hi_address), n * d)
-            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=lo_address), n * d)
-            unsafe_memset_zero(i32_ptr(ex_address), n)
-            quant_addresses[3] = hn
-            quant_words[0] = n
-            _ = _causal_table_call(plan.lin, CAUSAL_LIN_QUANTIZE_INT15, quant_addresses, quant_words, no_floats)
-            _ = _causal_table_call(plan.lin, CAUSAL_LIN_GEMM_INT15, gemm_addresses, head_words, no_floats)
-        # The read plan's position advance (the forward's PACK).
-        plan.positions = plan.positions + l
-        plan.forward_failed = False
-        # Pick into the half the committed tokens are not in.
-        var half = 1 if plan.committed == 0 else 0
-        var dst = Int(plan.tokens2.unsafe_ptr()) + half * b * 4
-        causal_lm_pick_step(f32_ptr(logits_address), i32_ptr(dst), b, l, v, s.finished, s.lengths, s.eos, s.pad,
-                            s.greedy, s.temperature, s.top_k, s.top_p, s.seed, s.produced, tokens, sampling)
-        plan.committed = half
-        emb_addresses[2] = dst
-        plan.l = 1
-        s.produced += 1
-        plan.wrote += 1
-    _ = no_floats
+    @staticmethod
+    def session_call(entry: EntryRef, handle: Int, operation: Int, addresses: List[Int],
+                     words: List[Int]) raises -> Int:
+        return transformer_block_session_run_words(entry, handle, operation, addresses, words)
 
 
 def _read_typed_pack(mut mods: NativeModules, mut s: GenerationHandle, mut plan: CausalHostDecodePlan,
@@ -4043,7 +3820,8 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
             plan.lo = List[Int8](length=1, fill=0)
             plan.ex = List[Int32](length=1, fill=0)
         plan.tokens2 = List[Int32](length=2 * b, fill=0)
-        _host_decode_tokens(plan, s, capacity, tokens, sampling)
+        causal_host_decode_run[_CausalDoorDecodeCalls](plan, capacity, s.max_new, s.produced, s.finished,
+            s.lengths, s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, tokens, sampling)
         mods.released()
         # One post-release re-check for the loop's GIL-release windows, before
         # the PACK reads Python objects again (the per-token loop re-checked
