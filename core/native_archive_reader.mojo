@@ -1400,6 +1400,54 @@ def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Boo
     return plan^
 
 
+# ---- Gaussian process regressor (GaussianProcessRegressor load, `mojolearn-gp-1`) ----
+# blocks: X_train, L, alpha, kinds, params, ls_len, ls; ints / reals as saved (4 / 4), then n.
+
+def native_archive_gpr_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                            ancestry: List[String]) raises -> NativeArchivePlan:
+    """GaussianProcessRegressor.load (the old `host_archive_gpr`, in its order):
+    ints / reals (4 / 4), X_train, L and alpha, the postfix kernel spec and
+    its length-scale table, then the saving class and the mode (the saved
+    kernel object is the adapter's PACK, between the two, as before)."""
+    var plan = NativeArchivePlan()
+    var ints = archive_exact(members, "ints", "<i8")
+    var reals = archive_exact(members, "reals", "<f8")
+    if members[ints].layout.count != 4 or members[reals].layout.count != 4:
+        raise Error(archive_where() + " holds " + String(members[ints].layout.count) + " ints and "
+                    + String(members[reals].layout.count) + " reals, 4 and 4 are needed")
+    var words = _archive_words_i64(members[ints])
+    var d = words[0]
+    var n_ls = words[3]
+    var x = archive_exact(members, "X_train", "<f4")
+    ref xs = members[x].layout.shape
+    if len(xs) != 2 or xs[1] != d or xs[0] < 1:
+        raise Error(archive_where() + " X_train has shape " + archive_shape_text(xs) + ", ints say " + String(d) + " features")
+    var n = xs[0]
+    var factor = archive_exact(members, "L", "<f4")
+    var dual = archive_exact(members, "alpha", "<f4")
+    if members[factor].layout.count != n * n or archive_rank(members[dual]) != 1 or members[dual].layout.count != n:
+        raise Error(archive_where() + " L or alpha does not match " + String(n) + " training rows")
+    var kinds = archive_exact(members, "kinds", "<i4")
+    var params = archive_exact(members, "params", "<f8")
+    var lengths = archive_exact(members, "ls_len", "<i4")
+    var scales = archive_exact(members, "ls", "<f8")
+    var count = members[kinds].layout.count
+    if count != members[params].layout.count or count != members[lengths].layout.count or count < 1:
+        raise Error(archive_where() + " carries a malformed kernel spec")
+    var total = 0
+    for i in range(count):  # driver-loop: saved postfix kernel node metadata
+        total += archive_i32(members[lengths], i)
+    if total != n_ls or members[scales].layout.count != max(n_ls, 1):
+        raise Error(archive_where() + " length scale table does not match its node lengths")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    plan.blocks = [x, factor, dual, kinds, params, lengths, scales]
+    words.append(n)
+    plan.ints = words^
+    plan.reals = _archive_words_f64(members[reals])
+    return plan^
+
+
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
     var text = archive_text_string(points)
     for name in names:  # small-loop(names): a fixed name table

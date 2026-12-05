@@ -58,7 +58,7 @@ from core.native_archive_reader import (
     native_archive_mixture_plan, native_archive_kde_plan, native_archive_dbscan_plan,
     native_archive_agglomerative_plan, native_archive_logistic_plan,
     native_archive_knn_plan, native_archive_radius_plan, native_archive_radius_index,
-    native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE, native_archive_spectral_plan,
+    native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE, native_archive_spectral_plan, native_archive_gpr_plan,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -1472,46 +1472,29 @@ def host_archive_gp_row(array: PythonObject, row: Int, cols: Int, shape: PythonO
     return result
 
 
-def host_archive_gpr(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                     context: PythonObject) raises -> PythonObject:
+def host_archive_gpr(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                     context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep GaussianProcessRegressor.load's wording and order; the
+    # The refusals keep GaussianProcessRegressor.load's wording and order (the reader's); the
     # fields follow the constructor's, _validate_params's, then the loader's
     # assignments.
-    var where = host_archive_where(path, context)
-    var ints = _archive_exact(arrays, "ints", "<i8", context)
-    var reals = _archive_exact(arrays, "reals", "<f8", context)
-    if Int(py=ints.size) != 4 or Int(py=reals.size) != 4:
-        raise Error(where + " holds " + String(Int(py=ints.size)) + " ints and " + String(Int(py=reals.size))
-                    + " reals, 4 and 4 are needed")
-    var d = classical_i64(ints, 0)
-    var info = classical_i64(ints, 1)
-    var norm = classical_i64(ints, 2) != 0
-    var n_ls = classical_i64(ints, 3)
-    var x = _archive_exact(arrays, "X_train", "<f4", context)
-    if Int(py=x.ndim) != 2 or Int(py=x.shape[1]) != d or Int(py=x.shape[0]) < 1:
-        raise Error(where + " X_train has shape " + _archive_builtin_repr(x.shape) + ", ints say " + String(d) + " features")
-    var n = Int(py=x.shape[0])
-    var factor = _archive_exact(arrays, "L", "<f4", context)
-    var dual = _archive_exact(arrays, "alpha", "<f4", context)
-    if Int(py=factor.size) != n * n or Int(py=dual.ndim) != 1 or Int(py=dual.size) != n:
-        raise Error(where + " L or alpha does not match " + String(n) + " training rows")
-    var kinds = _archive_exact(arrays, "kinds", "<i4", context)
-    var params = _archive_exact(arrays, "params", "<f8", context)
-    var lengths = _archive_exact(arrays, "ls_len", "<i4", context)
-    var scales = _archive_exact(arrays, "ls", "<f8", context)
-    var count = Int(py=kinds.size)
-    if count != Int(py=params.size) or count != Int(py=lengths.size) or count < 1:
-        raise Error(where + " carries a malformed kernel spec")
-    var kind_list = py_call(kinds._mv.tolist)
-    var param_list = py_call(params._mv.tolist)
-    var length_list = py_call(lengths._mv.tolist)
-    var table = py_call(scales._mv.tolist)
-    var total = 0
-    for i in range(count):  # driver-loop: saved postfix kernel node metadata
-        total += Int(py=length_list[i])
-    if total != n_ls or Int(py=scales.size) != max(n_ls, 1):
-        raise Error(where + " length scale table does not match its node lengths")
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_gpr_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var d = plan.ints[0]
+    var info = plan.ints[1]
+    var norm = plan.ints[2] != 0
+    var n = plan.ints[4]
+    var count = members[plan.blocks[3]].layout.count
+    # PACK of the saved kernel object, as the old loader built it (the node words through the published
+    # Arrays' `tolist`; the reader has checked their counts and the length-scale table).
+    var kind_list = py_call(host_archive_exact_pack(members[plan.blocks[3]], "<i4", context)._mv.tolist)
+    var param_list = py_call(host_archive_exact_pack(members[plan.blocks[4]], "<f8", context)._mv.tolist)
+    var length_list = py_call(host_archive_exact_pack(members[plan.blocks[5]], "<i4", context)._mv.tolist)
+    var table = py_call(host_archive_exact_pack(members[plan.blocks[6]], "<f8", context)._mv.tolist)
     var nodes = Python.list()
     var offset = 0
     for i in range(count):  # driver-loop: saved postfix kernel node metadata
@@ -1523,8 +1506,8 @@ def host_archive_gpr(cls: PythonObject, arrays: PythonObject, path: PythonObject
         offset += length
     var kernel = host_archive_allocate(py_item(context, nk[].k_host_archive_gp_saved_kernel), context)
     py_setitem(sequential_fields(kernel), nk[].k__SavedKernel__nodes, nodes)
-    var alpha = classical_f64(reals, 0)
-    var model = host_archive_object(cls, arrays, context)
+    var alpha = plan.reals[0]
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_kernel, kernel)
     py_setitem(fields, nk[].k_alpha, alpha)
@@ -1544,17 +1527,18 @@ def host_archive_gpr(cls: PythonObject, arrays: PythonObject, path: PythonObject
     py_setitem(fields, nk[].k__n_restarts_optimizer, 0)
     py_setitem(fields, nk[].k__normalize_y, norm)
     py_setitem(fields, nk[].k__random_state, PythonObject(None))
-    host_archive_mode(arrays, fields, context)
-    py_setitem(fields, nk[].k_X_train_, x)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_X_train_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
     py_setitem(fields, nk[].k_kernel_, kernel)
     py_setitem(fields, nk[].k_n_features_in_, d)
-    py_setitem(fields, nk[].k_L_, host_archive_reshape_f32(factor, Python.tuple(n, n), context))
-    py_setitem(fields, nk[].k_alpha_, dual)
+    py_setitem(fields, nk[].k_L_, host_archive_reshape_f32(host_archive_exact_pack(members[plan.blocks[1]], "<f4", context),
+                                                           Python.tuple(n, n), context))
+    py_setitem(fields, nk[].k_alpha_, archive_numeric_pack(members[plan.blocks[2]], context))
     py_setitem(fields, nk[].k_info_, info)
     py_setitem(fields, nk[].k_normalize_y_, norm)
-    py_setitem(fields, nk[].k__y_train_mean, classical_f64(reals, 1))
-    py_setitem(fields, nk[].k__y_train_std, classical_f64(reals, 2))
-    py_setitem(fields, nk[].k_log_marginal_likelihood_value_, classical_f64(reals, 3))
+    py_setitem(fields, nk[].k__y_train_mean, plan.reals[1])
+    py_setitem(fields, nk[].k__y_train_std, plan.reals[2])
+    py_setitem(fields, nk[].k_log_marginal_likelihood_value_, plan.reals[3])
     return model
 
 
@@ -2673,6 +2657,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-spectral-1":
         _host_archive_admit(members, context)
         result.value = host_archive_spectral(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-gp-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_gpr(cls, members, path, context, print_mode)
     elif fmt == "mojolearn-arima-1" or fmt == "mojolearn-arima-2":
         _host_archive_admit(members, context)
         result.value = host_archive_arima(cls, members, fmt == "mojolearn-arima-2", path, context, print_mode)
@@ -2752,8 +2739,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_iforest(cls, arrays, context)
     elif fmt == "mojolearn-umap-1":
         model = host_archive_umap(cls, arrays, path, context)
-    elif fmt == "mojolearn-gp-1":
-        model = host_archive_gpr(cls, arrays, path, context)
     elif fmt == "mojolearn.gpc.v1":
         model = host_archive_gpc(cls, arrays, path, context)
     elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
