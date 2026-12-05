@@ -67,8 +67,10 @@ from core.prep_x_record import (
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS,
-    MEMBER_IMPORT_DONE, MEMBER_F64, member_resolve_family,
+    MEMBER_IMPORT_DONE, MEMBER_F64, member_resolve_family, MemberRef,
 )
+from core.entry_table import entry_ref_unresolved
+from core.shared_slot import SharedSlot
 
 
 def prep_route_admit(model: PythonObject, entries: PythonObject, context: PythonObject, mut owner: MemberOwner,
@@ -127,8 +129,8 @@ def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: I
     GPU set) or a tier set may not ship. So the route is the transport's own: its tier and vendor words, its entry
     and the PREP_ROUTE_* words `prep_route_admit` derives (no scaler table read), then the member resolved. False,
     raising nothing, when any of that refuses: the caller then runs the door's own route, which refuses (or serves)
-    exactly where and as it did. Per call: the `xprep_caps` reads the door's run made, one member table read and one
-    capability call."""
+    exactly where and as it did. Per call: the `xprep_caps` reads the door's run made and, once the member is held
+    (`_prep_function_member`), five word compares (a miss: one member table read and one capability call)."""
     try:
         var caps = xprep_caps(entries)
         var vendor = entry_ref_vendor(caps.key)
@@ -140,10 +142,56 @@ def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: I
         route.flags = prep_route_flags(entries, caps)
         owner.plan.route = route
         owner.pins = entries
-        owner.plan.member = member_resolve_family(family, owner.plan.route)
+        owner.plan.member = _prep_function_member(family, owner.plan.route)
     except:
         return False
     return True
+
+
+struct _PrepFunctionMemberHeld(Defaultable, Movable):
+    """The member a public preprocessing function last resolved (lane R1-FUN, wave 7): the words it was resolved
+    for and the ref with its capability mask."""
+    var ready: Bool
+    var family: Int
+    var mode: Int
+    var vendor: Int
+    var flags: Int
+    var member: MemberRef
+
+    def __init__(out self):
+        self.ready = False
+        self.family = -1
+        self.mode = -1
+        self.vendor = -1
+        self.flags = -1
+        self.member = MemberRef(entry_ref_unresolved(), 0)
+
+
+comptime _PREP_FUNCTION_MEMBER_HELD = SharedSlot[_PrepFunctionMemberHeld, "MojolearnPrepFunctionMemberHeldV1"]
+
+
+def _prep_function_member(family: Int, route: DeviceRoute) raises -> MemberRef:
+    """`member_resolve_family(family, route)` held per process (lane R1-FUN, wave 7: the function forms paid a
+    member table resolve and a CAPABILITIES call on every call, which the old doors, running their programs on the
+    transport, never paid). THE KEY: (family, mode, vendor, route flags), plain words, no address: the member table
+    entry is the one an image published for (family, mode, vendor) for the process's life (the slot
+    `member_table_resolve` reads; an extension is never unloaded), and the capability mask is a function of the
+    route's flags only (core/select_member.mojo `_select_member` MEMBER_OP_CAPABILITIES reads `route.flags`), so a
+    second call with the same words gets the same ref and mask, and a call with different words resolves again and
+    replaces the record. The caller holds the GIL (a door's UNPACK, before any release), which serializes the
+    fill. A refusal is not held: the next call resolves and refuses again with the same text."""
+    var held = _PREP_FUNCTION_MEMBER_HELD.get_or_create_ptr()
+    if (held[].ready and held[].family == family and held[].mode == route.mode and held[].vendor == route.vendor
+            and held[].flags == route.flags):
+        return held[].member
+    var member = member_resolve_family(family, route)
+    held[].member = member
+    held[].family = family
+    held[].mode = route.mode
+    held[].vendor = route.vendor
+    held[].flags = route.flags
+    held[].ready = True
+    return member
 
 
 def prep_stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,

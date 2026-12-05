@@ -90,7 +90,7 @@ from core.native_resolve import (
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_weights_word, admitted_weights_refuse
-from bindings.arena_prog_run import MetricRoute, metric_slots_run
+from bindings.arena_prog_run import MetricRoute, metric_slots_run_words
 from bindings.mcls_classify_run import (
     cls_request_run, CLS_PROGRAMS, CLS_HEAD_WORDS, CLS_CLR, CLS_KAPPA,
 )
@@ -142,15 +142,14 @@ def _accuracy_request_run(route: MetricRoute, plan: LabelAccuracyPlan, n: Int, t
     same word."""
     var weighted = w != 0
     var inputs = 3 if weighted else 2
-    var addresses = List[Int](capacity=inputs)
-    var sizes = List[Int](capacity=inputs)
-    addresses.append(t)
-    addresses.append(p)
-    if weighted:
-        addresses.append(w)
-    for _ in range(inputs):  # driver-loop: over the program's buffer inputs
-        sizes.append(n)
-    var arena = metric_slots_run(route, plan.program, addresses, sizes, slots)
+    # The input words on the stack (lane R1-FUN, wave 7: two Lists per call
+    # before; the old door's run took the UNPACK's own Lists).
+    var addresses: Array[Int, 3] = [t, p, w]
+    var sizes: Array[Int, 3] = [n, n, n]
+    var arena = metric_slots_run_words(route, plan.program, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()),
+                                       inputs, slots)
+    _ = addresses
+    _ = sizes
     unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=head),
                   src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * plan.result_offset),
                   count=METRICS_CLS_ACCURACY_WORDS)

@@ -10,7 +10,7 @@
 # weighted fold declares the weights as the plan's next input and the door
 # pins them in that order. Same layout, same records: the bits do not move.
 from core.metrics_program_plan import MetricProgramPlan
-from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
+from bindings.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import bitcast
 from bindings.metrics_exp_common_run import MX_NONE
 
@@ -607,17 +607,22 @@ def rank_request_run(route: MetricRoute, program: Int, s: Int, y: Int, w: Int, n
             flag = plan.scan_flag(Y, n * k, _SCAN_INDICATOR)
             var kind = _ROW_COVERAGE if program == RK_COVERAGE else (_ROW_LRAP if program == RK_LRAP else _ROW_RANKLOSS)
             res = row_mean_stage(plan, S, k, Y, n, kind, weighted, 0, MX_NONE, True, False)
-    var addresses = List[Int](capacity=3)
-    var sizes = List[Int](capacity=3)
-    addresses.append(s)
-    sizes.append(s_words)
+    # The input words on the stack (lane R1-FUN, wave 7: two Lists per call
+    # before; the old door's run took the UNPACK's own Lists).
+    var addresses: Array[Int, 3] = [s, 0, 0]
+    var sizes: Array[Int, 3] = [s_words, 0, 0]
+    var inputs = 1
     if has_y:
-        addresses.append(y)
-        sizes.append(y_words)
+        addresses[inputs] = y
+        sizes[inputs] = y_words
+        inputs += 1
     if weighted:
-        addresses.append(w)
-        sizes.append(n)
-    var arena = metric_slots_run(route, plan, addresses, sizes, slots)
+        addresses[inputs] = w
+        sizes[inputs] = n
+        inputs += 1
+    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs, slots)
+    _ = addresses
+    _ = sizes
     if program == RK_BRIER or program == RK_D2_LOG or program == RK_D2_BRIER:
         proba_check(arena, flag, caller)
     elif program == RK_NDCG:
