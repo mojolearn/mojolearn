@@ -9,7 +9,8 @@ from bindings.py_error_raise import native_error_raise, ERR_NOT_IMPLEMENTED, ERR
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_initialize_binding, generation_copy, generation_array, generation_array_snapshot, generation_address, py_ints
 from bindings.causal_lm_construct_door import causal_model_read_weights_binding, _causal_model_prepare_snapshot, _model_construction_set, _model_options_snapshot, _model_weights_snapshot, _model_block, _model_bindings, _model_profile, _model_quantize15, _model_parts_mask
 from core.numeric_profile_parts import NP_PART_HEAD, np_part_on
-from bindings.causal_lm_public_door import causal_model_embedding, causal_model_head, causal_lm_parameters_binding, _native_function, causal_entry_key
+from bindings.causal_lm_public_door import causal_model_embedding, causal_model_head, causal_lm_parameters_binding, _native_function, causal_entry_key, _causal_table_call
+from core.causal_lm_entry_table import causal_ref, CAUSAL_TABLE_PRIMITIVES, CAUSAL_PRIM_NORM_FORWARD
 from bindings.neural_block_public_door import neural_block_owner, neural_block_allocate_binding, neural_block_forward_binding
 from bindings.causal_model_config_door import config_load_binding, model_plan_for_binding, model_plan_snapshot, model_record_fields, model_dict, model_plain, model_sequence, model_string
 from bindings.causal_operation_owner_door import causal_snapshot_fields, _causal_namespace, causal_model_capture, causal_model_publish
@@ -555,10 +556,22 @@ def _parallel_causal_worker_request(mut mods: NativeModules, mut registry: Causa
             dims.append(Int(py=x.shape[i]))
         var out = generation_array(dims)
         var keep = List[PythonObject]()
-        var params = py_ints([causal_norm_rows(Int(py=x.size), Int(py=top.d_model)), Int(py=top.d_model)])
-        _ = py_call(params.append, args[1])
-        _ = py_call(py_item(top._native_entries, nk[].k_rms_norm_forward), py_ints([generation_address(out, keep), generation_address(x, keep), generation_address(top._norm, keep)]), params)
+        # The final RMSNorm through the CausalLM entry table's primitives
+        # operation, with the words the local head path passes
+        # (bindings/causal_lm_public_door.mojo `_causal_model_head_prepared`:
+        # [out, x, norm], [rows, d], [eps]). FIX (audit lane AMG, 2026-12-04):
+        # af92251e02 removed the `rms_norm_forward` Python entry from
+        # `_native_entries` (PC_CONFIGURE now records only the table key) but
+        # left this lookup, so every remote norm raised KeyError.
+        var d = Int(py=top.d_model)
+        var addresses: List[Int] = [generation_address(out, keep), generation_address(x, keep),
+                                    generation_address(top._norm, keep)]
+        var words: List[Int] = [causal_norm_rows(Int(py=x.size), d), d]
+        var eps: List[Float64] = [Float64(py=args[1])]
+        var prim = causal_ref[CAUSAL_TABLE_PRIMITIVES](causal_entry_key(top._native_entries))
+        _ = _causal_table_call(prim, CAUSAL_PRIM_NORM_FORWARD, addresses, words, eps)
         mods.released()
+        _ = out  # keep the Python object alive through the native call above
         _ = keep^
         return wire_unpack(out)
     if op == PC_ROUTE:
