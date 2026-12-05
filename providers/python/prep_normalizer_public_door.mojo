@@ -32,8 +32,9 @@ from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import member_held_scalars_keep, member_held_scalars, member_held_route_plan
 from bindings.classical_arrays_door import classical_address
 from bindings.x_prep_native_owner_door import xprep_take
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -56,7 +57,7 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
     owner.plan.family = MEMBER_FAMILY_PREP
     owner.plan.kind = PREP_KIND_NORMALIZER
     prep_stateless_admit_on(model, fields, PREP_KIND_NORMALIZER, entries, context, owner)
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 

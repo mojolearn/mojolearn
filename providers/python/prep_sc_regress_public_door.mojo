@@ -50,9 +50,10 @@ from bindings.x_prep_native_owner_door import xprep_storage, _scope_word
 from bindings.x_prep_native_owner_run import xprep_r3
 from providers.python.member_held_field_unpack import held_field_address
 from core.hostptr import f32_ptr
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    member_resolve_family, member_pin_settle, member_y_pin_settle, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+    member_pin_settle, member_y_pin_settle, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
     MEMBER_OP_EXPORT, MEMBER_DST_ARENA, MEMBER_X_CSR, MEMBER_BLOCK_SCALARS, MEMBER_SCOPE_NONE,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -91,7 +92,7 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, serving
     owner.plan.kind = PREP_KIND_SC_REGRESS
     prep_route_admit(model, entries, run, owner, stateless_caps(model, entries), False)
     owner.plan.params = _words()
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 

@@ -63,8 +63,9 @@ from bindings.prep_encode_cats_unpack import (
 from bindings.prep_encode_cats_pack import encode_member_fields, prep_block_export
 from bindings.prep_encode_cats_run import cat_grouped_sizes
 from bindings.prep_encode_onehot_run import onehot_widths, onehot_total
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, member_call_of, member_new, member_free,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_BLOCK_SCALARS, MEMBER_DST_ARENA,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -122,7 +123,7 @@ def _fit_plan(model: PythonObject, fields: PythonObject, kind: Int, entries: Pyt
         swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = owner.plan.params.copy()
         return plan^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
@@ -146,7 +147,7 @@ def _serving_plan(model: PythonObject, kind: Int, entries: PythonObject, run: Py
     owner.plan.kind = kind
     prep_route_admit(model, entries, run, owner, enc_caps(model, entries), False)
     owner.plan.params = words^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 

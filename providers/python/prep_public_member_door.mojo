@@ -52,9 +52,10 @@ from bindings.scaler_lifecycle_native_door import scaler_entries, scaler_request
 from bindings.scaler_route_unpack import scaler_route_held
 from bindings.x_prep_native_inputs_door import _target
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free, member_own,
-    member_pin_settle, member_resolve_family,
+    member_pin_settle,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_GIL_DOOR, MEMBER_GIL_FREE,
     MEMBER_SCOPE_NONE, MEMBER_BORROWS_FIT, MEMBER_BLOCK_SCALARS,
 )
@@ -125,7 +126,7 @@ def _prep_admit_resolved(model: PythonObject, fields: PythonObject, kind: Int, m
         owner.pins = entries  # the route's pins (`prep_robust_route` pins the image entries, nothing else)
     else:
         prep_robust_route(model, entries, scaler_route_held(model, entries), run, owner)
-        owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+        owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
 
 
@@ -273,7 +274,7 @@ def _robust_hold(model: PythonObject, fields: PythonObject, kind: Int, entries: 
     owner.plan.family = MEMBER_FAMILY_PREP
     owner.plan.kind = kind
     _ = prep_member_admit(model, fields, kind, run, b, owner)
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     var state = prep_member_state(model, fields, run, b, owner.plan)
     try:

@@ -33,9 +33,10 @@ from bindings.prep_stateless_route_unpack import stateless_caps
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
 from bindings.x_prep_native_owner_run import xprep_r3
 from bindings.prep_scprep_pack import _copy_i32, _csr_matrix
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_DST_ARENA,
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_DST_ARENA,
     MEMBER_X_CSR,
 )
 from core.member_families import MEMBER_FAMILY_PREP
@@ -75,7 +76,7 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, var wor
     owner.plan.kind = PREP_KIND_SC_POINTWISE
     prep_route_admit(model, entries, run, owner, stateless_caps(model, entries), False)
     owner.plan.params = words^
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_PREP, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_PREP, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
