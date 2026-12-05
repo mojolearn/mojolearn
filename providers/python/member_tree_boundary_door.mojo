@@ -10,6 +10,7 @@ It also holds THE PUBLIC DOOR of every forest class (DecisionTree*, RandomForest
 members: see the section below.
 """
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains, py_type
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_public_inputs_door import (
@@ -483,7 +484,12 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
         call.dst = MemberMatrix(Int(destinations.unsafe_ptr()), 1, 2, MEMBER_I64)
     var notices = List[Float64]()
     try:
-        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        # THE GIL (audit w7 R1-TREE): the door's fit released the GIL around the image's fit body (the GPU
+        # images' `params.gil_free` branch, the host images' `forest_host_entry_releases`); the member marks its
+        # entry GIL-free (core/forest_member_run.mojo `_fit`), so the release is here, around the whole
+        # GIL-free member call (MEMBER_GIL_FREE), as the GBDT door does.
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
         # The fit's notices (the door's `_rf_fit_notices`; none on ExtraTrees), raised before the model is
         # stored, as the door.
         member_notices_take(plan, call.state, notices)
@@ -660,7 +666,11 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         result = admitted_vector(rows, "<f4", context)
         call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_F32)
     try:
-        _ = member_call(held.plan.member, op, call)
+        # THE GIL (audit w7 R1-TREE): the door's sequential and strict walks ran with the GIL released by the
+        # image entry (`forest_host_entry_releases`); the member's entry is marked GIL-free, so the release is
+        # here, around the whole GIL-free member call (MEMBER_GIL_FREE), as the GBDT door does.
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, op, call)
     except error:
         if not x.finite:
             admitted_finite_entry_refuse(error, est)
