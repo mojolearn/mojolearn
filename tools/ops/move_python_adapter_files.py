@@ -275,7 +275,9 @@ class Resolver:
         self.roots = roots
         self.external = external
 
-    def resolve(self, module, names, importer):
+    def resolve(self, module, names, importer, roots_only=False):
+        """roots_only: search the include roots alone, not the importer's directory (tools/hooks/mojo_import_graph.py,
+        the rebuild fence's graph, searches only those; a move never makes an import depend on the directory)."""
         idir = importer.rsplit("/", 1)[0] + "/" if "/" in importer else ""
         if module.startswith("."):
             dots = len(module) - len(module.lstrip("."))
@@ -286,7 +288,8 @@ class Resolver:
             search, ext = [base], False
         else:
             parts = module.split(".")
-            search, ext = list(self.roots) + [idir], parts[0] in self.external
+            search = list(self.roots) + ([] if roots_only else [idir])
+            ext = parts[0] in self.external
         mods, inits = set(), set()
         for root in search:
             for k in range(1, len(parts) + 1):
@@ -497,7 +500,9 @@ class Rewriter:
         if not moved and new_importer == importer:
             return None, None
         want = {self.rename.get(t, t) for t in mods}
-        amods, _, _ = self.after.resolve(module, names, new_importer)
+        # found through the include roots before -> must be found through them after (never through the directory)
+        via_roots = mods <= self.before.resolve(module, names, importer, roots_only=True)[0]
+        amods, _, _ = self.after.resolve(module, names, new_importer, roots_only=via_roots)
         if want <= amods:
             return None, None
         parts = [p for p in module.lstrip(".").split(".") if p]
@@ -513,7 +518,8 @@ class Rewriter:
             if len(dirs) == 1:
                 cands.append(dirs.pop().replace("/", "."))
         for cand in cands:
-            got, _, _ = self.after.resolve(cand, names, new_importer)
+            # a rewritten import is a dotted path from the repository root: found through the roots alone
+            got, _, _ = self.after.resolve(cand, names, new_importer, roots_only=True)
             if want <= got:
                 return cand, None
         return None, "cannot rewrite `%s %s` in %s (names %s)" % (form, module, importer, ",".join(names[:4]))

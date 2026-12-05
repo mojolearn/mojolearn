@@ -12,7 +12,9 @@ THE THREE COUNTS (each must be 0):
      resolved before the move must resolve after it, and to the SAME file (followed through the renames); one that
      was already unresolved before is counted apart (pre-existing, with the list). 1b: resolves, but not to the
      same file; 1c: resolves to the same file and ALSO to another one it did not match before (a new shadow:
-     which file the compiler takes then depends on its search order, which this check does not know).
+     which file the compiler takes then depends on its search order, which this check does not know); 1d: found
+     through the include roots before, only beside the importer after (the rebuild fence's graph,
+     tools/hooks/mojo_import_graph.py, searches the roots alone).
   2  core files that import a file that needs Python: a .mojo file outside the adapter tree (bindings/) and outside
      tests/, bench/, experiments/ whose import resolves to a file that needs Python. "Needs Python" is computed on
      the planned tree: the status tool's PY_RE on the REWRITTEN text (so `providers.python` imports that became
@@ -135,9 +137,10 @@ class Tree:
         self.roots = roots
         self.external = external
 
-    def resolve(self, module, names, importer):
+    def resolve(self, module, names, importer, roots_only=False):
         """The files an import names (modules, named submodules, `*` packages), or None when it names this tree
-        and nothing matches; an empty set for an external package."""
+        and nothing matches; an empty set for an external package. roots_only: the include roots alone, not the
+        importer's directory."""
         idir = importer.rsplit("/", 1)[0] + "/" if "/" in importer else ""
         if module.startswith("."):
             dots = len(module) - len(module.lstrip("."))
@@ -148,7 +151,7 @@ class Tree:
             search, ext = [base], False
         else:
             parts = module.split(".")
-            search, ext = self.roots + [idir], parts[0] in self.external
+            search, ext = self.roots + ([] if roots_only else [idir]), parts[0] in self.external
         found = set()
         for root in search:
             for k in range(1, len(parts) + 1):
@@ -308,7 +311,7 @@ def main():
     ea, ua = graph(pa, after_tree)
 
     # 1: every import that resolved before resolves after, to the same file followed through the renames
-    unresolved_new, retargeted, preexisting, shadowed = [], [], [], []
+    unresolved_new, retargeted, preexisting, shadowed, dir_only = [], [], [], [], []
     for f in mojo_after:
         src = back.get(f, f)
         imps_b = pb[src][1]
@@ -335,6 +338,31 @@ def main():
                 # importer shadows or is shadowed): which one the compiler takes depends on its search order
                 shadowed.append("%s: `%s` meant %s, after the move also %s" % (
                     f, ma, ",".join(sorted(want)), ",".join(sorted(got - want))))
+            if not ma.startswith("."):
+                rb_roots = before_tree.resolve(mb, nb, src, roots_only=True)
+                ra_roots = after_tree.resolve(ma, na, f, roots_only=True)
+                if rb_roots is not None and rb_roots and ra_roots is None:
+                    # found through the include roots before, only through the importer's directory after: the
+                    # rebuild fence's graph (tools/hooks/mojo_import_graph.py) and perhaps the compiler miss it
+                    dir_only.append("%s: `%s` (found only beside the importer after the move)" % (f, ma))
+
+    # information for the build: files compiled under more than one module name (bare `x` and dotted `bindings.x`)
+    def names_of_files(parsed, tree):
+        seen = collections.defaultdict(set)
+        for f, (_, imps, _, _, _) in parsed.items():
+            for module, names in imps:
+                if module.startswith("."):
+                    continue
+                r = tree.resolve(module, names, f) or set()
+                parts = module.split(".")
+                for t in r:
+                    if MV.module_of(t).split(".")[-len(parts):] == parts:
+                        seen[t].add(module)
+        return {t: ms for t, ms in seen.items() if len(ms) > 1}
+    multi_b = names_of_files(pb, before_tree)
+    multi_a = names_of_files(pa, after_tree)
+    multi_new = sorted("%s: %s" % (t, ", ".join(sorted(ms))) for t, ms in multi_a.items()
+                       if len(multi_b.get(back.get(t, t), ())) < len(ms))
 
     # 2 and 3: Python-needing files and the core files that import them, on the planned tree
     need = needs_python(pa, after_tree, ea)
@@ -445,6 +473,7 @@ def main():
         ("COUNT 1: imports unresolved after the move", unresolved_new),
         ("COUNT 1b: imports that resolve after the move but to another file", retargeted),
         ("COUNT 1c: imports that match an extra file after the move (a new shadow)", shadowed),
+        ("COUNT 1d: imports found through the include roots before, only beside the importer after", dir_only),
         ("COUNT 2: core files importing a file that needs Python", core_imports),
         ("COUNT 3: files that need Python left in a core directory", core_left),
         ("imports unresolved before the move too (pre-existing, not the move's)", preexisting),
@@ -463,9 +492,13 @@ def main():
         if len(items) > args.limit:
             print("  ... %d more" % (len(items) - args.limit))
     print("defined-names check before the move: %d failures; after: %d" % (len(und_b), len(und_a)))
+    print("files imported under more than one module name (only a build shows how Mojo treats them): before %d, "
+          "after %d; more names after the move: %d" % (len(multi_b), len(multi_a), len(multi_new)))
+    for it in multi_new[:args.limit]:
+        print("  " + it)
     if args.out:
         Path(args.out).write_text(json.dumps({t: i for t, i in rows}, indent=1))
-    bad = (len(unresolved_new) + len(retargeted) + len(shadowed) + len(core_imports) + len(core_left) + len(und_new) + len(dangling)
+    bad = (len(unresolved_new) + len(retargeted) + len(shadowed) + len(dir_only) + len(core_imports) + len(core_left) + len(und_new) + len(dangling)
            + len(py_bad) + len(disagree))
     print("PROOF %s" % ("HOLDS: every count is 0" if not bad else "FAILS: %d findings" % bad))
     return 1 if bad else 0
