@@ -384,7 +384,7 @@ def _da_hold(model: PythonObject, fields: PythonObject, kind: Int, mode: PythonO
     var plan = _da_plan(model, mode, context, words^, route_pins, kind)
     # the image words the programs read (R3, C04), as the fit's words carry them
     plan.params = _da_query_words(model, fields, kind, mode, plan.params, context)
-    var state = discriminant_member_state(model, fields, context, PythonObject(None), plan)
+    var state = discriminant_member_state(model, fields, context, PythonObject(None), plan, query=True)
     var owner = _da_pack_views(model, py_fields(model), context, plan, state, route_pins, mode, False)
     held.plan = plan^
     held.state = state

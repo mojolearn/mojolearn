@@ -899,21 +899,48 @@ def gbdt_member_state(model: PythonObject, fields: PythonObject, context: Python
         if imp_held is not None:
             imp_view = classical_view(imp_held, context, "feature_importances_")
     var classes_source = py_get(own, nk[].k_n_classes_)
-    var boosting = py_get(own, nk[].k_boosting_type_)
-    var best_source = py_get(own, nk[].k_best_iteration_)
-    var stopped_source = py_get(own, nk[].k_stopped_early_)
     var rate = 0.0
     if not host:
         rate = Float64(py=py_item(own, nk[].k_learning_rate if feature_freq else nk[].k_learning_rate_))
     var bias_source = py_get(own, nk[].k_bias_) if predict_only else py_item(own, nk[].k_bias_)
-    var scalars: List[Float64] = [
-        Float64(py=py_item(own, nk[].k_n_features_in_)), Float64(py=py_item(own, nk[].k_approx_dim_)),
-        0.0 if classes_source is None else Float64(py=classes_source),
-        0.0 if bias_source is None else Float64(py=bias_source),
-        0.0 if best_source is None else Float64(py=best_source),
-        1.0 if stopped_source is not None and Bool(py=stopped_source) else 0.0,
-        rate, Float64(nbytes),
-        1.0 if boosting is not None and Bool(py=boosting == PythonObject("Ordered")) else 0.0]
+    # The two dimension words first, in the order (and with the conversions) the scalar list read them before.
+    var features = Float64(py=py_item(own, nk[].k_n_features_in_))
+    var dim = Float64(py=py_item(own, nk[].k_approx_dim_))
+    var classes = 0.0
+    var bias = 0.0
+    var best = 0.0
+    var stopped = 0.0
+    var ordered = 0.0
+    if predict_only:
+        # wave 6 lane ANB (the public predicts' hold misses): the old predict doors (f2ed0dbf1e
+        # bindings/trees_public_gbdt_door.mojo `gbdt_predict` :368-400, `gbdt_predict_proba` :410,
+        # `gbdt_predict_classes` :491; bindings/host_tree_native_door.mojo `host_gbdt_predict` :277) never read
+        # best_iteration_, stopped_early_, boosting_type_ or bias_ (the bias is the model text's), and read
+        # n_classes_ only on the routes that use it, with `_int`, which the public door still does per call
+        # before the member (member_gbdt_public_door.mojo:170, :212). Before, a non-number best_iteration_ /
+        # bias_ / n_classes_, or a stopped_early_ / boosting_type_ whose truth test or compare raises, refused
+        # predict. Now the first three are not read (export words only: 0), and bias_ / n_classes_ convert
+        # leniently (0.0 when not a number). Nothing here is published: neither miss re-points a field.
+        if classes_source is not None:
+            try:
+                classes = Float64(py=classes_source)
+            except:
+                classes = 0.0
+        if bias_source is not None:
+            try:
+                bias = Float64(py=bias_source)
+            except:
+                bias = 0.0
+    else:
+        var boosting = py_get(own, nk[].k_boosting_type_)
+        var best_source = py_get(own, nk[].k_best_iteration_)
+        var stopped_source = py_get(own, nk[].k_stopped_early_)
+        classes = 0.0 if classes_source is None else Float64(py=classes_source)
+        bias = 0.0 if bias_source is None else Float64(py=bias_source)
+        best = 0.0 if best_source is None else Float64(py=best_source)
+        stopped = 1.0 if stopped_source is not None and Bool(py=stopped_source) else 0.0
+        ordered = 1.0 if boosting is not None and Bool(py=boosting == PythonObject("Ordered")) else 0.0
+    var scalars: List[Float64] = [features, dim, classes, bias, best, stopped, rate, Float64(nbytes), ordered]
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY

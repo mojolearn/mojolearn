@@ -414,6 +414,13 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
                 py_setitem(pair, nk[].k_dual, pair_arrays[q][0])
                 py_setitem(pair, nk[].k_sv, pair_arrays[q][1])
                 py_setitem(pair, nk[].k_support, pair_arrays[q][2])
+            if intercept.cols != machines:
+                # wave 6 lane ANB: the public miss imported none of the six top-level blocks (one of those fields,
+                # which no query reads, could not be admitted: member_kernel_svm_boundary_door.mojo `top`), so
+                # the state holds none of them and none is re-pointed: the fields stay as the model has them.
+                _ksvm_key_keep(owner, fields, classifier, precomputed, Python.tuple(route_pins, fp_owner,
+                                                                                    py_get(fields, nk[].k__prob_ab)))
+                return owner
             py_setitem(fields, nk[].k_n_support_, _view(owner, n_support.data, k, 0, "<i4", False, context))
             py_setitem(fields, nk[].k_n_iter_, _view(owner, n_iter.data, machines, 0, "<i4", False, context))
         py_setitem(fields, nk[].k_intercept_, intercept_a)
@@ -535,7 +542,7 @@ def _ksvm_import(model: PythonObject, fields: PythonObject, binding: PythonObjec
     `held.plan`, kept, and the array fields re-pointed to the new state's
     views (`_ksvm_pack`)."""
     held.plan.params = _ksvm_import_words(fields, kind, context)
-    var state = kernel_svm_member_state(model, fields, context, svc_builtins(), held.plan)
+    var state = kernel_svm_member_state(model, fields, context, svc_builtins(), held.plan, query=True)
     var owner = _ksvm_pack(model, fields, context, binding, held.plan, state, route_pins, fitted.owner, False, False,
                            PythonObject(None), SvmFpFit())
     held.state = state

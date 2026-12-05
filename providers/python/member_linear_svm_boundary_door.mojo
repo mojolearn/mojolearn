@@ -206,10 +206,18 @@ def linear_svm_member_pack(model: PythonObject, fields: PythonObject, context: P
 
 
 def linear_svm_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding `_w`, `n_iter_`, `objective_` and
     `retcode_` (and the class count of `classes_` for LinearSVC). The caller
-    frees it (`member_free`)."""
+    frees it (`member_free`). `query` True (the public queries' hold miss,
+    `_linear_svm_hold`): only what the old queries read is tested (below)."""
+    # wave 6 lane ANB (`query`): the old queries (f2ed0dbf1e bindings/svc_linear_boundary_unpack.mojo
+    # `linear_svc_codes_unpack` :331-349; bindings/svm_mixture_native_door.mojo `_qn_scores` :62-76) read `_w` by
+    # raw address with no NaN / inf scan, n_features_in_, fit_intercept and classes_, never n_iter_, objective_ or
+    # retcode_. Before, the import's `admit_x` (finite by default) refused a NaN / inf `_w`, and an absent or
+    # unconvertible n_iter_ / objective_ / retcode_ refused the query. Now, on the public miss, `_w` is admitted
+    # without the scan and those three are export words only (0 when absent or not a number; the miss re-points
+    # `_w` alone, so nothing is published from them). The META import is unchanged.
     var nk = svm_keys()
     var svr = Int(plan.params[0]) == LINEAR_SVM_MEMBER_SVR
     var name = String("LinearSVR") if svr else String("LinearSVC")
@@ -221,21 +229,41 @@ def linear_svm_member_state(model: PythonObject, fields: PythonObject, context: 
     if not svr:
         classes = len(svc_field(fields, nk[].k_classes_, "classes_"))
         fits = 1 if classes == 2 else classes
-    var w = admit_x(source, 1, "_w", context)
+    var w = admit_x(source, 1, "_w", context, finite=not query)
     var count = Int(py=w.size)
     if fits < 1 or count % fits != 0:
         raise Error("mojolearn " + name + ": the fitted _w does not hold one column per machine")
-    var objective = svc_field(fields, nk[].k_objective_, "objective_")
-    var retcode = svc_field(fields, nk[].k_retcode_, "retcode_")
     var info = List[Float64](length=2 * fits, fill=0.0)
-    if fits == 1:
-        info[0] = svc_float(objective)
-        info[1] = Float64(svc_int(retcode))
+    var scalars: List[Float64] = [0.0]
+    if query:
+        # Export words only (note above): 0 for anything absent or unconvertible.
+        try:
+            var objective = svc_field(fields, nk[].k_objective_, "objective_")
+            var retcode = svc_field(fields, nk[].k_retcode_, "retcode_")
+            if fits == 1:
+                info[0] = svc_float(objective)
+                info[1] = Float64(svc_int(retcode))
+            else:
+                for fit in range(fits):  # boundary UNPACK: one public scalar per machine
+                    info[2 * fit] = svc_float(objective[fit])
+                    info[2 * fit + 1] = Float64(svc_int(retcode[fit]))
+        except:
+            info = List[Float64](length=2 * fits, fill=0.0)
+        try:
+            scalars[0] = Float64(svc_int(svc_field(fields, nk[].k_n_iter_, "n_iter_")[0]))
+        except:
+            scalars[0] = 0.0
     else:
-        for fit in range(fits):  # boundary UNPACK: one public scalar per machine
-            info[2 * fit] = svc_float(objective[fit])
-            info[2 * fit + 1] = Float64(svc_int(retcode[fit]))
-    var scalars: List[Float64] = [Float64(svc_int(svc_field(fields, nk[].k_n_iter_, "n_iter_")[0]))]
+        var objective = svc_field(fields, nk[].k_objective_, "objective_")
+        var retcode = svc_field(fields, nk[].k_retcode_, "retcode_")
+        if fits == 1:
+            info[0] = svc_float(objective)
+            info[1] = Float64(svc_int(retcode))
+        else:
+            for fit in range(fits):  # boundary UNPACK: one public scalar per machine
+                info[2 * fit] = svc_float(objective[fit])
+                info[2 * fit + 1] = Float64(svc_int(retcode[fit]))
+        scalars[0] = Float64(svc_int(svc_field(fields, nk[].k_n_iter_, "n_iter_")[0]))
     var call = member_new(plan)
     try:
         call.block = LINEAR_SVM_BLOCK_W
@@ -494,7 +522,7 @@ def _linear_svm_hold(model: PythonObject, fields: PythonObject, provider: Python
     words[0] = Float64(LINEAR_SVM_MEMBER_SVR if svr else LINEAR_SVM_MEMBER_SVC)
     words[1] = 1.0 if svc_truthy(svc_field(fields, nk[].k_fit_intercept, "fit_intercept")) else 0.0
     var plan = _linear_svm_public_plan(model, provider, context, svr, words^)
-    var state = linear_svm_member_state(model, fields, context, svc_builtins(), plan)
+    var state = linear_svm_member_state(model, fields, context, svc_builtins(), plan, query=True)
     var owner = _linear_svm_pack_views(model, fields, context, plan, state, provider, svr, False)
     held.plan = plan^
     held.state = state

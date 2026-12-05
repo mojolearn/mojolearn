@@ -141,6 +141,7 @@ from core.xneighbors_member import (
     OC_BLOCK_VECTORS, OC_BLOCK_DUAL, OC_BLOCK_SUPPORT, OC_BLOCK_SCALARS, OC_GAMMA_VALUE, OC_GAMMA_SCALE, OC_GAMMA_AUTO,
     NC_BLOCK_CENTROIDS, NC_BLOCK_STD, NC_BLOCK_DEVIATIONS, NC_BLOCK_PRIOR,
     LOF_BLOCK_ROWS, LOF_BLOCK_DISTANCES, LOF_BLOCK_DENSITIES, LOF_BLOCK_SCORES, LOF_BLOCK_OFFSET,
+    XN_IMPORT_QUERY,
 )
 from neighbors.neighbors_local_run import nc_refuse_metric, nc_check_priors_ndim
 from neighbors.nearest_centroid_run import NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN
@@ -711,11 +712,37 @@ def _f32_block(fields: PythonObject, name: String, ndim: Int, context: PythonObj
     return admit_x(source, ndim, name, context, finite=finite)
 
 
+def _f32_optional(fields: PythonObject, name: String, ndim: Int, count: Int, context: PythonObject) raises -> PythonObject:
+    """A block no query reads, on a public query's hold miss (wave 6 lane ANB, XN_IMPORT_QUERY): the field admitted
+    as `_f32_block(finite=False)` admits it when it is present, admissible and of `count` words; None (not held,
+    never a refusal) otherwise."""
+    var source = py_get(fields, PythonObject(name))
+    if source is None:
+        return PythonObject(None)
+    try:
+        var value = admit_x(source, ndim, name, context, finite=False)
+        if Int(py=value.size) != count:
+            return PythonObject(None)
+        return value
+    except:
+        return PythonObject(None)
+
+
 def _nc_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, finite: Bool = True) raises -> Int:
     # `finite` False (wave 6 audit A4: the public adapter's hold miss): the three float fields are not scanned,
     # as the old door's queries read them by address (a NaN in an assigned or loaded field was not refused).
+    # wave 6 lane ANB (`finite` False): the old queries (f2ed0dbf1e bindings/neighbors_local_native_door.mojo
+    # :618-623) never read deviations_, and no member query reads its block: it is imported only when present
+    # and admissible at its fitted size (`_f32_optional`); else the state does not hold it (XN_IMPORT_QUERY) and
+    # the re-point (`_nc_pack_views`) leaves the field as the model has it. Before, an absent deviations_ refused.
     var centroids = _f32_block(fields, "centroids_", 2, context, finite)
-    var deviations = _f32_block(fields, "deviations_", 2, context, finite)
+    var deviations = PythonObject(None)
+    if finite:
+        deviations = _f32_block(fields, "deviations_", 2, context, finite)
+    else:
+        deviations = _f32_optional(fields, "deviations_", 2, Int(py=centroids.size), context)
+        if deviations is not None and Int(py=deviations.shape[0]) != Int(py=centroids.shape[0]):
+            deviations = PythonObject(None)  # another shape of the same size: not this state's block
     var std = _f32_block(fields, "within_class_std_dev_", 1, context, finite)
     var prior_source = py_get(fields, "class_prior_")
     if prior_source is None:
@@ -732,17 +759,18 @@ def _nc_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, fin
         call.x = MemberMatrix(Int(py=classical_address(centroids)), Int(py=centroids.shape[0]),
             Int(py=centroids.shape[1]))
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = NC_BLOCK_DEVIATIONS
-        call.x = MemberMatrix(Int(py=classical_address(deviations)), Int(py=deviations.shape[0]),
-            Int(py=deviations.shape[1]))
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if deviations is not None:
+            call.block = NC_BLOCK_DEVIATIONS
+            call.x = MemberMatrix(Int(py=classical_address(deviations)), Int(py=deviations.shape[0]),
+                Int(py=deviations.shape[1]))
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = NC_BLOCK_STD
         call.x = MemberMatrix(Int(py=classical_address(std)), 1, features)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = NC_BLOCK_PRIOR
         call.x = MemberMatrix(Int(py=classical_address(prior)), 1, classes, MEMBER_F64)
         call.classes = classes
-        call.flags = MEMBER_IMPORT_DONE
+        call.flags = MEMBER_IMPORT_DONE if finite else MEMBER_IMPORT_DONE | XN_IMPORT_QUERY
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
         member_free(plan, call)
@@ -793,7 +821,16 @@ def _lof_state(fields: PythonObject, context: PythonObject, b: PythonObject, pla
     var fit_x = _f32_block(fields, "_fit_X", 2, context, finite)
     var distances = _f32_block(fields, "_fit_dist", 2, context, finite)
     var densities = _f32_block(fields, "_lrd", 1, context, finite)
-    var scores = _f32_block(fields, "negative_outlier_factor_", 1, context, finite)
+    # wave 6 lane ANB (`finite` False): the old queries (f2ed0dbf1e bindings/neighbors_local_native_door.mojo
+    # `_lof_query_unpack` :374-403) never read negative_outlier_factor_ and no member query reads its block: it is
+    # imported only when present and admissible with one word per fitted row (`_f32_optional`); else the state
+    # does not hold it (XN_IMPORT_QUERY) and the re-point (`_lof_pack_views`) leaves the field as it is. Before,
+    # an absent one refused every query.
+    var scores = PythonObject(None)
+    if finite:
+        scores = _f32_block(fields, "negative_outlier_factor_", 1, context, finite)
+    else:
+        scores = _f32_optional(fields, "negative_outlier_factor_", 1, Int(py=fit_x.shape[0]), context)
     var offset_source = py_get(fields, PythonObject("offset_"))
     var offset: List[Float64] = [0.0]
     if finite:
@@ -805,11 +842,19 @@ def _lof_state(fields: PythonObject, context: PythonObject, b: PythonObject, pla
         # bindings/neighbors_local_native_door.mojo `_lof_query_unpack` :374-403) read offset_ only for a decision
         # or labels, which the adapter reads strictly before the hold (`_lof_offset_word`); the member's scores
         # query takes no offset (core/xneighbors_member.mojo, 0.0 for LOF_RESULT_SCORES). So an absent or
-        # non-number offset_ is no refusal here: 0.0, and a later decision's word read refuses it as before.
+        # non-number offset_ is no refusal here (wave 6 lane ANB: NaN, below, not 0.0), and a later decision's
+        # word read refuses it as before.
         try:
             offset[0] = Float64(py=py_call(b.float, offset_source))
         except:
-            offset[0] = 0.0
+            # wave 6 lane ANB: NaN, the adapter's word for an unreadable offset_ (`_lof_offset_word`), so a
+            # decision whose strict read gives a NaN offset_ and hits this state computes with that same NaN.
+            var unread = Float64(0.0)
+            offset[0] = unread / unread
+    else:
+        # wave 6 lane ANB: absent (score_samples only reaches here): NaN, the adapter's word (above).
+        var unread = Float64(0.0)
+        offset[0] = unread / unread
     var call = member_new(plan)
     try:
         call.block = LOF_BLOCK_ROWS
@@ -822,12 +867,13 @@ def _lof_state(fields: PythonObject, context: PythonObject, b: PythonObject, pla
         call.block = LOF_BLOCK_DENSITIES
         call.x = MemberMatrix(Int(py=classical_address(densities)), 1, Int(py=densities.size))
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = LOF_BLOCK_SCORES
-        call.x = MemberMatrix(Int(py=classical_address(scores)), 1, Int(py=scores.size))
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if scores is not None:
+            call.block = LOF_BLOCK_SCORES
+            call.x = MemberMatrix(Int(py=classical_address(scores)), 1, Int(py=scores.size))
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = LOF_BLOCK_OFFSET
         call.x = MemberMatrix(Int(offset.unsafe_ptr()), 1, 1, MEMBER_F64)
-        call.flags = MEMBER_IMPORT_DONE
+        call.flags = MEMBER_IMPORT_DONE if finite else MEMBER_IMPORT_DONE | XN_IMPORT_QUERY
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
         member_free(plan, call)
@@ -899,14 +945,43 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
     # takes no kernel gamma). So there those two are no refusal: n_iter_ absent or not an integer imports as 0,
     # a precomputed _gamma absent or not a number as 0.0.
     var lenient = not finite
-    if (support_source is None or offset_source is None or (gamma_source is None and not (lenient and precomputed))
+    # wave 6 lane ANB (`finite` False): support_ is read by the old queries only under a precomputed kernel
+    # (`oc_query_unpack` :293), and offset_ only for decision_function / predict, which the adapter reads strictly
+    # before the hold (`_oc_query_words`, its per-kind word). So, on the public miss, a non-precomputed model's
+    # support_ is imported only when present and admissible with one index per dual coefficient (else the state
+    # does not hold it, XN_IMPORT_QUERY, and `_oc_pack_views` leaves the field as it is), and an absent or
+    # unconvertible offset_ (score_samples) imports as NaN, the adapter's word for it (below).
+    # Before, either refused score_samples (and an absent support_ every query).
+    var support_optional = lenient and not precomputed
+    if ((support_source is None and not support_optional) or (offset_source is None and not lenient)
+            or (gamma_source is None and not (lenient and precomputed))
             or (iterations_source is None and not lenient)):
         raise Error("NotFittedError: this member is not fitted yet")
-    var support_view = admit_c_view(support_source, "support_", context)
-    var supports = Int(py=support_view.size)
-    var support = admitted_storage_native([supports], "<i4", context, as_array=True)
-    labels_cast(Int(py=classical_address(support_view)), admitted_dtype(support_view, context),
-        Int(py=classical_address(support)), "<i4", supports, context)
+    var support_view = PythonObject(None)
+    var support = PythonObject(None)
+    var supports = 0
+    if support_optional:
+        if support_source is not None:
+            # Every call that can raise comes before the assignments (no PythonObject is reassigned in the except
+            # arm: bindings/trees_public_forest_door.mojo `_float_or_absent`'s note, modular/modular#7546).
+            try:
+                var view = admit_c_view(support_source, "support_", context)
+                var count = Int(py=view.size)
+                if count == Int(py=dual.size):
+                    var narrowed = admitted_storage_native([count], "<i4", context, as_array=True)
+                    labels_cast(Int(py=classical_address(view)), admitted_dtype(view, context),
+                        Int(py=classical_address(narrowed)), "<i4", count, context)
+                    support_view = view
+                    support = narrowed
+                    supports = count
+            except:
+                supports = 0
+    else:
+        support_view = admit_c_view(support_source, "support_", context)
+        supports = Int(py=support_view.size)
+        support = admitted_storage_native([supports], "<i4", context, as_array=True)
+        labels_cast(Int(py=classical_address(support_view)), admitted_dtype(support_view, context),
+            Int(py=classical_address(support)), "<i4", supports, context)
     var gamma = 0.0
     if lenient and precomputed:
         if gamma_source is not None:
@@ -916,7 +991,20 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
                 gamma = 0.0
     else:
         gamma = Float64(py=py_call(b.float, gamma_source))
-    var offset = Float64(py=py_call(b.float, offset_source))
+    var offset = 0.0
+    if lenient:
+        # Absent or not a number (score_samples only reaches here: a decision's lookup read it strictly): NaN, the
+        # adapter's word (`_oc_query_words`), so a decision whose offset_ is a NaN number and hits this state
+        # computes with that same NaN.
+        var nan = Float64(0.0)
+        offset = nan / nan
+        if offset_source is not None:
+            try:
+                offset = Float64(py=py_call(b.float, offset_source))
+            except:
+                offset = nan / nan
+    else:
+        offset = Float64(py=py_call(b.float, offset_source))
     var iterations = 0
     if lenient:
         if iterations_source is not None:
@@ -937,12 +1025,13 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
         call.block = OC_BLOCK_DUAL
         call.x = MemberMatrix(Int(py=classical_address(dual)), 1, Int(py=dual.size))
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
-        call.block = OC_BLOCK_SUPPORT
-        call.x = MemberMatrix(Int(py=classical_address(support)), 1, supports, MEMBER_I32)
-        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if support is not None:
+            call.block = OC_BLOCK_SUPPORT
+            call.x = MemberMatrix(Int(py=classical_address(support)), 1, supports, MEMBER_I32)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = OC_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 4, MEMBER_F64)
-        call.flags = MEMBER_IMPORT_DONE
+        call.flags = MEMBER_IMPORT_DONE if finite else MEMBER_IMPORT_DONE | XN_IMPORT_QUERY
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
         member_free(plan, call)

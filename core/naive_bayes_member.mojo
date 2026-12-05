@@ -231,6 +231,16 @@ comptime NB_FIT_ROWS_TAKEN = 1
 # float32): the door's `_predict_log_proba` and `_joint_log_proba`.
 comptime NB_QUERY_LOG_PROBA = 1
 comptime NB_QUERY_JOINT = 2
+# MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by
+# the public doors' query imports, providers/python/member_naive_bayes_boundary_door.mojo
+# `naive_bayes_query_state`): a SCORING state. Only the blocks the scoring program reads must be whole (GaussianNB
+# theta_, var_, _const; MultinomialNB feature_log_prob_ and class_log_prior_; ComplementNB feature_log_prob_ and,
+# with one class, class_log_prior_; BernoulliNB _w and _bias; CategoricalNB _flp, class_log_prior_ and
+# n_categories_); every other block is held whole or not at all (empty), and an export of a block the state does
+# not hold answers zero rows (`_export`), so a caller publishes nothing for it. Such a state is imported with
+# parameter word [2] 0.0, so a partial_fit (whose words carry 1.0) never continues from it. Off (every other
+# caller): every block must be whole, as before.
+comptime NB_IMPORT_SCORED = 1125899906842624
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -1633,6 +1643,39 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     return MemberMatrix(Int(slot[].bias.unsafe_ptr()), 1, K)
 
 
+def _block_words(slot: _Slot, block: Int) -> Int:
+    """The words a fitted block holds (0: a scoring state does not hold it, NB_IMPORT_SCORED)."""
+    if block == NB_BLOCK_THETA:
+        return len(slot[].theta)
+    if block == NB_BLOCK_VAR:
+        return len(slot[].variance)
+    if block == NB_BLOCK_CONST:
+        return len(slot[].constant)
+    if block == NB_BLOCK_CLASS_COUNT:
+        return len(slot[].class_count)
+    if block == NB_BLOCK_CLASS_PRIOR:
+        return len(slot[].class_prior)
+    if block == NB_BLOCK_RAW_VAR:
+        return len(slot[].raw_variance)
+    if block == NB_BLOCK_LOG_PROB:
+        return len(slot[].log_prob)
+    if block == NB_BLOCK_LOG_PRIOR:
+        return len(slot[].log_prior)
+    if block == NB_BLOCK_FEATURE_COUNT:
+        return len(slot[].feature_count)
+    if block == NB_BLOCK_W:
+        return len(slot[].w)
+    if block == NB_BLOCK_CATEGORIES:
+        return len(slot[].categories)
+    return len(slot[].bias)
+
+
+def _held(words: Int, full: Int, scored: Bool) -> Bool:
+    """A block's completeness at MEMBER_IMPORT_DONE: whole, or (a scoring state, NB_IMPORT_SCORED, for a block
+    its scoring does not read) not held at all."""
+    return words == full or (scored and words == 0)
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
@@ -1649,6 +1692,10 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif _has_block(kind, block):
         call[].dst = _block_view(slot, block)
+        if _block_words(slot, block) == 0:
+            # A block a scoring state does not hold (NB_IMPORT_SCORED): zero rows, so nothing is published.
+            # A fitted state holds every block (K, d >= 1): this never applies to it.
+            call[].dst.rows = 0
     else:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
@@ -1717,18 +1764,25 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     var K = Int(slot[].scalars[1])
-    var whole = d >= 1 and K >= 1 and len(slot[].class_count) == K
+    # NB_IMPORT_SCORED: the blocks the scoring program does not read may be absent (`_held`); every scored block
+    # is whole as before. Off: `_held` is plain equality, the old rule word for word.
+    var scored = (call[].flags & NB_IMPORT_SCORED) != 0
+    var whole = d >= 1 and K >= 1 and _held(len(slot[].class_count), K, scored)
     if kind == NB_KIND_CATEGORICAL:
         var cmax = Int(slot[].scalars[2])
         whole = (whole and cmax >= 1 and len(slot[].log_prob) == d * K * cmax and len(slot[].log_prior) == K
-                 and len(slot[].feature_count) == d * K * cmax and len(slot[].categories) == d)
+                 and _held(len(slot[].feature_count), d * K * cmax, scored) and len(slot[].categories) == d)
     elif kind == NB_KIND_GAUSSIAN:
         whole = (whole and len(slot[].theta) == K * d and len(slot[].variance) == K * d and len(slot[].constant) == K
-                 and len(slot[].class_prior) == K and len(slot[].raw_variance) == K * d)
+                 and _held(len(slot[].class_prior), K, scored) and _held(len(slot[].raw_variance), K * d, scored))
     else:
-        whole = (whole and len(slot[].log_prob) == K * d and len(slot[].log_prior) == K
-                 and len(slot[].feature_count) == K * d)
-        if kind == NB_KIND_BERNOULLI:
+        # BernoulliNB scores from _w / _bias only; ComplementNB reads class_log_prior_ with one class only.
+        var bernoulli = kind == NB_KIND_BERNOULLI
+        var prior_read = kind == NB_KIND_MULTINOMIAL or (kind == NB_KIND_COMPLEMENT and K == 1)
+        whole = (whole and _held(len(slot[].log_prob), K * d, scored and bernoulli)
+                 and _held(len(slot[].log_prior), K, scored and not prior_read)
+                 and _held(len(slot[].feature_count), K * d, scored))
+        if bernoulli:
             whole = whole and len(slot[].w) == K * d and len(slot[].bias) == K
     if not whole:
         raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")

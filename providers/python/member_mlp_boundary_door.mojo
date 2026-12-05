@@ -335,7 +335,7 @@ def _mlp_owner(model: PythonObject, fields: PythonObject, kind: Int, context: Py
 
 
 def _mlp_fields_import(fields: PythonObject, context: PythonObject, plan: MemberPlan, columns: Int,
-    check_outputs: Bool, mut call: MemberCall) raises:
+    check_outputs: Bool, mut call: MemberCall, query: Bool = False) raises:
     """IMPORT the fitted layers and counters of `fields` into `call.state`:
     the estimator's own admission and packing of its layers against
     `columns` (`_mlp_pack`, one copy), as the old door's predict and
@@ -359,11 +359,36 @@ def _mlp_fields_import(fields: PythonObject, context: PythonObject, plan: Member
     if plan.kind == 1:
         var labels = py_get(fields, nk[].k_classes_)
         classes = len(labels) if labels is not None else (2 if outputs == 1 else outputs)
-    var n_iter = xseq_int(py_get(fields, nk[].k_n_iter_, PythonObject(0)))
+    var counters: List[Float64] = [0.0, 0.0, 0.0, 0.0]
+    if query:
+        # wave 6 lane ANB (`query`: the predict's hold miss): the old predict (f2ed0dbf1e
+        # bindings/xseq_neural_native_door.mojo `xseq_mlp` :1840-1880) never read n_iter_, loss_, best_loss_ or t_.
+        # Before, a present None (scikit-learn leaves best_loss_ None under early_stopping) or a non-number refused
+        # predict. Now each is an export word only (the miss re-points coefs_ / intercepts_ alone), 0 when absent
+        # or not convertible. The partial_fit and META imports keep their conversions.
+        try:
+            counters[0] = Float64(xseq_int(py_get(fields, nk[].k_n_iter_, PythonObject(0))))
+        except:
+            counters[0] = 0.0
+        try:
+            counters[1] = xseq_float(py_get(fields, nk[].k_loss_, PythonObject(0.0)))
+        except:
+            counters[1] = 0.0
+        try:
+            counters[2] = xseq_float(py_get(fields, nk[].k_best_loss_, PythonObject(0.0)))
+        except:
+            counters[2] = 0.0
+        try:
+            counters[3] = Float64(xseq_int(py_get(fields, nk[].k_t_, PythonObject(0))))
+        except:
+            counters[3] = 0.0
+    else:
+        counters[0] = Float64(xseq_int(py_get(fields, nk[].k_n_iter_, PythonObject(0))))
+        counters[1] = xseq_float(py_get(fields, nk[].k_loss_, PythonObject(0.0)))
+        counters[2] = xseq_float(py_get(fields, nk[].k_best_loss_, PythonObject(0.0)))
+        counters[3] = Float64(xseq_int(py_get(fields, nk[].k_t_, PythonObject(0))))
     var scalars: List[Float64] = [
-        Float64(n_iter), xseq_float(py_get(fields, nk[].k_loss_, PythonObject(0.0))),
-        xseq_float(py_get(fields, nk[].k_best_loss_, PythonObject(0.0))),
-        Float64(xseq_int(py_get(fields, nk[].k_t_, PythonObject(0)))), Float64(out_act), Float64(outputs),
+        counters[0], counters[1], counters[2], counters[3], Float64(out_act), Float64(outputs),
         Float64(classes), Float64(columns),
     ]
     call.block = MEMBER_BLOCK_FAMILY
@@ -726,7 +751,7 @@ def _mlp_public_forward(model: PythonObject, fields: PythonObject, source: Pytho
         var owner = _mlp_owner(model, fields, kind, context, True)
         var fit = member_new(owner.plan)
         try:
-            _mlp_fields_import(fields, context, owner.plan, columns, True, fit)
+            _mlp_fields_import(fields, context, owner.plan, columns, True, fit, query=True)
         except error:
             member_free(owner.plan, fit)
             raise error^

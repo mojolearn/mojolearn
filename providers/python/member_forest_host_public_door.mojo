@@ -54,7 +54,7 @@ def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, 
     for i in range(5):  # driver-loop: the five fixed forest model buffers
         _ = py_call(arrays.append, host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", host))
     var owner = forest_host_public_plan(model, context, host_tree_key(host))
-    var state = forest_member_state_common(model, context, owner.plan)
+    var state = forest_member_state_common(model, context, owner.plan, query=True)
     # Every object whose identity is a view word is pinned (wave 5 audit A3): the family, engine, is_classifier
     # and n_classes_ objects were keyed by address without a pin, so a freed one's address could be reused by a
     # different value and still match. Built here, on a miss only.

@@ -582,8 +582,11 @@ def _lof_offset_word(fields: PythonObject, strict: Bool) raises -> Float64:
     """offset_ as the state's word (the member negates it: the old door's
     shift). `strict` (decision_function, predict): the old door's reads and
     refusals (an exact float read directly, else float(-offset_)).
-    score_samples never read offset_: an unreadable value is a NaN word (a
-    miss; its import raises where the value cannot be used)."""
+    score_samples never read offset_: an unreadable value is a NaN word (the
+    hold's word compare takes NaN as equal to NaN, so the score_samples hold
+    keeps matching; the import takes NaN too, `_lof_state`, so a decision
+    whose strict read gives a NaN offset_ and hits that state computes with
+    the same NaN the old door read)."""
     if strict:
         return _lof_offset_value(fields)
     try:
@@ -620,6 +623,7 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
     var k = 0
     var lrd_address = 0
     var score_address = 0
+    var scores_held = True
     var offset = Float64(0.0)
     try:
         if fit:
@@ -642,6 +646,8 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
         call.block = LOF_BLOCK_SCORES
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         score_address = call.dst.data
+        # Zero rows: a query state that does not hold negative_outlier_factor_ (XN_IMPORT_QUERY, wave 6 lane ANB).
+        scores_held = call.dst.rows > 0
         call.block = LOF_BLOCK_OFFSET
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         offset = _LOF_F64P(unsafe_from_address=call.dst.data)[0]
@@ -671,8 +677,9 @@ def _lof_pack_views(model: PythonObject, fields: PythonObject, binding: PythonOb
         py_setitem(fields, "n_neighbors_", PythonObject(k))
         py_setitem(fields, "n_features_in_", PythonObject(features))
         py_setitem(fields, "n_samples_fit_", PythonObject(rows))
-    py_setitem(fields, "negative_outlier_factor_", member_view_native_array(owner, score_address, rows, 0, "<f4",
-        context))
+    if scores_held:
+        py_setitem(fields, "negative_outlier_factor_", member_view_native_array(owner, score_address, rows, 0, "<f4",
+            context))
     if fit:
         py_setitem(fields, "offset_", PythonObject(offset))
     return owner
@@ -896,26 +903,44 @@ def _oc_word(fields: PythonObject, key: PythonObject, name: String, context: Pyt
 
 
 def _oc_query_words(fields: PythonObject, kernel: PythonObject, precomputed: Bool, context: PythonObject,
-    strict: Bool) raises -> List[Float64]:
-    """[precomputed, kernel code, degree, coef0, _gamma, offset_]."""
+    strict: Bool, scores: Bool = False) raises -> List[Float64]:
+    """[precomputed, kernel code, degree, coef0, _gamma, offset_].
+
+    THE OFFSET WORD PER KIND (wave 6 lane ANB): the old score_samples (f2ed0dbf1e
+    bindings/svc_ocsvm_boundary_unpack.mojo `oc_query_unpack` :252-312) never read offset_; decision_function
+    and predict read it strictly on every call (:286, :311-312). `scores`: offset_ is read leniently, strict or
+    not: its value, or NaN when absent or not a number (the hold's word compare takes NaN as equal to NaN, so a
+    score_samples hold keeps matching; the import takes NaN too, `_ocsvm_state`). Otherwise offset_ is read
+    STRICTLY, at the lookup too: the old per-call refusal, at the same point (nothing runs between this lookup
+    and the miss's strict read), so a decision never hits a state a score_samples imported without an offset_;
+    a decision whose offset_ is a NaN number and hits such a state computes with that same NaN. Before, the
+    miss's strict read refused score_samples of a model whose offset_ was absent, and the decision lookup read
+    offset_ leniently (a NaN word) only to refuse at the miss."""
     var nk = svm_keys()
+    var offset = Float64(0.0)
+    if scores:
+        try:
+            offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
+        except:
+            var nan = Float64(0.0)
+            offset = nan / nan
+    else:
+        offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
     if strict:
-        var offset = _oc_float(svc_field(fields, nk[].k_offset_, "offset_"), context)
         if precomputed:
             return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
         return [0.0, Float64(_oc_kernel_code(kernel, context)),
             Float64(_oc_int(svc_field(fields, nk[].k_degree, "degree"), context)),
             _oc_float(svc_field(fields, nk[].k_coef0, "coef0"), context),
             _oc_float(svc_field(fields, nk[].k__gamma, "_gamma"), context), offset]
-    var offset = _oc_word(fields, nk[].k_offset_, "offset_", context, False)
     if precomputed:
         return [1.0, 0.0, 0.0, 0.0, 0.0, offset]
     var code = Float64(0.0)
     try:
         code = Float64(_oc_kernel_code(kernel, context))
     except:
-        var unread = Float64(0.0)
-        code = unread / unread
+        var nan = Float64(0.0)
+        code = nan / nan
     return [0.0, code, _oc_word(fields, nk[].k_degree, "degree", context, True),
         _oc_word(fields, nk[].k_coef0, "coef0", context, False),
         _oc_word(fields, nk[].k__gamma, "_gamma", context, False), offset]
@@ -929,6 +954,7 @@ def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     filled here from the fitted gamma and offset)."""
     var call = MemberCall(plan.route, state)
     var support_address = 0
+    var support_held = True
     var vectors_address = 0
     var dual_address = 0
     var supports = 0
@@ -949,6 +975,8 @@ def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         support_address = call.dst.data
         supports = call.dst.cols
+        # Zero rows: a non-precomputed query state that does not hold support_ (XN_IMPORT_QUERY, wave 6 lane ANB).
+        support_held = call.dst.rows > 0
         call.block = OC_BLOCK_VECTORS
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         vectors_address = call.dst.data
@@ -969,8 +997,11 @@ def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     var nk = svm_keys()
     if fit:
         py_setitem(fields, nk[].k__gamma, PythonObject(gamma))
-    var support = member_view_native_array(owner, support_address, supports, 0, "<i4", context)
-    py_setitem(fields, nk[].k_support_, support)
+    # A support_ the state does not hold stays the model's field (not re-pointed), keyed as the query keys it.
+    var support = py_get(fields, PythonObject("support_"), PythonObject(None))
+    if support_held:
+        support = member_view_native_array(owner, support_address, supports, 0, "<i4", context)
+        py_setitem(fields, nk[].k_support_, support)
     var vectors = member_view_native_array(owner, vectors_address, supports, width, "<f4", context)
     py_setitem(fields, nk[].k_support_vectors_, vectors)
     var dual = member_view_native_array(owner, dual_address, 1, supports, "<f4", context)
@@ -978,7 +1009,7 @@ def _oc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     var keys = List[Int](capacity=6)
     member_held_key(keys, vectors, vectors_address)
     member_held_key(keys, dual, dual_address)
-    member_held_key(keys, support, support_address)
+    member_held_key(keys, support, support_address if support_held else _field_address(support))
     member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, nk[].k_intercept_, svc_scalar_array(-rho, "<f4", context))
@@ -1059,10 +1090,11 @@ def _oc_public_query(model: PythonObject, binding: PythonObject, source: PythonO
     member_held_key(keys, sv, _field_address(sv))
     member_held_key(keys, dual, _field_address(dual))
     member_held_key(keys, support, _field_address(support))
-    var words = _oc_query_words(fields, kernel, precomputed, context, False)
+    var scores = kind == LOF_RESULT_SCORES
+    var words = _oc_query_words(fields, kernel, precomputed, context, False, scores)
     var held = member_held_object_view(model, binding, context, keys, words)
     if not held.published:
-        words = _oc_query_words(fields, kernel, precomputed, context, True)
+        words = _oc_query_words(fields, kernel, precomputed, context, True, scores)
         var b = _loc_b()
         var pins = PythonObject(None)
         var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_OCSVM, pins)
@@ -1594,6 +1626,7 @@ def _nc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     var centroids_address = 0
     var features = 0
     var deviations_address = 0
+    var deviations_held = True
     var std_address = 0
     try:
         call.block = NC_BLOCK_PRIOR
@@ -1607,6 +1640,8 @@ def _nc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
         call.block = NC_BLOCK_DEVIATIONS
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         deviations_address = call.dst.data
+        # Zero rows: a query state that does not hold deviations_ (core/xneighbors_member.mojo XN_IMPORT_QUERY).
+        deviations_held = call.dst.rows > 0
         call.block = NC_BLOCK_STD
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         std_address = call.dst.data
@@ -1621,8 +1656,9 @@ def _nc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     py_setitem(fields, "class_prior_", prior)
     var centroids = member_view_native_array(owner, centroids_address, classes, features, "<f4", context)
     py_setitem(fields, "centroids_", centroids)
-    py_setitem(fields, "deviations_", member_view_native_array(owner, deviations_address, classes, features, "<f4",
-        context))
+    if deviations_held:
+        py_setitem(fields, "deviations_", member_view_native_array(owner, deviations_address, classes, features,
+            "<f4", context))
     var std = member_view_native_array(owner, std_address, features, 0, "<f4", context)
     py_setitem(fields, "within_class_std_dev_", std)
     var keys = List[Int](capacity=6)
