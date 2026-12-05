@@ -150,11 +150,11 @@ from bindings.decomp_kit_native_door import (
     decomp_entries_routed, decomp_entries_ref, decomp_resident_binding, decomp_resident_drop,
     decomp_kit_unpack, decomp_seed as kit_seed, decomp_seed_word, XD_SPARSE_ALGOS, _repr as kit_repr,
     decomp_mode as kit_mode, decomp_shape as kit_shape, decomp_resident_freeze,
-    # the kit doors' `_M.from_input` (MinCovDet / EllipticEnvelope, the dictionary learners, the sparse PCAs,
-    # SparseCoder): the old doors' X / code / dictionary / start-matrix admission and its words ("X: input must
-    # be finite; NaN/inf are unsupported", "mojolearn: X must be 2-D ..."), not bindings/decomp_inputs_unpack's
-    decomp_input as kit_input,
 )
+# `kit_input`: the kit doors' `_M.from_input` (MinCovDet / EllipticEnvelope, the dictionary learners, the sparse
+# PCAs, SparseCoder): the old doors' X / code / dictionary / start-matrix admission and its words ("X: input must
+# be finite; NaN/inf are unsupported", "mojolearn: X must be 2-D ..."), not bindings/decomp_inputs_unpack's
+from bindings.decomp_kit_native_door import decomp_input as kit_input
 from bindings.decomp_owner_common_unpack import (
     decomp_eq, decomp_int, decomp_float, decomp_seed, decomp_repr, decomp_f32, decomp_le,
 )
