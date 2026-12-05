@@ -78,7 +78,8 @@ from transformer.causal_lm_public_impl import (
     causal_lm_rows_done, causal_lm_join_resident, causal_lm_join_continuation,
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_drop_eos,
     causal_lm_utf8_cut, causal_lm_store_ids, causal_lm_flags_as_ints,
-    causal_lm_restore_rows,
+    causal_lm_restore_rows, causal_lm_tokens_from_record, causal_lm_last_ids,
+    causal_lm_row_flags_put, causal_lm_row_flags_take, causal_lm_span_overlaps,
 )
 
 
@@ -3053,9 +3054,9 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     var lens = generation_array([b], "i")
     var fin_p = i32_ptr(_addr(fin, keep))
     var lens_p = i32_ptr(_addr(lens, keep))
-    for r in range(b):  # driver-loop: over batch rows (row flags, no data)
-        fin_p[r] = Int32(1 if s.finished[r] else 0)
-        lens_p[r] = Int32(s.lengths[r])
+    # The row words into the program's row arrays (typed; `fin` / `lens` are
+    # held by `keep` to the end of the read).
+    causal_lm_row_flags_put(s.finished, s.lengths, fin_p, lens_p)
     var a: List[Int] = [_weight_addr(mf["_embed"], keep), pn,
                         0 if mw.head_packed else _weight_addr(mf["_head"], keep),
                         _addr(s.current, keep), _addr(tokens, keep), Int(fin_p), Int(lens_p)]
@@ -3259,21 +3260,16 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     _writeback(copies)
     if forwards > 0:
         py_setattr(s.state, "positions", PythonObject(positions + length + forwards - 1))
-    for r in range(b):  # driver-loop: over batch rows (row flags, no data)
-        s.finished[r] = fin_p[r] != 0
-        s.lengths[r] = Int(lens_p[r])
+    causal_lm_row_flags_take(fin_p, lens_p, s.finished, s.lengths)
     s.produced += wrote
     var out = generation_array([b, wrote], "i")
     if wrote > 0:
-        var toks = List[Int32](capacity=wrote * b)
+        # The committed token record, read in place (before: copied into a
+        # List[Int32] first, then reordered from the list).
         var tp = i32_ptr(_addr(tokens, keep))
-        for k in range(wrote * b):  # driver-loop: over the committed token record (id words, no data)
-            toks.append(tp[k])
-        causal_lm_tokens_row_major(toks, i32_ptr(_addr(out, keep)), b, wrote)
+        causal_lm_tokens_from_record(tp, i32_ptr(_addr(out, keep)), b, wrote)
         var current = generation_array([b, 1], "i")
-        var cur = i32_ptr(_addr(current, keep))
-        for r in range(b):  # driver-loop: over batch rows (the last committed ids, no data)
-            cur[r] = tp[(wrote - 1) * b + r]
+        causal_lm_last_ids(tp, i32_ptr(_addr(current, keep)), b, wrote)
         s.current = current
     var failure = String("")
     if bad >= 0:
@@ -3315,11 +3311,8 @@ def _resident_read_disjoint_state(mut mods: NativeModules, model: PythonObject, 
                 var size = Int(py=view.nbytes)
                 if start <= 0 or size <= 0:
                     return False
-                for j in range(len(starts)):  # driver-loop: native interval overlap, no Python element dispatch
-                    # Differences avoid address+length overflow at the span end.
-                    if (start <= starts[j] and starts[j] - start < size
-                            or starts[j] < start and start - starts[j] < sizes[j]):
-                        return False
+                if causal_lm_span_overlaps(starts, sizes, start, size):
+                    return False
                 starts.append(start)
                 sizes.append(size)
                 _ = view
@@ -3369,10 +3362,8 @@ def _resident_read_disjoint_state(mut mods: NativeModules, model: PythonObject, 
                 var size = Int(py=view.nbytes)
                 if start <= 0 or size <= 0:
                     return False
-                for j in range(len(starts)):  # driver-loop: native byte-span overlap test
-                    if (start <= starts[j] and starts[j] - start < size
-                            or starts[j] < start and start - starts[j] < sizes[j]):
-                        return False
+                if causal_lm_span_overlaps(starts, sizes, start, size):
+                    return False
                 _ = view
     except:
         # Admission is only a route decision; the existing forward diagnoses
@@ -3820,6 +3811,12 @@ def _causal_digest_members(mut mods: NativeModules, model: PythonObject, mut mem
         _digest_array_member(members, pins, sources, String("norm"), model._norm)
     _digest_array_member(members, pins, sources, String("head"), model._head)
     var kind = String(model.kind)
+    # A Mamba-1 model's state profile: the model owner's typed word
+    # (`CausalModelWords.mamba1_profile`, read once per model generation from
+    # the same admitted registry), taken at the first Mamba-1 layer, where the
+    # registry value was read before (by name, once per layer).
+    var profile_word = 0
+    var profile_read = False
     for i in range(len(model._blocks)):  # driver-loop: over model layers
         var blk = _block(mods, model, i)
         _causal_array_guard()
@@ -3835,7 +3832,13 @@ def _causal_digest_members(mut mods: NativeModules, model: PythonObject, mut mem
         elif kind == "mamba2":
             _digest_scalar_member(members, at + "dt_limit", blk["dt_limit"])
         else:
-            _digest_scalar_member(members, at + "mamba1_profile", model._native_entries["mamba1_profile"])
+            if not profile_read:
+                var model_held = causal_model_owner(mods, model)
+                profile_word = model_held.downcast_value_ptr[CausalModelOwner]()[].words.mamba1_profile
+                _ = model_held
+                profile_read = True
+            # str() of the same int: the text the digest always hashed.
+            _digest_scalar_member(members, at + "mamba1_profile", PythonObject(profile_word))
         for j in range(len(blk["_w"])):  # driver-loop: over block weight slots
             if blk["_w"][j] is not None:
                 _digest_array_member(members, pins, sources, at + "w" + String(j), blk["_w"][j])
@@ -4136,7 +4139,14 @@ def causal_lm_resume_binding(mut mods: NativeModules, model: PythonObject, check
         if len(checkpoint["layers"]) != len(s[].state.layers):
             raise Error("generation: checkpoint layer count differs")
         var kind = String(model.kind)
-        var profile = Int(py=model._native_entries["mamba1_profile"]) if kind == "mamba1" else 1
+        # The Mamba-1 profile from the model owner's typed word, as the
+        # snapshot reads it (before: the registry value by name). The owner
+        # is on this capture already (the stream's state allocation took it).
+        var profile = 1
+        if kind == "mamba1":
+            var model_held = causal_model_owner(mods, model)
+            profile = model_held.downcast_value_ptr[CausalModelOwner]()[].words.mamba1_profile
+            _ = model_held
         var arrays = _state_arrays(kind, profile)
         var parallel = py_get(model._native_entries, "parallel_call")
         for i in range(len(s[].state.layers)):  # driver-loop: over model layer states
