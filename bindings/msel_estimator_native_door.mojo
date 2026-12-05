@@ -22,6 +22,11 @@ from bindings.mode_answer_door import answer_mode_python
 from core.mode_answer import MODE_FAMILY_MSEL
 from core.device_route import device_cpu_fast
 from bindings.msel_member_device_unpack import msel_member_host_folds
+# A built-in schedule parameter's clone by the optimizer owner's typed getstate / setstate (lane LEFT, wave 6).
+from bindings.optimizer_schedule_native_door import schedule_run
+from bindings.optimizer_admission_door import opt_guards
+from bindings.optimizer_public_door import door_ready
+from bindings.optimizer_keys_unpack import OPTIMIZER_OPN_SCHEDULE_GETSTATE, OPTIMIZER_OPN_SCHEDULE_SETSTATE
 
 
 def msel_estimator_plan(model: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -583,14 +588,21 @@ def msel_clone_parameter(value: PythonObject, context: PythonObject, depth: Int 
         var classes = schedules["schedules"]
         for k in range(len(classes)):  # driver-loop: over the connected built-in schedule classes (six)
             if kind is classes[k]:
-                var entry = context["family_msel_schedule_entry"]
-                if py_type(entry) is not py_type(b.len):
-                    raise Error("ImportError: native schedule cloning requires the compiled optimizer entry")
-                var state = py_call(entry, PythonObject("schedule_getstate"), value, Python.tuple(),
-                                    PythonObject(None), schedules)
+                # TYPED CALLS (lane LEFT, wave 6): the optimizer owner's getstate and setstate are the typed body
+                # `schedule_run` (bindings/optimizer_schedule_native_door.mojo), called as the sequence family's
+                # door calls it (bindings/sequence_optimizer_native_door.mojo:690), each after the two guards the
+                # optimizer router ran for the same names on this context (bindings/optimizer_native_router_door.mojo
+                # `optimizer_native`: `opt_guards` :626, `door_ready` :631, then `schedule_run` :666): the same
+                # refusals in the same order. Before, both went by NAME through the optimizer image's compiled
+                # export (`family_msel_schedule_entry`, `py_call(entry, "schedule_getstate", value, (), None, ...)`)
+                # with boxed values; that entry, and its "not compiled" refusal, are no longer needed.
+                opt_guards(schedules)
+                door_ready(schedules)
+                var state = schedule_run(OPTIMIZER_OPN_SCHEDULE_GETSTATE, value, Python.tuple(), schedules)
                 var fresh = native_storage_allocate(kind)
-                _ = py_call(entry, PythonObject("schedule_setstate"), fresh, Python.tuple(state),
-                            PythonObject(None), schedules)
+                opt_guards(schedules)
+                door_ready(schedules)
+                _ = schedule_run(OPTIMIZER_OPN_SCHEDULE_SETSTATE, fresh, Python.tuple(state), schedules)
                 return fresh
     # A numpy RandomState (msel_rng_record above): a fresh RandomState of the same state, as scikit-learn's
     # clone gives. Read only for a value every branch above declined.
