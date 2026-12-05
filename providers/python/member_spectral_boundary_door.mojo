@@ -540,6 +540,18 @@ def spectral_member_state(model: PythonObject, fields: PythonObject, context: Py
     AN): an n_iter_assign_ that is not a number imports as -1 instead of a
     refusal, as the old predict (f2ed0dbf1e bindings/cfb_spectral_door.mojo
     `_sc_predict` :1020-1113) never read it."""
+    var lent = PythonObject(None)
+    return _spectral_state(model, fields, context, plan, query, False, lent)
+
+
+def _spectral_state(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    query: Bool, lend: Bool, mut lent: PythonObject) raises -> Int:
+    """`spectral_member_state`. `lend` (the public predict's hold miss, lane SAVE-F, w7b F4): the admitted
+    training rows, when they are an exact mojolearn Array (`_fit_X` itself, or the admission's cast copy: the
+    fit's own rule for a lent X, so the first resident predict can freeze it as the old door froze `_fit_X`),
+    are LENT to the state (IMPORT with MEMBER_REFS_LENT: no copy) and returned in `lent` for the caller's held
+    owner to pin for the state's life; the old predict read `_fit_X` by address on every call. The META import
+    (`lend` False) copies, as before."""
     classical_connect_numpy(context)
     if Int(plan.params[0]) == _KIND_EMBEDDING:
         return _se_state(fields, context, plan)
@@ -575,9 +587,15 @@ def spectral_member_state(model: PythonObject, fields: PythonObject, context: Py
         else:
             assigned = Float64(py=iterations)
     var scalars: List[Float64] = [Float64(k), assigned]
+    # Lent only when `_fit_X` is an exact mojolearn Array that is no held owner's view (`_pin` None: a loaded,
+    # unpickled or cast Array): a previous state's view stays copied, so its owner is not kept alive.
+    var lending = (lend and not precomputed and n * d > 0 and classical_is_array(training, context)
+                   and training._pin is None)
     var call = member_new(plan)
     try:
-        _import(plan, call, MEMBER_BLOCK_FAMILY + 6, _view(training, n, d))
+        _import(plan, call, MEMBER_BLOCK_FAMILY + 6, _view(training, n, d), MEMBER_REFS_LENT if lending else 0)
+        if lending:
+            lent = training
         _import(plan, call, MEMBER_BLOCK_FAMILY + 2, _view(eigenvalues, 1, k))
         _import(plan, call, MEMBER_BLOCK_FAMILY + 3, _view(eigenvectors, n, k))
         _import(plan, call, MEMBER_BLOCK_FAMILY + 4, _view(diagonal, 1, n))
@@ -997,9 +1015,13 @@ def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, k
     var params: List[Float64] = [Float64(_KIND_SPECTRAL), words[2], words[1], 1.0, words[3], 1.0, 0.0, -1.0,
         words[0], 1.0, 0.0, 1.0 if fit_dense else 0.0, 1.0]
     plan.params = params^
-    var state = spectral_member_state(model, fields, context, PythonObject(None), plan, True)
-    held.keeper = _sc_pack_views(model, fields, context, plan, state, binding, Python.tuple(pins, PythonObject(None)),
-        False, 0, PythonObject(None))
+    # The training rows are LENT to the state (lane SAVE-F, w7b F4: no copy of `_fit_X`, which the old predict
+    # read by address on every call), as the fit lends its cast X: `_sc_pack_views` keeps `_fit_X` as that
+    # Array, keyed on it, and its owner pins it ((route pins, lent), the fit's `kept`).
+    var lent = PythonObject(None)
+    var state = _spectral_state(model, fields, context, plan, True, True, lent)
+    held.keeper = _sc_pack_views(model, fields, context, plan, state, binding, Python.tuple(pins, lent),
+        False, 0, lent)
     held.plan = plan^
     held.state = state
     held.published = True
