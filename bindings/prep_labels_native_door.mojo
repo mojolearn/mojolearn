@@ -947,6 +947,11 @@ def _fit_labels(model: PythonObject, fields: PythonObject, mode: PythonObject, y
 # `_text_codes` :735 read them per call) and re-points `_cats` at the state's view.
 
 
+#: Kind 18's None (`call.value` after a buffer FIT or TRANSFORM: the door's fall-through). Never a codes word: those
+#: are >= 0 in the arena or OUT_MARK (negative) in the output region.
+comptime _LE_NONE = Float64(-1.0)
+
+
 @fieldwise_init
 struct LeHeld(Copyable, Movable):
     """The held (or, loose, freshly built) state of a LabelEncoder transform or inverse."""
@@ -1073,14 +1078,16 @@ def _le_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObject,
                 var lay = prep_label_fit_layout(b.kind, b.n, per, True, want_codes, work_on, plan.route.flags)
                 var ran = _le_buffer_run(plan, call, MEMBER_OP_FIT, b, b.kind + PREP_LABEL_PRESENT, lay[0], lay[1],
                                          context)
-                if call.value >= 0.0:
+                # The member's None is exactly -1 (`_LE_NONE`): a codes word in the output region is OUT_MARK
+                # (negative), a route that held (audit L6f: `>= 0` took it for None and re-ran the fit).
+                if call.value != _LE_NONE:
                     route = 1
                     if want_codes:
                         codes = _take_i32(ran, Int(call.value), b.n, -1, context)
             if route == 0:
                 var lay = prep_label_fit_layout(b.kind, b.n, per, False, want_codes, work_on, plan.route.flags)
                 var ran = _le_buffer_run(plan, call, MEMBER_OP_FIT, b, b.kind, lay[0], lay[1], context)
-                if call.value >= 0.0:
+                if call.value != _LE_NONE:
                     route = 1
                     if want_codes:
                         codes = _take_i32(ran, Int(call.value), b.n, -1, context)
@@ -1311,7 +1318,7 @@ def _le_transform_held(y: PythonObject, cats: PythonObject, classes: PythonObjec
             var lay = prep_label_transform_layout(b.kind, b.n, b.nw // b.n, k, work_on, held.plan.route.flags)
             var call = member_call_of(held.plan, held.state)
             var ran = _le_buffer_run(held.plan, call, MEMBER_OP_TRANSFORM, b, b.kind, lay[0], lay[1], context)
-            if call.value >= 0.0:
+            if call.value != _LE_NONE:  # OUT_MARK (codes in the output region) is negative and not None
                 return _take_i32(ran, Int(call.value), b.n, -1, context)
             # an unknown label: the label input step names the refusal
     if cats is None:
