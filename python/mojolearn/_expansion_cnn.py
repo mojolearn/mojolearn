@@ -32,7 +32,7 @@ __all__ = ["Conv2d", "Conv1d", "MaxPool2d", "AvgPool2d", "MaxPool1d", "AvgPool1d
 #: name -> the module that defines it (every top-level name this module had).
 _EXPORTS = {
     **dict.fromkeys((
-        "_digest_fields", "_native_xcnn_bridge", "_XCNN", "_XCNN_CONTEXT", "_BINDING", "_Layer", "_Dev",
+        "_digest_fields", "_native_xcnn_bridge", "_XCNN", "_XCNN_CONTEXT", "_BINDING", "_Layer",
         "_DEVICE_IO_OFF", "DeviceTensor", "to_device"), "_cnn_common"),
     **dict.fromkeys((
         "_device_table", "Conv2d", "Conv1d", "_Pool2d", "MaxPool2d", "AvgPool2d", "_Pool1dMixin", "MaxPool1d",

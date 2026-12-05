@@ -1383,106 +1383,44 @@ def xcnn_addr(value: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------- the layer's resident arrays
-
-def xcnn_dev_fields(dev: PythonObject, context: PythonObject) raises -> PythonObject:
-    var mods = NativeModules()
-    return xcnn_dev_fields(mods, dev, context)
-
-
-def xcnn_dev_fields(mut mods: NativeModules, dev: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`xcnn_dev_fields` on the operation's admitted module connections
-    `mods` (bindings/native_loaded_module_door.mojo `NativeModules`): for a
-    caller that admitted the layer's own instance dictionary through `mods`
-    in this operation with no GIL release window since (fx-maxpool,
-    2026-11-19). The owner's instance dictionary then takes the module
-    connection the layer's admission checked; it built a second connection
-    table and ran the module stamp a second time per resident-array read."""
-    if py_type(dev) is not xcnn_item(context, XK_DEV_CLASS):
-        raise Error("TypeError: CNN resident state requires its connected native owner")
-    var fields = _fields(mods, dev)
-    _ = xcnn_module_entries(xcnn_item(fields, XK_B), context)
-    var table = xcnn_item(fields, XK_H)
-    if not xcnn_exact(table, XT_DICT):
-        raise Error("TypeError: CNN resident handles require an exact dictionary")
-    # p3-cnn-sequence-tsa: a handle table that passed the full check below and
-    # has not changed since (a dictionary watcher sees every insert, replace,
-    # delete and deallocation) is not walked again; a BasicBlock forward read
-    # it about ten times per call. Python 3.10/3.11 keep the walk.
-    if dict_keys_admitted(table):
-        return fields
-    var b = xcnn_builtins()
-    var names = py_call(b.list, table.keys())
-    for i in range(len(names)):  # driver-loop: native resident buffer allocation metadata
-        if py_type(names[i]) is not b.str:
-            raise Error("TypeError: CNN resident buffer names require native strings")
-    for i in range(len(names)):  # driver-loop: native resident handle and capacity metadata
-        var item = table[names[i]]
-        if (py_type(item) is not b.tuple or len(item) != 2 or py_type(item[0]) is not b.int
-                or py_type(item[1]) is not b.int or Int(py=item[0]) < 1 or Int(py=item[1]) < 1):
-            raise Error("TypeError: CNN resident buffers require native handle/capacity pairs")
-    dict_keys_admit(table)
-    return fields
-
+# TOMBSTONE (lane XCS, wave 7): the Python `_Dev` table and its helpers `xcnn_dev_fields` (both forms),
+# `_xcnn_dev_admitted`, `xcnn_dev`, `xcnn_dev_get_f` (both forms), `xcnn_dev_get`, `xcnn_dev_upload`, `xcnn_dev_has`,
+# `xcnn_dev_handle`, `xcnn_download` and `_xcnn_dev_free` are deleted: every CNN layer type keeps its resident arrays
+# in the native record below (rg *.mojo *.py over the repo: no caller). Code recoverable at 46a9d4da07.
 
 def _xcnn_settle_old_dev(fields: PythonObject, dev: PythonObject, context: PythonObject) raises:
-    """Before layer owner `dev` (another binding's) frees its handles: a
-    pending resident weight gradient (`_gw_dev` / `_gb_dev`, a (dev, handle)
-    pair) becomes the host `grad_weight_` / `grad_bias_` it would have
-    downloaded on first read (the `_conv_gradient` shapes), a resident
-    dropout mask becomes `_mask_host`, and every other field holding an old
-    handle number (`_idx_dev`, `_mask_dev`, `_chain`, `_gdev_for`) is
-    cleared."""
-    var b = xcnn_builtins()
-    var names = Python.tuple("_gw_dev", "_gb_dev")
+    """Before the layer's native owner `dev` (another binding's) frees its handles: a pending resident weight
+    gradient (bits XR_GW_PENDING / XR_GB_PENDING, slots "gw" / "gb"; were the `_gw_dev` / `_gb_dev` pairs) becomes
+    the host `grad_weight_` / `grad_bias_` it would have downloaded on first read (the `_conv_gradient` shapes), a
+    resident dropout mask (XR_MASK_LIVE, slot "mask") becomes `_mask_host`, BatchNorm's pending dgamma / dbeta
+    (XR_GRAD_AUX0/1) become `grad_bias_` / `grad_weight_`, and every field still holding an old handle number
+    (`_chain`, `_gdev_for`, `_gdev_g`; `_idx_dev` / `_mask_dev` of a layer made before lane XCS) is cleared."""
     var nk = xcnn_keys()
-    for i in range(2):  # small-loop(the two pending gradient fields)
-        var pending = py_get(fields, names[i])
-        if pending is None or py_type(pending) is not b.tuple or len(pending) != 2 or pending[0] is not dev:
-            continue
+    for i in range(2):  # small-loop(the two pending gradient bits)
         var weight = i == 0
+        var bit = XR_GW_PENDING if weight else XR_GB_PENDING
+        if not xcnn_res_bit(dev, bit):
+            continue
         var shape = xcnn_shape(py_item(fields, nk[].k_weight_)) if weight else [Int(py=py_item(fields, nk[].k_out_channels))]
-        var value = xcnn_download(dev, pending[1], xcnn_size(shape), context)
+        var value = xcnn_res_download(dev, xcnn_res_handle(dev, "gw" if weight else "gb"), xcnn_size(shape), context)
         if weight and Bool(py=py_get(fields, nk[].k__gw_1d)):
             shape = [shape[0], shape[1], shape[3]]
         py_setitem(fields, "grad_weight_" if weight else "grad_bias_", xcnn_reshape(value, shape, context))
-        py_setitem(fields, names[i], PythonObject(None))
+        xcnn_res_mark(dev, bit, False)
         if weight:
             py_setitem(fields, nk[].k__gw_1d, PythonObject(False))
-    # lane XCS: a native owner says "the mask is resident" by its bit (was the `_mask_dev` handle field)
-    var native = xcnn_resident_is(dev)
-    # lane XCS: a conv layer's pending dW / db on a native owner are its bits and its "gw" / "gb" slots (were the
-    # `_gw_dev` / `_gb_dev` pairs the loop above reads for an old-form owner): read back the same way, in the same order
-    if native:
-        for i in range(2):  # small-loop(the two pending gradient bits)
-            var weight = i == 0
-            var bit = XR_GW_PENDING if weight else XR_GB_PENDING
-            if not xcnn_res_bit(dev, bit):
-                continue
-            var shape = xcnn_shape(py_item(fields, nk[].k_weight_)) if weight else [Int(py=py_item(fields, nk[].k_out_channels))]
-            var value = xcnn_res_download(dev, xcnn_res_handle(dev, "gw" if weight else "gb"), xcnn_size(shape), context)
-            if weight and Bool(py=py_get(fields, nk[].k__gw_1d)):
-                shape = [shape[0], shape[1], shape[3]]
-            py_setitem(fields, "grad_weight_" if weight else "grad_bias_", xcnn_reshape(value, shape, context))
-            xcnn_res_mark(dev, bit, False)
-            if weight:
-                py_setitem(fields, nk[].k__gw_1d, PythonObject(False))
-    var mask = PythonObject(None)
-    if native:
-        if xcnn_res_bit(dev, XR_MASK_LIVE):
-            mask = PythonObject(xcnn_res_handle(dev, "mask"))
-    else:
-        mask = py_get(fields, nk[].k__mask_dev)
-    if mask is not None and py_get(fields, nk[].k__mask_host) is None and py_get(fields, nk[].k__mask_shape) is not None:
+    if (xcnn_res_bit(dev, XR_MASK_LIVE) and py_get(fields, nk[].k__mask_host) is None
+            and py_get(fields, nk[].k__mask_shape) is not None):
         var mshape = List[Int]()
         var words = py_item(fields, nk[].k__mask_shape)
         for i in range(len(words)):  # small-loop(mask shape words)
             mshape.append(Int(py=words[i]))
-        var host = xcnn_res_download(dev, Int(py=mask), xcnn_size(mshape), context) if native else xcnn_download(dev, PythonObject(Int(py=mask)), xcnn_size(mshape), context)
+        var host = xcnn_res_download(dev, xcnn_res_handle(dev, "mask"), xcnn_size(mshape), context)
         py_setitem(fields, nk[].k__mask_host, xcnn_reshape(host, mshape, context))
-    # lane XCS: BatchNorm's pending dgamma / dbeta on a native owner (its aux-slot bit; was `_g_dev`, which named the
-    # old `_Dev` after its handles were freed, so the first read after a device move read a freed handle) become the
-    # host `grad_bias_` / `grad_weight_` the read would have made (bindings/xcnn_bn_native_door.mojo `_grads_host`)
-    if native and (xcnn_res_bit(dev, XR_GRAD_AUX0) or xcnn_res_bit(dev, XR_GRAD_AUX1)):
+    # lane XCS: BatchNorm's pending dgamma / dbeta (its aux-slot bit; was `_g_dev`, which named the old `_Dev` after
+    # its handles were freed, so the first read after a device move read a freed handle) become the host
+    # `grad_bias_` / `grad_weight_` the read would have made (bindings/xcnn_bn_native_door.mojo `_grads_host`)
+    if xcnn_res_bit(dev, XR_GRAD_AUX0) or xcnn_res_bit(dev, XR_GRAD_AUX1):
         var slot = 0 if xcnn_res_bit(dev, XR_GRAD_AUX0) else 1
         xcnn_res_mark(dev, XR_GRAD_AUX0 | XR_GRAD_AUX1, False)
         var c = Int(py=py_item(fields, nk[].k_num_features))
@@ -1497,134 +1435,6 @@ def _xcnn_settle_old_dev(fields: PythonObject, dev: PythonObject, context: Pytho
     for name in ["_idx_dev", "_mask_dev", "_chain", "_gdev_for", "_gdev_g"]:  # small-loop(fields naming old handles)
         if py_contains(fields, PythonObject(name)):
             py_setitem(fields, PythonObject(name), PythonObject(None))
-
-
-def _xcnn_dev_admitted(mut mods: NativeModules, fields: PythonObject, entries: PythonObject, context: PythonObject,
-                       mut table: PythonObject) raises -> PythonObject:
-    """`xcnn_dev` on the layer's instance fields (`_fields(layer)`, read by
-    the caller); `table` receives the owner's handle table, admitted here
-    (an existing owner's by `xcnn_dev_fields`, a fresh owner's empty one).
-    `mods`: the caller's module connections (see `xcnn_dev_fields`)."""
-    var dev = xcnn_get(fields, XK_DEV)
-    var nk = xcnn_keys()
-    if dev is not None:
-        var state = xcnn_dev_fields(mods, dev, context)
-        if xcnn_item(state, XK_B) is xcnn_item(entries, XK_MODULE):
-            table = xcnn_item(state, XK_H)
-            return dev
-        var b = xcnn_builtins()
-        # p3-cnn-sequence-tsa (hazard C): fields that name a handle of the
-        # old owner are settled before its handles are freed (pending weight
-        # gradients and a dropout mask downloaded to the host, the rest
-        # cleared), so no later read uses a freed or reused handle number.
-        _xcnn_settle_old_dev(fields, dev, context)
-        # `_Dev.free()`: every handle of the old binding released, the table emptied
-        var old = xcnn_dev_fields(dev, context)
-        var old_table = py_item(old, nk[].k_h)
-        var owner = xcnn_module_entries(py_item(old, nk[].k_b), context)
-        var xco = xcnn_ref(owner)
-        var handles = py_call(b.list, py_call(py_call(b.getattr, old_table, "values")))
-        py_setitem(old, nk[].k_h, Python.dict())
-        for i in range(len(handles)):  # driver-loop: over the layer's resident array table
-            _ = xcnn_call(xco, XC_RES_FREE, [xcnn_word(handles[i][0])], List[Int]())
-    var bi = xcnn_builtins()
-    dev = py_call(py_call(bi.getattr, bi.object, "__new__"), py_item(context, nk[].k_xcnn_dev_class))
-    var fresh = Python.dict()
-    var made = _fields(dev)
-    py_setitem(made, nk[].k_b, xcnn_item(entries, XK_MODULE))
-    py_setitem(made, nk[].k_h, fresh)
-    py_setitem(fields, nk[].k__dev, dev)
-    table = fresh
-    return dev
-
-
-def xcnn_dev(layer: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_dev_of(layer, b)`: the layer's `_Dev` on this binding, a new one
-    (the old one's arrays freed) when the binding changed."""
-    var table = PythonObject(None)
-    var mods = NativeModules()
-    var fields = _fields(mods, layer)
-    return _xcnn_dev_admitted(mods, fields, entries, context, table)
-
-
-def xcnn_dev_get_f(fields: PythonObject, entries: PythonObject, name: String, count: Int,
-                   context: PythonObject) raises -> PythonObject:
-    """`xcnn_dev_get` for a caller that already holds the layer's instance
-    fields (`_fields(layer)`, read in this operation): the layer's resident
-    array `name` of `count` words, reallocated only when its size changes."""
-    # fx-cnn-layers (2026-11-18): one admission of the owner per call. It
-    # read the layer's instance dictionary again, admitted the owner, then
-    # read the owner's instance dictionary a second time for the table the
-    # admission had just checked: three instance-dictionary admissions (each
-    # a class record, a key scan and a module stamp) for one handle. Max
-    # pools, dropout, batch norm and the graph layers call this one to eight
-    # times per forward.
-    var mods = NativeModules()
-    return xcnn_dev_get_f(mods, fields, entries, name, count, context)
-
-
-def xcnn_dev_get_f(mut mods: NativeModules, fields: PythonObject, entries: PythonObject, name: String, count: Int,
-                   context: PythonObject) raises -> PythonObject:
-    """`xcnn_dev_get_f` on the module connections `mods` through which the
-    caller admitted `fields` in this operation, with no GIL release window
-    since (see `xcnn_dev_fields`; fx-maxpool, 2026-11-19)."""
-    var n = max(count, 1)
-    var table = PythonObject(None)
-    _ = _xcnn_dev_admitted(mods, fields, entries, context, table)
-    var key = PythonObject(name)
-    var cur = py_get(table, key)
-    if cur is not None and Int(py=xcnn_at(cur, 1)) == n:
-        return xcnn_at(cur, 0)
-    var xc = xcnn_ref(entries)
-    if cur is not None:
-        _ = xcnn_call(xc, XC_RES_FREE, [xcnn_word(xcnn_at(cur, 0))], List[Int]())
-        _ = py_call(py_call(xcnn_builtins().getattr, table, "pop"), key)
-    var handle = PythonObject(xcnn_call(xc, XC_RES_ALLOC, List[Int](), [n]))
-    py_setitem(table, key, Python.tuple(handle, n))
-    return handle
-
-
-def xcnn_dev_get(layer: PythonObject, entries: PythonObject, name: String, count: Int,
-                 context: PythonObject) raises -> PythonObject:
-    """`_Dev.get(name, n)`: the layer's resident array `name` of `n` words,
-    reallocated only when its size changes."""
-    return xcnn_dev_get_f(_fields(layer), entries, name, count, context)
-
-
-def xcnn_dev_upload(layer: PythonObject, entries: PythonObject, name: String, array: PythonObject,
-                    context: PythonObject) raises -> PythonObject:
-    """`_Dev.upload(name, a)`: resident array `name` holding the 4-byte words
-    of host array `a`."""
-    var size = Int(py=array.size)
-    var h = xcnn_dev_get(layer, entries, name, size, context)
-    var xc = xcnn_ref(entries)
-    _ = xcnn_call(xc, XC_RES_UPLOAD, [xcnn_word(h), xcnn_ptr(array)], [size])
-    _ = array  # keep the Python object alive through the native call above
-    return h
-
-
-def xcnn_dev_has(dev: PythonObject, name: String) raises -> Bool:
-    """`name in dev.h`."""
-    var nk = xcnn_keys()
-    return py_contains(py_item(_fields(dev), nk[].k_h), PythonObject(name))
-
-
-def xcnn_dev_handle(dev: PythonObject, name: String) raises -> PythonObject:
-    """`dev.h[name][0]`."""
-    var nk = xcnn_keys()
-    return py_item(_fields(dev), nk[].k_h)[PythonObject(name)][0]
-
-
-def xcnn_download(dev: PythonObject, h: PythonObject, count: Int, context: PythonObject) raises -> PythonObject:
-    """`dev.download(h, np.empty(count, np.float32))`."""
-    var out = xcnn_host_f32([count], context)
-    if count:
-        var nk = xcnn_keys()
-        var owner = xcnn_module_entries(py_item(xcnn_dev_fields(dev, context), nk[].k_b), context)
-        var xco = xcnn_ref(owner)
-        _ = xcnn_call(xco, XC_RES_DOWNLOAD, [xcnn_word(h), xcnn_ptr(out)], [count])
-        _ = out  # keep the Python object alive through the native call above
-    return out
 
 
 # ---------------------------------------------------------------- the layer's resident table, native (lane XCS)
@@ -1654,20 +1464,15 @@ def xcnn_res_on(owner: PythonObject, entries: PythonObject) raises -> Bool:
 
 
 def xcnn_owner_admit(owner: PythonObject, context: PythonObject) raises:
-    """Admit a resident owner a layer field retained (`_xdev_dev`): a native owner as it is, an old-form `_Dev` by
-    `xcnn_dev_fields` as before (anything else refused there, with its old words). Transition helper: a field can name
-    the owner of another layer type (BatchNorm's input owner is a BasicBlock's under the block's chain)."""
-    if xcnn_resident_is(owner):
-        return
-    _ = xcnn_dev_fields(owner, context)
+    """Admit a resident owner a layer field retained (`_xdev_dev`: this layer's or a BasicBlock's): a native owner;
+    anything else is refused with the words `xcnn_dev_fields` refused it with."""
+    if not xcnn_resident_is(owner):
+        raise Error("TypeError: CNN resident state requires its connected native owner")
 
 
 def xcnn_owner_on(owner: PythonObject, entries: PythonObject) raises -> Bool:
-    """`owner.b is entries["module"]` for either owner form (transition helper, as `xcnn_owner_admit`)."""
-    if xcnn_resident_is(owner):
-        return xcnn_res_on(owner, entries)
-    var nk = xcnn_keys()
-    return py_item(_fields(owner), nk[].k_b) is xcnn_item(entries, XK_MODULE)
+    """`owner.b is entries["module"]` of an admitted owner (`xcnn_owner_admit`)."""
+    return xcnn_res_on(owner, entries)
 
 
 def xcnn_res_bit(owner: PythonObject, bit: Int) raises -> Bool:
@@ -1694,20 +1499,6 @@ def _xcnn_res_free(owner: PythonObject) raises:
         _ = xcnn_call(entry, XC_RES_FREE, [handles[i]], List[Int]())
 
 
-def _xcnn_dev_free(dev: PythonObject, context: PythonObject) raises:
-    """`_Dev.free()` of an old-form owner (the loop `_xcnn_dev_admitted` ran)."""
-    var nk = xcnn_keys()
-    var b = xcnn_builtins()
-    var old = xcnn_dev_fields(dev, context)
-    var old_table = py_item(old, nk[].k_h)
-    var owner = xcnn_module_entries(py_item(old, nk[].k_b), context)
-    var xco = xcnn_ref(owner)
-    var handles = py_call(b.list, py_call(py_call(b.getattr, old_table, "values")))
-    py_setitem(old, nk[].k_h, Python.dict())
-    for i in range(len(handles)):  # driver-loop: over the layer's resident array table
-        _ = xcnn_call(xco, XC_RES_FREE, [xcnn_word(handles[i][0])], List[Int]())
-
-
 def xcnn_res(fields: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
     """`_dev_of(layer, b)` for a layer type on the native table: the layer's owner on this binding, or a new one
     after the old one's fields were settled and its arrays freed (the order of `_xcnn_dev_admitted`)."""
@@ -1715,19 +1506,19 @@ def xcnn_res(fields: PythonObject, entries: PythonObject, context: PythonObject)
     var module_word = Int(xcnn_item(entries, XK_MODULE)._obj_ptr)
     var carried = 0
     if dev is not None:
-        if xcnn_resident_is(dev):
-            ref old = dev.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table
-            if old.module_word == module_word:
-                return dev
-            # the layer-level bits a Python field kept across a binding change (`_pins is not None`)
-            carried = old.flags & XR_CARRIED
-            _xcnn_settle_old_dev(fields, dev, context)
-            _xcnn_res_free(dev)
-        else:
-            # anything else is admitted (or refused, with its old words) as `_xcnn_dev_admitted` admitted it
-            _ = xcnn_dev_fields(dev, context)
-            _xcnn_settle_old_dev(fields, dev, context)
-            _xcnn_dev_free(dev, context)
+        # anything else in the field is refused with the words `xcnn_dev_fields` refused it with
+        if not xcnn_resident_is(dev):
+            raise Error("TypeError: CNN resident state requires its connected native owner")
+        ref old = dev.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table
+        if old.module_word == module_word:
+            return dev
+        # the layer-level bits a Python field kept across a binding change (`_pins is not None`)
+        carried = old.flags & XR_CARRIED
+        # p3-cnn-sequence-tsa (hazard C): fields that name a handle of the old owner are settled before its handles
+        # are freed (pending gradients and a dropout mask downloaded to the host, the rest cleared), so no later read
+        # uses a freed or reused handle number
+        _xcnn_settle_old_dev(fields, dev, context)
+        _xcnn_res_free(dev)
     var table = XcnnResidentTable(xcnn_ref(entries), module_word)
     table.flags = carried
     var made = xcnn_resident_new(table^)

@@ -6,12 +6,9 @@ operations are in bindings/xcnn_pool_native.mojo)."""
 from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from bindings.py_error_raise import native_error_raise, ERR_TYPE, ERR_RUNTIME, ERR_IMPORT, ERR_ATTRIBUTE, ERR_NOT_IMPLEMENTED, ERR_INDEX
-from bindings.xcnn_common_door import xcnn_connect_numpy, xcnn_builtins, xcnn_dev_fields, xcnn_module_entries, xcnn_ref, xcnn_word
+from bindings.xcnn_common_door import xcnn_connect_numpy
 from bindings.xcnn_common_door import xcnn_at, xcnn_exact, XT_TUPLE
-from std.python._cpython import GILReleased
-from x_cnn.tensor_run import xcnn_tensor_run_free
 from bindings.native_loaded_module_door import native_interpreter_finalizing
-from bindings.py_balanced import py_type, py_call, py_setitem, py_item
 from bindings.xcnn_tensor_native_pack import xcnn_tensor_operation
 from bindings.xcnn_pool_native_door import xcnn_pool_layers
 # TOMBSTONE: MOJOLEARN_XCNN_FAST_TYPED_DOOR (NOISE, A/B round 1 NVIDIA L40S, wheel 0c68d6cd27, job nvc-ab-20261119T125554Z-6f7afc, one run per arm, digests equal on 12 cells, 0.92-1.08, ten cells within 1 %) deleted 2026-11-19 by lane/fx-verdicts3; code recoverable at f96f23b7fb.
@@ -23,7 +20,7 @@ from bindings.xcnn_classifier_native_door import cnnclf_initialize, cnnclf_weigh
 from providers.python.member_cnn_boundary_door import cnn_public_fit, cnn_public_predict, cnn_public_predict_labels
 from bindings.xcnn_classifier_native_door import cnnclf_adopt, cnnclf_vendor_used, cnnclf_numeric_mode_used
 from bindings.xcnn_keys_unpack import (
-    xcnn_keys, XCNN_OPN_TENSOR_FINALIZE, XCNN_OPN_TENSOR_RESHAPE, XCNN_OPN_DEV_FINALIZE, XCNN_OPN_BLOCK_INIT,
+    xcnn_keys, XCNN_OPN_TENSOR_FINALIZE, XCNN_OPN_TENSOR_RESHAPE, XCNN_OPN_BLOCK_INIT,
     XCNN_OPN_CONV_TRANSFORM, XCNN_OPN_GCN_INIT, XCNN_OPN_RELU_BACKWARD, XCNN_OPN_BN_INIT, XCNN_OPN_BN_FIT,
     XCNN_OPN_CNNCLF_INIT, XCNN_OPN_CNNCLF_WEIGHTS, XCNN_OPN_CNNCLF_FIT, XCNN_OPN_CNNCLF_PREDICT,
     XCNN_OPN_CNNCLF_PREDICT_PROBA, XCNN_OPN_CNNCLF_ADOPT, XCNN_OPN_LAYER_STATE_DICT, XCNN_OPN_LAYER_LOAD_STATE_DICT,
@@ -57,18 +54,9 @@ def _xcnn_finalize(owner: PythonObject, name: PythonObject, context: PythonObjec
         var operation = py_op_code(nk[].ops, name)
         if operation == XCNN_OPN_TENSOR_FINALIZE:
             return xcnn_tensor_operation(owner, operation, Python.tuple(), context)
-        if operation == XCNN_OPN_DEV_FINALIZE:
-            var fields = xcnn_dev_fields(owner, context)
-            var entries = xcnn_module_entries(py_item(fields, nk[].k_b), context)
-            var key = xcnn_ref(entries)
-            var table = py_item(fields, nk[].k_h)
-            var names = py_call(xcnn_builtins().list, table.keys())
-            py_setitem(fields, nk[].k_h, Python.dict())
-            for i in range(len(names)):  # driver-loop: release the owner's native allocation handles
-                var word = xcnn_word(table[names[i]][0])
-                var py = Python()
-                with GILReleased(py):
-                    xcnn_tensor_run_free(key, word)
+        # TOMBSTONE (lane XCS, wave 7): the `dev_finalize` branch (the Python `_Dev` table's finalizer: every handle
+        # freed, the GIL released per free) is deleted with `_Dev`; the native owner's `__del__`
+        # (bindings/xcnn_resident_owner_pack.mojo) frees the same handles the same way. Recoverable at 46a9d4da07.
     except:
         pass  # partially initialized owner or interpreter shutdown
     return PythonObject(None)
