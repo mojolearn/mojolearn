@@ -29,6 +29,8 @@ owns every buffer until the synchronous call returns; nothing is retained.
   BH_GATHER_ROWS_BYTES    a [src, dst, idx]    p [ns, no, width]       -> 0 (an index outside [0, ns) raises)
   BH_ALL_FINITE_F32       a [src]              p [n]                   -> 1 every float32 word finite, else 0
                                                                           (n < 0 raises)
+  BH_GATHER_I32           a [table, codes, dst] p [n_table, n]         -> the export's status word
+                                                                          (a code outside [0, n_table) raises)
 Each operation is the former Python export of the same name after its
 arguments were unpacked: the same checks, kernels, words and refusals.
 BH_GATHER_ROWS_BYTES (lane mf-split4b, ABI v2) is `gather_rows_bytes`: the
@@ -50,6 +52,14 @@ the x_sequence forecasters' fits (ETS, GARCH, Prophet:
 `bindings/forecast_device_door.mojo` `forecast_finite`) scan typed instead of
 calling the export through CPython. No earlier code moved.
 
+ABI v5 (audit lane ATB, wave 6, 2026-12-05) appends BH_GATHER_I32 (op 10):
+`gather_i32`, the function each base binding's export of that name runs, unpacked: the device gather on the GPU
+binding (`core/msel_helpers_device.mojo` `msel_gather_device_run`, kind 0, the body of
+`bindings/hotpath_device_door.mojo` `gather_i32_binding`) and the host gather on the host one (`core/hotpath_impl.mojo`
+`gather_i32`, with its HOTPATH_SABOTAGE arm, the body of `bindings/hotpath_helpers_door.mojo` `gather_i32_binding`).
+The tree doors' AdaBoost member code remap (`bindings/trees_public_boost_door.mojo` `_member_codes`) calls it typed
+instead of the export through CPython; the export stays for the Python package. No earlier code moved.
+
 Extending the layout requires a new V suffix, never a new loader.
 Publication and lookup are small metadata operations with no independent
 numerical work to split.
@@ -57,7 +67,7 @@ numerical work to split.
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime BASE_HELPERS_ABI = "mojolearn.base.helpers.v4"
+comptime BASE_HELPERS_ABI = "mojolearn.base.helpers.v5"
 
 comptime BH_CHECK_INDICES_I64 = 0
 comptime BH_BINCOUNT_I64 = 1
@@ -69,7 +79,8 @@ comptime BH_COUNT_FOLD_HITS_I64 = 6
 comptime BH_MARK_SPLIT_ROLES_F32 = 7
 comptime BH_GATHER_ROWS_BYTES = 8
 comptime BH_ALL_FINITE_F32 = 9
-comptime BH_OP_COUNT = 10
+comptime BH_GATHER_I32 = 10
+comptime BH_OP_COUNT = 11
 
 #: Words of the BH_REDUCE_STAT out buffer.
 comptime BH_STAT_WORDS = 5
@@ -199,6 +210,8 @@ def base_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int
     elif operation == BH_ALL_FINITE_F32:
         want_a = 1
         want_p = 1
+    elif operation == BH_GATHER_I32:
+        want_a = 3
     if na != want_a or np != want_p:
         raise Error("base helpers: request spans do not match operation " + String(operation))
 

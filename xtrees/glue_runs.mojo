@@ -17,8 +17,9 @@ parallelizes inside. The dispatch is a fixed comparison chain on the
 operation code, no data work.
 """
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
-from checks.numerics import identical_log64, GLOBAL_NUMERIC_MODE
+from checks.numerics import identical_log64, GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
@@ -40,6 +41,7 @@ from xtrees.glue_abi import (
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_TREE_SHAP_CACHE_VALUES,
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
+    XT_FAST_SWITCHES,
 )
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
@@ -119,6 +121,50 @@ from xtrees.ops import (
 #: host binding (the CPU column, `-D MOJOLEARN_COLUMN_CPU`) keeps
 #: `xtrees/ops.mojo`'s serial loops. Fixed at build time, never a runtime route.
 comptime XTREES_DEVICE_OPS = TARGET_COLUMN != COLUMN_CPU
+
+
+# THE FAST SWITCH WORD (audit lane ATB, wave 6, 2026-12-05: moved unchanged, with its A/B record, from the Python
+# adapter providers/python/xtrees_api_pyapi_door.mojo, whose `fast_switches_binding` imports it back; the tombstones
+# of the switches' deleted arms stay there). Answered to native callers by XT_FAST_SWITCHES (`fast_switches_run`).
+#: lane/apple-fast-trees-ensembles (2026-10-02): the build-time FAST switches
+#: of python/mojolearn/_expansion_trees.py as a bit set, filled only in the
+#: FAST + Apple build; 0 in every other build, so IDENTICAL and the other
+#: vendors never see a switch. Default ON in FAST + Apple since the M3 A/B
+#: (lane/apple-fast-trees-ensembles 09a978f4c, n=1, quality identical in every
+#: pair): native splits istella stacking-clf -5.1%, stacking-reg -2.9%,
+#: calibrated -9.6%, ovr -2.2%, multioutput-clf -5.9%; ada session taxi
+#: adaboost-clf -9.0%, adaboost-reg -42%; session share on top adaboost-clf
+#: -22%. `-D MOJOLEARN_TE_<NAME>_OFF` turns one off; the old `-D
+#: MOJOLEARN_TE_<NAME>` is harmless. The AdaBoost data session itself is no
+#: longer a switch (lane m1-followups-misc: every build opens it; bits 2 and
+#: 128 are always 0), only SHARE is.
+comptime _XT_FAST_APPLE = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU
+comptime _XT_NATIVE_SPLITS = _XT_FAST_APPLE
+comptime _XT_ADA_SESSION_SHARE = _XT_FAST_APPLE
+#: fam2-forests (2026-10-04), an IDENTICAL GPU build's switch (bit 64, every
+#: vendor; never the host column; fast NVIDIA/AMD too since lane care-2-trees, 2026-12-02): Kernel and Permutation SHAP over one of
+#: this library's flat forests evaluate the model on the device
+#: (xtrees/agnostic_device.mojo MOJOLEARN_IDN_SHAP_DEVICE_MODEL). Moves no
+#: bit. `-D MOJOLEARN_IDN_SHAP_DEVICE_MODEL_OFF` clears it.
+comptime _XT_AGN_DEVICE_MODEL = XTREES_DEVICE_OPS and agn_dev.AGN_IDN_DEVICE_MODEL
+#: The word: bit 1 native splits, 4 AdaBoost session share, 8 KSHAP_FAST_BATCH, 16 AGN_IDN_SYN_POOL, 32
+#: PSHAP_DELTA, 64 IDN_SHAP_DEVICE_MODEL (the bits `fast_switches_binding`'s docstring lists; the others always 0).
+comptime XTREES_FAST_SWITCHES = (
+    (1 if _XT_NATIVE_SPLITS else 0)
+    + (4 if _XT_ADA_SESSION_SHARE else 0)
+    + (8 if agn_dev.KSHAP_FAST_BATCH else 0)
+    + (16 if agn_dev.AGN_IDN_SYN_POOL else 0)
+    + (32 if agn_dev.PSHAP_DELTA else 0)
+    + (64 if _XT_AGN_DEVICE_MODEL else 0)
+)
+
+
+def fast_switches_run(c: XtCall) raises -> Int:
+    """XT_FAST_SWITCHES: this image's `XTREES_FAST_SWITCHES` (the word the Python export `x_trees_fast_switches`
+    returns); no addresses, no parameters."""
+    _addrs(c, 0, "x_trees_fast_switches")
+    _need(c, 0, "x_trees_fast_switches")
+    return XTREES_FAST_SWITCHES
 
 
 def _addrs(c: XtCall, n: Int, who: String) raises:
@@ -2015,6 +2061,8 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return import_texts_run(c)
     if op == XT_IMPORT_PREDICT:
         return import_predict_run(c)
+    if op == XT_FAST_SWITCHES:
+        return fast_switches_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 

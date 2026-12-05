@@ -29,8 +29,17 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
-    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
+    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES,
 )
+
+
+def xt_fast_switches(glue: EntryRef) raises -> Int:
+    """The glue image's compile-time fast switch word (XT_FAST_SWITCHES; the word the by-name export
+    `x_trees_fast_switches` returns): one indirect call over empty inline envelopes, no heap (audit lane ATB)."""
+    var addrs: Array[Int, 0] = []
+    var ints: Array[Int, 0] = []
+    var floats: Array[Float64, 0] = []
+    return xt_glue(glue, XT_FAST_SWITCHES, addrs, ints, floats)
 
 
 def xt_ref(key: TreesEntryKey) raises -> EntryRef:

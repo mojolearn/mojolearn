@@ -30,7 +30,6 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setit
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.native_f32_view_pack import native_f32_view_array
 from bindings.py_attr import py_attr
-from bindings.py_typed_call import py_call_typed
 from bindings.trees_staged_input_door import trees_stage_members, trees_unstage
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.trees_side_records_unpack import trees_side_get, trees_side_put, trees_side_drop, trees_key_same
@@ -39,8 +38,6 @@ from bindings.trees_public_inputs_door import (
     TreesLabels,
     trees_builtins,
     trees_table,
-    trees_entry,
-    trees_helper,
     trees_reshape,
     trees_address,
     trees_freeze,
@@ -92,7 +89,7 @@ from xtrees.trees_boost_run import (
     boost_ada_session_choice, boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate,
     boost_count_fraction_ok, boost_count_check, boost_weight_flags_check,
     rte_fit_run, rte_numbering_run, rte_transform_run,
-    boost_count_resolve, boost_bag_fraction, boost_uniform_weight,
+    boost_count_resolve, boost_bag_fraction, boost_uniform_weight, boost_weight_flags_words,
 )
 from providers.python.member_tree_boundary_door import tree_public_fit, tree_args_predict
 from bindings.trees_public_forest_door import (
@@ -136,6 +133,8 @@ from bindings.label_weights_boundary_unpack import label_weights_provider, label
 from core.forest_fit_request import XF_CAP_DEVICE_SCAN
 from xtrees.trees_forest_run import forest_export_selection
 from bindings.trees_keys_unpack import trees_keys
+from bindings.base_helpers_key_unpack import base_helpers_key
+from core.base_helpers_calls import base_gather_i32
 from core.forest_calls import (
     xf_caps, xf_session_open, xf_session_close,
 )
@@ -161,7 +160,7 @@ from providers.python.member_dart_boundary_door import (
     dart_public_fit, dart_public_codes, dart_public_predict, dart_public_decision, dart_public_proba,
 )
 from xtrees.glue_calls import (
-    xt_ref,
+    xt_ref, xt_fast_switches,
     xt_accumulate, xt_accumulate_cols, xt_accumulate_onehot, xt_accumulate_rows, xt_apply, xt_argmax_rows,
     xt_class_counts, xt_class_priors, xt_count_equal, xt_count_rows,
     xt_exact_sum, xt_fill_class_major_f64, xt_gather_f32, xt_iota_i32,
@@ -388,8 +387,18 @@ def _member_codes(member: PythonObject, X: PythonObject, context: PythonObject) 
     if identity:
         return narrow
     var out = admitted_vector(n, "<i4", context)
-    _ = py_call_typed(trees_helper(context, "gather_i32"), PythonObject(trees_address(table)), PythonObject(k),
-                      PythonObject(trees_address(narrow)), PythonObject(n), PythonObject(trees_address(out)))
+    # THE BASE BINDING'S `gather_i32`, typed (audit lane ATB, wave 6): the base helper table's BH_GATHER_I32
+    # (core/base_entry_table.mojo) runs the function the export `trees_helper(context, "gather_i32")` ran on the
+    # same base binding (the device gather on the GPU one, the host gather with its sabotage arm on the host one),
+    # with the GIL released as the export released it; the key is the one the bridge recorded at import, the entry
+    # held per process (`base_helpers_key`). Was one boxed call by name with five Python ints.
+    var nk = trees_keys()
+    var bkey = base_helpers_key(py_item(context, nk[].k_trees_helpers))
+    var table_at = trees_address(table)
+    var narrow_at = trees_address(narrow)
+    var out_at = trees_address(out)
+    with GILReleased(Python()):
+        _ = base_gather_i32(bkey, table_at, k, narrow_at, n, out_at)
     _ = table  # keep the Python object alive through the native call above
     _ = narrow  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
@@ -476,8 +485,12 @@ def _member_session(member: PythonObject, x: AdmittedXView, row_major: Bool, cho
 
 
 def _switches(xt: PythonObject) raises -> Int:
-    var query = trees_entry(xt, "x_trees_fast_switches")
-    return 0 if query is None else Int(py=py_call_typed(query))
+    """The x_trees image's compile-time fast switch word, typed (audit lane ATB, wave 6): the glue operation
+    XT_FAST_SWITCHES of the image's own glue entry, which answers the `XTREES_FAST_SWITCHES` the by-name export
+    `x_trees_fast_switches` returned (every x_trees build registers it, so its "None: 0" arm never ran). Once per
+    AdaBoost fit; the fit resolved the same glue entry before (`_normalized_weights`), so a binary without a native
+    entry table is refused there first, as before."""
+    return xt_fast_switches(_xr(xt))
 
 
 def _ada_session_choice(fields: PythonObject, xt: PythonObject, context: PythonObject) raises -> String:
@@ -1337,13 +1350,13 @@ def _normalized_weights(xt: PythonObject, sample_weight: PythonObject, n: Int, c
     var out = admitted_vector(n + 1, "<f8", context)
     var flags = admitted_vector(8, "<i4", context)
     var glue = _xr(xt)
-    _ = xt_exact_sum(glue, sw.address, trees_address(out), trees_address(flags), n, 1)
-    _ = flags  # keep the Python object alive through the native call above
+    var flags_at = trees_address(flags)
+    _ = xt_exact_sum(glue, sw.address, trees_address(out), flags_at, n, 1)
     _ = out  # keep the Python object alive through the native call above
     _ = sw  # keep the Python object alive through the native call above
-    boost_weight_flags_check(
-        _i32_word(flags, 0) != 0 or _i32_word(flags, 1) != 0 or _i32_word(flags, 2) != 0 or _i32_word(flags, 3) != 0,
-        _i32_word(flags, 4) != 0)
+    # RUN `boost_weight_flags_words` (audit lane ATB): the refusals from the kernel's flag words, typed.
+    boost_weight_flags_words(flags_at)
+    _ = flags  # keep the Python object alive through the native call and the flag reads above
     var w = admitted_vector(n, "<f8", context)
     trees_cast(trees_address(out) + 8, "<f8", trees_address(w), "<f8", n, context)
     _ = w  # keep the Python object alive through the native call above

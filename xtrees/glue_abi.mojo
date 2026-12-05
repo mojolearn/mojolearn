@@ -121,7 +121,11 @@ comptime XT_IMPORT_RELEASE = 85
 # TreeExplainer): its stored texts (objective, feature names), its predict.
 comptime XT_IMPORT_TEXTS = 86
 comptime XT_IMPORT_PREDICT = 87
-comptime XT_OP_COUNT = 88
+# The image's compile-time fast switch word (audit lane ATB, wave 6; was the by-name export x_trees_fast_switches,
+# read by bindings/trees_public_boost_door.mojo `_switches` once per AdaBoost fit with no arguments): no addresses,
+# no parameters; answers `XTREES_FAST_SWITCHES` (xtrees/glue_runs.mojo).
+comptime XT_FAST_SWITCHES = 88
+comptime XT_OP_COUNT = 89
 
 
 struct XtCall(Copyable, Movable):

@@ -104,6 +104,17 @@ def boost_weight_flags_check(bad: Bool, any_nonzero: Bool) raises:
         raise Error("Sample weights must contain at least one non-zero number.")
 
 
+def boost_weight_flags_words(flags: Int) raises:
+    """`boost_weight_flags_check` of the exact-sum kernel's int32 flag words at
+    `flags` (`x_trees_exact_sum`'s eight words; the caller keeps them alive):
+    words 0-3 (any set: a non-finite or negative weight) and word 4 (some
+    weight is nonzero), read in the order the door read them. Audit lane ATB
+    (2026-12-05): moved from the public door's `_normalized_weights`, which read
+    each word through the Array's Python address attribute (five reads)."""
+    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=flags)
+    boost_weight_flags_check(words[0] != 0 or words[1] != 0 or words[2] != 0 or words[3] != 0, words[4] != 0)
+
+
 def boost_dart_cap_check(n_iters: Int, classes: Int, node_cap: Int) raises:
     """The DART round's leaf-value store bound."""
     if not (1 <= node_cap and node_cap <= 65535 and n_iters * classes * node_cap <= BOOST_DART_VALUES_CAP):
