@@ -122,6 +122,7 @@ def build_rows(sweep):
     resolver = MV.Resolver(mojo, roots, MV.external_top())
     edges, _ = MV.import_edges(scan, resolver)
     need = MV.needs_python(scan, edges)
+    reached = MV.core_reached(scan, edges, need)
     reach = MV.family_reach(edges, MV.release_families(), mojo)
     importers = collections.defaultdict(set)
     for f, ts in edges.items():
@@ -157,6 +158,9 @@ def build_rows(sweep):
                        "entry `from <name> import build_<name>` under -I bindings)" if "/entry/" not in f
                        else "a PUBLISH entry under bindings/entry/ (python_free_dirs boundary pattern)")
                 rows.append((f, "stay", "-", cls, fams_of(f), why))
+            elif f not in need and f not in reached:
+                rows.append((f, "stay", "-", cls, fams_of(f),
+                             "Python-free adapter plumbing: no core or checks file reaches it; stays in the adapter"))
             elif f in need:
                 if cls == "WORK":
                     rows.append((f, "split-first", "-", cls, fams_of(f),
@@ -183,6 +187,15 @@ def build_rows(sweep):
                 why = ("needs Python and computes (sweep WORK): its work leaves first, then it folds into bindings/"
                        if cls == "WORK" else "needs Python: folds into the adapter tree" + thin_note)
                 rows.append((f, action, dest, cls, fams_of(f), why))
+            elif f not in reached:
+                dest = MV.ADAPTER + "/" + name
+                if dest in mojo or dest in taken:
+                    rows.append((f, "split-first", "-", cls, fams_of(f), "Python-free adapter plumbing but %s exists: "
+                                 "rename first" % dest))
+                    continue
+                taken.add(dest)
+                rows.append((f, "move", dest, cls, fams_of(f), "Python-free adapter plumbing: no core or checks file "
+                             "reaches it; folds into the adapter tree"))
             else:
                 dest, why = core_destination(f, reach.get(f, set()), edges, importers, reach, homes, need, taken, mojo)
                 taken.add(dest)

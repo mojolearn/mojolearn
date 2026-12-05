@@ -16,9 +16,14 @@ THE DESTINATION RULE (pyout-w6-MOVE-RESULT.md gives the reading it rests on):
   * Needs Python, in `bindings/` -> stays; in `providers/python/` -> `bindings/<same name>`. A file the sweep classes
     WORK is `split-first`: its work leaves before it is adapter (the tool holds those rows unless
     --allow-split-first).
-  * Python-free, in `bindings/` or `providers/python/` -> the core side: `core/` when bindings of more than one
-    release family reach it (bindings/release_families.json, the shared family counting as one), else the directory
-    of its own family where its Python-free neighbours (imports and importers) live; `core/` when it has none.
+  * Python-free, in `bindings/` or `providers/python/`, AND reached from the core side (a library file outside the
+    adapter, checks/ included, imports it, directly or through another such file: core_reached) -> the core side:
+    `core/` when bindings of more than one release family reach it (bindings/release_families.json, the shared
+    family counting as one), else the directory of its own family where its Python-free neighbours (imports and
+    importers) live; `core/` when it has none.
+  * Python-free and reached by NO core-side file -> the adapter (orchestrator, lane SPLIT 2026-12-05): it is adapter
+    plumbing (CPython layout tables, version-tag readers, the door's admission maps) that only adapter files use. In
+    `bindings/` it stays; in `providers/python/` it folds into `bindings/` like the rest.
   * tests/, bench/ and experiments/ are not the library: their files stay where they are (their imports follow).
   The map, tools/ops/python_adapter_move_map.tsv, is written by tools/ops/gen_python_adapter_move_map.py from the tree
   and this rule; never by hand.
@@ -390,6 +395,32 @@ def needs_python(scan, edges):
                 need.add(f)
                 todo.append(f)
     return need
+
+
+def core_reached(scan, edges, need):
+    """The Python-free files of bindings/ and providers/python/ that the core side reaches: imported by a library file
+    outside the adapter and the fold (core and kernel directories, checks/), directly or through another such
+    Python-free adapter file. Only these leave the adapter (orchestrator, lane SPLIT 2026-12-05): a Python-free file
+    no core or checks file reaches is adapter plumbing (CPython layout tables, the door's version-tag and admission
+    maps) and stays in the adapter's tree. Edges into a file that needs Python are not followed (the admitted edge
+    of a native check to an image root reaches no Python-free file through it)."""
+    adapter_side = lambda f: f.startswith(ADAPTER + "/") or in_fold(f)
+    reached = set()
+    todo = []
+    for f, targets in edges.items():
+        if adapter_side(f) or top_of(f) in STAY_TOPS:
+            continue
+        for t in targets:
+            if adapter_side(t) and t not in need and t not in reached:
+                reached.add(t)
+                todo.append(t)
+    while todo:
+        f = todo.pop()
+        for t in edges.get(f, ()):
+            if adapter_side(t) and t not in need and t not in reached:
+                reached.add(t)
+                todo.append(t)
+    return reached
 
 
 def release_families():
@@ -788,6 +819,7 @@ def plan(map_path, args_allow_split, skip_missing, workers, docs_all=False, reco
     edges, unres_before = import_edges(scan, resolver)
     need = needs_python(scan, edges)
     reach = family_reach(edges, release_families(), mojo_before)
+    reached = core_reached(scan, edges, need)
 
     problems, stale, held = [], [], []
     row_of = {}
@@ -837,8 +869,11 @@ def plan(map_path, args_allow_split, skip_missing, workers, docs_all=False, reco
         side = side_of(dest)
         if lib and old in need and side != "adapter":
             stale.append("%s now needs Python; the row sends it to %s" % (old, dest))
-        if lib and old not in need and side == "adapter" and not is_publish(old):
-            stale.append("%s is now Python-free; the row keeps it in the adapter tree (%s)" % (old, dest))
+        if lib and old not in need and side == "adapter" and not is_publish(old) and old in reached:
+            stale.append("%s is now Python-free and reached from the core side; the row keeps it in the adapter "
+                         "tree (%s)" % (old, dest))
+        if lib and old not in need and side == "core" and dest != old and old not in reached:
+            stale.append("%s is no longer reached from the core side; the row sends it to %s" % (old, dest))
         if side == "core" and dest != old and not dest.startswith("core/"):
             fam = sorted(reach.get(old, ()))
             if len(fam) > 1:
