@@ -58,7 +58,7 @@ from core.native_archive_reader import (
     native_archive_mixture_plan, native_archive_kde_plan, native_archive_dbscan_plan,
     native_archive_agglomerative_plan, native_archive_logistic_plan,
     native_archive_knn_plan, native_archive_radius_plan, native_archive_radius_index,
-    native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE,
+    native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE, native_archive_spectral_plan,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -762,7 +762,7 @@ def host_archive_arima(cls: PythonObject, members: List[NativeArchiveDecoded], e
     py_setitem(fields, nk[].k__y, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
     var names = Python.tuple("params_", "x_", "x0_", "fx_", "n_iter_", "retcode_", "llf_", "aic_", "bic_")
     for i in range(9):  # driver-loop: nine saved fitted arrays after `_y`
-        var dtype = "<i4" if i == 4 or i == 5 else ("<f8" if i >= 6 else "<f4")
+        var dtype: String = "<i4" if i == 4 or i == 5 else ("<f8" if i >= 6 else "<f4")
         py_setitem(fields, names[i], host_archive_exact_pack(members[plan.blocks[1 + i]], dtype, context))
     return model
 
@@ -1235,51 +1235,29 @@ def host_archive_public_iforest(cls: PythonObject, arrays: PythonObject, path: P
     return model
 
 
-def host_archive_spectral(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                          context: PythonObject) raises -> PythonObject:
+def host_archive_spectral(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                          context: PythonObject, print_mode: Int) raises -> PythonObject:
     """SpectralClustering.load: the refusals keep the Python loader's
-    wording and order, `_validate_params` included."""
+    wording and order, `_validate_params` included (the reader's)."""
     var nk = host_tree_archive_keys()
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 8, path, context)
-    var clusters = classical_i64(meta, 0)
-    var k = classical_i64(meta, 1)
-    var neighbors = classical_i64(meta, 2)
-    var starts = classical_i64(meta, 3)
-    var seed = classical_i64(meta, 4)
-    var seed_none = classical_i64(meta, 5) != 0
-    var n = classical_i64(meta, 6)
-    var nf = classical_i64(meta, 7)
-    var tolerance = host_archive_sized(arrays, "eigen_tol", "<f8", 1, where + " eigen_tol must hold one value", context)
-    var tol = classical_f64(tolerance, 0)
-    var affinity = _archive_string(arrays, "affinity", context)
-    var name = String(affinity)
-    # SpectralClustering._validate_params, on the values the file holds.
     var affinities = py_item(context, nk[].k_host_archive_spectral_affinities)
-    if not py_contains(affinities, affinity):
-        raise Error("mojolearn SpectralClustering: affinity=" + _archive_builtin_repr(affinity)
-                    + " is refused; it must be one of "
-                    + _archive_builtin_repr(py_call(builtin_types()[].t_list, affinities))
-                    + ". A callable or another kernel name builds the affinity outside every identity column.")
-    if name == "rbf" or name == "precomputed_nearest_neighbors":
-        raise Error("NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity="
-                    + _archive_builtin_repr(affinity) + " is refused; the Nystrom predict (DEVIATION 2860) carries the "
-                    + "'nearest_neighbors' and 'precomputed' affinities only")
-    if not tol > 0.0:
-        raise Error("mojolearn SpectralClustering: eigen_tol must be positive, got "
-                    + _archive_builtin_repr(PythonObject(tol)) + " (DEVIATION 890; see the 'auto' note)")
-    if not seed_none and (seed < 0 or seed >= 4294967296):
-        raise Error("mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got "
-                    + String(seed) + " (cuML's check_random_seed refuses the same range)")
-    if clusters < 1:
-        raise Error("mojolearn SpectralClustering: n_clusters must be at least 1")
-    if starts < 1:
-        raise Error("mojolearn SpectralClustering: n_init must be at least 1")
-    if neighbors < 1:
-        raise Error("mojolearn SpectralClustering: n_neighbors must be at least 1")
-    if k < 1:
-        raise Error("mojolearn SpectralClustering: n_components must be at least 1, or None to follow n_clusters")
-    var model = host_archive_object(cls, arrays, context)
+    var names = host_archive_names(affinities)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_spectral_plan(members, classical_numpy(context), print_mode, names, ancestry)
+    except error:
+        raise Error(host_archive_refusal_in(String(error), members, path, context, Python.tuple(affinities)))
+    var clusters = plan.ints[0]
+    var k = plan.ints[1]
+    var neighbors = plan.ints[2]
+    var starts = plan.ints[3]
+    var seed = plan.ints[4]
+    var seed_none = plan.ints[5] != 0
+    var nf = plan.ints[7]
+    var tol = plan.reals[0]
+    var affinity = host_archive_text_pack(members, "affinity", context)
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_clusters, clusters)
     py_setitem(fields, nk[].k_n_components, k)
@@ -1303,26 +1281,16 @@ def host_archive_spectral(cls: PythonObject, arrays: PythonObject, path: PythonO
     py_setitem(fields, nk[].k__eigen_tol, tol)
     py_setitem(fields, nk[].k__gamma, PythonObject(None))
     py_setitem(fields, nk[].k__seed, 0 if seed_none else seed)
-    host_archive_mode(arrays, fields, context)
-    var values = _archive_exact(arrays, "eigenvalues", "<f4", context)
-    var vectors = _archive_exact(arrays, "eigenvectors", "<f4", context)
-    var diag = _archive_exact(arrays, "diag", "<f4", context)
-    var centroids = _archive_exact(arrays, "centroids", "<f4", context)
-    var labels = _archive_exact(arrays, "labels", "<i4", context)
-    if (Int(py=values.size) != k or Int(py=vectors.ndim) != 2 or Int(py=vectors.shape[0]) != n
-            or Int(py=vectors.shape[1]) != k or Int(py=diag.size) != n or Int(py=centroids.ndim) != 2
-            or Int(py=centroids.shape[0]) != clusters or Int(py=centroids.shape[1]) != k or Int(py=labels.size) != n):
-        raise Error(where + " prediction data shapes do not match n_train=" + String(n) + ", n_components="
-                    + String(k) + ", n_clusters=" + String(clusters))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     py_setitem(fields, nk[].k__fit_X, PythonObject(None))
-    if name == "nearest_neighbors":
-        py_setitem(fields, nk[].k__fit_X, host_archive_matrix(arrays, "x", "<f4", n, nf, path, context))
+    if plan.blocks[5] >= 0:
+        py_setitem(fields, nk[].k__fit_X, host_archive_exact_pack(members[plan.blocks[5]], "<f4", context))
         py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k__pd_eigenvalues, values)
-    py_setitem(fields, nk[].k__pd_eigenvectors, vectors)
-    py_setitem(fields, nk[].k__pd_diag, diag)
-    py_setitem(fields, nk[].k__pd_centroids, centroids)
-    py_setitem(fields, nk[].k_labels_, labels)
+    py_setitem(fields, nk[].k__pd_eigenvalues, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    py_setitem(fields, nk[].k__pd_eigenvectors, host_archive_exact_pack(members[plan.blocks[1]], "<f4", context))
+    py_setitem(fields, nk[].k__pd_diag, host_archive_exact_pack(members[plan.blocks[2]], "<f4", context))
+    py_setitem(fields, nk[].k__pd_centroids, host_archive_exact_pack(members[plan.blocks[3]], "<f4", context))
+    py_setitem(fields, nk[].k_labels_, host_archive_exact_pack(members[plan.blocks[4]], "<i4", context))
     py_setitem(fields, nk[].k_n_components_, k)
     return model
 
@@ -2205,6 +2173,8 @@ def host_archive_refusal_in(text: String, members: List[NativeArchiveDecoded], p
             result += host_archive_float_repr(bitcast[DType.float64](bits))
         elif part.startswith("S:"):
             result += host_archive_sorted(tables[Int(atol(String(part.split(":")[1])))])
+        elif part.startswith("L:"):
+            result += _archive_builtin_repr(py_call(builtin_types()[].t_list, tables[Int(atol(String(part.split(":")[1])))]))
         else:
             var name = String(part.split(":")[1])
             result += _archive_builtin_repr(host_archive_text_pack(members, name, context))
@@ -2700,6 +2670,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-logistic-1":
         _host_archive_admit(members, context)
         result.value = host_archive_logistic(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-spectral-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_spectral(cls, members, path, context, print_mode)
     elif fmt == "mojolearn-arima-1" or fmt == "mojolearn-arima-2":
         _host_archive_admit(members, context)
         result.value = host_archive_arima(cls, members, fmt == "mojolearn-arima-2", path, context, print_mode)
@@ -2777,8 +2750,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_public_iforest(cls, arrays, path, context, True)
     elif fmt == "mojolearn-iforest-1":
         model = host_archive_iforest(cls, arrays, context)
-    elif fmt == "mojolearn-spectral-1":
-        model = host_archive_spectral(cls, arrays, path, context)
     elif fmt == "mojolearn-umap-1":
         model = host_archive_umap(cls, arrays, path, context)
     elif fmt == "mojolearn-gp-1":

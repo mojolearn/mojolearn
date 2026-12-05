@@ -1327,6 +1327,79 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
     return plan^
 
 
+def archive_listed_table(index: Int) -> String:
+    """`repr(list(table))` of the adapter's lookup table `index` (filled by the
+    adapter on the failure path)."""
+    return archive_mark() + "L:" + String(index) + archive_mark()
+
+
+# ---- spectral clustering (SpectralClustering load, `mojolearn-spectral-1`) ----
+# blocks: eigenvalues, eigenvectors, diag, centroids, labels, x (-1 unless affinity 'nearest_neighbors');
+# ints: meta as saved; reals: eigen_tol.
+
+def native_archive_spectral_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                 affinities: List[String], ancestry: List[String]) raises -> NativeArchivePlan:
+    """SpectralClustering.load (the old `host_archive_spectral`, in its order,
+    `_validate_params` included; the affinity names are table 0)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 8)
+    var words = _archive_words_i64(members[meta])
+    var clusters = words[0]
+    var k = words[1]
+    var neighbors = words[2]
+    var starts = words[3]
+    var seed = words[4]
+    var seed_none = words[5] != 0
+    var n = words[6]
+    var nf = words[7]
+    var tolerance = archive_sized(members, "eigen_tol", "<f8", 1, archive_where() + " eigen_tol must hold one value")
+    var tol = archive_f64(members[tolerance], 0)
+    var affinity = archive_text_points(members, "affinity", numpy, print_mode)
+    if not _archive_listed(affinity, affinities):
+        raise Error("mojolearn SpectralClustering: affinity=" + archive_repr_text("affinity")
+                    + " is refused; it must be one of " + archive_listed_table(0)
+                    + ". A callable or another kernel name builds the affinity outside every identity column.")
+    if archive_text_equal(affinity, "rbf") or archive_text_equal(affinity, "precomputed_nearest_neighbors"):
+        raise Error("NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity="
+                    + archive_repr_text("affinity") + " is refused; the Nystrom predict (DEVIATION 2860) carries the "
+                    + "'nearest_neighbors' and 'precomputed' affinities only")
+    if not tol > 0.0:
+        raise Error("mojolearn SpectralClustering: eigen_tol must be positive, got "
+                    + archive_repr_float(tol) + " (DEVIATION 890; see the 'auto' note)")
+    if not seed_none and (seed < 0 or seed >= 4294967296):
+        raise Error("mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got "
+                    + String(seed) + " (cuML's check_random_seed refuses the same range)")
+    if clusters < 1:
+        raise Error("mojolearn SpectralClustering: n_clusters must be at least 1")
+    if starts < 1:
+        raise Error("mojolearn SpectralClustering: n_init must be at least 1")
+    if neighbors < 1:
+        raise Error("mojolearn SpectralClustering: n_neighbors must be at least 1")
+    if k < 1:
+        raise Error("mojolearn SpectralClustering: n_components must be at least 1, or None to follow n_clusters")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var values = archive_exact(members, "eigenvalues", "<f4")
+    var vectors = archive_exact(members, "eigenvectors", "<f4")
+    var diag = archive_exact(members, "diag", "<f4")
+    var centroids = archive_exact(members, "centroids", "<f4")
+    var labels = archive_exact(members, "labels", "<i4")
+    ref vs = members[vectors].layout.shape
+    ref cs = members[centroids].layout.shape
+    if (members[values].layout.count != k or len(vs) != 2 or vs[0] != n or vs[1] != k
+            or members[diag].layout.count != n or len(cs) != 2 or cs[0] != clusters or cs[1] != k
+            or members[labels].layout.count != n):
+        raise Error(archive_where() + " prediction data shapes do not match n_train=" + String(n) + ", n_components="
+                    + String(k) + ", n_clusters=" + String(clusters))
+    var x = -1
+    if archive_text_equal(affinity, "nearest_neighbors"):
+        x = archive_matrix(members, "x", "<f4", n, nf)
+    plan.blocks = [values, vectors, diag, centroids, labels, x]
+    plan.ints = words^
+    plan.reals = [tol]
+    return plan^
+
+
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
     var text = archive_text_string(points)
     for name in names:  # small-loop(names): a fixed name table
