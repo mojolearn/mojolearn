@@ -32,7 +32,8 @@ from bindings.classical_arrays_door import classical_address
 from bindings.member_view_array_pack import member_view_array
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view, member_held_object_extra,
 )
 from bindings.fit_loop_pack import fit_loop_pack
 from bindings.sequential_arrays_door import sequential_array
@@ -292,22 +293,27 @@ def _mlp_words(fields: PythonObject, context: PythonObject) raises -> List[Float
     return words^
 
 
-def _mlp_views(fields: PythonObject) raises -> List[Int]:
-    """The data addresses of coefs_[0], intercepts_[0], coefs_[1], ...; empty
-    (a miss: the import admits, or refuses, them) when they are not arrays."""
+def _mlp_keys(fields: PythonObject) raises -> List[Int]:
+    """THE OBJECT KEY (audit A7b, wave 5; bindings/member_held_view_door.mojo): the data address AND the
+    identity of coefs_[0], intercepts_[0], coefs_[1], ... (each the object the address is read from); empty
+    (a miss: the import admits, or refuses, them) when they are not arrays. Before, the address alone: a
+    same-start-address array (`coefs_[0][:, :1]`, a reshape, a dtype view) hit the held state where the old
+    door packed the new array per call."""
     var nk = xseq_keys()
     var coefs = py_item(fields, nk[].k_coefs_)
     var intercepts = py_item(fields, nk[].k_intercepts_)
-    var views = List[Int]()
+    var keys = List[Int]()
     try:
         if len(coefs) != len(intercepts):
             return List[Int]()
         for l in range(len(coefs)):  # driver-loop: over fitted layers
-            views.append(Int(py=classical_address(coefs[l])))
-            views.append(Int(py=classical_address(intercepts[l])))
+            var coef = coefs[l]
+            var intercept = intercepts[l]
+            member_held_key(keys, coef, Int(py=classical_address(coef)))
+            member_held_key(keys, intercept, Int(py=classical_address(intercept)))
     except:
         return List[Int]()
-    return views^
+    return keys^
 
 
 def _mlp_owner(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -405,13 +411,15 @@ def _mlp_state_views(plan: MemberPlan, state: Int, mut views: List[Int]) raises 
         raise error^
 
 
-def _mlp_keep(model: PythonObject, owner: MemberOwner, context: PythonObject, state: Int, var views: List[Int],
+def _mlp_keep(model: PythonObject, owner: MemberOwner, context: PythonObject, state: Int,
     var words: List[Float64]) raises -> PythonObject:
-    """`member_held_view_keep` of `state`. The hold's only raise before it
-    allocates the owner is its type refusal: then the state is still the
-    caller's and is freed here; any later raise is the owner's to free."""
+    """`member_held_object_keep` of `state` (THE OBJECT FORM, step 1: no key
+    yet; the caller identifies the published views). The hold's only raise
+    before it allocates the owner is its type refusal: then the state is
+    still the caller's and is freed here; any later raise is the owner's to
+    free."""
     try:
-        return member_held_view_keep(model, owner.pins[0], context, owner.pins, owner.plan, state, views^, words^)
+        return member_held_object_keep(model, owner.pins[0], context, owner.pins, owner.plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(owner.plan.route, state)
@@ -420,15 +428,20 @@ def _mlp_keep(model: PythonObject, owner: MemberOwner, context: PythonObject, st
 
 
 def _mlp_publish_views(model: PythonObject, fields: PythonObject, owner: MemberOwner, state: Int,
-    var words: List[Float64], context: PythonObject) raises -> PythonObject:
+    var words: List[Float64], context: PythonObject, mut keys: List[Int]) raises -> PythonObject:
     """PACK: keep `state` in the hold (its owner frees it from here) and
     point coefs_ / intercepts_ at read-only views of its parameter block.
     A raise before the hold takes `state` frees it here (`_mlp_state_views`,
-    `_mlp_keep`); from the hold on, its owner frees it."""
+    `_mlp_keep`); from the hold on, its owner frees it. THE OBJECT FORM
+    (audit A7b, wave 5): `keys` gets each published view's (address,
+    identity) in `_mlp_keys`'s order; the caller gives them to the owner
+    (`member_held_view_identify`, with the checkpoint's extras at a fit).
+    Each published object is the root of its base chain (`xseq_readonly_view`:
+    an ndarray over a memoryview), the object form's condition."""
     var nk = xseq_keys()
     var views = List[Int]()
     var sizes = _mlp_state_views(owner.plan, state, views)
-    var keeper = _mlp_keep(model, owner, context, state, views.copy(), words^)
+    var keeper = _mlp_keep(model, owner, context, state, words^)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     # The old door's fitted arrays were always ndarrays (`sequential_array`); `member_view_array` makes one
     # only when NumPy is connected to `lifecycle`, a NumPy-free shared context until someone connects it
@@ -437,10 +450,14 @@ def _mlp_publish_views(model: PythonObject, fields: PythonObject, owner: MemberO
     var coefs = Python.list()
     var intercepts = Python.list()
     for l in range(len(sizes) - 1):  # driver-loop: over network layers
-        _ = py_call(coefs.append, xseq_readonly_view(member_view_array(keeper, views[2 * l], sizes[l], sizes[l + 1],
-            "<f4", lifecycle)))
-        _ = py_call(intercepts.append, xseq_readonly_view(member_view_array(keeper, views[2 * l + 1], sizes[l + 1], 0,
-            "<f4", lifecycle)))
+        var coef = xseq_readonly_view(member_view_array(keeper, views[2 * l], sizes[l], sizes[l + 1], "<f4",
+            lifecycle))
+        var intercept = xseq_readonly_view(member_view_array(keeper, views[2 * l + 1], sizes[l + 1], 0, "<f4",
+            lifecycle))
+        member_held_key(keys, coef, views[2 * l])
+        member_held_key(keys, intercept, views[2 * l + 1])
+        _ = py_call(coefs.append, coef)
+        _ = py_call(intercepts.append, intercept)
     py_setitem(fields, nk[].k_coefs_, coefs)
     py_setitem(fields, nk[].k_intercepts_, intercepts)
     return keeper
@@ -460,17 +477,20 @@ def _mlp_checkpoint_vector(value: PythonObject, dtype: PythonObject, context: Py
 
 
 def _mlp_same_checkpoint(held: MemberHeldView, kept: PythonObject, fields: PythonObject) raises -> Bool:
-    """The published checkpoint and counters are still the held state's."""
+    """The published checkpoint and counters are still the held state's. THE OBJECT FORM (audit A7b, wave 5):
+    the moments and progress vectors are the owner's extra keys 0 and 1 (address AND identity of the views
+    the fit published, `member_held_object_extra`); before, their addresses alone were compared with the
+    exported blocks (two EXPORT calls), so a same-start-address array in `_optimizer_state_` was taken for
+    the held checkpoint. An owner kept by a predict's import has no extras: a miss, as before (its state
+    held no checkpoint)."""
     var nk = xseq_keys()
     var call = MemberCall(held.plan.route, held.state)
     try:
-        call.block = _MLP_MOMENTS
-        _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
-        if Int(py=classical_address(kept[0])) != call.dst.data:
+        var moments = kept[0]
+        var progress = kept[1]
+        if not member_held_object_extra(held, 0, moments, Int(py=classical_address(moments))):
             return False
-        call.block = _MLP_PROGRESS
-        _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
-        if Int(py=classical_address(kept[1])) != call.dst.data:
+        if not member_held_object_extra(held, 1, progress, Int(py=classical_address(progress))):
             return False
         call.block = MEMBER_BLOCK_SCALARS
         _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
@@ -507,7 +527,7 @@ def _mlp_resume(model: PythonObject, fields: PythonObject, owner: MemberOwner, x
     # (`call.block` at PARTIAL_FIT, `_mlp_public_fit`), after the layout and
     # vector checks, the old door's order (audit A7, wave 5: it was checked here,
     # before them).
-    var held = member_held_view(model, owner.pins[0], context, _mlp_views(fields), _mlp_words(fields, context))
+    var held = member_held_object_view(model, owner.pins[0], context, _mlp_keys(fields), _mlp_words(fields, context))
     if held.published and _mlp_same_checkpoint(held, kept, fields):
         var src = MemberCall(held.plan.route, held.state)
         var blocks: List[Int] = [MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FAMILY + 1, _MLP_PROGRESS, _MLP_MOMENTS, _MLP_ORDER,
@@ -625,7 +645,8 @@ def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
     var scalars = _mlp_pack_head(fields, nk, owner.plan, call.state, o, d)
     var words: List[Float64] = [owner.plan.params[1], scalars[4], scalars[5], scalars[7]]
     var out = MemberCall(owner.plan.route, call.state)
-    var keeper = _mlp_publish_views(model, fields, owner, call.state, words^, context)
+    var keys = List[Int]()
+    var keeper = _mlp_publish_views(model, fields, owner, call.state, words^, context, keys)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     py_setitem(fields, nk[].k_n_iter_, Int(scalars[0]))
     out.block = _MLP_LOOP
@@ -653,10 +674,16 @@ def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
     out.block = _MLP_MOMENTS
     _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
     var moments = xseq_readonly_view(member_view_array(keeper, out.dst.data, out.dst.cols, 0, "<f4", lifecycle))
+    # THE OBJECT FORM's extras (audit A7b, wave 5): the two vectors `_mlp_same_checkpoint` compares at a
+    # continued partial_fit, keyed by address and identity (extras 0 and 1, in that order).
+    var extras = List[Int](capacity=4)
+    member_held_key(extras, moments, out.dst.data)
     out.block = _MLP_PROGRESS
     _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
     var progress_f8 = member_view_array(keeper, out.dst.data, out.dst.cols, 0, "<f8", lifecycle)
     var progress = xseq_readonly_view(py_call(progress_f8.view, py_item(context, nk[].k_int64)))
+    member_held_key(extras, progress, out.dst.data)
+    member_held_view_identify(keeper, keys, extras)
     out.block = _MLP_ORDER
     _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
     var order = PythonObject(None)
@@ -681,7 +708,7 @@ def _mlp_public_forward(model: PythonObject, fields: PythonObject, source: Pytho
     var route = xseq_route(model, fields, context)
     var words = _mlp_words(fields, context)
     var outputs = Int(words[2])
-    var held = member_held_view(model, route.owner, context, _mlp_views(fields), words)
+    var held = member_held_object_view(model, route.owner, context, _mlp_keys(fields), words)
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject
@@ -703,7 +730,9 @@ def _mlp_public_forward(model: PythonObject, fields: PythonObject, source: Pytho
         except error:
             member_free(owner.plan, fit)
             raise error^
-        keeper = _mlp_publish_views(model, fields, owner, fit.state, words^, context)
+        var keys = List[Int]()
+        keeper = _mlp_publish_views(model, fields, owner, fit.state, words^, context, keys)
+        member_held_view_identify(keeper, keys, List[Int]())  # an import holds no checkpoint: no extras
         plan = owner.plan.copy()
         state = fit.state
     var call = MemberCall(plan.route, state)
