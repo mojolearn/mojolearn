@@ -108,7 +108,7 @@ from xtrees.trees_meta_vote_run import (
 )
 # Lane FW-ENS (wave 6): the door's own arithmetic, moved unchanged into a Python-free run file.
 from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS, meta_given_rows
-from core.ensemble_meta_run import meta_cal_place_scores, meta_cal_apply
+from core.ensemble_meta_run import meta_cal_place_scores, meta_cal_apply_one, meta_cal_finish
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_call, prep_estimator_has,
     prep_estimator_plan, prep_native_context, prep_native_split, prep_estimator_predict_internal,
@@ -4370,24 +4370,26 @@ def _calibrated_probs(model: PythonObject, xt: PythonObject, e: PythonObject, ca
     var w = 2 if k == 2 else k
     var acc = admitted_vector(n * w, "<f8", context)
     var glue = _xr(xt)
-    # UNPACK: each calibrator's words (Platt's a, b; isotonic knots, their owners kept in `keep`), as
-    # `calibrated_pair_words` reads them; RUN: core/ensemble_meta_run.mojo `meta_cal_apply` (lane FW-ENS, wave 6:
-    # this function's glue ops, moved unchanged, in the same order).
-    var fits = List[CalFit](capacity=len(cals))
-    var keep = Python.list()
+    # UNPACK: calibrator j's words (Platt's a, b; isotonic knots), then RUN: core/ensemble_meta_run.mojo
+    # `meta_cal_apply_one` before calibrator j + 1 is read (the old interleaved order, no list or keep list per
+    # pair; lane ENS2 audit), then `meta_cal_finish` (lane FW-ENS, wave 6: this function's glue ops, moved
+    # unchanged, in the same order).
+    var s_at = trees_address(S)
+    var acc_at = trees_address(acc)
     for j in range(len(cals)):  # driver-loop: over the class columns (one calibrator each)
         var entry = cals[j]
         var par = entry[1]
         if String(entry[0]) == "sigmoid":
-            fits.append(CalFit(False, Float64(py=par[0]), Float64(py=par[1]), 0, 0, 0))
+            meta_cal_apply_one(glue, s_at, c, acc_at, n, k, j,
+                               CalFit(False, Float64(py=par[0]), Float64(py=par[1]), 0, 0, 0))
         else:
             var knots_x = par[0]
             var knots_y = par[1]
-            _ = py_call(keep.append, knots_x)
-            _ = py_call(keep.append, knots_y)
-            fits.append(CalFit(True, 0.0, 0.0, trees_address(knots_x), trees_address(knots_y), Int(py=par[2])))
-    meta_cal_apply(glue, trees_address(S), c, trees_address(acc), n, k, fits)
-    _ = keep  # the isotonic knots are read through their addresses above
+            meta_cal_apply_one(glue, s_at, c, acc_at, n, k, j,
+                               CalFit(True, 0.0, 0.0, trees_address(knots_x), trees_address(knots_y), Int(py=par[2])))
+            _ = knots_x
+            _ = knots_y
+    meta_cal_finish(glue, acc_at, n, k)
     _ = S  # keep the Python object alive through the native calls above
     _ = acc  # keep the Python object alive through the native calls above
     return acc

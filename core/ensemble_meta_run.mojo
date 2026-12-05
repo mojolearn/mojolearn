@@ -13,7 +13,8 @@ through their own public methods (adapter work, it stays there); what is here is
     the door's `_given_rows`, which keeps only the reads of its Python row-number Array). Not the same loop as
     core/ensemble_member.mojo `_fit_multi`'s `_given_column` (no row index there, and one task per output
     column instead of row chunks of one column), so the two stay two (same element expression).
-  * `meta_cal_place_scores` and `meta_cal_apply`: a CalibratedClassifierCV predict_proba's per-pair scores
+  * `meta_cal_place_scores`, `meta_cal_apply_one` and `meta_cal_finish`: a CalibratedClassifierCV
+    predict_proba's per-pair scores
     placed by THE PLACEMENT RULE and its calibrators applied, on the door's route that does not take the fused
     program (`_calibrated_proba` with fewer than two classes: `_cal_scores`, `_calibrated_probs`). The same
     glue ops in the same order with the same arguments. xtrees/trees_calibrated_fit_run.mojo `_cal_fold_scores`
@@ -106,19 +107,24 @@ def meta_cal_place_scores(glue: EntryRef, place: CalPlace, blk: Int, blk_rows: I
     _ = len(place.place)  # read through the op above
 
 
-def meta_cal_apply(glue: EntryRef, s: Int, c: Int, acc: Int, n: Int, k: Int, cals: List[CalFit]) raises:
-    """`CalibratedClassifierCV._calibrated` after the scores (the door's `_calibrated_probs` arithmetic,
+def meta_cal_apply_one(glue: EntryRef, s: Int, c: Int, acc: Int, n: Int, k: Int, j: Int, fit: CalFit) raises:
+    """`CalibratedClassifierCV._calibrated`, one calibrator (the door's `_calibrated_probs` loop body,
     unchanged): calibrator j (Platt's a, b, else isotonic knots) applied to scores column j of `s` (n x `c`)
-    into column j (k == 2: column 1) of the float64 `acc` (n x w, w = 2 if k == 2 else k), in order; then the
-    complement pairs (k == 2) or the row normalization."""
+    into column j (k == 2: column 1) of the float64 `acc` (n x w, w = 2 if k == 2 else k). The door reads
+    calibrator j's words and calls this before it reads calibrator j + 1 (its old order: a malformed
+    calibrator raises after the earlier ones were applied, as before); `meta_cal_finish` then ends the pair."""
     var w = 2 if k == 2 else k
-    for j in range(len(cals)):  # driver-loop: over the class columns (one calibrator each)
-        var col = 1 if k == 2 else j
-        if not cals[j].isotonic:
-            _ = xt_platt_apply_strided(glue, s, acc, n, cals[j].a, cals[j].b, n * c, c, j, n * w, w, col)
-        else:
-            _ = xt_isotonic_predict_strided(glue, cals[j].knots_x, cals[j].knots_y, s, acc, cals[j].m, n, n * c, c,
-                                            j, n * w, w, col)
+    var col = 1 if k == 2 else j
+    if not fit.isotonic:
+        _ = xt_platt_apply_strided(glue, s, acc, n, fit.a, fit.b, n * c, c, j, n * w, w, col)
+    else:
+        _ = xt_isotonic_predict_strided(glue, fit.knots_x, fit.knots_y, s, acc, fit.m, n, n * c, c, j, n * w, w,
+                                        col)
+
+
+def meta_cal_finish(glue: EntryRef, acc: Int, n: Int, k: Int) raises:
+    """The end of the door's `_calibrated_probs` after every calibrator (unchanged): the complement pairs
+    (k == 2) or the row normalization of the float64 `acc`."""
     if k == 2:
         _ = xt_complement_pairs(glue, acc, n)
         return
