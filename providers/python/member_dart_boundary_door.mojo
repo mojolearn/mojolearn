@@ -715,13 +715,16 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
     var state = call.state
     var lent = List[Int64]()
     var lent_pins = Python.list()
+    var key = _DartKey()
     try:
         var blocks = _dart_blocks(plan, state)
         _dart_pack(fields, blocks, first, first_fields, words.seed, context, lent, lent_pins)
+        # OBLIGATION 4 (w7 round 3 R3-TREE): the key's reads (`n_classes_`, the fitted sequences, a K == 1
+        # `init_score_` converted) are between NEW and the keep: a raise there frees the new state too.
+        key = _dart_key(fields, _dart_k(fields), d)
     except error:
         member_free(plan, call)
         raise error^
-    var key = _dart_key(fields, _dart_k(fields), d)
     _ = _dart_keep(model, xt, context, pins, plan, state, key, lent, lent_pins)
 
 
