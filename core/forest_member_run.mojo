@@ -1138,7 +1138,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                                                                                     or slot[].oob))))
     var x_cols = List[Float32]()
     var x_addr = x_rows_addr
-    if column_major and not x_f_order:
+    # A THIN X needs no copy (audit w7 R1-TREE): with one row or one column the column-major words ARE the
+    # row-major words (`_column_major` writes target[c * rows + i] = source[i * cols + c], the same index when
+    # rows == 1 or cols == 1), so the column-major entry reads the rows' own words. 0e88aa08a5 copied them: one
+    # O(n d) pass and buffer per fit (every CV / meta fold of a one-feature X), where the member before it copied
+    # nothing. Same bytes, same entry: no value change.
+    if column_major and not x_f_order and not thin:
         x_cols = List[Float32](length=rows * cols, fill=0.0)
         _column_major(x_rows_addr, Int(x_cols.unsafe_ptr()), rows, cols)
         x_addr = Int(x_cols.unsafe_ptr())

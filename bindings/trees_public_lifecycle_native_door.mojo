@@ -36,6 +36,7 @@ from bindings.operation_names_trees import (
 from bindings.py_balanced import py_item
 from bindings.trees_route_boundary_door import trees_device_admit
 from providers.python.device_route_boundary_door import device_route_clear
+from bindings.member_held_view_door import member_records_drop
 
 
 def _set_params(model: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -66,6 +67,10 @@ def _set_params(model: PythonObject, values: PythonObject, context: PythonObject
     py_setitem(fields, nk[].k__has_constructor_parameters, PythonObject(True))
     # The next operation reads the device and resolves the route again.
     device_route_clear(model)
+    # The fitted state the fields no longer name goes now (audit w7 R1-TREE; `member_records_drop`, as every
+    # full-reset family's set_params): the held forest state (its host blocks and its predict snapshot) was kept
+    # until the next fit or the model's death, where the door's cleared fields freed the model arrays here.
+    member_records_drop(model)
     return model
 
 

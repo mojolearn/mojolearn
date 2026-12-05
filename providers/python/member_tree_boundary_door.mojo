@@ -10,6 +10,7 @@ It also holds THE PUBLIC DOOR of every forest class (DecisionTree*, RandomForest
 members: see the section below.
 """
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains, py_type
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_public_inputs_door import (
@@ -483,7 +484,12 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
         call.dst = MemberMatrix(Int(destinations.unsafe_ptr()), 1, 2, MEMBER_I64)
     var notices = List[Float64]()
     try:
-        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        # THE GIL (audit w7 R1-TREE): the door's fit released the GIL around the image's fit body (the GPU
+        # images' `params.gil_free` branch, the host images' `forest_host_entry_releases`); the member marks its
+        # entry GIL-free (core/forest_member_run.mojo `_fit`), so the release is here, around the whole
+        # GIL-free member call (MEMBER_GIL_FREE), as the GBDT door does.
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
         # The fit's notices (the door's `_rf_fit_notices`; none on ExtraTrees), raised before the model is
         # stored, as the door.
         member_notices_take(plan, call.state, notices)
@@ -595,11 +601,13 @@ def tree_public_snapshot(model: PythonObject, kind: String, context: PythonObjec
 
 
 def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: Bool, codes: Bool,
-    context: PythonObject) raises -> PythonObject:
+    context: PythonObject, public: Bool = True) raises -> PythonObject:
     """The public door's predict / predict_proba / codes for every forest class on its held member state
     (`forest_public_predict`'s contract): `x` is the public door's admitted, width-checked X (its finite test
     deferred). A random-splitter tree predicts through its inner forest, whose own fitted state and width are
-    checked as the door did. Refusals name the public estimator."""
+    checked as the door did. Refusals name the public estimator. `public` False (`tree_args_predict`, the
+    internal operations): the door's internal predict (`_predict_input` -> `_predict_staged`), which tested no
+    word of X for finiteness and passed the entries' own refusals through: no deferred scan, no rewording."""
     var fields = py_fields(model)
     var nk = trees_keys()
     var target = model
@@ -630,13 +638,25 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
     # The door's stage (`_stage`: caps and the route state, read per call as here), only where it is read: the
     # deferred finite test and a decoded predict's code dtype.
     var labels_route = False
+    # THE GIL (audit w7 R1-TREE), read where the door read it: the host image's binding entry released the GIL
+    # around its sequential walk (XF_PREDICT) and its strict walk (XF_STRICT_PREDICT) only
+    # (`forest_host_entry_releases`); the GPU images and the host resident (groves) route held it. The member
+    # marks its entry GIL-free, so the release is decided here, once per call: the host image (vendor word 0)
+    # off the resident route. The caps word is read only where the door's `_stage` needed it or for this test.
+    var host_image = held.plan.route.vendor == 0
+    var caps = 0
+    if host_image or not x.finite or label_codes:
+        caps = xf_caps(held.plan.route.entry)
+    var release = host_image and forest_route(groves, caps) != FOREST_ROUTE_RESIDENT
     if not x.finite or label_codes:
-        var caps = xf_caps(held.plan.route.entry)
         var trees = Int(py=py_item(fields, nk[].k__n_trees))
         var state = ForestState(held.plan.route.entry, 0, caps, mode == "fast", groves, x.cols, trees, outputs)
         # The door's deferred finite test (`_public_deferred`): the resident route tests the words it uploads,
         # the sequential and strict routes test nothing, so the host scan runs before them.
-        if not x.finite and state.route != FOREST_ROUTE_RESIDENT and not trees_finite_f32(x.address, rows * x.cols):
+        # The internal operations (`public` False) never ran it (audit w7 R1-TREE: 7b019d6288 made every AdaBoost
+        # member predict and every CV fold score pay this O(n d) scan of the same X).
+        if (public and not x.finite and state.route != FOREST_ROUTE_RESIDENT
+                and not trees_finite_f32(x.address, rows * x.cols)):
             admitted_finite_refuse(1, est)
         labels_route = label_codes and forest_labels_route(state)
     var result: PythonObject
@@ -660,9 +680,15 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         result = admitted_vector(rows, "<f4", context)
         call.dst = MemberMatrix(trees_address(result), rows, 1, MEMBER_F32)
     try:
-        _ = member_call(held.plan.member, op, call)
+        # THE GIL (`release` above): around the whole GIL-free member call (MEMBER_GIL_FREE) where the door's
+        # walk ran released; held where the door held it (a user's X read with the GIL held stays so).
+        if release:
+            with GILReleased(Python()):
+                _ = member_call(held.plan.member, op, call)
+        else:
+            _ = member_call(held.plan.member, op, call)
     except error:
-        if not x.finite:
+        if public and not x.finite:
             admitted_finite_entry_refuse(error, est)
         raise error^
     _ = held.keeper  # the owner (and the state) stay alive through the call above
@@ -683,8 +709,8 @@ def tree_args_predict(model: PythonObject, X: PythonObject, proba: Bool, codes: 
     context: PythonObject) raises -> PythonObject:
     """The internal `trees_forest_predict` / `_predict_proba` / codes operations (`forest_predict`,
     `forest_predict_proba`, `forest_predict_codes`: AdaBoost's members and the internal score): the door's
-    `_predict_input` (fitted, X as C-order float32 with its finite test deferred, the fitted width), then
-    `tree_public_predict`. `codes`: `(classes_, codes)` of a classifier."""
+    `_predict_input` (fitted, X as C-order float32 with no finite test, as the door's internal predict, the
+    fitted width), then `tree_public_predict` with `public=False`. `codes`: `(classes_, codes)` of a classifier."""
     var kind = forest_kind(model, context)
     if codes and not kind.endswith("_classifier"):
         raise Error("TypeError: forest class codes require a classifier")
@@ -694,7 +720,7 @@ def tree_args_predict(model: PythonObject, X: PythonObject, proba: Bool, codes: 
         raise Error("RuntimeError: this estimator is not fitted yet")
     var x = admit_f32(X, 2, "X", context, finite=False)
     trees_check_features(x.cols, Int(py=py_item(fields, nk[].k_n_features_in_)))
-    return tree_public_predict(model, kind, x, proba, codes, context)
+    return tree_public_predict(model, kind, x, proba, codes, context, public=False)
 
 
 def tree_args_score(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
