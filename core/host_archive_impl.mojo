@@ -16,9 +16,13 @@ def host_archive_copy_f32(source: Int, stride0: Int, stride1: Int, rows: Int, co
 
 
 def host_archive_unique_i32(source: Int, stride: Int, count: Int) -> List[Int32]:
-    var labels = List[Int32]()
+    # Alignment-1 loads (lane ARCH2, wave 6): the saved-model reader passes a stored member's words in
+    # place, at their raw file offset (core/native_archive_reader.mojo native_archive_knn_plan), which need
+    # not be 4-aligned; a plain Int32 load there assumes natural alignment. The old caller read a published
+    # Array (always aligned). An alignment-1 scalar load is the same instruction on x86-64 and arm64.
+    var labels = List[Int32](capacity=count)
     for i in range(count):
-        var value = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source + i * stride)[0]
+        var value = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source + i * stride).unsafe_load[alignment=1](0)
         labels.append(value)
     sort(labels)
     var result = List[Int32]()

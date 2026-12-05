@@ -8,7 +8,8 @@
 #
 # `trees_r2` is `_metrics_impl.r2_score`'s default 1-D path: `_pair_1d` over
 # `_as_f32_1d` (shape, float64 and finiteness refusals), `_sample_weight_f32`,
-# then `r2_score` / `r2_score_weighted` on the metrics binding of the mode.
+# then MR_R2 / MR_R2_WEIGHTED of the R^2 table of the mode's score image (lane SCR,
+# wave 6; the bodies its `r2_score` / `r2_score_weighted` entries ran by name).
 #
 # The prediction is a host Array (the forests' predict writes it there), and
 # the metrics programs stage their inputs from host memory; no existing entry
@@ -38,6 +39,8 @@ from bindings.classical_labels_door import classical_score_from_codes
 from xtrees.trees_score_run import score_shape_text
 from bindings.trees_keys_unpack import trees_keys
 from bindings.py_balanced import py_item
+from bindings.metrics_r2_key_unpack import metrics_r2_key_entry, metrics_r2_default_run
+from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 
 # ------------------------------------------------------------ shapes
 
@@ -219,24 +222,30 @@ def trees_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyth
         if actual != selected:
             raise Error("RuntimeError: mojolearn metrics: requested " + selected + ", binary reports "
                         + actual + "; rebuild it")
-    var result = PythonObject(None)
+    # ONE typed call of the score image's R^2 table (lane SCR, wave 6): MR_R2 / MR_R2_WEIGHTED, reached from the key
+    # that image published (bindings/metrics_r2_key_unpack.mojo), GIL released as the by-name entries released it.
+    # Was `r2_score` / `r2_score_weighted` called by name with boxed addresses and a params list; those entries and
+    # these operations run the same bodies (metrics/r2_entry_device.mojo, metrics/host/r2_entry_host.mojo
+    # `_r2_value`, `_r2_weighted_value`), and a GPU build with no vendor word is served through its recorded entry.
     var nk = trees_keys()
+    var ya = y.address
+    var ha = yh.address
+    var n = y.rows
+    var value = Float64(0.0)
     if sample_weight is not None:
-        var w = trees_sample_weight_f32(sample_weight, y.rows, "r2_score", context)
-        result = py_call_typed(py_item(metrics, nk[].k_r2_score_weighted), PythonObject(y.address), PythonObject(yh.address),
-                               PythonObject(w.address), Python.list(PythonObject(y.rows)))
-        _ = yh  # keep the Python object alive through the native call above
-        _ = y  # keep the Python object alive through the native call above
-        _ = w  # keep the Python object alive through the native call above
-        _ = w^
+        var w = trees_sample_weight_f32(sample_weight, n, "r2_score", context)
+        var wa = w.address
+        var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
+        with GILReleased(Python()):
+            value = metrics_r2_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+        _ = w^  # keep the weights alive through the native call above
     else:
-        result = py_call_typed(py_item(metrics, nk[].k_r2_score), PythonObject(y.address), PythonObject(yh.address),
-                               Python.list(PythonObject(y.rows)))
-        _ = yh  # keep the Python object alive through the native call above
-        _ = y  # keep the Python object alive through the native call above
-    _ = y^
+        var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
+        with GILReleased(Python()):
+            value = metrics_r2_default_run(entry, MR_R2, ya, ha, 0, n)
+    _ = y^  # keep the inputs alive through the native call above
     _ = yh^
-    return Float64(py=py_call(trees_builtins().float, result))
+    return value
 
 
 # ------------------------------------------------------------ class codes

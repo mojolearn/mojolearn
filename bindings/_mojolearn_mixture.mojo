@@ -90,6 +90,10 @@ def build__mojolearn_mixture() -> PythonObject:
         var published_module = m.finalize()
         # The GaussianMixture member entry (mixture/mixture_member.mojo) beside its kernel table.
         mixture_member_publish(Int(GLOBAL_NUMERIC_MODE), device_vendor_code(String(COMPILED_VENDOR)), Int(GMM_NATIVE_DEVICE_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("mixture"))
     except e:
         abort(String("failed to create _mojolearn_mixture: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu

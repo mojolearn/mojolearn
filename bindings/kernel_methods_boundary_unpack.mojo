@@ -10,6 +10,7 @@
 # (kernel_methods/native_call_run.mojo).
 from core.mode_answer import MODE_FAMILY_KERNEL, answer_mode_word
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr
 from bindings.admitted_family_door import admit_family_meta, admit_family_weights
@@ -282,12 +283,17 @@ def km_extension(fields: PythonObject, binding: PythonObject, where: String, con
         return _km_route(binding, native)
     # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
     var getter = Optional[PythonObject]()
+    # Lane IDR (wave 6): `kernel_methods_numeric_mode` from the binding's identity record (core/image_identity.mojo)
+    # when it published one answering the stem; else the optional export by name.
+    var image_mode = -1
     if native is None:
-        var found = neural_descriptor_entry(binding, "kernel_methods_numeric_mode", False)
-        if found is not None:
-            getter = Optional(found)
-    if native is not None or Bool(getter):
-        var got = kernel_method_metadata(native, 13) if native is not None else km_int(family_call(getter.value()), "numeric mode")
+        image_mode = image_identity_mode_of(binding, "kernel_methods")
+        if image_mode < 0:
+            var found = neural_descriptor_entry(binding, "kernel_methods_numeric_mode", False)
+            if found is not None:
+                getter = Optional(found)
+    if native is not None or image_mode >= 0 or Bool(getter):
+        var got = kernel_method_metadata(native, 13) if native is not None else (image_mode if image_mode >= 0 else km_int(family_call(getter.value()), "numeric mode"))
         var codes = py_item(context, nk[].k_family_km_mode_codes)
         var wanted = py_get(codes, want, PythonObject(None))
         if wanted is None or Int(py=wanted) != got:

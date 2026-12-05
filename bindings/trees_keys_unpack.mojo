@@ -65,8 +65,7 @@ struct TreesKeys(Defaultable, Movable):
     var k__shap_cache: PythonObject
     var k__shap_closed: PythonObject
     var k__x: PythonObject
-    var k_accuracy_score: PythonObject
-    var k_accuracy_score_weighted: PythonObject
+    var k_metrics_r2_key: PythonObject
     var k_approx_dim_: PythonObject
     var k_gbdt_native_key: PythonObject
     var k_array_class: PythonObject
@@ -226,8 +225,6 @@ struct TreesKeys(Defaultable, Movable):
     var k_permutation_count: PythonObject
     var k_poisson: PythonObject
     var k_querywise_losses: PythonObject
-    var k_r2_score: PythonObject
-    var k_r2_score_weighted: PythonObject
     var k_random_state: PythonObject
     var k_random_strength: PythonObject
     var k_required_param: PythonObject
@@ -354,8 +351,7 @@ struct TreesKeys(Defaultable, Movable):
         self.k__shap_cache = PythonObject(None)
         self.k__shap_closed = PythonObject(None)
         self.k__x = PythonObject(None)
-        self.k_accuracy_score = PythonObject(None)
-        self.k_accuracy_score_weighted = PythonObject(None)
+        self.k_metrics_r2_key = PythonObject(None)
         self.k_approx_dim_ = PythonObject(None)
         self.k_gbdt_native_key = PythonObject(None)
         self.k_array_class = PythonObject(None)
@@ -514,8 +510,6 @@ struct TreesKeys(Defaultable, Movable):
         self.k_permutation_count = PythonObject(None)
         self.k_poisson = PythonObject(None)
         self.k_querywise_losses = PythonObject(None)
-        self.k_r2_score = PythonObject(None)
-        self.k_r2_score_weighted = PythonObject(None)
         self.k_random_state = PythonObject(None)
         self.k_random_strength = PythonObject(None)
         self.k_required_param = PythonObject(None)
@@ -649,8 +643,9 @@ def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
     nk[].k__shap_cache = py_key("_shap_cache")
     nk[].k__shap_closed = py_key("_shap_closed")
     nk[].k__x = py_key("_x")
-    nk[].k_accuracy_score = py_key("accuracy_score")
-    nk[].k_accuracy_score_weighted = py_key("accuracy_score_weighted")
+    # lane SCR (wave 6): the score image's R^2 table key, recorded in its connected table (was `accuracy_score` /
+    # `accuracy_score_weighted` / `r2_score` / `r2_score_weighted`, the by-name entries the tree scores called)
+    nk[].k_metrics_r2_key = py_key("metrics_r2_key")
     nk[].k_approx_dim_ = py_key("approx_dim_")
     nk[].k_gbdt_native_key = py_key("gbdt_native_key")
     nk[].k_array_class = py_key("array_class")
@@ -810,8 +805,6 @@ def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
     nk[].k_permutation_count = py_key("permutation_count")
     nk[].k_poisson = py_key("poisson")
     nk[].k_querywise_losses = py_key("querywise_losses")
-    nk[].k_r2_score = py_key("r2_score")
-    nk[].k_r2_score_weighted = py_key("r2_score_weighted")
     nk[].k_random_state = py_key("random_state")
     nk[].k_random_strength = py_key("random_strength")
     nk[].k_required_param = py_key("required_param")

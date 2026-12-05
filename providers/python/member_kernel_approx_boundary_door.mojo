@@ -25,6 +25,7 @@ one copy per fitted block); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from std.python._cpython import GILReleased
 from bindings.admitted_family_door import admit_family_meta
 from bindings.classical_arrays_door import classical_address
@@ -55,7 +56,7 @@ from core.member_abi import (
 )
 from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from kernel_methods.native_call_run import KmKernel
-from providers.python.array_metadata_pyapi_door import ArrayPin
+from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
 from providers.python.kernel_method_descriptor_pyapi_door import kernel_method_metadata, kernel_method_member_provider
 from providers.python.kernel_public_lifecycle_pyapi_unpack import kernel_public_fit_complete
@@ -152,7 +153,12 @@ def kernel_approx_device_route(fields: PythonObject, binding: PythonObject, var 
         var table = kernel_method_member_provider(fields, binding)
         route = KmRoute(binding, table, kernel_method_metadata(table, 14), neural_descriptor_provider_id(table))
     var mode = kernel_method_metadata(route.native, 13)
-    var vendor = xd_vendor_code(String(py_call(neural_descriptor_entry(binding, "kernel_methods_vendor"))))
+    # Lane IDR (wave 6): from the binding's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "kernel_methods", vendor_text, image_mode):
+        vendor_text = String(py_call(neural_descriptor_entry(binding, "kernel_methods_vendor")))
+    var vendor = xd_vendor_code(vendor_text)
     var entry = route.native.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
     var device_route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
     device_route.mode = mode

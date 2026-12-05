@@ -158,6 +158,10 @@ def build__mojolearn_x_cluster() -> PythonObject:
         var published_module = m.finalize()
         # The x_cluster member entry (x_cluster/xcluster_member.mojo) beside its variants kernel table.
         xcluster_member_publish(Int(GLOBAL_NUMERIC_MODE), device_vendor_code(String(COMPILED_VENDOR)), Int(KMEANS_VARIANTS_DEVICE_API.get_or_create_ptr()[].entries.unsafe_ptr()))
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("x_cluster"))
     except e:
         abort(String("failed to create _mojolearn_x_cluster: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu

@@ -310,13 +310,34 @@ def build__mojolearn_mamba_host() -> PythonObject:
         m.def_function[mamba3_forward_fresh_binding]("mamba3_forward_fresh")
         m.def_function[mamba3_backward_binding]("mamba3_backward")
         m.def_function[mamba3_forward_tape_enabled_binding]("mamba3_forward_tape_enabled")
-        return m.finalize()
+        return image_identity_register(m.finalize(), _image_identity_record())
     except error:
         abort(String("failed to create _mojolearn_mamba_host: ", error))
 
 
+comptime _MAMBA1_PROFILE = 1  # NN34 profile 2 (M1_SCAN=1) deleted 2026-10-11
+
+
 def mamba1_profile_binding() -> PythonObject:
-    return PythonObject(1)  # NN34 profile 2 (M1_SCAN=1) deleted 2026-10-11
+    return PythonObject(_MAMBA1_PROFILE)
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import ImageIdentity, image_identity_host, image_identity_provider, IMAGE_FACT_MAMBA1_PROFILE
+
+
+def _image_identity_record() raises -> ImageIdentity:
+    """This image's identity record (core/image_identity.mojo; lane IDR): what `mamba_host_vendor` /
+    `mamba_vendor` ("cpu"), `mamba_host_numeric_mode` / `mamba_numeric_mode`, `mamba1_profile`,
+    `mamba_state_api_v1` and `mamba_block_api_v1` answer, from the same expressions."""
+    var record = image_identity_host("mamba_host,mamba")
+    record.facts = IMAGE_FACT_MAMBA1_PROFILE
+    record.mamba1_profile = _MAMBA1_PROFILE
+    var state = NATIVE_MAMBA_HOST_STATE_API.get_or_create_ptr()
+    image_identity_provider(record, "mamba_state_api_v1", state[].name, state[].entries)
+    var block = NATIVE_MAMBA_HOST_BLOCK_API.get_or_create_ptr()
+    image_identity_provider(record, "mamba_block_api_v1", block[].name, block[].entries)
+    return record^
 
 
 # TOMBSTONE: MOJOLEARN_NN40_OWNED_WEIGHTS (leftover: mamba3_owned_weights_enabled and the owned B-arm entries mamba3_prefill_session_install_weights / mamba3_prefill_session_backward_owned) deleted 2026-11-25 by lane/owned-weights-deletion; code recoverable at 097a876282.

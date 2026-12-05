@@ -21,6 +21,7 @@ from bindings.spectral_native_boundary_unpack import (
 )
 from core.device_route import device_mode_word
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of, image_identity_mode_of
 from bindings.admitted_family_door import admit_family_f64, admit_family_input
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_input_unpack import admit_typed
@@ -353,6 +354,11 @@ def cfb_spectral_vendor_used(model: PythonObject, context: PythonObject) raises 
     (`cpu` for a `device="cpu"` estimator beside a GPU set), the route every
     fit of these classes takes (`_routes`). Metadata, no input, in no loop."""
     var decomp = _routed(model, "decomp", "_mojolearn_x_decomp", PythonObject(None), context)
+    # Lane IDR (wave 6): from the image's identity record (core/image_identity.mojo) when it published one.
+    var vendor_text = String()
+    var image_mode = 0
+    if image_identity_words_of(decomp, "x_decomp", vendor_text, image_mode):
+        return PythonObject(vendor_text)
     return py_call(decomp.x_decomp_vendor)
 
 
@@ -363,6 +369,10 @@ def cfb_spectral_numeric_mode_used(model: PythonObject, context: PythonObject) r
     `x_decomp_numeric_mode` (1 identical, 0 fast). Metadata, no input, in no
     loop."""
     var decomp = _routed(model, "decomp", "_mojolearn_x_decomp", PythonObject(None), context)
+    # Lane IDR (wave 6): from the image's identity record when it published one; else by name.
+    var image_mode = image_identity_mode_of(decomp, "x_decomp")
+    if image_mode >= 0:
+        return PythonObject(device_mode_word(image_mode))
     return PythonObject(device_mode_word(Int(py=py_call(decomp.x_decomp_numeric_mode))))
 
 
@@ -543,7 +553,7 @@ def cfb_diffmap_operation(model: PythonObject, operation: Int, args: PythonObjec
         var words: List[Float64] = [Float64(SPECTRAL_KIND_DIFFMAP), 0.0, Float64(k), 0.0, 0.0, 0.0,
             bitcast[DType.float64](Int64(seed)), 0.0, 0.0, 0.0, 0.0, 0.0]
         plan.params = words^
-        var triples = InlineArray[Int, 4](fill=0)
+        var triples = Array[Int, 4](fill=0)
         triples[0] = coo.row_address()
         triples[1] = coo.column_address()
         triples[2] = coo.value_address()
