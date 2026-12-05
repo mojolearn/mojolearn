@@ -4429,7 +4429,8 @@ def dl_public_fit(model: PythonObject, source: PythonObject, family: Int, projec
     call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
     var out = PythonObject(None)
     if project:
-        out = decomp_f32(Python.tuple(n, out_cols), context)
+        # the old PACK's unfilled store (`decomp_kit_publish`): the member's `_kit_out` writes every word
+        out = _mcd_unfilled(Python.tuple(n, out_cols), n * out_cols, context)
         call.fit_output = MEMBER_OP_TRANSFORM
         call.dst = MemberMatrix(Int(py=classical_address(out)), n, out_cols)
     var py = Python()
@@ -4512,7 +4513,8 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
         _dl_coding_words(fields, _NMF_WORDS(unsafe_from_address=Int(words.unsafe_ptr())))
         if words[7] != 0.0:
             cols = 2 * atoms
-    var out = decomp_f32(Python.tuple(rows, cols), context)
+    # the old PACK's unfilled store (`decomp_kit_publish`): the member's `_kit_out` writes every word
+    var out = _mcd_unfilled(Python.tuple(rows, cols), rows * cols, context)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), rows, width)
     call.dst = MemberMatrix(Int(py=classical_address(out)), rows, cols)
@@ -4654,7 +4656,8 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
         _dl_coding_words(fields, _NMF_WORDS(unsafe_from_address=Int(words.unsafe_ptr())))
         if words[7] != 0.0:
             cols = 2 * atoms
-    var out = decomp_f32(Python.tuple(rows, cols), context)
+    # the old PACK's unfilled store (`decomp_kit_publish`): the member's `_kit_out` writes every word
+    var out = _mcd_unfilled(Python.tuple(rows, cols), rows * cols, context)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), rows, width)
     call.dst = MemberMatrix(Int(py=classical_address(out)), rows, cols)
