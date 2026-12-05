@@ -8,7 +8,7 @@ resume point is in pyout-w4-L7-RESULT.md `# wave 6d`). NOT YET CALLED: its calle
 from where (every route the door's runner had, in the member form the prep member already runs):
   * a program run: the door's `xprep_run_records` (bindings/x_prep_native_owner_door.mojo: UNPACK of each
     input record, `xprep_execute` with the GIL released, `xprep_release`) is the prep member's typed form
-    `_execute_at` (core/prep_member.mojo: the same transport call and cleanup over the route's x_prep entry),
+    `_execute_at` (core/prep_x_record.mojo: the same transport call and cleanup over the route's x_prep entry),
     called here unchanged; the caller of the META FIT has released the GIL (THE GIL RULE);
   * owner 0, the operation's X: the door's rules for X (a resident slot in the thread's scope, a DeviceRows
     fold taken on the device out of the resident or put base, else the fold gathered on the host, else X
@@ -34,8 +34,8 @@ from std.ffi import external_call, c_size_t
 from core.member_abi import MemberPlan, MemberCall, member_call
 from bindings.prep_encode_prog_run import EncProgram
 from bindings.x_prep_native_owner_run import XprepRunInput
-from core.prep_member import (
-    PrepXHeld, _resident, _fold_rows, _execute_at, _enc_arena_words, _PUT_WORDS,
+from core.prep_x_record import (
+    PrepXHeld, _resident_of, _fold_rows, _execute_at, _enc_arena_words, _PUT_WORDS,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
 )
 from x_prep.iterimp_run import IterImpRunner
@@ -89,7 +89,7 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
 
     def _x_input(mut self, offset: Int, words: Int, in_out: Bool) raises -> XprepRunInput:
         """X as the program's input record at `offset` (`words`: the rows the operation reads times X's
-        width): core/prep_member.mojo `_x_record`'s rules and order, the fold's rows checked, widened or
+        width): core/prep_x_record.mojo `_x_record`'s rules and order, the fold's rows checked, widened or
         gathered once per operation (`held`, `fold_indices`)."""
         var c = self._call_ptr()
         var flags = self.call.route.flags
@@ -103,7 +103,9 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
                 if not self.folded or self.fold_indices == 0:
                     self.fold_indices = _fold_rows(c, self.held, False)
                     self.folded = True
-                var source = _resident(c, base_words, True)
+                # X's resident copy (`_resident_of` over `call.x` and `call.pin`: the old `_resident(c, words,
+                # rows)`, lane pyout-w6-L6e).
+                var source = _resident_of(c, self.call.x.data, base_words, True, False)
                 return XprepRunInput(offset, words, self.call.x.data, source, source < 0, base_words, True,
                                      self.fold_indices, n, d)
             if len(self.held.gathered) == 0:
@@ -112,7 +114,7 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
             return XprepRunInput(offset, words, Int(self.held.gathered.unsafe_ptr()), -1, put_rows, words, False, 0,
                                  0, 0)
         if device:
-            var source = _resident(c, base_words, False)
+            var source = _resident_of(c, self.call.x.data, base_words, False, False)
             if source >= 0:
                 return XprepRunInput(offset, words, 0, source, False, 0, False, 0, 0, 0)
         var put = (flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
@@ -168,10 +170,10 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
     def keep(mut self, handle: Int) -> Tuple[Int, Int]:
         """The handle's (arena, store) addresses, handed to the caller, who frees them with
         `iterimp_words_free` (the runner no longer frees them)."""
-        var out = (self.arenas[handle], self.stores[handle])
+        var kept = (self.arenas[handle], self.stores[handle])
         self.arenas[handle] = 0
         self.stores[handle] = 0
-        return out
+        return kept
 
     def free_all(mut self):
         """Free every arena and store the runner still owns (after the operation, on every path)."""

@@ -33,7 +33,7 @@ comptime MAXABS_FUSED_LIMIT = 134217728
 comptime MAXABS_INT32_BOUND = 2147483647
 
 # `maxabs_fit_route` / MAXABS_ROUTE_* (the door's route word) removed by lane pyout-w4-L6: the route is the member's
-# PREP_ROUTE_MAXABS_DIRECT flag (core/prep_member.mojo), set where the image ships the direct fit.
+# PREP_ROUTE_MAXABS_DIRECT flag (core/prep_x_record.mojo), set where the image ships the direct fit.
 
 
 @fieldwise_init

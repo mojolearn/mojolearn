@@ -59,7 +59,8 @@ from core.member_abi import (
     MEMBER_SCOPE_NONE, MEMBER_BORROWS_FIT, MEMBER_BLOCK_SCALARS,
 )
 from core.member_families import MEMBER_FAMILY_PREP
-from core.prep_member import PREP_KIND_ROBUST, PREP_ROUTE_RANGES, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE
+from core.prep_member import PREP_KIND_ROBUST, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE
+from core.prep_x_record import PREP_ROUTE_RANGES
 from providers.python.prep_public_x_unpack import PrepPublicX, prep_public_x  # re-export: importers keep this path
 from providers.python.member_prep_boundary_door import (
     prep_member_admit, prep_robust_fill, prep_robust_route, prep_member_pack, prep_member_state,

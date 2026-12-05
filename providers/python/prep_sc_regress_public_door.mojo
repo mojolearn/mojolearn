@@ -58,9 +58,10 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
     PREP_KIND_SC_REGRESS, PREP_SC_REGRESS_PARAM_COUNT, PREP_BLOCK_CENTER, PREP_BLOCK_SCALE, PREP_BLOCK_EXTRA,
-    PREP_BLOCK_ANCHOR, PREP_ROUTE_RANGES, PREP_CSR_PINS, prep_sc_regress_fit_dst_words, prep_sc_regress_dst_words,
+    PREP_BLOCK_ANCHOR, PREP_CSR_PINS, prep_sc_regress_fit_dst_words, prep_sc_regress_dst_words,
     prep_sc_pointwise_in_region,
 )
+from core.prep_x_record import PREP_ROUTE_RANGES
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_sc_regress_state
 from providers.python.prep_binarizer_public_door import prep_record_x
 from providers.python.prep_sc_rowtotal_public_door import _sp_input, _empty, _result
