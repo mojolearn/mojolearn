@@ -69,7 +69,7 @@ def sequence_admit_as(model: PythonObject, fields: PythonObject, kind: Int, cont
     `sequence_fit_rates_public` in the old public order (lane 7 wave 5).
     `predict_only` (audit A7, wave 5): the public predict's import of a
     fitted model (a miss), which reads only what the old predict door read (the cell, hidden_size,
-    num_layers, predict_chunk and the route): the schedule, the optimizer and the seed are not read or
+    num_layers and the route; predict_chunk is read by the predict itself, per call): the schedule, the optimizer and the seed are not read or
     checked, and the NEW words' fit-only slots hold neutral valid values (batch 1, no epochs, no shuffle,
     rate 0, optimizer 0, the fresh-seed word, no schedule), which no import or predict reads. Before, a
     fit-only setting made invalid after fit refused the predict the old door served."""
@@ -93,7 +93,9 @@ def sequence_admit_as(model: PythonObject, fields: PythonObject, kind: Int, cont
         neutral[2] = Float64(xseq_int(py_item(fields, nk[].k_hidden_size)))
         neutral[3] = Float64(xseq_int(py_item(fields, nk[].k_num_layers)))
         neutral[4] = 1.0  # batch_size (fit only)
-        neutral[8] = Float64(xseq_int(py_item(fields, nk[].k_predict_chunk)))
+        # predict_chunk: the public predict hands it per call (member predict word [10], lane L7c wave 6);
+        # word 8 is the neutral 1, so a chunk below 1 is refused by the kernel in its own words, as before.
+        neutral[8] = 1.0
         neutral[19] = 1.0  # the fresh-seed word (fit only)
         owner.plan.params = neutral^
         owner.pins = Python.tuple(held.owner, p_model, p_output, held.metrics)
@@ -216,14 +218,12 @@ def sequence_fit_admit_public(fields: PythonObject, kind: Int, context: PythonOb
     route.has_third = False
     seq_rows_admit(route)
     owner.plan.route = route
-    # predict_chunk (audit A7b, wave 5): the old fit never read it (only its predict did, and refused it
-    # there), so a value the predict would refuse is no fit refusal: word 8 is then 1 (the member's `_new`
-    # range check passes; the fit reads no word 8) and the fit's hold words make the first predict miss and
-    # admit it as the old predict did (`_rnn_fit_words`).
-    var chunk = sequence_fit_chunk(fields)
+    # predict_chunk (lane L7c, wave 6): NOT read. The old fit never read it; the public predict reads it per
+    # call and hands it to the member (predict word [10]), which reads no word 8 on that form. Word 8 is the
+    # neutral 1 the member's `_new` range check passes.
     var words: List[Float64] = [
         Float64(kind), Float64(cell), Float64(hidden), Float64(layers), Float64(max(1, batch)), Float64(epochs),
-        1.0 if shuffle else 0.0, 0.0, chunk if chunk >= 1.0 else 1.0,
+        1.0 if shuffle else 0.0, 0.0, 1.0,
         Float64(optimizer.kind), Float64(optimizer.flags),
         optimizer.floats[0], optimizer.floats[1], optimizer.floats[2], optimizer.floats[3], optimizer.floats[4],
         optimizer.floats[5], seed[0], seed[1], seed[2],
@@ -232,22 +232,6 @@ def sequence_fit_admit_public(fields: PythonObject, kind: Int, context: PythonOb
         words.append(0.0)
     owner.plan.params = words^
     owner.pins = Python.tuple(held.owner, model_provider, output_provider, held.metrics)
-
-
-def sequence_fit_chunk(fields: PythonObject) raises -> Float64:
-    """predict_chunk as the public FIT reads it (audit A7b, wave 5): the old
-    fit (f2ed0dbf1e bindings/xseq_neural_native_door.mojo) never read it; only
-    the old predict did (`_rnn_run` :926, `_rnn_run_options` :973: `int()`,
-    then the kernel's refusal of a chunk below 1). So the fit neither raises
-    on it nor refuses it: the int value when `int()` takes it and it is at
-    least 1, else 0.0 (none). Once per fit; nothing per batch or step."""
-    try:
-        var chunk = xseq_int(py_item(fields, xseq_keys()[].k_predict_chunk))
-        if chunk >= 1:
-            return Float64(chunk)
-    except:
-        pass
-    return 0.0
 
 
 def sequence_fit_rates_public(fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
