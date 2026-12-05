@@ -82,8 +82,11 @@ def archive_merge_named(var typed: List[NativeArchiveMember],
     (String byte order, the old writer's `sort` of the member names; names
     are distinct within a file)."""
     var result = List[NativeArchiveMember](capacity=len(typed) + len(admitted))
-    while len(typed) or len(admitted):  # small-loop(members): a format's fixed member list
-        if not len(admitted) or (len(typed) and typed[0].name < admitted[0].name):
+    while len(typed) > 0 or len(admitted) > 0:  # small-loop(members): a format's fixed member list
+        var take_typed = len(admitted) == 0
+        if len(typed) > 0 and len(admitted) > 0:
+            take_typed = typed[0].name < admitted[0].name
+        if take_typed:
             result.append(typed.pop(0))
         else:
             result.append(admitted.pop(0))
@@ -91,13 +94,15 @@ def archive_merge_named(var typed: List[NativeArchiveMember],
 
 
 def archive_add_named(mut members: List[NativeArchiveMember], var member: NativeArchiveMember):
-    """Insert `member` into `members` (in name order) at its name's place."""
-    var at = len(members)
-    for i in range(len(members)):  # small-loop(members): a format's fixed member list
-        if member.name < members[i].name:
-            at = i
-            break
-    members.insert(at, member^)
+    """Place `member` into `members` (in name order) at its name's place: a
+    merge of the one member with the list (the `pop(0)` / `append` form
+    core/native_archive_standard.mojo compiles; no `List.insert` of a
+    move-only member)."""
+    var current = List[NativeArchiveMember]()
+    swap(current, members)
+    var one = List[NativeArchiveMember]()
+    one.append(member^)
+    members = archive_merge_named(one^, current^)
 
 
 def archive_head_named(mut members: List[NativeArchiveMember], tag: String, estimator: String, fast: Bool):
@@ -492,6 +497,41 @@ def native_archive_kernel_members(var admitted: List[NativeArchiveMember], estim
         tag = "mojolearn-rbf-sampler-1"
     archive_head_named(admitted, tag, estimator, fast)
     archive_add_named(admitted, archive_f64_words("hyper", hyper))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_ann_members(var admitted: List[NativeArchiveMember], tag: String, estimator: String,
+                               fast: Bool, params: List[Int], fitted: List[Int]) -> List[NativeArchiveMember]:
+    """IVFPQIndex (`mojolearn-ivf-pq-1`), CagraIndex (`mojolearn-cagra-2`),
+    IVFSQIndex (`mojolearn-ivf-sq-1`), IVFRaBitQIndex (`mojolearn-ivf-rabitq-1`)
+    save; read by native_archive_ann_plan. These formats are described by
+    their class's tables (`_SAVE_FORMAT`, `_SAVE_PARAMS`, `_SAVE_FITTED`,
+    `_SAVE_ARRAYS`, python/mojolearn/_ann_*.py), which the reader's layout
+    (`host_archive_ann_layouts`) and the registered save steps both come
+    from; `tag` is the class's `_SAVE_FORMAT`. `admitted` in name order: the
+    class's saved arrays, each named without its trailing underscore, as
+    held (IVFPQIndex's codes exported from the device index when only the
+    device holds them). Typed: head, params <i8 (the `_SAVE_PARAMS` words),
+    fitted <i8 (the `_SAVE_FITTED` words)."""
+    archive_head_named(admitted, tag, estimator, fast)
+    archive_add_named(admitted, archive_i64_words("params", params))
+    archive_add_named(admitted, archive_i64_words("fitted", fitted))
+    return admitted^
+
+
+comptime ARCHIVE_IVF_FORMAT = "mojolearn-ivf-flat-1"
+
+
+def native_archive_ivf_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               meta: List[Int]) -> List[NativeArchiveMember]:
+    """IVFIndex save (`mojolearn-ivf-flat-1`; read by native_archive_ivf_plan).
+    `admitted` in name order: center_norms, centers, list_data (the list
+    vectors, exported from the index's member state when only the device
+    holds them), list_indices, list_offsets. Typed: head, meta <i8 [n_rows_,
+    n_features_in_, n_lists_, metric_code_, n_probes, n_neighbors,
+    kmeans_n_iters, random_state]."""
+    archive_head_named(admitted, ARCHIVE_IVF_FORMAT, estimator, fast)
     archive_add_named(admitted, archive_i64_words("meta", meta))
     return admitted^
 
