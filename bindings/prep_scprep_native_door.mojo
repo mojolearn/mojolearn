@@ -41,12 +41,13 @@ from bindings.prep_encode_native_door import EncProg, _take1, _take2
 from bindings.prep_scprep_pack import _i32_out, _copy_i32, _csr_matrix
 from bindings.prep_scprep_unpack import _repr, _float
 from providers.python.prep_sc_pointwise_public_door import sc_pointwise_public_fit, sc_pointwise_public_apply
+# Lane pyout-w6-L6c: TotalCountNormalizer is the public adapter over the Prep member kind 14.
+from providers.python.prep_sc_rowtotal_public_door import sc_rowtotal_public_fit, sc_rowtotal_public_transform
 from core.prep_member import PREP_SC_LOG1P, PREP_SC_ASINH
 from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.prep_scprep_run import (
-    SpInput, RowTotalFit, RowTotalApply, HvgDispersion, HvgV3Loess, HvgV3Select, ScaleApply,
-    RegressFit, RegressApply, rowtotal_fit_stage, rowtotal_apply_stage, gene_blocks_begin,
-    rowtotal_fit_transform_stage, scale_apply_at,
+    SpInput, HvgDispersion, HvgV3Loess, HvgV3Select, ScaleApply,
+    RegressFit, RegressApply, gene_blocks_begin, scale_apply_at,
     col_moments_stage, col_clipped_stage, hvg_dispersion_stage, hvg_v3_loess_stage, hvg_v3_select_stage, keep_stage, select_dense_stage,
     select_csr_stage, scale_apply_stage, regress_fit_stage, regress_apply_stage, SP_DEFAULT_BINS,
 )
@@ -223,8 +224,8 @@ def _arena(ran: PythonObject) raises -> Int:
     return Int(py=ran[0][1])
 
 
-def _word(ran: PythonObject, offset: Int) raises -> Float32:
-    return _F32P(unsafe_from_address=_arena(ran))[offset]
+# Lane pyout-w6-L6c: `_word` deleted (its one reader, TotalCountNormalizer's median, is the Prep member's now; rg:
+# no other reader of this module's `_word`).
 
 
 def _iword(ran: PythonObject, offset: Int) raises -> Int:
@@ -340,59 +341,21 @@ def _rowtotal_fit(model: PythonObject, args: PythonObject, chain: Bool, b: Pytho
         var unpacked = _column_indices(columns, x.d, context)
         idx = unpacked[0]
         n_idx = Int(py=unpacked[1])
-    var p = EncProg()
-    var xin = x.own(p)
-    # n_idx -1: `idx` is the mask's d EXCL words (`_column_indices`), else n_idx column indices
-    var owner = p.own(idx, max(x.d if n_idx < 0 else n_idx, 1)) if columns is not None else -1
-    var request = RowTotalFit(xin^, owner, n_idx, rule, frac, median)
-    var excl_at = 0
-    var median_at = 0
-    var out_at = 0
-    if chain:
-        var both = rowtotal_fit_transform_stage(p.prog, request, target_value, _region(entries))
-        excl_at = both.excl
-        median_at = both.median
-        out_at = both.out
-    else:
-        var plan = rowtotal_fit_stage(p.prog, request)
-        excl_at = plan.excl
-        median_at = plan.median
-    var ran = p.run(entries, context, model)
-    var excl = _take1(ran, excl_at, x.d, context)
-    if median:
-        var med = _word(ran, median_at)
-        if med != med:
-            raise Error("ValueError: target_sum=None takes the median of the positive row totals, and every row "
-                        "total is zero")
-        target_value = Float64(med)
-    py_setitem(fields, "target_sum_", target_value)
-    py_setitem(fields, "excluded_", excl)
-    py_setitem(fields, "n_features_in_", x.d)
-    py_setitem(fields, "numeric_mode_", mode)
-    var result = PythonObject(None)
-    if chain:
-        result = _dense_or_csr(x, ran, out_at, context)
-    _ = ran
-    _ = p^
+    # Lane pyout-w6-L6c: the program (`rowtotal_fit_stage`, or the chained `rowtotal_fit_transform_stage`), the
+    # median refusal and the PACK are the Prep member's (kind 14) through the public adapter
+    # (providers/python/prep_sc_rowtotal_public_door.mojo); the reads and refusals above stay here, in their order.
+    # n_idx -1: `idx` is the mask's d EXCL words (`_column_indices`), else n_idx column indices.
+    var result = sc_rowtotal_public_fit(model, median, target_value, rule, frac, idx, n_idx, x.csr, x.n, x.d, x.nnz,
+                                       x.values, x.indptr, x.indices, x.data, x.cls, entries, chain, mode, context)
     _ = idx
     return _Fit(x^, result, chain)
 
 
 def _rowtotal_transform(model: PythonObject, x: _SpX, entries: PythonObject, b: PythonObject, context: PythonObject) raises -> PythonObject:
-    var fields = py_fields(model)
-    var excl = prep_fitted_vector(fields["excluded_"], context)
-    if Int(py=excl.size) != x.d:
-        raise Error("RuntimeError: excluded_ does not match n_features_in_")
-    var target = _float(fields["target_sum_"], "target_sum_", b)
-    var p = EncProg()
-    var xin = x.own(p)
-    var eo = p.own(excl, x.d)
-    var o = rowtotal_apply_stage(p.prog, RowTotalApply(xin^, eo, target, _region(entries)))
-    var ran = p.run(entries, context, model)
-    var result = _dense_or_csr(x, ran, o, context)
-    _ = excl
-    _ = p^
-    return result
+    # Lane pyout-w6-L6c: the Prep member (kind 14) through the public adapter, which reads excluded_ (the hold's
+    # key; on a miss the door's conversion and size refusal) and then target_sum_, as this door did.
+    return sc_rowtotal_public_transform(model, x.csr, x.n, x.d, x.nnz, x.values, x.indptr, x.indices, x.data, x.cls,
+                                        entries, b, context)
 
 
 # ---------------------------------------------------------------- Log1pTransformer
