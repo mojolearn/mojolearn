@@ -3837,9 +3837,10 @@ def coder_public_fit(model: PythonObject, source: PythonObject, context: PythonO
     # components_ a FRESH copy of the admitted dictionary, as the old door's `_copy_out` made it at fit (one copy at
     # attribute publication, none per call): a user write into components_ never reaches the user's dictionary nor
     # the held state (which keeps the lent dictionary, read by queries as the old door read `dictionary`).
-    var shape = List[Int](length=1, fill=rows)
-    shape.append(cols)
-    var components = classical_typed_native(shape, "<f4", py_item(context, nk[].k_output_context))
+    # (named apart from X's `shape` above: one name per scope)
+    var components_shape = List[Int](length=1, fill=rows)
+    components_shape.append(cols)
+    var components = classical_typed_native(components_shape, "<f4", py_item(context, nk[].k_output_context))
     if rows * cols > 0:
         unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(components))),
             src=f32_ptr(Int(py=classical_address(dictionary))), count=rows * cols)
