@@ -31,7 +31,9 @@ from bindings.manifold_lifecycle_native_door import _cast
 from bindings.native_ops_key_ann_unpack import ann_ops_key, decomp_pca_ops_key
 from bindings.family_common_unpack import family_repr, family_str, family_is_str, family_is_int, family_type_name
 from bindings.mani_keys_unpack import mani_keys
-from bindings.member_held_view_door import member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+)
 from bindings.member_view_array_pack import member_view_native_array
 from providers.python.array_metadata_pyapi_door import (
     ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once, array_python_shape,
@@ -240,11 +242,15 @@ def _tsne_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
     except error:
         member_free(plan, out)
         raise error^
-    var views: List[Int] = [em.data]
-    var owner = member_held_view_keep(model, binding, _tsne_hold(context), Python.tuple(binding, estimators), plan,
-        state, views^, List[Float64]())
+    var owner = member_held_object_keep(model, binding, _tsne_hold(context), Python.tuple(binding, estimators), plan,
+        state, List[Float64]())
     # a mojolearn Array of this context's Array class, as the old `family_array((n, k))` the fit wrote into
     var embedding = member_view_native_array(owner, em.data, n, k, "<f4", context)
+    # THE OBJECT KEY of the published view (audit lane A5, wave 5; no query reads it: a refit's plan reuse finds
+    # this owner)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, embedding, em.data)
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(settings.fields, nk[].k_embedding_, embedding)
     py_setitem(settings.fields, nk[].k_kl_divergence_, PythonObject(kl))
     py_setitem(settings.fields, nk[].k_n_iter_, max_iter)
