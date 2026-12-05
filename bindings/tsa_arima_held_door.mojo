@@ -151,7 +151,7 @@ def arima_route_plan(call: TsaHwCall) raises -> MemberPlan:
     return plan^
 
 
-def arima_plan_words(base: MemberPlan, order: List[Int], k: Int) -> MemberPlan:
+def arima_plan_words(base: MemberPlan, order: List[Int], k: Int) raises -> MemberPlan:
     """`base` (a resolved ARIMA member plan) with the NEW words of `order` and `k` (method and maxiter, the
     fit-only words 9 and 10, 0)."""
     var plan = base.copy()
