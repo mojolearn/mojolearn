@@ -13,14 +13,11 @@ through their own public methods (adapter work, it stays there); what is here is
     the door's `_given_rows`, which keeps only the reads of its Python row-number Array). Not the same loop as
     core/ensemble_member.mojo `_fit_multi`'s `_given_column` (no row index there, and one task per output
     column instead of row chunks of one column), so the two stay two (same element expression).
-  * `meta_cal_place_scores`, `meta_cal_apply_one` and `meta_cal_finish`: a CalibratedClassifierCV
-    predict_proba's per-pair scores
-    placed by THE PLACEMENT RULE and its calibrators applied, on the door's route that does not take the fused
-    program (`_calibrated_proba` with fewer than two classes: `_cal_scores`, `_calibrated_probs`). The same
-    glue ops in the same order with the same arguments. xtrees/trees_calibrated_fit_run.mojo `_cal_fold_scores`
-    places a fold's scores with the same expressions except the gather's source row count (there the fold's
-    test rows; here the member block's own rows, as the door's `_one_col` read them); it is outside this lane's
-    files, so it keeps its copy (reported for the orchestrator).
+  * `meta_cal_apply_one` and `meta_cal_finish`: a CalibratedClassifierCV predict_proba's calibrators applied
+    to one pair's placed scores, on the door's route that does not take the fused program
+    (`_calibrated_proba` with fewer than two classes: `_calibrated_probs`). The same glue ops in the same order
+    with the same arguments. The placement itself (`_cal_scores`) is ONE body with the fit RUN's folds:
+    xtrees/trees_calibrated_fit_run.mojo `meta_cal_place_scores` (lane ENS2).
 
 No Python, no allocation that the door's code did not make, the same order of the same operations: no value
 changes.
@@ -32,10 +29,8 @@ from core.member_abi import MEMBER_I32, MEMBER_I64
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_soft_run, vote_codes_run, vote_regress_run, vote_transform_run, CalFit,
 )
-from xtrees.trees_calibrated_fit_run import CalPlace
 from xtrees.glue_calls import (
-    xt_accumulate, xt_accumulate_cols, xt_gather_f32, xt_iota_i32, xt_platt_apply_strided,
-    xt_isotonic_predict_strided, xt_complement_pairs, xt_normalize_rows,
+    xt_platt_apply_strided, xt_isotonic_predict_strided, xt_complement_pairs, xt_normalize_rows,
 )
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -67,44 +62,8 @@ def meta_vote_dispatch(glue: EntryRef, rows: VoteRows, members: List[VoteMember]
     return vote_soft_run(glue, rows, members, k, acc)
 
 
-def meta_cal_place_scores(glue: EntryRef, place: CalPlace, blk: Int, blk_rows: Int, blk_cols: Int, n: Int, k: Int,
-                          acc: Int) raises:
-    """`CalibratedClassifierCV._scores` after the member answered (the door's `_cal_scores` arithmetic,
-    unchanged): the member's float32 block at `blk` (`blk_rows` x `blk_cols`) placed into the zeroed float64
-    scores at `acc` by THE PLACEMENT RULE `place` (xtrees/trees_calibrated_fit_run.mojo `cal_fold_place`).
-    k == 2: `acc` is `n` words, block column `place.pick` added (-1: zeros; the door's `_one_col` gathered that
-    column over the rows arange(blk_rows)). Otherwise `acc` is n x k: the block's columns added at
-    `place.place`, every other column set to `place.fill` when it is not zero (`_enforce_prediction_order`)."""
-    if k == 2:
-        if place.pick == 0 and blk_cols == 1:
-            _ = xt_accumulate(glue, acc, blk, n, 1.0)
-        elif place.pick >= 0:
-            # `_one_col`: `_arange(blk_rows)`, the int32 column list [pick], one `_gather` into a (blk_rows, 1) block.
-            var rows = List[Int32](length=max(blk_rows, 1), fill=Int32(0))
-            if blk_rows > 0:
-                _ = xt_iota_i32(glue, Int(rows.unsafe_ptr()), blk_rows)
-            var one: List[Int32] = [Int32(place.pick)]
-            var col = List[Float32](length=max(blk_rows, 1), fill=0.0)
-            _ = xt_gather_f32(glue, blk, Int(rows.unsafe_ptr()), Int(one.unsafe_ptr()), Int(col.unsafe_ptr()),
-                              blk_rows, blk_cols, blk_rows, 1)
-            _ = xt_accumulate(glue, acc, Int(col.unsafe_ptr()), n, 1.0)
-            _ = len(rows)  # read through their addresses by the ops above
-            _ = len(one)
-            _ = len(col)
-        # pick -1: zeros (a fold holding only code 0, ensemble=False)
-        return
-    _ = xt_accumulate_cols(glue, acc, blk, Int(place.place.unsafe_ptr()), n, k, len(place.place), 1.0)
-    if place.fill != 0.0:
-        # `_enforce_prediction_order`'s default of the classes the fold lacks
-        var mark = List[Bool](length=k, fill=True)
-        for i in range(len(place.place)):  # driver-loop: over the placed columns
-            mark[Int(place.place[i])] = False
-        var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=acc)
-        for r in range(n):  # one fill pass over the unplaced columns
-            for c in range(k):
-                if mark[c]:
-                    words[r * k + c] = place.fill
-    _ = len(place.place)  # read through the op above
+# MOVED (lane ENS2, wave 6): `meta_cal_place_scores` to xtrees/trees_calibrated_fit_run.mojo, where the fit
+# RUN's `_cal_fold_scores` calls the same body (it could not stay here: this file imports that one).
 
 
 def meta_cal_apply_one(glue: EntryRef, s: Int, c: Int, acc: Int, n: Int, k: Int, j: Int, fit: CalFit) raises:

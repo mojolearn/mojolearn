@@ -95,7 +95,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT
 from bindings.member_scope_door import member_pin_take, member_pin_return, member_scope_word
-from xtrees.trees_calibrated_fit_run import cal_fold_place
+from xtrees.trees_calibrated_fit_run import cal_fold_place, meta_cal_place_scores
 from bindings.member_set_door import (
     member_set_tests, member_held_open, member_held_run, member_held_close, MemberHeldCall,
 )
@@ -108,7 +108,7 @@ from xtrees.trees_meta_vote_run import (
 )
 # Lane FW-ENS (wave 6): the door's own arithmetic, moved unchanged into a Python-free run file.
 from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS, meta_given_rows
-from core.ensemble_meta_run import meta_cal_place_scores, meta_cal_apply_one, meta_cal_finish
+from core.ensemble_meta_run import meta_cal_apply_one, meta_cal_finish
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_call, prep_estimator_has,
     prep_estimator_plan, prep_native_context, prep_native_split, prep_estimator_predict_internal,
@@ -4344,8 +4344,9 @@ def _cal_scores(model: PythonObject, xt: PythonObject, e: PythonObject, Xa: Pyth
                                ensemble, n)
     calibrate = place.calibrate.copy()
     # The scores' storage is allocated here (PACK: the Array returned); the placement is the typed RUN
-    # core/ensemble_meta_run.mojo `meta_cal_place_scores` (lane FW-ENS, wave 6: this function's arithmetic,
-    # moved unchanged, the same glue ops in the same order).
+    # xtrees/trees_calibrated_fit_run.mojo `meta_cal_place_scores` (lane FW-ENS, wave 6: this function's
+    # arithmetic, moved unchanged; lane ENS2: one body with the fit RUN's folds; no iota passed: it makes
+    # arange(blk_rows) itself, as `_one_col` did).
     var acc: PythonObject
     if k == 2:
         acc = _zeros(n, context)
