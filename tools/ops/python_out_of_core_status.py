@@ -187,6 +187,41 @@ DEF_RE = re.compile(r"^def (\w+)[\[(]", re.M)
 DOOR_IMPORT_RE = re.compile(r"^from ((?:bindings|providers\.python)\.\w+) import", re.M)
 
 
+#: (lane TOOL3) a function called with the operation alone (`gmm_public_query(operation)`): a predicate or a
+#: translation, read in its own (Python-free) module (THE CORE PREDICATE)
+OP_ARG_CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\(\s*(?:operation|op)\s*\)")
+#: (lane TOOL3) a line bounding the operation by codes (THE CODE RANGE in a file that names none of the codes
+#: between) or decoding it by arithmetic (`(operation - XSEQ_OPN_THETA_INITIALIZE) % 4`, THE CODE ARITHMETIC)
+CODE_LINE_RE = re.compile(r"(?:>=|<=|>|<)\s*[A-Z]\w*?_OPN_\w+.*(?:>=|<=|>|<)\s*[A-Z]\w*?_OPN_\w+"
+                          r"|\(\s*(?:operation|op)\s*-\s*[A-Z]\w*?_OPN_\w+\s*\)\s*(?:%|//)\s*\d+")
+#: (lane TOOL3) an operation word in a string literal (THE RENAMED OPERATION: `String("family_xn_kde_score_samples")`)
+OP_LITERAL_RE = re.compile(r'"((?:family|trees|host)_[a-z0-9_]+)"')
+
+
+def _dispatch_facts(text):
+    """(lane TOOL3) Per door file, from the parallel scan: ((imported module, name) of each function called with the
+    operation alone, the code-range / code-arithmetic lines, the operation words in string literals)."""
+    called = set(OP_ARG_CALL_RE.findall(text))
+    imported = []
+    if called:
+        for m in re.finditer(r"^from ([\w.]+) import (\([^)]*\)|[^\n]*)", text, re.M):
+            body = "\n".join(l.split("#")[0] for l in m.group(2).strip("()").splitlines())
+            for part in body.split(","):
+                words = part.split()
+                if words and words[-1] in called:
+                    imported.append((m.group(1), words[0]))
+    lines = tuple(l.split("#")[0].strip() for l in text.splitlines() if CODE_LINE_RE.search(l.split("#")[0]))
+    # THE SLICED RENAME: `var method = String(operation[byte=String("trees_public_iforest_").byte_length():])` then
+    # `"trees_iforest_" + method` (bindings/iforest_public_lifecycle_pack.mojo:122, :162)
+    sliced = re.findall(r'\boperation\[byte=String\(\s*"(\w+)"\s*\)\.byte_length\(\):\]', text)
+    joined = re.findall(r'"(\w+_)"\s*\+\s*method\b', text)
+    renames = tuple((p, q) for p in sorted(set(sliced)) for q in sorted(set(joined)))
+    # THE PREFIX ROUTE: `if operation.startswith("trees_public_gbdt_adapter_"):` (bindings/trees_public_native_door.mojo)
+    routes = tuple(sorted(set(re.findall(r'^\s*(?:if|elif)\s+operation\.startswith\(\s*"(\w+)"\s*\)\s*:', text,
+                                         re.M))))
+    return (tuple(imported), lines, tuple(sorted(set(OP_LITERAL_RE.findall(text)))), renames, routes)
+
+
 def scan_file(path):
     """(path, names_python, code_lines, member families it publishes, the
     member modules it imports, the operations it dispatches, its by-name
@@ -199,14 +234,15 @@ def scan_file(path):
     mods = tuple(m for m in IMPORT_RE.findall(text) if "member" in m) if fams else ()
     ops = ()
     byname = ()
-    links = ((), (), (), False)
+    links = ((), (), (), False, ((), (), ()))
     base = os.path.basename(path)
     if path.startswith(("bindings/", "providers/")):
         regs = tuple((m.group(1) or m.group(3), m.group(2) or m.group(4)) for m in REG_RE.finditer(text))
         # a member boundary door (`member_<family>_boundary_door.mojo` and its siblings, pyout-w3.md) that calls a
         # member operation: the operations it dispatches run on the member (lane L10, wave 6)
         runs_member = base.startswith("member_") and MEMBER_CALL_RE.search(text) is not None
-        links = (regs, tuple(DEF_RE.findall(text)), tuple(sorted(set(DOOR_IMPORT_RE.findall(text)))), runs_member)
+        links = (regs, tuple(DEF_RE.findall(text)), tuple(sorted(set(DOOR_IMPORT_RE.findall(text)))), runs_member,
+                 _dispatch_facts(text))
     if path.startswith(("bindings/", "providers/")) and not base.startswith(OPN_TABLE_FILES):
         found = {a or b for a, b in OP_EQ_RE.findall(text)}
         if not base.endswith("_keys_unpack.mojo"):
@@ -228,7 +264,7 @@ def resolve_attr_calls(rows):
     is a compiled entry registered by exactly one function (a read-back registered by many, `numeric_mode` or
     `vendor`, is not a crossing)."""
     fns = collections.defaultdict(set)
-    for _, _, _, _, _, _, _, (regs, _, _, _) in rows:
+    for _, _, _, _, _, _, _, (regs, *_) in rows:
         for fn, name in regs:
             fns[name].add(fn)
     out = []
@@ -461,16 +497,61 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
     `method_ops` (a dict) also {(file, class, method): the operation names its body hands the native call}."""
     classes, by_name = {}, collections.defaultdict(list)
     pkg = os.path.join(repo, "python/mojolearn")
-    for root, _, fs in os.walk(pkg):
-        for f in fs:
-            if not f.endswith(".py"):
-                continue
-            path = os.path.relpath(os.path.join(root, f), repo)
-            source = read(os.path.join(repo, path))
-            try:
-                tree = ast.parse(source)
-            except SyntaxError:
-                continue
+    # (the walk's order, as before: a class name two modules define resolves to the first, `by_name`)
+    paths = [os.path.relpath(os.path.join(root, f), repo)
+             for root, _, fs in os.walk(pkg) for f in fs if f.endswith(".py")]
+    # (lane TOOL3, speed) one unit per module, across the host's cores (worker count from os.cpu_count()); the
+    # parse was the run's serial bulk (ast walks per method)
+    workers = max(1, os.cpu_count() or 1)
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+        parts = list(pool.map(_parse_module, [repo] * len(paths), paths,
+                              chunksize=max(1, len(paths) // (workers * 4))))
+    consts, parsed = {}, []
+    for got in parts:
+        if got is None:
+            continue
+        for k, v in got["classes"]:
+            classes[k] = v
+            by_name[k[1]].append(k)
+        CLASS_KIND.update((k, v) for k, v in got["kind"] if k not in CLASS_KIND)
+        METHOD_CANDS.update(got["cands"])
+        REFUSAL_METHODS.update(got["refusals"])
+        CLASSMETHODS.update(got["classmethods"])
+        BASE_FROM.update(got["base_from"])
+        consts.update(got["consts"])
+        if functions is not None:
+            functions.update(got["functions"])
+        if infos is not None:
+            infos.update(got["infos"])
+        if method_ops is not None:
+            method_ops.update(got["method_ops"])
+        if got["registers"]:
+            parsed.append((got["path"], ast.parse(read(os.path.join(repo, got["path"])))))
+    collect_formats(repo, parsed, consts)
+    return classes, by_name
+
+
+def _parse_module(repo, path):
+    """One module's share of `python_classes` (lane TOOL3: run in a worker): its classes, kinds, method
+    candidates, refusals, classmethods, import sources, module string constants (THE SAVED FORMATS' first pass),
+    functions, infos and method operations; `registers`: whether it may register formats (read again in the main
+    process by `collect_formats`)."""
+    out = {"path": path, "classes": [], "kind": [], "cands": {}, "refusals": set(), "classmethods": set(),
+           "base_from": {}, "consts": {}, "functions": {}, "infos": {}, "method_ops": {}, "registers": False}
+    source = read(os.path.join(repo, path))
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    out["registers"] = "register" in source or "formats" in source
+    out["consts"] = _module_consts(path, tree)
+    saved = (dict(CLASS_KIND), dict(METHOD_CANDS), set(REFUSAL_METHODS), set(CLASSMETHODS), dict(BASE_FROM))
+    for g in (CLASS_KIND, METHOD_CANDS, REFUSAL_METHODS, CLASSMETHODS, BASE_FROM):
+        g.clear()
+    classes, by_name = {}, collections.defaultdict(list)
+    functions, infos, method_ops = out["functions"], out["infos"], out["method_ops"]
+    try:
+        if True:  # the former per-module loop body, unchanged
             lines = source.splitlines()
             # THE KIND FILTER's table (lane TOOL): a module's dict literal from its classes to kind strings
             # (python/mojolearn/_prep_encode.py `{SimpleImputer: "simple_imputer", ..., OrdinalEncoder: "ordinal"}`)
@@ -479,9 +560,20 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                     for k, v in zip(d.keys, d.values):
                         if isinstance(k, ast.Name) and isinstance(v, ast.Constant) and isinstance(v.value, str):
                             CLASS_KIND.setdefault((path, k.id), v.value)
+                # (lane TOOL3) a registration naming the class's kind: `_native_trees_bridge.register_boost(
+                # BaggingClassifier, "bagging_classifier", ...)` (python/mojolearn/_trees_bagging.py:332)
+                elif (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr.startswith(
+                        "register_") and len(d.args) >= 2 and isinstance(d.args[0], ast.Name)
+                      and isinstance(d.args[1], ast.Constant) and isinstance(d.args[1].value, str)):
+                    CLASS_KIND.setdefault((path, d.args[0].id), d.args[1].value)
             connected = _connected_names(repo, path, tree)
             aliases = {a.asname: a.name for n in tree.body if isinstance(n, ast.ImportFrom)
                        for a in n.names if a.asname and a.asname != a.name}
+            for n in tree.body:
+                if isinstance(n, ast.ImportFrom) and n.level == 1 and n.module:
+                    for a in n.names:
+                        BASE_FROM[(path, a.name)] = os.path.join(os.path.dirname(path),
+                                                                 n.module.replace(".", "/") + ".py")
             if functions is not None:
                 for node in tree.body:
                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -521,6 +613,8 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                             # per method (wave 6 lane L3e): its own native-call candidates
                             if len(body) == 1 and isinstance(body[0], ast.Raise):
                                 REFUSAL_METHODS.add((path, node.name, st.name))
+                            if "classmethod" in decos:
+                                CLASSMETHODS.add((path, node.name, st.name))
                             METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st) | {
                                 connected[c.func.id] for c in ast.walk(st) if isinstance(c, ast.Call)
                                 and isinstance(c.func, ast.Name) and c.func.id in connected} | _named_ops(st)
@@ -542,16 +636,188 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                                 methods.add(t.id)
                 classes[(path, node.name)] = (methods, mark, predict_only, bases)
                 by_name[node.name].append((path, node.name))
-    return classes, by_name
+        out["classes"] = list(classes.items())
+        out["kind"] = list(CLASS_KIND.items())
+        out["cands"] = dict(METHOD_CANDS)
+        out["refusals"] = set(REFUSAL_METHODS)
+        out["classmethods"] = set(CLASSMETHODS)
+        out["base_from"] = dict(BASE_FROM)
+    finally:
+        for g, v in zip((CLASS_KIND, METHOD_CANDS, REFUSAL_METHODS, CLASSMETHODS, BASE_FROM), saved):
+            g.clear()
+            g.update(v)
+    return out
 
 
 #: (lane TOOL2) {(file, class, method)} whose Python body (docstring aside) is one `raise`.
 REFUSAL_METHODS = set()
 
+#: THE SAVED FORMATS (lane TOOL3): {class name: the archive format tags the package registers it under}, and
+#: {context table name: the format tags it holds}; filled by `collect_formats` from the Python source.
+CLASS_FORMATS = collections.defaultdict(set)
+TABLE_TAGS = {}
+#: every tag of CLASS_FORMATS (ANOTHER FORMAT'S ARM, `_strip_caller_arms`)
+ALL_TAGS = set()
+#: {(file, class, method)} defined as a `@classmethod` (a constructor such as `from_file`)
+CLASSMETHODS = set()
+
+
+def _module_consts(path, tree):
+    """THE SAVED FORMATS' first pass, one module: {(file, NAME): [its string]} of each module-level string
+    constant, and {(file, NAME.keys): [its keys]} of each module-level dict with string keys."""
+    consts = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            v = node.value
+            if isinstance(v, ast.Constant) and isinstance(v.value, str):
+                consts[(path, node.targets[0].id)] = [v.value]
+            elif isinstance(v, ast.Dict) and v.keys and all(isinstance(k, ast.Constant) and isinstance(
+                    k.value, str) for k in v.keys):
+                consts[(path, node.targets[0].id + ".keys")] = [k.value for k in v.keys]
+    return consts
+
+
+def collect_formats(repo, trees, consts):
+    """THE SAVED FORMATS (lane TOOL3): which archive format tags each class is loaded under, read from the Python
+    source, never from a list of names. A tag is a string constant, a module constant naming one (in the module, or
+    imported from a sibling: `from ._gpc_impl import _GPC_FORMAT`, `_gbdt_host.GBDT_FORMAT`), a tuple of them, a
+    concatenation of them (`fmt + _GROVES_SUFFIX`), or a loop name over a module dict's keys (`for fmt, family in
+    _FORMATS.items()`). A class is registered under a tag by
+      * a register call: `_native_archive_bridge.register(KMeans, _KMEANS_FORMAT, ...)` (python/mojolearn/cluster.py;
+        the public class's own `load`);
+      * a dict of tags to dicts naming classes: `register_formats({_SVC_FORMAT: {"SVC": HostSVC}, ...})`;
+      * a subscript assignment `formats[<tag>] = <a value naming the class>` (the value, or the local it names, is
+        built from the class: `classes = {name: HostForest for ...}`; python/mojolearn/_forest_host.py
+        `_register_tree_twins`).
+    A context table (`host_archive_forest_formats=forest_formats`, where `forest_formats = tuple(formats)`) holds the
+    tags assigned into that dict before it was frozen; a door arm testing membership in that table tests them."""
+    for path, tree in trees:
+        here = os.path.dirname(path)
+        imported, modules = {}, {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 1:
+                for a in node.names:
+                    if node.module:
+                        imported[a.asname or a.name] = (os.path.join(here, node.module.replace(".", "/") + ".py"),
+                                                        a.name)
+                    else:
+                        modules[a.asname or a.name] = os.path.join(here, a.name + ".py")
+
+        def tags(e, loops):
+            if isinstance(e, ast.Constant) and isinstance(e.value, str):
+                return [e.value]
+            if isinstance(e, ast.Name):
+                if e.id in loops:
+                    return loops[e.id]
+                if (path, e.id) in consts:
+                    return consts[(path, e.id)]
+                if e.id in imported:
+                    return consts.get(imported[e.id], [])
+                return []
+            if isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) and e.value.id in modules:
+                return consts.get((modules[e.value.id], e.attr), [])
+            if isinstance(e, ast.Tuple):
+                return [t for x in e.elts for t in tags(x, loops)]
+            if isinstance(e, ast.BinOp) and isinstance(e.op, ast.Add):
+                return [a + b for a in tags(e.left, loops) for b in tags(e.right, loops)]
+            return []
+
+        def ref(e):
+            """A class reference: a capitalized Name or module attribute (`HostSVC`, `_gbdt_host.HostGBDT`)."""
+            n = e.id if isinstance(e, ast.Name) else e.attr if isinstance(e, ast.Attribute) else ""
+            return n if n[:1].isupper() else None
+
+        def named(e, local):
+            """The classes an {estimator name: class} table names as its VALUES (`{"SVC": HostSVC}`, `{name:
+            HostForest for name, info in ...}`, `dict(classes)`, a local bound to one); a table keyed by classes
+            (`{KNeighborsClassifier: True}`) names none."""
+            if isinstance(e, ast.Dict):
+                refs = [ref(v) for v in e.values]
+                ok = refs and all(refs) and all(isinstance(k, ast.Constant) and isinstance(k.value, str)
+                                                for k in e.keys)
+                return set(refs) if ok else set()
+            if isinstance(e, ast.DictComp):
+                return {ref(e.value)} - {None}
+            if isinstance(e, ast.Call) and getattr(e.func, "id", "") == "dict" and len(e.args) == 1:
+                return named(e.args[0], local)
+            if isinstance(e, ast.Name):
+                return set(local.get(e.id, set()))
+            return set()
+
+        def walk(stmts, loops, local, frozen):
+            assigned = collections.defaultdict(list)
+            for st in stmts:
+                for sub in ast.walk(st) if not isinstance(st, (ast.For, ast.FunctionDef)) else ():
+                    if isinstance(sub, ast.Call):
+                        f = sub.func
+                        fname = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+                        if fname == "register" and len(sub.args) >= 2 and isinstance(sub.args[0], ast.Name):
+                            for t in tags(sub.args[1], loops):
+                                CLASS_FORMATS[sub.args[0].id].add(t)
+                        for kw in sub.keywords:
+                            if kw.arg and isinstance(kw.value, ast.Name) and kw.value.id in frozen:
+                                TABLE_TAGS[kw.arg] = set(frozen[kw.value.id])
+                    if isinstance(sub, ast.Dict):
+                        for k, v in zip(sub.keys, sub.values):
+                            if k is not None and isinstance(v, ast.Dict):
+                                for t in tags(k, loops):
+                                    for n in named(v, {}):
+                                        CLASS_FORMATS[n].add(t)
+                if isinstance(st, ast.Assign) and len(st.targets) == 1:
+                    tg = st.targets[0]
+                    if isinstance(tg, ast.Subscript) and isinstance(tg.value, ast.Name):
+                        for t in tags(tg.slice, loops):
+                            assigned[tg.value.id].append(t)
+                            for n in named(st.value, local):
+                                CLASS_FORMATS[n].add(t)
+                    elif isinstance(tg, ast.Name):
+                        local[tg.id] = named(st.value, local)
+                        v = st.value
+                        if (isinstance(v, ast.Call) and getattr(v.func, "id", "") == "tuple" and v.args
+                                and isinstance(v.args[0], ast.Name)):
+                            frozen[tg.id] = list(assigned[v.args[0].id])
+                elif isinstance(st, ast.For):
+                    keys = []
+                    it = st.iter
+                    if isinstance(it, ast.Call) and isinstance(it.func, ast.Attribute) and it.func.attr in (
+                            "items", "keys") and isinstance(it.func.value, ast.Name):
+                        keys = consts.get((path, it.func.value.id + ".keys"), [])
+                    target = st.target.elts[0] if isinstance(st.target, ast.Tuple) else st.target
+                    inner = dict(loops)
+                    if keys and isinstance(target, ast.Name):
+                        inner[target.id] = keys
+                    sub_assigned = walk(st.body, inner, local, frozen)
+                    for k, v in sub_assigned.items():
+                        assigned[k] += v
+                elif isinstance(st, ast.FunctionDef):
+                    walk(st.body, {}, {}, {})
+            return assigned
+
+        walk(tree.body, {}, {}, {})
+    for t in CLASS_FORMATS.values():
+        ALL_TAGS.update(t)
+
 
 def _refusal_method(key, method, classes, by_name):
     owner = _method_owner(key, method, classes, by_name)
     return owner is not None and owner in REFUSAL_METHODS
+
+
+#: (lane TOOL3) {(module file, imported class name): the module file it is imported from} of every module-level
+#: `from .<module> import <Class> [as <alias>]` (filled by `python_classes`)
+BASE_FROM = {}
+
+
+def _base_of(key, base, cands):
+    """(lane TOOL3, item 4) The class a base name of class `key` is: the same module's, else the one of the module
+    the name is imported from (`from ._mode import CheckMixin as _CheckMixin`: two parsed classes may share a
+    name, `Array`), else the first parsed one (as before)."""
+    same = [c for c in cands if c[0] == key[0]]
+    if same:
+        return same[0]
+    source = BASE_FROM.get((key[0], base))
+    there = [c for c in cands if c[0] == source]
+    return (there or cands)[0]
 
 
 def _method_owner(key, method, classes, by_name, seen=None):
@@ -567,8 +833,7 @@ def _method_owner(key, method, classes, by_name, seen=None):
         cands = by_name.get(b, [])
         if not cands:
             continue
-        same = [c for c in cands if c[0] == key[0]]
-        found = _method_owner((same or cands)[0], method, classes, by_name, seen)
+        found = _method_owner(_base_of(key, b, cands), method, classes, by_name, seen)
         if found is not None:
             return found
     return None
@@ -585,8 +850,7 @@ def class_view(key, classes, by_name, seen=None):
         cands = by_name.get(b, [])
         if not cands:
             continue
-        same = [c for c in cands if c[0] == key[0]]
-        m2, mark2, po2 = class_view((same or cands)[0], classes, by_name, seen)
+        m2, mark2, po2 = class_view(_base_of(key, b, cands), classes, by_name, seen)
         methods |= m2
         mark = mark if mark is not None else mark2
         predict_only = predict_only or po2
@@ -602,6 +866,150 @@ def door_operations(rows_scanned):
     return doors
 
 
+#: (lane TOOL3) {(door file, function name): operations a Python-free predicate it calls with the operation tests}
+PREDICATES = {}
+#: (lane TOOL3) {operation: operations a Python-free translation maps it to} (`gmm_public_plain`: PUBLIC_AIC -> AIC)
+TRANSLATIONS = collections.defaultdict(set)
+#: (lane TOOL3) [(door file, code-range or code-arithmetic line)] and {operation word: files naming it in a literal}
+CODE_LINES = []
+LITERALS = collections.defaultdict(set)
+FILE_OPS = {}
+BYNAME = {}
+#: (lane TOOL3) THE SLICED RENAME: {(prefix sliced off the operation, prefix the rest is joined to)}
+RENAME_PREFIXES = set()
+#: (lane TOOL3) THE PREFIX ROUTE: [(door file, prefix it routes with `operation.startswith`)]
+ROUTES = []
+#: {operation: the prefix it is routed by} (`_late_doors`; `_dispatch_sites` reads the route's `startswith` arm)
+ROUTED = {}
+_DOOR_SITES = {}
+
+
+def _opn_names():
+    """{`<OWNER>_OPN_<NAME>`: code} of every door file, filled once (THE CODE RANGE's table, shared)."""
+    if len(OPN_CODES) <= 1:
+        _RangePattern("x").search("")
+    return OPN_CODES
+
+
+def extend_doors(repo, rows_scanned, doors):
+    """(lane TOOL3) The door files the source shows for operations no door NAMES (item 2's dispatch forms), added
+    to `doors` ({operation: {door file: its by-name lines}}):
+      THE CORE PREDICATE: a door calls a function of a Python-free module with the operation alone
+        (`if gmm_public_query(operation):`, `var query = gmm_public_query(operation)`, bindings/
+        mixture_public_native_pack.mojo; `if cluster_query_variants(operation):`, bindings/cluster_public_native_pack.mojo)
+        whose body tests codes (`operation == MIX_OPN_..._PREDICT_PROBA or ...`, a range `operation >= A and operation
+        <= B`): the door dispatches those operations (PREDICATES, read by `_dispatch_sites`);
+      THE CORE TRANSLATION: such a function maps a code to another (`if operation == ..._PUBLIC_AIC: return
+        ..._GMM_AIC`, mixture/mixture_door_run.mojo `gmm_public_plain`): the second operation's branches are the
+        first's (TRANSLATIONS, read by `method_door`).
+    The code ranges, code arithmetic and renamed literals are kept for `_late_doors` (per operation, on demand)."""
+    byname = {path: sites for path, _, _, _, _, _, sites, _ in rows_scanned}
+    BYNAME.update(byname)
+    codes = _opn_names()
+    for path, _, _, _, _, ops, _, _ in rows_scanned:
+        FILE_OPS[path] = set(ops)
+    for path, *_, links in rows_scanned:
+        facts = links[4] if len(links) > 4 else ((), (), ())
+        for line in facts[1]:
+            CODE_LINES.append((path, line))
+        for w in facts[2]:
+            LITERALS[w].add(path)
+        for p, q in (facts[3] if len(facts) > 3 else ()):
+            RENAME_PREFIXES.add((p, q))
+        for p in (facts[4] if len(facts) > 4 else ()):
+            ROUTES.append((path, p))
+        for module, name in facts[0]:
+            target = module.replace(".", "/") + ".mojo"
+            if not os.path.exists(os.path.join(repo, target)):
+                continue
+            lines, python, defs, _ = _mojo(repo, target)
+            if python or name not in defs:
+                continue
+            body = _body(repo, target, name)
+            tested = {a or b for a, b in OP_EQ_RE.findall(body)} | {n.lower() for n in OPN_RE.findall(body)}
+            for line in body.splitlines():
+                bounds = RANGE_BOUND_RE.findall(line)
+                if len(bounds) >= 2:
+                    lo = [codes.get(n) for s, n in bounds if s in (">=", ">") and n in codes]
+                    hi = [codes.get(n) for s, n in bounds if s in ("<=", "<") and n in codes]
+                    prefix = bounds[0][1][:bounds[0][1].index("_OPN_") + 5]
+                    if lo and hi:
+                        tested |= {n[len(prefix):].lower() for n, c in codes.items()
+                                   if n.startswith(prefix) and lo[0] <= c <= hi[0]}
+            body_lines = body.splitlines()
+            for i, line in enumerate(body_lines[:-1]):
+                a = re.match(r"\s*if\s+(?:operation|op)\s*==\s*[A-Z]\w*?_OPN_(\w+)\s*:\s*$", line)
+                b = re.match(r"\s*return\s+[A-Z]\w*?_OPN_(\w+)\s*$", body_lines[i + 1])
+                if a and b:
+                    TRANSLATIONS[a.group(1).lower()].add(b.group(1).lower())
+            if tested:
+                PREDICATES[(path, name)] = tested
+                for op in tested:
+                    doors.setdefault(op, {})[path] = byname.get(path, ())
+
+
+def _late_doors(op, doors, byname_of):
+    """(lane TOOL3) The door files of an operation no door names, read on demand and kept in `doors`:
+      THE CODE RANGE in another file: a line bounding the operation between two codes of its owner that encloses
+        the operation's own declared code (`operation >= XSEQ_OPN_RNN_FIT and operation <= ..._RNN_CLASSIFIER_SCORE`,
+        bindings/xseq_native_pack.mojo, for `rnn_predict_proba`);
+      THE CODE ARITHMETIC: `(operation - XSEQ_OPN_THETA_INITIALIZE) % 4` (bindings/xseq_forecast_native_door.mojo),
+        for an operation of that owner whose code lies at or above the base (its branch is the arm testing the
+        decoded step, `_dispatch_sites`);
+      THE RENAMED OPERATION: a door that dispatches the operation's family (an operation sharing its first three
+        words) names, in a literal, another family's word with the same tail (`family_density_kde_score_samples`
+        -> `"family_xn_kde_score_samples"`, providers/python/density_public_lifecycle_pyapi_pack.mojo:208-210):
+        the renaming door and the doors dispatching the renamed word are its doors; returns the renamed words."""
+    renamed = set()
+    if op in _DOOR_SITES:
+        return _DOOR_SITES[op]
+    named = bool(doors.get(op))  # a named operation gets only THE CODE RANGE of other files
+    codes = _opn_names()
+    own = [(n, c) for n, c in codes.items() if n.endswith("_OPN_" + op.upper())]
+    if not own:
+        _DOOR_SITES[op] = renamed
+        if named:
+            return renamed
+    for path, line in CODE_LINES if own else ():
+        if "%" in line or "//" in line:
+            if named:
+                continue
+            m = re.search(r"\(\s*(?:operation|op)\s*-\s*([A-Z]\w*?_OPN_)(\w+)\s*\)", line)
+            if m and m.group(1) + m.group(2) in codes:
+                base = codes[m.group(1) + m.group(2)]
+                if any(n.startswith(m.group(1)) and c >= base for n, c in own):
+                    doors.setdefault(op, {})[path] = byname_of(path)
+        elif _RangePattern(op).search(line):
+            doors.setdefault(op, {})[path] = byname_of(path)
+    # THE SLICED RENAME: `trees_public_boost_fit` arrives as `"trees_boost_" + method` = `trees_boost_fit`
+    if not named:
+        for p, q in sorted(RENAME_PREFIXES):
+            if op.startswith(p) and doors.get(q + op[len(p):]):
+                renamed.add(q + op[len(p):])
+    parts = op.split("_")
+    if len(parts) > 3 and op not in doors:
+        tail = "_".join(parts[2:])
+        family = "_".join(parts[:3]) + "_"
+        for w, files in LITERALS.items():
+            if w == op or "_".join(w.split("_")[2:]) != tail:
+                continue
+            for f in files:
+                if any(o.startswith(family) and o != op for o in FILE_OPS.get(f, ())):
+                    doors.setdefault(op, {})[f] = byname_of(f)
+                    renamed.add(w)
+    # THE PREFIX ROUTE (when nothing else shows the operation): the longest prefix a door routes it by
+    if not named and not renamed and op not in doors:
+        fitting = [(len(p), f, p) for f, p in ROUTES if op.startswith(p)]
+        if fitting:
+            best = max(fitting)[0]
+            for n, f, p in fitting:
+                if n == best:
+                    doors.setdefault(op, {})[f] = byname_of(f)
+                    ROUTED[op] = p
+    _DOOR_SITES[op] = renamed
+    return renamed
+
+
 #: Filled by `entry_doors` (lane TOOL2): {compiled entry name: (file, the function registered under it)}.
 ENTRY_FN = {}
 
@@ -615,7 +1023,7 @@ def entry_doors(rows_scanned, depth=1):
     defined = {}
     regs = {}
     fns = collections.defaultdict(list)
-    for path, _, _, _, _, _, _, (r, defs, imps, _) in rows_scanned:
+    for path, _, _, _, _, _, _, (r, defs, imps, *_) in rows_scanned:
         imports[path] = [m.replace(".", "/") + ".mojo" for m in imps]
         for d in defs:
             defined.setdefault(d, path)
@@ -767,7 +1175,9 @@ RECORD_CALL_RE = re.compile(
 #: A drop only forgets a record (a fit clearing its queries' record), it keeps nothing: not one.
 SIDE_RECORD_RE = re.compile(
     r"(?<![\w.])(?:\w+_)?(?:prepared|records?|side)_(?:get|put|key_add|stamped_get|stamped_put)\s*\("
-    r"|\bpy_setitem\(\s*\w*holder\b|(?<![\w.])\w+_scan_done\s*\("
+    # (lane TOOL3) storing None in the holder keeps nothing (a loaded neighbors model's empty query holder,
+    # `py_setitem(holder, nk[].k_used_query_tile_, PythonObject(None))`, bindings/host_archive_native_door.mojo)
+    r"|\bpy_setitem\(\s*\w*holder\b(?![^\n]*,\s*PythonObject\(None\)\s*\)\s*$)|(?<![\w.])\w+_scan_done\s*\("
     # (lane TOOL2) a record the door keeps ON THE MODEL under a private key that names a record, a cache or a
     # resident object, given a value (`py_setitem(settings.fields, nk[].k__umap_graph_record, graph_record)`:
     # UMAP's fit keeps its config and a copy of the target outside the member for `graph_`; a resident device
@@ -864,13 +1274,28 @@ def _indent(line):
     return len(line) - len(line.lstrip())
 
 
+#: (lane TOOL3, speed) one answer per run for the pure helpers below: each door text, call set, resolution and
+#: function body is computed once, however many methods read it (the tool went 5 s -> 40 s as rules re-read them)
+_CALLS_CACHE, _RESOLVE_CACHE, _BODY_CACHE, _STRIP_CACHE, _FOLLOW_CACHE = {}, {}, {}, {}, {}
+
+
 def _calls(text):
-    return {c for c in CALL_RE.findall(text) if c not in MOJO_KEYWORDS}
+    got = _CALLS_CACHE.get(text)
+    if got is None:
+        got = _CALLS_CACHE[text] = frozenset(c for c in CALL_RE.findall(text) if c not in MOJO_KEYWORDS)
+    return got
 
 
 def _resolve(repo, path, name):
     """("def", file, name) for a function defined in `path` or imported into it from a file that names Python;
     ("core", file, name) for a name imported from a Python-free module; None otherwise (builtins, std, methods)."""
+    key = (path, name)
+    if key not in _RESOLVE_CACHE:
+        _RESOLVE_CACHE[key] = _resolve_once(repo, path, name)
+    return _RESOLVE_CACHE[key]
+
+
+def _resolve_once(repo, path, name):
     lines, _, defs, imports = _mojo(repo, path)
     if name in defs:
         return ("def", path, name)
@@ -888,13 +1313,24 @@ def _resolve(repo, path, name):
 
 
 def _body(repo, path, name):
-    lines, _, defs, _ = _mojo(repo, path)
-    return "\n".join(_code(l) for s, e in defs[name] for l in lines[s:e])
+    key = (path, name)
+    if key not in _BODY_CACHE:
+        lines, _, defs, _ = _mojo(repo, path)
+        _BODY_CACHE[key] = "\n".join(_code(l) for s, e in defs[name] for l in lines[s:e])
+    return _BODY_CACHE[key]
 
 
 def _follow(repo, path, text, depth, skip=()):
     """The bodies reached from `text` (in `path`) within `depth` calls: [(file, name, body)], and whether a call of a
-    Python-free module was among them (at any of those depths). Functions of the files in `skip` are not entered."""
+    Python-free module was among them (at any of those depths). Functions of the files in `skip` are not entered.
+    One answer per run for the same text, depth and reading state (the class's kind, operations and formats)."""
+    key = (path, text, depth, tuple(skip), _KIND[0], frozenset(_OPS[0]), frozenset(_FORMATS[0]))
+    if key not in _FOLLOW_CACHE:
+        _FOLLOW_CACHE[key] = _follow_once(repo, path, text, depth, skip)
+    return _FOLLOW_CACHE[key]
+
+
+def _follow_once(repo, path, text, depth, skip):
     seen, out, core = set(), [], False
     frontier = [(path, text)]
     for _ in range(depth):  # glue: a fixed call depth from one door branch
@@ -985,6 +1421,7 @@ NESTED_UPPER_RE = re.compile(r"^\s*if\s+\w+\s*<=?\s*[A-Z]\w*_OPN_\w+\s*:$")
 TRANSLATE_RE = re.compile(r'^\w+\s*=\s*"\w*"$')
 #: An enclosing block that serves one kind of a shared family door (`if kind == "label_encoder":`).
 KIND_HEADER_RE = re.compile(r'\bkind\s*==\s*"(\w+)"')
+KIND_PREFIX_RE = re.compile(r'\bkind\.startswith\(\s*"(\w+)"\s*\)')
 
 
 def _owner_sites(repo, path, word):
@@ -999,22 +1436,61 @@ def _owner_sites(repo, path, word):
 def _dispatch_sites(repo, path, ops, kind=None):
     """(preamble text, branch text, branch is one raise, branch ends) of each `if` / `elif` branch of `path` that
     tests the operation against one of `ops` (`_site_pattern`); a branch that only answers an owner word is
-    replaced by the branches testing that word (`_owner_sites`)."""
+    replaced by the branches testing that word (`_owner_sites`). One answer per run for the same file, operations
+    and kind (lane TOOL3, speed)."""
+    key = (path, tuple(sorted(ops)), kind)
+    if key not in _SITES_CACHE:
+        _SITES_CACHE[key] = _dispatch_sites_once(repo, path, ops, kind)
+    return _SITES_CACHE[key]
+
+
+_SITES_CACHE = {}
+VAR_PRED_RE = re.compile(r"^\s*var\s+(\w+)\s*=\s*(\w+)\(\s*(?:operation|op)\s*\)\s*$")
+VAR_ARITH_RE = re.compile(r"^\s*var\s+(\w+)\s*=\s*\(\s*(?:operation|op)\s*-\s*([A-Z]\w*?_OPN_)(\w+)\s*\)\s*%\s*(\d+)\s*$")
+
+
+def _dispatch_sites_once(repo, path, ops, kind):
     out = []
     pats = [_site_pattern(op) for op in ops] + [_RangePattern(op) for op in ops]
     # (lane TOOL2) THE OPERATION FLAG: `var loading = operation == CLASSICAL_OPN_LOAD` then `if loading:`
     # (bindings/classical_native_pack.mojo `classical_c`): a branch testing that flag alone tests the operation
-    for line in _mojo(repo, path)[0]:
-        m = FLAG_RE.match(_code(line))
+    # (lane TOOL3) THE CORE PREDICATE: `if gmm_public_query(operation):` or `var query = gmm_public_query(operation)`
+    # then `if query:`, where the Python-free predicate tests one of `ops` (PREDICATES, `extend_doors`)
+    # (lane TOOL3) THE PREFIX ROUTE: `if operation.startswith("<prefix>"):` for an operation routed by it
+    for op in ops:
+        if op in ROUTED:
+            pats.append(re.compile(r'\boperation\.startswith\(\s*"%s"\s*\)' % re.escape(ROUTED[op])))
+    preds = {name for (p, name), tested in PREDICATES.items() if p == path and tested & set(ops)}
+    for name in preds:
+        pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\(\s*(?:operation|op)\s*\)\s*:$" % re.escape(name)))
+    codes = _opn_names() if ops else {}
+    for code in _code_lines(repo, path):
+        if not code.lstrip().startswith("var "):
+            continue  # every form below declares its flag with `var`
+        m = FLAG_RE.match(code)
         if m and any(p.search(m.group(2)) for p in pats):
             pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*:$" % re.escape(m.group(1))))
+        m = VAR_PRED_RE.match(code)
+        if m and m.group(2) in preds:
+            pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*:$" % re.escape(m.group(1))))
+        # (lane TOOL3) THE CODE ARITHMETIC: `var step = (operation - XSEQ_OPN_THETA_INITIALIZE) % 4` then `if step ==
+        # 1:` dispatches the operations whose code lies at base + 1 (mod 4) at or above the base
+        m = VAR_ARITH_RE.match(code)
+        if m and m.group(2) + m.group(3) in codes:
+            base, every = codes[m.group(2) + m.group(3)], int(m.group(4))
+            for op in ops:
+                own = codes.get(m.group(2) + op.upper())
+                if own is not None and own >= base:
+                    pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*==\s*%d\s*:$" % (re.escape(m.group(1)),
+                                                                                    (own - base) % every)))
     for site in _branches(repo, path, pats):
         body = site[1]
         m = OWNER_RETURN_RE.match(body.strip()) if body.strip().count("\n") == 0 else None
         for pre, body, refusal, ends, kinds in (_owner_sites(repo, path, m.group(1)) if m else [site]):
             # THE KIND FILTER (lane TOOL): a branch inside `if kind == "label_encoder":` serves that kind only; a
             # class whose module names its kind (`{OrdinalEncoder: "ordinal", ...}`) reads its own kind's branches
-            if kind is not None and kinds and kind not in kinds:
+            if kind is not None and kinds and not any(kind == k or (k.endswith("*") and kind.startswith(k[:-1]))
+                                                      for k in kinds):
                 continue
             # ... and a branch of a function every caller reaches under another kind's arm (`prep_rfe_call`, called
             # inside `kind == "rfe"` of bindings/prep_composition_native_door.mojo) serves that kind only
@@ -1099,14 +1575,26 @@ def _testing_functions(repo, path, ops, most=2):
     return out
 
 
+_CODE_LINES = {}
+
+
+def _code_lines(repo, path):
+    """(lane TOOL3, speed) `_code` of every line of a file, once per run."""
+    if path not in _CODE_LINES:
+        _CODE_LINES[path] = [_code(l) for l in _mojo(repo, path)[0]]
+    return _CODE_LINES[path]
+
+
 def _branches(repo, path, pats):
     """(preamble text, branch text, branch is one raise, branch ends) of each `if` / `elif` branch of `path` whose
     condition matches one of `pats`."""
     lines = _mojo(repo, path)[0]
+    codes = _code_lines(repo, path)
     out = []
     for i, line in enumerate(lines):
-        code = _code(line)
-        if not any(p.search(code) for p in pats):
+        code = codes[i]
+        # (lane TOOL3, speed) the file's code lines are cut once per run (`_code_lines`); blank ones are skipped
+        if not code or not any(p.search(code) for p in pats):
             continue
         j = i  # the header's first line: this one, or an `if (` it continues
         while j >= 0 and not _code(lines[j]).lstrip().startswith(("if ", "if(", "elif ", "elif(")):
@@ -1150,6 +1638,9 @@ def _branches(repo, path, pats):
             if ind < level:
                 level = ind
                 kinds |= set(KIND_HEADER_RE.findall(_code(l)))
+                # (lane TOOL3) a kind prefix block (`elif kind.startswith("ada_"):`, bindings/trees_public_boost_door.mojo
+                # `boost_operation_of`) serves the kinds it starts
+                kinds |= {k + "*" for k in KIND_PREFIX_RE.findall(_code(l))}
             pre.append(_code(l))
         pre.reverse()
         if body and re.search(r">=\s*[A-Z]\w*_OPN_\w+", code) and NESTED_UPPER_RE.match(body[0]):
@@ -1260,7 +1751,18 @@ IDENTITY_KEY_RE = re.compile(r"\b\w*_key_(?:add|fields|value)\(\s*\w+\s*,\s*(\w+
 KEY_PUT_RE = re.compile(r"\b(?:\w+_)?(?:prepared|side|records?)_put\(\s*(?:\w+\s*,\s*)?(\w+)\s*,\s*\w+\s*,\s*(\w+)\s*\)")
 
 
+_RECORD_CACHE = {}
+
+
 def _model_record(text, name=""):
+    """`_model_record_once`, one answer per run for the same text and function (lane TOOL3, speed)."""
+    key = (text, name)
+    if key not in _RECORD_CACHE:
+        _RECORD_CACHE[key] = _model_record_once(text, name)
+    return _RECORD_CACHE[key]
+
+
+def _model_record_once(text, name=""):
     """Whether `text` (the body of function `name`) keeps a record of ONE MODEL'S FITTED STATE outside the member: a
     SIDE_RECORD_RE line that is not keyed by the class or the compiled image (`prepared_put(mods, slot, cls, ...)`,
     `trees_side_get(_KM_MODE_SLOT, binding)`: an admission or route check hoisted per class or per image) and is
@@ -1276,6 +1778,12 @@ def _model_record(text, name=""):
     stamped = {s for s, _ in puts}
     stamp_keys = {k for _, k in puts}
     for line in text.splitlines():
+        # (lane TOOL3) THE MEMBER'S CONVERSION: a record keyed by the member estimator a composition drives
+        # (`trees_side_put(_SUB_COLS_SLOT, member, (identity key of member.classes_, its int32 Array))`,
+        # bindings/trees_public_boost_door.mojo `_sub_cols`) holds UNPACK of ANOTHER estimator's published
+        # attribute, not this model's fitted state (orchestrator: Bagging / AdaBoost are ADAPTER COMPOSITION)
+        if re.search(r"\b\w*_(?:put|get|stamped_get|stamped_put)\(\s*\w+\s*,\s*member\s*[,)]", line):
+            continue
         if SIDE_RECORD_RE.search(line) and not CLASS_KEY_RE.search(line) and not ADMISSION_RE.search(line):
             if stamped and any(re.search(r"\b%s\b" % re.escape(s), line) for s in stamped):
                 continue
@@ -1306,6 +1814,9 @@ CALLER_ARM_RE = re.compile(r"^\s*(?:if|elif)\b.*\bcontext\b.*:$")
 KIND_ARM_RE = re.compile(r'^\s*(?:if|elif)\s+\(?\s*\w*kind\s*==\s*"(\w+)"\s*\)?\s*:$')
 #: The kind of the class whose method is being read (THE KIND FILTER; set by `method_door`, None otherwise).
 _KIND = [None]
+#: (lane TOOL3) the kinds the package maps its classes to (CLASS_KIND entries keyed by a parsed class; set by
+#: `surface`): an arm `kind == "<x>"` is another class's only when x is one of them
+KIND_VALUES = set()
 #: The operation names of the method being read (lane TOOL2; set by `method_door`, empty otherwise).
 _OPS = [set()]
 OP_ARM_RE = re.compile(r'^\s*(?:if|elif)\s+(?:operation|op|operation_name|method|name|which)\s*==\s*'
@@ -1326,7 +1837,28 @@ def _sibling_operation(op, ours):
     return False
 
 
+def _suffix_word(expr, op):
+    """(lane TOOL3) The word `expr` gives for operation `op`: a literal (`String("fit")`, `"fit"`), or a chain of
+    suffix tests (`"score" if operation.endswith("_score") else ("decision_function" if ... else "predict")`);
+    None when the expression is of another form."""
+    expr = expr.strip()
+    m = re.match(r'^(?:String\()?\s*"(\w*)"\s*\)?$', expr)
+    if m:
+        return m.group(1)
+    m = re.match(r'^"(\w*)"\s+if\s+operation\.(endswith|startswith)\(\s*"(\w+)"\s*\)\s+else\s+\(?(.*?)\)?$', expr)
+    if m:
+        return m.group(1) if getattr(op, m.group(2))(m.group(3)) else _suffix_word(m.group(4), op)
+    return None
+
+
 def _strip_caller_arms(body):
+    key = (body, _KIND[0], frozenset(_OPS[0]), frozenset(_FORMATS[0]))
+    if key not in _STRIP_CACHE:
+        _STRIP_CACHE[key] = _strip_once(body)
+    return _STRIP_CACHE[key]
+
+
+def _strip_once(body):
     """The text without the arms another caller takes (lane TOOL): an `if` / `elif` arm whose condition reads the
     connection `context` (`if Bool(py=py_get(context, nk[].k_scaler_explicit_host, False)):`, the explicit host
     class's own transform; `cv_fixed_owner`, the model-selection fold caller) serves the caller that context names,
@@ -1334,14 +1866,61 @@ def _strip_caller_arms(body):
     is known); neither is the public class this row is. An `else` arm stays."""
     out = []
     skip = None
+    truth = {}
     for line in body.splitlines():
+        if not line.strip():
+            # (lane TOOL3) a comment line arrives blank (`_code`); its indent 0 ended the skipped arm early, so an
+            # arm's statements after a comment were read as the caller's path
+            continue
         ind = _indent(line)
         if skip is not None:
             if ind > skip:
                 continue
             skip = None
+        if not line.lstrip().startswith(("if ", "if(", "elif ", "elif(", "var ", "method", "name", "which")):
+            out.append(line)  # (lane TOOL3, speed) every test below reads an arm header or a declaration
+            continue
+        # (lane TOOL3) THE OPERATION'S SUFFIX FLAG: `var fitting = operation.endswith("_fit")` (bindings/
+        # trees_gbdt_adapter_lifecycle_door.mojo, reached by THE PREFIX ROUTE) is known for the operations being
+        # read; an arm `if fitting:` / `if not fitting:` that cannot run for them is not their path
+        f = re.match(r'^\s*var\s+(\w+)\s*=\s*operation\.(endswith|startswith)\(\s*"(\w+)"\s*\)\s*$', line)
+        if f and _OPS[0]:
+            values = {getattr(o, f.group(2))(f.group(3)) for o in _OPS[0]}
+            if len(values) == 1:
+                truth[f.group(1)] = values.pop()
+        a = re.match(r"^\s*(?:if|elif)\s+(not\s+)?(\w+)\s*:$", line)
+        if a and a.group(2) in truth and truth[a.group(2)] == bool(a.group(1)):
+            skip = ind
+            continue
+        # ... a word chosen from the suffix (`method = "score" if operation.endswith("_score") else (...)`), then
+        # `if method == "score":`; and an arm testing the suffix itself (`elif operation.endswith("_proba"):`)
+        # (only the operation's own word variables, `method` / `name` / `which`, as `_site_pattern` reads them)
+        w = re.match(r"^\s*(?:var\s+)?(method|name|which)\s*=\s*(.+?)\s*$", line)
+        if w and _OPS[0]:
+            values = {_suffix_word(w.group(2), o) for o in _OPS[0]} if _OPS[0] else set()
+            if len(values) == 1 and None not in values:
+                truth[w.group(1)] = values.pop()
+        e = re.match(r'^\s*(?:if|elif)\s+(\w+)\s*==\s*"(\w*)"\s*:$', line)
+        if e and isinstance(truth.get(e.group(1)), str) and truth[e.group(1)] != e.group(2):
+            skip = ind
+            continue
+        s = re.match(r'^\s*(?:if|elif)\s+((?:operation\.(?:endswith|startswith)\(\s*"\w+"\s*\)\s*(?:or\s+)?)+):$', line)
+        if s and _OPS[0]:
+            tests = re.findall(r'operation\.(endswith|startswith)\(\s*"(\w+)"\s*\)', s.group(1))
+            if not any(getattr(o, fn)(x) for o in _OPS[0] for fn, x in tests):
+                skip = ind
+                continue
         m = KIND_ARM_RE.match(line)
-        if CALLER_ARM_RE.match(line) or (m and _KIND[0] is not None and m.group(1) != _KIND[0]):
+        # (lane TOOL3) only a class's kind is another kind: `kind == "float"` in the save schema's interpreter
+        # (bindings/archive_schema_native_door.mojo, a schema step's kind) is no class's
+        if CALLER_ARM_RE.match(line) or (m and _KIND[0] is not None and m.group(1) != _KIND[0]
+                                         and m.group(1) in KIND_VALUES):
+            skip = ind
+            continue
+        # (lane TOOL3) a kind prefix arm of other classes' kinds (`elif kind.startswith("ada_"):` read for Bagging)
+        p = re.match(r'^\s*(?:if|elif)\s+\w*kind\.startswith\(\s*"(\w+)"\s*\)\s*:$', line)
+        if p and _KIND[0] is not None and not _KIND[0].startswith(p.group(1)) and any(
+                v.startswith(p.group(1)) for v in KIND_VALUES):
             skip = ind
             continue
         # (lane TOOL2) ANOTHER OPERATION'S ARM: a callee that dispatches on the operation again
@@ -1351,6 +1930,13 @@ def _strip_caller_arms(body):
         if o and _OPS[0] and _sibling_operation(o.group(1) or o.group(2).lower(), _OPS[0]):
             skip = ind
             continue
+        # (lane TOOL3) ANOTHER FORMAT'S ARM: when the class's saved formats are known, an arm testing only other
+        # classes' format tags (`if fmt == "mojolearn-knn-1":` while reading HostForest.from_file) is not its path
+        if _FORMATS[0] and line.lstrip().startswith(("if ", "elif ")):
+            lits = set(re.findall(r'==\s*"([\w.\-]+)"', line)) & ALL_TAGS
+            if lits and not lits & _FORMATS[0]:
+                skip = ind
+                continue
         out.append(line)
     return "\n".join(out)
 
@@ -1384,6 +1970,194 @@ def _byname_path(repo, path, body):
     return None
 
 
+#: The archive format tags of the class whose method is being read (THE FORMAT ARMS; set by `method_door`).
+_FORMATS = [set()]
+#: A format arm's test: `fmt == "<tag>"`, `fmt.startswith("<prefix>")`, or membership in a context table
+#: (`py_contains(py_item(context, nk[].k_host_archive_forest_formats), fmt)`).
+FORMAT_TEST_RE = re.compile(r'==\s*"([\w.\-]+)"|\.startswith\(\s*"([\w.\-]+)"\s*\)'
+                            r'|py_contains\(\s*py_item\(\s*\w+\s*,\s*\w+\[\]\.k_(\w+)\s*\)\s*,\s*\w+\s*\)')
+#: A builder in a format arm: the arm assigns a call's result to the build's result (`result.value =
+#: host_archive_kmeans(...)`, `model = host_archive_umap(...)`); a declaration (`var holder = ...`) is no builder.
+BUILDER_RE = re.compile(r"^\s*(?!var\s)[\w.]+\s*=\s*(\w+)\s*\(")
+
+
+def _typed_reader(repo, path, name, depth=2):
+    """Whether the builder `name` (called in `path`) reads the saved members as TYPED VALUES (lane TOOL3): one of its
+    parameters has a type defined in a Python-free module (`members: List[NativeArchiveDecoded]`, core/
+    native_archive_read.mojo) and it passes that parameter to a function of a Python-free module (`plan =
+    native_archive_kmeans_plan(members, ...)`, core/native_archive_reader.mojo), itself or through a builder it calls
+    with that parameter (`depth` levels). A builder that takes only Python objects (`arrays: PythonObject`, the dict
+    of every published member, then `_archive_exact(arrays, "meta", ...)` and `Float64(py=...)` reads) is not one."""
+    r = _resolve(repo, path, name)
+    if r is None:
+        return False
+    if r[0] == "core":
+        return True
+    f, fn = r[1], r[2]
+    lines, _, defs, _ = _mojo(repo, f)
+    for s, e in defs.get(fn, ()):
+        k = s
+        while k < e - 1 and not _code(lines[k]).endswith(":"):  # glue: the signature's lines
+            k += 1
+        sig = " ".join(_code(lines[x]) for x in range(s, k + 1))
+        typed = set()
+        for p, t in re.findall(r"(\w+)\s*:\s*([A-Za-z_][\w\[\], ]*?)\s*(?=[,)=])", sig):
+            for w in re.findall(r"[A-Za-z_]\w*", t):
+                rw = _resolve(repo, f, w)
+                if rw is not None and rw[0] == "core":
+                    typed.add(p)
+        if not typed:
+            continue
+        pat = re.compile(r"\b(?:%s)\b" % "|".join(re.escape(p) for p in sorted(typed)))
+        for x in range(k + 1, e):  # glue: one builder's lines
+            code = _code(lines[x])
+            if not pat.search(code):
+                continue
+            for c in _calls(code):
+                rc = _resolve(repo, f, c)
+                if rc is None:
+                    continue
+                if rc[0] == "core" or (depth > 1 and rc[2] != fn and _typed_reader(repo, f, c, depth - 1)):
+                    return True
+    return False
+
+
+def _format_verdict(repo, path, body):
+    """THE FORMAT ARMS (lane TOOL3; lane ARCH's typed saved-model reader, pyout-w6-ARCH-RESULT.md): a `load` or
+    `from_file` door reaches ONE composition branch that serves every saved format (bindings/
+    classical_composition_door.mojo -> host_archive_build -> host_archive_select_pack), and the format decides the
+    work. Within MEMBER_DEPTH calls of the branch, the arms that test one of the class's format tags (THE SAVED
+    FORMATS) are read; every builder such an arm assigns (`result.value = host_archive_kmeans(...)`) must be a TYPED
+    READER (`_typed_reader`: typed saved members handed to the Python-free reader). (True, how) when every arm's
+    builder is one, (False, why) at the first that is not (an old builder reading the dict of published members),
+    None when the class has no format tag, no arm tests one, or a tag of the class has no builder arm."""
+    tags = _FORMATS[0]
+    if not tags:
+        return None
+    reached, _ = _follow(repo, path, body, MEMBER_DEPTH)
+    arms = []
+    covered = set()
+    for f, fn, text in [(path, None, body)] + [(f, n, None) for f, n, _ in reached]:
+        # the arms are read in the function's own text: a format arm may read `context` (`not
+        # _host_archive_untyped_tag(fmt, context)`), which the caller-arm filter would drop
+        ls = (text if fn is None else _body(repo, f, fn)).splitlines()
+        for i, l in enumerate(ls):
+            s = l.lstrip()
+            if not s.startswith(("if ", "elif ", "if(", "elif(")):
+                continue
+            header, k = l, i
+            while not header.rstrip().endswith(":") and k + 1 < len(ls) and k < i + 5:  # glue: a header's lines
+                k += 1
+                header += " " + ls[k].strip()
+            hit = set()
+            for m in FORMAT_TEST_RE.finditer(header):
+                if m.group(1):
+                    hit |= {m.group(1)} & tags
+                elif m.group(2):
+                    hit |= {t for t in tags if t.startswith(m.group(2))}
+                elif m.group(3):
+                    hit |= TABLE_TAGS.get(m.group(3), set()) & tags
+            if not hit:
+                continue
+            block = []
+            for b in ls[k + 1:]:  # glue: the arm's own lines
+                if b.strip() and _indent(b) <= _indent(l):
+                    break
+                block.append(b)
+            builders = [m.group(1) for m in (BUILDER_RE.match(b) for b in block) if m]
+            if builders:
+                arms.append((f, fn, builders))
+                covered |= hit
+    # a tag no arm tests falls to the shared refusal (`native host archive schema has not been implemented`)
+    if not arms:
+        return None
+    for f, fn, builders in arms:
+        for b in builders:
+            if not _typed_reader(repo, f, b):
+                return False, "the saved format's builder %s:%s reads the published members as Python objects " \
+                              "(no typed reader; format arm in %s)" % (f, b, fn)
+    return True, "typed reader (%s)" % ",".join(sorted({"%s:%s" % (f, b) for f, _, bs in arms for b in bs}))
+
+
+#: What a door that only SEQUENCES TYPED CALLS never does (`_typed_calls`): a float read of an ELEMENT of a Python
+#: container (`Float64(py=values[0])`: arithmetic on data starts there; a scalar parameter's coercion, `Float64(py=
+#: family_call(b.float, p))`, is UNPACK), a Python object's method called by name (`py_call(py_attr(...))`, a nested
+#: estimator's `estimator_call`), a compiled export called by name with boxed values (`py_call_typed(entry, ...)`,
+#: `entry_ref_call(...)`, `py_call(<x>entry, ...)`, the by-name metric call `py_call(py_item(metrics, ...))`).
+#: A definition line (`def msel_estimator_call(`) is no call; a builtin type's method (`py_call(py_attr(py_type(
+#: Python.list()), "copy"), value)`: a list copy) is PACK.
+UNTYPED_WORK_RE = re.compile(r"\bFloat(?:64|32)\(\s*py\s*=\s*[\w.]+\[|\bpy_call\(\s*py_attr\((?!\s*(?:py_type\(|b\.|b\[\]))"
+                             r"|(?<![\w.])(?<!def )\w*estimator_call\(|\bentry_ref_call\("
+                             # (a mode or vendor read-back, `py_call_typed(mode_entry)`, is no crossing: BYNAME_RES)
+                             r"|\bpy_call(?:_typed)?\(\s*(?!(?:mode|vendor)_entry\b)\w*entry\b"
+                             r"|\bpy_call(?:_typed)?\(\s*py_item\(\s*metrics\s*,")
+
+
+#: (lane TOOL3) a call of ANOTHER estimator's public operation through its connected plan (`msel_estimator_call(best,
+#: method, (X,))`, bindings/msel_estimator_native_door.mojo; `prep_estimator_call(est, "fit", ...)`,
+#: bindings/prep_native_estimator_door.mojo): that estimator's own door, counted on its own row
+ESTIMATOR_CALL_RE = re.compile(r"(?<![\w.])(?<!def )(\w*estimator_call)\(")
+
+
+def _composition(repo, path, body):
+    """ADAPTER COMPOSITION (orchestrator standard, wave 6, lane TOOL3: "a class whose door only sequences calls to
+    OTHER estimators' public operations and makes typed calls for its own arithmetic is CONVERTED"; Bagging /
+    AdaBoost settled so, pyout-w6-FW-TB-RESULT.md; the searches and RFE read so by lane MSL,
+    pyout-w6-MSL-RESULT.md:165-183). Both halves, read from the source: (1) the branch, within MEMBER_DEPTH calls,
+    calls another estimator's public operation (ESTIMATOR_CALL_RE), whose own door is not entered (it is that
+    estimator's row); (2) everything else it reaches does no untyped work (UNTYPED_WORK_RE without the estimator
+    call). 'composition (n typed calls)' or None."""
+    seen, frontier, texts, driven, called = set(), [(path, body)], [body], False, set()
+    for _ in range(MEMBER_DEPTH):  # glue: a fixed call depth from one door branch
+        nxt = []
+        for p, t in frontier:
+            if ESTIMATOR_CALL_RE.search(t):
+                driven = True
+            stop = set(ESTIMATOR_CALL_RE.findall(t))
+            for c in _calls(t):
+                if c in stop:
+                    continue
+                r = _resolve(repo, p, c)
+                if r is None:
+                    continue
+                if r[0] == "core":
+                    called.add(r[1:])
+                    continue
+                if r[1:] in seen or r[1] in SANCTIONED_FILES:
+                    continue
+                seen.add(r[1:])
+                b = _strip_caller_arms(_body(repo, r[1], r[2]))
+                texts.append(b)
+                nxt.append((r[1], b))
+        frontier = nxt
+    if not driven:
+        return None
+    for t in texts:
+        for line in t.splitlines():
+            if UNTYPED_WORK_RE.search(ESTIMATOR_CALL_RE.sub("", line)):
+                return None
+    return "composition (%d typed calls)" % len(called)
+
+
+def _typed_calls(repo, path, body, far):
+    """SEVERAL TYPED CALLS (orchestrator decision, wave 6, lane TOOL3: "a door that makes SEVERAL typed calls into
+    Python-free code is an adapter; 'one typed call' is not read literally"; LogisticRegression's fit: label
+    encoding, class-weight rows, a weight multiply, then the member, bindings/logistic_native_door.mojo:183-220):
+    'typed calls (n)' when the branch and the door functions it reaches within MEMBER_DEPTH calls (`far`) call
+    functions of Python-free modules (n distinct ones) and do no other native work (UNTYPED_WORK_RE); None
+    otherwise. Python objects handled around the calls are UNPACK / PACK. Limit (stated, never hidden): computation
+    on Python objects with no float read is not seen here either."""
+    if UNTYPED_WORK_RE.search(body) or any(UNTYPED_WORK_RE.search(b) for _, _, b in far):
+        return _composition(repo, path, body)
+    called = set()
+    for p, t in [(path, body)] + [(f, b) for f, _, b in far]:
+        for c in _calls(t):
+            r = _resolve(repo, p, c)
+            if r is not None and r[0] == "core":
+                called.add(r[1:])
+    return "typed calls (%d)" % len(called) if called else None
+
+
 def _branch_verdict(repo, path, pre, body, refusal):
     """(True, how) or (False, why) of one dispatching branch under THE DOOR TEST (see the comment above
     MEMBER_DEPTH): refusal, member, stateless or pack, and no record outside the member. Lane TOOL (the refusal /
@@ -1399,7 +2173,13 @@ def _branch_verdict(repo, path, pre, body, refusal):
             # (lane TOOL2) a metric export fetched from the score image's table and called with boxed values
             return False, "a by-name metric call (boxed values) at %s" % byname[1]
         return None, byname[1]
-    if "member_call(" in body or any("member_call(" in b for _, _, b in reached):
+    # (lane TOOL3) THE FORMAT ARMS: a saved-model load is decided by the arms of its class's formats
+    formats = _format_verdict(repo, path, body) if _FORMATS[0] else None
+    if formats is not None and not formats[0]:
+        return False, formats[1]
+    if formats is not None:
+        how = formats[1]
+    elif "member_call(" in body or any("member_call(" in b for _, _, b in reached):
         how = "member"
     else:
         near, core = _follow(repo, path, body, 2)
@@ -1409,11 +2189,39 @@ def _branch_verdict(repo, path, pre, body, refusal):
         elif (not NATIVE_WORK_RE.search(body) and not any(NATIVE_WORK_RE.search(b) for _, _, b in far)
               and len(far) <= PACK_MAX):
             how = "pack(%d)" % len(far)
+        elif _typed_calls(repo, path, body, far):
+            how = _typed_calls(repo, path, body, far)
         else:
             return False, "native work in the door (no member call, no Python-free call within two calls), %s" % path
     if record is not None:
         return False, "%s, but a record outside the member at %s" % (how, record)
     return True, how
+
+
+def _foreign_kind(repo, path, body):
+    """ANOTHER KIND'S BRANCH (lane TOOL3): whether a branch, on this kind's path through it, calls a function that
+    dispatches on the family's kind (`if kind == "sc_rowtotal": ...`, bindings/prep_scprep_native_door.mojo
+    `_transform`) with no arm for the class's kind, so that for this class it only reaches its closing `raise`
+    (`scprep_dispatch`'s transform branch is the count-data kinds' path, never Binarizer's: its caller tests
+    `kind.startswith("sc_")`, which THE KIND FILTER does not read). Such a branch is not the class's door."""
+    # every line of the branch that stays on this kind's path (another kind's arms stripped): a call there of a
+    # dispatcher with no arm for this kind can only raise for this class
+    lines = _strip_caller_arms(body).splitlines() if _KIND[0] is not None else []
+    for line in lines:
+        for c in _calls(line):
+            r = _resolve(repo, path, c)
+            if r is None or r[0] != "def":
+                continue
+            raw = _body(repo, r[1], r[2])
+            arms = [m.group(1) for m in (KIND_ARM_RE.match(l) for l in raw.splitlines()) if m]
+            if not arms or _KIND[0] in arms or not set(arms) <= KIND_VALUES:
+                continue
+            text = _strip_caller_arms(raw).splitlines()
+            head = next((i for i, l in enumerate(text) if l.rstrip().endswith(":")), 0)  # the signature's end
+            rest = [l.strip() for l in text[head + 1:] if l.strip() and not l.lstrip().startswith(('"""', "'''"))]
+            if rest and all(l.startswith("raise ") for l in rest):
+                return True
+    return False
 
 
 def _adapter_verdict(repo, files, ops, kind=None):
@@ -1428,6 +2236,8 @@ def _adapter_verdict(repo, files, ops, kind=None):
         for pre, body, refusal, ends in _dispatch_sites(repo, path, ops, kind):
             if not ends or not _calls(body):
                 continue
+            if _foreign_kind(repo, path, body):
+                continue  # (lane TOOL3) another kind's branch
             ok, why = _branch_verdict(repo, path, pre, body, refusal)
             if ok is None:
                 unsettled = why  # (lane TOOL2) the source does not settle this branch
@@ -1483,8 +2293,7 @@ def method_operations(key, method, classes, by_name, method_ops, seen=None):
     for b in classes[key][3]:
         cands = by_name.get(b, [])
         if cands:
-            same = [c for c in cands if c[0] == key[0]]
-            found = method_operations((same or cands)[0], method, classes, by_name, method_ops, seen)
+            found = method_operations(_base_of(key, b, cands), method, classes, by_name, method_ops, seen)
             if found is not None:
                 return found
     return None
@@ -1516,7 +2325,13 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
     owner = _method_owner(key, method, classes, by_name)
     if owner is None:
         return "untraced", "no parsed definition"
-    mc = METHOD_CANDS.get(owner, set())
+    mc = set(METHOD_CANDS.get(owner, set()))
+    # (lane TOOL3) an operation no door names: its code range, code arithmetic or renamed word (`_late_doors`);
+    # an operation a Python-free translation maps to another: that one's branches too (TRANSLATIONS)
+    for c in sorted(mc):
+        if c not in by_entry:
+            mc |= _late_doors(c, doors, lambda p: BYNAME.get(p, ()))
+        mc |= TRANSLATIONS.get(c, set())
     traced = _trace(repo, owner[0], mc, doors, by_entry, module_cache, False)
     # (lane TOOL2) what the door test read, for `--trace NAME`: the defining method, its candidates, the door files
     METHOD_TRACE[(key[1], method)] = ("%s:%s.%s" % owner, sorted(mc), sorted(traced))
@@ -1537,6 +2352,11 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
     _KIND[0] = CLASS_KIND.get(key)
     ops = {c for c in mc if c in doors}
     _OPS[0] = ops
+    # (lane TOOL3) THE SAVED FORMATS of the class and its bases (a subclass loads its base's file), read for the
+    # methods that build a model from a saved file: `load` (IMPORT) and a classmethod constructor (`from_file`)
+    if method == "load" or owner in CLASSMETHODS:
+        _FORMATS[0] = set(CLASS_FORMATS.get(key[1], ())).union(
+            *[CLASS_FORMATS.get(b, set()) for b in class_bases(key, classes, by_name)])
     try:
         whole = [ENTRY_FN[c] for c in sorted(mc) if c in ENTRY_FN and c not in doors]
         if not ops and len(whole) == 1:
@@ -1551,6 +2371,7 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
     finally:
         _KIND[0] = None
         _OPS[0] = set()
+        _FORMATS[0] = set()
 
 
 # ---------------------------------------------------------------- a `score` run by the door over the member
@@ -1783,8 +2604,7 @@ def class_bases(key, classes, by_name, seen=None):
         out.add(b)
         cands = by_name.get(b, [])
         if cands:
-            same = [c for c in cands if c[0] == key[0]]
-            out |= class_bases((same or cands)[0], classes, by_name, seen)
+            out |= class_bases(_base_of(key, b, cands), classes, by_name, seen)
     return out
 
 
@@ -1850,6 +2670,7 @@ def surface(repo, rows_scanned):
     infos = {}
     method_ops = {}
     classes, by_name = python_classes(repo, functions, infos, method_ops)
+    KIND_VALUES.update(v for k, v in CLASS_KIND.items() if k[1] in by_name)
     doors = door_operations(rows_scanned)
     # (lane L10, wave 6) the operations of a module's ABI-named methods, and those a member boundary door dispatches
     module_mapped = collections.defaultdict(set)
@@ -1862,6 +2683,7 @@ def surface(repo, rows_scanned):
     score_sets = None  # THE SCORE RULE's function index, built at the first class that needs it
     DOOR_FILES[:] = [r[0] for r in rows_scanned if r[0].startswith(("bindings/", "providers/"))]
     _REPO[0] = repo
+    extend_doors(repo, rows_scanned, doors)  # (lane TOOL3) the core predicates and translations
     module_cache = {}
     trees = {}
     out = []
@@ -2097,10 +2919,15 @@ def main(argv):
                          "defining definition, its native-call candidates and the door files the door test read")
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)
+    import time
+    t0 = time.time()
     files = mojo_files(repo)
     rows = resolve_attr_calls(scan(repo, files))
+    t1 = time.time()
     dirs = directory_table(rows)
     names = surface(repo, rows)
+    if os.environ.get("MOJOLEARN_STATUS_TIMES"):  # (lane TOOL3) where a run's time goes, on stderr
+        print("times: scan %.1f s, surface %.1f s" % (t1 - t0, time.time() - t1), file=sys.stderr)
     if args.write_expected or args.check:
         return expected_guard(repo, names, args.write_expected)
     if args.trace:
@@ -2108,8 +2935,9 @@ def main(argv):
         for (cls, method), (owner, mc, traced) in sorted(METHOD_TRACE.items()):
             if cls in args.trace:
                 state = states.get((cls, method), ("-", "-"))
-                print("%s.%s\t%s\t%s\n  defined %s\n  candidates %s\n  doors %s" % (
-                    cls, method, state[0], state[1], owner, ",".join(mc) or "-", ",".join(traced) or "-"))
+                print("%s.%s\t%s\t%s\n  defined %s\n  candidates %s\n  doors %s\n  formats %s" % (
+                    cls, method, state[0], state[1], owner, ",".join(mc) or "-", ",".join(traced) or "-",
+                    ",".join(sorted(CLASS_FORMATS.get(cls, ()))) or "-"))
         return 0
 
     total = [sum(v[i] for _, v in dirs) for i in range(4)]
