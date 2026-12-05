@@ -51,15 +51,17 @@ bindings/parallel_shard_native_door.mojo	_fit_gpc	multi_run	proc+typed	43b672112
 bindings/parallel_shard_native_door.mojo	_predict_gpc	multi_run	proc+typed	43b6721126	6bd0aaa74fa48c98	lines 609 at 43b6721126
 bindings/parallel_shard_native_door.mojo	_fit_forest	multi_run	proc+typed	43b6721126	2a83f7775f4d071b	lines 675 at 43b6721126
 bindings/xcnn_conv_native_door.mojo	_conv_init	multi_run	typed+proc	43b6721126	4885a05758025b11	lines 156 at 43b6721126
-bindings/xcnn_conv_native_door.mojo	_conv_backward_tensor	multi_run	typed	43b6721126	5be996da8f129c0b	lines 360 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_conv_backward_tensor	multi_run	typed	0f063e6354	80441993da85e328	lines 386 at 0f063e6354 (lane LMD w7b: route by residency and groups: outputs allocated, one typed backward run per route, fields set)
 bindings/xcnn_conv_native_door.mojo	_pad_params	multi_run	typed	43b6721126	f8284e805e8ea0a1	lines 542 at 43b6721126
-bindings/xcnn_conv_native_door.mojo	_conv_forward_t	multi_run	typed	43b6721126	0db62c05b983da4b	lines 703 at 43b6721126
-bindings/xcnn_conv_native_door.mojo	xcnn_conv2d_forward_fields	multi_run	typed	43b6721126	ec9500397ef8528a	lines 800 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_conv_forward_t	multi_run	typed	0f063e6354	16e41db81b84df02	lines 727 at 0f063e6354 (lane LMD w7b: route by groups and pins: output allocated, one typed forward run per route, fields set)
+bindings/xcnn_conv_native_door.mojo	xcnn_conv2d_forward_fields	multi_run	typed	0f063e6354	2762c4535fe1b3e4	lines 824 at 0f063e6354 (lane LMD w7b: host conv: held copies (GIL held), one typed forward run, fields set)
 bindings/xcnn_conv_native_door.mojo	xcnn_conv_forward	multi_run	typed	43b6721126	3700b18697c35681	lines 859 at 43b6721126
 bindings/xcnn_conv_native_door.mojo	xcnn_relu_forward	multi_run	typed	43b6721126	1ac1ed628d962696	lines 882 at 43b6721126
 bindings/xcnn_conv_native_door.mojo	_relu_backward	multi_run	typed	43b6721126	bdaa0b7e83eb21de	lines 1038 at 43b6721126
-bindings/xcnn_conv_native_door.mojo	_block_backward_chain	multi_run	drive+typed	43b6721126	8420ad0b124b981a	lines 1111 at 43b6721126
-bindings/xcnn_conv_native_door.mojo	_forward_chain	multi_run	drive+typed	43b6721126	b71b5e814cfd0279	lines 1307 at 43b6721126
+bindings/xcnn_conv_native_door.mojo	_block_backward_chain	multi_run	drive+typed	0f063e6354	5261daade9862fb0	lines 1138 at 0f063e6354 (lane LMD w7b: BasicBlock: drives its children through their own door helpers in order; its own steps are typed map runs; no arithmetic in the door)
+bindings/xcnn_conv_native_door.mojo	_forward_chain	multi_run	drive+typed	0f063e6354	e1aca2f4d3d2bd53	lines 1336 at 0f063e6354 (lane LMD w7b: BasicBlock: drives its children through their own door helpers in order; its own steps are typed map runs; no arithmetic in the door)
+bindings/xcnn_conv_native_door.mojo	_conv_gradient	device_weak	typed+pack	0f063e6354	1073ec2d11fcc8cf	lines 287 at 0f063e6354 (lane LMD w7b: read-back of a pending resident gradient: one typed download into a new host array, published as grad_*_)
+bindings/xcnn_conv_native_door.mojo	_pin_values	device_weak	typed+pack	0f063e6354	6ffbb3d7a170f4f1	lines 618 at 0f063e6354 (lane LMD w7b: two named weight uploads (typed transfer each) into the native owner, then read-only views published)
 bindings/parallel_causal_native_door.mojo	parallel_causal_call	multi_run	proc+typed	43b6721126	ab599d19a4d800d6	lines 1277 at 43b6721126
 bindings/parallel_causal_native_door.mojo	_parallel_causal_worker_request	boxed_entry	proc+pack	43b6721126	e98a7d66381956ce	lines 648 at 43b6721126
 bindings/causal_operation_owner_door.mojo	causal_state_capture	boxed_entry	proc	43b6721126	4e5dc7a1faa9efe5	lines 1359 at 43b6721126
@@ -67,12 +69,14 @@ bindings/cross_vendor_native_door.mojo	cross_vendor_console	data_loops	proc	43b6
 bindings/cross_vendor_native_door.mojo	cross_vendor_coordinator_run	process	proc	43b6721126	b1d37ed6af6e920e	lines 726,735,737 at 43b6721126
 bindings/cross_vendor_native_door.mojo	cross_vendor_worker_connect	process	proc	43b6721126	f41138cf58f37a2e	lines 1044 at 43b6721126
 bindings/cross_vendor_native_door.mojo	cross_vendor_call	multi_run	typed	43b6721126	bda7fcd0df7d56d7	lines 387 at 43b6721126
-bindings/xcnn_pool_native_door.mojo	xcnn_maxpool_forward	multi_run	typed	43b6721126	d3aa28074345261e	lines 139 at 43b6721126
-bindings/xcnn_pool_native_door.mojo	_pool_backward2d	multi_run	typed	43b6721126	55a21113a9dfcb93	lines 456 at 43b6721126
-bindings/xcnn_pool_native_door.mojo	xcnn_dropout_forward	multi_run	typed	43b6721126	2dcbb9f930f4c19a	lines 594 at 43b6721126
-bindings/xcnn_pool_native_door.mojo	xcnn_adaptive_forward	multi_run	typed	43b6721126	4270bd87f11383a9	lines 747 at 43b6721126
-bindings/xcnn_pool_native_door.mojo	xcnn_dropout_backward	multi_run	typed	43b6721126	76ebbceada951cfc	lines 910 at 43b6721126
-bindings/xcnn_pool_native_door.mojo	xcnn_adaptive_backward	multi_run	typed	43b6721126	18a0fdd2930422df	lines 1054 at 43b6721126
+bindings/xcnn_pool_native_door.mojo	xcnn_maxpool_forward	multi_run	typed	0f063e6354	1c4fcfc2514f0a77	lines 148 at 0f063e6354 (lane LMD w7b: route by residency: output allocated, one typed run per route, fields and owner bit set)
+bindings/xcnn_pool_native_door.mojo	_pool_backward2d	multi_run	typed	0f063e6354	ce7b1d6c4f7bd461	lines 466 at 0f063e6354 (lane LMD w7b: route by residency and kind: output allocated, one typed run per route)
+bindings/xcnn_pool_native_door.mojo	xcnn_dropout_forward	multi_run	typed	0f063e6354	b8ff2539c084ad92	lines 606 at 0f063e6354 (lane LMD w7b: route by residency and mode: words from typed UNPACK, one typed run per route, fields and owner bit set)
+bindings/xcnn_pool_native_door.mojo	xcnn_adaptive_forward	multi_run	typed	0f063e6354	1908bb7238454760	lines 754 at 0f063e6354 (lane LMD w7b: route: inner pool reused (adapter composition) or one typed adaptive run; fields set)
+bindings/xcnn_pool_native_door.mojo	xcnn_dropout_backward	multi_run	typed	0f063e6354	3c2c3bc3dde1fc07	lines 919 at 0f063e6354 (lane LMD w7b: route by mask residency: one typed mask run per route)
+bindings/xcnn_pool_native_door.mojo	xcnn_adaptive_backward	multi_run	typed	0f063e6354	a49a0c4b46a710df	lines 1064 at 0f063e6354 (lane LMD w7b: route: inner pool backward or one typed adaptive run; host indices admitted)
+bindings/xcnn_pool_native_door.mojo	_layer_indices	device_weak	typed+pack	0f063e6354	19617e57c61c475d	lines 746 at 0f063e6354 (lane LMD w7b: indices_ read-back: one typed download of the native owner slot into a new host int32 array)
+bindings/xcnn_pool_native_door.mojo	xcnn_dropout_mask	device_weak	typed+pack	0f063e6354	502f09a9731f6b21	lines 912 at 0f063e6354 (lane LMD w7b: mask_ read-back: one typed download of the native owner slot into a new host float32 array)
 bindings/parallel_forecast_native_door.mojo	_generation_drop	dispatch	proc	43b6721126	9df2b32729166c99	lines 389 at 43b6721126
 bindings/parallel_forecast_native_door.mojo	_generation_store	dispatch	proc	43b6721126	cb770b16d162b271	lines 452 at 43b6721126
 bindings/parallel_forecast_native_door.mojo	_generation_predict	dispatch	proc	43b6721126	6164d8ba0ec554e8	lines 473 at 43b6721126
@@ -110,6 +114,10 @@ bindings/parallel_shard_common_door.mojo	shard_map	dispatch	proc	43b6721126	0873
 bindings/parallel_shard_common_door.mojo	shard_run	dispatch	proc	43b6721126	f6e5a8bb387041e8	lines 578 at 43b6721126
 bindings/parallel_shard_common_door.mojo	shard_run_stored	dispatch	proc	43b6721126	4e4a3515dc25099f	lines 629,631,633 at 43b6721126
 bindings/xcnn_bn_native_door.mojo	_prep	multi_run	typed	43b6721126	acdddc37f1d5ddf7	lines 187 at 43b6721126
+bindings/xcnn_bn_native_door.mojo	_sync_running	device_weak	typed+pack	0f063e6354	9ac889429faf79ba	lines 137 at 0f063e6354 (lane LMD w7b: running statistics read-back once after a resident training forward: one typed download, two typed slices published)
+bindings/xcnn_bn_native_door.mojo	_grads_host	device_weak	typed+pack	0f063e6354	a241e0d41dc7bf78	lines 177 at 0f063e6354 (lane LMD w7b: pending dgamma / dbeta read-back: one typed download of the aux slot, two typed slices published)
+bindings/xcnn_bn_native_door.mojo	_forward_res	device_weak	typed	0f063e6354	214f4411ac20ac3b	lines 272 at 0f063e6354 (lane LMD w7b: resident BN forward: running block uploaded once per device (typed transfer), one typed forward run, fields and owner bits set)
+bindings/xcnn_bn_native_door.mojo	_bn_forward_admitted	device_weak	typed	0f063e6354	cc2d08c446f72000	lines 366 at 0f063e6354 (lane LMD w7b: BN forward route: host x uploaded (its own crossing, as at f2ed0dbf1e) then one typed run; host route one typed run)
 bindings/archive_npz_door.mojo	_npz_list	data_loops	conv	43b6721126	e3f26993a88bfaec	lines 229,234 at 43b6721126
 bindings/mcls_ranking_door.mojo	_roc_binary	program	plan	43b6721126	65db74f5ad7c6952	lines 229 at 43b6721126
 bindings/mcls_ranking_door.mojo	_roc_ovr	program	plan	43b6721126	662abd2d566d5db8	lines 308 at 43b6721126
