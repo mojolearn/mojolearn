@@ -453,7 +453,8 @@ DEBT = {
     'bindings/svc_kernel_params_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_linear_boundary_unpack.mojo': {'native_loaded_module': 3},
     'bindings/svc_score_boundary_door.mojo': {'cpython': 1},
-    'bindings/svm_mixture_native_door.mojo': {'native_loaded_module': 3},
+    # 3 -> 2: GaussianMixture.sample's operator read moved with `_gmm_sample` to member_xcluster_public_door (wave 5b).
+    'bindings/svm_mixture_native_door.mojo': {'native_loaded_module': 2},
     'bindings/tokenizer_public_native_door.mojo': {'cpython': 12, 'native_loaded_module': 11},
     'bindings/torch_parameter_form_pack.mojo': {'native_loaded_module': 1},
     'bindings/training_cross_entropy_native_door.mojo': {'native_loaded_module': 1},
@@ -553,8 +554,9 @@ DEBT = {
     # The MeanShift bandwidth refusal's builtins.format read, moved from cluster_fit_public_native_unpack (wave 4e);
     # MiniBatchKMeans partial_fit's hasattr, ne, getattr and add reads, moved with its UNPACK and PACK (wave 4f);
     # the GaussianMixture option-parity and default queries' operator.ne feature-count reads, moved with
-    # `_gmm_ext_score` and `_gmm_score_call` (wave 4h).
-    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 7},
+    # `_gmm_ext_score` and `_gmm_score_call` (wave 4h); GaussianMixture.sample's operator read, moved with
+    # `_gmm_sample` from bindings/svm_mixture_native_door.mojo (wave 5b).
+    'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 8},
     'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 8},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h); +1: Isomap's disconnected-graph warning from the deleted `_iso_fit` (wave 4i)
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},

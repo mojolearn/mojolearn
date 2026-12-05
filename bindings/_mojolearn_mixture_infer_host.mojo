@@ -30,7 +30,6 @@ from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 
-from bindings.mixture_host_scoring_pack import gmm_sample_binding
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from mixture.host.gmm_native_infer_host import GMM_NATIVE_INFER_HOST_API
 from mixture.mixture_member import mixture_member_publish
@@ -66,7 +65,10 @@ def build__mojolearn_mixture_infer_host() -> PythonObject:
         module.def_function[entry_numeric_mode]("mixture_numeric_mode")
         # TOMBSTONE: the GaussianMixture Python scoring entries gmm_score_samples, gmm_predict_proba, gmm_predict and gmm_score_bic_aic (dead: the mixture door scores through mixture_native_api_v1, registered below) deleted 2026-11-11 by 04229c83d5; code recoverable at 04229c83d5^.
         # Restore: git apply experiments/removed/dead_entries_gmm_python.patch
-        module.def_function[gmm_sample_binding]("gmm_sample")
+        # TOMBSTONE: the Python `gmm_sample` entry (bindings/mixture_host_scoring_pack.mojo) deleted by lane
+        # typed-core-L4 wave 5b: a saved model samples through the typed transport's MIXTURE_NATIVE_SAMPLE (the same
+        # body, mixture/host/gmm_native_host_score.mojo), run by the mixture member published below. Recoverable at
+        # the parent of the commit that removed it.
         module.def_function[mixture_native_api_v1_binding]("mixture_native_api_v1")
         var published_module = module.finalize()
         # The GaussianMixture member entry (mixture/mixture_member.mojo) beside its scoring table (wave 4h).

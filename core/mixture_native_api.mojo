@@ -14,7 +14,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
 comptime MIXTURE_NATIVE_ABI = "mojolearn.mixture.native.v1"
-comptime MIXTURE_NATIVE_COUNT = 9
+comptime MIXTURE_NATIVE_COUNT = 10
 comptime MIXTURE_NATIVE_MODE = 0
 comptime MIXTURE_NATIVE_CAPABILITIES = 1
 comptime MIXTURE_NATIVE_FIT = 2
@@ -30,6 +30,12 @@ comptime MIXTURE_NATIVE_SCORE_BIC_AIC = 6
 # the device X, so the same bits as the host-address forms.
 comptime MIXTURE_NATIVE_FIT_STORE = 7
 comptime MIXTURE_NATIVE_SCORE_STORE = 8
+# GaussianMixture.sample (lane typed-core-L4 wave 5b; every image): the body the deleted Python `gmm_sample`
+# entry of each mixture binding ran (the GPU binding's `_gmm_sample_run` over `rebuild_model_run`'s model, the
+# host bindings' `gmm_sample_into`), reached with typed words: a = the model's five addresses (weights, means,
+# covariances, precisions_chol, log_det_chol), X out (n_samples x d float32), y out (n_samples int32);
+# p = k, d, n_iter, converged, n_samples, random_state's low and high 32 bits; f = lower_bound.
+comptime MIXTURE_NATIVE_SAMPLE = 9
 # Capability bit 0: the fit writes predict(X) itself (`gmm_fit_predict`,
 # row N401; the GPU binding only).
 comptime MIXTURE_CAP_FIT_PREDICT = 1
@@ -121,3 +127,13 @@ struct GmmDriver(Copyable, Movable):
         var p: Array[Int, 6] = [r.components, r.features, r.n_iter, Int(r.converged), r.rows, operation]
         var f: Array[Float64, 1] = [r.lower_bound]
         _ = native_descriptor_call_fixed(self.entry, MIXTURE_NATIVE_SCORE_STORE, a, p, f)
+
+    def sample(self, r: GmmScoreRequest, labels: Int, seed: UInt64) raises:
+        """MIXTURE_NATIVE_SAMPLE: `r.rows` draws keyed by `seed` into X (`r.destination`, rows x features float32)
+        and their components into `labels` (rows int32); `r.source` is not read."""
+        var a: Array[Int, 7] = [r.weights, r.means, r.covariances, r.precisions, r.log_det,
+                                r.destination, labels]
+        var p: Array[Int, 7] = [r.components, r.features, r.n_iter, Int(r.converged), r.rows,
+                                Int(seed & UInt64(0xFFFFFFFF)), Int(seed >> 32)]
+        var f: Array[Float64, 1] = [r.lower_bound]
+        _ = native_descriptor_call_fixed(self.entry, MIXTURE_NATIVE_SAMPLE, a, p, f)

@@ -9,7 +9,7 @@ from core.mixture_native_api import MIXTURE_NATIVE_ABI
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixture.gmm_native_dispatch import GmmNativeBackend, gmm_native_dispatch
 from mixture.host.gmm_host_oracle import GmmHostParams, gmmh_covariance_type_from_name, gmmh_init_params_from_name
-from mixture.host.gmm_native_host_score import gmm_native_host_score
+from mixture.host.gmm_native_host_score import gmm_native_host_score, gmm_native_host_sample
 from mixture.host.gmm_host_entries import _gmm_fit_run
 
 
@@ -51,6 +51,12 @@ struct GmmNativeHostBackend(GmmNativeBackend):
               lower_bound: Float64, rows: Int) raises:
         gmm_native_host_score(operation, weights, means, covariances, precisions, log_det, source, destination,
                               components, features, n_iter, converged, lower_bound, rows)
+
+    @staticmethod
+    def sample(weights: Int, means: Int, covariances: Int, precisions: Int, log_det: Int, x: Int, labels: Int,
+               components: Int, features: Int, n_iter: Int, converged: Bool, lower_bound: Float64, rows: Int,
+               seed: UInt64) raises:
+        gmm_native_host_sample(weights, means, precisions, x, labels, components, features, rows, seed)
 
 
 def gmm_native_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
