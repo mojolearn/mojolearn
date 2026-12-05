@@ -766,6 +766,20 @@ def _partial_previous(slot: _Slot, call: _Call) raises -> _Slot:
     if slot[].fitted or not previous[].fitted or previous[].kind() != slot[].kind():
         raise Error("member ABI: a " + estimator + " member's partial_fit merges a fitted state of its kind into a "
                     + "new state")
+    # The blocks the merge reads by address, whole (a query import's scoring state, NB_IMPORT_SCORED, may hold
+    # none of them: the doors never continue from one, parameter word [2]; refused here rather than read).
+    var K = previous[].classes
+    var d = previous[].features
+    var whole = len(previous[].class_count) == K
+    if previous[].kind() == NB_KIND_GAUSSIAN:
+        whole = whole and len(previous[].theta) == K * d and len(previous[].raw_variance) == K * d
+    elif previous[].kind() == NB_KIND_CATEGORICAL:
+        whole = (whole and len(previous[].categories) == d and len(previous[].scalars) == NB_CATEGORICAL_SCALARS
+                 and len(previous[].feature_count) == d * K * Int(previous[].scalars[2]))
+    else:
+        whole = whole and len(previous[].feature_count) == K * d
+    if not whole:
+        raise Error("member ABI: a " + estimator + " member's partial_fit needs the previous state's fitted counts")
     return previous
 
 
