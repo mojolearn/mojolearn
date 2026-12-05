@@ -107,7 +107,6 @@ def fit_forest(estimator, X, y, *, devices=(0,), trees_per_shard=1):
     # device i % len(devices)); the trees joined in ID order and their node
     # offsets rebased natively. A tree is a pure function of its global ID,
     # so the joined forest is the one-device forest.
-    # py-out-owed: bindings/parallel_shard_native_door.mojo:674 shard requests carry Python payloads (shard_map)
     return _native_parallel_shard('fit_forest', (estimator, X, y, devices, trees_per_shard))
 
 
