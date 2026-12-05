@@ -11,6 +11,7 @@ exports run ONE body. Called with the GIL released; no Python.
 CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF (lane FW-MS, wave 6) run the bodies of
 the binding's former `confusion_matrix` / `precision_recall_fscore` exports
 (`metrics_confusion_device_run`, `metrics_prf_device_run`), moved unchanged.
+Lane R3-FUN, wave 7 round 3: CONFUSION and PRF likewise (their copies in the load half, GIL held).
 Lane XG-A, wave 7b: SILHOUETTE, KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC and PR_CURVE are split in two halves
 (`metrics_cluster_device_load`: the checks and copies; `metrics_cluster_device_loaded`: the kernels), so
 CLUSTER_OP_LOAD makes the copies with the caller's GIL held, as the by-name exports did; the one-call operations
@@ -111,6 +112,13 @@ def metrics_confusion_device_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, nor
         raise Error("confusion_matrix: null output")
     var y = read_i32(yt_addr, max(0, n))
     var p = read_i32(yp_addr, max(0, n))
+    return _confusion_device_loaded(y, p, n, k, normalization, address)
+
+
+def _confusion_device_loaded(y: List[Int32], p: List[Int32], n: Int, k: Int, normalization: Int,
+                             address: Int) raises -> Int:
+    """`metrics_confusion_device_run` after its refusal and its two copies (lane R3-FUN, wave 7 round 3: the
+    two-phase form runs it on a CLUSTER_OP_LOAD handle's copies): `confusion_matrix_run`; answers k * k."""
     confusion_matrix_run(y, p, n, k, normalization, address)
     return k * k
 
@@ -124,6 +132,13 @@ def metrics_prf_device_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, average: 
     float32 words); answers that count."""
     var y = read_i32(yt_addr, max(0, n))
     var p = read_i32(yp_addr, max(0, n))
+    return _prf_device_loaded(y, p, n, k, average, positive, zero, selected, out_addr)
+
+
+def _prf_device_loaded(y: List[Int32], p: List[Int32], n: Int, k: Int, average: Int, positive: Int, zero: Int,
+                       selected: Int, out_addr: Int) raises -> Int:
+    """`metrics_prf_device_run` after its two copies (lane R3-FUN, wave 7 round 3: the two-phase form runs it on a
+    CLUSTER_OP_LOAD handle's copies): the values copied to `out_addr`; answers their count."""
     var output = f32_ptr(out_addr)
     var values = precision_recall_fscore_host(y, p, n, k, average, positive, zero, selected)
     unsafe_memcpy(dest=output, src=values.unsafe_ptr(), count=len(values))
@@ -151,6 +166,17 @@ def metrics_cluster_device_load(target: Int, first: Int, second: Int, p: Cluster
         # the former `kl_divergence` export: both operands copied once.
         loaded.first_f32 = read_f32(first, max(0, p[0]))
         loaded.second_f32 = read_f32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_CONFUSION:
+        # lane R3-FUN, wave 7 round 3: `metrics_confusion_device_run`'s null-output refusal (p[3]: the output
+        # address), then its two copies (the former `confusion_matrix` export's `_load_i32`, GIL held).
+        if p[3] == 0:
+            raise Error("confusion_matrix: null output")
+        loaded.first_i32 = read_i32(first, max(0, p[0]))
+        loaded.second_i32 = read_i32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_PRF:
+        # lane R3-FUN: `metrics_prf_device_run`'s two copies (the former `precision_recall_fscore` export's).
+        loaded.first_i32 = read_i32(first, max(0, p[0]))
+        loaded.second_i32 = read_i32(second, max(0, p[0]))
     else:
         # CLUSTER_OP_TRUSTWORTHINESS (`cluster_loaded_words` refused every other target): the former
         # `trustworthiness` export's two copies.
@@ -200,6 +226,14 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
         swap(emb, loaded.second_f32)
         ClusterFloatPtr(unsafe_from_address=out0)[] = trustworthiness_host(x, emb, n, m, d, neighbors, batch)
         return 1
+    if target == CLUSTER_OP_CONFUSION:
+        # lane R3-FUN: words [n, k, normalization, out address]; out0 is that address.
+        return _confusion_device_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
+                                        loaded.words[2], out0)
+    if target == CLUSTER_OP_PRF:
+        # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
+        return _prf_device_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
+                                  loaded.words[2], loaded.words[3], loaded.words[4], loaded.words[5], out0)
     raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
 
 

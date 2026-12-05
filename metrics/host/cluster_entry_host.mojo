@@ -8,6 +8,7 @@ bindings/_mojolearn_metrics_host.mojo's `rand_score`, `adjusted_rand_score`,
 checks, refusal words and oracle calls, in their order) so the table entry
 and the binding's Python exports run ONE body. Called with the GIL released;
 no Python.
+Lane R3-FUN, wave 7 round 3: PRF likewise (its copies in the load half, GIL held); CONFUSION's load answers handle 0.
 Lane XG-A, wave 7b: SILHOUETTE, KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC and PR_CURVE are split in two halves
 (`metrics_cluster_host_load`: the checks before the copies and the copies; `metrics_cluster_host_loaded`: the
 checks after them and the oracles), so CLUSTER_OP_LOAD makes the copies with the caller's GIL held, as the
@@ -124,6 +125,14 @@ def metrics_cluster_host_load(target: Int, first: Int, second: Int, p: ClusterWo
         # the former `kl_divergence` export's two copies.
         loaded.first_f32 = read_f32(first, max(0, p[0]))
         loaded.second_f32 = read_f32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_PRF:
+        # lane R3-FUN, wave 7 round 3: `metrics_prf_host_run`'s two copies (the former host
+        # `precision_recall_fscore` export's `read_i32`, GIL held); its check follows them, in the second half.
+        loaded.first_i32 = read_i32(first, max(0, p[0]))
+        loaded.second_i32 = read_i32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_CONFUSION:
+        # never reached: the host CONFUSION load copies nothing (metrics_cluster_host_v1 answers handle 0).
+        raise Error("metrics cluster ops: the host confusion matrix has no loaded form")
     else:
         # CLUSTER_OP_TRUSTWORTHINESS (`cluster_loaded_words` refused every other target): the former
         # `trustworthiness` export's two copies (its size check follows them, in the second half).
@@ -169,6 +178,10 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
                         + String(n) + ", " + String(m) + ", " + String(d))
         ClusterFloatPtr(unsafe_from_address=out0)[] = host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch)
         return 1
+    if target == CLUSTER_OP_PRF:
+        # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
+        return _prf_host_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
+                                loaded.words[2], loaded.words[3], loaded.words[4], loaded.words[5], out0)
     raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
 
 
@@ -181,6 +194,13 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var f = ClusterFloatPtr(unsafe_from_address=ff)
         var r = ClusterWordPtr(unsafe_from_address=result)
         if operation == CLUSTER_OP_LOAD:
+            if p[0] == CLUSTER_OP_CONFUSION:
+                # lane R3-FUN, wave 7 round 3: the host confusion body reads the codes in place (its by-name export
+                # did, released): nothing to copy, handle 0, nothing allocated; the door runs the one-call
+                # CLUSTER_OP_CONFUSION released, as before.
+                ClusterWordPtr(unsafe_from_address=a[2])[] = 0
+                r[] = 1
+                return 0
             # lane XG-A, wave 7b: the target's checks and copies (GIL held by the caller) into a handle.
             var loaded = metrics_cluster_host_load(p[0], a[0], a[1], p + 1)
             ClusterWordPtr(unsafe_from_address=a[2])[] = cluster_loaded_keep(loaded^)
@@ -266,6 +286,13 @@ def metrics_prf_host_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, average: In
     their count."""
     var y = read_i32(yt_addr, max(0, n))
     var p = read_i32(yp_addr, max(0, n))
+    return _prf_host_loaded(y, p, n, k, average, positive, zero, selected, out_addr)
+
+
+def _prf_host_loaded(y: List[Int32], p: List[Int32], n: Int, k: Int, average: Int, positive: Int, zero: Int,
+                     selected: Int, out_addr: Int) raises -> Int:
+    """`metrics_prf_host_run` after its two copies (lane R3-FUN, wave 7 round 3: the two-phase form runs it on a
+    CLUSTER_OP_LOAD handle's copies): `check_classification`, the values copied to `out_addr`; their count."""
     var output = f32_ptr(out_addr)
     check_classification(y, p, n, k, False)
     var values = host_precision_recall_fscore(y, p, n, k, average, positive, zero, selected)

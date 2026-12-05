@@ -54,7 +54,7 @@ by-name exports these five operations replaced copied their inputs (`_load_f32` 
 `read_i32`) with the GIL HELD and computed with it released; a one-call operation makes those copies inside the
 caller's release, so a borrowed input (the caller's own float32 array) was read released. The doors now call:
 CLUSTER_OP_LOAD with the GIL held: a [first input, second input, handle out (one Int word)], p [target (SILHOUETTE,
-  KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC or PR_CURVE), then the target's own p words, padded with 0 to 5]; the
+  KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC or PR_CURVE), then the target's own p words, padded with 0 to 6 (lane R3-FUN; was 5)]; the
   image's body makes exactly the copies (and, before them, the checks) the target's body makes, in its order, into
   a `ClusterLoaded` it allocates, and writes that handle's address; answers 1. A refusal allocates nothing.
 CLUSTER_OP_ON_LOADED with the GIL released: a [handle, out0, out1, out2], p [unread]: the rest of the target's
@@ -65,6 +65,14 @@ CLUSTER_OP_FREE: a [handle, 0, 0], p [0, 0, 0]: the handle's copies and the hand
   answers 0. The door calls it after ON_LOADED, and on every refusal after LOAD answered.
 The one-call operations 8 and 10 .. 13 run the same two steps in one call (load, then the loaded body), so one body
 serves both forms.
+Lane R3-FUN (wave 7 round 3), the same decision for CLUSTER_OP_CONFUSION and CLUSTER_OP_PRF (their by-name exports,
+f2ed0dbf1e bindings/_mojolearn_metrics.mojo `confusion_matrix_binding` / `precision_recall_fscore_binding`, and the
+host `precision_recall_fscore_binding`, copied both code vectors with the GIL HELD): CLUSTER_OP_LOAD takes them as
+targets, its p words padded to SIX (p [target, w0 .. w5]): CONFUSION's own words [n, k, normalization, out address]
+(the null-output refusal before the copies, as the export's), PRF's [n, k, average, positive, zero_division,
+selected]. ON_LOADED's out0 is the output (the same address). The host image's CONFUSION copies nothing (its export
+read the codes in place, released): its LOAD writes handle 0 and allocates nothing, and the door then runs the
+one-call CLUSTER_OP_CONFUSION released, as before. Handle 0 never comes from any other target.
 """
 from std.memory import unsafe_memcpy, alloc
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
@@ -119,7 +127,7 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     if operation == CLUSTER_OP_PR_CURVE:
         spans = 5
     if operation == CLUSTER_OP_LOAD:
-        ints = 6
+        ints = 7  # lane R3-FUN, wave 7 round 3: six target words (PRF's), was five
     if operation == CLUSTER_OP_ON_LOADED:
         spans = 4
         ints = 1
@@ -155,13 +163,15 @@ comptime ClusterLoadedPtr = MutPointer[ClusterLoaded, MutUntrackedOrigin]
 
 
 def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
-    """The target's own p words (SILHOUETTE 4, TRUSTWORTHINESS 5, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3), copied
-    from `p`; any other target is refused before any input is read."""
+    """The target's own p words (SILHOUETTE 4, TRUSTWORTHINESS 5, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3; lane R3-FUN:
+    CONFUSION 4, PRF 6), copied from `p`; any other target is refused before any input is read."""
     var count = 3
-    if target == CLUSTER_OP_SILHOUETTE:
+    if target == CLUSTER_OP_SILHOUETTE or target == CLUSTER_OP_CONFUSION:
         count = 4
     elif target == CLUSTER_OP_TRUSTWORTHINESS:
         count = 5
+    elif target == CLUSTER_OP_PRF:
+        count = 6
     elif target != CLUSTER_OP_KL_DIVERGENCE and target != CLUSTER_OP_ROC_AUC and target != CLUSTER_OP_PR_CURVE:
         raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
     var words = List[Int](capacity=count)
@@ -335,13 +345,14 @@ def cluster_scalar_run(entry: EntryRef, operation: Int, first: Int, second: Int,
 
 
 def cluster_load_run(entry: EntryRef, target: Int, first: Int, second: Int, w0: Int, w1: Int, w2: Int, w3: Int,
-                     w4: Int) raises -> Int:
+                     w4: Int, w5: Int = 0) raises -> Int:
     """THE TYPED LOAD of a two-phase call (CLUSTER_OP_LOAD; lane XG-A, wave 7b): called with the GIL HELD, as the
-    by-name exports made these copies. `w0 .. w4` are the target's p words (padded with 0). Answers the handle;
-    a refusal raises and leaves nothing allocated. The caller owes one `cluster_free_run` per handle."""
+    by-name exports made these copies. `w0 .. w5` are the target's p words (padded with 0; `w5` lane R3-FUN, for
+    PRF). Answers the handle (0 only from the host image's CONFUSION, which copies nothing); a refusal raises and
+    leaves nothing allocated. The caller owes one `cluster_free_run` per nonzero handle."""
     var handle: Array[Int, 1] = [0]
     var a: Array[Int, 3] = [first, second, Int(handle.unsafe_ptr())]
-    var p: Array[Int, 6] = [target, w0, w1, w2, w3, w4]
+    var p: Array[Int, 7] = [target, w0, w1, w2, w3, w4, w5]
     var f: Array[Float64, 1] = [0.0]
     _ = entry_ref_call(entry, CLUSTER_OP_LOAD, a, p, f)
     var word = handle[0]
@@ -399,12 +410,6 @@ def cluster_confusion_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int
     return entry_ref_call(entry, CLUSTER_OP_CONFUSION, a, p, f)
 
 
-def cluster_prf_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int, average: Int, positive: Int,
-                    zero_division: Int, selected: Int, dst: Int) raises -> Int:
-    """THE TYPED RUN of CLUSTER_OP_PRF: precision, recall and F1 (3 * width + 3 float32 words at `dst`: the three
-    rows, then the three undefined flags) over n int32 codes of each side; answers the words written (lane FW-MS,
-    wave 6; the bindings' by-name `precision_recall_fscore` export, one call)."""
-    var a: Array[Int, 3] = [truth, pred, dst]
-    var p: Array[Int, 6] = [n, k, average, positive, zero_division, selected]
-    var f: Array[Float64, 1] = [0.0]
-    return entry_ref_call(entry, CLUSTER_OP_PRF, a, p, f)
+# TOMBSTONE: `cluster_prf_run` (the one-call typed run of CLUSTER_OP_PRF) deleted 2026-12-05 by lane R3-FUN, wave 7
+# round 3, with its last caller (bindings/mcls_classify_door.mojo `_prf` runs the two-phase form); the operation stays
+# in the table. Code recoverable at 9206dd28fd.
