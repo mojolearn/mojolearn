@@ -8,6 +8,7 @@
 # order are the ones the mixins called, so the score keeps its bits.
 from std.python import Python, PythonObject
 from bindings.base_helpers_key_unpack import base_helpers_key
+from bindings.image_identity_entry_unpack import image_identity_entry_mode
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.base_helpers_released_unpack import base_reduce_stat_int
 from bindings.py_balanced import py_call, py_get, py_fields, py_contains
@@ -40,7 +41,12 @@ def _metrics_table(mode: PythonObject, context: PythonObject) raises -> PythonOb
     # `score_numeric_mode` on both columns and no `umap_numeric_mode`, so it never found an entry)
     var read_mode = trees_entry(metrics, "score_numeric_mode")
     if read_mode is not None:
-        var code = Int(py=py_call_typed(read_mode))
+        # Lane AIDR (wave 6): the table holds the score image's compiled entries, not its module: the mode word
+        # from the record of the module that owns this entry (core/image_identity.mojo, no allocation); an entry
+        # with no registered owner (a Python callable, an unregistered image) is called by name, as before.
+        var code = image_identity_entry_mode(read_mode, "score")
+        if code < 0:
+            code = Int(py=py_call_typed(read_mode))
         var actual = String("fast") if code == 0 else (String("identical") if code == 1 else String("None"))
         if actual != selected:
             raise Error("RuntimeError: mojolearn metrics: requested " + selected + ", binary reports "

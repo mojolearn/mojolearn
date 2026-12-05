@@ -71,6 +71,8 @@ from bindings.score_entries_pack import (
 )
 from bindings.py_balanced import py_setattr
 from core.neighbors_entry_table import neighbors_vendor_word
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 
 
 # TOMBSTONE: `metric_slots` (`score_metric_slots_binding`, `_score_words`: the device-input R^2 called by name
@@ -114,6 +116,6 @@ def build__mojolearn_score() -> PythonObject:
         m.def_function[r2_score_weighted_binding]("r2_score_weighted")
         var published_module = m.finalize()
         _publish_score_key(published_module)
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("score"))
     except e:
         abort(String("failed to create _mojolearn_score: ", e))
