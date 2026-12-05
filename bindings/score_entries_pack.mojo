@@ -21,7 +21,9 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 
 from bindings.metrics_params_unpack import _want
-from metrics.r2_entry_device import _r2_value, _r2_weighted_value, _accuracy_value, _accuracy_weighted_value
+from metrics.metrics_loads_run import _load_i32, _load_f32
+from metrics.r2_entry_device import _r2_value, _r2_weighted_value
+from metrics.score_estimator import accuracy_score_host, accuracy_score_weighted_host
 
 
 def accuracy_score_binding(
@@ -38,12 +40,15 @@ def accuracy_score_binding(
     """
     _want(String("accuracy_score"), params, 1)
     var n = Int(py=params[0])
-    var yt_word = Int(py=y_true_addr)
-    var yp_word = Int(py=y_pred_addr)
+    # The caller's label words are copied with the GIL held, as at f2ed0dbf1e (audit lane XG, wave 6: FW-MS had
+    # moved these loads into the GIL release, where a write from another Python thread could tear them); the
+    # fraction over the copies runs released. Same body as the R^2 table's MR_ACCURACY
+    # (metrics/r2_entry_device.mojo `_accuracy_value`: these loads, then `accuracy_score_host`).
+    var yt = _load_i32(Int(py=y_true_addr), n)
+    var yp = _load_i32(Int(py=y_pred_addr), n)
     var out = Float32(0.0)
     with GILReleased(Python()):
-        # one body with the R^2 table's MR_ACCURACY (metrics/r2_entry_device.mojo; lane FW-MS, wave 6)
-        out = _accuracy_value(yt_word, yp_word, n)
+        out = accuracy_score_host(yt, yp, n)
     return PythonObject(Float64(out))
 
 
@@ -63,13 +68,15 @@ def accuracy_score_weighted_binding(
     """
     _want(String("accuracy_score_weighted"), params, 1)
     var n = Int(py=params[0])
-    var yt_word = Int(py=y_true_addr)
-    var yp_word = Int(py=y_pred_addr)
-    var w_word = Int(py=w_addr)
+    # The caller's words (the tree adapters' score hands its admitted sample_weight here, the caller's own float32
+    # array when it is one) are copied with the GIL held, as at f2ed0dbf1e (audit lane XG, wave 6); the weighted
+    # fraction over the copies runs released. Same body as MR_ACCURACY_WEIGHTED (`_accuracy_weighted_value`).
+    var yt = _load_i32(Int(py=y_true_addr), n)
+    var yp = _load_i32(Int(py=y_pred_addr), n)
+    var w = _load_f32(Int(py=w_addr), n)
     var out = Float32(0.0)
     with GILReleased(Python()):
-        # one body with the R^2 table's MR_ACCURACY_WEIGHTED (metrics/r2_entry_device.mojo; lane FW-MS, wave 6)
-        out = _accuracy_weighted_value(yt_word, yp_word, w_word, n)
+        out = accuracy_score_weighted_host(yt, yp, w, n)
     return PythonObject(Float64(out))
 
 

@@ -19,12 +19,18 @@ from bindings.hdbscan_fit_boundary_unpack import _hdbscan_mode
 from bindings.hdbscan_fit_boundary_pack import hdbscan_fit
 from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord
 from std.python._cpython import GILReleased
-from core.hdbscan_query_api import HdbscanQueryRequest
+from core.hdbscan_query_api import (
+    HdbscanQueryRequest, HdbscanQueryPlan, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_MEMBERSHIP,
+    HDBSCAN_QUERY_ALL_POINTS,
+)
 from core.kmeans_variants_api import VariantsSpan
 from core.member_abi import (
-    MemberCall, member_call, member_new, member_free, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
+    MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
 )
-from hdbscan.hdbscan_member import HDBSCAN_MEMBER_WORDS, HDB_QUERY_WORDS, HDB_QUERY_MEMBERSHIP, HDB_QUERY_ALL_POINTS
+from hdbscan.hdbscan_member import (
+    HDBSCAN_MEMBER_WORDS, HDB_QUERY_WORDS, HDB_QUERY_MEMBERSHIP, HDB_QUERY_ALL_POINTS, HDB_ROUTE_HOST,
+    HDB_QUERY_PLAN_GIVEN,
+)
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
 from providers.python.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
@@ -115,6 +121,20 @@ def _query(model: PythonObject, operation: Int, args: PythonObject, fields: Pyth
     var request = hdbscan_query_request(call.dimensions(), buffers, call.nq, call.batch)
     var words = Array[Float64, HDB_QUERY_WORDS](fill=0.0)
     _query_words(words, request)
+    # THE SNAPSHOTS UNDER THE GIL (audit lane XG, wave 6): on the host route the query plan's host copies (the
+    # fitted arrays and the query rows, `HdbscanQueryState.capture`, whose contract is "the caller holds the GIL")
+    # are taken here with the GIL held, as at f2ed0dbf1e (`hdbscan_query_run` built the plan before its release);
+    # the member runs this plan (HDB_QUERY_PLAN_GIVEN). Its refusals (the request's shape checks) come before a
+    # new state is minted, as the old door minted none. The device route copies nothing on a snapshot (unchanged).
+    var kind = HDBSCAN_QUERY_APPROXIMATE
+    if operation == HDBSCAN_OPN_FAMILY_HDBSCAN_PUBLIC_MEMBERSHIP_VECTOR:
+        kind = HDBSCAN_QUERY_MEMBERSHIP
+    elif not approximate:
+        kind = HDBSCAN_QUERY_ALL_POINTS
+    var host_route = (call.plan.route.flags & HDB_ROUTE_HOST) != 0
+    var host_plans = List[HdbscanQueryPlan]()
+    if host_route:
+        host_plans.append(HdbscanQueryPlan(request, kind, True, 0))
     if not call.held:
         # A new query state for this record (NEW words of a query state are not read: zeros, kind 0).
         call.plan.params = List[Float64](length=HDBSCAN_MEMBER_WORDS, fill=0.0)
@@ -132,6 +152,9 @@ def _query(model: PythonObject, operation: Int, args: PythonObject, fields: Pyth
     elif not approximate:
         which = MEMBER_OP_TRANSFORM
         member.block = HDB_QUERY_ALL_POINTS
+    if host_route:
+        member.flags = HDB_QUERY_PLAN_GIVEN
+        member.x = MemberMatrix(host_plans[0].address(), 1, 1)
     try:
         with GILReleased(Python()):
             _ = member_call(call.plan.member, which, member)
@@ -142,6 +165,7 @@ def _query(model: PythonObject, operation: Int, args: PythonObject, fields: Pyth
             call.state = 0
         raise problem^
     _ = words
+    _ = len(host_plans)  # the given plan's storage, read by the member call above
     if not call.held:
         try:
             _record(model, _query_slot(operation), key, binding, call)

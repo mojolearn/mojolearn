@@ -19,7 +19,8 @@ from core.member_abi import (
 )
 from hdbscan.hdbscan_member import (
     HDBSCAN_MEMBER_KIND, HDB_FIT_WORDS, HDB_PREDICTION_WORDS, HDB_PREDICTION, HDB_BLOCK_PARENTS, HDB_BLOCK_CHILDREN,
-    HDB_BLOCK_LAMBDAS, HDB_BLOCK_SIZES, HDB_BLOCK_INVERSE, HDB_BLOCK_EXEMPLARS,
+    HDB_BLOCK_LAMBDAS, HDB_BLOCK_SIZES, HDB_BLOCK_INVERSE, HDB_BLOCK_EXEMPLARS, HDB_FIT_CAPTURE,
+    HDB_PREDICTION_CAPTURE,
 )
 from bindings.admitted_family_door import admit_family
 from bindings.family_common_unpack import FAMILY_I32P, FAMILY_F32P, FAMILY_F64P
@@ -100,6 +101,14 @@ def hdbscan_fit(model: PythonObject, binding: PythonObject, source: PythonObject
         call.x = MemberMatrix(source_address, n, d)
         call.params = Int(outputs.unsafe_ptr())
         call.param_count = HDB_FIT_WORDS
+        if connection.host:
+            # THE SNAPSHOTS UNDER THE GIL (audit lane XG, wave 6): the host image's snapshot of X is taken with
+            # the GIL held, as at f2ed0dbf1e (`plan.capture_host_source` before the release); the FIT below takes
+            # the plan it made.
+            var block = call.block
+            call.block = HDB_FIT_CAPTURE
+            _ = member_call(plan.member, MEMBER_OP_TRANSFORM, call)
+            call.block = block
         with GILReleased(Python()):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
         n_clusters = Int(call.value)
@@ -198,9 +207,14 @@ def _hdbscan_prediction_data(labels: PythonObject, n: Int, n_edges: Int, n_cond:
         Float64(hdbscan_buffer_span(index_into, n_edges + 1).address)]
     var n_exemplars = 0
     try:
-        call.block = HDB_PREDICTION
         call.params = Int(spans.unsafe_ptr())
         call.param_count = HDB_PREDICTION_WORDS
+        # THE SNAPSHOTS UNDER THE GIL (audit lane XG, wave 6): the six input copies (labels_, published above,
+        # and the five heads) with the GIL held, as at f2ed0dbf1e (the plan's `capture` before the release); the
+        # step below takes the plan it made.
+        call.block = HDB_PREDICTION_CAPTURE
+        _ = member_call(plan.member, MEMBER_OP_TRANSFORM, call)
+        call.block = HDB_PREDICTION
         with GILReleased(Python()):
             _ = member_call(plan.member, MEMBER_OP_TRANSFORM, call)
         n_exemplars = Int(call.value)

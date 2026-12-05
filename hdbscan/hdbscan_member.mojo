@@ -63,6 +63,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_HDBSCAN
 from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
@@ -80,6 +81,20 @@ comptime HDB_QUERY_WORDS = 35
 comptime HDB_PREDICTION = MEMBER_BLOCK_FAMILY + 40
 comptime HDB_QUERY_MEMBERSHIP = MEMBER_BLOCK_FAMILY + 41
 comptime HDB_QUERY_ALL_POINTS = MEMBER_BLOCK_FAMILY + 42
+#: TRANSFORM `call.block` words of a fit state (family-local; audit lane XG, wave 6): THE SNAPSHOTS UNDER THE GIL.
+#: The door made the fit's host snapshot of X (`capture_host_source`, host image) and the prediction step's six
+#: input copies (`HdbscanPredictionState.capture`) with the GIL held, then released it for the driver call; the
+#: member had moved those copies inside the released call, where a write from another Python thread could tear
+#: them. The caller now asks for them first, with the GIL held, over the same `call` it then hands to FIT /
+#: HDB_PREDICTION with the GIL released; the state keeps the plan until that call takes it (a fit state lives for
+#: one public fit, so no other call can meet it). Without a capture FIT / HDB_PREDICTION make them as before.
+comptime HDB_FIT_CAPTURE = MEMBER_BLOCK_FAMILY + 43
+comptime HDB_PREDICTION_CAPTURE = MEMBER_BLOCK_FAMILY + 44
+#: `call.flags` bit of a query on a HOST route (family-local, 2^47; audit lane XG, wave 6): `call.x.data` is the
+#: caller's `HdbscanQueryPlan` storage address for this query's kind, built (its host copies taken) with the GIL
+#: held as the door's `hdbscan_query_run` built it; the member only runs it. A query state is shared by the
+#: record's calls, so the plan stays the caller's own (never kept in the state).
+comptime HDB_QUERY_PLAN_GIVEN = 140737488355328
 #: EXPORT blocks of a fit state.
 comptime HDB_BLOCK_PARENTS = MEMBER_BLOCK_FAMILY
 comptime HDB_BLOCK_CHILDREN = MEMBER_BLOCK_FAMILY + 1
@@ -103,6 +118,10 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
     # The fit's typed scratch (info, tree, inverse) and the prediction step's (exemplars), for the caller's PACK.
     var fit_plan: List[HdbscanFitPlan]
     var prediction_plan: List[HdbscanPredictionPlan]
+    # THE SNAPSHOTS UNDER THE GIL (HDB_FIT_CAPTURE / HDB_PREDICTION_CAPTURE): a plan taken by the capture call,
+    # held until the FIT / HDB_PREDICTION call that follows it takes it (empty otherwise).
+    var pending_fit: List[HdbscanFitPlan]
+    var pending_prediction: List[HdbscanPredictionPlan]
     var exemplars: Int
     # The scalars block's words (EXPORT MEMBER_BLOCK_SCALARS).
     var scalars: List[Float64]
@@ -119,6 +138,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.fitted = False
         self.fit_plan = List[HdbscanFitPlan]()
         self.prediction_plan = List[HdbscanPredictionPlan]()
+        self.pending_fit = List[HdbscanFitPlan]()
+        self.pending_prediction = List[HdbscanPredictionPlan]()
         self.exemplars = 0
         self.scalars = List[Float64]()
         self.handle = 0
@@ -134,6 +155,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.fitted = copy.fitted
         self.fit_plan = List[HdbscanFitPlan]()
         self.prediction_plan = List[HdbscanPredictionPlan]()
+        self.pending_fit = List[HdbscanFitPlan]()
+        self.pending_prediction = List[HdbscanPredictionPlan]()
         self.exemplars = copy.exemplars
         self.scalars = copy.scalars.copy()
         self.handle = copy.handle
@@ -145,6 +168,8 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
         self.fitted = False
         self.fit_plan = List[HdbscanFitPlan]()
         self.prediction_plan = List[HdbscanPredictionPlan]()
+        self.pending_fit = List[HdbscanFitPlan]()
+        self.pending_prediction = List[HdbscanPredictionPlan]()
         self.exemplars = 0
         self.scalars = List[Float64]()
         self.handle = 0
@@ -165,7 +190,9 @@ struct HdbscanMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[HdbscanMemberStore, "MojolearnHdbscanMemberStoreV2", 2]
+# V3 (audit lane XG, wave 6): the slot gained `pending_fit` / `pending_prediction`; a new name, so no image built
+# with the V2 layout ever shares this store.
+comptime _STORE = SharedSlot[HdbscanMemberStore, "MojolearnHdbscanMemberStoreV3", 2]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -235,10 +262,8 @@ def _words(call: _Call, count: Int, what: String) raises -> _Words:
     return _Words(unsafe_from_address=call[].params)
 
 
-def _fit(slot: _Slot, call: _Call) raises:
-    """The door's fit RUN (`hdbscan_fit`, after its UNPACK): the typed plan (tree scratch for the prediction
-    data), the request over X and the caller's three outputs, the host snapshot of X on a host image, the driver
-    call; then the host snapshot dropped, as the door dropped it."""
+def _fit_request(slot: _Slot, call: _Call) raises -> HdbscanFitRequest:
+    """The fit's request over X and the caller's three outputs (the door's `hdbscan_fit_request` words)."""
     if not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: an HDBSCAN member reads X as a dense host float32 view")
     var outputs = _words(call, HDB_FIT_WORDS, "fit")
@@ -246,15 +271,44 @@ def _fit(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     var o = slot[].options.copy()
     var want_pd = o[7] != 0.0
-    var plan = HdbscanFitPlan(want_pd)
-    if want_pd:
-        plan.storage[0].prepare_tree(n)
     var options = HdbscanFitOptions(n, d, Int(o[1]), Int(o[2]), Int(o[3]), o[4] != 0.0, Int(o[5]), Int(o[6]),
         want_pd, o[8], o[9])
-    var request = HdbscanFitRequest(VariantsSpan(call[].x.data, n * d), VariantsSpan(Int(outputs[0]), n),
+    return HdbscanFitRequest(VariantsSpan(call[].x.data, n * d), VariantsSpan(Int(outputs[0]), n),
         VariantsSpan(Int(outputs[1]), n), VariantsSpan(Int(outputs[2]), n), options^)
+
+
+def _fit_plan(slot: _Slot, call: _Call, request: HdbscanFitRequest) raises -> HdbscanFitPlan:
+    """The fit's typed plan: the tree scratch for the prediction data, and on a host image the host snapshot of X
+    (the door's `capture_host_source`, a copy of the caller's X)."""
+    var want_pd = slot[].options[7] != 0.0
+    var plan = HdbscanFitPlan(want_pd)
+    if want_pd:
+        plan.storage[0].prepare_tree(call[].x.rows)
     if _host(call):
         plan.capture_host_source(request)
+    return plan^
+
+
+def _fit_capture(slot: _Slot, call: _Call) raises:
+    """HDB_FIT_CAPTURE (THE SNAPSHOTS UNDER THE GIL): the fit's plan and X's host snapshot, made now (the caller
+    holds the GIL, as the door did) and kept for the FIT call that follows over the same `call`."""
+    var request = _fit_request(slot, call)
+    slot[].pending_fit = List[HdbscanFitPlan]()
+    slot[].pending_fit.append(_fit_plan(slot, call, request))
+
+
+def _fit(slot: _Slot, call: _Call) raises:
+    """The door's fit RUN (`hdbscan_fit`, after its UNPACK): the typed plan (tree scratch for the prediction
+    data), the request over X and the caller's three outputs, the host snapshot of X on a host image, the driver
+    call; then the host snapshot dropped, as the door dropped it. The plan is the one HDB_FIT_CAPTURE made with
+    the GIL held when the caller asked for it first (the door's order), else made here."""
+    var request = _fit_request(slot, call)
+    var plan: HdbscanFitPlan
+    if len(slot[].pending_fit) > 0:
+        plan = slot[].pending_fit.pop()
+    else:
+        plan = _fit_plan(slot, call, request)
+    var n = call[].x.rows
     slot[].fitted = False
     slot[].fit_plan = List[HdbscanFitPlan]()
     slot[].prediction_plan = List[HdbscanPredictionPlan]()
@@ -275,10 +329,8 @@ def _info(slot: _Slot, at: Int) -> Int:
     return Int(slot[].fit_plan[0].storage[0].info[at])
 
 
-def _prediction(slot: _Slot, call: _Call) raises:
-    """The door's prediction-data RUN (`_hdbscan_prediction_data`, after its allocations and head copies): the
-    request over the caller's buffers, the native snapshot of its six inputs, the driver call, the inputs
-    released; the exemplars stay for the caller's head copy."""
+def _prediction_request(slot: _Slot, call: _Call) raises -> HdbscanPredictionRequest:
+    """The prediction step's request over the caller's ten buffers (the door's spans)."""
     if not slot[].fitted or len(slot[].fit_plan) == 0:
         raise Error("NotFittedError: this HDBSCAN member is not fitted yet")
     var a = _words(call, HDB_PREDICTION_WORDS, "prediction data step")
@@ -286,12 +338,39 @@ def _prediction(slot: _Slot, call: _Call) raises:
     var n_edges = _info(slot, 4)
     var n_cond = _info(slot, 3)
     var n_sel = slot[].clusters
-    var plan = HdbscanPredictionPlan(n)
-    var request = HdbscanPredictionRequest(VariantsSpan(Int(a[0]), n), VariantsSpan(Int(a[1]), n_edges),
+    return HdbscanPredictionRequest(VariantsSpan(Int(a[0]), n), VariantsSpan(Int(a[1]), n_edges),
         VariantsSpan(Int(a[2]), n_edges), VariantsSpan(Int(a[3]), n_edges), VariantsSpan(Int(a[4]), n_edges),
         VariantsSpan(Int(a[5]), n_sel), VariantsSpan(Int(a[6]), n_cond), VariantsSpan(Int(a[7]), n_sel),
         VariantsSpan(Int(a[8]), n_sel + 1), VariantsSpan(Int(a[9]), n_edges + 1), n, n_edges, n_cond, n_sel)
+
+
+def _prediction_plan(slot: _Slot, request: HdbscanPredictionRequest) raises -> HdbscanPredictionPlan:
+    """The prediction step's plan with the native snapshot of its six inputs (the published labels_ and the five
+    heads: the door's `capture`, its refusals first)."""
+    var plan = HdbscanPredictionPlan(slot[].rows)
     plan.storage[0].capture(request)
+    return plan^
+
+
+def _prediction_capture(slot: _Slot, call: _Call) raises:
+    """HDB_PREDICTION_CAPTURE (THE SNAPSHOTS UNDER THE GIL): the six input copies made now, with the caller's GIL
+    held as the door made them, kept for the HDB_PREDICTION call that follows over the same `call`."""
+    var request = _prediction_request(slot, call)
+    slot[].pending_prediction = List[HdbscanPredictionPlan]()
+    slot[].pending_prediction.append(_prediction_plan(slot, request))
+
+
+def _prediction(slot: _Slot, call: _Call) raises:
+    """The door's prediction-data RUN (`_hdbscan_prediction_data`, after its allocations and head copies): the
+    request over the caller's buffers, the native snapshot of its six inputs, the driver call, the inputs
+    released; the exemplars stay for the caller's head copy. The snapshot is HDB_PREDICTION_CAPTURE's (made with
+    the GIL held) when the caller asked for it first, else made here."""
+    var request = _prediction_request(slot, call)
+    var plan: HdbscanPredictionPlan
+    if len(slot[].pending_prediction) > 0:
+        plan = slot[].pending_prediction.pop()
+    else:
+        plan = _prediction_plan(slot, request)
     var n_exemplars = HdbscanFitDriver(call[].route.entry.call).prediction(request, plan)
     plan.storage[0].release_inputs()
     slot[].prediction_plan = List[HdbscanPredictionPlan]()
@@ -352,7 +431,18 @@ def _query_request(call: _Call) raises -> HdbscanQueryRequest:
 def _query(slot: _Slot, call: _Call, kind: Int) raises:
     """The door's query RUN (`_query` after its UNPACK and buffers): on the state's first query of a device
     image the fitted snapshot (`hdbscan_query_prepare`), then the run (`hdbscan_query_run`) on it; a run that
-    fails releases a snapshot this call minted."""
+    fails releases a snapshot this call minted. HDB_QUERY_PLAN_GIVEN (a host route): the caller's plan, its host
+    copies taken with the GIL held, is run as it is (the door's `hdbscan_query_run` on the host image)."""
+    if (call[].flags & HDB_QUERY_PLAN_GIVEN) != 0:
+        if not _host(call) or slot[].handle != 0 or call[].x.data == 0:
+            raise Error("member ABI: an HDBSCAN query plan is given only on a host route")
+        # The host route's first query marks the state prepared and mints nothing (as below).
+        slot[].prepared = True
+        var given: Array[Int, 1] = [call[].x.data]
+        var no_ints: Array[Int, 0] = []
+        var no_floats: Array[Float64, 0] = []
+        _ = native_descriptor_call_fixed(call[].route.entry.call, kind, given, no_ints, no_floats)
+        return
     var request = _query_request(call)
     var driver = HdbscanQueryDriver(call[].route.entry.call)
     var host = _host(call)
@@ -417,6 +507,10 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         _query(slot, call, HDBSCAN_QUERY_APPROXIMATE)
     elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_PREDICTION:
         _prediction(slot, call)
+    elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_FIT_CAPTURE:
+        _fit_capture(slot, call)
+    elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_PREDICTION_CAPTURE:
+        _prediction_capture(slot, call)
     elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_QUERY_MEMBERSHIP:
         _query(slot, call, HDBSCAN_QUERY_MEMBERSHIP)
     elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_QUERY_ALL_POINTS:
