@@ -23,7 +23,8 @@ WORK signals
                any other non-structural bound needs two arithmetic lines; a structural bound (rank, shape words, axes,
                names, keys, a constant) never counts. Nested loops count once. A `# driver-loop:` tag does not excuse
                a loop (tagged ones are counted apart, `data_loops_tagged`).
-  copy_loops   a data-bound loop whose body only moves values (indexed assignment): a typed copy or conversion. Glue.
+  copy_loops   a data-bound loop whose body only moves values (indexed assignment): a typed copy or conversion;
+               `data_copy` the subset with a strong data bound (rows, n, elements: a pass over the data).
   pyval_loops  a data-bound loop whose body is mostly Python calls (a per-element Python crossing). Glue, per element.
   device_strong  kernel launches and device buffers: enqueue_*, `DeviceContext(`, create_buffer, synchronize(),
                compile_function, thread / block indices.
@@ -33,7 +34,8 @@ WORK signals
   host_parallel  host_parallelize / parallelize / vectorize called here: a data pass split over the host's cores.
   scan_loops   a data-bound loop (strong data bound) whose body only compares buffer values and raises: a refusal
                scan over the data (a data pass that belongs in RUN, the inventory's "value loops").
-  dispatch     work sent elsewhere through Python objects: a process-pool wave, a shard map, a family's parallel route.
+  dispatch     work sent elsewhere through Python objects: a process-pool wave, a shard map, a device-plan entry around
+               a plain public door (`plan_enter_all`).
   process      worker-process management (fork / spawn / kill / reap / sockets).
   program      a program assembled here from typed stage builders (`*_stages(`, `.stage(`, `MetricDoorProg(`).
   state_strong a module-level slot (`comptime X = SharedSlot[T, ...]`) whose type T keeps typed buffers or owners (T's
@@ -56,15 +58,17 @@ setitem / setattr). typed_calls: distinct names imported from a Python-free modu
 
 THE RULE (the class of a file; calibrated by reading, pyout-w6-sweep-files-RESULT.md):
   WORK    data_loops >= 2, or device_strong >= 1, or byname >= 1, or boxed_entry >= 1, or state_strong >= 1, or
-          numerics >= 8, or (data_loops == 1 and numerics >= 2), or compose >= 2, or (multi_run >= 1 and
-          device_weak >= 2), or device_weak >= 4, or host_parallel >= 1, or program >= 3, or dispatch >= 1, or
-          process >= 3, or scan_loops >= 2, or (scan_loops >= 1 and data_loops >= 1): it computes, drives the device,
-          holds state or sends the work elsewhere through Python objects.
-  ADAPTER no work signal at all: data_loops, scan_loops, device_weak, numerics, program, process, owed, compose and
-          multi_run are 0
-          (copy and Python-value loops, weak slots and request structs are adapter glue).
-  THIN    what is left with small glue: data_loops <= 1, numerics <= 3, device_weak <= 3, host_parallel 0, compose
-          <= 1, no owed marker.
+          numerics >= 8, or compose >= 2, or (multi_run >= 1 and device_weak >= 2), or device_weak >= 4, or
+          (host_parallel >= 1 and data_loops >= 1), or program >= 3, or dispatch >= 1, or process >= 3: it
+          computes on values, drives the device, holds state, composes public operations or sends work elsewhere
+          through Python objects.
+  ADAPTER no work signal and no data pass: data_loops, device_weak, numerics, program, process, owed, compose,
+          multi_run and data_pass are 0 (loops over Python objects, model-size copies, weak slots and request
+          structs are adapter glue).
+  THIN    what is left with small glue: data_loops <= 1, numerics <= 7, device_weak <= 3, compose <= 1, no owed
+          marker. `data_pass` (data_copy + scan_loops + host_parallel) > 0 marks a THIN file that still holds a
+          typed pass over the data (a gather, a dtype conversion, a refusal scan): no computation, but code that
+          compiles without Python and belongs in RUN.
   UNSURE  the rest.
 
 Name link (does a public name the status tool or the inventory lists reach this file?):
@@ -185,11 +189,57 @@ MATH_CALL = re.compile(r"\b(?:sqrt|rsqrt|exp|exp2|expm1|log|log2|log10|log1p|pow
 #: value checks (a refusal of a NaN parameter): arithmetic inside a data loop, but no numerics of their own
 CHECK_CALL = re.compile(r"\b(?:isnan|isinf|isfinite)\(")
 ARITH_ASSIGN = re.compile(r"^\s*[\w.]+(?:\[[^\]]*\])*\s*(?:\+=|-=|\*=|/=|//=|%=|<<=|>>=|\^=)")
-PLAIN_ASSIGN = re.compile(r"^\s*(?:var\s+)?([\w.]+(?:\[[^\]]*\])*)\s*(?::\s*[\w\[\], ]+)?\s*=(?!=)\s*(.+)$")
+class _Assign:
+    """`target = value` of one code line (nested brackets in the target allowed), as a regex match would give it."""
+
+    def __init__(self, lhs, rhs):
+        self._g = (lhs, rhs)
+
+    def group(self, k):
+        return self._g[k - 1]
+
+
+class _PlainAssign:
+    """A plain assignment (`var x = ...`, `x[i, j[k]] = ...`, `var x: T = ...`): the first top-level `=` that is not
+    part of `==`, `<=`, `>=`, `!=` or an augmented operator."""
+    HEAD = re.compile(r"^\s*(?:var\s+)?([\w.]+)")
+
+    def match(self, line):
+        m = self.HEAD.match(line)
+        if not m or line.lstrip().startswith(("if ", "elif ", "while ", "for ", "return ", "def ", "raise ")):
+            return None
+        depth, i = 0, m.end(1)
+        target_end = None
+        while i < len(line):
+            ch = line[i]
+            if ch in "([":
+                depth += 1
+            elif ch in ")]":
+                depth -= 1
+            elif depth == 0:
+                if ch == "[" or ch == ".":
+                    pass
+                elif ch == "=" and line[i + 1:i + 2] != "=" and line[i - 1:i] not in "<>!=+-*/%&|^":
+                    target_end = i
+                    break
+                elif ch == ":" and target_end is None:
+                    pass  # a type annotation follows
+                elif not (ch.isspace() or ch.isalnum() or ch in "_:"):
+                    return None
+            i += 1
+        if target_end is None:
+            return None
+        lhs = line[len(line) - len(line.lstrip()):target_end].strip()
+        lhs = lhs[4:].strip() if lhs.startswith("var ") else lhs
+        lhs = lhs.split(":")[0].strip() if ":" in lhs and "[" not in lhs.split(":")[0] else lhs
+        return _Assign(lhs, line[target_end + 1:].strip())
+
+
+PLAIN_ASSIGN = _PlainAssign()
 VALUE_OPS = re.compile(r"(?<![<>=!])[-+*/%](?![=>])|\b(?:min|max)\(")
 COMPARE_KEEP = re.compile(r"^\s*if\s+.*[<>]=?\s*.*:\s*$")
 
-DEVICE_STRONG = re.compile(r"\benqueue_\w+\b|\bDeviceContext\(|\bcreate_buffer\w*\(|\bsynchronize\(\)|"
+DEVICE_STRONG = re.compile(r"\benqueue_\w+\(|\bDeviceContext\(|\bcreate_buffer\w*\(|\bsynchronize\(\)|"
                            r"\bcompile_function\w*\b|\bblock_dim\b|\bgrid_dim\b|\bthread_idx\b|\bblock_idx\b")
 DEVICE_WEAK = re.compile(r"\b\w*(?:upload|download)\w*\(|\b(?:dev_alloc|_?device_allocate|\w+_alloc_op)\w*\(|\.adopt\(|"
                          r"\b\w*_plan_(?:build|new|make)\w*\(|\b(?:build|make|new)_\w*plan\w*\(|\bProgram(?:Builder|Words)?\(|"
@@ -215,7 +265,7 @@ NUMERICS = re.compile(r"\b(?:sort|argsort|quick_sort|partial_sort|nth_element|ch
 PROGRAM = re.compile(r"\b\w+_stages?\(|\.stage\(|\bMetricDoorProg\(|\bprog\.(?:stage|pin\w*|add\w*|emit)\(")
 #: work sent elsewhere through Python objects: a process-pool wave, a shard map, a family's parallel route that runs
 #: the plain public door under a device plan (the inventory's multi-GPU class-C drivers)
-DISPATCH = re.compile(r"\b(?:process_pool_map\w*|shard_map|family_par_\w+|plan_enter_all)\(")
+DISPATCH = re.compile(r"\b(?:process_pool_map\w*|shard_map|plan_enter_all)\(")
 #: process management (worker processes, their sockets and reaping)
 PROCESS = re.compile(r"\b(?:waitpid|kill|fork|execv\w*|posix_spawn\w*|socket\w*|_reap\w*|sendall|recv\w*|accept)\(")
 #: a compiled entry called with boxed addresses or ints (`py_call(g_entry, Int(arena.unsafe_ptr()), ...)`): the
@@ -316,6 +366,10 @@ COUNTER = re.compile(r"^\s*(?:offset|off|index|idx|pos|position|cursor|count|n|i
                      r"address\w*|\w*_address|addr\w*|ptr\w*|\w*_ptr)\s*(?:\+=|-=|\*=|//=|<<=|>>=)")
 
 
+BOOKKEEPING = re.compile(r"^(?:\w*_)?(?:sizes?|counts?|offsets?|strides?|shapes?|dims|starts?|ends?|lengths?|widths?|"
+                         r"totals?|positions?|indices|index|cursor|at|pos)(?:\[|$)")
+
+
 def _line_arith(line):
     """Does this code line do arithmetic on values (outside any [...])? Text building (`text += ", "`, a string
     literal or `String(` on the line) is not."""
@@ -323,8 +377,11 @@ def _line_arith(line):
         return False  # text building, or an address computed for a view
     if ARITH_ASSIGN.match(line):
         # a counter, cursor or address, or any `x += 1` (a count), is not arithmetic on values
-        return not (COUNTER.match(line) or re.match(r"^\s*[\w.]+\s*[-+]=\s*1\s*$", line))
+        return not (COUNTER.match(line) or re.match(r"^\s*[\w.]+\s*[-+]=\s*1\s*$", line)
+                    or BOOKKEEPING.match(line.strip().split()[0]))
     m = PLAIN_ASSIGN.match(line)
+    if m and BOOKKEEPING.match(m.group(1)):
+        return False  # sizes, counts, offsets, strides, shapes: layout bookkeeping
     if m:
         rhs = strip_brackets(m.group(2))
         rhs = re.sub(r"\b(?:Int|UInt|Float32|Float64|Scalar|SIMD|Bool|UInt8|Int64|UInt64|Int32)\(", "(", rhs)
@@ -333,8 +390,6 @@ def _line_arith(line):
             # or written to a buffer when either side carries [...]
             if "[" in m.group(1) or "[" in m.group(2) or MATH_CALL.search(rhs):
                 return True
-    if COMPARE_KEEP.match(line) and "[" in line:
-        return True
     return bool(re.match(r"^\s*(?:el)?if\s+[^:]*\w\[[^\]]+\]\s*(?:==|!=)\s*[\w.]+\[", line))
 
 
@@ -380,7 +435,7 @@ def scan_file(args):
     lines = clean.split("\n")
     rawl = raw.split("\n")
     sig = collections.OrderedDict((k, [0, 0]) for k in (
-        "data_loops", "data_loops_tagged", "copy_loops", "pyval_loops", "device_strong", "device_weak", "resident",
+        "data_loops", "data_loops_tagged", "copy_loops", "data_copy", "pyval_loops", "device_strong", "device_weak", "resident",
         "state_strong", "state_weak", "locks", "owner_structs", "host_parallel", "program", "dispatch", "process",
         "scan_loops", "numerics", "compose",
         "multi_run",
@@ -445,9 +500,19 @@ def scan_file(args):
                 points[owner_of(k)] += 2
         body = [l for l in lines[i + 1:end] if l.strip()]
         py = sum(1 for l in body if PY_TOK.search(l))
-        # a compare whose branch only raises is a check (a refusal), not arithmetic on values
-        arith = sum(1 for k, l in enumerate(body) if _line_arith(l) and not (
-            l.lstrip().startswith(("if ", "elif ")) and k + 1 < len(body) and body[k + 1].lstrip().startswith("raise")))
+        # a compare whose branch only raises is a check (a refusal), not arithmetic on values; a compare of buffer
+        # values whose branch assigns a value (not layout bookkeeping) is a compare-and-keep
+        arith = 0
+        for k, l in enumerate(body):
+            nxt = body[k + 1] if k + 1 < len(body) else ""
+            if l.lstrip().startswith(("if ", "elif ")) and nxt.lstrip().startswith("raise"):
+                continue
+            if _line_arith(l):
+                arith += 1
+            elif COMPARE_KEEP.match(l) and "[" in l:
+                a = PLAIN_ASSIGN.match(nxt)
+                if a and not BOOKKEEPING.match(a.group(1)):
+                    arith += 1
         assigns = sum(1 for l in body if PLAIN_ASSIGN.match(l) and "[" in l)
         tagged = bool(DRIVER_TAG.search(rawl[i]))
         if kind in ("other", "light") and arith < 2:
@@ -468,6 +533,8 @@ def scan_file(args):
             hit("pyval_loops", i + 1)
         elif assigns:
             hit("copy_loops", i + 1)
+            if kind == "data":
+                hit("data_copy", i + 1)  # a typed copy / gather / conversion over the data
 
     # module level: slots, structs; line signals
     struct_name, struct_buf = None, 0
@@ -574,22 +641,27 @@ def scan_file(args):
     return path, True, code, (sig, "%s(%d)" % top if top[1] else "-", deps, dict(where), slots), structs
 
 
+def data_pass(sig):
+    """The typed data passes of a file that compute nothing (a gather, copy or dtype conversion over the data, a
+    refusal scan, a host_parallelize split): not adapter work, not computation either; THIN with a flag."""
+    return sig["data_copy"][0] + sig["scan_loops"][0] + sig["host_parallel"][0]
+
+
 def classify(sig):
     g = {k: v[0] for k, v in sig.items()}
     work = (g["data_loops"] >= 2 or g["device_strong"] >= 1 or g["byname"] >= 1 or g["boxed_entry"] >= 1
-            or g["state_strong"] >= 1
-            or g["numerics"] >= 8 or (g["data_loops"] == 1 and g["numerics"] >= 2) or g["compose"] >= 2
+            or g["state_strong"] >= 1 or g["numerics"] >= 8 or g["compose"] >= 2
             or (g["multi_run"] >= 1 and g["device_weak"] >= 2) or g["device_weak"] >= 4
-            or g["host_parallel"] >= 1 or g["program"] >= 3 or g["dispatch"] >= 1 or g["process"] >= 3
-            or g["scan_loops"] >= 2 or (g["scan_loops"] >= 1 and g["data_loops"] >= 1))
+            or (g["host_parallel"] >= 1 and g["data_loops"] >= 1) or g["program"] >= 3 or g["dispatch"] >= 1
+            or g["process"] >= 3)
     if work:
         return "WORK"
     if (g["data_loops"] == 0 and g["device_weak"] == 0 and g["numerics"] == 0 and g["program"] == 0
-            and g["scan_loops"] == 0 and g["process"] == 0
+            and data_pass(sig) == 0 and g["process"] == 0
             and g["owed"] == 0 and g["compose"] == 0 and g["multi_run"] == 0):
         return "ADAPTER"
-    if (g["data_loops"] <= 1 and g["numerics"] <= 3 and g["device_weak"] <= 3 and g["host_parallel"] == 0
-            and g["owed"] == 0 and g["compose"] <= 1):
+    if (g["data_loops"] <= 1 and g["numerics"] <= 7 and g["device_weak"] <= 3 and g["owed"] == 0
+            and g["compose"] <= 1):
         return "THIN"
     return "UNSURE"
 
