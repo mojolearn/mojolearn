@@ -86,7 +86,7 @@ from bindings.score_entries_host_pack import (
 )
 from bindings.py_balanced import py_setattr
 from metrics.host.cluster_entry_host import (
-    METRICS_CLUSTER_HOST_API, metrics_cluster_host_run, metrics_cluster_host_v1, metrics_silhouette_host_run,
+    METRICS_CLUSTER_HOST_API, metrics_cluster_host_run, metrics_cluster_host_v1,
     metrics_confusion_host_run,
 )
 from core.metrics_cluster_table import (
@@ -303,37 +303,11 @@ def homogeneity_completeness_v_measure_binding(
 # bindings/score_entries_host_pack.mojo.
 
 
-# ===========================================================================
-# Group C: silhouette. Writes n_rows per-sample scores, returns their mean.
-# ===========================================================================
-
-
-def silhouette_binding(
-    x_addr: PythonObject,
-    labels_addr: PythonObject,
-    scores_addr: PythonObject,
-    params: PythonObject,
-) raises -> PythonObject:
-    """`ML::Metrics::Batched::silhouette_score` on the host (DEVIATIONS 654,
-    656). Writes `n_rows` float32 per-sample coefficients to `scores_addr`
-    and returns their mean. `params`: `0 n_rows, 1 n_cols, 2 n_labels
-    (labels mapped onto [0, n_labels-1]), 3 chunksize (validated >= 1,
-    scheduling only)`."""
-    _want(String("silhouette"), params, 4)
-    var n_rows = _index(params[0])
-    var n_cols = _index(params[1])
-    var n_labels = _index(params[2])
-    var chunk = _index(params[3])
-    var x = _index(x_addr)
-    var labels = _index(labels_addr)
-    var scores = _index(scores_addr)
-    var mean = Float32(0.0)
-    # the body moved to metrics/host/cluster_entry_host.mojo (lane typed-core-L8 wave 4d): the same
-    # loads and kernel, now also the cluster table's CLUSTER_OP_SILHOUETTE; the loads now run with
-    # the GIL released too
-    with GILReleased(Python()):
-        mean = metrics_silhouette_host_run(x, labels, n_rows, n_cols, n_labels, chunk, scores)
-    return PythonObject(Float64(mean))
+# TOMBSTONE: the by-name `silhouette` export (no caller: silhouette_score / silhouette_samples run the cluster
+# table's two-phase CLUSTER_OP_LOAD / ON_LOADED / FREE, bindings/mcls_cluster_door.mojo `_silhouette`; rg of the
+# whole repo found no reader) and its body `metrics_silhouette_host_run` deleted 2026-12-05 by lane R2-FUN;
+# code recoverable at 884a71c668.
+# Restore: git show 884a71c668:bindings/_mojolearn_metrics_host.mojo
 
 
 # TOMBSTONE: the by-name spectral exports (spectral_fit_predict_dataset/_graph/_dataset_state/_graph_state,
@@ -486,7 +460,6 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[v_measure_score_binding]("v_measure_score")
         module.def_function[homogeneity_completeness_v_measure_binding]("homogeneity_completeness_v_measure")
         module.def_function[r2_score_binding]("r2_score")
-        module.def_function[silhouette_binding]("silhouette")
         module.def_function[rand_score_binding]("rand_score")
         module.def_function[log_loss_binding]("log_loss")
         # precision_recall_fscore: deleted (lane FW-MS wave 6; CLUSTER_OP_PRF). confusion_matrix: registered again

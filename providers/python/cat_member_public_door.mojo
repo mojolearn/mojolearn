@@ -39,7 +39,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_classify_common_door import (
-    check_fitted, check_width, cls_x2d, cls_mode, encode_y, partial_codes, partial_walk,
+    check_fitted, check_width, cls_x2d, cls_mode, cls_name, encode_y, nb_alpha, partial_codes, partial_walk,
 )
 from bindings.prep_classify_prog_door import i32_array
 from bindings.prep_keys_unpack import prep_keys
@@ -70,16 +70,20 @@ def _cat_field_keys(fields: PythonObject) raises -> List[Int]:
     """THE VIEW HOLD's key (THE OBJECT FORM: each field's data address and
     identity): the fields the scoring program reads (`_flp`,
     class_log_prior_) and the merge reads (`_cc`, class_count_), in the
-    state's block order (`_cat_blocks_of`). Not compared: a user write of
-    n_categories_ or `_cmax` alone (the member refuses over its own counts).
-    At PACK it is read from the fields as `_cat_set` published them (the
-    views themselves, each the root of its base chain)."""
+    state's block order (`_cat_blocks_of`), then n_categories_ (the old
+    scoring read it per call for its range refusal, f2ed0dbf1e
+    `_score_refusals` / `_ncat_address` :218-253: an assigned one is a miss
+    and one import that reads it; w7 round 2, R2-SVM. An in-place write of
+    its words is not seen: the member refuses over its own counts). Not
+    compared: `_cmax` alone. At PACK it is read from the fields as `_cat_set`
+    published them (the views themselves, each the root of its base chain)."""
     var nk = prep_keys()
-    var keys = List[Int](capacity=8)
+    var keys = List[Int](capacity=10)
     nb_field_key(keys, fields, nk[].k_nb__flp)
     nb_field_key(keys, fields, nk[].k_class_log_prior_)
     nb_field_key(keys, fields, nk[].k_nb__cc)
     nb_field_key(keys, fields, nk[].k_gnb_class_count_)
+    nb_field_key(keys, fields, nk[].k_n_categories_)
     return keys^
 
 
@@ -219,12 +223,16 @@ def cat_public_fit(model: PythonObject, fields: PythonObject, args: PythonObject
     context: PythonObject) raises -> PythonObject:
     """CategoricalNB.fit; args = (X, y, sample_weight)."""
     var nk = prep_keys()
-    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context)
+    # The old door's order (f2ed0dbf1e `_cat_fit_op` / `_cat_fit_programs`): alpha first (in the model's class
+    # name), X, y and the weights, then the class prior (count, then values) and min_categories.
+    var who = cls_name(model)
+    var alpha = nb_alpha(fields, who, context)
     var arr = cls_x2d(args[0], context)
     var n = arr.n
     var codes = encode_y(model, fields, args[1], n, context)
     var K = len(py_item(fields, nk[].k_classes_))
     var w = nb_weights(args[2], n, context)
+    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context, K, alpha, who)
     var mode = cls_mode(context)
     var route_pins = PythonObject(None)
     var plan = _gnb_plan(model, mode, context, words^, route_pins, NB_KIND_CATEGORICAL)
@@ -257,7 +265,10 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
     context: PythonObject) raises -> PythonObject:
     """CategoricalNB.partial_fit; args = (X, y, classes, sample_weight)."""
     var nk = prep_keys()
-    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context)
+    # The old door's order (f2ed0dbf1e `_cat_partial_fit`): alpha first; X, the labels, the width, the weights;
+    # then the class prior (count, then values) and min_categories.
+    var who = cls_name(model)
+    var alpha = nb_alpha(fields, who, context)
     var arr = cls_x2d(args[0], context)
     var n = arr.n
     var d = arr.d
@@ -268,6 +279,7 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
         check_width(model, fields, d)
         mode = py_item(fields, nk[].k_numeric_mode_)
     var w = nb_weights(args[3], n, context)
+    var words = naive_bayes_discrete_words(model, fields, NB_KIND_CATEGORICAL, context, K, alpha, who)
     var route_pins = PythonObject(None)
     var plan = MemberPlan()
     var state = 0
@@ -331,8 +343,9 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
     var native = keeper.downcast_value_ptr[MemberHeldOwner]()
     var moved = native[].views[1] != out.views[0] or native[].views[5] != out.views[2]
     _cat_set(fields, keeper, out, mode, moved, False, True, context)
-    if moved:
-        member_held_view_identify(keeper, _cat_field_keys(fields), List[Int]())
+    # The key again: the re-pointed tables when they moved, and every call the n_categories_ copy just published
+    # (`_cat_field_keys` keys it by identity).
+    member_held_view_identify(keeper, _cat_field_keys(fields), List[Int]())
     _ = keeper  # the owner holds the state through the calls above
     return model
 

@@ -183,6 +183,11 @@ struct HdbscanQueryCall(Movable):
     #: resolved; the state 0 until the caller makes one.
     var plan: MemberPlan
     var state: Int
+    #: The held record itself (None when not held): the owner of `state` and its device snapshot, kept by the
+    #: call through the query's GIL-released member call (wave 7 round 3, lane R3-CLU: a refit or a binding
+    #: change on another thread drops the model's query records, and the record's `__del__` frees the state;
+    #: without this the run read a freed snapshot, or wrote `prepared` into a reused slot).
+    var record: PythonObject
 
     def __init__(out self):
         self.held = False
@@ -210,6 +215,7 @@ struct HdbscanQueryCall(Movable):
         self.batch = 1
         self.plan = MemberPlan()
         self.state = 0
+        self.record = PythonObject(None)
 
     def dimensions(self) -> HdbscanQueryDimensions:
         return HdbscanQueryDimensions(self.rows, self.columns, self.edges, self.condensed, self.exemplars,
@@ -250,6 +256,7 @@ def hdbscan_query_unpack(mut call: HdbscanQueryCall, model: PythonObject, operat
         call.provider = cached[].provider
         call.plan = cached[].plan.copy()
         call.state = cached[].state
+        call.record = held
         call.raw = cached[].raw
         call.core = cached[].core_distances
         call.labels = cached[].labels

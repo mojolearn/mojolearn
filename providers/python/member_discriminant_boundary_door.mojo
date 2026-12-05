@@ -37,7 +37,7 @@ from bindings.native_array_storage_door import native_array_empty
 from bindings.prep_keys_unpack import prep_keys
 from bindings.prep_classify_prog_door import f32_input
 from bindings.prep_classify_common_door import (
-    cls_mode, cls_float, cls_repr, float_list, check_priors, classical_shared, cls_da_mode,
+    cls_mode, cls_float, cls_repr, float_list, check_priors, given_priors, classical_shared, cls_da_mode,
     da_shrinkage, da_check_estimator_shrinkage, da_solver_is, lda_n_components,
 )
 from bindings.prep_classify_prog_run import CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN
@@ -80,13 +80,17 @@ def discriminant_member_admit(model: PythonObject, fields: PythonObject, kind: I
 
 
 def discriminant_member_words(model: PythonObject, fields: PythonObject, kind: Int, mode: PythonObject,
-    context: PythonObject, typed: Bool = False) raises -> List[Float64]:
+    context: PythonObject, typed: Bool = False, defer_tail: Bool = False) raises -> List[Float64]:
     """The estimator's own parameter checks in its fit door's words and the
     parameter words of core/discriminant_member.mojo for the image of
     `mode` (its mode words `cls_da_mode` and the C04 bit). Read per fit, as
     the door read them (the public door, providers/python/da_member_public_door.mojo,
     and `discriminant_member_admit`). `typed`: `context` is already the
-    kind's checking context (the public door's `_dispatch` made LDA's)."""
+    kind's checking context (the public door's `_dispatch` made LDA's).
+    `defer_tail` (the public fit): only the checks the old door made before X
+    (f2ed0dbf1e `_lda_fit` :1044-1058, `_qda_fit` :1193-1208); QDA's
+    reg_param, tol, store_covariance and the priors are left to
+    `discriminant_member_words_tail`, which the door calls after X and y."""
     var nk = prep_keys()
     var who = _kind_name(kind)
     var lda = kind == DA_KIND_LDA
@@ -113,12 +117,14 @@ def discriminant_member_words(model: PythonObject, fields: PythonObject, kind: I
     if lda:
         # None: -1; below 1: scikit-learn's own refusal (lane mf-lin6, `lda_n_components`).
         sixth = Float64(lda_n_components(py_item(fields, nk[].k_n_components)))
+    elif defer_tail:
+        sixth = 0.0  # QDA's reg_param: read by `discriminant_member_words_tail`, after X and y
     elif not eigen:
         sixth = cls_float(py_item(fields, nk[].k_reg_param))
     else:
         sixth = 0.0
     var priors = List[Float64]()
-    if py_item(fields, nk[].k_priors) is not None:
+    if not defer_tail and py_item(fields, nk[].k_priors) is not None:
         priors = float_list(py_item(fields, nk[].k_priors), checks)
         if len(priors) == 0:
             raise Error("mojolearn: " + who + ": number of priors must match number of classes")
@@ -132,7 +138,7 @@ def discriminant_member_words(model: PythonObject, fields: PythonObject, kind: I
         words[3] = shr.value()
     # tol and store_covariance as the fit door read them: QDA always, LDA only for 'svd' (its 'lsqr' / 'eigen'
     # program reads neither, and the door never converted them there: a value it accepted is not refused).
-    if not lda or svd:
+    if (not lda or svd) and not defer_tail:
         words[4] = cls_float(py_item(fields, nk[].k_tol))
         words[5] = 1.0 if Bool(py=py_item(fields, nk[].k_store_covariance)) else 0.0
     words[6] = sixth
@@ -145,6 +151,35 @@ def discriminant_member_words(model: PythonObject, fields: PythonObject, kind: I
     for i in range(len(priors)):  # driver-loop: over the user prior list (class-count sized)
         words[DA_PARAM_HEAD + i] = priors[i]
     return words^
+
+
+def discriminant_member_words_tail(mut words: List[Float64], fields: PythonObject, kind: Int, classes: Int,
+    context: PythonObject, typed: Bool = False) raises:
+    """The parameter reads the old fit door made after X, y and the class count checks, in its order: LDA 'svd'
+    tol, the priors (`given_priors`: the count, then the values), store_covariance (f2ed0dbf1e `_lda_fit`
+    :1075-1079); LDA 'lsqr' / 'eigen' the priors (`_lda_cov_solver` :1118); QDA reg_param ('svd'), the priors,
+    store_covariance (`_qda_fit` :1219-1223), then tol (the old door read it after the run: a double fault of a
+    non-real tol and a one-sample class refuses the tol here). Fills the words `discriminant_member_words`
+    left with `defer_tail`."""
+    var nk = prep_keys()
+    var who = _kind_name(kind)
+    var lda = kind == DA_KIND_LDA
+    var checks = lda_native_context(context) if (lda and not typed) else context
+    var svd = Int(words[1]) == CLS_LDA_SVD
+    if lda and svd:
+        words[4] = cls_float(py_item(fields, nk[].k_tol))
+    if not lda and svd:
+        words[6] = cls_float(py_item(fields, nk[].k_reg_param))
+    var priors = List[Float64]()
+    if py_item(fields, nk[].k_priors) is not None:
+        priors = given_priors(py_item(fields, nk[].k_priors), classes, who, False, checks)
+    if not lda or svd:
+        words[5] = 1.0 if Bool(py=py_item(fields, nk[].k_store_covariance)) else 0.0
+    if not lda:
+        words[4] = cls_float(py_item(fields, nk[].k_tol))
+    words[12] = Float64(len(priors))
+    for i in range(len(priors)):  # driver-loop: over the user prior list (class-count sized)
+        words.append(priors[i])
 
 
 def _piece(address: Int, rows: Int, cols: Int, matrix: Bool, context: PythonObject) raises -> PythonObject:

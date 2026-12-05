@@ -53,7 +53,7 @@ from bindings.prep_stateless_words_unpack import _support_columns
 from bindings.x_prep_native_owner_door import xprep_take, xprep_storage
 from bindings.classical_arrays_door import classical_address, classical_typed
 from core.hostptr import f32_ptr
-from providers.python.member_prep_route_unpack import prep_member_resolve
+from providers.python.member_prep_route_unpack import prep_member_resolve, prep_member_local
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_I32,
@@ -63,7 +63,7 @@ from core.select_member import (
     SELECT_KIND_VARIANCE, SELECT_KIND_KBEST, SELECT_BLOCK_VARIANCES, SELECT_BLOCK_SUPPORT,
     SELECT_COLUMNS_GIVEN, SELECT_EXPORT_REFUSED, SELECT_Y_OF_ROWS, SELECT_SCORES_IN_ARENA,
     SELECT_SCORE_F_CLASSIF, SELECT_SCORE_CHI2, SELECT_SCORE_MI_CLASSIF, SELECT_SCORE_MI_REGRESSION, select_dst_arena,
-    select_kbest_dst_words,
+    SELECT_PROGRAM_GIVEN, select_kbest_build,
 )
 from bindings.prep_select_run import mi_check_shape
 from providers.python.member_select_route_unpack import (
@@ -399,9 +399,17 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
             y_owner = copied
         _ = target^
     plan.classes = classes
+    # Wave 7 round 1 (R1-PREP): the scoring program is built ONCE per fit, as the door's `_select_fit` built it
+    # (f2ed0dbf1e): sized here and run by the member as built (SELECT_PROGRAM_GIVEN). The flag's struct is this
+    # build's layout, so this fit's state (minted and freed inside this call: it is never held) runs on the Select
+    # member compiled into THIS image, as the six score functions' (`prep_function_route`); its store is the one
+    # per-process named slot either entry serves, so nothing crosses binaries. The held route record keeps the plan
+    # it resolved (this `plan` is the fit's own: `_kbest_plan` moved it out of the view or copied it).
+    plan.member.entry = prep_member_local(MEMBER_FAMILY_SELECT, plan.route)
+    var built = select_kbest_build(n, d, plan.params, classes, plan.route.flags)
     # The door's storage of its scoring program (`run_caps`), in which the member runs it (SELECT_SCORES_IN_ARENA):
     # scores_ / pvalues_ are taken from it as the door took them.
-    var arena_words = max(select_kbest_dst_words(n, d, plan.params, classes, plan.route.flags), 1)
+    var arena_words = max(built.words, 1)
     var storage = xprep_storage(arena_words, run)
     var call = member_new(plan)
     var scores_at = -1
@@ -410,7 +418,8 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
         call.y = y_view
         call.classes = classes
         call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
-        call.flags |= SELECT_SCORES_IN_ARENA
+        call.flags |= SELECT_SCORES_IN_ARENA | SELECT_PROGRAM_GIVEN
+        call.block = Int(MutPointer(to=built))
         if x.row_index.rows > 0:
             # X is a fold of a device-resident base: y is the fold's own targets.
             call.flags |= SELECT_Y_OF_ROWS
@@ -435,6 +444,7 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
             raise error^
         member_free(plan, call)
         raise error^
+    _ = built^  # the given program lives past the run
     _ = y_owner  # the targets live past the run
     # PACK, in the door's order: scores_, pvalues_, `_mask`, numeric_mode_, n_features_in_; then fit_transform's
     # gather on this fit's state. The state is freed on every path (not held: see the docstring).

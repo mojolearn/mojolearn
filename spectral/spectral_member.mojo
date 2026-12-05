@@ -453,6 +453,26 @@ def _release_resident(slot: _Slot, call: _Call) raises:
     _query_driver(call).release(handle)
 
 
+def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
+    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
+    bindings/member_held_view_door.mojo THE SAFETY RULES): two first predicts
+    on one held state (two threads, the GIL released) both see no resident
+    prediction state and both prepare one. The store's lock decides which
+    handle the slot keeps; the other copy is released at once (never leaked,
+    never a handle overwritten under a reader). Only the build path takes the
+    lock (once per fitted state; a predict that finds the handle takes none)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var spare = handle
+    shared_slot_lock(lock)
+    if slot[].handle < 0:
+        slot[].handle = handle
+        spare = -1
+    shared_slot_unlock(lock)
+    if spare >= 0:
+        _query_driver(call).release(spare)
+
+
 def _drop_rows_slot(slot: _Slot) raises:
     """Free THE FITTED-ROWS SLOT (a new fit, an import, a free or the first export of the rows replace it). The
     resident prediction state holds its own device copy, so it may stay."""
@@ -1277,7 +1297,7 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
         embedding = List[Float32](length=queries * k, fill=0.0)
         embedding_address = Int(embedding.unsafe_ptr())
     if slot[].handle < 0 and (call[].route.flags & SPECTRAL_CAP_RESIDENT) != 0:
-        slot[].handle = driver.prepare(SpectralPrepareRequest(training, slot[].state_view(), shape))
+        _resident_keep(slot, call, driver.prepare(SpectralPrepareRequest(training, slot[].state_view(), shape)))
     if slot[].handle >= 0:
         _ = driver.query_resident(SpectralResidentQueryRequest(slot[].handle, source, call[].dst.data,
             embedding_address, shape))

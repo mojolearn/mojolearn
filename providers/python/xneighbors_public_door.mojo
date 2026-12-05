@@ -42,7 +42,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.family_common_pack import family_field
-from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_scalars, member_held_scalars_keep, member_held_key,
     member_held_object_keep, member_held_view_identify, member_held_object_view,
@@ -1668,7 +1668,15 @@ def _nc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObj
     var words: List[Float64] = [1.0 if euclidean else 0.0]
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): centroids_,
     # within_class_std_dev_ and class_prior_ keyed on their data address AND the identity of the published view.
-    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    var owner: PythonObject
+    try:
+        owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    except error:
+        # Obligation 4 (wave 7 round 3, lane R3-CLU): the keep's only raise before it allocates the owner is its
+        # type refusal; the state is then still ours and is freed, never leaked.
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var prior = member_view_native_array(owner, prior_address, classes, 0, "<f8", context)
     py_setitem(fields, "class_prior_", prior)
     var centroids = member_view_native_array(owner, centroids_address, classes, features, "<f4", context)
@@ -1811,7 +1819,7 @@ def _nc_public_predict(model: PythonObject, binding: PythonObject, source: Pytho
         with GILReleased(Python()):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
-        _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
+        _ = held.keeper  # obligation 1: the owner stays named past the released call on the raise edge too
         var failure = _nc_refuse(error, model)
         raise failure^
     _ = held.keeper
@@ -1854,7 +1862,7 @@ def _nc_public_scored(model: PythonObject, args: PythonObject, context: PythonOb
         with GILReleased(Python()):
             _ = member_call(held.plan.member, operation, call)
     except error:
-        _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
+        _ = held.keeper  # obligation 1: the owner stays named past the released call on the raise edge too
         var failure = _nc_refuse(error, model)
         raise failure^
     _ = held.keeper

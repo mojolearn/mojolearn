@@ -760,7 +760,13 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
     var cols = 0
     var rows = 0
     var blocks = List[Int](length=5, fill=0)
+    var pins = provider
     try:
+        # a compared field left as the user's (a stand-in) is keyed as it is, so the owner pins it (the hold's
+        # rule); built inside the try (round 3 safety, NEW-TO-KEEP: a raise here frees the state)
+        if (stand_in & (_STAND_VARIANCE | _STAND_SINGULAR)) != 0:
+            pins = Python.tuple(provider, py_get(state, nk[].k_explained_variance_),
+                py_get(state, nk[].k_singular_values_))
         var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
         noise = scalars[0]
@@ -777,10 +783,6 @@ def _pca_pack_views(model: PythonObject, state: PythonObject, context: PythonObj
         raise error^
     var has_components = keep > 0
     var words: List[Float64] = [1.0 if whiten else 0.0, Float64(rows), Float64(cols), Float64(keep)]
-    # a compared field left as the user's (a stand-in) is keyed as it is, so the owner pins it (the hold's rule)
-    var pins = provider
-    if (stand_in & (_STAND_VARIANCE | _STAND_SINGULAR)) != 0:
-        pins = Python.tuple(provider, py_get(state, nk[].k_explained_variance_), py_get(state, nk[].k_singular_values_))
     var owner = member_held_object_keep(model, provider, context, pins, plan, member_state, words^)
     var components = member_view_array(owner, blocks[0], keep, cols, "<f4", context)
     var mean = member_view_array(owner, blocks[1], cols, 0, "<f4", context)
@@ -914,14 +916,19 @@ def _pca_csr_fit(model: PythonObject, state: PythonObject, fields: PythonObject,
     var plan = _pca_public_plan(model, route, connection, provider, context)
     plan.params = words^
     var projection = PythonObject(None)
+    # NEW-TO-KEEP (round 3 safety): the projection allocated and its address read before NEW, so no raise between
+    # NEW and the fit's try leaks the state (same allocation, still before the fit)
+    var projection_address = 0
+    if project:
+        projection = sequential_array(Python.tuple(rows, count), py_item(context, nk[].k_float32), context)
+        projection_address = Int(py=sequential_address(projection))
     var call = member_new(plan)
     _pca_csr_route(call, csr_connection)
     call.x = MemberMatrix(csr.request_block(True, 0, 0, 0), rows, cols)
     call.flags = MEMBER_X_CSR
     if project:
-        projection = sequential_array(Python.tuple(rows, count), py_item(context, nk[].k_float32), context)
         call.fit_output = MEMBER_OP_TRANSFORM
-        call.dst = MemberMatrix(Int(py=sequential_address(projection)), rows, count)
+        call.dst = MemberMatrix(projection_address, rows, count)
     _ = _pca_fit_run(model, state, context, plan^, provider, call^, False, csr.copied())
     csr.keep_alive()
     return _PCACsrFit(True, projection if project else model)
@@ -1069,6 +1076,12 @@ def pca_public_fit(model: PythonObject, args: PythonObject, project: Bool, conte
         plan = _pca_public_plan(model, route, connection, provider, context)
     plan.params = words^
     var projection = PythonObject(None)
+    # NEW-TO-KEEP (round 3 safety): the projection allocated and its address read before NEW, so no raise between
+    # NEW and the fit's try leaks the state (same allocation, still before the fit)
+    var projection_address = 0
+    if project:
+        projection = sequential_array(Python.tuple(rows, count), py_item(context, nk[].k_float32), context)
+        projection_address = Int(py=sequential_address(projection))
     var call = member_new(plan)
     if on_device:
         call.x = MemberMatrix(x.store.base_id, x.store.base_rows, cols)
@@ -1079,9 +1092,8 @@ def pca_public_fit(model: PythonObject, args: PythonObject, project: Bool, conte
         call.x = MemberMatrix(x.address, rows, cols)
     call.flags = MEMBER_X_FINITE if x.finite else 0
     if project:
-        projection = sequential_array(Python.tuple(rows, count), py_item(context, nk[].k_float32), context)
         call.fit_output = MEMBER_OP_TRANSFORM
-        call.dst = MemberMatrix(Int(py=sequential_address(projection)), rows, count)
+        call.dst = MemberMatrix(projection_address, rows, count)
     var keep = _pca_fit_run(model, state, context, plan^, provider, call^, whiten, copied)
     if project and keep != count:
         projection = _pca_crop(projection, rows, keep, context)
@@ -1397,14 +1409,19 @@ def tsvd_public_fit(model: PythonObject, source: PythonObject, project: Bool, fo
                 if not plan_ready:
                     plan = _tsvd_public_plan(model, held, provider, randomized, context)
                 plan.params = words^
+                # NEW-TO-KEEP (round 3 safety): the projection allocated before NEW (no raise between NEW and
+                # the fit's try leaks the state)
+                var projection = PythonObject(None)
+                var projection_address = 0
+                if project:
+                    projection = tsvd_f32(Python.tuple(rows, nc), context)
+                    projection_address = tsvd_address(projection, context)
                 var call = member_new(plan)
                 call.x = MemberMatrix(csr.request_block(False, 0, 0, 0), rows, cols)
                 call.flags = MEMBER_X_CSR
-                var projection = PythonObject(None)
                 if project:
-                    projection = tsvd_f32(Python.tuple(rows, nc), context)
                     call.fit_output = MEMBER_OP_TRANSFORM
-                    call.dst = MemberMatrix(tsvd_address(projection, context), rows, nc)
+                    call.dst = MemberMatrix(projection_address, rows, nc)
                 _tsvd_fit_run(model, fields, context, plan^, provider, pins, call^)
                 csr.keep_alive()
                 return projection
@@ -1436,6 +1453,13 @@ def tsvd_public_fit(model: PythonObject, source: PythonObject, project: Bool, fo
     if not plan_ready:
         plan = _tsvd_public_plan(model, held, provider, randomized, context)
     plan.params = words^
+    # NEW-TO-KEEP (round 3 safety): the projection allocated before NEW (no raise between NEW and the fit's try
+    # leaks the state)
+    var projection = PythonObject(None)
+    var projection_address = 0
+    if project:
+        projection = tsvd_f32(Python.tuple(rows, nc), context)
+        projection_address = tsvd_address(projection, context)
     var call = member_new(plan)
     if on_device:
         call.x = MemberMatrix(admitted.store.base_id, admitted.store.base_rows, cols)
@@ -1445,11 +1469,9 @@ def tsvd_public_fit(model: PythonObject, source: PythonObject, project: Bool, fo
     else:
         call.x = MemberMatrix(admitted.address, rows, cols)
     call.flags = MEMBER_X_FINITE if admitted.finite else 0
-    var projection = PythonObject(None)
     if project:
-        projection = tsvd_f32(Python.tuple(rows, nc), context)
         call.fit_output = MEMBER_OP_TRANSFORM
-        call.dst = MemberMatrix(tsvd_address(projection, context), rows, nc)
+        call.dst = MemberMatrix(projection_address, rows, nc)
     _tsvd_fit_run(model, fields, context, plan^, provider, pins, call^)
     _ = admitted^
     return projection

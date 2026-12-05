@@ -3084,6 +3084,9 @@ def _multioutput_ridge_member_fit(adm: _MetaAdmitted, model: PythonObject, table
     # read that slot. A fold with no store (an image without `estimators_store_v1`, no resident scope) is
     # gathered once by the glue. The store's provider is pinned through the fit; THE PIN RULE: one reference
     # on X's owner, offered to the store's cache, returned unless it took it (as the door's take did).
+    # THE GIL HOOKS (wave 7b lane MSE-D): read once, before the META NEW (audit R3-MSE: the table read is declared
+    # raising).
+    ridge.gil = _meta_gil_hooks()
     var scope = MEMBER_SCOPE_NONE
     var store_provider = PythonObject(None)
     var pin = 0
@@ -3097,22 +3100,24 @@ def _multioutput_ridge_member_fit(adm: _MetaAdmitted, model: PythonObject, table
                 store_provider = store_got[1]
             except:
                 ridge.has_store = False
-            if ridge.has_store:
-                pin = member_pin_take(mx.x, 1)
     var call = member_new(adm.owner.plan)
     try:
         call.x = MemberMatrix(trees_address(mx.x), mx.base_rows, d)
         if mx.draw is not None:
             call.row_index = MemberMatrix(trees_address(mx.draw), n, 1, MEMBER_I32)
         call.scope = scope
+        # THE PIN RULE: the reference is taken here, after the META NEW and the address reads that may raise, so
+        # the `finally` below always returns what the store's cache did not take (audit R3-MSE: taken before the
+        # NEW, a NEW that raised kept it).
+        if ridge.has_store:
+            pin = member_pin_take(mx.x, 1)
         call.pin = pin
         call.params = Int(UnsafePointer(to=ridge))
         call.param_count = META_MULTI_RIDGE_FIT
         # RUN: the image's programs on plain values, the GIL released once for all of them (the door's rule).
         # THE GIL HOOKS (wave 7b lane MSE-D): the FIT is called with the GIL held and releases it around the
         # four programs only, so a fold's store take or gather of X runs with it held, as the door's
-        # `_ridge_store_take` / `_gather` at f2ed0dbf1e did.
-        ridge.gil = _meta_gil_hooks()
+        # `_ridge_store_take` / `_gather` at f2ed0dbf1e did (the hooks were read above).
         try:
             _ = member_call(adm.owner.plan.member, MEMBER_OP_FIT, call)
         finally:

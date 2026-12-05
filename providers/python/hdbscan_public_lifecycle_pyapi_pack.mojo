@@ -163,7 +163,9 @@ def _query(model: PythonObject, operation: Int, args: PythonObject, fields: Pyth
             # A state no record owns yet (the door's minted snapshot, released on failure).
             member_free(call.plan, member)
             call.state = 0
+        _ = call.record  # the held record (owner of the state) through the call above, as below
         raise problem^
+    _ = call.record  # the held record owns `call.state`: kept past the released call (obligation 1)
     _ = words
     _ = len(host_plans)  # the given plan's storage, read by the member call above
     if not call.held:

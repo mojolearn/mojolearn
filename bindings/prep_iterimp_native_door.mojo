@@ -354,8 +354,10 @@ def _iterimp_route(model: PythonObject, entries: PythonObject, context: PythonOb
     resolves nothing), else the x_prep route of the image (`prep_route_admit`: the transport entry and its
     capability words, read from `caps` as the door's runner read them) and the META member of that tier and
     vendor, resolved here and kept (`member_route_keep`). Audit lane AIMP: a build that cannot serve it (the
-    preprocessing image publishes no scaler kernel table: `prep_route_admit` raises; the x_trees image is not
-    loaded or publishes no META member for the vendor: `member_resolve_family` raises) answers `published`
+    x_trees image is not loaded or publishes no META member for the vendor: `member_resolve_family` raises; or the
+    image publishes no x_prep transport, where `caps` is not held: `prep_route_admit`'s `xprep_caps` raises. Since
+    wave 7b PREP-IMG `prep_route_admit` reads no scaler table, so a process without the preprocessing image takes
+    the META member route over the x_prep transport, the door's same programs) answers `published`
     False and the caller takes the door's route, whole, where lane ENS2's conversion refused (nothing the old
     door accepted is refused). On such a build nothing is kept, so each operation tries the resolution once."""
     var out_route = _IterImpRoute()

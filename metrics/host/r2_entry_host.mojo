@@ -92,10 +92,11 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
                 _regression_target(target)
                 at = 1
-            if n <= 0:
-                raise Error("metrics: n must be positive, got " + String(n))
+            # the export's order: both pointers (each refuses a null address) before the positive-n refusal
             var y = f32_ptr(a[at])
             var yh = f32_ptr(a[at + 1])
+            if n <= 0:
+                raise Error("metrics: n must be positive, got " + String(n))
             regression_inputs_finite(y, yh, n)
             value = host_regression_error_ptr(y, yh, n, target == MR_MAE, target == MR_RMSE)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[at + 2])[] = Float64(value)

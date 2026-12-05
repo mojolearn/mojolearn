@@ -233,6 +233,16 @@ comptime XL_MEMBER_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY + 10
 # intercept_ on every call: an in-place write to the views reaches it. 0 (the
 # default, META callers, whose states publish nothing): the block kept at fit.
 comptime XL_MEMBER_VIEWS_READ = 281474976710656
+# Family flag of LassoCV / ElasticNetCV / LogisticRegressionCV FIT, always
+# with MEMBER_SPLITS_GIVEN (lane R2-LIN, the orchestrator's D1 decision;
+# 2^49, the public door's next free family-local bit): THE DOOR'S FOLD WORDS.
+# The public door ran the fold-id / role RUNs itself, right after its
+# `_xl_cv_splits` (`xl_member_cv_fold_words`, this file's own body), so their
+# refusals come where the old door made them (before the alpha grid, the
+# weights and the class-weight table); `column_index` is then the n float32
+# fold ids (n x 1) and `dst` the per-split roles (splits x n float32; 0 rows
+# for a partition), and the fit's split count is its word (ENCV 6, LRCV 4).
+comptime XL_MEMBER_FOLDS_GIVEN = 562949953421312
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -897,14 +907,48 @@ def _given_words(call: _CallP) raises -> XlSplitWords:
             or not call[].route.has_fourth):
         raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words and the route's "
             + "helper table (fourth)")
-    var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=given.data)
+    return _split_words_at(given.data, given.rows)
+
+
+def _split_words_at(rows_at: Int, splits: Int) -> XlSplitWords:
+    """The x_linear RUNs' split words from `splits` rows of four int64 words
+    (train address, train count, test address, test count) at `rows_at`."""
+    var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)
     var words = XlSplitWords(List[Int](), List[Int](), List[Int](), List[Int]())
-    for s in range(given.rows):  # driver-loop: over the cv splits (their words, once)
+    for s in range(splits):  # driver-loop: over the cv splits (their words, once)
         words.train.append(Int(at[4 * s]))
         words.train_sizes.append(Int(at[4 * s + 1]))
         words.test.append(Int(at[4 * s + 2]))
         words.test_sizes.append(Int(at[4 * s + 3]))
     return words^
+
+
+def xl_member_cv_fold_words(helpers: EntryRef, rows: List[Int64], n: Int, estimator: String,
+    mut ids: List[Float32], mut roles: List[Float32]) raises:
+    """THE DOOR'S FOLD WORDS (XL_MEMBER_FOLDS_GIVEN; lane R2-LIN): the old
+    door's `_xl_cv_fold_ids_f32(splits, n, name)` (f2ed0dbf1e
+    bindings/x_linear_cv_unpack.mojo :205-243) over the door's split rows
+    (`_xl_split_rows`), by this file's own body (`_cv_fold_words_at`, the same
+    two RUNs on the same helper table): `ids` the n float32 fold ids (or
+    -(n + 1) each), `roles` the per-split roles (empty for a partition).
+    Python-free; the caller keeps the split Arrays alive."""
+    ids = List[Float32](length=max(n, 1), fill=0.0)
+    var words = _split_words_at(Int(rows.unsafe_ptr()), len(rows) // 4)
+    _cv_fold_words_at(helpers, words, n, estimator, Int(ids.unsafe_ptr()), roles)
+    _ = len(rows)
+
+
+def _folds_given(call: _CallP, n: Int, splits: Int, estimator: String) raises -> Tuple[Int, Int, Int]:
+    """THE DOOR'S FOLD WORDS (XL_MEMBER_FOLDS_GIVEN): (fold ids address,
+    roles address, role count), checked against the fit's n and split
+    count; no copy (the fit joins them into its targets once)."""
+    var ids = call[].column_index
+    var roles = call[].dst
+    if (not ids.dense_host(MEMBER_F32) or ids.rows != n or ids.cols != 1 or splits < 1
+            or (roles.rows > 0 and (not roles.dense_host(MEMBER_F32) or roles.rows != splits or roles.cols != n))):
+        raise Error("TypeError: a " + estimator + " member reads the given fold words as n float32 fold ids and "
+            + "0 or splits x n float32 roles (dense host views)")
+    return (ids.data, roles.data if roles.rows > 0 else 0, roles.rows * roles.cols)
 
 
 def _split_words_of(sides: MselSides) -> XlSplitWords:
@@ -1050,16 +1094,24 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         _dense(call[].weights, "sample_weight", estimator)
         if call[].weights.rows != n or call[].weights.cols != 1:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
-    var ids = List[Float32](length=max(n, 1), fill=0.0)
+    var folds_given = (call[].flags & XL_MEMBER_FOLDS_GIVEN) != 0
+    var ids = List[Float32]() if folds_given else List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
-    if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
-        # THE DOOR'S SPLIT ROUTE (lane typed-core-L1 wave 4e): the public
-        # door's own splits (`_xl_cv_splits`) and helper table, the same two
-        # RUNs as its `_xl_cv_fold_ids_f32`; word 6 is not read.
-        var given_words = _given_words(call)
-        folds = len(given_words.train)
-        _cv_fold_words_at(call[].route.fourth, given_words, n, estimator, Int(ids.unsafe_ptr()), roles)
+    var ids_at = Int(ids.unsafe_ptr())
+    var roles_at = 0
+    var role_count = 0
+    if folds_given:
+        # THE DOOR'S FOLD WORDS (lane R2-LIN): the door ran the RUNs at the
+        # old door's place; word 6 is its split count
+        var given = _folds_given(call, n, folds, estimator)
+        ids_at = given[0]
+        roles_at = given[1]
+        role_count = given[2]
+    elif (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
+        # the door's split rows alone are no longer this kind's route (lane
+        # R2-LIN: the door runs the fold RUNs itself, XL_MEMBER_FOLDS_GIVEN)
+        raise Error("member ABI: MEMBER_SPLITS_GIVEN on " + estimator + " needs XL_MEMBER_FOLDS_GIVEN")
     elif p[6] < 0.0:
         var sides = _cv_sides(p[6], n, 0, 0, call[].y.data, _given_at(call), call[].y_given.dtype, spec)
         folds = sides.splits()
@@ -1071,19 +1123,22 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
             raise Error("Cannot have number of splits n_splits=" + String(folds) + " greater than the "
                 + "number of samples: n_samples=" + String(n) + ".")
         xl_kfold_ids_f32_run(Int(ids.unsafe_ptr()), n, folds)  # the door's body (x_linear/cv_fold_ids_run.mojo)
-    var listed_roles = len(roles) > 0
+    if not folds_given and len(roles) > 0:
+        roles_at = Int(roles.unsafe_ptr())
+        role_count = len(roles)
+    var listed_roles = role_count > 0
     var weighted = 1 if (given or listed_roles) else 0
-    var y_size = (2 + weighted) * n + len(roles)
+    var y_size = (2 + weighted) * n + role_count
     var parts = List[Float32](length=y_size, fill=0.0)
     unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
-    unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=ids.unsafe_ptr(), count=n)
+    unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=ids_at), count=n)
     if weighted == 1:
         if given:
             unsafe_memcpy(dest=parts.unsafe_ptr() + 2 * n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
         else:
             _fill_f32(Int(parts.unsafe_ptr()) + 4 * 2 * n, n, 1.0)  # per-split roles ride the weighted arm
     if listed_roles:
-        unsafe_memcpy(dest=parts.unsafe_ptr() + 3 * n, src=roles.unsafe_ptr(), count=len(roles))
+        unsafe_memcpy(dest=parts.unsafe_ptr() + 3 * n, src=_F32P(unsafe_from_address=roles_at), count=role_count)
     _ = len(ids)
     _ = len(roles)
     var ip: List[Int] = [Int(p[2]), intercept, grid, folds, ratios, 1 if explicit else 0, 1 if p[5] != 0.0 else 0,
@@ -1759,23 +1814,35 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     best C | n_iter | scores (folds x C)].
     Public door routes (lane typed-core-L1 wave 4h,
     providers/python/member_xlinear_boundary_door.mojo
-    `xl_logistic_cv_public_fit`): MEMBER_SPLITS_GIVEN, THE DOOR'S SPLIT
-    ROUTE (its own `_xl_cv_splits` and helper table, the same two RUNs as its
-    `_xl_cv_fold_ids_f32`, the explicit word; word 4 is not read);
+    `xl_logistic_cv_public_fit`): MEMBER_SPLITS_GIVEN | XL_MEMBER_FOLDS_GIVEN,
+    THE DOOR'S FOLD WORDS (its own `_xl_cv_splits`, the fold-id / role RUNs
+    run by the door at the old door's place, lane R2-LIN; word 4 its split
+    count, the explicit word);
     MEMBER_CW_GIVEN (+ _BALANCED), the door's own class-weight table
     (`xl_class_weights_unpack`) in `y_given`, in place of word 5 and its tail
     (the fit weights then present, as the door's `class_weight is not None`)."""
     var estimator = _name(slot)
     var folds = Int(p[4])
     var splits_given = (call[].flags & MEMBER_SPLITS_GIVEN) != 0
+    var folds_given = (call[].flags & XL_MEMBER_FOLDS_GIVEN) != 0
     var explicit = splits_given or p[4] < 0.0
-    var ids = List[Float32](length=max(n, 1), fill=0.0)
+    var ids = List[Float32]() if folds_given else List[Float32](length=max(n, 1), fill=0.0)
     var roles = List[Float32]()
     var spec = MselSplitSpec()
-    if splits_given:
-        var given_words = _given_words(call)
-        folds = len(given_words.train)
-        _cv_fold_words_at(call[].route.fourth, given_words, n, estimator, Int(ids.unsafe_ptr()), roles)
+    var ids_at = Int(ids.unsafe_ptr())
+    var roles_at = 0
+    var role_count = 0
+    if folds_given:
+        # THE DOOR'S FOLD WORDS (lane R2-LIN): the door ran the RUNs at the
+        # old door's place; word 4 is its split count
+        var given_fold = _folds_given(call, n, folds, estimator)
+        ids_at = given_fold[0]
+        roles_at = given_fold[1]
+        role_count = given_fold[2]
+    elif splits_given:
+        # the door's split rows alone are no longer this kind's route (lane
+        # R2-LIN: the door runs the fold RUNs itself, XL_MEMBER_FOLDS_GIVEN)
+        raise Error("member ABI: MEMBER_SPLITS_GIVEN on " + estimator + " needs XL_MEMBER_FOLDS_GIVEN")
     elif explicit:
         var sides = _cv_sides(p[4], n, call[].y.data, k, 0, 0, 0, spec)
         folds = sides.splits()
@@ -1796,15 +1863,18 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         _dense(call[].weights, "sample_weight", estimator)
         if call[].weights.rows != n or call[].weights.cols != 1:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
-    var weigh = given or cw_given or balanced or keyed or len(roles) > 0
-    var y_size = (4 if weigh else 2) * n + len(roles)
+    if not folds_given and len(roles) > 0:
+        roles_at = Int(roles.unsafe_ptr())
+        role_count = len(roles)
+    var weigh = given or cw_given or balanced or keyed or role_count > 0
+    var y_size = (4 if weigh else 2) * n + role_count
     var parts = List[Float32](length=y_size, fill=0.0)
     var base = Int(parts.unsafe_ptr())
     _codes_f32(call[].y.data, base, n)
     if explicit:
-        unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=ids.unsafe_ptr(), count=n)
-    if len(roles) > 0:
-        unsafe_memcpy(dest=parts.unsafe_ptr() + 4 * n, src=roles.unsafe_ptr(), count=len(roles))
+        unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=ids_at), count=n)
+    if role_count > 0:
+        unsafe_memcpy(dest=parts.unsafe_ptr() + 4 * n, src=_F32P(unsafe_from_address=roles_at), count=role_count)
     _ = len(ids)
     _ = len(roles)
     if weigh:

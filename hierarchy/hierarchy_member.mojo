@@ -357,6 +357,26 @@ def _release_resident(slot: _Slot, call: _Call) raises:
     _ = _driver(call).release(handle)
 
 
+def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
+    """THE FIRST-QUERY RACE (wave 7 round 3, lane R3-CLU; obligation 3 of
+    bindings/member_held_view_door.mojo THE SAFETY RULES): two first predicts
+    on one held state (two threads, the GIL released) both see no resident
+    reference set and both prepare one. The store's lock decides which handle
+    the slot keeps; the other copy is released at once (never leaked, never a
+    handle overwritten under a reader). Only the build path takes the lock
+    (once per fitted state; a predict that finds the handle takes none)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var spare = handle
+    shared_slot_lock(lock)
+    if slot[].handle < 0:
+        slot[].handle = handle
+        spare = -1
+    shared_slot_unlock(lock)
+    if spare >= 0:
+        _ = _driver(call).release(spare)
+
+
 def _drop_rows_slot(slot: _Slot) raises:
     """Free THE FITTED-ROWS SLOT (a new fit, an import, a free or the first export of the rows replace it). The
     resident reference set (if any) holds its own device copy."""
@@ -621,7 +641,7 @@ def _predict_words(slot: _Slot, call: _Call, q_word: Int, queries: Int, cols: In
     var refs = fold_x_word(slot[].rows_slot) if slot[].rows_slot >= 0 else slot[].reference_address()
     var labels = Int(slot[].labels.unsafe_ptr())
     if slot[].handle < 0 and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
-        slot[].handle = driver.prepare(agglo_reference_request(refs, labels, slot[].rows, d))
+        _resident_keep(slot, call, driver.prepare(agglo_reference_request(refs, labels, slot[].rows, d)))
     if slot[].handle >= 0:
         _ = driver.resident(agglo_resident_query(q_word, call[].dst.data, slot[].handle, queries, d))
         return

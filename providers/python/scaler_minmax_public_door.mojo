@@ -368,8 +368,8 @@ def minmax_public_partial_fit(model: PythonObject, source: PythonObject, run: Py
     var batch_d = captured[].metadata.source.cols
     # The operation's range words (the door passed its configuration's), clip, and the FITTED mode (partial_fit
     # never rewrites numeric_mode_).
-    var words = _words(fitted_mode, configuration[1], configuration[2], Bool(py=configuration[4]))
-    plan.params = words.copy()
+    # Moved into the plan (R1-PREP: no copy; `plan` lives to the end of the call, so `call.params` stays valid).
+    plan.params = _words(fitted_mode, configuration[1], configuration[2], Bool(py=configuration[4]))
     var call = member_call_of(plan, state)
     try:
         call.x = MemberMatrix(Int(py=classical_address(values)), n, batch_d)
@@ -391,7 +391,7 @@ def minmax_public_partial_fit(model: PythonObject, source: PythonObject, run: Py
         if loose:
             member_free(plan, call)
     _ = keeper
-    _ = words^
+    _ = len(plan.params)  # the call's parameter words live past the run
     return model
 
 
