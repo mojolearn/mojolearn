@@ -1811,6 +1811,7 @@ def _nc_public_predict(model: PythonObject, binding: PythonObject, source: Pytho
         with GILReleased(Python()):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
         var failure = _nc_refuse(error, model)
         raise failure^
     _ = held.keeper
@@ -1853,6 +1854,7 @@ def _nc_public_scored(model: PythonObject, args: PythonObject, context: PythonOb
         with GILReleased(Python()):
             _ = member_call(held.plan.member, operation, call)
     except error:
+        _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
         var failure = _nc_refuse(error, model)
         raise failure^
     _ = held.keeper
@@ -2148,6 +2150,7 @@ def _lp_public_query(model: PythonObject, binding: PythonObject, source: PythonO
         with GILReleased(Python()):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT if want_labels else MEMBER_OP_PREDICT_PROBA, call)
     except error:
+        _ = held.keeper  # obligation 1: the owner outlives the window on the raise edge too
         var failure = _lp_refuse(error, model)
         raise failure^
     _ = held.keeper  # the held owner (its state and pinned rows) through the member call above
