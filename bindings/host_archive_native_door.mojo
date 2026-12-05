@@ -33,12 +33,29 @@ from bindings.classical_archive_output_door import archive_f32_c_pack
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_cholesky import NativeCholeskyArchivePlan, NativeCholeskyArchiveSaved, native_cholesky_archive_members
 from core.native_archive_cholesky import native_cholesky_archive_plan, native_cholesky_archive_error
-from core.host_archive_gbdt import host_archive_gbdt_text
+from core.host_archive_gbdt import HostArchiveGBDT
+from std.collections import Dict
+from bindings.optimizer_public_words_unpack import stash_python_error
+from bindings.classical_archive_output_door import archive_member_pack, archive_numeric_pack
+from providers.python.array_layout_boundary_pack import native_shape_pack
+from core.native_archive_copy import archive_copy_bytes
+from core.native_archive_write import archive_contiguous_strides
+from core.native_archive_reader import (
+    NativeArchivePlan, archive_mark, archive_member, native_archive_untyped_members,
+    native_archive_forest_plan, native_archive_public_forest_plan,
+    native_archive_gbdt_plan, native_archive_gbdt_text_plan, native_archive_public_gbdt_plan,
+    native_archive_public_gbdt_ctr, native_archive_gbdt_dim, native_archive_public_gbdt_tail,
+    ARCHIVE_FOREST_OFFSETS, ARCHIVE_FOREST_COLID, ARCHIVE_FOREST_QUESVAL, ARCHIVE_FOREST_LEFT, ARCHIVE_FOREST_LEAVES,
+    ARCHIVE_FOREST_CLASSES, ARCHIVE_FOREST_FEATURES, ARCHIVE_FOREST_TREES, ARCHIVE_FOREST_OUTPUTS,
+    ARCHIVE_FOREST_DEPTH_CAP, ARCHIVE_FOREST_MAX_DEPTH, ARCHIVE_FOREST_MAX_FEATURES, ARCHIVE_MODE_FAST,
+    ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES, ARCHIVE_GBDT_FEATURES,
+    ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED, ARCHIVE_GBDT_CTR,
+)
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
 from umap.host_archive_native_run import _umap_whole, _umap_real
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
-from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, GBDT_IMPORTANCES_MEMBER
+from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD
 from bindings.py_balanced import py_item
 from bindings.host_input_native_door import host_archive_check_layout, host_archive_class_values
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object, host_archive_radius_refusals
@@ -47,8 +64,7 @@ from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_obje
 # bindings/host_archive_helpers_door.mojo, so the trees host's closure no longer holds this file; they are
 # imported back here for the loaders below.
 from bindings.host_archive_helpers_door import (
-    _archive_exact, host_archive_allocate, host_archive_gbdt_state, host_archive_category_map,
-    host_archive_neighbor_metric,
+    _archive_exact, host_archive_allocate, host_archive_gbdt_state_pack, host_archive_neighbor_metric,
 )
 
 
@@ -2284,45 +2300,88 @@ def host_archive_svm(cls: PythonObject, arrays: PythonObject, classifier: Bool, 
     return model
 
 
-def host_archive_forest(cls: PythonObject, arrays: PythonObject, fmt: String,
-                        context: PythonObject) raises -> PythonObject:
+# ---- The typed reader's adapter (lane ARCH, wave 6): UNPACK -> ONE typed reader call
+# (core/native_archive_reader.mojo, Python-free: the schema checks the old Python-naming builders made, moved)
+# -> PACK (the estimator and its public fields, built from the plan's blocks as the old builders built them).
+
+def host_archive_refusal(text: String, members: List[NativeArchiveDecoded], path: PythonObject,
+                         context: PythonObject) raises -> String:
+    """The reader's refusal with its marks replaced (failure path only): `W`
+    by `mojolearn: {path!r}`, `R:name` by `repr()` of the saved text `name`
+    as the old loader read it (`_archive_string` of the published member)."""
+    var mark = archive_mark()
+    if mark not in text:
+        return text
+    var parts = text.split(mark)
+    var result = String("")
+    for i in range(len(parts)):  # small-loop(parts): the marks of one refusal
+        var part = String(parts[i])
+        if i % 2 == 0:
+            result += part
+        elif part == "W":
+            result += host_archive_where(path, context)
+        else:
+            var name = String(part.split(":")[1])
+            result += _archive_builtin_repr(host_archive_text_pack(members, name, context))
+    return result
+
+
+def host_archive_text_pack(members: List[NativeArchiveDecoded], name: String, context: PythonObject) raises -> PythonObject:
+    """The saved text `name` as the Python str the old loaders read and
+    published (`_archive_string` of the published member; the reader has
+    checked it)."""
+    var arrays = Python.dict()
+    py_setitem(arrays, PythonObject(name), archive_member_pack(members[archive_member(members, name)], context))
+    return _archive_string(arrays, name, context)
+
+
+def host_archive_exact_pack(member: NativeArchiveDecoded, dtype: String, context: PythonObject) raises -> PythonObject:
+    """A stored array as the old loaders published it (`_archive_exact`): the
+    member's Array, or for a Fortran member of rank >= 2 a C-order Array.
+    That one is gathered straight from the member's bytes into its final
+    storage (one copy; the old loader published the member, then reordered
+    it into a second)."""
+    if not member.layout.fortran or len(member.layout.shape) < 2:
+        return archive_numeric_pack(member, context)
+    var result = host_archive_typed(native_shape_pack(member.layout.shape), dtype, context)
+    var strides = archive_contiguous_strides(member.layout.shape, member.layout.width, True)
+    archive_copy_bytes(member.layout.payload.address, member.layout.shape, strides, member.layout.count,
+                       member.layout.width, Int(py=classical_address(result)))
+    _ = member
+    return result
+
+
+def host_archive_utf8_pack(member: NativeArchiveDecoded, context: PythonObject) raises -> PythonObject:
+    """`bytes(model).decode("utf-8")` of a `<u1` text member: CPython's strict
+    UTF-8 codec over the member's bytes, one copy (the old loader made three:
+    the published Array, `bytes`, the str), the same UnicodeDecodeError."""
+    if member.layout.fortran and len(member.layout.shape) >= 2:
+        var ordered = host_archive_exact_pack(member, "<u1", context)
+        return py_call(py_call(builtin_types()[].t_bytes, ordered._mv).decode, "utf-8")
+    var raw = cpython_table()[].PyUnicode_DecodeUTF8(member.layout.payload.address, member.layout.payload.size, 0)
+    if not raw:
+        var failure = stash_python_error()
+        raise failure^
+    _ = member
+    return PythonObject(from_owned=raw)
+
+
+def host_archive_forest(cls: PythonObject, members: List[NativeArchiveDecoded], fmt: String, path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """`HostForest.from_file` / `host_model` of a forest file: the saving
+    estimator's registered kind (first, as before), the reader, the binding
+    checks, PACK."""
     var nk = host_tree_archive_keys()
-    var estimator = _archive_string(arrays, "estimator", context)
+    var numpy = classical_numpy(context)
+    var estimator = host_archive_text_pack(members, "estimator", context)
     var metadata = py_item(context, nk[].k_host_archive_forest_estimators)[estimator]
     var groves = fmt.endswith("-parallel-groves-1")
-    if groves:
-        var mode = _archive_string(arrays, "numeric_mode", context)
-        if String(py=py_call(py_call(mode.strip).lower)) != "identical":
-            raise Error("parallel_groves archives must be saved under numeric_mode='identical'")
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    if Int(py=meta.ndim) != 1 or Int(py=meta.size) < 3:
-        raise Error("saved forest metadata must hold at least three fields")
-    var features = classical_i64(meta, 0)
-    var trees = classical_i64(meta, 1)
-    var outputs = classical_i64(meta, 2)
-    if features < 1 or trees < 1 or outputs < 1:
-        raise Error("saved forest features, trees and outputs must be positive")
-    var colid = _archive_exact(arrays, "colid", "<i4", context)
-    var nodes = Int(py=colid.size)
-    if Int(py=colid.ndim) != 1 or String(colid.order) != "C" or nodes < trees:
-        raise Error("saved forest column array does not match its tree count")
-    var offsets = host_archive_count(arrays, "offsets", "<i4", trees + 1, context, True)
-    var thresholds = host_archive_count(arrays, "quesval", "<f4", nodes, context, True)
-    var left = host_archive_count(arrays, "left_child", "<i4", nodes, context, True)
-    var leaves = _archive_exact(arrays, "leaves", "<f4", context)
-    if Int(py=leaves.ndim) != 1 or Int(py=leaves.size) // outputs != nodes or Int(py=leaves.size) % outputs != 0:
-        raise Error("saved forest leaves do not match its nodes and outputs")
-    if Int(py=offsets._mv[0]) != 0 or Int(py=offsets._mv[trees]) != nodes:
-        raise Error("saved forest offsets do not cover its node array")
     var classifier = Bool(py=metadata[1])
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var classes = Optional[PythonObject]()
-    if py_contains(arrays, nk[].k_classes):
-        classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
-    if classifier and (not classes or len(classes.value()) != outputs):
-        raise Error("saved forest classifier must carry num_outputs classes")
-    if not classifier and outputs != 1:
-        raise Error("saved forest regressor must carry one output")
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_forest_plan(members, numpy, print_mode, groves, classifier)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     var module = py_item(context, nk[].k_host_archive_forest_binding)
     if module is None:
         raise Error("ImportError: " + String(py_item(context, nk[].k_host_archive_forest_binding_error)))
@@ -2333,81 +2392,72 @@ def host_archive_forest(cls: PythonObject, arrays: PythonObject, fmt: String,
     py_setitem(fields, nk[].k_estimator, estimator)
     py_setitem(fields, nk[].k_family, metadata[0])
     py_setitem(fields, nk[].k_is_classifier, classifier)
-    # The file's `device` member is read for its refusal only; a loaded model
+    # The file's `device` member is read for its refusal only (by the reader); a loaded model
     # carries device=None, this installation's device, as every other loader
     # of this door writes it (lane dw-core round 2).
-    if py_contains(arrays, nk[].k_device):
-        _ = _archive_string(arrays, "device", context)
     py_setitem(fields, nk[].k_device, PythonObject(None))
     py_setitem(fields, nk[].k__inference_engine, "parallel_groves" if groves else "sequential")
     py_setitem(fields, nk[].k__groves, PythonObject(None))
-    py_setitem(fields, nk[].k__offsets, offsets)
-    py_setitem(fields, nk[].k__colid, colid)
-    py_setitem(fields, nk[].k__quesval, thresholds)
-    py_setitem(fields, nk[].k__left_child, left)
-    py_setitem(fields, nk[].k__leaves, leaves)
-    py_setitem(fields, nk[].k_n_features_in_, features)
-    py_setitem(fields, nk[].k__n_trees, trees)
-    py_setitem(fields, nk[].k__num_outputs, outputs)
+    py_setitem(fields, nk[].k__offsets, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_OFFSETS]], context))
+    py_setitem(fields, nk[].k__colid, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_COLID]], context))
+    py_setitem(fields, nk[].k__quesval, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_QUESVAL]], context))
+    py_setitem(fields, nk[].k__left_child, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_LEFT]], context))
+    py_setitem(fields, nk[].k__leaves, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_LEAVES]], context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_FOREST_FEATURES])
+    py_setitem(fields, nk[].k__n_trees, plan.ints[ARCHIVE_FOREST_TREES])
+    py_setitem(fields, nk[].k__num_outputs, plan.ints[ARCHIVE_FOREST_OUTPUTS])
     py_setitem(fields, nk[].k__binding, module)
     if classifier:
-        py_setitem(fields, nk[].k_classes_, classes.value())
-        py_setitem(fields, nk[].k_n_classes_, len(classes.value()))
+        var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_FOREST_CLASSES]], context), context)
+        py_setitem(fields, nk[].k_classes_, classes)
+        py_setitem(fields, nk[].k_n_classes_, len(classes))
     return model
 
 
-def host_archive_meta_word(meta: PythonObject, index: Int) raises -> Int:
-    """`int(meta[index])` of a 1-D int64 member, refused past its end as
-    `Array.__getitem__` refused it."""
-    var size = Int(py=meta.size)
-    if index >= size:
-        raise Error("IndexError: mojolearn: index " + String(index) + " out of range for axis 0 of size " + String(size))
-    return classical_i64(meta, index)
-
-
-def host_archive_public_forest(cls: PythonObject, arrays: PythonObject, fmt: String, extra: Bool,
-                               path: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_archive_public_forest(cls: PythonObject, members: List[NativeArchiveDecoded], fmt: String, extra: Bool,
+                               path: PythonObject, context: PythonObject, print_mode: Int) raises -> PythonObject:
     """`RandomForest*.load` / `ExtraTrees*.load` / `DecisionTree*.load`:
     the public estimator exactly as the Python loader built it from
-    `cls.__new__(cls)`, with its refusals in its order. `extra` reads the
-    three extra-trees meta fields."""
+    `cls.__new__(cls)`, its refusals (the reader's) in its order. `extra`
+    reads the three extra-trees meta fields."""
     var nk = host_tree_archive_keys()
-    var saved = _archive_string(arrays, "estimator", context)
-    if String(py=saved) != String(py=cls.__name__):
-        raise Error(host_archive_where(path, context) + " was saved by " + String(saved) + ", not " + String(cls.__name__))
+    var groves = fmt.endswith("-parallel-groves-1")
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_public_forest_plan(members, classical_numpy(context), print_mode,
+                                                 String(py=cls.__name__), groves, extra)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    # The file's `device` member is read for its refusal only; a loaded model
+    # The file's `device` member is read for its refusal only (by the reader); a loaded model
     # carries device=None, this installation's device (lane dw-trees).
-    _ = _archive_string(arrays, "device", context)
     py_setitem(fields, nk[].k_device, PythonObject(None))
     # The 0.8.55 `ForestProtocol._restore_inference_metadata`.
-    if fmt.endswith("-parallel-groves-1"):
+    if groves:
         py_setitem(fields, nk[].k_inference_engine, "parallel_groves")
         py_setitem(fields, nk[].k_inference_engine_, "parallel_groves")
-        var mode = py_call(py_call(_archive_string(arrays, "numeric_mode", context).strip).lower)
-        if String(py=mode) != "fast" and String(py=mode) != "identical":
-            raise Error("numeric_mode must be fast, identical or None")
+        # `numeric_mode.strip().lower()`, which the reader admitted as exactly one of the two words.
+        var mode = PythonObject("fast" if plan.flags == ARCHIVE_MODE_FAST else "identical")
         py_setitem(fields, nk[].k_numeric_mode, mode)
         py_setitem(fields, nk[].k__fit_numeric_mode, mode)
     else:
         py_setitem(fields, nk[].k_inference_engine, "sequential")
         py_setitem(fields, nk[].k_inference_engine_, "sequential")
-    py_setitem(fields, nk[].k__offsets, _archive_exact(arrays, "offsets", "<i4", context))
-    py_setitem(fields, nk[].k__colid, _archive_exact(arrays, "colid", "<i4", context))
-    py_setitem(fields, nk[].k__quesval, _archive_exact(arrays, "quesval", "<f4", context))
-    py_setitem(fields, nk[].k__left_child, _archive_exact(arrays, "left_child", "<i4", context))
-    py_setitem(fields, nk[].k__leaves, _archive_exact(arrays, "leaves", "<f4", context))
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    py_setitem(fields, nk[].k_n_features_in_, host_archive_meta_word(meta, 0))
-    py_setitem(fields, nk[].k__n_trees, host_archive_meta_word(meta, 1))
-    py_setitem(fields, nk[].k__num_outputs, host_archive_meta_word(meta, 2))
+    py_setitem(fields, nk[].k__offsets, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_OFFSETS]], "<i4", context))
+    py_setitem(fields, nk[].k__colid, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_COLID]], "<i4", context))
+    py_setitem(fields, nk[].k__quesval, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_QUESVAL]], "<f4", context))
+    py_setitem(fields, nk[].k__left_child, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_LEFT]], "<i4", context))
+    py_setitem(fields, nk[].k__leaves, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_LEAVES]], "<f4", context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_FOREST_FEATURES])
+    py_setitem(fields, nk[].k__n_trees, plan.ints[ARCHIVE_FOREST_TREES])
+    py_setitem(fields, nk[].k__num_outputs, plan.ints[ARCHIVE_FOREST_OUTPUTS])
     if extra:
-        py_setitem(fields, nk[].k_depth_cap_bound_, host_archive_meta_word(meta, 3) != 0)
-        py_setitem(fields, nk[].k_max_depth_resolved_, host_archive_meta_word(meta, 4))
-        py_setitem(fields, nk[].k_max_features_, host_archive_meta_word(meta, 5))
-    if py_contains(arrays, nk[].k_classes):
-        var classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
+        py_setitem(fields, nk[].k_depth_cap_bound_, plan.ints[ARCHIVE_FOREST_DEPTH_CAP] != 0)
+        py_setitem(fields, nk[].k_max_depth_resolved_, plan.ints[ARCHIVE_FOREST_MAX_DEPTH])
+        py_setitem(fields, nk[].k_max_features_, plan.ints[ARCHIVE_FOREST_MAX_FEATURES])
+    if plan.blocks[ARCHIVE_FOREST_CLASSES] >= 0:
+        var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_FOREST_CLASSES]], context), context)
         py_setitem(fields, nk[].k_classes_, classes)
         py_setitem(fields, nk[].k_n_classes_, len(classes))
     # The former `_mojolearn_after_fit` after a load: the five model arrays
@@ -2426,49 +2476,41 @@ def host_archive_public_forest(cls: PythonObject, arrays: PythonObject, fmt: Str
     return model
 
 
-def host_archive_feature_importances(arrays: PythonObject, n_features: Int, context: PythonObject) raises -> PythonObject:
-    """The fit's `feature_importances_` saved with a gradient-boosting model
-    (lane mf-imp6: float64, one per input column), or None for a file
-    without the member. The ONE read for both loaders, as the category map's;
-    a member of another length is refused as corrupt."""
-    if not py_contains(arrays, PythonObject(GBDT_IMPORTANCES_MEMBER)):
-        return PythonObject(None)
-    var values = _archive_exact(arrays, GBDT_IMPORTANCES_MEMBER, "<f8", context)
-    if Int(py=values.size) != n_features:
-        raise Error("the saved feature importances hold " + String(Int(py=values.size)) + " values for "
-                    + String(n_features) + " features; the file is corrupt")
-    return values
-
-
-def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_archive_gbdt(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                      context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """`HostGBDT.from_file` / `host_model` of a gradient-boosting file: the
+    saving class's losses (one table lookup), the reader's first part,
+    CPython's decode of the model text, the reader's second part (the parse
+    and its cross-checks, the binding check, the mode, the category map and
+    importances), PACK."""
     var nk = host_tree_archive_keys()
-    var estimator = _archive_string(arrays, "estimator", context)
-    var loss = _archive_string(arrays, "loss", context)
+    var numpy = classical_numpy(context)
+    var estimator = host_archive_text_pack(members, "estimator", context)
     var losses = py_item(context, nk[].k_host_archive_gbdt_estimators)[estimator]
-    if losses is not None and not py_contains(losses, loss):
-        raise Error("mojolearn: a " + String(estimator) + " archive with loss " + String(loss) + "; that class saves " + String(py=py_call(PythonObject(", ").join, losses)) + " only, the file is corrupt")
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    if Int(py=meta.ndim) != 1 or Int(py=meta.size) < 3:
-        raise Error("saved gradient boosting metadata needs at least three fields")
-    var bias = _archive_exact(arrays, "bias", "<f8", context)
-    if Int(py=bias.size) < 1:
-        raise Error("saved gradient boosting bias is empty")
-    var stored = _archive_exact(arrays, "model", "<u1", context)
-    var raw = py_call(builtin_types()[].t_bytes, stored._mv)
-    var text = py_call(raw.decode, "utf-8")
-    var state = host_archive_gbdt_state(text, context)
-    if classical_i64(meta, 0) != Int(py=py_item(state, nk[].k_n_input_features)) or classical_i64(meta, 1) != Int(py=py_item(state, nk[].k_dim)):
-        raise Error("saved gradient boosting metadata disagrees with its model text")
-    if classical_f64(bias, 0) != Float64(py=py_item(state, nk[].k_bias)):
-        raise Error("saved gradient boosting bias disagrees with its model text")
+    var names = List[String]()
+    if losses is not None:
+        for i in range(len(losses)):  # small-loop(losses): the class's fixed saved losses
+            names.append(String(py=losses[i]))
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_gbdt_plan(members, numpy, print_mode, String(py=estimator), names, losses is None)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var text = host_archive_utf8_pack(members[plan.blocks[ARCHIVE_GBDT_MODEL]], context)
     var module = py_item(context, nk[].k_host_archive_forest_binding)
+    var binding_error = String("")
     if module is None:
-        raise Error("ImportError: " + String(py_item(context, nk[].k_host_archive_forest_binding_error)))
+        binding_error = String(py_item(context, nk[].k_host_archive_forest_binding_error))
+    var parsed = HostArchiveGBDT(Dict[String, List[Int32]](), Dict[String, List[Float32]](), Dict[String, Int](), 0.0, False)
+    try:
+        parsed = native_archive_gbdt_text_plan(members, plan, numpy, print_mode, binding_error, module is not None)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var state = host_archive_gbdt_state_pack(parsed, context)
+    var loss = host_archive_text_pack(members, "loss", context)
     var mode = PythonObject(None)
-    if py_contains(arrays, nk[].k_numeric_mode):
-        mode = _archive_string(arrays, "numeric_mode", context)
-        if String(mode) != "fast" and String(mode) != "identical":
-            raise Error("invalid saved numeric_mode")
+    if plan.flags != 0:
+        mode = host_archive_text_pack(members, "numeric_mode", context)
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_estimator, estimator)
@@ -2480,7 +2522,8 @@ def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonOb
     py_setitem(fields, nk[].k_n_model_columns_, py_item(state, nk[].k_n_features))
     py_setitem(fields, nk[].k_approx_dim_, py_item(state, nk[].k_dim))
     py_setitem(fields, nk[].k_bias_, py_item(state, nk[].k_bias))
-    py_setitem(fields, nk[].k_n_classes_, PythonObject(None) if classical_i64(meta, 2) < 0 else PythonObject(classical_i64(meta, 2)))
+    var classes = plan.ints[0]
+    py_setitem(fields, nk[].k_n_classes_, PythonObject(None) if classes < 0 else PythonObject(classes))
     py_setitem(fields, nk[].k_is_classifier, py_contains(py_item(context, nk[].k_host_archive_gbdt_classification_losses), loss))
     py_setitem(fields, nk[].k_has_proba, py_contains(py_item(context, nk[].k_host_archive_gbdt_proba_losses), loss))
     py_setitem(fields, nk[].k__binding, module)
@@ -2491,60 +2534,41 @@ def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonOb
     # predicted on its Float32 words (wrong answers) and the digest lacked
     # the map. Held only when the file has one: a file without it loads
     # the same fields as before (no per-call cost in host_tree_fields).
-    var category_map = host_archive_category_map(arrays, context)
-    if category_map is not None:
-        py_setitem(fields, nk[].k_category_map_, category_map)
+    if plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP] >= 0:
+        py_setitem(fields, nk[].k_category_map_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]], "<i8", context))
     # lane mf-imp6: the fit's feature importances saved with the model
     # (HostGBDT.feature_importances_); held only when the file has them.
-    var importances = host_archive_feature_importances(arrays, Int(py=py_item(state, nk[].k_n_input_features)), context)
-    if importances is not None:
-        py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD), importances)
+    if plan.blocks[ARCHIVE_GBDT_IMPORTANCES] >= 0:
+        py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD),
+                   host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_IMPORTANCES]], "<f8", context))
     return model
 
 
-def _archive_one_string(value: PythonObject) raises -> PythonObject:
-    """`ensemble._one_string`: the single str a loaded member holds, or
-    None."""
-    var b = builtin_types()
-    var item = value
-    while py_type(item) is b[].t_list or py_type(item) is b[].t_tuple:  # driver-loop: over the nesting depth of a stored string field
-        if len(item) != 1:
-            return PythonObject(None)
-        item = item[0]
-    if py_type(item) is b[].t_str:
-        return item
-    return PythonObject(None)
-
-
-def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                             context: PythonObject) raises -> PythonObject:
+def host_archive_public_gbdt(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                             context: PythonObject, print_mode: Int) raises -> PythonObject:
     """`GradientBoosting.load` (and OrderedRMSE / FeatureFreq, which
     inherit it): the model exactly as the Python loader built it from
-    `cls.__new__(cls)`, with its refusals in its order. The output
+    `cls.__new__(cls)`, its refusals (the reader's) in its order. The output
     dimension comes from the model text through the GBDT binding's
     `gbdt_model_dim` (or, for a CTR text on the CPU binding, the native
-    text reader), as the loader read it."""
+    text reader), as the loader read it, between the reader's two parts."""
     var nk = host_tree_archive_keys()
     var b = builtin_types()
-    var saved = _archive_string(arrays, "estimator", context)
-    if String(py=saved) != String(py=cls.__name__):
-        raise Error(host_archive_where(path, context) + " was saved by " + String(saved) + ", not " + String(cls.__name__))
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_public_gbdt_plan(members, classical_numpy(context), print_mode, String(py=cls.__name__))
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_numeric_mode, PythonObject(None))
-    if py_contains(arrays, nk[].k_numeric_mode):
-        var mode = _archive_one_string(py_item(arrays, nk[].k_numeric_mode))
-        if mode is None:
-            raise Error("mojolearn: saved numeric_mode must be one string")
-        if String(mode) != "fast" and String(mode) != "identical":
-            raise Error("mojolearn: invalid saved numeric_mode " + _archive_builtin_repr(mode))
-        py_setitem(fields, nk[].k_numeric_mode, mode)
-    py_setitem(fields, nk[].k_loss, _archive_string(arrays, "loss", context))
-    var stored = _archive_exact(arrays, "model", "<u1", context)
-    var text = py_call(py_call(b[].t_bytes, stored._mv).decode, "utf-8")
+    if plan.flags != 0:
+        py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_loss, host_archive_text_pack(members, "loss", context))
+    var text = host_archive_utf8_pack(members[plan.blocks[ARCHIVE_GBDT_MODEL]], context)
     py_setitem(fields, nk[].k_model_, text)
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    py_setitem(fields, nk[].k_n_features_in_, host_archive_meta_word(meta, 0))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_GBDT_FEATURES])
+    native_archive_public_gbdt_ctr(members, plan)
     # `obj._bind("_mojolearn_gbdt")`: the saved mode, else the process default.
     var mode = py_item(fields, nk[].k_numeric_mode)
     if mode is None:
@@ -2563,9 +2587,7 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
         raise Error("numeric_mode must be fast, identical or None")
     if py_type(table) is b[].t_str:
         raise Error(String(table))
-    var t = String(text)
-    var ctr = ("\nctr_columns " in t or t.startswith("ctr_columns ") or "\nctr_table " in t or t.startswith("ctr_table ")
-               or "\ntensor_ctr_registry " in t or t.startswith("tensor_ctr_registry "))
+    var ctr = (plan.flags & ARCHIVE_GBDT_CTR) != 0
     # call-table: sibling entry. gbdt_vendor and gbdt_model_dim are the GBDT
     # images' exports; their native entry is the gbdt table of lane
     # calltable-gbdt-forest-dart (core/gbdt_entry_table.mojo, which publishes
@@ -2574,33 +2596,35 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
     var cpu = vendor is not None and String(py_call(b[].t_str, py_call(vendor))) == "cpu"
     var dim = 0
     if ctr and cpu:
-        dim = Int(py=py_item(host_archive_gbdt_state(text, context), nk[].k_dim))
+        # The native text reader's dimension (the old loader built the whole host state dict for it).
+        dim = native_archive_gbdt_dim(members)
     else:
         var entry = py_get(table, nk[].k_gbdt_model_dim)
         if entry is None:
             raise Error("AttributeError: the GBDT binding has no gbdt_model_dim")
         dim = Int(py=py_call(entry, text))  # call-table: sibling entry (gbdt table, see above)
     py_setitem(fields, nk[].k_approx_dim_, PythonObject(dim))
-    var saved_dim = host_archive_meta_word(meta, 1)
-    if dim != saved_dim:
-        raise Error(host_archive_where(path, context) + " stores approx_dim " + String(saved_dim) + " but "
-                    + "its model text holds " + String(dim) + "; the file is "
-                    + "corrupt")
-    var classes = host_archive_meta_word(meta, 2)
+    try:
+        native_archive_public_gbdt_tail(members, plan, dim)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var classes = plan.ints[ARCHIVE_GBDT_CLASSES]
     py_setitem(fields, nk[].k_n_classes_, PythonObject(None) if classes < 0 else PythonObject(classes))
-    var best = host_archive_meta_word(meta, 3)
+    var best = plan.ints[ARCHIVE_GBDT_BEST]
     py_setitem(fields, nk[].k_best_iteration_, PythonObject(None) if best < 0 else PythonObject(best))
-    py_setitem(fields, nk[].k_stopped_early_, PythonObject(host_archive_meta_word(meta, 4) != 0))
-    var bias = _archive_exact(arrays, "bias", "<f8", context)
-    if Int(py=bias.size) < 1:
-        raise Error("IndexError: list index out of range")
-    py_setitem(fields, nk[].k_bias_, PythonObject(classical_f64(bias, 0)))
+    py_setitem(fields, nk[].k_stopped_early_, PythonObject(plan.ints[ARCHIVE_GBDT_STOPPED] != 0))
+    py_setitem(fields, nk[].k_bias_, PythonObject(plan.reals[0]))
     py_setitem(fields, nk[].k_loss_curve_, PythonObject(None))
     py_setitem(fields, nk[].k_test_loss_curve_, PythonObject(None))
-    py_setitem(fields, nk[].k_category_map_, host_archive_category_map(arrays, context))
+    var category_map = PythonObject(None)
+    if plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP] >= 0:
+        category_map = host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]], "<i8", context)
+    py_setitem(fields, nk[].k_category_map_, category_map)
     # lane mf-imp6: the fit's feature importances saved with the model (None without the member)
-    py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD),
-               host_archive_feature_importances(arrays, Int(py=py_item(fields, nk[].k_n_features_in_)), context))
+    var importances = PythonObject(None)
+    if plan.blocks[ARCHIVE_GBDT_IMPORTANCES] >= 0:
+        importances = host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_IMPORTANCES]], "<f8", context)
+    py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD), importances)
     return model
 
 
@@ -2672,6 +2696,8 @@ struct HostArchivePacked(Movable):
     var value: PythonObject
     var fmt: String
     var estimator: String
+    # The format was read by the typed reader while the decoded members were alive: `value` is the model.
+    var built: Bool
 
     def __init__(out self):
         self.cls = PythonObject(None)
@@ -2679,6 +2705,7 @@ struct HostArchivePacked(Movable):
         self.value = PythonObject(None)
         self.fmt = ""
         self.estimator = ""
+        self.built = False
 
 
 def host_archive_unpack(path: PythonObject, context: PythonObject,
@@ -2745,11 +2772,13 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
         if not matched:
             raise Error("model archive was saved by a different estimator")
         cls = requested_class
+    var public = Bool(public_owner)
     var result = HostArchivePacked()
     result.cls = cls
     result.public_owner = public_owner^
     result.fmt = fmt
     result.estimator = estimator
+    result.built = True
     if fmt == "mojolearn-scaler-1" and estimator == "MinMaxScaler":
         result.value = minmax_archive_decoded(cls, members, context, print_mode)
     elif fmt == "mojolearn-linear-2" or fmt == "mojolearn-linear-1":
@@ -2758,11 +2787,46 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
         result.value = standard_archive_decoded(cls, members, context, print_mode)
     elif fmt == "mojolearn-cholesky-1":
         result.value = host_archive_cholesky_decoded(cls, members, path, context, print_mode)
+    # The typed reader's formats (lane ARCH; core/native_archive_reader.mojo): the members the old
+    # builders read through the published dict are read from the decoded members, which stay alive
+    # here; `native_archive_admit_members` keeps the one refusal that publishing every member made.
+    elif fmt == "mojolearn-gbdt-1":
+        _host_archive_admit(members, context)
+        if public:
+            result.value = host_archive_public_gbdt(cls, members, path, context, print_mode)
+        else:
+            result.value = host_archive_gbdt(cls, members, path, context, print_mode)
+    elif public and (fmt.startswith("mojolearn-randomforest-1") or fmt.startswith("mojolearn-extratrees-1")):
+        _host_archive_admit(members, context)
+        result.value = host_archive_public_forest(cls, members, fmt, fmt.startswith("mojolearn-extratrees-1"), path,
+                                                  context, print_mode)
+    elif not _host_archive_untyped_tag(fmt, context) and py_contains(py_item(context, nk[].k_host_archive_forest_formats), fmt):
+        _host_archive_admit(members, context)
+        result.value = host_archive_forest(cls, members, fmt, path, context, print_mode)
     else:
         # Families awaiting typed schema migration retain their original PACK;
         # decode warnings/errors were already emitted exactly once above.
+        result.built = False
         result.value = archive_members_pack(members, context, False)
     return result^
+
+
+def _host_archive_admit(members: List[NativeArchiveDecoded], context: PythonObject) raises:
+    """The one refusal the old loaders' publication of every member could make
+    before the schema checks, kept: each member of a dtype no Array holds is
+    published as the old loader published it (and dropped), so it refuses
+    exactly as it did (`native_archive_untyped_members`; none in a file
+    Mojolearn wrote)."""
+    var untyped = native_archive_untyped_members(members)
+    for i in range(len(untyped)):  # small-loop(untyped): such members of one file
+        _ = archive_member_pack(members[untyped[i]], context)
+
+
+def _host_archive_untyped_tag(fmt: String, context: PythonObject) raises -> Bool:
+    """A tag an earlier arm of `host_archive_build` reads before its forest-table arm (the ANN layout
+    table's tags), so the typed forest arm above never takes a file that arm would read."""
+    var nk = host_tree_archive_keys()
+    return py_contains(py_get(context, nk[].k_host_archive_ann_layouts, Python.dict()), fmt)
 
 
 def host_archive_build(path: PythonObject, context: PythonObject,
@@ -2775,8 +2839,7 @@ def host_archive_build(path: PythonObject, context: PythonObject,
     var estimator = decoded.estimator
     var arrays = decoded.value
     var model = PythonObject(None)
-    if ((fmt == "mojolearn-scaler-1" and (estimator == "MinMaxScaler" or estimator == "StandardScaler"))
-            or fmt == "mojolearn-linear-2" or fmt == "mojolearn-linear-1" or fmt == "mojolearn-cholesky-1"):
+    if decoded.built:
         model = decoded.value
     elif fmt == "mojolearn-pca-1" or fmt == "mojolearn-tsvd-1":
         model = host_archive_decomposition(cls, arrays, fmt == "mojolearn-pca-1", path, context)
@@ -2838,14 +2901,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_gpc(cls, arrays, path, context)
     elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
         model = host_archive_svm(cls, arrays, fmt == "mojolearn-svc-1", path, context)
-    elif Bool(public_owner) and (fmt.startswith("mojolearn-randomforest-1") or fmt.startswith("mojolearn-extratrees-1")):
-        model = host_archive_public_forest(cls, arrays, fmt, fmt.startswith("mojolearn-extratrees-1"), path, context)
-    elif Bool(public_owner) and fmt == "mojolearn-gbdt-1":
-        model = host_archive_public_gbdt(cls, arrays, path, context)
-    elif fmt == "mojolearn-gbdt-1":
-        model = host_archive_gbdt(cls, arrays, context)
-    elif py_contains(py_item(context, nk[].k_host_archive_forest_formats), fmt):
-        model = host_archive_forest(cls, arrays, fmt, context)
     else:
         raise Error("native host archive schema has not been implemented: " + fmt + "/" + estimator)
     if py_contains(py_item(context, nk[].k_host_archive_fitted_estimators), estimator):
