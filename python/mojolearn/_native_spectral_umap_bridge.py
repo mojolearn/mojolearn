@@ -11,8 +11,9 @@ _SYMBOLS = {
     "spectral": ("_mojolearn_spectral", (
         "spectral_native_api_v1", "spectral_numeric_mode",
         # The image's vendor word: spectral_embedding's resident-store slot
-        # (bindings/cfb_spectral_door.mojo `_se_scope_slot`) names the store by
-        # it; uncaptured, every call inside resident() raised AttributeError
+        # (providers/python/member_spectral_boundary_door.mojo `_se_route`, whose
+        # route vendor `_se_store_slot` names the store by) reads it; uncaptured,
+        # every call inside resident() raised AttributeError
         # (fn-spectral-embedding, L40S smoke of main 3cd641b37e; lane gs-fix).
         "spectral_vendor",
         # The by-name spectral fit, embedding and predict entries were deleted

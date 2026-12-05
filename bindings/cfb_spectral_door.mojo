@@ -9,18 +9,16 @@ from core.function_device_fitted import function_device_fitted
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from core.function_device import function_device_default
 from core.spectral_native_api import (
-    SPECTRAL_CAP_DENSE, SPECTRAL_DATASET, SPECTRAL_GRAPH, SPECTRAL_DENSE, SPECTRAL_CAP_AFFINITY, SPECTRAL_RBF,
-    SPECTRAL_KNN, SPECTRAL_KNN_REFUSED, SPECTRAL_CAP_DEV_STORE, SPECTRAL_DATASET_STORE, SPECTRAL_MODE,
+    SPECTRAL_CAP_AFFINITY, SPECTRAL_RBF,
+    SPECTRAL_KNN,
     SPECTRAL_DIFFMAP, SPECTRAL_DPT, SpectralInput, SpectralEmbeddingOptions, SpectralEmbeddingRequest,
 )
 from bindings.spectral_native_boundary_unpack import (
     SpectralConnection, SpectralRoutePins, spectral_embedding_run,
 )
-from bindings.function_scope_door import FunctionScope
-from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
-from core.device_route import device_vendor_code, device_mode_word
+from core.device_route import device_mode_word
 from std.python import Python, PythonObject
-from bindings.admitted_family_door import admit_family, admit_family_f64, admit_family_input
+from bindings.admitted_family_door import admit_family_f64, admit_family_input
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_input_unpack import admit_typed
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_fields, py_get
@@ -30,9 +28,7 @@ from core.csr_structure_check import (
     csr_structure_code, csr_structure_words, CSR_STRUCTURE_OFFSETS, CSR_STRUCTURE_COLUMN,
 )
 from core.family_cast_impl import family_min_f32
-from core.spectral_embedding_config import SpectralEmbeddingConfig
 from bindings.host_inference_scalars_door import host_inference_scalar
-from bindings.admitted_family_door import admit_family_refuse_empty
 from bindings.family_common_unpack import (
     FAMILY_F32P, family_repr,
 )
@@ -40,7 +36,7 @@ from bindings.family_common_pack import (
     family_call, family_array,
 )
 from std.python._cpython import GILReleased
-from bindings.spectral_affinity_boundary import SpectralAffinityRoom, spectral_rbf_run
+from bindings.spectral_affinity_boundary import SpectralAffinityRoom
 from core.spectral_preparation_api import (
     SpectralCOOCountRequest, SpectralCOOFillRequest, SpectralKNNRequest, SpectralAffinityStatus,
 )
@@ -57,9 +53,7 @@ from bindings.spectral_umap_routes_pack import (
     spectral_umap_route,
 )
 from bindings.native_loaded_module_door import native_loaded_module
-from bindings.family_raw_attr_pack import family_raw_get
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_validate_unpack import classical_estimator_name
 from bindings.classical_validate_run import classical_check_width
 from bindings.classical_exceptions_door import classical_require_fitted, classical_not_fitted_class
@@ -72,16 +66,16 @@ from providers.python.estimator_lifecycle_pyapi_unpack import (
 )
 from providers.python.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
 from spectral.cfb_spectral_run import (
-    _sc_refusal, _se_check_shape, spectral_eigenpairs_fit, spectral_csr_rows,
+    spectral_csr_rows,
 )
 from bindings.cluster_keys_unpack import cluster_keys
 from providers.python.member_spectral_boundary_door import (
-    spectral_public_fit, spectral_public_predict, spectral_public_binding,
+    spectral_public_fit, spectral_public_predict, spectral_public_binding, se_public_fit, se_public_function,
 )
 from bindings.py_balanced import py_item
 from bindings.cfb_spectral_admit_unpack import (
     SpectralPreparationConnection, _builtins, _routed, _int, _shape_of, _square, _as_i32, _is_sparse, _densified,
-    _Coo, _coo_room, _coo_of_triples, _sparse_triples, _x_decomp_input, _knn_admit, _seed, _EmbeddingOptionPins,
+    _Coo, _coo_room, _coo_of_triples, _sparse_triples, _knn_admit, _seed, _EmbeddingOptionPins,
     _se_validate_options, _se_validate,
 )
 
@@ -186,51 +180,11 @@ def _coo_triples(source: PythonObject, who: String, base: PythonObject, context:
     return room^
 
 
-def _dense_coo(m: PythonObject, who: String, base: PythonObject, context: PythonObject) raises -> _Coo:
-    var n_r = Int(py=m.shape[0])
-    var n_c = Int(py=m.shape[1])
-    var address = Int(py=classical_address(m)) if n_r * n_c else 0
-    var result = _dense_coo_span(address, n_r, n_c, who, base, context)
-    _ = m
-    return result^
-
-
-def _dense_coo_span(address: Int, n_r: Int, n_c: Int, who: String,
-                    base: PythonObject, context: PythonObject) raises -> _Coo:
-    """The existing row-major count/fill path over an owned native span."""
-    var nnz = 0
-    var connection: Optional[SpectralPreparationConnection] = None
-    if n_r * n_c:
-        connection = SpectralPreparationConnection(base, context)
-        nnz = spectral_coo_count_run(connection.value(), SpectralCOOCountRequest(address, n_r * n_c, False))
-    var room = _Coo(n_r, nnz)
-    if nnz:
-        var request = SpectralCOOFillRequest(address,
-            room.row_address(), room.column_address(), room.value_address(), n_r, n_c, nnz, False)
-        var wrote = spectral_coo_fill_run(connection.value(), request)
-        _ = room
-        if wrote != nnz:
-            raise Error("RuntimeError: mojolearn: nonzero_f32_fill wrote " + String(wrote) + " of "
-                        + String(nnz) + " entries")
-    # The old _coo_of_triples checked squareness, then rejected the first
-    # empty rows vector. Known native output dtypes need no second admission.
-    if n_r != n_c:
-        raise Error("mojolearn " + who + ": a precomputed affinity matrix "
-                    + "must be square, got shape " + family_repr(Python.tuple(n_r, n_c)))
-    if nnz == 0:
-        admit_family_refuse_empty("rows", List[Int](length=1, fill=0))
-    return room^
-
-
-
-def _rbf_affinity(x: PythonObject, gamma: Float64, xdecomp: PythonObject, context: PythonObject,
-                  public_storage: Bool = True) raises -> SpectralAffinityRoom:
-    """The existing sqdist → scale → exp cells, with native scratch/handles."""
-    var n = Int(py=x.shape[0])
-    var d = Int(py=x.shape[1])
-    var affinity = SpectralAffinityRoom(n, public_storage, context)
-    spectral_rbf_run(xdecomp, x, affinity, n, d, gamma)
-    return affinity^
+# TOMBSTONE: `_dense_coo`, `_dense_coo_span` (the float32 COO count / fill of a built affinity) and `_rbf_affinity`
+# (the x_decomp RBF cells into a public or native affinity) deleted by lane typed-core-L4 wave 5b: their one live
+# caller was `_se_execute` (`_dense_coo` had none); the member's `_se_coo` and `_rbf_affinity`
+# (spectral/spectral_member.mojo) run the same preparation and x_decomp requests. Whole-repo rg: no other
+# caller. Recoverable at the parent of the commit that removed them.
 
 
 
@@ -286,270 +240,19 @@ def _knn_affinity(fields: PythonObject, source: PythonObject, clustering: Bool, 
 
 
 
-def _se_fit(model: PythonObject, routes: SpectralRoutePins, source: PythonObject, context: PythonObject) raises:
-    """SpectralEmbedding fit over admitted source and provider pins."""
-    var b = _builtins()
-    var fields = py_fields(model)
-    var config = _se_validate(fields, context)
-    var drop_first = Bool(py=family_call(b.bool, family_raw_get(model, "_drop_first")))
-    var norm_laplacian = Bool(py=family_call(b.bool, family_raw_get(model, "_norm_laplacian")))
-    _ = _se_execute(config, drop_first, norm_laplacian, fields, routes, source, context, False)
+# TOMBSTONE: `_se_fit`, `_se_execute` and `_se_scope_slot` (SpectralEmbedding's fit and the function form's
+# shared body, the dataset route's resident-store slot) deleted by lane typed-core-L4 wave 5b: the class's fit and
+# `spectral_embedding` are adapters over the Spectral member, kind 1 (providers/python/member_spectral_boundary_door.mojo
+# `se_public_fit`, `se_public_function`, `_se_store_slot`; spectral/spectral_member.mojo `_fit_se_rows`: the same
+# fit entry's EMBED requests, the same preparation and x_decomp entries, the same refusals). Recoverable at the
+# parent of the commit that removed them.
 
 
-def _se_execute(config: SpectralEmbeddingConfig, drop_first: Bool, norm_laplacian: Bool,
-                 fields: PythonObject, routes: SpectralRoutePins, source: PythonObject,
-                 context: PythonObject, admit_source: Bool) raises -> PythonObject:
-    var metrics = routes.metrics
-    var k = config.components
-    # The one piece of arithmetic the reference keeps in Python
-    # (spectral_embedding.pyx:294): the transform receives this number.
-    var n_lanczos = k + 1 if drop_first else k
-    var affinity = config.affinity.copy()
-    var graph_affinity = affinity == "precomputed" or affinity == "rbf" or affinity == "precomputed_nearest_neighbors"
-    var connection: Optional[SpectralConnection] = None
-    var use_dense = False
-    if graph_affinity:
-        connection = SpectralConnection(metrics, context)
-        use_dense = (connection.value().capabilities & SPECTRAL_CAP_DENSE) != 0
-    if admit_source:
-        # The standalone function does not pass through spectral_input. Admit
-        # its supported native input before any shape/property operation,
-        # after the same option/route checks. Exact sparse inputs stay allowed.
-        classical_admit_value(source, context)
-    if (affinity == "rbf" or affinity == "precomputed_nearest_neighbors") and use_dense and (
-        connection.value().capabilities & SPECTRAL_CAP_AFFINITY
-    ) != 0:
-        # lane vdf-misc3: the affinity is built on the metrics image's own
-        # device and the embedding reads it there (no n x n through the host).
-        var produced = _se_device_affinity(config, drop_first, norm_laplacian, n_lanczos, fields,
-                                           connection.value(), source, context)
-        if produced:
-            return produced.value()
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var dense = Optional[PythonObject]()
-    var generated: Optional[SpectralAffinityRoom] = None
-    var from_matrix = False
-    if affinity == "precomputed_nearest_neighbors":
-        generated = _knn_affinity(fields, source, False, routes.base, context, True,
-            config.neighbors, config.automatic_neighbors, fields is not None)
-        from_matrix = True
-    if affinity == "precomputed" and use_dense and not _is_sparse(source):
-        var shape = _shape_of(source)
-        if not _square(shape):
-            raise Error("mojolearn SpectralEmbedding: with affinity='precomputed', X "
-                        + "must be a square affinity matrix or a SciPy sparse matrix, "
-                        + "got shape " + family_repr(shape))
-        dense = admit_family(source, 2, "X", context).array
-    var nk = cluster_keys()
-    if affinity == "rbf":
-        var x = _x_decomp_input(source, context)
-        var d = Int(py=x.shape[1])
-        var gamma = config.gamma_for(d)
-        if fields is not None:
-            py_setitem(fields, nk[].k_gamma_, PythonObject(gamma))
-        generated = _rbf_affinity(x, gamma, routes.decomp, context, fields is not None)
-        if fields is not None:
-            py_setitem(fields, nk[].k_affinity_matrix_, generated.value().public_array)
-        if fields is not None:
-            py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-        from_matrix = True
-    var tolerance = config.tolerance
-    var seed = config.seed
-    var embedding = PythonObject(None)
-    var n_out: Int
-    if use_dense and (Bool(dense) or generated):
-        var n = generated.value().rows if generated else Int(py=dense.value().shape[0])
-        _se_check_shape(k, n, n_lanczos)
-        if fields is not None:
-            py_setitem(fields, nk[].k_n_neighbors_, PythonObject(config.neighbors_for(n)))
-        embedding = family_array(Python.tuple(n, k), "<f4", context)
-        var address = generated.value().address() if generated else Int(py=classical_address(dense.value()))
-        var request = SpectralEmbeddingRequest(
-            SpectralInput(address, 0, 0, 0, SPECTRAL_DENSE, n, 0, 0),
-            Int(py=classical_address(embedding)), SpectralEmbeddingOptions(n_lanczos, k, 0,
-                norm_laplacian, drop_first, seed, tolerance))
-        n_out = spectral_embedding_run(connection.value(), request)
-        _ = embedding
-        _ = dense
-        _ = generated
-        _sc_refusal(n_out, "SpectralEmbedding")
-    elif graph_affinity:
-        var coo: _Coo
-        if from_matrix:
-            coo = _dense_coo_span(generated.value().address(), generated.value().rows,
-                generated.value().rows, "SpectralEmbedding", routes.base, context)
-            _ = generated
-        else:
-            coo = _coo_triples(source, "SpectralEmbedding", routes.base, context)
-        var n = coo.n
-        var nnz = coo.count()
-        if nnz == 0:
-            raise Error("mojolearn SpectralEmbedding: the precomputed affinity "
-                        + "matrix has no nonzero entries")
-        # the rbf affinity is exp of a finite value, finite and >= 0 by
-        # construction (`exp_c` clamps), so its two scans are skipped
-        if affinity == "precomputed":
-            if not host_all_finite_f32(FAMILY_F32P(unsafe_from_address=coo.value_address()), nnz):
-                raise Error("mojolearn SpectralEmbedding: the precomputed affinity "
-                            + "matrix has a non-finite entry")
-            if family_min_f32(FAMILY_F32P(unsafe_from_address=coo.value_address()), nnz) < 0:
-                raise Error("mojolearn SpectralEmbedding: the precomputed affinity "
-                            + "matrix has a negative entry (refused by name: sqrt of a "
-                            + "negative degree is a NaN)")
-        _se_check_shape(k, n, n_lanczos)
-        if fields is not None:
-            py_setitem(fields, nk[].k_n_neighbors_, PythonObject(config.neighbors_for(n)))
-        embedding = family_array(Python.tuple(n, k), "<f4", context)
-        var request = SpectralEmbeddingRequest(
-            SpectralInput(0, coo.row_address(), coo.column_address(),
-                coo.value_address(), SPECTRAL_GRAPH, n, 0, nnz),
-            Int(py=classical_address(embedding)), SpectralEmbeddingOptions(n_lanczos, k, 0,
-                norm_laplacian, drop_first, seed, tolerance))
-        n_out = spectral_embedding_run(connection.value(), request)
-        _ = embedding
-        _ = coo
-    else:
-        # Lane a8d: the admission's finite test (see `_x_decomp_input`).
-        var x = admit_family(source, 2, "X", context, finite=True,
-                             refusal="mojolearn SpectralEmbedding: X contains NaN or infinity").array
-        if fields is not None:
-            py_setitem(fields, nk[].k_input_copied_, PythonObject(not (x is source)))
-        var n = Int(py=x.shape[0])
-        var d = Int(py=x.shape[1])
-        _se_check_shape(k, n, n_lanczos)
-        var neighbors = config.neighbors_for(n)
-        if neighbors > n:
-            raise Error("mojolearn SpectralEmbedding: n_neighbors=" + String(neighbors) + " "
-                        + "exceeds n_samples=" + String(n))
-        if fields is not None:
-            py_setitem(fields, nk[].k_n_neighbors_, PythonObject(neighbors))
-        embedding = family_array(Python.tuple(n, k), "<f4", context)
-        connection = SpectralConnection(metrics, context)
-        # Lane gd-resident-2: inside `resident()` the GPU image reads X from
-        # its resident store in place (SPECTRAL_DATASET_STORE, the same
-        # kernels on the same words): kept once per scope, a hit after.
-        var store_slot = _se_scope_slot(connection.value(), metrics, source, x, n * d, context)
-        var x_input = SpectralInput(Int(py=classical_address(x)), 0, 0, 0, SPECTRAL_DATASET, n, d, 0)
-        if store_slot >= 0:
-            x_input = SpectralInput(store_slot, 0, 0, 0, SPECTRAL_DATASET_STORE, n, d, 0)
-        var request = SpectralEmbeddingRequest(
-            x_input,
-            Int(py=classical_address(embedding)), SpectralEmbeddingOptions(n_lanczos, k, neighbors,
-                norm_laplacian, drop_first, seed, tolerance))
-        n_out = spectral_embedding_run(connection.value(), request)
-        _ = x
-        _ = embedding
-        if fields is not None:
-            py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-        _ = x^
-    if n_out != k:
-        raise Error("RuntimeError: mojolearn SpectralEmbedding: the kernel returned " + String(n_out) + " "
-                    + "embedding columns where " + String(k) + " were expected")
-    if fields is not None:
-        py_setitem(fields, nk[].k_embedding_, embedding)
-
-    return embedding
-
-def _se_scope_slot(connection: SpectralConnection, metrics: PythonObject, source: PythonObject,
-                   x: PythonObject, words: Int, context: PythonObject) raises -> Int:
-    """The metrics image's resident-store slot of the admitted X (`words`
-    float32 words) inside the calling thread's `resident()` scope (lane
-    gd-resident-2, 2026-11-25), or -1: outside a scope (one atomic load), an
-    image without SPECTRAL_CAP_DEV_STORE (a host image), no published store,
-    or an X the admission converted (a per-call copy is never kept). The
-    slot belongs to the scope's cache of the metrics family; nothing to
-    free. Was: the dataset route copied X into a host list and uploaded it
-    on every call, inside a scope as outside."""
-    var scope = FunctionScope(context)
-    if not scope.active() or (connection.capabilities & SPECTRAL_CAP_DEV_STORE) == 0:
-        return -1
-    var store = metrics_store_find(connection.driver.metadata(SPECTRAL_MODE),
-                                   device_vendor_code(String(py_call(metrics.spectral_vendor))))
-    if not store:
-        return -1
-    return scope.put(store.value(), String(METRICS_STORE_PREFIX), source, x, Int(py=classical_address(x)), words)
-
-
-def _se_device_affinity(config: SpectralEmbeddingConfig, drop_first: Bool, norm_laplacian: Bool,
-                        n_lanczos: Int, fields: PythonObject, connection: SpectralConnection,
-                        source: PythonObject, context: PythonObject) raises -> Optional[PythonObject]:
-    """affinity 'rbf' / 'precomputed_nearest_neighbors' on an image with
-    SPECTRAL_CAP_AFFINITY (lane vdf-misc3, 2026-11-24): the admitted X (rbf)
-    or precomputed distances (knn) go to the metrics image once; it builds the
-    n x n affinity on its device (rbf: the x_decomp cells; knn: the base
-    image's kernels), copies it once into the estimator's public
-    `affinity_matrix_` when there is one (the standalone function gets none)
-    and runs the dense embedding on the same device buffer. Was: the affinity
-    was built by the x_decomp (rbf) or base (knn) image, downloaded into host
-    storage and uploaded again by this image. Returns None, having published
-    nothing, when the shape refusal will fire (or n is 0): the caller then
-    takes the former route, which raises in the former order. The decline
-    tests the solver's own rule (`spectral_eigenpairs_fit`), so no shape the
-    class refuses reaches the kernel."""
-    var k = config.components
-    var nk = cluster_keys()
-    var options = SpectralEmbeddingOptions(n_lanczos, k, 0, norm_laplacian, drop_first,
-                                           config.seed, config.tolerance)
-    var embedding: PythonObject
-    var n_out: Int
-    if config.affinity == "rbf":
-        var x = _x_decomp_input(source, context)
-        var n = Int(py=x.shape[0])
-        var d = Int(py=x.shape[1])
-        if not spectral_eigenpairs_fit(n_lanczos, n):
-            return None
-        var gamma = config.gamma_for(d)
-        var public = PythonObject(None)
-        var out_address = 0
-        if fields is not None:
-            py_setitem(fields, nk[].k_gamma_, PythonObject(gamma))
-            public = family_array(Python.tuple(n, n), "<f4", context)
-            out_address = Int(py=classical_address(public))
-            py_setitem(fields, nk[].k_affinity_matrix_, public)
-            py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-            py_setitem(fields, nk[].k_n_neighbors_, PythonObject(config.neighbors_for(n)))
-        embedding = family_array(Python.tuple(n, k), "<f4", context)
-        var request = SpectralEmbeddingRequest(
-            SpectralInput(Int(py=classical_address(x)), 0, 0, 0, SPECTRAL_RBF, n, d, 0, out_address, 0, gamma),
-            Int(py=classical_address(embedding)), options)
-        n_out = spectral_embedding_run(connection, request)
-        _ = x
-        _ = public
-        _sc_refusal(n_out, "SpectralEmbedding")
-    else:
-        var admitted = _knn_admit(fields, source, False, context, True, config.neighbors,
-                                  config.automatic_neighbors)
-        var n = admitted.n
-        if n == 0 or not spectral_eigenpairs_fit(n_lanczos, n):
-            return None
-        var status = SpectralAffinityStatus()
-        var public = PythonObject(None)
-        var out_address = 0
-        if fields is not None:
-            public = family_array(Python.tuple(n, n), "<f4", context)
-            out_address = Int(py=classical_address(public))
-        embedding = family_array(Python.tuple(n, k), "<f4", context)
-        var request = SpectralEmbeddingRequest(
-            SpectralInput(admitted.dense_address(), admitted.row_address(), admitted.column_address(),
-                admitted.value_address(), SPECTRAL_KNN, n, admitted.k, admitted.nnz,
-                out_address, status.address(), 0.0),
-            Int(py=classical_address(embedding)), options)
-        n_out = spectral_embedding_run(connection, request)
-        _ = admitted  # the admitted arrays stay alive through the native call above
-        _ = status  # the status words stay alive through the native call above
-        if n_out == SPECTRAL_KNN_REFUSED:
-            _knn_refusal(status, admitted.k)
-        if fields is not None:
-            py_setitem(fields, nk[].k_affinity_matrix_, public)
-            py_setitem(fields, nk[].k_n_neighbors_, PythonObject(config.neighbors_for(n)))
-        _ = public
-        _sc_refusal(n_out, "SpectralEmbedding")
-    if n_out != k:
-        raise Error("RuntimeError: mojolearn SpectralEmbedding: the kernel returned " + String(n_out) + " "
-                    + "embedding columns where " + String(k) + " were expected")
-    if fields is not None:
-        py_setitem(fields, nk[].k_embedding_, embedding)
-    return embedding
+# TOMBSTONE: `_se_device_affinity` (the fused 'rbf' / 'precomputed_nearest_neighbors' route on an image with
+# SPECTRAL_CAP_AFFINITY, lane vdf-misc3) deleted by lane typed-core-L4 wave 5b: the member's fused route
+# (spectral/spectral_member.mojo `_fit_se_rows`, the same SPECTRAL_RBF / SPECTRAL_KNN requests, declining where
+# this declined; no affinity download for the function form) carries it. Recoverable at the parent of the commit
+# that removed it.
 
 
 def _spectral_embedding(args: PythonObject, routes: SpectralRoutePins, context: PythonObject) raises -> PythonObject:
@@ -572,8 +275,8 @@ def _spectral_embedding(args: PythonObject, routes: SpectralRoutePins, context: 
     var options = _EmbeddingOptionPins(args[2], args[3], args[4], args[5],
         PythonObject(None), PythonObject(None), PythonObject(None))
     var config = _se_validate_options(options, context)
-    return _se_execute(config, Bool(py=args[7]), Bool(py=args[6]), PythonObject(None),
-        routes, args[1], context, True)
+    # Lane typed-core-L4 wave 5b: the same member path as the class's fit (one path for both).
+    return se_public_function(config, Bool(py=args[7]), Bool(py=args[6]), routes, args[1], context)
 
 
 def _cfb_spectral_algorithm_operation(model: PythonObject, operation: Int, args: PythonObject,
@@ -606,8 +309,10 @@ def _cfb_spectral_algorithm_operation(model: PythonObject, operation: Int, args:
         var coo = _coo_triples(args[0], String(py=args[1]), base, context, True)
         return Python.tuple(coo.rows, coo.cols, coo.vals, PythonObject(coo.n))
     if operation == CFB_OPN_FAMILY_CFB_SE_FIT or operation == CFB_OPN_FAMILY_CFB_SE_FIT_TRANSFORM:
+        # Lane typed-core-L4 wave 5b: an adapter over the Spectral member, kind 1 (UNPACK, one member fit, PACK
+        # as views; the route held per estimator).
         var routed = _routes(model, context)
-        _se_fit(model, routed, source, context)
+        se_public_fit(model, routed, source, context)
         if operation == CFB_OPN_FAMILY_CFB_SE_FIT:
             return model
         return py_item(py_fields(model), nk[].k_embedding_)
