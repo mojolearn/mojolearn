@@ -347,10 +347,31 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
         return slot[].lease
     var entry = call[].route.entry
     var lease = TSVDNativeDriver(entry.call).open()
-    if lease > 0:
-        slot[].lease = lease
-        slot[].lease_entry = entry
+    if lease > 0 and not _publish_lease(slot, lease, entry, False):
+        # two first transforms of one state (the GIL released): the other's lease is kept, ours closes unread
+        TSVDNativeDriver(entry.call).close(lease)
     return slot[].lease
+
+
+def _publish_lease(slot: _Slot, lease: Int, entry: EntryRef, fold: Bool) raises -> Bool:
+    """Keep a lease a query just opened, under the store's lock (audit round 1): the old door opened its lease
+    with the GIL held, so two transforms never opened one each; True when this one is kept (none was)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var kept = False
+    shared_slot_lock(lock)
+    try:
+        if fold and slot[].fold_lease == 0:
+            slot[].fold_lease = lease
+            slot[].fold_lease_entry = entry
+            kept = True
+        elif not fold and slot[].lease == 0:
+            slot[].lease = lease
+            slot[].lease_entry = entry
+            kept = True
+    finally:
+        shared_slot_unlock(lock)
+    return kept
 
 
 def _fold_lease(slot: _Slot, call: _Call) raises -> Int:
@@ -362,9 +383,8 @@ def _fold_lease(slot: _Slot, call: _Call) raises -> Int:
         return slot[].fold_lease
     var entry = call[].route.fourth
     var lease = TSVDNativeDriver(entry.call).open()
-    if lease > 0:
-        slot[].fold_lease = lease
-        slot[].fold_lease_entry = entry
+    if lease > 0 and not _publish_lease(slot, lease, entry, True):
+        TSVDNativeDriver(entry.call).close(lease)
     return slot[].fold_lease
 
 

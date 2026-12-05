@@ -254,7 +254,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
-from core.member_abi import MEMBER_STATE_UNTESTED
+from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
@@ -432,6 +432,11 @@ comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
 #: running on that state (another thread) keeps the copies until it ends, then they go (`_release_or_owe` /
 #: `_unpin`, lane FZ: the old record entry it held kept its buffer alive the same way).
 comptime XDECOMP_DEVICE_RELEASE = 140737488355328   # 2^47 (family-local; was 2^59, a shared value: lane FZ)
+#: `call.flags` of MEMBER_OP_EXPORT of an Isomap / LocallyLinearEmbedding fitted matrix (audit round 1, D1;
+#: family-local), default off: a matrix the state holds on the device only is answered as its pool id (`dst.data`
+#: the id, `dst.home` MEMBER_HOME_DEVICE), NOT downloaded, so the public `_ManifoldMatrix` owner can be a view of
+#: it, as the old fit's `mk_owner` handed the owner that pool id with no download. A host matrix answers its words.
+comptime XDECOMP_MANI_EXPORT_DEVICE = 281474976710656   # 2^48
 #: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
 #: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
 #: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
@@ -1184,11 +1189,12 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     if inverse:
         driver.inverse(NMFInverseRequest(held.x, _address(slot, 0), call[].dst.data, rows, d, nc))
         return
-    # The H output of a transform is the door's scratch (NMFScratch): kept
-    # in the slot, sized once per fitted state.
-    if len(slot[].blocks) < 2:
-        slot[].blocks.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
-    var scratch = _address(slot, 1)
+    # The H output of a transform is this call's own scratch, as the old door's per-call NMFScratch(nc, d)
+    # (bindings/nmf_native_door.mojo `_run` at f2ed0dbf1e; core/nmf_native_state.mojo: unfilled, every word
+    # written by nmf_run). It was kept in the state and shared by concurrent transforms of one model (GIL
+    # released): never write state from a query.
+    var h_scratch = List[Float32](unsafe_uninit_length=max(nc * d, 1))
+    var scratch = Int(h_scratch.unsafe_ptr())
     # The settings of this transform (wave 4c): the caller's current words in `call.params` when given (the
     # door read them per call), else the state's NEW words.
     var words_at = Int(slot[].words.unsafe_ptr())
@@ -1201,6 +1207,7 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     var request = NMFFitRequest(held.x, scratch, _address(slot, 0), call[].dst.data, scratch, rows, d, nc,
         NMF_TRANSFORM, Int(words[3]), _nmf_args(words, rows, d, False), test)
     var result = driver.fit(request)
+    _ = len(h_scratch)  # this call's scratch lives past the run that writes it
     if test:
         admitted_finite_refuse(result.finite, estimator)
 
@@ -2880,9 +2887,19 @@ def _mani_take(slot: _Slot, call: _Call, mut run: MRun, a: Int, i: Int) raises:
 
 
 def _mani_fitted(slot: _Slot, call: _Call, mut run: MRun, i: Int) raises -> Int:
-    """`mk_fitted`: fitted matrix i as the RUN reads a fitted owner (never moved)."""
-    var device = slot[].handles[i]
-    var host = Int(slot[].blocks[i].unsafe_ptr()) if len(slot[].blocks[i]) > 0 else 0
+    """`mk_fitted`: fitted matrix i as the RUN reads a fitted owner (never moved). Read under the store's lock: a
+    concurrent query of the same state may be keeping a copy of this matrix (`_mani_keep`); a block once non-empty
+    is never replaced, so the address read here stays valid while the state is held."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var device = -1
+    var host = 0
+    shared_slot_lock(lock)
+    try:
+        device = slot[].handles[i]
+        host = Int(slot[].blocks[i].unsafe_ptr()) if len(slot[].blocks[i]) > 0 else 0
+    finally:
+        shared_slot_unlock(lock)
     if device < 0 and host == 0:
         raise Error("NotImplementedError: member ABI: this " + _name(slot) + " member state does not hold fitted "
                     + "matrix " + String(i))
@@ -2892,25 +2909,43 @@ def _mani_fitted(slot: _Slot, call: _Call, mut run: MRun, i: Int) raises -> Int:
 
 def _mani_keep(slot: _Slot, call: _Call, mut run: MRun, a: Int, i: Int) raises:
     """`mk_keep`: the copies the RUN made of fitted matrix i for the side it
-    is not on, kept for every later call."""
+    is not on, kept for every later call. Under the store's lock (audit round 1): the old `mk_keep` wrote the
+    owner with the GIL held, so two transforms of one model never kept at once ("a copy another thread kept first
+    wins; ours goes back to the pool"); here the queries run with the GIL released. A copy not kept stays the RUN's
+    and is freed at its close, as before."""
     var fi = run.mats[a].fitted
     if fi < 0:
         return
-    if len(slot[].blocks[i]) == 0:
-        var words = run.kept_host(fi)
-        if len(words) > 0:
-            slot[].blocks[i] = words^
-    if slot[].handles[i] < 0:
-        var handle = run.kept_device(fi)
-        if handle >= 0:
-            _mani_hold(slot, call, i, handle)
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        if len(slot[].blocks[i]) == 0:
+            var words = run.kept_host(fi)
+            if len(words) > 0:
+                slot[].blocks[i] = words^
+        if slot[].handles[i] < 0:
+            var handle = run.kept_device(fi)
+            if handle >= 0:
+                _mani_hold(slot, call, i, handle)
+    finally:
+        shared_slot_unlock(lock)
 
 
-def _mani_keep_one(slot: _Slot, call: _Call, mut run: MRun):
-    """`mk_finish`: a device zero this RUN made is kept for the next call."""
+def _mani_keep_one(slot: _Slot, call: _Call, mut run: MRun) raises:
+    """`mk_finish`: a device zero this RUN made is kept for the next call, under the store's lock (one per state:
+    a zero another call kept first wins, ours is freed at the RUN's close, as the old `mk_finish` kept one per
+    binding)."""
     if len(run.images) > 0 and run.images[0].dev_one_made and run.images[0].dev_one >= 0:
-        _mani_hold(slot, call, _MANI_ONE, run.images[0].dev_one)
-        run.images[0].dev_one_made = False
+        var store = _STORE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            if slot[].handles[_MANI_ONE] < 0:
+                _mani_hold(slot, call, _MANI_ONE, run.images[0].dev_one)
+                run.images[0].dev_one_made = False
+        finally:
+            shared_slot_unlock(lock)
 
 
 def _mani_out(call: _Call, mut run: MRun, a: Int, estimator: String) raises:
@@ -2996,6 +3031,12 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
         var nc = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _mani_out(call, run, fit.em, estimator)
+        # The old PACK's two `mk_out2` (dist_matrix_, embedding_) came first and MOVED d and em to the host (one
+        # download each; their device copies went back at the RUN's close); its `mk_owner`s then took the rest on the
+        # side the fit left them (a device matrix's pool id, no download). The same here (audit round 1, D1); a
+        # second `addr` of a moved matrix is free.
+        _ = run.addr(fit.d)
+        _ = run.addr(fit.em)
         _mani_take(slot, call, run, fit.d, _ISO_D)
         _mani_take(slot, call, run, fit.col, _ISO_COL)
         _mani_take(slot, call, run, fit.allm, _ISO_ALL)
@@ -3153,6 +3194,9 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
         var width = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _mani_out(call, run, fit.em, estimator)
+        # The old PACK's `mk_out2` (embedding_) MOVED em to the host first; `mk_owner(m)` took X on its side (audit
+        # round 1, D1). A second `addr` of a moved matrix is free.
+        _ = run.addr(fit.em)
         _mani_take(slot, call, run, fit.em, _LLE_EM)
         _mani_take(slot, call, run, m, _LLE_FITX)
         slot[].scalars[0] = Float64(n)
@@ -3326,6 +3370,14 @@ def _export_mani(slot: _Slot, call: _Call) raises:
         var i = block - XDECOMP_BLOCK_COMPONENTS
         var rows = Int(slot[].scalars[_MANI_HEAD + 2 * i])
         var cols = Int(slot[].scalars[_MANI_HEAD + 2 * i + 1])
+        if ((call[].flags & XDECOMP_MANI_EXPORT_DEVICE) != 0 and len(slot[].blocks[i]) == 0
+                and slot[].handles[i] >= 0):
+            # the pool id itself (no download): the caller's view of a device-only matrix
+            call[].dst = MemberMatrix(slot[].handles[i], rows, cols)
+            call[].dst.home = MEMBER_HOME_DEVICE
+            call[].block = block
+            call[].out_cols = count + 1
+            return
         if len(slot[].blocks[i]) == 0 and slot[].handles[i] >= 0:
             _mani_download(slot, call, i)
         if len(slot[].blocks[i]) == 0:
