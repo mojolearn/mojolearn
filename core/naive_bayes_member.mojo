@@ -1818,8 +1818,13 @@ def _import(slot: _Slot, call: _Call) raises:
     var whole = d >= 1 and K >= 1 and _held(len(slot[].class_count), K, scored)
     if kind == NB_KIND_CATEGORICAL:
         var cmax = Int(slot[].scalars[2])
-        whole = (whole and cmax >= 1 and len(slot[].log_prob) == d * K * cmax and len(slot[].log_prior) == K
-                 and _held(len(slot[].feature_count), d * K * cmax, scored) and len(slot[].categories) == d)
+        # By division too (R3-SAVE's form): `cmax` is the pickled `_cmax`, so `d * K * cmax` can wrap onto a held
+        # length; the quotient matches only when the true product does (`whole` is False before any d or K of 0).
+        whole = (whole and cmax >= 1 and len(slot[].log_prob) == d * K * cmax
+                 and len(slot[].log_prob) // d // K == cmax and len(slot[].log_prior) == K
+                 and _held(len(slot[].feature_count), d * K * cmax, scored)
+                 and (len(slot[].feature_count) // d // K == cmax or (scored and len(slot[].feature_count) == 0))
+                 and len(slot[].categories) == d)
     elif kind == NB_KIND_GAUSSIAN:
         whole = (whole and len(slot[].theta) == K * d and len(slot[].variance) == K * d and len(slot[].constant) == K
                  and _held(len(slot[].class_prior), K, scored) and _held(len(slot[].raw_variance), K * d, scored))
