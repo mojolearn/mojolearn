@@ -27,6 +27,7 @@ reads and block copies); a caller runs its members in parallel.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from bindings.admitted_family_door import admit_family
 from bindings.boundary_read_door import read_bool
 from bindings.classical_arrays_door import classical_address
@@ -81,7 +82,13 @@ def mixture_member_admit(model: PythonObject, fields: PythonObject, kind: Int, c
     var random_state = gmm_fit_random_state(model)
     var connection = _gmm_connection(binding)
     var mode = connection.driver.metadata(MIXTURE_NATIVE_MODE)
-    var vendor = device_vendor_code(String(py_call(binding.mixture_vendor)))
+    # Lane IDR (wave 6): the binding's identity record (core/image_identity.mojo) answers `mixture_vendor`
+    # when the module object published one; else the export is called by name, as before.
+    var vendor_text = String()
+    var image_mode = 0
+    if not image_identity_words_of(binding, "mixture", vendor_text, image_mode):
+        vendor_text = String(py_call(binding.mixture_vendor))
+    var vendor = device_vendor_code(vendor_text)
     if vendor < 0:
         raise Error("ImportError: mojolearn: the mixture binding names no vendor")
     var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)

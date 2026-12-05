@@ -9,7 +9,7 @@ module object for the process and publishes the record under its address.
 READ: `image_identity_of`, in a door's UNPACK: the record of the module object the door holds, found by that
 object's address, with no attribute read and no call into the module."""
 from std.python import PythonObject
-from core.image_identity import ImageIdentity, image_identity_publish, image_identity_read
+from core.image_identity import ImageIdentity, image_identity_publish, image_identity_read, image_identity_words, image_identity_mode
 
 
 def image_identity_register(module: PythonObject, var record: ImageIdentity) raises -> PythonObject:
@@ -21,6 +21,18 @@ def image_identity_register(module: PythonObject, var record: ImageIdentity) rai
     _ = pin^.steal_data()
     image_identity_publish(record^)
     return module
+
+
+def image_identity_words_of(module: PythonObject, stem: String, mut vendor: String, mut mode: Int) -> Bool:
+    """What `module`'s `<stem>_vendor` / `<stem>_numeric_mode` answer, from its record (no record copy); False
+    when it published none or its record does not answer `stem`: the caller then asks by name, as before."""
+    return image_identity_words(Int(module._obj_ptr), stem, vendor, mode)
+
+
+def image_identity_mode_of(module: PythonObject, stem: String) -> Int:
+    """What `module`'s `<stem>_numeric_mode` answers, from its record with no allocation; -1 when it published
+    none or its record does not answer `stem` (the caller then asks by name, as before)."""
+    return image_identity_mode(Int(module._obj_ptr), stem)
 
 
 def image_identity_of(module: PythonObject, mut record: ImageIdentity) -> Bool:

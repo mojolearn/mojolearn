@@ -121,16 +121,81 @@ def image_identity_provider(mut record: ImageIdentity, factory: String, mut name
     record.providers.append(ImageProvider(factory, name, table, address))
 
 
+def _stem_listed(stems: String, stem: String) -> Bool:
+    """True when `stem` is one of the comma-delimited names of `stems` (",a,b,"), compared byte by byte with no
+    allocation (doors may ask once per call)."""
+    var s = stems.as_bytes()
+    var t = stem.as_bytes()
+    var n = len(s)
+    var m = len(t)
+    for i in range(n):  # small-loop(the bytes of an image's few stem names)
+        if s[i] != UInt8(44) or i + 1 + m >= n:
+            continue
+        var same = True
+        for j in range(m):  # small-loop(the bytes of one stem name)
+            if s[i + 1 + j] != t[j]:
+                same = False
+                break
+        if same and s[i + 1 + m] == UInt8(44):
+            return True
+    return False
+
+
 @always_inline
 def image_identity_answers(record: ImageIdentity, stem: String) -> Bool:
     """True when the record answers for `<stem>_vendor` / `<stem>_numeric_mode` (the image registers both)."""
-    return record.module != 0 and record.stems.find(String(",") + stem + String(",")) >= 0
+    return record.module != 0 and _stem_listed(record.stems, stem)
 
 
 @always_inline
 def image_identity_has(record: ImageIdentity, fact: Int) -> Bool:
     """True when the image registers the export of IMAGE_FACT_* `fact`."""
     return record.module != 0 and (record.facts & fact) != 0
+
+
+def image_identity_words(module: Int, stem: String, mut vendor: String, mut mode: Int) -> Bool:
+    """What `<stem>_vendor` and `<stem>_numeric_mode` of the module at address `module` answer, read in place
+    under the lock (no record copy; `vendor` receives a copy of the text). False, with `vendor` and `mode` left as
+    they were, when the module published no record or its record does not answer `stem`."""
+    if module == 0:
+        return False
+    var found = False
+    try:
+        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
+            if slot[].records[i].module == module:
+                if _stem_listed(slot[].records[i].stems, stem):
+                    vendor = slot[].records[i].vendor.copy()
+                    mode = slot[].records[i].mode
+                    found = True
+                break
+        shared_slot_unlock(lock)
+    except:
+        return False
+    return found
+
+
+def image_identity_mode(module: Int, stem: String) -> Int:
+    """What `<stem>_numeric_mode` of the module at address `module` answers, read in place with no allocation;
+    -1 when the module published no record or its record does not answer `stem`."""
+    if module == 0:
+        return -1
+    var mode = -1
+    try:
+        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
+            if slot[].records[i].module == module:
+                if _stem_listed(slot[].records[i].stems, stem):
+                    mode = slot[].records[i].mode
+                break
+        shared_slot_unlock(lock)
+    except:
+        return -1
+    return mode
 
 
 comptime IMAGE_PROVIDER_NO_RECORD = -1     # the module published no record
