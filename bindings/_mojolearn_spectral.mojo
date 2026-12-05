@@ -90,8 +90,12 @@ def build__mojolearn_spectral() -> PythonObject:
         var store_api = METRICS_STORE_API.get_or_create_ptr()
         metrics_store_publish(Int(GLOBAL_NUMERIC_MODE), neighbors_vendor_word(COMPILED_VENDOR),
                               Int(store_api[].entries.unsafe_ptr()), store_api[].entries[0])
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("spectral"))
     except e:
         abort(String("failed to create _mojolearn_spectral: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 
 
