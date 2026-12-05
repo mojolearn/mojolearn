@@ -40,6 +40,14 @@ CLUSTER_OP_TRUSTWORTHINESS: a [X (n x m float32), X_embedded (n x d float32), re
 CLUSTER_OP_ROC_AUC: a [flags (n int32 0/1), scores (n float32), out (one float32)], p [n, 0, 0]; answers 1.
 CLUSTER_OP_PR_CURVE: a [flags, scores, precision (n + 1 float32), recall (n + 1), thresholds (n)], p [n, 0, 0];
   answers m (m + 1 precisions and recalls, m thresholds written).
+CLUSTER_OP_CONFUSION (lane FW-MS, wave 6: confusion_matrix's default, unweighted host-input route; the body of the
+  bindings' former by-name `confusion_matrix` export): a [y_true codes (n int32), y_pred codes (n int32), out
+  (k x k: int64 counts for normalization 0, else float32 ratios)], p [n, k, normalization (0 none, 1 true, 2 pred,
+  3 all)]; answers k * k. A code -1 (a label outside the chosen ones) is skipped.
+CLUSTER_OP_PRF (lane FW-MS, wave 6: precision / recall / f1's default, unweighted host-input route; the former
+  by-name `precision_recall_fscore` export): a [y_true codes, y_pred codes, out (3 * width + 3 float32)],
+  p [n, k, average (0 None, 1 binary, 2 micro, 3 macro, 4 weighted), positive index, zero_division, selected];
+  answers the float32 words written (width = selected for average 0, else 1).
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
@@ -64,7 +72,11 @@ comptime CLUSTER_OP_TRUSTWORTHINESS = 11
 # lane typed-core-L8 wave 4f: binary roc_auc_score and precision_recall_curve's host-input route.
 comptime CLUSTER_OP_ROC_AUC = 12
 comptime CLUSTER_OP_PR_CURVE = 13
-comptime CLUSTER_OPERATION_COUNT = 14
+# lane FW-MS, wave 6: confusion_matrix and precision_recall_fscore's host-input route (the bodies of the bindings'
+# by-name exports, deleted; appended, 0 .. 13 unchanged).
+comptime CLUSTER_OP_CONFUSION = 14
+comptime CLUSTER_OP_PRF = 15
+comptime CLUSTER_OPERATION_COUNT = 16
 
 comptime ClusterWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime ClusterFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -80,6 +92,8 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         raise Error("metrics cluster ops: unknown operation " + String(operation))
     var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
     var ints = 5 if operation == CLUSTER_OP_TRUSTWORTHINESS else spans
+    if operation == CLUSTER_OP_PRF:
+        ints = 6
     if operation == CLUSTER_OP_PR_CURVE:
         spans = 5
     if na != spans or np != ints or nf != 1 or not aa or not pp or not ff:
@@ -269,3 +283,25 @@ def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, preci
     var p: Array[Int, 3] = [n, 0, 0]
     var f: Array[Float64, 1] = [0.0]
     return entry_ref_call(entry, CLUSTER_OP_PR_CURVE, a, p, f)
+
+
+def cluster_confusion_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int, normalization: Int,
+                          dst: Int) raises -> Int:
+    """THE TYPED RUN of CLUSTER_OP_CONFUSION: the k x k matrix at `dst` (int64 counts for normalization 0, else
+    float32 ratios) over n int32 codes of each side the caller keeps alive; answers k * k (lane FW-MS, wave 6; the
+    bindings' by-name `confusion_matrix` export, one call)."""
+    var a: Array[Int, 3] = [truth, pred, dst]
+    var p: Array[Int, 3] = [n, k, normalization]
+    var f: Array[Float64, 1] = [0.0]
+    return entry_ref_call(entry, CLUSTER_OP_CONFUSION, a, p, f)
+
+
+def cluster_prf_run(entry: EntryRef, truth: Int, pred: Int, n: Int, k: Int, average: Int, positive: Int,
+                    zero_division: Int, selected: Int, dst: Int) raises -> Int:
+    """THE TYPED RUN of CLUSTER_OP_PRF: precision, recall and F1 (3 * width + 3 float32 words at `dst`: the three
+    rows, then the three undefined flags) over n int32 codes of each side; answers the words written (lane FW-MS,
+    wave 6; the bindings' by-name `precision_recall_fscore` export, one call)."""
+    var a: Array[Int, 3] = [truth, pred, dst]
+    var p: Array[Int, 6] = [n, k, average, positive, zero_division, selected]
+    var f: Array[Float64, 1] = [0.0]
+    return entry_ref_call(entry, CLUSTER_OP_PRF, a, p, f)

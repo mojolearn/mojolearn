@@ -451,50 +451,11 @@ def log_loss_binding(
     return PythonObject(1)
 
 
-def confusion_matrix_binding(
-    true_addr: PythonObject, pred_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """Confusion counts on the host. `params`: `0 n, 1 n_classes,
-    2 normalization`; normalization 0 writes Int64 counts, 1 (true), 2
-    (pred) and 3 (all) write Float32 ratios. Returns `k * k`."""
-    _want(String("confusion_matrix"), params, 3)
-    var n = _index(params[0])
-    var k = _index(params[1])
-    var normalization = _index(params[2])
-    var address = _index(out_addr)
-    if address == 0:
-        raise Error("confusion_matrix: null output")
-    var y = i32_ptr(_index(true_addr))
-    var p = i32_ptr(_index(pred_addr))
-    with GILReleased(Python()):
-        confusion_matrix_run(y, p, n, k, normalization, address)
-    return PythonObject(k * k)
-
-
-def precision_recall_fscore_binding(
-    true_addr: PythonObject, pred_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    """Precision, recall and F1 on the host. `params`: `0 n, 1 k,
-    2 average (0 None, 1 binary, 2 micro, 3 macro, 4 weighted), 3 pos_idx,
-    4 zero_division, 5 n_selected`; writes `3 * width + 3` float32 values
-    and returns that count."""
-    _want(String("precision_recall_fscore"), params, 6)
-    var n = _index(params[0])
-    var k = _index(params[1])
-    var average = _index(params[2])
-    var positive = _index(params[3])
-    var zero = _index(params[4])
-    var selected = _index(params[5])
-    var y = read_i32(_index(true_addr), max(0, n))
-    var p = read_i32(_index(pred_addr), max(0, n))
-    var output = f32_ptr(_index(out_addr))
-    var written = 0
-    with GILReleased(Python()):
-        check_classification(y, p, n, k, False)
-        var values = host_precision_recall_fscore(y, p, n, k, average, positive, zero, selected)
-        unsafe_memcpy(dest=output, src=values.unsafe_ptr(), count=len(values))
-        written = len(values)
-    return PythonObject(written)
+# TOMBSTONE: the by-name `confusion_matrix` / `precision_recall_fscore` exports (made unnecessary: the classification
+# door calls CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF of the cluster table, whose host bodies
+# metrics/host/cluster_entry_host.mojo `metrics_confusion_host_run` / `metrics_prf_host_run` are these exports'
+# bodies moved unchanged) deleted 2026-12-04 by lane FW-MS wave 6; code recoverable at e8c4873f16.
+# Restore: git show e8c4873f16:bindings/_mojolearn_metrics_host.mojo
 
 
 # TOMBSTONE: the by-name `kl_divergence` export (made unnecessary: the door calls CLUSTER_OP_KL_DIVERGENCE of the cluster table, metrics/host/cluster_entry_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
@@ -595,8 +556,7 @@ def build__mojolearn_metrics_host() -> PythonObject:
         module.def_function[silhouette_binding]("silhouette")
         module.def_function[rand_score_binding]("rand_score")
         module.def_function[log_loss_binding]("log_loss")
-        module.def_function[confusion_matrix_binding]("confusion_matrix")
-        module.def_function[precision_recall_fscore_binding]("precision_recall_fscore")
+        # confusion_matrix, precision_recall_fscore: deleted (lane FW-MS wave 6; CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF)
         # `umap_numeric_mode` stays registered here as the tier read-back alias the GPU binding keeps; the
         # UMAP entries left with their bodies for bindings/_mojolearn_umap_host.mojo (lane binding-split-3).
         module.def_function[entry_numeric_mode]("umap_numeric_mode")

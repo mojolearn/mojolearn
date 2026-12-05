@@ -3,10 +3,16 @@
 # f1_score and log_loss of python/mojolearn/_metrics_impl.py, one native
 # call each (lane mcb2-mcls).
 #
-# The default calls keep their cuML-backed entry of the metrics binding
-# (`accuracy_score`, `accuracy_score_weighted`, `confusion_matrix`,
-# `precision_recall_fscore`) with the same encoded labels, addresses and
-# parameter lists. The options run the x_metrics PROGRAMS the Python helpers
+# The default calls run the bodies of the metrics binding's former by-name
+# entries (`accuracy_score`, `accuracy_score_weighted`: MR_ACCURACY /
+# MR_ACCURACY_WEIGHTED of the R^2 table, core/metrics_entry_table.mojo;
+# `confusion_matrix`, `precision_recall_fscore`: CLUSTER_OP_CONFUSION /
+# CLUSTER_OP_PRF of the label table, core/metrics_cluster_table.mojo) over the
+# same encoded labels and addresses, one typed call with the GIL released
+# (lane FW-MS, wave 6; a boxed params list per call before). The program
+# builders below take sizes only (no label is read): they stay at the point
+# the old door built them, so a plan's refusal (the Int32 arena bound) keeps its
+# place before the image is opened. The options run the x_metrics PROGRAMS the Python helpers
 # of _expansion_metrics.py built (`accuracy_count`,
 # `confusion_matrix_weighted`, `_prf_weighted` through
 # `precision_recall_fscore_support`, the log-loss `_row_mean`,
@@ -46,7 +52,7 @@ from bindings.family_common_pack import (
 from bindings.mcls_common_run import MC_NONE, MC_INT32_MAX
 from bindings.mcls_common_unpack import (
     McLabels, mc_b, mc_len, mc_bool, mc_eq, mc_in, mc_is_str, mc_is_bool, mc_is_real, mc_float, mc_int, mc_sorted,
-    mc_set, mc_list, mc_index, mc_nan, mc_warn, mc_undefined, mc_entry, mc_shape_of, mc_rank, mc_dim, mc_labels,
+    mc_set, mc_list, mc_index, mc_nan, mc_warn, mc_undefined, mc_shape_of, mc_rank, mc_dim, mc_labels,
     mc_union, mc_map_order, mc_map_equal, mc_selected, mc_extend_order, mc_positive, mc_refuse_multilabel,
     mc_i32_1d, mc_pair_check, mc_weights, mc_f32_lists, mc_i32_array,
 )
@@ -60,6 +66,19 @@ from bindings.mcls_classify_run import (
     McEpi, McSums, mc_wsum_sf64, mc_count_tail, mc_row_mean, mc_proba_stages, mc_proba_code,
     mc_sums_stages, mc_epi_stage, mc_log_loss_stages, mc_confusion_weighted_stages,
 )
+from std.python._cpython import GILReleased
+from core.entry_table import EntryRef
+from core.metrics_cluster_table import cluster_ops_entry, cluster_confusion_run, cluster_prf_run
+from core.metrics_entry_table import metrics_accuracy_run
+from bindings.mcls_cluster_door import _reg_default_entry
+
+
+def _label_table_entry(binding: PythonObject) raises -> EntryRef:
+    """UNPACK: the metrics image's label table entry (core/metrics_cluster_table.mojo), from the key the image
+    published (`metrics_cluster_key = (mode, vendor)`), once per call (lane FW-MS wave 6; as
+    bindings/mcls_ranking_door.mojo `_ranking_entry`)."""
+    var key = binding.metrics_cluster_key
+    return cluster_ops_entry(Int(py=key[0]), Int(py=key[1]))
 
 # ------------------------------------------------------------------ targets
 
@@ -178,7 +197,6 @@ def _accuracy(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var yp = mc_i32_1d(args[2], "y_pred", context)
     mc_pair_check(yt, yp, "y_true", "y_pred")
     var n = Int(py=yt.size)
-    var params = Python.list(PythonObject(n))
     var result: PythonObject
     if args[4] is not None:
         var w = mc_weights(args[4], n, "accuracy_score", context)
@@ -189,10 +207,19 @@ def _accuracy(args: PythonObject, context: PythonObject) raises -> PythonObject:
                                     metric_source_word(0, 1) | metric_source_word(1, 2) | metric_source_word(2, 4),
                                     context)
         if device:
-            result = device.value()
+            result = family_call(mc_b().float, device.value())
         else:
-            result = family_call(mc_entry(args[0], "accuracy_score_weighted"), classical_address(yt),
-                                 classical_address(yp), classical_address(w), params)
+            # UNPACK -> MR_ACCURACY_WEIGHTED of the R^2 table, GIL released (lane FW-MS wave 6; was the by-name
+            # `accuracy_score_weighted` entry with a boxed params list; the same body, metrics/r2_entry_device.mojo /
+            # metrics/host/r2_entry_host.mojo `_accuracy_weighted_value`)
+            var entry = _reg_default_entry(args[0])
+            var ta = Int(py=classical_address(yt))
+            var pa = Int(py=classical_address(yp))
+            var wa = Int(py=classical_address(w))
+            var value = 0.0
+            with GILReleased(Python()):
+                value = metrics_accuracy_run(entry, True, ta, pa, wa, n)
+            result = PythonObject(value)
         _ = yt  # keep the Python object alive through the native call above
         _ = w  # keep the Python object alive through the native call above
         _ = yp  # keep the Python object alive through the native call above
@@ -203,14 +230,22 @@ def _accuracy(args: PythonObject, context: PythonObject) raises -> PythonObject:
         var device = mc_slot_inputs(args[0], MS_ACCURACY, a_values, a_ints, List[Float64](), List[Int](), args, UInt64(0),
                                     metric_source_word(0, 1) | metric_source_word(1, 2), context)
         if device:
-            result = device.value()
+            result = family_call(mc_b().float, device.value())
         else:
-            result = family_call(mc_entry(args[0], "accuracy_score"), classical_address(yt), classical_address(yp), params)
+            # UNPACK -> MR_ACCURACY of the R^2 table, GIL released (lane FW-MS wave 6; was the by-name
+            # `accuracy_score` entry with a boxed params list; the same body, `_accuracy_value`)
+            var entry = _reg_default_entry(args[0])
+            var ta = Int(py=classical_address(yt))
+            var pa = Int(py=classical_address(yp))
+            var value = 0.0
+            with GILReleased(Python()):
+                value = metrics_accuracy_run(entry, False, ta, pa, 0, n)
+            result = PythonObject(value)
         _ = yp  # keep the Python object alive through the native call above
         _ = yt  # keep the Python object alive through the native call above
     _ = yt^
     _ = yp^
-    return family_call(mc_b().float, result)
+    return result
 
 
 # ------------------------------------------------ resident label pairs
@@ -400,8 +435,16 @@ def _confusion(args: PythonObject, context: PythonObject) raises -> PythonObject
     var yt = mc_map_order(pair.true, selected, context)
     var yp = mc_map_order(pair.pred, selected, context)
     var result = family_array(Python.tuple(k, k), "<i8" if norm == 0 else "<f4", context)
-    _ = family_call(mc_entry(args[0], "confusion_matrix"), classical_address(yt), classical_address(yp),
-                    classical_address(result), Python.list(PythonObject(pair.true.n), PythonObject(k), PythonObject(norm)))
+    # UNPACK -> CLUSTER_OP_CONFUSION of the label table, GIL released (lane FW-MS wave 6; was the by-name
+    # `confusion_matrix` export with a boxed params list; the same body, metrics/cluster_entry_device.mojo /
+    # metrics/host/cluster_entry_host.mojo `metrics_confusion_*_run`)
+    var entry = _label_table_entry(args[0])
+    var ta = Int(py=classical_address(yt))
+    var pa = Int(py=classical_address(yp))
+    var ra = Int(py=classical_address(result))
+    var count = pair.true.n
+    with GILReleased(Python()):
+        _ = cluster_confusion_run(entry, ta, pa, count, k, norm, ra)
     _ = yp  # keep the Python object alive through the native call above
     _ = yt  # keep the Python object alive through the native call above
     _ = result  # keep the Python object alive through the native call above
@@ -571,10 +614,17 @@ def _prf(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var yp = mc_map_order(pair.pred, all_labels, context)
     var width = selected_count if average is None else 1
     var output = family_array(Python.tuple(3 * width + 3), "<f4", context)
-    _ = family_call(mc_entry(args[0], "precision_recall_fscore"), classical_address(yt), classical_address(yp),
-                    classical_address(output),
-                    Python.list(PythonObject(pair.true.n), PythonObject(mc_len(all_labels)), PythonObject(code),
-                                PythonObject(order[2]), PythonObject(zero), PythonObject(selected_count)))
+    # UNPACK -> CLUSTER_OP_PRF of the label table, GIL released (lane FW-MS wave 6; was the by-name
+    # `precision_recall_fscore` export with a boxed params list; the same body, `metrics_prf_*_run`)
+    var entry = _label_table_entry(args[0])
+    var ta = Int(py=classical_address(yt))
+    var pa = Int(py=classical_address(yp))
+    var oa = Int(py=classical_address(output))
+    var count = pair.true.n
+    var labels_count = mc_len(all_labels)
+    var positive = order[2]
+    with GILReleased(Python()):
+        _ = cluster_prf_run(entry, ta, pa, count, labels_count, code, positive, zero, selected_count, oa)
     _ = yp  # keep the Python object alive through the native call above
     _ = yt  # keep the Python object alive through the native call above
     _ = output  # keep the Python object alive through the native call above
