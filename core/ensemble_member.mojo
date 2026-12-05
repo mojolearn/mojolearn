@@ -1139,6 +1139,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var target_fit_failed: List[List[String]]
     var target_score_failed: List[List[String]]
     var target_notices: List[List[List[Float64]]]
+    # THE DEFERRED TARGET ERROR (audit AM, second run; core/msel_search_run.mojo `msel_search_run_targets`): the
+    # words of the permuted target that raised (empty: none), raised by the PACK after every earlier warning.
+    var target_error: String
     var out_classes: List[Int]
     # Lane mf-cluster5: the search's cluster entry and labels' reprs.
     var cluster: EntryRef
@@ -1248,6 +1251,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.target_fit_failed = List[List[String]]()
         self.target_score_failed = List[List[String]]()
         self.target_notices = List[List[List[Float64]]]()
+        self.target_error = String("")
         self.out_classes = List[Int]()
         self.cluster = entry_ref_unresolved()
         self.label_words = List[String]()
@@ -4025,8 +4029,9 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].target_fit_failed = List[List[String]]()
         slot[].target_score_failed = List[List[String]]()
         slot[].target_notices = List[List[List[Float64]]]()
+        slot[].target_error = String("")
         msel_search_run_targets(plan, call[].targets, slot[].target_fits, slot[].target_fit_failed,
-                                slot[].target_score_failed, slot[].target_notices)
+                                slot[].target_score_failed, slot[].target_notices, slot[].target_error)
 
 
 def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
@@ -6135,19 +6140,23 @@ def meta_state_search_failures(state: Int, mut fit_failed: List[String], mut sco
 
 
 def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: List[List[String]],
-                              mut score_failed: List[List[String]], mut notices: List[List[List[Float64]]]) raises:
+                              mut score_failed: List[List[String]], mut notices: List[List[List[Float64]]],
+                              mut failure: String) raises:
     """PACK (lane typed-core-L8 wave 5): a search state's permuted targets (THE TARGETS, `_fit_search`), per
-    target its fits' count, failed fits' and failed scores' words and notices, handed over once. Empty for a
-    search fitted without `MemberCall.targets`."""
+    target its fits' count, failed fits' and failed scores' words and notices, and the deferred error of the
+    target that raised (`failure`, empty: none; audit AM), handed over once. Empty for a search fitted without
+    `MemberCall.targets`."""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
     fits = slot[].target_fits.copy()
     fit_failed = slot[].target_fit_failed.copy()
     score_failed = slot[].target_score_failed.copy()
     notices = slot[].target_notices.copy()
+    failure = slot[].target_error.copy()
     slot[].target_fits = List[Int]()
     slot[].target_fit_failed = List[List[String]]()
     slot[].target_score_failed = List[List[String]]()
     slot[].target_notices = List[List[List[Float64]]]()
+    slot[].target_error = String("")
 
 
 # ------------------------------------------------------------------ the entry
