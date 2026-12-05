@@ -1059,6 +1059,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # The nested fit notices, in fit order: the nested member index and its words.
     var notice_owner: List[Int]
     var notice_words: List[List[Float64]]
+    # THE NOTICE PHASES (audit L7f, a public Stacking FIT under THE DOOR'S FOLDS): how many of the notices
+    # above the full set's fits left (its members' notices first, then the folds', then the final's); -1
+    # otherwise. The PACK raises each phase where the door raised it (`meta_state_notice_cut`).
+    var notice_cut: Int
     var fail_notices: List[List[Float64]]  # a failed FIT's notices to raise before its words (wave 4j)
     # Lane mf-meta3b. The entry's settings words and a stack's user folds;
     # THE UNIT KINDS' base plan and mask (the entry's; `plans` / `masks` hold
@@ -1207,6 +1211,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.iota = List[Int32]()
         self.notice_owner = List[Int]()
         self.notice_words = List[List[Float64]]()
+        self.notice_cut = -1
         self.fail_notices = List[List[Float64]]()
         self.words = List[Float64]()
         self.fold_train = List[List[Int32]]()
@@ -1410,6 +1415,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].meta32 = List[Float32]()
     slot[].notice_owner = List[Int]()
     slot[].notice_words = List[List[Float64]]()
+    slot[].notice_cut = -1
     slot[].unit_held = List[List[Int32]]()
     slot[].unit_codes = List[List[Int32]]()
     slot[].unit_rows = List[List[Int32]]()
@@ -2206,7 +2212,9 @@ def _stack_members(slot: _SlotPtr, states: List[Int], offset: Int, rows: VoteRow
     for u in range(bases):  # driver-loop: over the stacked members
         var state = states[offset + u]
         if classifier and slot[].stack_kinds[u] == STACK_PREDICT:
-            members.append(_label_block(slot, u, state, rows, held, keep))
+            # (`member_rows(u)`, audit L7f: under one reference per member call, `VoteRows.took_each`, member u's
+            # call answers in its own byte, as the RUN's calls do; the same rows otherwise.)
+            members.append(_label_block(slot, u, state, rows.member_rows(u), held, keep))
             continue
         var m = _member_of(slot, u, state, _stack_operation(slot[].stack_kinds[u]), 1.0)
         if len(held) > 0:
@@ -2511,7 +2519,23 @@ struct MetaStackFit(Movable):
     targets (n int32 codes / float32 targets), `w_fold` its own float32 weights (0: none), `given_fold` /
     `given_dtype` THE GIVEN y of the fit's rows (0: none), all read by the final estimator; `resident`: the
     public fit runs in a resident scope of its own or the caller's (the door's `_meta_rows_resident`), so the
-    test rows may be read by number."""
+    test rows may be read by number.
+
+    THE PIN REFERENCES (audit L7f, wave 6): the public door's member sets took ONE reference per member on X's,
+    y's and the weights' owners (bindings/member_set_door.mojo `member_set_pins_take` at f2ed0dbf1e) and its
+    by-number test placement one per member call (`_FoldPin`), so every image's scope cache could keep X
+    resident: X went up once per image per fit and never per fold. `pin_refs` is how many references the caller
+    took on EACH of `call.pin`, `call.y_pin` and `call.weights_pin` (one per nested member, the final included;
+    0: none offered): the FIT then offers each token to every nested member that keeps an input resident, on any
+    image (each image's cache publishes at most one entry per buffer, so at most `pin_refs` are kept), and counts
+    in `pin_taken` / `y_pin_taken` / `weights_pin_taken` the references the caches took, as they are taken (also
+    when the FIT raises), for the caller to return the rest. Before, the single reference reached only the first
+    scoped member's image (`_scope_offers`), and the test placement offered none unless every scoped member,
+    the final estimator included, was on one image: X was uploaded again per fit and per fold.
+
+    `fit_failed` (audit L7f): the caller's own word, never read by the FIT: True while the caller's META NEW /
+    FIT is running and still True when it raised, so the public fit takes the door's route WHOLE instead (the
+    door fitted what a member call refused mid-run: it asked the estimator's public method)."""
     var n: Int
     var train_at: List[Int]
     var train_n: List[Int]
@@ -2522,6 +2546,11 @@ struct MetaStackFit(Movable):
     var given_fold: Int
     var given_dtype: Int
     var resident: Bool
+    var pin_refs: Int
+    var pin_taken: Int
+    var y_pin_taken: Int
+    var weights_pin_taken: Int
+    var fit_failed: Bool
 
     def __init__(out self, n: Int):
         self.n = n
@@ -2534,6 +2563,11 @@ struct MetaStackFit(Movable):
         self.given_fold = 0
         self.given_dtype = MEMBER_F32
         self.resident = False
+        self.pin_refs = 0
+        self.pin_taken = 0
+        self.y_pin_taken = 0
+        self.weights_pin_taken = 0
+        self.fit_failed = False
 
 
 def _stack_folds_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -2549,27 +2583,70 @@ def _stack_reads_index(slot: _SlotPtr, call: _CallPtr) -> Bool:
             and _index_ok(call[].row_index))
 
 
-def _offer_scope_strided(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, stride: Int) -> List[UInt8]:
-    """`_offer_scope` for a set whose member v is slot member `v % stride` (a stack's fold units: `stride`
-    members per fold), THE PIN RULE as there: the caller's scope and X's token offered to the units of the
-    members `_scope_offers` offers, y's and the weights' tokens only where the unit reads the caller's own."""
+#: THE PIN REFERENCES (audit L7f): what `_stack_offer` offered a unit (bits of its answer byte).
+comptime _STACK_OFFER_X = 1
+comptime _STACK_OFFER_Y = 2
+comptime _STACK_OFFER_W = 4
+
+
+def _stack_offer(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, box: Int, stride: Int, first: Int,
+                 x_too: Bool) -> List[UInt8]:
+    """THE PIN REFERENCES of a public Stacking FIT (audit L7f, wave 6; `MetaStackFit` note): the caller's scope
+    and tokens offered to EVERY unit of `run` whose nested member (`first + v % stride`: a fold's units are
+    `stride` members per fold, the final set member `first`) keeps an offered input resident (`_scoped`), on any
+    image, as the public door's member sets offered each member its own reference (`member_set_resident` /
+    `member_set_resident_inputs`); X's token only when `x_too` (the final estimator reads the meta features, not
+    X), y's and the weights' only where the unit reads the caller's own. Nothing when the caller took no
+    references (`pin_refs` 0). Per unit, the `_STACK_OFFER_*` bits of what it was offered (empty: nothing)."""
     var offered = List[UInt8]()
-    if call[].scope == MEMBER_SCOPE_NONE or not member_pins_offered(call[]):
+    var held = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=box)
+    if call[].scope == MEMBER_SCOPE_NONE or not member_pins_offered(call[]) or held[].pin_refs < 1:
         return offered^
     var per = max(stride, 1)
-    var offers = _scope_offers(slot, per)
+    run.scope = call[].scope
     offered = List[UInt8](length=len(run.plans), fill=UInt8(0))
     for v in range(len(run.plans)):  # driver-loop: over the set's units (one mask test each)
-        if offers[v % per] == UInt8(0):
+        if not _scoped(slot, first + v % per):
             continue
-        offered[v] = UInt8(1)
-        if call[].pin != 0:
+        var bits = 0
+        if x_too and call[].pin != 0:
             run.pin_tokens[v] = call[].pin
+            bits |= _STACK_OFFER_X
         if call[].y_pin != 0 and call[].y.data != 0 and run.targets[v] == call[].y.data:
             run.y_pin_tokens[v] = call[].y_pin
+            bits |= _STACK_OFFER_Y
         if call[].weights_pin != 0 and call[].weights.data != 0 and run.weights[v] == call[].weights.data:
             run.weights_pin_tokens[v] = call[].weights_pin
+            bits |= _STACK_OFFER_W
+        offered[v] = UInt8(bits)
     return offered^
+
+
+def _stack_taken(run: MemberSetRun, offered: List[UInt8], box: Int):
+    """After a set's fits (returned or raised): one reference counted per token a unit was offered and its cache
+    took (the set zeroed the X token, marked y's / the weights'), into the caller's `MetaStackFit` counts."""
+    var held = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=box)
+    for v in range(len(offered)):  # driver-loop: over the set's units (one answer byte each)
+        var bits = Int(offered[v])
+        if bits == 0:
+            continue
+        if (bits & _STACK_OFFER_X) != 0 and v < len(run.pin_tokens) and run.pin_tokens[v] == 0:
+            held[].pin_taken += 1
+        if (bits & _STACK_OFFER_Y) != 0 and v < len(run.y_taken) and run.y_taken[v] != UInt8(0):
+            held[].y_pin_taken += 1
+        if (bits & _STACK_OFFER_W) != 0 and v < len(run.weights_taken) and run.weights_taken[v] != UInt8(0):
+            held[].weights_pin_taken += 1
+
+
+def _stack_fit_offered(slot: _SlotPtr, mut run: MemberSetRun, call: _CallPtr, box: Int, stride: Int, first: Int,
+                       x_too: Bool) raises:
+    """`_fit_set` of a public Stacking FIT's set with THE PIN REFERENCES offered (`_stack_offer`) and the
+    references the caches took counted (`_stack_taken`) whether the fits returned or raised."""
+    var offered = _stack_offer(slot, run, call, box, stride, first, x_too)
+    try:
+        _fit_set(run, call, stride)
+    finally:
+        _stack_taken(run, offered, box)
 
 
 def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2600,6 +2677,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     var given_fold = 0
     var given_dtype = MEMBER_F32
     var resident = False
+    var pin_refs = 0  # THE PIN REFERENCES (audit L7f): the caller's references per token, 0 without THE DOOR'S FOLDS
     var tr_at = List[Int]()
     var tr_n = List[Int]()
     var te_at = List[Int]()
@@ -2607,6 +2685,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     if door_folds:
         var box = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=call[].params)
         n = box[].n
+        pin_refs = box[].pin_refs
         if (index != 0 and call[].row_index.rows != n) or (index == 0 and n != nb) or len(box[].train_at) < 1 or (
                 len(box[].train_n) != len(box[].train_at) or len(box[].test_at) != len(box[].train_at)
                 or len(box[].test_n) != len(box[].train_at)):
@@ -2638,10 +2717,14 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     for u in range(bases):  # driver-loop: over the stacked members (admission, once each)
         _add(slot, full, u, k, y, weights, index, n if index != 0 else 0)
     if door_folds:
-        _fit_offered(slot, full, call, bases)
+        # THE PIN REFERENCES (audit L7f): every scoped member offered the caller's tokens, on any image.
+        _stack_fit_offered(slot, full, call, call[].params, bases, 0, True)
     else:
         _fit_set(full, call, bases)
     _keep_states(slot, full, 0)
+    if door_folds:
+        # THE NOTICE PHASES (audit L7f): the full set's notices end here (the door raised them after that set).
+        slot[].notice_cut = len(slot[].notice_owner)
     _nested_outputs(slot)
     var counts = _stack_counts(slot, k, every)
     # THE TEST ROWS BY NUMBER (the door's `indexable`, its full fit's kind masks): inside a resident scope,
@@ -2758,11 +2841,8 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
         try:
             if door_folds:
-                var offered = _offer_scope_strided(slot, run, call, bases)
-                try:
-                    _fit_set(run, call, bases)
-                finally:
-                    _note_scope(run, call, offered)
+                # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.
+                _stack_fit_offered(slot, run, call, call[].params, bases, 0, True)
             else:
                 _fit_set(run, call, bases)
             for v in range(len(run.states)):  # driver-loop: over the wave's units (their fit notices)
@@ -2782,9 +2862,14 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 # place again (the door's fallback rule).
                 var placed = False
                 if indexable:
-                    var pin = call[].pin if _one_cache(slot) else 0
-                    var took = Int(UnsafePointer(to=call[].pin_kept)) if pin != 0 else 0
-                    var by_number = VoteRows(x, nb, d, te_x[f], c, call[].scope, pin, took)
+                    # THE PIN REFERENCES (audit L7f; the door's `_FoldPin`: one reference per member call, each
+                    # member's answer in its own byte, `took_each`): X's token offered on every member's call,
+                    # whatever image each member (or the final estimator) runs on; the references taken counted.
+                    var pin = call[].pin if pin_refs > 0 else 0
+                    var took = List[UInt8](length=max(bases, 1), fill=UInt8(0))
+                    var by_number = VoteRows(x, nb, d, te_x[f], c, call[].scope, pin,
+                                             Int(took.unsafe_ptr()) if pin != 0 else 0)
+                    by_number.took_each = True
                     try:
                         var number_keep = List[List[Float32]]()
                         var number_members = _stack_members(slot, run.states, (f - f0) * bases, by_number, fold_held,
@@ -2795,6 +2880,12 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                         placed = answered == VOTE_ALL_ANSWERED
                     except:
                         placed = False
+                    if pin != 0:
+                        var held_box = MutPointer[MetaStackFit, MutUntrackedOrigin](unsafe_from_address=call[].params)
+                        for j in range(bases):  # driver-loop: over the stacked members (one answer byte each)
+                            if took[j] != UInt8(0):
+                                held_box[].pin_taken += 1
+                    _ = len(took)  # written through the member calls above
                 if not placed:
                     got = List[Int]()
                     var xte = List[Float32](length=max(c * d, 1), fill=0.0)
@@ -2863,7 +2954,16 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     if (door_folds and y_fold != slot[].fit_y and given_fold != 0 and not classifier and bases < len(slot[].masks)
             and (slot[].masks[bases] & MEMBER_READS_Y_GIVEN) != 0):
         last_set.given_target(given_fold, given_dtype)
-    member_set_fit(last_set)
+    if door_folds:
+        # THE PIN REFERENCES (audit L7f; the door's final set offered its own references on y and the weights):
+        # y's and the weights' tokens where the final reads the caller's own (no fold), never X's.
+        var final_offered = _stack_offer(slot, last_set, call, call[].params, 1, bases, False)
+        try:
+            member_set_fit(last_set)
+        finally:
+            _stack_taken(last_set, final_offered, call[].params)
+    else:
+        member_set_fit(last_set)
     _keep_states(slot, last_set, bases)
 
 
@@ -6421,6 +6521,13 @@ def meta_state_notices(state: Int, mut owners: List[Int], mut words: List[List[F
     words = slot[].notice_words.copy()
     slot[].notice_owner = List[Int]()
     slot[].notice_words = List[List[Float64]]()
+
+
+def meta_state_notice_cut(state: Int) raises -> Int:
+    """PACK (audit L7f): THE NOTICE PHASES of a public Stacking FIT, read BEFORE `meta_state_notices` hands
+    the notices over: how many of them the full set left (the first phase), else -1 (one phase)."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    return slot[].notice_cut
 
 
 def meta_state_search_failures(state: Int, mut fit_failed: List[String], mut score_failed: List[String]) raises:
