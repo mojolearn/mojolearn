@@ -29,8 +29,20 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
-    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES,
+    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY,
 )
+
+
+def xt_forest_auxiliary(glue: EntryRef, forest: List[Int], x: Int, leaf: Int, prefix: Int, prediction: Int,
+                        n: Int, d: Int, trees: Int, outputs: Int, rf_input: Bool) raises -> Int:
+    """XT_FOREST_AUXILIARY (lane SCR, wave 6): leaf ids / staged prefixes / final raw scores of a flat forest (the
+    five model addresses in `forest`), over inline envelopes: one indirect call, no heap. An output address 0 is
+    not requested. Answers the rows written."""
+    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, leaf, prefix, prediction]
+    var flag = 1 if rf_input else 0
+    var ints: Array[Int, 5] = [n, d, trees, outputs, flag]
+    var floats: Array[Float64, 5] = [Float64(n), Float64(d), Float64(trees), Float64(outputs), Float64(flag)]
+    return xt_glue(glue, XT_FOREST_AUXILIARY, addrs, ints, floats)
 
 
 def xt_fast_switches(glue: EntryRef) raises -> Int:

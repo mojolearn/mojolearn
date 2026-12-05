@@ -54,6 +54,7 @@ from xtrees.glue_calls import (
     xt_ref, xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
     xt_import_load_utf8, xt_import_shap_prepare,
 )
+from bindings.trees_glue_key_unpack import trees_glue_key, trees_glue_ref
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32 = MutPointer[Float32, MutUntrackedOrigin]
@@ -351,17 +352,8 @@ def _flat(model: PythonObject, fields: PythonObject, context: PythonObject,
     return Python.tuple(py_call(builtin_types()[].t_tuple, arrays), scales, initial)
 
 
-def trees_glue_key(table: PythonObject) raises -> PythonObject:
-    """The x_trees glue key of a connected table, read once by a constructor: `(mode, vendor)`
-    (`x_trees_native_key`), or on a build with no vendor word `(mode, -1, entry address)` (the bridge's
-    `x_trees_glue_unkeyed_key`, xtrees/glue_runs.mojo `XTreesGlueUnkeyed`; wave 6 lane L3e), or None."""
-    var key = py_get(table, PythonObject("x_trees_native_key"))
-    if key is not None:
-        return key
-    var unkeyed = py_get(table, PythonObject("x_trees_glue_unkeyed_key"))
-    if unkeyed is None:
-        return unkeyed
-    return Python.tuple(unkeyed[0], PythonObject(-1), unkeyed[1])
+# `trees_glue_key` / `trees_glue_ref` moved unchanged to bindings/trees_glue_key_unpack.mojo (lane SCR, wave 6),
+# imported above: one copy with the forest auxiliary door.
 
 
 def _forest_words(addresses: PythonObject) raises -> List[Int]:
@@ -371,14 +363,6 @@ def _forest_words(addresses: PythonObject) raises -> List[Int]:
     for i in range(5):  # small-loop(the five forest address words)
         out.append(Int(py=addresses[i]))
     return out^
-
-
-def trees_glue_ref(key: PythonObject) raises -> EntryRef:
-    """The glue entry a `trees_glue_key` names: the trees table's (resolved once), or the unkeyed image's own."""
-    if len(key) == 3:
-        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=Int(py=key[2]))[0]
-        return EntryRef(call, entry_ref_word(Int(py=key[0]), 0xFF, XT_OP_COUNT))
-    return xt_ref(TreesEntryKey(Int(py=key[0]), Int(py=key[1])))
 
 
 struct TreeShapOwner(Movable, Writable):

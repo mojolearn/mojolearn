@@ -31,8 +31,9 @@ from bindings.cpython_utf8_unpack import cpython_utf8
 from bindings.py_typed_call import typed_python_error
 from bindings.admitted_input_unpack import admitted_vector
 from bindings.trees_explainer_native_door import (
-    TreeShapOwner, _get, _snapshot, _replace, _tree_mode, _admit_owner, trees_glue_key, trees_glue_ref,
+    TreeShapOwner, _get, _snapshot, _replace, _tree_mode, _admit_owner,
 )
+from bindings.trees_glue_key_unpack import trees_glue_key, trees_glue_ref
 from bindings.trees_route_boundary_door import trees_explainer_device, trees_cpu_context
 from core.device_route import device_cpu_fast
 from bindings.trees_keys_unpack import trees_keys

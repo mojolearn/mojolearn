@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Forest auxiliary buffer planning only. The existing x_trees entry owns every
-# walk, leaf ID and strict increasing-tree prefix reduction on every target.
+# walk, leaf ID and strict increasing-tree prefix reduction on every target,
+# reached through its typed glue table (XT_FOREST_AUXILIARY, XT_APPLY; lane SCR,
+# wave 6: were the by-name exports x_trees_forest_auxiliary / x_trees_apply).
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.py_typed_call import py_call_typed
@@ -10,8 +12,10 @@ from bindings.classical_pandas_door import classical_admit_value
 from bindings.classical_attributes_door import classical_check_layout
 from bindings.trees_public_forest_door import forest_kind, forest_effective_mode, _check_mode
 from bindings.trees_public_inputs_door import (
-    trees_builtins, trees_address, trees_table, trees_need,
+    trees_builtins, trees_address, trees_table,
 )
+from bindings.trees_glue_key_unpack import trees_glue_key, trees_glue_ref
+from xtrees.glue_calls import xt_forest_auxiliary, xt_apply
 from bindings.admitted_input_unpack import admit_f32, admitted_array, classical_view, admitted_dtype
 from bindings.classical_arrays_door import classical_address, classical_c_order
 from bindings.trees_keys_unpack import trees_keys
@@ -227,11 +231,18 @@ def embedding_apply(model: PythonObject, args: PythonObject,
         mode = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
     classical_admit_value(mode, context)
     var native = trees_table(context, String(_check_mode(mode)), "_mojolearn_x_trees")
-    var entry = trees_need(native, "x_trees_apply", "mojolearn: the x_trees binding has no x_trees_apply", "ImportError")
+    # THE GLUE (lane SCR, wave 6): XT_APPLY of this image's x_trees glue entry, the body the by-name export
+    # `x_trees_apply` ran (xtrees/glue_runs.mojo `apply_run`), one typed call with the GIL held as the export held
+    # it; a build with no vendor word through its recorded entry; a table with neither key refused in the absent
+    # export's words.
+    var glue_key = trees_glue_key(native)
+    if glue_key is None:
+        raise Error("ImportError: mojolearn: the x_trees binding has no x_trees_apply")
     var out = admitted_array(Python.tuple(x.rows, trees), "<i4", context)
-    _ = py_call_typed(entry, buffers[0][0], buffers[0][1], buffers[0][2], buffers[0][3],
-                     PythonObject(x.address), PythonObject(trees_address(out)),
-                     Python.list(x.rows, features, 0, trees))
+    var model_addresses = buffers[0]
+    var glue = trees_glue_ref(glue_key)
+    _ = xt_apply(glue, Int(py=model_addresses[0]), Int(py=model_addresses[1]), Int(py=model_addresses[2]),
+                 Int(py=model_addresses[3]), x.address, trees_address(out), x.rows, features, 0, trees)
     _ = x
     _ = buffers^
     return out
@@ -271,22 +282,32 @@ def forest_auxiliary(model: PythonObject, operation: String, args: PythonObject,
     classical_admit_value(py_get(fields, nk[].k__fit_numeric_mode), context)
     var mode = forest_effective_mode(fields, context)
     var native = trees_table(context, mode, "_mojolearn_x_trees")
-    var entry = trees_need(native, "x_trees_forest_auxiliary",
-                           "this tree binding does not expose combined auxiliary outputs", "NotImplementedError")
+    # THE GLUE (lane SCR, wave 6): XT_FOREST_AUXILIARY of this image's x_trees glue entry, the body the by-name
+    # export `x_trees_forest_auxiliary` ran (xtrees/glue_runs.mojo `forest_auxiliary_run`), one typed call with the
+    # GIL held as the export held it. The key is the table's (`x_trees_native_key`), or on a build with no vendor
+    # word the image's recorded entry (`x_trees_glue_unkeyed_key`): served as the export served it. A table with
+    # neither is refused where the absent export was, in its words.
+    var glue_key = trees_glue_key(native)
+    if glue_key is None:
+        raise Error("NotImplementedError: this tree binding does not expose combined auxiliary outputs")
     var buffers = _model_buffers(fields, trees, outputs, context)
     # DecisionTree retains its RF input convention, including a random tree
     # whose flat buffers came from the native inner ExtraTrees fit.
     var rf_input = not forest_kind(model, context).startswith("et_")
-    var wrote = py_call_typed(entry, buffers[0], PythonObject(x.address),
-                             PythonObject(trees_address(leaf) if leaf_requested else 0),
-                             PythonObject(trees_address(prefix) if prefix_requested else 0),
-                             PythonObject(trees_address(prediction) if prediction_requested else 0),
-                             Python.list(PythonObject(rows), PythonObject(features), PythonObject(trees),
-                                         PythonObject(outputs), PythonObject(1 if rf_input else 0)))
+    var model_addresses = buffers[0]
+    var forest = List[Int](capacity=5)
+    for i in range(5):  # driver-loop: over fixed call structure, small-loop(the five forest address words)
+        forest.append(Int(py=model_addresses[i]))
+    var leaf_address = trees_address(leaf) if leaf_requested else 0
+    var prefix_address = trees_address(prefix) if prefix_requested else 0
+    var prediction_address = trees_address(prediction) if prediction_requested else 0
+    var glue = trees_glue_ref(glue_key)
+    var wrote = xt_forest_auxiliary(glue, forest, x.address, leaf_address, prefix_address, prediction_address,
+                                    rows, features, trees, outputs, rf_input)
     _ = x
     _ = buffers^
-    if Int(py=wrote) != rows:
-        raise Error("RuntimeError: forest auxiliary wrote " + String(Int(py=wrote)) + " of " + String(rows) + " rows")
+    if wrote != rows:
+        raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
     if operation == "apply":
         return leaf
     if operation == "staged_predict":

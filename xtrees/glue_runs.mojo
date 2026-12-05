@@ -41,8 +41,10 @@ from xtrees.glue_abi import (
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_TREE_SHAP_CACHE_VALUES,
     XT_TREE_SHAP_CACHE_INTERACTIONS, XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS,
     XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_LOAD, XT_IMPORT_RELEASE, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
-    XT_FAST_SWITCHES,
+    XT_FAST_SWITCHES, XT_FOREST_AUXILIARY,
 )
+from ensemble.forest_auxiliary_device import forest_auxiliary_device
+from ensemble.forest_auxiliary_units import forest_auxiliary_host
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.tree_import_shap_device import (
@@ -165,6 +167,43 @@ def fast_switches_run(c: XtCall) raises -> Int:
     _addrs(c, 0, "x_trees_fast_switches")
     _need(c, 0, "x_trees_fast_switches")
     return XTREES_FAST_SWITCHES
+
+
+def forest_auxiliary_run(c: XtCall) raises -> Int:
+    """XT_FOREST_AUXILIARY (lane SCR, wave 6): T39's leaf ids and/or mean prefixes and/or ordered final raw scores,
+    the body of the Python export `x_trees_forest_auxiliary` moved unchanged from
+    providers/python/xtrees_api_pyapi_door.mojo `forest_auxiliary_binding` (which now unpacks into this run).
+    Addresses [offsets, colid, quesval, left_child, leaves, x, leaf_out, prefix_out, pred_out]: an output address
+    0 means that output is not requested. Params [n, d, trees, outputs, rf_input]. Answers n. The device or host
+    traversal is the build-time `XTREES_DEVICE_OPS` choice the export made."""
+    _need(c, 5, "x_trees_forest_auxiliary")
+    if c.n_addrs != 9:
+        # the export's "five model addresses" refusal, over the five model words and the four row buffers
+        raise Error("forest auxiliary requires five model addresses")
+    var addresses = List[Int]()
+    for i in range(5):  # driver-loop: over fixed call structure, small-loop(the five forest address words)
+        addresses.append(_a(c, i))
+    var n = _api_count(_i(c, 0), "x_trees_forest_auxiliary")
+    var d = _i(c, 1)
+    var trees = _i(c, 2)
+    var outputs = _i(c, 3)
+    if d < 1 or trees < 1 or outputs < 1:
+        raise Error("forest auxiliary requires positive dimensions")
+    # Kernel shape scalars are Int32; pointer offsets/element byte counts are
+    # signed Int64. These are representation limits, not workload thresholds.
+    if n > 2147483647 or d > 2147483647 or trees > 2147483647 or outputs > 2147483647:
+        raise Error("forest auxiliary dimensions exceed Int32")
+    if n > 0 and (d > 2305843009213693951 // n or
+                  trees > 2305843009213693951 // n // outputs):
+        raise Error("forest auxiliary requested buffers exceed addressable bytes")
+    if n > 0:
+        comptime if XTREES_DEVICE_OPS:
+            forest_auxiliary_device(addresses, _a(c, 5), _a(c, 6), _a(c, 7),
+                                    _a(c, 8), n, d, trees, outputs, _i(c, 4) != 0)
+        else:
+            forest_auxiliary_host(addresses, _a(c, 5), _a(c, 6), _a(c, 7),
+                                  _a(c, 8), n, d, trees, outputs, _i(c, 4) != 0)
+    return n
 
 
 def _addrs(c: XtCall, n: Int, who: String) raises:
@@ -2063,6 +2102,8 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return import_predict_run(c)
     if op == XT_FAST_SWITCHES:
         return fast_switches_run(c)
+    if op == XT_FOREST_AUXILIARY:
+        return forest_auxiliary_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 
