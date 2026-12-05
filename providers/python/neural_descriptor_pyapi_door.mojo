@@ -16,6 +16,8 @@ from bindings.py_cpython_table import cpython_table
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit, class_watch_ready
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
+from core.entry_table import entry_table_same_call
+from core.image_identity import ImageIdentity, image_identity_provider_index, image_identity_provider_entry
 from core.neural_descriptor_run import (
     NeuralDescriptorRecord, neural_descriptor_record_admit,
     neural_descriptor_record_call, neural_descriptor_reserved_begin, neural_descriptor_reserved_operation,
@@ -79,9 +81,17 @@ def neural_descriptor_capsule(mut name: String, entries: List[NativeDescriptorCa
     # PyCapsule borrows both addresses and does not own or free either allocation.
     if len(entries) != 1:
         raise Error("native provider: a v1 descriptor table has one dispatch entry")
+    return _neural_descriptor_capsule_at(Int(entries.unsafe_ptr()), Int(name.as_c_string_slice().unsafe_ptr()))
+
+
+def _neural_descriptor_capsule_at(table: Int, name: Int) raises -> PythonObject:
+    # PyCapsule_New over a table address and a NUL-terminated name address (the
+    # same two words a factory passes; pointers travel as address words under the
+    # C ABI, bindings/py_cpython_table.mojo). The capsule borrows both, with no
+    # destructor; the caller guarantees they live for the image (lane IDR: shared
+    # with `neural_descriptor_image_provider`).
     ref cpy = Python().cpython()
-    var capsule = cpy.lib.get_function[PyObjectPtr]("PyCapsule_New")(
-        entries.unsafe_ptr(), name.as_c_string_slice().unsafe_ptr(), PyObjectPtr())
+    var capsule = cpy.lib.get_function[PyObjectPtr]("PyCapsule_New")(table, name, PyObjectPtr())
     if not capsule:
         raise cpy.unsafe_get_error()
     return PythonObject(from_owned=capsule)
@@ -463,6 +473,34 @@ def neural_descriptor_reuse(previous: PythonObject, factory: PythonObject, name:
         if held[].factory is factory and held[].module._obj_ptr == _neural_descriptor_function_owner(factory) and held[].record[0].name == name and len(held[].record[0].calls) == operation_count:
             return previous
     return neural_descriptor_connect(factory, name, operation_count)
+
+
+def neural_descriptor_image_provider(previous: PythonObject, module: PythonObject, record: ImageIdentity,
+                                     factory: String, var name: String, operation_count: Int = 6) raises -> PythonObject:
+    """The provider of `module`'s capsule factory `factory` for ABI `name`, built from the image's identity record
+    (core/image_identity.mojo; `record` is what `module` published, read by the caller) without calling the
+    factory (lane IDR, wave 6): the same table entry and a capsule over the same two addresses the factory's
+    capsule carries. `previous` (the provider the caller kept, or None) is returned when it already holds that
+    entry of that module under the same ABI name and operation count, where `neural_descriptor_reuse` returned it.
+    None when the record has no such factory: the caller then takes its by-name path. Refusals are the old
+    connection's: a non-positive count, and an ABI name other than the table's ("invalid capsule or version").
+    The provider's `factory` pin is the module itself (no factory object was read); a by-name door handed this
+    provider reconnects once, as for a replaced factory."""
+    if operation_count < 1:
+        raise Error("native provider: operation_count must be positive")
+    var index = image_identity_provider_index(record, factory)
+    if index < 0:
+        return PythonObject(None)
+    var entry = image_identity_provider_entry(record, index)
+    if previous is not None:
+        var held = previous.downcast_value_ptr[NeuralDescriptorProvider]()
+        if (held[].module is module and held[].record[0].name == name and len(held[].record[0].calls) == operation_count
+                and entry_table_same_call(held[].record[0].entry, entry)):
+            return previous
+    if record.providers[index].abi != name:
+        raise Error("neural native ABI: invalid capsule or version")
+    var capsule = _neural_descriptor_capsule_at(record.providers[index].table, record.providers[index].name)
+    return PythonObject(alloc=NeuralDescriptorProvider(module, capsule, module, name^, entry, operation_count))
 
 
 def neural_descriptor_cached(

@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""Who a loaded image is, as a typed record (lane IDR, wave 6, 2026-12-05).
+
+A door that holds a sibling image (a Python module object handed to it by the package's connection) used to ask
+that image who it is by calling its compiled exports BY NAME with boxed values: `<stem>_vendor`,
+`<stem>_numeric_mode`, `mamba1_profile`, `transformer_arithmetic_profile(_changed)`, and the capsule factories
+`<x>_api_v1`. Every answer is a compile-time constant of that image. Now each image that is asked publishes those
+answers ONCE, at module init, as an `ImageIdentity` in the process-wide registry below (one registration line in
+its entry binding: bindings/image_identity_pack.mojo `image_identity_register`), and a door reads the record
+instead of calling the exports.
+
+HOW A DOOR FINDS THE RECORD: by the address of the module object it already holds. The image registers the object
+its module body returned (the one CPython hands to the package), and the registry keeps one strong reference to it
+for the process (taken by `image_identity_register`, never released), so that address cannot be reused by another
+object while the record exists: an address match IS that module. A door holding anything else (a namespace that
+carries entries, a module object that did not register, an image built before this record existed) finds no
+record and takes the old by-name path, unchanged: nothing the old code accepted is refused.
+
+WHAT A RECORD SAYS, field for export (the values are what the exports return, built by the same expressions):
+  stems / vendor / mode   `<stem>_vendor` (`entry_vendor`: COMPILED_VENDOR; `entry_host_vendor`: "cpu") and
+                          `<stem>_numeric_mode` (GLOBAL_NUMERIC_MODE), for each stem in `stems`, and only those
+  IMAGE_FACT_MAMBA1_PROFILE                 the image registers `mamba1_profile`; its value `mamba1_profile`
+  IMAGE_FACT_TRANSFORMER_PROFILE            it registers `transformer_arithmetic_profile`; `transformer_profile`
+  IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED    it registers `transformer_arithmetic_profile_changed`;
+                                            `transformer_profile_changed`
+  providers               for each capsule factory `<x>_api_v1` it registers: the factory's export name, the ABI
+                          name, and the two addresses its capsule carries (the table entries and the NUL-terminated
+                          ABI name, both in the image's own process-lifetime table slot), so a door builds the same
+                          provider without calling the factory.
+
+Read once per model construction or per connection by the doors that ask (never per call of a kernel, layer or
+token). Publication and reads take the registry's lock word; both happen with the GIL held anyway (module init,
+UNPACK). THE RULE of core/shared_slot.mojo: bump the slot name's V<n> and its version together on any field change
+of `ImageIdentityRegistry`, `ImageIdentity` or `ImageProvider`.
+
+Typed Mojo only, no Python import."""
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.vendor import COMPILED_VENDOR
+
+comptime IMAGE_FACT_MAMBA1_PROFILE = 1
+comptime IMAGE_FACT_TRANSFORMER_PROFILE = 2
+comptime IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED = 4
+
+
+struct ImageProvider(Copyable, Movable):
+    """One capsule factory of an image, as the capsule it returns: `table` is the address its capsule points at
+    (the image's table entries), `name` the address of the capsule name (the table's ABI name)."""
+
+    var factory: String
+    var abi: String
+    var table: Int
+    var name: Int
+
+    def __init__(out self, factory: String, abi: String, table: Int, name: Int):
+        self.factory = factory.copy()
+        self.abi = abi.copy()
+        self.table = table
+        self.name = name
+
+
+struct ImageIdentity(Copyable, Defaultable, Movable):
+    """What one image answers about itself (the module docstring maps each field to its export)."""
+
+    var module: Int
+    var stems: String
+    var vendor: String
+    var mode: Int
+    var facts: Int
+    var mamba1_profile: Int
+    var transformer_profile: String
+    var transformer_profile_changed: Bool
+    var providers: List[ImageProvider]
+
+    def __init__(out self):
+        # An empty record (a door's local before a read): it answers for no stem.
+        self.module = 0
+        self.stems = String("")
+        self.vendor = String("")
+        self.mode = -1
+        self.facts = 0
+        self.mamba1_profile = 0
+        self.transformer_profile = String("")
+        self.transformer_profile_changed = False
+        self.providers = List[ImageProvider]()
+
+    def __init__(out self, host: Bool, stems: String):
+        """The record of the image this code is compiled into: `host` True for an image whose vendor exports are
+        `entry_host_vendor` ("cpu"), False for `entry_vendor` (COMPILED_VENDOR). `stems`: the comma-separated
+        stems of its `<stem>_vendor` / `<stem>_numeric_mode` exports."""
+        self.module = 0
+        self.stems = String(",") + stems + String(",")
+        self.vendor = String("cpu") if host else String(COMPILED_VENDOR)
+        self.mode = GLOBAL_NUMERIC_MODE
+        self.facts = 0
+        self.mamba1_profile = 0
+        self.transformer_profile = String("")
+        self.transformer_profile_changed = False
+        self.providers = List[ImageProvider]()
+
+
+def image_identity_gpu(stems: String) -> ImageIdentity:
+    """An image whose vendor exports are `entry_vendor` (COMPILED_VENDOR) and mode exports GLOBAL_NUMERIC_MODE."""
+    return ImageIdentity(False, stems)
+
+
+def image_identity_host(stems: String) -> ImageIdentity:
+    """An image whose vendor exports are `entry_host_vendor` ("cpu") and mode exports GLOBAL_NUMERIC_MODE."""
+    return ImageIdentity(True, stems)
+
+
+def image_identity_provider(mut record: ImageIdentity, factory: String, mut name: String,
+                            entries: List[NativeDescriptorCall]):
+    """Add the capsule factory `factory` whose table is (`name`, `entries`): the image's own table slot fields,
+    passed by reference, the two the factory hands to PyCapsule_New. The NUL-terminated name is taken by the same
+    call the factory makes, so both see one address; the slot lives for the process."""
+    var table = Int(entries.unsafe_ptr())
+    var address = Int(name.as_c_string_slice().unsafe_ptr())
+    record.providers.append(ImageProvider(factory, name, table, address))
+
+
+@always_inline
+def image_identity_answers(record: ImageIdentity, stem: String) -> Bool:
+    """True when the record answers for `<stem>_vendor` / `<stem>_numeric_mode` (the image registers both)."""
+    return record.module != 0 and record.stems.find(String(",") + stem + String(",")) >= 0
+
+
+@always_inline
+def image_identity_has(record: ImageIdentity, fact: Int) -> Bool:
+    """True when the image registers the export of IMAGE_FACT_* `fact`."""
+    return record.module != 0 and (record.facts & fact) != 0
+
+
+def image_identity_provider_index(record: ImageIdentity, factory: String) -> Int:
+    """The index of the capsule factory `factory` in the record, -1 when the image does not register it."""
+    for i in range(len(record.providers)):  # small-loop(an image's capsule factories, at most a few)
+        if record.providers[i].factory == factory:
+            return i
+    return -1
+
+
+def image_identity_provider_entry(record: ImageIdentity, index: Int) -> NativeDescriptorCall:
+    """The table entry the provider `index`'s capsule points at (what `PyCapsule_GetPointer` returns, read)."""
+    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=record.providers[index].table)[0]
+
+
+struct ImageIdentityRegistry(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var records: List[ImageIdentity]
+
+    def __init__(out self):
+        # Side-effect free even when the slot's first creation races (core/shared_slot.mojo).
+        self.synchronization = List[Int64](length=1, fill=0)
+        self.records = List[ImageIdentity]()
+
+
+comptime IMAGE_IDENTITY_REGISTRY = SharedSlot[ImageIdentityRegistry, "MojolearnImageIdentityV1", 1]
+
+
+def image_identity_publish(var record: ImageIdentity) raises:
+    """Publish an image's record under `record.module` (module init, once per module object). A second record for
+    the same address replaces the first: the address is pinned, so it is the same module."""
+    if record.module == 0:
+        raise Error("image identity: a record needs its module address")
+    var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
+        if slot[].records[i].module == record.module:
+            slot[].records[i] = record^
+            shared_slot_unlock(lock)
+            return
+    slot[].records.append(record^)
+    shared_slot_unlock(lock)
+
+
+def image_identity_read(module: Int, mut record: ImageIdentity) -> Bool:
+    """Copy the record published for the module at address `module` into `record`; False (and `record` left as
+    it was) when that module published none."""
+    if module == 0:
+        return False
+    try:
+        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        var found = False
+        for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
+            if slot[].records[i].module == module:
+                record = slot[].records[i].copy()
+                found = True
+                break
+        shared_slot_unlock(lock)
+        return found
+    except:
+        return False
