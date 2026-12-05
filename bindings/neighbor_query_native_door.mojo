@@ -30,7 +30,7 @@ from bindings.ivf_ops_native_door import ivf_ops_key, ivf_door_search, ivf_door_
 # THE IVF STATE (lane IVF, wave 6): the resident index is a neighbors member state, its owner in `_resident`.
 from bindings.ivf_held_door import (
     ivf_held_drop, ivf_held_export, ivf_held_hit, ivf_held_keep, ivf_held_make, ivf_held_materialize,
-    ivf_held_owner, ivf_held_pair,
+    ivf_held_owner, ivf_held_pair, ivf_held_stamp_term,
 )
 from bindings.neighbors_knn_native_door import _knn_member_context
 from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS
@@ -170,9 +170,9 @@ def _ivf_state_names() raises -> PythonObject:
 
 def _ivf_state_stamp(fields: PythonObject) raises -> PythonObject:
     """The IVF prepared-registry stamp of `fields` as it stands (the slot
-    objects, then the stored `_resident`), as `_admit_state` writes it when
-    the resident tuple is unchanged."""
-    return knn_state_values(fields, _ivf_state_names()) + Python.tuple(py_get(fields, "_resident"))
+    objects, then the stored `_resident`'s stamp term, `ivf_held_stamp_term`),
+    as `_admit_state` writes it when the resident state is unchanged."""
+    return knn_state_values(fields, _ivf_state_names()) + Python.tuple(ivf_held_stamp_term(py_get(fields, "_resident")))
 
 
 def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject) raises -> Bool:
@@ -200,7 +200,9 @@ def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject)
                     raise Error("TypeError: resident metadata requires exact string keys")
     var mods = NativeModules()
     if text == "ivf" or Bool(holder):
-        var resident = py_get(holder.value(), "index") if Bool(holder) else py_get(fields, "_resident")
+        # IVF: the owner's stamp term (its pins tuple), never the owner (audit AIVF; `ivf_held_stamp_term`).
+        var resident = py_get(holder.value(), "index") if Bool(holder) else ivf_held_stamp_term(
+            py_get(fields, "_resident"))
         var stamp = knn_state_values(fields, names + scalars) + Python.tuple(resident)
         var stored = py_get(holder.value(), "admitted_query") if Bool(holder) else prepared_get(mods, IVF_QUERY_STATE_SLOT, model)
         if knn_state_unchanged(stored, stamp):
@@ -237,8 +239,10 @@ def _admit_state(model: PythonObject, kind: PythonObject, context: PythonObject)
         # IVF): `_resident` holds the state's owner (bindings/ivf_held_door.mojo),
         # admitted by its exact type; it names no binding, so nothing is
         # rewritten (the old tuple's module was replaced by its query alias).
+        # The stamp keeps the owner's pins tuple, not the owner (audit AIVF, wave 6: holding the owner kept a
+        # state that set_params or a missed search dropped alive until the next fit, admission or death).
         var owner = ivf_held_owner(fields)
-        var ivf_stamp = knn_state_values(fields, names + scalars) + Python.tuple(owner)
+        var ivf_stamp = knn_state_values(fields, names + scalars) + Python.tuple(ivf_held_stamp_term(owner))
         var ivf_self_reference = False
         for i in range(len(ivf_stamp)):  # driver-loop: over the stamp objects, refusing a self-reference
             if ivf_stamp[i] is model:

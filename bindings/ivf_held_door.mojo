@@ -109,6 +109,25 @@ def ivf_held_state(owner: PythonObject) raises -> Int:
     return owner.downcast_value_ptr[MemberHeldOwner]()[].state
 
 
+def ivf_held_stamp_term(held: PythonObject) raises -> PythonObject:
+    """The `_resident` term of the query door's admission stamp
+    (bindings/neighbor_query_native_door.mojo `_admit_state`, kept in the
+    prepared registry until the next fit or extend): the owner's `pins`
+    tuple, never the owner. Audit AIVF, wave 6: the stamp held the owner
+    itself, so a state dropped by set_params or by a search that missed stayed
+    alive (with its device index) until the next refit, the next admission or
+    the estimator's death. The tuple names the same state while it lives (a
+    new state, and an export recorded by `ivf_held_exported`, each make a new
+    tuple: the points where the old door rewrote its `_resident` tuple, so the
+    stamp misses exactly where it did), and the stamp holding it keeps its
+    identity from being reused. `held` is the raw field: anything that is not
+    an owner is returned as it is (the caller refuses it at the old point);
+    None for no state. One type compare and one field read; no refusal."""
+    if held is None or py_type(held) is not lookup_py_type_object[MemberHeldOwner]():
+        return held
+    return held.downcast_value_ptr[MemberHeldOwner]()[].pins
+
+
 def ivf_held_export(owner: PythonObject, address: Int, rows: Int, cols: Int) raises:
     """The state's list vectors written to `rows` x `cols` float32 words at
     `address` (NB_QUERY_IVF_EXPORT; the device index's export, GIL HELD as
