@@ -103,6 +103,7 @@ def _pack(model: PythonObject, fields: PythonObject, run: PythonObject, plan: Me
     mean_, scale_ and, when the import took it (`var_kept`), var_. Without the owner type (loose) the blocks are
     copied and the caller frees `state`; returns the owner or None."""
     var call = MemberCall(plan.route, state)
+    var out = PythonObject(None)
     var d = 0
     var seen = 0
     var mean_at = 0
@@ -124,10 +125,10 @@ def _pack(model: PythonObject, fields: PythonObject, run: PythonObject, plan: Me
         call.block = PREP_BLOCK_EXTRA
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         var_at = call.dst.data
+        out = py_item(run, "output_context")  # before the keep (THE SAFETY RULES 4, wave 7 round 3, R3-PREP)
     except error:
         member_free(plan, call)
         raise error^
-    var out = py_item(run, "output_context")
     var owner = PythonObject(None)
     var mean = PythonObject(None)
     var spread = PythonObject(None)
@@ -191,7 +192,15 @@ def sc_scale_public_fit(model: PythonObject, zero_center: Bool, clip: Bool, max_
     except error:
         member_free(plan, call)
         raise error^
-    var owner = _pack(model, fields, run, plan, call.state, entries, True, mode, True)
+    var owner = PythonObject(None)
+    try:
+        owner = _pack(model, fields, run, plan, call.state, entries, True, mode, True)
+    except error:
+        # The copying PACK (no owner type) raised: the state is this fit's to free (THE SAFETY RULES 4, wave 7
+        # round 3, R3-PREP; a raise before the keep was freed in `_pack`, after it the owner frees).
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     if owner is None:
         member_free(plan, call)
     var result = PythonObject(None)

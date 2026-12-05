@@ -492,6 +492,15 @@ def _rfe_native(member: RfeMember, arr: XIn, n: Int, d: Int, counts: List[Float6
     except error:
         if pin != 0 and kept == 0:
             arena_unpin(pin)
+        # THE SAFETY RULES 1 except-arm form (wave 7 round 3, R3-PREP): the objects the run read by address are
+        # named on this edge too, so a refusal raised inside the window never releases one without the GIL.
+        _ = arr.value
+        _ = x_value
+        _ = x_base
+        _ = x_index
+        _ = member.y
+        _ = member.pins
+        _ = image.entries
         raise error^
     if pin != 0 and kept == 0:
         arena_unpin(pin)

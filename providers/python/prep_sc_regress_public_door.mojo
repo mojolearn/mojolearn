@@ -158,9 +158,12 @@ def _run(plan: MemberPlan, mut call: MemberCall, operation: Int, csr: Bool, n: I
         for i in range(3):  # small-loop(pins: the CSR buffers' three tokens)
             if block[4 + i] != 0:
                 member_pin_return(block[4 + i], 0 if block[7 + i] != 0 else 1)
+        # THE SAFETY RULES 1 (wave 7 round 3, R3-PREP): named here, on both edges, so a member refusal raised
+        # inside the window never releases X's or the covariates' record without the GIL.
+        _ = x_record  # X's record (its admitted words and fold rows) lives past the RUN
+        _ = cov.record  # the covariates' record (its base and fold rows) lives past the RUN
     _ = len(block)  # the request block lives past the RUN
-    _ = x_record  # X's record (its admitted words and fold rows) lives past the RUN
-    _ = cov^  # the covariates' record (its base and fold rows) lives past the RUN
+    _ = cov^
 
 
 def _copy_words(address: Int, rows: Int, cols: Int, run: PythonObject) raises -> PythonObject:
@@ -180,6 +183,7 @@ def _pack(model: PythonObject, fields: PythonObject, run: PythonObject, plan: Me
     every attribute in the door's order. A miss (`fit` False) re-points the four arrays a transform reads. Without
     the owner type (loose) the blocks are copied and the caller frees `state`; returns the owner or None."""
     var call = MemberCall(plan.route, state)
+    var out = PythonObject(None)
     var d = 0
     var k = 0
     var cm_at = 0
@@ -205,10 +209,10 @@ def _pack(model: PythonObject, fields: PythonObject, run: PythonObject, plan: Me
         call.block = PREP_BLOCK_ANCHOR
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         coef_at = call.dst.data
+        out = py_item(run, "output_context")  # before the keep (THE SAFETY RULES 4, wave 7 round 3, R3-PREP)
     except error:
         member_free(plan, call)
         raise error^
-    var out = py_item(run, "output_context")
     var owner = PythonObject(None)
     var cm = PythonObject(None)
     var cs = PythonObject(None)
@@ -292,7 +296,15 @@ def sc_regress_public_fit(model: PythonObject, csr: Bool, n: Int, d: Int, nnz: I
         member_free(plan, call)
         raise error^
     # PACK, in the door's order: the fitted attributes, then the residuals.
-    var owner = _pack(model, fields, run, plan, call.state, entries, True, mode)
+    var owner = PythonObject(None)
+    try:
+        owner = _pack(model, fields, run, plan, call.state, entries, True, mode)
+    except error:
+        # The copying PACK (no owner type) raised: the state is this fit's to free (THE SAFETY RULES 4, wave 7
+        # round 3, R3-PREP; a raise before the keep was freed in `_pack`, after it the owner frees).
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     if owner is None:
         member_free(plan, call)
     var result = model

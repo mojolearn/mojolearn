@@ -216,7 +216,15 @@ def sc_hvg_public_fit(model: PythonObject, flavor: Int, n_top: Int, n_bins: Int,
         member_free(plan, call)
         raise error^
     _ = codes  # the batch codes live past the RUN
-    var owner = _pack_fit(model, fields, run, plan, call.state, entries, flavor, mode)
+    var owner = PythonObject(None)
+    try:
+        owner = _pack_fit(model, fields, run, plan, call.state, entries, flavor, mode)
+    except error:
+        # The copying PACK (no owner type) raised: the state is this fit's to free (THE SAFETY RULES 4, wave 7
+        # round 3, R3-PREP; a raise before the keep was freed in `_pack_fit`, after it the owner frees).
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     if owner is None:
         member_free(plan, call)
     _ = entries
@@ -287,9 +295,10 @@ def sc_hvg_public_transform(model: PythonObject, k: Int, csr: Bool, n: Int, d: I
             loose = True
     _ = idx_obj
     _ = inv_obj
-    var out = run["output_context"]
+    var out = PythonObject(None)
     var output = PythonObject(None)
     try:
+        out = run["output_context"]  # inside the try: a raise frees a loose state (R3-PREP, THE SAFETY RULES 4)
         var work_on = xprep_r3("work")
         var call = member_call_of(plan, state)
         if csr:

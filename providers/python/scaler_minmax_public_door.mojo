@@ -417,10 +417,14 @@ def minmax_public_transform(model: PythonObject, source: PythonObject, inverse: 
     var state = held.state
     var keeper = held.keeper
     var loose = held.loose
-    var output = classical_typed(Python.tuple(n, d), "<f4", py_item(run, nk[].k_output_context))
-    # The six words of this transform: the fitted clip_ and feature_range_ read above, as the door read them.
-    var words = _words(py_item(fields, nk[].k_numeric_mode_), bounds[0], bounds[1], clip)
+    var output = PythonObject(None)
+    var words = List[Float64]()
     try:
+        # Inside the try (wave 7 round 3, R3-PREP; THE SAFETY RULES 4): a loose state is freed when the output
+        # allocation or the words' read raises.
+        output = classical_typed(Python.tuple(n, d), "<f4", py_item(run, nk[].k_output_context))
+        # The six words of this transform: the fitted clip_ and feature_range_ read above, as the door read them.
+        words = _words(py_item(fields, nk[].k_numeric_mode_), bounds[0], bounds[1], clip)
         var call = member_call_of(plan, state)
         call.params = Int(words.unsafe_ptr())
         call.param_count = SCALER_PARAM_COUNT

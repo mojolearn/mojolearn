@@ -90,7 +90,12 @@ def normalizer_member_fit(model: PythonObject, fields: PythonObject, mode: Pytho
         raise error^
     var output = PythonObject(None)
     if project:
-        output = xprep_take(dst[0], layout.out, n, d, py_item(context, "output_context"))
+        # A raise here frees the new state (wave 7 round 3, R3-PREP; THE SAFETY RULES 4).
+        try:
+            output = xprep_take(dst[0], layout.out, n, d, py_item(context, "output_context"))
+        except error:
+            member_free(plan, call)
+            raise error^
     _ = dst
     if member_held_type_ready():
         _ = _keep(model, mode, entries, context, plan, call.state, d)

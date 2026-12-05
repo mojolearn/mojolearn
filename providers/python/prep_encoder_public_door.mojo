@@ -165,7 +165,16 @@ def _hold(model: PythonObject, kind: Int, record: PythonObject, entries: PythonO
             return _EncHeld(native[].plan.copy(), native[].state, keeper, False)
     var plan = _serving_plan(model, kind, entries, run)
     var state = prep_encoder_serving_state(record, plan)
-    if member_held_type_ready() and encode_record_kept(model, record):
+    var kept = False
+    try:
+        if member_held_type_ready():
+            kept = encode_record_kept(model, record)
+    except error:
+        # THE SAFETY RULES 4 (wave 7 round 3, R3-PREP): the registry read sits between the import and the keep.
+        var free_call = MemberCall(plan.route, state)
+        member_free(plan, free_call)
+        raise error^
+    if kept:
         var words: List[Float64] = [Float64(len(record[4]))]
         var owner = member_held_scalars_keep(model, entries, run, entries, plan, state, words^)
         encode_record_hold(model, record, owner)
@@ -223,10 +232,12 @@ def _run(mut held: _EncHeld, var words: List[Float64], operation: Int, x: _Binar
     var plan = MemberPlan()
     swap(plan, held.plan)
     plan.params = words^
-    var storage = xprep_storage(max(arena_words, 1), run)
+    var storage = PythonObject(None)
     var output = 0
     var unknown = -1
     try:
+        # Inside the try (wave 7 round 3, R3-PREP; THE SAFETY RULES 4): a loose state is freed when it raises.
+        storage = xprep_storage(max(arena_words, 1), run)
         var call = member_call_of(plan, held.state)
         call.dst = MemberMatrix(Int(py=storage[1]), 1, max(arena_words, 1))
         call.flags |= MEMBER_DST_ARENA | PREP_ENC_WORDS_GIVEN
@@ -272,6 +283,10 @@ def _ordinal_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX
     var d = x.cols
     if n * d == 0:
         return _empty(n, d, run)
+    # The record's words read before the hold (wave 7 round 3, R3-PREP; THE SAFETY RULES 4): nothing that can raise
+    # sits between a loose state's import and `_run`, which frees it.
+    var block_words = 0 if codes != 0 else Int(py=record[6])
+    var sizes_words = d if codes != 0 else len(record[4])
     var held = fresh.take() if fresh else _hold(model, PREP_KIND_ORDINAL, record, entries, run)
     var words = _head(held.plan, PREP_KIND_ORDINAL)
     words[4] = 1.0 if use else (0.0 if handle_text == "error" else Float64(PREP_ORDINAL_OTHER))
@@ -281,10 +296,8 @@ def _ordinal_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX
     for j in range(len(missing)):  # driver-loop: over the per-column NaN slots (feature metadata)
         words.append(Float64(missing[j]))
     _put_groups(words, grouped, groups)
-    var block_words = 0 if codes != 0 else Int(py=record[6])
-    # The size words of every fitted column (the door's `_cat_block`: len(categories_) of them, more than X's d when
-    # a user-assigned `categories_` is wider; lane pyout-w6-L6c).
-    var sizes_words = d if codes != 0 else len(record[4])
+    # `sizes_words`: the size words of every fitted column (the door's `_cat_block`: len(categories_) of them, more
+    # than X's d when a user-assigned `categories_` is wider; lane pyout-w6-L6c).
     var arena_words = prep_ordinal_dst_words(n, d, block_words, sizes_words, codes != 0, missing, grouped,
                                              prep_enc_table_words(groups, False), use)
     var ran = _run(held, words^, MEMBER_OP_TRANSFORM, x, arena_words, codes, run, PythonObject(None), 0)
@@ -312,6 +325,8 @@ def _ordinal_inverse(model: PythonObject, fields: PythonObject, x: _BinarizerX, 
     var unknown_value = _float(fields["unknown_value"]) if encoded else 0.0
     if n == 0:
         return _empty(n, d, run)
+    var block_words = Int(py=record[6])  # read before the hold (R3-PREP, THE SAFETY RULES 4)
+    var fitted_d = len(record[4])
     var held = _hold(model, PREP_KIND_ORDINAL, record, entries, run)
     var words = _head(held.plan, PREP_KIND_ORDINAL)
     words[4] = 1.0 if encoded else (0.0 if handle_text == "error" else Float64(PREP_ORDINAL_OTHER))
@@ -321,8 +336,8 @@ def _ordinal_inverse(model: PythonObject, fields: PythonObject, x: _BinarizerX, 
     for j in range(len(missing)):  # driver-loop: over the per-column NaN slots (feature metadata)
         words.append(Float64(missing[j]))
     _put_groups(words, grouped, groups)
-    var arena_words = prep_ordinal_inverse_dst_words(n, d, Int(py=record[6]), len(missing), grouped,
-                                                     prep_enc_table_words(groups, True), len(record[4]))
+    var arena_words = prep_ordinal_inverse_dst_words(n, d, block_words, len(missing), grouped,
+                                                     prep_enc_table_words(groups, True), fitted_d)
     var ran = _run(held, words^, MEMBER_OP_INVERSE_TRANSFORM, x, arena_words, 0, run, PythonObject(None), 0)
     _ = record
     _ = entries
@@ -395,6 +410,7 @@ def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX,
     var d = x.cols
     if n * d == 0:
         return _empty(n, total, run)
+    var block_words = Int(py=record[6])  # read before the hold (R3-PREP, THE SAFETY RULES 4)
     var held = fresh.take() if fresh else _hold(model, PREP_KIND_ONEHOT, record, entries, run)
     var words = _head(held.plan, PREP_KIND_ONEHOT)
     words[4] = Float64(code)
@@ -405,7 +421,7 @@ def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX,
     var unknown_slots = code == PREP_ONEHOT_INFREQUENT or code == PREP_ONEHOT_WARN
     # The size words, block starts and drops of every fitted column (len(categories_): more than X's d when a
     # user-assigned `categories_` is wider; lane pyout-w6-L6c).
-    var arena_words = prep_onehot_dst_words(n, d, Int(py=record[6]), len(sizes), codes != 0, grouped,
+    var arena_words = prep_onehot_dst_words(n, d, block_words, len(sizes), codes != 0, grouped,
                                             prep_enc_table_words(groups, False), unknown_slots, len(groups), total,
                                             len(widths))
     # An output in the image's output region goes to the door's separate store (audit A6: in one storage with the
@@ -414,7 +430,15 @@ def _onehot_transform(model: PythonObject, fields: PythonObject, x: _BinarizerX,
     var region_store = PythonObject(None)
     if arena_words > 0 and prep_onehot_in_region(n, total, held.plan.route.flags):
         arena_words -= n * total
-        region_store = xprep_storage(n * total, run)
+        try:
+            region_store = xprep_storage(n * total, run)
+        except error:
+            # THE SAFETY RULES 4 (wave 7 round 3, R3-PREP): a loose state (`_run` frees it) is freed here when the
+            # allocation before `_run` raises.
+            if held.loose:
+                var free_call = MemberCall(held.plan.route, held.state)
+                member_free(held.plan, free_call)
+            raise error^
     var ran = _run(held, words^, MEMBER_OP_TRANSFORM, x, arena_words, codes, run, region_store, total)
     if handle_text == "warn" or (dropping and (handle_text == "ignore" or handle_text == "infrequent_if_exist")):
         # The door's PACK of the unknown counts the program wrote (its `_unknown_columns`), from the same arena.
@@ -476,6 +500,7 @@ def _onehot_inverse(model: PythonObject, fields: PythonObject, x: _BinarizerX, r
         flags.append(1.0 if flag else 0.0)
     if n == 0:
         return _empty(n, d, run)
+    var block_words = Int(py=record[6])  # read before the hold (R3-PREP, THE SAFETY RULES 4)
     var held = _hold(model, PREP_KIND_ONEHOT, record, entries, run)
     var words = _head(held.plan, PREP_KIND_ONEHOT)
     words[4] = Float64(_onehot_code(handle_text))
@@ -484,7 +509,7 @@ def _onehot_inverse(model: PythonObject, fields: PythonObject, x: _BinarizerX, r
         words.append(Float64(drops[j]))
     for j in range(d):  # driver-loop: over the per-column infrequent flags (feature metadata)
         words.append(flags[j])
-    var arena_words = prep_onehot_inverse_dst_words(n, d, total, Int(py=record[6]), grouped,
+    var arena_words = prep_onehot_inverse_dst_words(n, d, total, block_words, grouped,
                                                     prep_enc_table_words(groups, True))
     var ran = _run(held, words^, MEMBER_OP_INVERSE_TRANSFORM, x, arena_words, 0, run, PythonObject(None), 0)
     _ = record
@@ -594,8 +619,6 @@ def encoder_public_fit(model: PythonObject, kind: Int, values: PythonObject, ent
         raise refusal^
     var state = call.state
     var codes = 0
-    if capture:
-        codes = Int(py=fit_arena[1]) + 4 * Int(call.value)
     # PACK, in the door's order: the categories, the record (holding the owner), the grouping, the drops, then
     # numeric_mode_ and n_features_in_. Without the owner type the state is this call's: freed here.
     var owner = PythonObject(None)
@@ -604,6 +627,9 @@ def encoder_public_fit(model: PythonObject, kind: Int, values: PythonObject, ent
         owner = member_held_scalars_keep(model, entries, run, entries, plan, state, hold_words^)
     var output = PythonObject(model)
     try:
+        if capture:
+            # (inside the try, wave 7 round 3, R3-PREP: a raise here frees an unkept state; THE SAFETY RULES 4)
+            codes = Int(py=fit_arena[1]) + 4 * Int(call.value)
         var pack_call = MemberCall(plan.route, state)
         var scalars = prep_block_export(plan, pack_call, MEMBER_BLOCK_SCALARS)
         var sw = _F64P(unsafe_from_address=scalars.data)

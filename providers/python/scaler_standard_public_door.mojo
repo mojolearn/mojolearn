@@ -468,11 +468,13 @@ def standard_public_transform(model: PythonObject, source: PythonObject, inverse
     var state = held.state
     var keeper = held.keeper
     var loose = held.loose
-    # The door's unfilled output (fb12-rows: every exit writes it in full or raises).
-    var output = classical_wrap_layout(native_array_unfilled(String("f"), n * d),
+    var output = PythonObject(None)
+    try:
+        # The door's unfilled output (fb12-rows: every exit writes it in full or raises). Allocated inside the try
+        # (wave 7 round 3, R3-PREP; THE SAFETY RULES 4): a loose state is freed when the allocation raises.
+        output = classical_wrap_layout(native_array_unfilled(String("f"), n * d),
                                        NativeArrayLayout(native_matrix_shape(n, d), 4), "<f4",
                                        py_item(run, nk[].k_output_context))
-    try:
         var call = member_call_of(plan, state)
         call.x = MemberMatrix(Int(py=classical_address(values)), n, d)
         call.dst = MemberMatrix(Int(py=classical_address(output)), n, d)

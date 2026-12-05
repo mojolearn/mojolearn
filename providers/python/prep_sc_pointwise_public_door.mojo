@@ -124,11 +124,13 @@ def sc_pointwise_public_apply(model: PythonObject, op: Int, has_base: Bool, valu
             keeper = member_held_scalars_keep(model, entries, run, entries, plan, state, hold_words^)
         else:
             loose = True
-    # The door's per-call parameter words (the member reads them in place of its own).
-    plan.params = _words(op, has_base, value)
-    var out = run["output_context"]
+    var out = PythonObject(None)
     var output = PythonObject(None)
     try:
+        # Inside the try (wave 7 round 3, R3-PREP; THE SAFETY RULES 4): a raise frees a loose state.
+        # The door's per-call parameter words (the member reads them in place of its own).
+        plan.params = _words(op, has_base, value)
+        out = run["output_context"]
         var count = nnz if csr else n * d
         if count == 0:
             # The door's PACK of no words: an empty dense block, or a CSR whose data is empty.

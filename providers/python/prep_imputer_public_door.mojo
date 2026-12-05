@@ -113,12 +113,16 @@ def _copy_words(address: Int, count: Int, run: PythonObject) raises -> PythonObj
 
 
 def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan,
-    state: Int, mode: PythonObject, fit: Bool) raises:
+    state: Int, mode: PythonObject, fit: Bool, mut keeper: PythonObject) raises:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `statistics_` and
     `_fill` at views of its blocks; `fit`: also `_keep`, `_indicator` and the door's other `_imputer_fit` attributes,
     in its order (a miss keeps the lists it imported from). Without the owner type the blocks are copied out and the
-    caller frees `state`. On a failed EXPORT `state` is freed here."""
+    caller frees `state`. On a failed EXPORT (or a raise before the keep) `state` is freed here. `keeper` receives
+    the owner (THE SAFETY RULES 1, wave 7 round 3, R3-PREP: the caller's run on `state` names it after its window)."""
     var call = MemberCall(plan.route, state)
+    var keep = PythonObject(None)
+    var indicator = PythonObject(None)
+    var output_context = PythonObject(None)
     var d = 0
     var shared = False
     var stats_address = 0
@@ -152,12 +156,13 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         ind_address = call.dst.data
         ind_count = call.dst.rows * call.dst.cols
+        # before the keep (THE SAFETY RULES 4, wave 7 round 3, R3-PREP)
+        keep = fields["_keep"] if not fit else _int_list(keep_address, keep_count)
+        indicator = fields["_indicator"] if not fit else _int_list(ind_address, ind_count)
+        output_context = py_item(run, "output_context")
     except error:
         member_free(plan, call)
         raise error^
-    var keep = fields["_keep"] if not fit else _int_list(keep_address, keep_count)
-    var indicator = fields["_indicator"] if not fit else _int_list(ind_address, ind_count)
-    var output_context = py_item(run, "output_context")
     var statistics = PythonObject(None)
     var fill = PythonObject(None)
     if member_held_type_ready():
@@ -168,6 +173,7 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         # owner (no reference cycle).
         var owner = member_held_object_keep(model, entries, run, Python.tuple(entries, keep, indicator), plan, state,
                                             words^)
+        keeper = owner
         if not stats_kept:
             statistics = member_view_array(owner, stats_address, d, 0, "<f4", output_context)
         fill = statistics if shared else member_view_array(owner, fill_address, d, 0, "<f4", output_context)
@@ -207,11 +213,15 @@ def imputer_public_fit(model: PythonObject, values: PythonObject, run: PythonObj
         member_free(plan, call)
         raise error^
     var state = call.state
-    # PACK, in the door's `_imputer_fit` order.
-    _pack(model, fields, entries, run, plan, state, mode, True)
-    if not member_held_type_ready():
-        var free_call = MemberCall(plan.route, state)
-        member_free(plan, free_call)
+    # PACK, in the door's `_imputer_fit` order (a raise of the copying PACK frees the state: R3-PREP, RULES 4).
+    var keeper = PythonObject(None)
+    try:
+        _pack(model, fields, entries, run, plan, state, mode, True, keeper)
+    finally:
+        if not member_held_type_ready():
+            var free_call = MemberCall(plan.route, state)
+            member_free(plan, free_call)
+    _ = keeper
     _ = x^
     _ = entries
 
@@ -255,7 +265,7 @@ def imputer_public_transform(model: PythonObject, values: PythonObject, run: Pyt
         plan = _plan(model, fields, fields["numeric_mode_"], entries, run, True)
         state = prep_imputer_state(fields, run, plan, True)
         if member_held_type_ready():
-            _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+            _pack(model, fields, entries, run, plan, state, PythonObject(None), False, keeper)
         else:
             loose = True
     # The door's per-transform missing_values read, as call.params [2], [3]; `plan` is this call's own copy.

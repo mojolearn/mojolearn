@@ -764,8 +764,23 @@ def _scrublet_fit(model: PythonObject, args: PythonObject, predict: Bool, b: Pyt
                                   Int(thr_word.unsafe_ptr()), Int(above.unsafe_ptr()),
                                   Int(py=classical_address(predicted)))
     var status = DB_THRESHOLD_OK
-    with GILReleased(Python()):
-        status = scrublet_run(key, request, outputs)
+    try:
+        with GILReleased(Python()):
+            status = scrublet_run(key, request, outputs)
+    except error:
+        # THE SAFETY RULES 1 except-arm form (wave 7 round 3, R3-PREP; the orchestrator's repo-wide form): a refusal
+        # raised inside the window must not release X's buffers, the gene mask or the fresh result arrays there
+        # (their last use on this edge would otherwise be the raise itself, inside the window, without the GIL).
+        _ = x^
+        _ = genes
+        _ = scores
+        _ = errors
+        _ = zvals
+        _ = pairs
+        _ = predicted
+        _ = out
+        _ = fields
+        raise error^
     _ = x^  # X's buffers outlive the native calls above
     _ = genes
     if status != DB_THRESHOLD_OK:
