@@ -223,8 +223,15 @@ def autoarima_search(model: PythonObject, args: PythonObject, context: PythonObj
             var d_max = ds[len(ds) - 1]
             var written = 0
             try:
-                with GILReleased(py):
-                    written = arima_ndiffs_run(route, y_address, d32_address, batch, n_obs, d_max)
+                try:
+                    with GILReleased(py):
+                        written = arima_ndiffs_run(route, y_address, d32_address, batch, n_obs, d_max)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = fields
+                    _ = y_pin
+                    _ = device
+                    raise released_error^
             finally:
                 _ = d32  # keep the Python object alive through the native call above
                 _ = call.owner  # the route owner pins the image through the call
@@ -239,8 +246,16 @@ def autoarima_search(model: PythonObject, args: PythonObject, context: PythonObj
             var d32_address = Int(py=classical_address(d32))
             var d_max = ds[len(ds) - 1]
             try:
-                with GILReleased(py):
-                    _ = tsa_select_d_run(tsa_route, y_address, d32_address, batch, n_obs, seasonal_d, period, d_max, 0.05)
+                try:
+                    with GILReleased(py):
+                        _ = tsa_select_d_run(tsa_route, y_address, d32_address, batch, n_obs, seasonal_d, period, d_max, 0.05)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = fields
+                    _ = call
+                    _ = y_pin
+                    _ = device
+                    raise released_error^
             finally:
                 _ = d32  # keep the Python object alive through the native call above
                 _ = tsa_call.owner  # the route owner pins the image through the call
@@ -323,8 +338,28 @@ def autoarima_search(model: PythonObject, args: PythonObject, context: PythonObj
                 var best32_address = Int(py=classical_address(best32))
                 var written = 0
                 try:
-                    with GILReleased(py):
-                        written = arima_order_search_device_run(route, sub_address, out_address, best32_address, plan, pens)
+                    try:
+                        with GILReleased(py):
+                            written = arima_order_search_device_run(route, sub_address, out_address, best32_address, plan, pens)
+                    except released_error:
+                        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                        _ = fields
+                        _ = reuse_all
+                        _ = best
+                        _ = dser
+                        _ = models
+                        _ = ids
+                        _ = fitted
+                        _ = ids_all
+                        _ = order_out
+                        _ = dcounts
+                        _ = y_pin
+                        _ = device
+                        _ = best_ic
+                        _ = table
+                        _ = ic_out
+                        _ = ic_k
+                        raise released_error^
                 finally:
                     # best32 is only read back on the device-IC route; keep its
                     # owner alive through the native write on every route.
@@ -363,9 +398,30 @@ def autoarima_search(model: PythonObject, args: PythonObject, context: PythonObj
                     var fitf_address = Int(py=classical_address(fitf))
                     var fiti_address = Int(py=classical_address(fiti))
                     try:
-                        with GILReleased(py):
-                            written = arima_order_search_fit_run(route, sub_address, ll_address, fitf_address,
-                                                                 fiti_address, compact)
+                        try:
+                            with GILReleased(py):
+                                written = arima_order_search_fit_run(route, sub_address, ll_address, fitf_address,
+                                                                     fiti_address, compact)
+                        except released_error:
+                            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                            _ = fields
+                            _ = reuse_all
+                            _ = best
+                            _ = dser
+                            _ = offsets
+                            _ = models
+                            _ = ids
+                            _ = fitted
+                            _ = ids_all
+                            _ = order_out
+                            _ = dcounts
+                            _ = y_pin
+                            _ = device
+                            _ = best_ic
+                            _ = table
+                            _ = ic_out
+                            _ = ic_k
+                            raise released_error^
                     finally:
                         _ = fitf
                         _ = fiti
@@ -374,8 +430,28 @@ def autoarima_search(model: PythonObject, args: PythonObject, context: PythonObj
                     search_fit = Python.tuple(fitf, fiti, offsets, count, grouped_ll.value())
                 else:
                     try:
-                        with GILReleased(py):
-                            written = arima_order_search_run(route, sub_address, ll_address, compact)
+                        try:
+                            with GILReleased(py):
+                                written = arima_order_search_run(route, sub_address, ll_address, compact)
+                        except released_error:
+                            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                            _ = fields
+                            _ = reuse_all
+                            _ = best
+                            _ = dser
+                            _ = models
+                            _ = ids
+                            _ = fitted
+                            _ = ids_all
+                            _ = order_out
+                            _ = dcounts
+                            _ = y_pin
+                            _ = device
+                            _ = best_ic
+                            _ = table
+                            _ = ic_out
+                            _ = ic_k
+                            raise released_error^
                     finally:
                         _ = sub
                         _ = call.owner  # the route owner pins the image through the call

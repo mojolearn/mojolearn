@@ -231,9 +231,15 @@ def hw_fit(model: PythonObject, context: PythonObject) raises -> PythonObject:
     var flags_address = Int(py=classical_address(flags))
     var py = Python()
     try:
-        with GILReleased(py):
-            _ = tsa_hw_fit_run(route, data_address, comps_address, stats_address, flags_address,
-                               n, ts_num, period, start_periods, init, seasonal, eps)
+        try:
+            with GILReleased(py):
+                _ = tsa_hw_fit_run(route, data_address, comps_address, stats_address, flags_address,
+                                   n, ts_num, period, start_periods, init, seasonal, eps)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = live
+            raise released_error^
     finally:
         _ = comps  # keep the Python object alive through the native call above
         _ = data  # keep the Python object alive through the native call above
@@ -315,8 +321,13 @@ def _hw_mint(model: PythonObject, fields: PythonObject, call: TsaHwCall, n: Int,
     _ = fitted_freeze_any(comps_obj)
     var handle = 0
     var py = Python()
-    with GILReleased(py):
-        handle = tsa_hw_resident_prepare_run(route, comps_address, n, b, period)
+    try:
+        with GILReleased(py):
+            handle = tsa_hw_resident_prepare_run(route, comps_address, n, b, period)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = comps_obj
+        raise released_error^
     # From here the lifetime owner owns the device copy.
     var resident = PythonObject(None)
     try:
@@ -443,6 +454,7 @@ def hw_predict_fields(model: PythonObject, fields: PythonObject, n: Int, b: Int,
             _ = fc  # keep the Python object alive through the native call above
             _ = comps  # keep the Python object alive through the native call above
             _ = call.owner  # the route owner pins the image through the call
+            _ = packed_pin  # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
         _ = packed_pin^
         return _shaped(fields, fc, (start - n) * b, steps, index, context)
     var out = tsa_array("f", "<f4", Python.tuple(steps * b), steps * b, 4, context)
@@ -457,6 +469,7 @@ def hw_predict_fields(model: PythonObject, fields: PythonObject, n: Int, b: Int,
         _ = out  # keep the Python object alive through the native calls above
         _ = comps  # keep the Python object alive through the native calls above
         _ = call.owner  # the route owner pins the image through the calls
+        _ = packed_pin  # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
     _ = packed_pin^
     return _shaped(fields, out, 0, steps, index, context)
 
@@ -634,8 +647,15 @@ def hw_forecast(model: PythonObject, args: PythonObject, context: PythonObject) 
     var out_address = Int(py=classical_address(out))
     var py = Python()
     try:
-        with GILReleased(py):
-            _ = tsa_hw_forecast_run(route, comps_address, out_address, n, b, period, h, seasonal)
+        try:
+            with GILReleased(py):
+                _ = tsa_hw_forecast_run(route, comps_address, out_address, n, b, period, h, seasonal)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = index
+            _ = comps_pin
+            raise released_error^
     finally:
         _ = out  # keep the Python object alive through the native call above
         _ = call.owner  # the route owner pins the image through the call

@@ -555,12 +555,18 @@ def _sht_init(args: PythonObject, context: PythonObject, vector: Bool = False) r
     var route = _route(args[9], fft_sht_name(inverse, vector), context)
     fft_sht_table_admit(grid, nlat, vector, lmax, mmax)
     var words = List[Float32]()
-    with GILReleased(Python()):
-        if vector:
-            # lane ref-gaps-2: the vector table (dP/dtheta and m P / sin theta, x_fft/sht_plan.mojo `vsht_table`)
-            words = vsht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
-        else:
-            words = sht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
+    try:
+        with GILReleased(Python()):
+            if vector:
+                # lane ref-gaps-2: the vector table (dP/dtheta and m P / sin theta, x_fft/sht_plan.mojo `vsht_table`)
+                words = vsht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
+            else:
+                words = sht_table(nlat, lmax, mmax, grid, norm, csphase, inverse)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = obj
+        _ = route
+        raise released_error^
     var tshape = List[Int]()
     if vector:
         tshape.append(2)

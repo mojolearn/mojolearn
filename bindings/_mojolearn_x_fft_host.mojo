@@ -47,8 +47,13 @@ def x_fft_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr
         if len(job.words) > 0:
             if job.run_here:
                 var program = fft_program_read(job.words_addr(), len(job.words))
-                with GILReleased(Python()):
-                    fft_run_host(program)
+                try:
+                    with GILReleased(Python()):
+                        fft_run_host(program)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = job
+                    raise released_error^
             else:
                 x_fft_run_elsewhere(job)
         return x_fft_finish(job^).steal_data()

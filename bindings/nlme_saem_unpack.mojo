@@ -103,8 +103,13 @@ def _m64(values: List[Float64], rows: Int, cols: Int, context: PythonObject) rai
     # unchanged, lane typed-core-L9 wave 6), the GIL released as before
     var arr = admitted_storage(Python.tuple(rows, cols), "<f8", context)
     var dst = Int(py=classical_address(arr))
-    with GILReleased(Python()):
-        saem_copy_words(dst, Int(values.unsafe_ptr()), rows * cols)
+    try:
+        with GILReleased(Python()):
+            saem_copy_words(dst, Int(values.unsafe_ptr()), rows * cols)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = arr
+        raise released_error^
     _ = len(values)
     return arr
 
@@ -115,8 +120,13 @@ def _r32(src: List[Float32], rows: Int, width: Int, context: PythonObject) raise
     before."""
     var arr = admitted_storage(Python.tuple(rows, width), "<f4", context)
     var dst = Int(py=classical_address(arr))
-    with GILReleased(Python()):
-        saem_rows_words(dst, Int(src.unsafe_ptr()), rows, width)
+    try:
+        with GILReleased(Python()):
+            saem_rows_words(dst, Int(src.unsafe_ptr()), rows, width)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = arr
+        raise released_error^
     _ = len(src)
     return arr
 

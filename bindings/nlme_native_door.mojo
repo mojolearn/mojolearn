@@ -562,8 +562,13 @@ def _scatter(dg: List[Float32], stride: Int, order: List[Int], word: Int, contex
     var n = len(order)
     var arr = admitted_storage(Python.tuple(n), "<f4", context)
     var dst = Int(py=classical_address(arr))
-    with GILReleased(Python()):
-        nlme_scatter_word(dst, Int(dg.unsafe_ptr()), stride, Int(order.unsafe_ptr()), n, word)
+    try:
+        with GILReleased(Python()):
+            nlme_scatter_word(dst, Int(dg.unsafe_ptr()), stride, Int(order.unsafe_ptr()), n, word)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = arr
+        raise released_error^
     _ = len(dg)
     _ = len(order)
     return arr
@@ -575,8 +580,13 @@ def _rows32(src: List[Float32], src_stride: Int, rows: Int, width: Int, context:
     wave 6), the GIL released as before."""
     var arr = admitted_storage(Python.tuple(rows, width) if width > 0 else Python.tuple(rows), "<f4", context)
     var dst = Int(py=classical_address(arr))
-    with GILReleased(Python()):
-        nlme_rows_words(dst, Int(src.unsafe_ptr()), src_stride, rows, width)
+    try:
+        with GILReleased(Python()):
+            nlme_rows_words(dst, Int(src.unsafe_ptr()), src_stride, rows, width)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = arr
+        raise released_error^
     _ = len(src)
     return arr
 
@@ -611,16 +621,21 @@ def _nlme_fit[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObject, 
     var sub_id = List[Float32]()
     var n_sub = 0
     var n_obs = 0
-    with GILReleased(Python()):
-        var rec = nlme_records(cols.input)
-        order = rec.order.copy()
-        sub_id = rec.sub_id.copy()
-        n_sub = rec.n_sub
-        n_obs = rec.n_obs
-        if host:
-            res = H.fit(rec^, req)
-        else:
-            res = C.fit(rec^, req)
+    try:
+        with GILReleased(Python()):
+            var rec = nlme_records(cols.input)
+            order = rec.order.copy()
+            sub_id = rec.sub_id.copy()
+            n_sub = rec.n_sub
+            n_obs = rec.n_obs
+            if host:
+                res = H.fit(rec^, req)
+            else:
+                res = C.fit(rec^, req)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = cols
+        raise released_error^
     _ = cols^
     return _nlme_pack_fit(model, res, req.sh, order, sub_id, n_sub, n_obs, context)
 
@@ -640,16 +655,21 @@ def _nlme_fit_saem[C: NlmeColumn, H: NlmeColumn](model: PythonObject, args: Pyth
     var sub_id = List[Float32]()
     var n_sub = 0
     var n_obs = 0
-    with GILReleased(Python()):
-        var rec = nlme_records(cols.input)
-        order = rec.order.copy()
-        sub_id = rec.sub_id.copy()
-        n_sub = rec.n_sub
-        n_obs = rec.n_obs
-        if host:
-            res = H.fit_saem(rec^, req, st)
-        else:
-            res = C.fit_saem(rec^, req, st)
+    try:
+        with GILReleased(Python()):
+            var rec = nlme_records(cols.input)
+            order = rec.order.copy()
+            sub_id = rec.sub_id.copy()
+            n_sub = rec.n_sub
+            n_obs = rec.n_obs
+            if host:
+                res = H.fit_saem(rec^, req, st)
+            else:
+                res = C.fit_saem(rec^, req, st)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = cols
+        raise released_error^
     _ = cols^
     _ = _nlme_pack_fit(model, res.base, req.sh, order, sub_id, n_sub, n_obs, context)
     saem_pack(model, res, req.sh, n_sub, context)
@@ -767,17 +787,24 @@ def _nlme_predict[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObje
     var fep = feta.address
     var dg = List[Float32]()
     var order = List[Int]()
-    with GILReleased(Python()):
-        var rec = nlme_records(cols.input)
-        # the fitted subjects' etas by id: nlme/pack_run.mojo `nlme_fitted_etas` (this loop, moved there unchanged,
-        # lane typed-core-L9 wave 6)
-        req.eta = nlme_fitted_etas(Int(rec.sub_id.unsafe_ptr()), rec.n_sub, fip, nf, fep, q)
-        req.pred_only = True
-        order = rec.order.copy()
-        if host:
-            dg = H.predict(rec^, req)
-        else:
-            dg = C.predict(rec^, req)
+    try:
+        with GILReleased(Python()):
+            var rec = nlme_records(cols.input)
+            # the fitted subjects' etas by id: nlme/pack_run.mojo `nlme_fitted_etas` (this loop, moved there unchanged,
+            # lane typed-core-L9 wave 6)
+            req.eta = nlme_fitted_etas(Int(rec.sub_id.unsafe_ptr()), rec.n_sub, fip, nf, fep, q)
+            req.pred_only = True
+            order = rec.order.copy()
+            if host:
+                dg = H.predict(rec^, req)
+            else:
+                dg = C.predict(rec^, req)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fids
+        _ = feta
+        _ = cols
+        raise released_error^
     _ = cols^
     _ = fids^
     _ = feta^
@@ -811,13 +838,18 @@ def _nlme_simulate[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObj
         raise Error("ValueError: n_replicates times the records exceeds 2^31")
     var sim = List[Float32]()
     var order = List[Int]()
-    with GILReleased(Python()):
-        var rec = nlme_records(cols.input)
-        order = rec.order.copy()
-        if host:
-            sim = H.simulate(rec^, req)
-        else:
-            sim = C.simulate(rec^, req)
+    try:
+        with GILReleased(Python()):
+            var rec = nlme_records(cols.input)
+            order = rec.order.copy()
+            if host:
+                sim = H.simulate(rec^, req)
+            else:
+                sim = C.simulate(rec^, req)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = cols
+        raise released_error^
     _ = cols^
     if not stacked:
         return _scatter(sim, 1, order, 0, context)
@@ -831,8 +863,13 @@ def _scatter_replicates(sim: List[Float32], n_rep: Int, order: List[Int], contex
     var n = len(order)
     var arr = admitted_storage(Python.tuple(n_rep, n), "<f4", context)
     var dst = Int(py=classical_address(arr))
-    with GILReleased(Python()):
-        nlme_scatter_replicates(dst, Int(sim.unsafe_ptr()), n_rep, Int(order.unsafe_ptr()), n)
+    try:
+        with GILReleased(Python()):
+            nlme_scatter_replicates(dst, Int(sim.unsafe_ptr()), n_rep, Int(order.unsafe_ptr()), n)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = arr
+        raise released_error^
     _ = len(sim)
     _ = len(order)
     return arr

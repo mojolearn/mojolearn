@@ -277,8 +277,19 @@ def autoarima_forecast(model: PythonObject, args: PythonObject, context: PythonO
         mc.classes = start
         var py = Python()
         try:
-            with GILReleased(py):
-                _ = member_call(plan.member, MEMBER_OP_PREDICT, mc)
+            try:
+                with GILReleased(py):
+                    _ = member_call(plan.member, MEMBER_OP_PREDICT, mc)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = ids_pin
+                _ = out
+                _ = fitted
+                _ = params_pin
+                _ = y_pin
+                _ = state
+                _ = keeper
+                raise released_error^
         finally:
             _ = part
             _ = call.owner  # the route owner pins the image through the call

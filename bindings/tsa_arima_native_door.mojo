@@ -240,6 +240,11 @@ def _arima_fit(model: PythonObject, args: PythonObject, context: PythonObject, r
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, fit)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = ex
+        _ = fields
+        _ = series
+        _ = call
         member_free(plan, fit)
         raise error^
     _ = call.owner  # the route owner pins the image through the call
@@ -501,8 +506,17 @@ def arima_predict_fields(model: PythonObject, fields: PythonObject, n_obs: Int, 
     mc.flags = MEMBER_SERIES_MAJOR if forecast else MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
     mc.classes = start
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(plan.member, MEMBER_OP_PREDICT, mc)
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_PREDICT, mc)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        _ = fb_keep
+        _ = call
+        _ = future
+        _ = keeper
+        raise released_error^
     _ = result  # keep the Python object alive through the native call above
     _ = future
     _ = fb_keep
