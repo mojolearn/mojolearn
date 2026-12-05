@@ -165,6 +165,33 @@ def prep_poly_admit(model: PythonObject, fields: PythonObject, context: PythonOb
     prep_poly_admit_on(model, fields, stateless_entries(model, mode, context), context, owner)
 
 
+def prep_sc_rowtotal_state(fields: PythonObject, plan: MemberPlan, d: Int, context: PythonObject) raises -> Int:
+    """TotalCountNormalizer's state imported ONCE (lane pyout-w6-L6c, a transform's MISS): `excluded_` as the
+    count-data door's `_rowtotal_transform` read it (`prep_fitted_vector`, its size refused in the door's words),
+    and the width `d` (X's, which the door checked against n_features_in_). The target travels with each call (the
+    door read `target_sum_` per call, after this check). The caller frees the state, or keeps it."""
+    var excl = prep_fitted_vector(fields["excluded_"], context)
+    if Int(py=excl.size) != d:
+        raise Error("RuntimeError: excluded_ does not match n_features_in_")
+    var scalars: List[Float64] = [Float64(d), 0.0]  # [1]: unread (each transform passes target_sum_)
+    var call = member_new(plan)
+    try:
+        call.flags = 0
+        call.block = PREP_BLOCK_CENTER
+        call.x = MemberMatrix(Int(py=classical_address(excl)), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = excl  # the converted words live past the imports
+    return call.state
+
+
 def prep_stateless_state(fields: PythonObject, plan: MemberPlan) raises -> Int:
     # A fitted Binarizer / Normalizer is its width.
     if not py_contains(fields, "n_features_in_"):
