@@ -37,7 +37,7 @@ from bindings.cfb_sparse_read_unpack import cfb_sparse_triples
 from neighbors.neighbors_graph_run import (
     xn_graph_square_check, xn_graph_triples_check, xn_graph_weights_check,
     xn_graph_merge_triples, xn_graph_merged_copy, xn_graph_dense_counts, xn_graph_dense_fill, xn_graph_csr_check,
-    xn_unit_length_check, xn_unit_missing, xn_pagerank_converged_check, xn_svgp_zero_denominator, xn_svgp_gamma,
+    xn_svgp_zero_denominator, xn_svgp_gamma,
 )
 from providers.python.estimator_binding_pyapi_door import estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
@@ -50,8 +50,8 @@ from bindings.cluster_keys_unpack import cluster_keys
 from std.python._cpython import GILReleased
 from bindings.lof_provider_unpack import LofConnection
 from neighbors.graph_fit_run import (
-    XN_CAPABILITY_UNIT, PageRankRequest, ComponentsRequest, LouvainRequest, LouvainOutcome, xn_capabilities_run,
-    pagerank_fit_run, components_run, louvain_fit_run, LeidenRequest, LeidenOutcome, leiden_fit_run,
+    ComponentsRequest, LouvainRequest, LouvainOutcome,
+    components_run, louvain_fit_run, LeidenRequest, LeidenOutcome, leiden_fit_run,
     SnnRequest, SnnOutcome, snn_run, PagaRequest, PagaOutcome, paga_run, size_relabel_run, GroupCsr,
     paga_group_csr, PhenographRequest, PhenographOutcome, phenograph_run,
 )
@@ -371,75 +371,10 @@ def _csr_lists(source: PythonObject, graph: Bool, context: PythonObject) raises 
 # entry, never through a Python export.
 
 
-def _unit_admit(connection: LofConnection, v: PythonObject, n: Int, what: String,
-                context: PythonObject) raises -> PythonObject:
-    """UNPACK of `PageRank._unit(v, n, what)`: the image must carry the
-    `unit_ff` operation; the caller's vector as float32, of length n."""
-    if (xn_capabilities_run(connection.driver) & XN_CAPABILITY_UNIT) == 0:
-        xn_unit_missing(what)
-    var wv = admit_family(v, 1, what, context).array
-    xn_unit_length_check(Int(py=wv.shape[0]), n, what)
-    return wv
-
-
-def _pagerank_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`PageRank.fit(A)`."""
-    # UNPACK
-    classical_connect_numpy(context)
-    var b = _b()
-    var binding = args[0]
-    var fields = py_fields(model)
-    var weight = _attr(model, "weight")
-    var binary = weight is None or (py_type(weight) is b.bool and not Bool(py=weight))
-    var csr = _csr_lists(args[1], True, context)
-    var a = PythonObject(None)
-    var n: Int
-    if csr.present:
-        n = csr.n
-    else:
-        a = _adjacency(args[1], context)
-        n = Int(py=a.shape[0])
-    # `n * float(tol)`: its IEEE words are RUN's (xn_pagerank_threshold).
-    var tol = _float_of(model, "tol")
-    var personalization = _attr(model, "personalization")
-    var dangling = _attr(model, "dangling")
-    var nstart = _attr(model, "nstart")
-    var connection = LofConnection(binding)
-    var p = PythonObject(None)
-    var dw = PythonObject(None)
-    var start = PythonObject(None)
-    if personalization is not None:
-        p = _unit_admit(connection, personalization, n, "personalization", context)
-    if dangling is not None:
-        dw = _unit_admit(connection, dangling, n, "dangling", context)
-    if nstart is not None:
-        start = _unit_admit(connection, nstart, n, "nstart", context)
-    var max_iter = Int(py=_int(_attr(model, "max_iter")))
-    var alpha = _float_of(model, "alpha")
-    var x = family_array(Python.tuple(n), "<f4", context)
-    var has_vals = csr.present and csr.vals is not None
-    var request = PageRankRequest(csr.present, _addr(csr.indptr) if csr.present else 0,
-                                  _addr(csr.indices) if csr.present else 0, _addr(csr.vals) if has_vals else 0,
-                                  Int(py=csr.indices.shape[0]) if csr.present else 0,
-                                  0 if csr.present else _addr(a), _addr(x), n,
-                                  0 if p is None else _addr(p), 0 if dw is None else _addr(dw),
-                                  0 if start is None else _addr(start), max_iter, tol, binary, alpha)
-    var got = (0, False)
-    # RUN
-    with GILReleased(Python()):
-        got = pagerank_fit_run(connection.driver, request)
-    _ = csr^  # keep the admitted lists alive through the native call above
-    _ = a  # keep the Python object alive through the native call above
-    _ = p  # keep the Python object alive through the native call above
-    _ = dw  # keep the Python object alive through the native call above
-    _ = start  # keep the Python object alive through the native call above
-    _ = x  # keep the Python object alive through the native call above
-    # PACK
-    if got[1]:
-        py_setitem(fields, "pagerank_", x)
-        py_setitem(fields, "n_iter_", PythonObject(got[0]))
-        return
-    xn_pagerank_converged_check(got[1], family_str(_attr(model, "max_iter")))
+# TOMBSTONE: `_unit_admit` and `_pagerank_fit` (PageRank's own fit) deleted by lane typed-core-L4 wave 5b: PageRank
+# is an adapter over the XNEIGHBORS member, kind 11 (providers/python/xneighbors_public_door.mojo section
+# "PageRank": the same `pagerank_fit_run` request, the reads and refusals in this door's order). Whole-repo rg: no
+# other caller. Recoverable at the parent of the commit that removed them.
 
 
 # ---------------------------------------------------------------- connected components
@@ -960,9 +895,8 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
         for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
             _ = py_call(selected.append, args[i])
         return _connected_components(xn_admit_arguments(selected, context), context)
-    if operation == "family_xn_graph_pagerank_fit":
-        _pagerank_fit(model, xn_admit_arguments(args, context), context)
-        return model
+    # Lane typed-core-L4 wave 5b: `family_xn_graph_pagerank_fit` left with PageRank (the adapter's
+    # `xn_graph_public_operation` takes it before this route).
     if operation == "family_xn_graph_louvain_fit":
         _louvain_fit(model, xn_admit_arguments(args, context), context)
         return model

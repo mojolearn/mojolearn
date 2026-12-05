@@ -162,6 +162,16 @@ from core.xneighbors_member import (
     SV_Z_LENT, SV_QUERY_LATENT, SV_QUERY_NOISY, SV_DEFINITE_CALLER,
 )
 from neighbors.neighbors_graph_run import xn_svgp_definite_check
+# Lane typed-core-L4 wave 5b: PageRank's adapter and the graph dispatch (section "PageRank" at the end).
+from bindings.neighbors_graph_native_door import (
+    neighbors_graph_operation, _csr_lists as _graph_csr_lists, _adjacency as _graph_adjacency,
+)
+from neighbors.neighbors_graph_run import xn_unit_missing, xn_unit_length_check, xn_pagerank_converged_check
+from neighbors.graph_fit_run import XN_CAPABILITY_UNIT, xn_capabilities_run
+from core.neighbors_native_driver import XnDriver
+from core.xneighbors_member import XNEIGHBORS_KIND_PAGERANK, PR_BLOCK_RANK, PR_BLOCK_SCALARS
+from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
+from bindings.family_common_unpack import family_str
 from neighbors.svgp_run import SVGP_VARIANCE_NONE, SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
 from bindings.family_common_unpack import family_repr, family_is_str
 from neighbors.neighbors_semi_run import xn_lp_alpha_check, xn_lp_static_weight
@@ -2274,3 +2284,141 @@ def xn_svgp_public_operation(model: PythonObject, operation: String, args: Pytho
     finally:
         neighbors_public_end(model, call)
     return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+# ---------------------------------------------------------------- PageRank
+#
+# PageRank (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 11 (core/xneighbors_member.mojo
+# `_pr_fit`: neighbors/graph_fit_run.mojo `pagerank_fit_run`, the RUN the deleted door ran, the same request). UNPACK
+# is the old `_pagerank_fit` (bindings/neighbors_graph_native_door.mojo) read for read, in its order: weight, the
+# graph's CSR lists or its dense adjacency, tol, the three optional vectors (admitted after the image's `unit_ff`
+# capability, as before), max_iter, alpha. The graph and the vectors are borrowed for the fit (their addresses are
+# NEW words; the state keeps only the ranks). The plan (route, entry) is resolved once per estimator. pagerank_ is a
+# view of the state's block, held (no query reads it: the hold pins the state).
+
+
+def _pr_unit_admit(driver: XnDriver, v: PythonObject, n: Int, what: String,
+    context: PythonObject) raises -> PythonObject:
+    """UNPACK of `PageRank._unit(v, n, what)` (the old door's `_unit_admit`, on the plan's driver instead of a
+    per-fit connection): the image must carry the `unit_ff` operation; the caller's vector as float32, of
+    length n."""
+    if (xn_capabilities_run(driver) & XN_CAPABILITY_UNIT) == 0:
+        xn_unit_missing(what)
+    var wv = admit_family(v, 1, what, context).array
+    xn_unit_length_check(Int(py=wv.shape[0]), n, what)
+    return wv
+
+
+def _pagerank_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`PageRank.fit(A)`: the old `_pagerank_fit`'s reads and refusals in its order, a NEW member state fitted with
+    the GIL released, then (converged) pagerank_ as a view and n_iter_, else the old refusal with max_iter's text.
+    args: (binding, A)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var weight = _graph_attr(model, "weight")
+    var binary = weight is None or (py_type(weight) is b.bool and not Bool(py=weight))
+    var csr = _graph_csr_lists(args[1], True, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var tol = _graph_float_of(model, "tol")
+    var personalization = _graph_attr(model, "personalization")
+    var dangling = _graph_attr(model, "dangling")
+    var nstart = _graph_attr(model, "nstart")
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PAGERANK, pins)
+    var driver = XnDriver(plan.route.entry.call)
+    var p = PythonObject(None)
+    var dw = PythonObject(None)
+    var start = PythonObject(None)
+    if personalization is not None:
+        p = _pr_unit_admit(driver, personalization, n, "personalization", context)
+    if dangling is not None:
+        dw = _pr_unit_admit(driver, dangling, n, "dangling", context)
+    if nstart is not None:
+        start = _pr_unit_admit(driver, nstart, n, "nstart", context)
+    var max_iter = Int(py=_graph_int(_graph_attr(model, "max_iter")))
+    var alpha = _graph_float_of(model, "alpha")
+    var has_vals = csr.present and csr.vals is not None
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PAGERANK), Float64(max_iter), tol, 1.0 if binary else 0.0,
+        alpha, 1.0 if csr.present else 0.0, Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.vals))) if has_vals else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n),
+        0.0 if p is None else Float64(Int(py=classical_address(p))),
+        0.0 if dw is None else Float64(Int(py=classical_address(dw))),
+        0.0 if start is None else Float64(Int(py=classical_address(start)))]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists, the adjacency and the vectors stay alive through the fit above
+    _ = a
+    _ = p
+    _ = dw
+    _ = start
+    if call.value == 0.0:
+        # Not converged: the old PACK published nothing and refused with max_iter's text.
+        member_free(plan, call)
+        xn_pagerank_converged_check(False, family_str(_graph_attr(model, "max_iter")))
+    var rank_address = 0
+    var iterations = 0
+    try:
+        call.block = PR_BLOCK_RANK
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        rank_address = call.dst.data
+        call.block = PR_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        iterations = Int(_LOF_F64P(unsafe_from_address=call.dst.data)[0])
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [rank_address if n > 0 else MEMBER_HELD_NO_ARRAY]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    py_setitem(fields, "pagerank_", member_family_view(owner, rank_address, n, 0, "<f4", False, context))
+    py_setitem(fields, "n_iter_", PythonObject(iterations))
+
+
+def _pagerank_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_pagerank_fit` inside the lifecycle the old door's `neighbors_graph_operation` ran for it,
+    the arguments admitted once (`xn_admit_arguments`), as its route branch did."""
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _pagerank_public_fit(model, xn_admit_arguments(args, context), context)
+        return model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _pagerank_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+def xn_graph_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """Every `family_xn_graph_*` public operation (bindings/neighbors_native_pack.mojo): the estimators whose public
+    methods are XNEIGHBORS member adapters (SVGP, PageRank; lane typed-core-L4 wave 5b), else the graph door's
+    own operation, unchanged."""
+    if operation.startswith("family_xn_graph_svgp_"):
+        return xn_svgp_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_pagerank_fit":
+        return _pagerank_public_operation(model, operation, args, context)
+    return neighbors_graph_operation(model, operation, args, context)

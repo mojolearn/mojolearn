@@ -314,6 +314,7 @@ from core.labels_native_api import LabelsNativeDriver, LabelsGatherRequest
 from core.labels_native_host import LabelsHostKernels
 from neighbors.svgp_run import SVGP_VARIANCE_NONE, SvgpFitRequest, SvgpQueryRequest, svgp_fit_run, svgp_query_run
 from neighbors.svgp_run import SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
+from neighbors.graph_fit_run import PageRankRequest, pagerank_fit_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
@@ -330,7 +331,12 @@ comptime XNEIGHBORS_KIND_LABEL_PROPAGATION = 7
 comptime XNEIGHBORS_KIND_LABEL_SPREADING = 8
 comptime XNEIGHBORS_KIND_IMPUTER = 9
 comptime XNEIGHBORS_KIND_SVGP = 10
-comptime XNEIGHBORS_KIND_COUNT = 11
+#: Lane typed-core-L4 wave 5b: PageRank (fit and export only; its public fit is an adapter over this kind).
+comptime XNEIGHBORS_KIND_PAGERANK = 11
+comptime XNEIGHBORS_KIND_COUNT = 12
+comptime PR_BLOCK_RANK = MEMBER_BLOCK_FAMILY
+comptime PR_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 1
+comptime _PR_WORDS = 14
 comptime NC_BLOCK_CENTROIDS = MEMBER_BLOCK_FAMILY
 comptime NC_BLOCK_STD = MEMBER_BLOCK_FAMILY + 1
 comptime NC_BLOCK_DEVIATIONS = MEMBER_BLOCK_FAMILY + 2
@@ -565,6 +571,24 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var sv_qmu: List[Float32]
     var sv_qsqrt: List[Float32]
     var sv_scalars: List[Float64]
+    # PageRank words (kind 11, lane typed-core-L4 wave 5b) and its fitted ranks: the fit's graph and vectors are
+    # the caller's admitted buffers, read during FIT only (their addresses are NEW words, as SVGP's given points).
+    var pr_max_iter: Int
+    var pr_tol: Float64
+    var pr_binary: Bool
+    var pr_alpha: Float64
+    var pr_csr: Bool
+    var pr_indptr: Int
+    var pr_indices: Int
+    var pr_vals: Int
+    var pr_nnz: Int
+    var pr_n: Int
+    var pr_personalization: Int
+    var pr_dangling: Int
+    var pr_nstart: Int
+    var pr_rank: List[Float32]
+    var pr_iterations: Int
+    var pr_scalars: List[Float64]
     # LabelPropagation / LabelSpreading words (kinds 7, 8) and the fitted
     # state; the fitted X is the borrowed `rows_addr` (or `fit_rows`), as for
     # LocalOutlierFactor. `lp_codes` are the transduction's class codes.
@@ -712,6 +736,22 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.sv_qmu = List[Float32]()
         self.sv_qsqrt = List[Float32]()
         self.sv_scalars = List[Float64](length=2, fill=0.0)
+        self.pr_max_iter = 100
+        self.pr_tol = 0.0
+        self.pr_binary = True
+        self.pr_alpha = 0.85
+        self.pr_csr = False
+        self.pr_indptr = 0
+        self.pr_indices = 0
+        self.pr_vals = 0
+        self.pr_nnz = 0
+        self.pr_n = 0
+        self.pr_personalization = 0
+        self.pr_dangling = 0
+        self.pr_nstart = 0
+        self.pr_rank = List[Float32]()
+        self.pr_iterations = 0
+        self.pr_scalars = List[Float64](length=1, fill=0.0)
         self.lp_knn = False
         self.lp_neighbors = 7
         self.lp_kernel = 0
@@ -797,6 +837,7 @@ def _clear(slot: _SlotPtr):
     slot[].im_plan = ImpKeepPlan(List[Int](), List[Int](), True)
     slot[].sv_z = List[Float32]()
     slot[].sv_z_lent = 0
+    slot[].pr_rank = List[Float32]()
     slot[].sv_alpha = List[Float32]()
     slot[].sv_c = List[Float32]()
     slot[].sv_qmu = List[Float32]()
@@ -909,6 +950,20 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].sv_given = Int(words[7])
             slot[].sv_given_rows = Int(words[8])
             slot[].sv_given_cols = Int(words[9])
+        elif slot[].kind == XNEIGHBORS_KIND_PAGERANK:
+            slot[].pr_max_iter = Int(words[1])
+            slot[].pr_tol = words[2]
+            slot[].pr_binary = words[3] != 0.0
+            slot[].pr_alpha = words[4]
+            slot[].pr_csr = words[5] != 0.0
+            slot[].pr_indptr = Int(words[6])
+            slot[].pr_indices = Int(words[7])
+            slot[].pr_vals = Int(words[8])
+            slot[].pr_nnz = Int(words[9])
+            slot[].pr_n = Int(words[10])
+            slot[].pr_personalization = Int(words[11])
+            slot[].pr_dangling = Int(words[12])
+            slot[].pr_nstart = Int(words[13])
         else:
             slot[].k = Int(words[1])
             slot[].novelty = words[2] != 0.0
@@ -964,6 +1019,8 @@ def _name(slot: _SlotPtr) -> String:
         return String("LabelPropagation")
     if slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return String("LabelSpreading")
+    if slot[].kind == XNEIGHBORS_KIND_PAGERANK:
+        return String("PageRank")
     return String("LocalOutlierFactor")
 
 
@@ -2653,6 +2710,89 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+# ------------------------------------------------------------ PageRank
+
+
+def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`PageRank.fit(A)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_pagerank_fit`'s
+    RUN, moved): the power iteration as one resident operation (neighbors/graph_fit_run.mojo `pagerank_fit_run`, the
+    same request) over the caller's admitted graph: its CSR lists (NEW words [5] .. [10]) or the dense n x n
+    adjacency (`call.x`), and the admitted personalization / dangling / nstart vectors (words [11] .. [13], 0:
+    none). The ranks are the state's block. `call.value` answers converged (1.0) or not (0.0): the caller refuses
+    in its words (the old door's `xn_pagerank_converged_check` with the estimator's max_iter text)."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var n = slot[].pr_n
+    var adjacency = 0
+    if not slot[].pr_csr:
+        _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
+        if call[].x.rows != n or call[].x.cols != n:
+            raise Error("member ABI: a PageRank member's dense adjacency is n x n (NEW word [10])")
+        adjacency = call[].x.data
+    slot[].fitted = False
+    slot[].pr_rank = List[Float32](length=max(n, 1), fill=Float32(0.0))
+    var got = pagerank_fit_run(XnDriver(call[].route.entry.call), PageRankRequest(slot[].pr_csr,
+        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
+        slot[].pr_vals if slot[].pr_csr else 0, slot[].pr_nnz if slot[].pr_csr else 0, adjacency,
+        Int(slot[].pr_rank.unsafe_ptr()), n, slot[].pr_personalization, slot[].pr_dangling, slot[].pr_nstart,
+        slot[].pr_max_iter, slot[].pr_tol, slot[].pr_binary, slot[].pr_alpha))
+    call[].value = 1.0 if got[1] else 0.0
+    slot[].pr_iterations = got[0]
+    slot[].rows = n
+    slot[].features = n
+    slot[].fitted = True
+
+
+def _pr_export(slot: _SlotPtr, call: _CallPtr) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: this PageRank member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= 2:
+            raise Error("member ABI: a PageRank member has two fitted blocks")
+        block = PR_BLOCK_RANK + block
+    if block == PR_BLOCK_RANK:
+        call[].dst = MemberMatrix(Int(slot[].pr_rank.unsafe_ptr()), 1, slot[].rows)
+    elif block == PR_BLOCK_SCALARS:
+        slot[].pr_scalars[0] = Float64(slot[].pr_iterations)
+        call[].dst = MemberMatrix(Int(slot[].pr_scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
+    else:
+        raise Error("member ABI: a PageRank member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 2
+
+
+def _pr_import(slot: _SlotPtr, call: _CallPtr) raises:
+    """Copy pagerank_ (1 x n float32) or the scalars (n_iter_) in; MEMBER_IMPORT_DONE completes the state."""
+    var estimator = _name(slot)
+    var block = call[].block
+    var count = call[].x.rows * call[].x.cols
+    if block == PR_BLOCK_RANK:
+        _dense(call[].x, MEMBER_F32, "pagerank_", estimator)
+        slot[].fitted = False
+        slot[].pr_rank = List[Float32](length=max(count, 1), fill=Float32(0.0))
+        unsafe_memcpy(dest=slot[].pr_rank.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].rows = count
+        slot[].features = count
+    elif block == PR_BLOCK_SCALARS:
+        _dense(call[].x, MEMBER_F64, "the PageRank scalars", estimator)
+        if count != 1:
+            raise Error("member ABI: the PageRank scalars are one float64 word (n_iter_)")
+        slot[].fitted = False
+        slot[].pr_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[0])
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a PageRank member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if slot[].rows < 0 or len(slot[].pr_rank) < slot[].rows:
+        raise Error("member ABI: a PageRank import needs pagerank_ and its scalars")
+    slot[].fitted = True
+
+
 # ------------------------------------------------------------ LabelPropagation / LabelSpreading
 
 
@@ -3109,6 +3249,8 @@ def _capabilities(slot: _SlotPtr) -> Int:
         return _OCSVM
     if slot[].kind == XNEIGHBORS_KIND_SVGP:
         return _SVGP
+    if slot[].kind == XNEIGHBORS_KIND_PAGERANK:
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return _LABEL_PROP | MEMBER_BORROWS_FIT
     if (slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA or slot[].kind == XNEIGHBORS_KIND_PCS
@@ -3170,6 +3312,10 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: an SVGP member takes ten parameters (kind, n_inducing, gamma, "
                 + "kernel_variance, noise_variance, jitter, reserved, inducing address, inducing rows, "
                 + "inducing columns)")
+    elif kind == XNEIGHBORS_KIND_PAGERANK:
+        if call[].param_count != _PR_WORDS:
+            raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
+                + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
     elif kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         if call[].param_count != _LP_WORDS:
             raise Error("member ABI: a LabelPropagation / LabelSpreading member takes fourteen parameters (kind, "
@@ -3330,6 +3476,16 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             _lp_export(slot, call)
         elif operation == MEMBER_OP_IMPORT:
             _lp_import(slot, call)
+        else:
+            member_unsupported(_name(slot), operation)
+        return 0
+    if slot[].kind == XNEIGHBORS_KIND_PAGERANK:
+        if operation == MEMBER_OP_FIT:
+            _pr_fit(slot, call)
+        elif operation == MEMBER_OP_EXPORT:
+            _pr_export(slot, call)
+        elif operation == MEMBER_OP_IMPORT:
+            _pr_import(slot, call)
         else:
             member_unsupported(_name(slot), operation)
         return 0
