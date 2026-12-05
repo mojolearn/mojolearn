@@ -180,6 +180,9 @@ comptime SELECT_Y_OF_ROWS = 562949953421312
 # `xprep_storage`, so that the caller takes `scores_` / `pvalues_` from there as the door's `_take1` did (a view of a
 # large mapped arena, else one copy). The member answers the scores' word in `call.value` and the p-values' in
 # `call.out_cols` (-1: none) once the program has run, before its refusals; the state keeps its words as before.
+# Audit lane A6g: a public function's state (SELECT_KBEST_SCORE_COUNT words, or mutual_info's words) keeps nothing
+# under the flag (its caller frees it at once); with mutual_info's discrete columns `call.dst` is the caller's 1 x d
+# float32 result instead, into which the scores are scattered (`_fit_mi_discrete`).
 comptime SELECT_SCORES_IN_ARENA = 1125899906842624
 
 
@@ -618,6 +621,12 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     if score == SELECT_SCORE_CHI2 and ap[plan.extra] != 0:
         # the device's count of negative column minima (one word)
         raise Error("mojolearn: Input X must be non-negative.")
+    if at != 0 and len(slot[].words) == SELECT_KBEST_SCORE_COUNT:
+        # A public score function's run (audit lane A6g, class A): its caller takes the scores and p-values from its
+        # own arena (the door's `_take1`) and frees this state at once, so nothing is kept (no per-call copy of the
+        # d scores, the d p-values, the support and the kept columns into a state nobody reads).
+        _ = arena^
+        return
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
     unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + score_at, count=d)
@@ -686,6 +695,11 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
     if at != 0:
         call[].value = Float64(staged.scores)
         call[].out_cols = -1
+        if mi_words:
+            # The public mutual_info_* (audit lane A6g, class A): its caller takes the scores from its own arena and
+            # frees this state at once: nothing is kept (no per-call copy into a state nobody reads).
+            _ = arena^
+            return
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
     unsafe_memcpy(dest=slot[].variances.unsafe_ptr(), src=ap + staged.scores, count=d)
@@ -717,10 +731,16 @@ def _fit_mi_discrete(slot: _Slot, call: _Call, n: Int, d: Int, var counts: List[
     (`mi_stage`, the same request: owners renumbered, each record the same words) and its scores scattered to their
     columns (`mi_scatter`) into the state's SCORES block. X is owner 0, y owner 1; the gathered blocks, the category
     block and its size words are the next owners. Each block is one run's host words, read in place by the next run
-    (the door copied each into an Array first: the same words)."""
+    (the door copied each into an Array first: the same words).
+    Audit lane A6g (class A): under SELECT_SCORES_IN_ARENA `call.dst` is the caller's 1 x d float32 result (the
+    scoring arena's size is known only after the category fit, so it is not the arena here): the scores are
+    scattered straight into it, as the door scattered them into its fresh Array, and no state is kept (the caller
+    frees it at once); without the flag they go to the state's SCORES block as before."""
+    var into = 0
     if (call[].flags & SELECT_SCORES_IN_ARENA) != 0:
-        raise Error("member ABI: mutual_info with discrete columns leaves its scores in the state (no "
-                    + "SELECT_SCORES_IN_ARENA: the scoring arena's size is known after the category fit)")
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != 1 or call[].dst.cols != d:
+            raise Error("ValueError: the caller's result holds the " + String(d) + " scores")
+        into = call[].dst.data
     var mask = List[Bool](capacity=d)
     for j in range(d):  # driver-loop: over the column kinds (feature count)
         mask.append(slot[].words[SELECT_MI_FUNCTION_HEAD + j] != 0.0)
@@ -790,6 +810,11 @@ def _fit_mi_discrete(slot: _Slot, call: _Call, n: Int, d: Int, var counts: List[
     _ = disc_run^
     if cont_run:
         _ = cont_run.value().unsafe_ptr()
+    if into != 0:
+        # the door's `mi_scatter` into its result Array (audit lane A6g): the caller's words, nothing kept
+        mi_scatter(Int(arena.unsafe_ptr()), staged, cont, disc, into)
+        _ = arena^
+        return
     slot[].clear()
     slot[].variances = List[Float32](length=d, fill=Float32(0))
     mi_scatter(Int(arena.unsafe_ptr()), staged, cont, disc, Int(slot[].variances.unsafe_ptr()))

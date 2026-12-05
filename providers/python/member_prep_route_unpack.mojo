@@ -67,7 +67,7 @@ from core.prep_x_record import (
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS,
-    MEMBER_IMPORT_DONE, MEMBER_F64,
+    MEMBER_IMPORT_DONE, MEMBER_F64, member_resolve_family,
 )
 
 
@@ -80,6 +80,26 @@ def prep_route_admit(model: PythonObject, entries: PythonObject, context: Python
     var caps = held_caps
     if not caps.held:
         caps = xprep_caps(entries)
+    var flags = prep_route_flags(entries, caps)
+    # The image words of the preprocessing route (the scaler member's): the
+    # member table key this family is published under.
+    var calls = scaler_door_calls(model, entries, context) if scaler_route else scaler_door_calls(entries)
+    if not calls.has_table:
+        raise Error("ImportError: mojolearn: this preprocessing image publishes no scaler kernel table entry")
+    var vendor = entry_ref_vendor(calls.table.scaler)
+    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+    route.mode = entry_ref_mode(calls.table.scaler)
+    route.vendor = vendor
+    route.second = caps.key
+    route.has_second = True
+    route.flags = flags
+    owner.plan.route = route
+    owner.pins = entries
+
+
+def prep_route_flags(entries: PythonObject, caps: XprepCaps) raises -> Int:
+    # The route's PREP_ROUTE_* words from the image's capabilities (moved unchanged out of `prep_route_admit`, audit
+    # lane A6g, so `prep_function_route` reads the same words).
     var flags = 0
     if caps.has_out:
         flags |= PREP_ROUTE_OUT
@@ -95,20 +115,35 @@ def prep_route_admit(model: PythonObject, entries: PythonObject, context: Python
         # once here; the door per run).
         if py_get(entries, "x_prep_dev_take_rows") is not None:
             flags |= PREP_ROUTE_TAKE_ROWS
-    # The image words of the preprocessing route (the scaler member's): the
-    # member table key this family is published under.
-    var calls = scaler_door_calls(model, entries, context) if scaler_route else scaler_door_calls(entries)
-    if not calls.has_table:
-        raise Error("ImportError: mojolearn: this preprocessing image publishes no scaler kernel table entry")
-    var vendor = entry_ref_vendor(calls.table.scaler)
-    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = entry_ref_mode(calls.table.scaler)
-    route.vendor = vendor
-    route.second = caps.key
-    route.has_second = True
-    route.flags = flags
-    owner.plan.route = route
-    owner.pins = entries
+    return flags
+
+
+def prep_function_route(entries: PythonObject, mut owner: MemberOwner, family: Int) raises -> Bool:
+    """Audit lane A6g (item 4a): the route of a public preprocessing FUNCTION (f_classif, chi2, f_regression,
+    r_regression, mutual_info_classif, mutual_info_regression) on the member `family`, decided once per call before
+    any row is read. Those functions' doors needed only the x_prep transport of `entries` (`xprep_caps`); the
+    member is published by the PREPROCESSING image of the same tier and vendor (`select_member_publish`, beside the
+    scaler table), which a process may not have loaded (a function called before any scaler, `device='cpu'` beside a
+    GPU set) or a tier set may not ship. So the route is the transport's own: its tier and vendor words, its entry
+    and the PREP_ROUTE_* words `prep_route_admit` derives (no scaler table read), then the member resolved. False,
+    raising nothing, when any of that refuses: the caller then runs the door's own route, which refuses (or serves)
+    exactly where and as it did. Per call: the `xprep_caps` reads the door's run made, one member table read and one
+    capability call."""
+    try:
+        var caps = xprep_caps(entries)
+        var vendor = entry_ref_vendor(caps.key)
+        var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+        route.mode = entry_ref_mode(caps.key)
+        route.vendor = vendor
+        route.second = caps.key
+        route.has_second = True
+        route.flags = prep_route_flags(entries, caps)
+        owner.plan.route = route
+        owner.pins = entries
+        owner.plan.member = member_resolve_family(family, owner.plan.route)
+    except:
+        return False
+    return True
 
 
 def prep_stateless_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
