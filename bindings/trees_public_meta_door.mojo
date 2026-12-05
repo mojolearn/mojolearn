@@ -1345,6 +1345,15 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     var weights = _member_weights(active.names, active.ests, sample_weight, n, context)
     # The old door's empty member list, set before any fit (audit A7, wave 5: a failed fit leaves it).
     _set(model, "estimators_", Python.list())
+    # A regressor's float32 y and its length check (audit R2-MSE, wave 7): before the nested refusal, as the
+    # old door converted y and compared its rows before its member set admitted any clone (f2ed0dbf1e
+    # `_voting_fit`); the converted y is handed on as the targets, so it is converted once per fit.
+    var y32 = PythonObject(None)
+    if not classifier:
+        y32 = _f32_array(y, 1, "y", context)
+        if _rows(y32) != n:
+            raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
+                        + String(n) + ", " + String(_rows(y32)) + "]")
     # THE META ROUTE (lane typed-core-L7, wave 4h; the only fit route since wave 4i): one META member NEW,
     # FIT and PACK (every nested member fitted by its own member in the META's nested set, each adopted
     # into its clone's hold). The admission serves every configuration the door's clone set fitted (a
@@ -1356,7 +1365,7 @@ def _voting_fit(model: PythonObject, X: PythonObject, y: PythonObject, sample_we
     # per member on each token, so every image's cache may keep X, as the door's member set took one per member.
     var refs = MetaStackFit(mx.n)
     var units = _MultiUnits()
-    _meta_member_fit_units(adm, model, fields, classifier, mx, target if classifier else PythonObject(None), y,
+    _meta_member_fit_units(adm, model, fields, classifier, mx, target if classifier else y32, y,
                            weights, classes_of, active, context, PythonObject(None), units, False, 0,
                            Int(UnsafePointer(to=refs)))
     _ = refs.pin_refs  # read and written through `call.params` by the FIT and the settle
