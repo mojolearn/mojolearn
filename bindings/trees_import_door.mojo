@@ -9,10 +9,13 @@ so no existing operation pays a compare for it).
 UNPACK: the constructor's words (exact str and bool admission, the format,
 the device) and the predict words (flags, ranges, the missing value); X is
 admitted and copied once into float32 C order (the TreeExplainer admission,
-`_snapshot`). RUN: one call of the x_trees table's `x_trees_import_load`
-(the parse and, on a GPU table, the one upload) and `x_trees_import_predict`
-(the kernels), both captured at construction from the table set the model's
-device names, so no predict call resolves a table or reads the device. PACK:
+`_snapshot`). RUN: the x_trees glue operations XT_IMPORT_LOAD (the parse
+and, on a GPU image, the one upload), XT_IMPORT_TEXTS (the stored objective
+and feature names) and XT_IMPORT_PREDICT (the kernels), through the glue
+entry of the image whose key the constructor reads from the table set the
+model's device names, so no predict call reads the device (lane
+typed-core-L9 wave 6: these were by-name exports called with boxed Python
+values). PACK:
 the output Array and its shape. The model lives in the table's native
 registry under a handle; the owner (`TreeShapOwner`, the explainer's cache
 owner type, reused: a handle and its release entry) releases it on close,
@@ -23,7 +26,10 @@ from bindings.mode_metadata_native_door import _fields
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_attributes_door import classical_check_layout
-from bindings.trees_public_inputs_door import trees_table, trees_call, trees_address, trees_reshape
+from bindings.trees_public_inputs_door import trees_table, trees_address, trees_reshape
+from bindings.py_cpython_table import cpython_table
+from bindings.cpython_utf8_unpack import cpython_utf8
+from bindings.py_typed_call import typed_python_error
 from bindings.admitted_input_unpack import admitted_vector
 from bindings.trees_explainer_native_door import (
     TreeShapOwner, _get, _snapshot, _replace, _tree_mode, _admit_owner,
@@ -42,7 +48,10 @@ from xtrees.tree_import import (
     IMP_OBJ_ARGMAX, IMP_META_CLASSES,
 )
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
-from xtrees.glue_calls import xt_ref, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release
+from xtrees.glue_calls import (
+    xt_ref, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release, xt_import_load, xt_import_texts,
+    xt_import_predict,
+)
 from core.trees_entry_table import TreesEntryKey
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -103,17 +112,28 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var nk = trees_keys()
     var mode = _tree_mode(requested if requested is not None else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE))
     var table = trees_table(context, mode, "_mojolearn_x_trees")
-    var load = _imp_entry(table, "x_trees_import_load")
-    var objective = _imp_entry(table, "x_trees_import_objective")
+    # state[0] stays the predict entry: TreeExplainer reads its siblings from it (trees_explainer_native_door.mojo
+    # `_sibling(predict, ...)`); the release entry is the owner's (TreeShapOwner releases through it)
     var predict = _imp_entry(table, "x_trees_import_predict")
     var release = _imp_entry(table, "x_trees_import_release")
-    var feature_names = _imp_entry(table, "x_trees_import_feature_names")
-    # The image's trees-table key (`x_trees_native_key`: the glue entry the contributions run through, lane
-    # typed-core-L8 wave 5b), read once here from the table the model's device names; None on an image without it.
+    # The image's trees-table key (`x_trees_native_key`: the glue entry the load, texts, predict and contributions
+    # run through), read once here from the table the model's device names (lane typed-core-L9 wave 6: the load,
+    # objective, feature names and predict were by-name exports called with boxed Python values). Every x_trees image
+    # of this tree records it at import (python/mojolearn/_native_trees_bridge.py `_native_key`); refused, in the
+    # boosting doors' words, on an image without one.
     var glue_key = py_get(table, PythonObject("x_trees_native_key"))
+    if glue_key is None:
+        raise Error("ImportError: mojolearn: the x_trees binding publishes no native entry table")
+    var glue = xt_ref(TreesEntryKey(Int(py=glue_key[0]), Int(py=glue_key[1])))
+    # UNPACK of the text: the str's own UTF-8 bytes (no copy here; RUN copies them once, as the export's
+    # String(py=source) did), alive while `source` is
+    var nbytes = 0
+    var text = cpython_utf8(cpython_table(), source._obj_ptr, nbytes)
+    if text == 0:
+        raise typed_python_error()
     var meta = admitted_vector(IMP_META_WORDS, "<i4", context)
-    var handle = Int(py=trees_call(load, Python.list(source, 1 if model_file is not None else 0, code,
-                                                       trees_address(meta))))
+    var handle = xt_import_load(glue, text, nbytes, model_file is not None, code, trees_address(meta))
+    _ = source
     # owned at once: a later refusal releases the loaded model with the owner
     var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), release, handle))
     var held = owner.downcast_value_ptr[TreeShapOwner]()
@@ -130,7 +150,16 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var resolved = Int(mp[IMP_META_FORMAT])
     var n_classes = Int(mp[IMP_META_CLASSES])
     _ = meta
-    var obj_name = py_call(objective, handle)
+    # the stored texts (objective, feature names): sizes first, then the copies into exact buffers (RUN twice, once
+    # per load; was two Python calls of by-name exports)
+    var sizes = List[Int](length=3, fill=0)
+    xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), 0, 0, 0, 0, 0, 0)
+    var obj_bytes = List[UInt8](length=max(sizes[0], 1), fill=0)
+    var name_bytes = List[UInt8](length=max(sizes[2], 1), fill=0)
+    var name_lens = List[Int](length=max(sizes[1], 1), fill=0)
+    xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), Int(obj_bytes.unsafe_ptr()), sizes[0],
+                    Int(name_bytes.unsafe_ptr()), Int(name_lens.unsafe_ptr()), sizes[2], sizes[1])
+    var obj_name = PythonObject(String(from_utf8=Span(obj_bytes)[0:sizes[0]]))
     # state[5] is the owner-admission list `_replace` reads for a displaced
     # owner (TreeShapOwner's layout): nothing is retained here
     # state[10] (wave 5b): the trees-table key read above
@@ -150,8 +179,16 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     # stores Column_0 ... when none were given); `classes_` (0 .. n - 1, int64)
     # and `n_classes_` as XGBClassifier and LGBMClassifier set them, only for a
     # classifier objective (a regressor has neither attribute)
-    var stored = py_call(feature_names, handle)
-    py_setitem(changes, PythonObject("feature_names"), stored if len(stored) > 0 else PythonObject(None))
+    # PACK: the stored names as a list of str (the export's PACK, moved here), None when the file stores none
+    var stored = PythonObject(None)
+    if sizes[1] > 0:
+        stored = Python.list()
+        var at = 0
+        var all_bytes = Span(name_bytes)
+        for i in range(sizes[1]):  # small-loop(feature names: PACK, once per load)
+            _ = stored.append(PythonObject(String(from_utf8=all_bytes[at:at + name_lens[i]])))
+            at += name_lens[i]
+    py_setitem(changes, PythonObject("feature_names"), stored)
     if n_classes > 0:
         var classes = admitted_vector(n_classes, "<i8", context)
         var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=trees_address(classes))
@@ -342,8 +379,12 @@ def _predict(held: PythonObject, args: PythonObject, context: PythonObject) rais
     var argmax = kind == IMP_KIND_OUTPUT and Int(py=state[6]) == IMP_OBJ_ARGMAX
     var width = (t1 - t0) if leaf else (1 if argmax else k)
     var dst = admitted_vector(max(n * width, 1), "<i4" if leaf else "<f4", context)
-    _ = trees_call(state[0], Python.list(owner[].handle, trees_address(x), trees_address(dst),
-                                         Python.list(n, d, kind, t0, t1, 1 if missing_set else 0), mv))
+    # RUN through the image's typed glue entry (lane typed-core-L9 wave 6: XT_IMPORT_PREDICT, the body of the export
+    # this called with two boxed Python lists): the key the constructor read from the model's table (state[10])
+    var glue_key = state[10]
+    var glue = xt_ref(TreesEntryKey(Int(py=glue_key[0]), Int(py=glue_key[1])))
+    _ = xt_import_predict(glue, owner[].handle, trees_address(x), trees_address(dst), n, d, kind, t0, t1,
+                          missing_set, mv)
     _ = x
     _ = held
     if leaf or (width > 1) or strict:

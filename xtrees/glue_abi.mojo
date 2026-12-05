@@ -98,7 +98,13 @@ comptime XT_KSHAP_SOLVE_LINEAR = 70
 comptime XT_IMPORT_SHAP_PREPARE = 71
 comptime XT_IMPORT_SHAP_CONTRIBS = 72
 comptime XT_IMPORT_SHAP_RELEASE = 73
-comptime XT_OP_COUNT = 74
+# ImportedTreeModel's construction and predict (lane typed-core-L9 wave 6; were the by-name exports
+# x_trees_import_load / _objective / _feature_names / _predict, called by bindings/trees_import_door.mojo with boxed
+# Python values): the model text loaded under a handle, its stored texts (objective, feature names), its predict.
+comptime XT_IMPORT_LOAD = 74
+comptime XT_IMPORT_TEXTS = 75
+comptime XT_IMPORT_PREDICT = 76
+comptime XT_OP_COUNT = 77
 
 
 struct XtCall(Copyable, Movable):

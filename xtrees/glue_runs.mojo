@@ -37,6 +37,15 @@ from xtrees.glue_abi import (
     XT_PSHAP_SYNTH, XT_PSHAP_VALUES, XT_PSHAP_DSYNTH, XT_PSHAP_DVALUES, XT_PSHAP_VALUES_LINEAR, XT_AGN_MODEL_LOAD,
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
+    XT_IMPORT_LOAD, XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
+)
+from xtrees.tree_import_device import (
+    import_load as imp_dev_load, import_objective as imp_dev_objective,
+    import_feature_names as imp_dev_feature_names, import_predict as imp_dev_predict,
+)
+from xtrees.tree_import_host import (
+    import_load as imp_host_load, import_objective as imp_host_objective,
+    import_feature_names as imp_host_feature_names, import_predict as imp_host_predict,
 )
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
@@ -1430,6 +1439,85 @@ def import_shap_release_run(c: XtCall) raises -> Int:
     return 0
 
 
+def import_load_run(c: XtCall) raises -> Int:
+    """ImportedTreeModel's load (lane typed-core-L9 wave 6: the body of the former by-name export x_trees_import_load,
+    the parse and, on a GPU image, the one upload): addresses = [the model text or path as UTF-8 bytes, meta Int32
+    IMP_META_WORDS (out)]; params = [byte count, is_path 0 or 1, format code]. Returns the model's handle."""
+    _addrs(c, 2, "x_trees_import_load")
+    var p = _agn_ints(c, 3, "x_trees_import_load")
+    if p[0] < 0:
+        raise Error("x_trees_import_load: negative text length")
+    var source = String("")
+    if p[0] > 0:
+        var bytes = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=_a(c, 0)), length=p[0])
+        source = String(from_utf8=bytes)
+    var handle = 0
+    comptime if XTREES_DEVICE_OPS:
+        handle = imp_dev_load(source, p[1] != 0, p[2], _a(c, 1))
+    else:
+        handle = imp_host_load(source, p[1] != 0, p[2], _a(c, 1))
+    return handle
+
+
+def import_texts_run(c: XtCall) raises -> Int:
+    """ImportedTreeModel's stored texts (the bodies of the former x_trees_import_objective and
+    x_trees_import_feature_names): addresses = [sizes Int 3 (out: objective bytes, names count, names bytes),
+    objective UTF-8 (out, or 0), names UTF-8 back to back (out, or 0), names' byte lengths Int (out, or 0)];
+    params = [handle, objective capacity, names byte capacity, names count capacity]. The sizes are always written;
+    each text is copied only when its destination is given and holds it (a caller sizes from a first call)."""
+    _addrs(c, 4, "x_trees_import_texts")
+    var p = _agn_ints(c, 4, "x_trees_import_texts")
+    var objective = String("")
+    var names = List[String]()
+    comptime if XTREES_DEVICE_OPS:
+        objective = imp_dev_objective(p[0])
+        names = imp_dev_feature_names(p[0])
+    else:
+        objective = imp_host_objective(p[0])
+        names = imp_host_feature_names(p[0])
+    var total = 0
+    for i in range(len(names)):  # small-loop(feature names: once per load)
+        total += names[i].byte_length()
+    var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 0))
+    sizes[0] = objective.byte_length()
+    sizes[1] = len(names)
+    sizes[2] = total
+    if _a(c, 1) != 0 and objective.byte_length() <= p[1]:
+        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 1))
+        var src = objective.as_bytes()
+        for j in range(len(src)):  # small-loop(the objective's bytes: once per load)
+            dst[j] = src[j]
+    if _a(c, 2) != 0 and _a(c, 3) != 0 and total <= p[2] and len(names) <= p[3]:
+        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 2))
+        var lens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 3))
+        var at = 0
+        for i in range(len(names)):  # small-loop(feature names: once per load)
+            var src = names[i].as_bytes()
+            lens[i] = len(src)
+            for j in range(len(src)):  # small-loop(one name's bytes)
+                dst[at + j] = src[j]
+            at += len(src)
+    return 0
+
+
+def import_predict_run(c: XtCall) raises -> Int:
+    """ImportedTreeModel.predict (the body of the former x_trees_import_predict, with its checks and words):
+    addresses = [x Float32 n x d, dst (Float32, or Int32 leaf ids)]; params = [handle, n, d, kind, t0, t1,
+    missing_set 0 or 1, missing (read as a float)]. Returns n."""
+    _addrs(c, 2, "x_trees_import_predict")
+    _need(c, 8, "x_trees_import_predict")
+    var n = _i(c, 1)
+    var d = _i(c, 2)
+    var missing = Float32(_f(c, 7))
+    if n < 0 or d < 1:
+        raise Error("x_trees_import_predict: needs n >= 0 rows and d >= 1 columns")
+    comptime if XTREES_DEVICE_OPS:
+        imp_dev_predict(_i(c, 0), _a(c, 0), _a(c, 1), n, d, _i(c, 3), _i(c, 4), _i(c, 5), missing, _i(c, 6) != 0)
+    else:
+        imp_host_predict(_i(c, 0), _a(c, 0), _a(c, 1), n, d, _i(c, 3), _i(c, 4), _i(c, 5), missing, _i(c, 6) != 0)
+    return n
+
+
 #: MOJOLEARN_IDN_SHAP_DEVICE_MODEL on an IDENTICAL GPU build (the provider's `_XT_AGN_DEVICE_MODEL`).
 comptime XT_AGN_DEVICE_MODEL = XTREES_DEVICE_OPS and agn_dev.AGN_IDN_DEVICE_MODEL
 
@@ -1676,6 +1764,12 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
         return import_shap_contribs_run(c)
     if op == XT_IMPORT_SHAP_RELEASE:
         return import_shap_release_run(c)
+    if op == XT_IMPORT_LOAD:
+        return import_load_run(c)
+    if op == XT_IMPORT_TEXTS:
+        return import_texts_run(c)
+    if op == XT_IMPORT_PREDICT:
+        return import_predict_run(c)
     raise Error("x_trees glue: unknown operation " + String(op))
 
 
