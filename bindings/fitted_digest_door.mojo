@@ -68,7 +68,7 @@ from std.builtin.sort import sort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_cpython_table import cpython_table
-from bindings.py_balanced import py_call, py_type, py_get, py_item, py_contains
+from bindings.py_balanced import py_call, py_type, py_get, py_item, py_contains, py_setitem, py_setattr
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.optimizer_public_words_unpack import PYTHON_ERROR_PENDING
 from bindings.mode_metadata_native_door import _fields, _fitted
@@ -83,6 +83,12 @@ from core.fitted_digest import fitted_digest_hex
 
 #: Member estimators inside member estimators, and containers inside containers.
 comptime _DIGEST_DEPTH = 8
+
+
+def _digest_builtins() raises -> PythonObject:
+    """The builtins module, for the digest walk and `mojolearn.digest`'s class test (one read site in this file)."""
+    var b = native_loaded_module("builtins")
+    return b
 
 
 def _digest_unfitted(name: String, training: Bool = False) -> Error:
@@ -125,7 +131,7 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
     if depth > _DIGEST_DEPTH:
         raise Error("AttributeError: digest_ is not available: member estimators are nested deeper than "
                     + String(_DIGEST_DEPTH) + " levels")
-    var b = native_loaded_module("builtins")
+    var b = _digest_builtins()
     var cls = py_type(model)
     var class_name = _archive_class_name_unpack(cls)
     # The name that is hashed: the public estimator's. A CPU twin (a `Host*`
@@ -444,9 +450,90 @@ def fitted_digest_text(model: PythonObject, context: PythonObject, depth: Int, t
     return result
 
 
+#: `mojolearn.digest`'s structure walk stops here (the old Python walk raised RecursionError near this depth; the
+#: hash walk refuses a container nested deeper than _DIGEST_DEPTH levels long before).
+comptime _RESULT_DEPTH = 1000
+
+
+def _digest_is_model(value: PythonObject, context: PythonObject, b: PythonObject) raises -> Bool:
+    """`mojolearn.digest`'s class test (lane typed-core-L8 wave 5b; was python/mojolearn/_mode.py `digest`): the
+    shared `digest_` property object (`digest_property`) is in the `__dict__` of a class of the value's MRO (a
+    CheckMixin or DigestMixin class). The MRO tuple and each class dict are read through `type`'s own
+    descriptors, so no code of the value or its classes runs."""
+    var prop = py_get(context, "digest_property")
+    if prop is None:
+        return False
+    var mro = py_call(py_item(b.type.__dict__, PythonObject("__mro__")).__get__, py_type(value))
+    var namespace_of = py_item(b.type.__dict__, PythonObject("__dict__")).__get__
+    var key = PythonObject("digest_")
+    for i in range(len(mro)):  # driver-loop: over the value's class ancestry, once per call
+        var namespace = py_call(namespace_of, mro[i])
+        if py_call(namespace.get, key) is prop:
+            return True
+    return False
+
+
+def _digest_result_fields(value: PythonObject, b: PythonObject, depth: Int) raises -> PythonObject:
+    """A result object (a dataclass, an `OptimizeResult`, a `StatisticalResult`) as the dict of its public fields,
+    tagged with its class name, so the hash walk takes it field by field; a dict's entries are taken the same way
+    (lane typed-core-L8 wave 5b: python/mojolearn/_mode.py `_result_fields`, moved here unchanged: the same
+    rules in the same order, structure only, never over the items of an array or a list). It calls only itself."""
+    if depth > _RESULT_DEPTH:
+        raise Error("RecursionError: maximum recursion depth exceeded while describing a result for digest")
+    var kind = py_type(value)
+    if kind is b.dict:
+        var out = Python.dict()
+        var items = py_call(b.list, py_call(value.items))
+        for i in range(len(items)):  # driver-loop: over the result's named fields
+            py_setitem(out, items[i][0], _digest_result_fields(items[i][1], b, depth + 1))
+        return out
+    if _npz_is(value, b.dict):
+        # a dict subclass (`OptimizeResult`): its entries through dict's own items, tagged with its class name
+        var tagged = Python.dict()
+        py_setitem(tagged, PythonObject("__class__"), PythonObject(_archive_class_name_unpack(kind)))
+        var entries = py_call(b.list, py_call(b.dict.items, value))
+        for i in range(len(entries)):  # driver-loop: over the result's named fields
+            py_setitem(tagged, entries[i][0], _digest_result_fields(entries[i][1], b, depth + 1))
+        return tagged
+    if (value is None or kind is b.bool or kind is b.int or kind is b.float or kind is b.complex or kind is b.str
+            or kind is b.bytes or kind is b.list or kind is b.tuple):
+        return value
+    if Bool(py=py_call(b.hasattr, value, PythonObject("__array_interface__"))) or Bool(
+            py=py_call(b.hasattr, kind, PythonObject("__array__"))):
+        return value  # an array: hashed by dtype, shape and bytes
+    var fields = py_call(b.getattr, value, PythonObject("__dict__"), PythonObject(None))
+    if py_type(fields) is not b.dict:
+        return value  # a numpy scalar or another value the walk describes (or refuses by name)
+    var object_fields = Python.dict()
+    py_setitem(object_fields, PythonObject("__class__"), PythonObject(_archive_class_name_unpack(kind)))
+    var named = py_call(b.list, py_call(fields.items))
+    for i in range(len(named)):  # driver-loop: over the result object's named fields
+        var name = named[i][0]
+        if py_type(name) is b.str and not String(py=name).startswith("_"):
+            py_setitem(object_fields, name, _digest_result_fields(named[i][1], b, depth + 1))
+    return object_fields
+
+
+def digest_value_text(value: PythonObject, context: PythonObject) raises -> String:
+    """`mojolearn.digest(value)` (lane typed-core-L8 wave 5b; the class test and the structure walk were Python in
+    python/mojolearn/_mode.py): a fitted model's `digest_`, else the digest of a `Result` holding the value's
+    structure as its one field `value_` (made here without running `Result.__init__`: the same two fields)."""
+    var b = _digest_builtins()
+    if _digest_is_model(value, context, b):
+        return fitted_digest_text(value, context, 0, False)
+    var walked = _digest_result_fields(value, b, 0)
+    var result = py_call(b.object.__new__, context["digest_result"])
+    py_setattr(result, "_mojolearn_fitted", PythonObject(True))
+    py_setattr(result, "value_", walked)
+    return fitted_digest_text(result, context, 0, False)
+
+
 def fitted_digest_call(model: PythonObject, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`model.digest_` (`args` empty) or `model.training_digest_` (`args`
-    ("training",)): see the module note."""
+    """`model.digest_` (`args` empty), `model.training_digest_` (`args`
+    ("training",)) or `mojolearn.digest(model)` (`args` ("value",)): see the
+    module note."""
+    if len(args) > 0 and py_type(args[0]) is py_type(PythonObject("")) and String(py=args[0]) == "value":
+        return PythonObject(digest_value_text(model, context))
     var training = len(args) > 0
     var text = fitted_digest_text(model, context, 0, training)
     return PythonObject(text)

@@ -119,6 +119,7 @@ class LanguageModelInference:
     >>> next_ids = lm.next_bytes(ids)
     """
 
+    # py-out-owed: bindings/byte_lm_trainer_native_door.mojo:1438 next_bytes argmax loop over rows in the door
     def __init__(self, parameters, *, shape=None, threaded=True, threads=None):
         _HOST_TRAIN(self, "inference_construct", (parameters, shape, threaded, threads), _HOST_TRAIN_CONTEXT)
 

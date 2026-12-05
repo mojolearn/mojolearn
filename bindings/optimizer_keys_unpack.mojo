@@ -168,8 +168,10 @@ struct OptimizerKeys(Defaultable, Movable):
     var k_dampening: PythonObject
     var k_device_class: PythonObject
     var k_device_fields_getter: PythonObject
+    var k_device_finalizer_types: PythonObject
     var k_div_factor: PythonObject
     var k_dtype: PythonObject
+    var k_embedding_index_cast: PythonObject
     var k_eps: PythonObject
     var k_exp_avg: PythonObject
     var k_exp_avg_sq: PythonObject
@@ -268,8 +270,10 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_dampening = PythonObject(None)
         self.k_device_class = PythonObject(None)
         self.k_device_fields_getter = PythonObject(None)
+        self.k_device_finalizer_types = PythonObject(None)
         self.k_div_factor = PythonObject(None)
         self.k_dtype = PythonObject(None)
+        self.k_embedding_index_cast = PythonObject(None)
         self.k_eps = PythonObject(None)
         self.k_exp_avg = PythonObject(None)
         self.k_exp_avg_sq = PythonObject(None)
@@ -372,8 +376,10 @@ def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) r
     nk[].k_dampening = py_key("dampening")
     nk[].k_device_class = py_key("device_class")
     nk[].k_device_fields_getter = py_key("device_fields_getter")
+    nk[].k_device_finalizer_types = py_key("device_finalizer_types")
     nk[].k_div_factor = py_key("div_factor")
     nk[].k_dtype = py_key("dtype")
+    nk[].k_embedding_index_cast = py_key("embedding_index_cast")
     nk[].k_eps = py_key("eps")
     nk[].k_exp_avg = py_key("exp_avg")
     nk[].k_exp_avg_sq = py_key("exp_avg_sq")

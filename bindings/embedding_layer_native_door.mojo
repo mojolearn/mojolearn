@@ -327,6 +327,11 @@ def _ids(value: PythonObject, context: PythonObject) raises -> PythonObject:
     # The index cast is the typed kernel itself (core/hotpath_impl.mojo `cast_elements`, the body the base
     # binding's by-name `cast_elements` ran), called directly with the GIL released (lane typed-core-L8 wave 5;
     # was a call of the context's `embedding_index_cast` entry with five boxed words, after a type check).
+    # The cell is still admitted as before (wave 5b): a replaced cell is refused in the old words, with the old
+    # reads (two context reads and one type compare per call); it is never called.
+    var entry = context["embedding_index_cast"]
+    if py_type(entry) is not context["device_finalizer_types"][2]:
+        raise Error("TypeError: Embedding requires its compiled index caster")
     var address = layout.address if direct else Int(packed.unsafe_ptr())
     var out_addr = Int(py=out._addr)
     var count = layout.count

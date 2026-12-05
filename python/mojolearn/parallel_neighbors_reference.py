@@ -62,6 +62,7 @@ class ReferenceShardedNeighbors:
     # Each reference shard plus the original native workspace must fit on a GPU.
     # The complete input lives on the host. Classification/regression currently
     # retain the complete target table on the voting GPU. Use a context manager.
+    # py-out-owed: bindings/parallel_shard_native_door.mojo:998 shard requests carry Python payloads (shard_map)
     def __init__(self, estimator, *, devices=(0,), reference_rows_per_shard=None,
                  query_rows_per_shard=128):
         _native_parallel_shard('reference_init', (self, estimator, devices, reference_rows_per_shard, query_rows_per_shard))

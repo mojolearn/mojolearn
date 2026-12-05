@@ -52,7 +52,7 @@ from bindings.parallel_public_result_door import parallel_public_result
 from bindings.ivf_ops_native_door import ivf_ops_key, ivf_ops_key_probe, ivf_door_build, ivf_door_release
 from core.ivf_entry_table import IvfIndexSpans, IvfIndexWords
 from ivf.ivf_query_run import IvfBuildRequest, ivf_borrowed
-from bindings.native_ops_key_ann_unpack import ann_ops_key
+from bindings.native_ops_key_ann_unpack import ann_ops_key, ann_function_ops_words
 from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_ann.neighbors_ann_fit_run import (
@@ -108,6 +108,18 @@ def ann_ops_key_probe(binding: PythonObject) raises -> NeighborsEntryKey:
         return ann_ops_key(binding)
     except:
         return NeighborsEntryKey(-1, -1)
+
+
+def _ann_function_ops(native: PythonObject) raises -> NativeDescriptorCall:
+    """The ANN operations entry refine / knn_graph call (lane typed-core-L8 wave 5b): the keyed table's, read with
+    `ann_ops_key`'s one key read, or, on a GPU image built with no vendor, the image-lifetime entry it records
+    (`x_ann_unkeyed_entry`, bindings/_mojolearn_x_ann.mojo `_publish_ann_ops`): the bodies its by-name exports ran
+    before wave 5, so the vendorless image serves both again. One pointer read on that path only."""
+    var found = ann_function_ops_words(native)
+    if found[1] != 0:
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=found[1])[0]
+        return call
+    return ann_ops_entry(found[0])
 
 
 def ann_door_pq_fit(entry: NativeDescriptorCall, request: AnnPqFitRequest) raises:
@@ -939,8 +951,8 @@ def _refine(args: PythonObject, context: PythonObject) raises -> PythonObject:
     # RUN (lane typed-core-L8 wave 5): ONE call of the image's ANN operations table (ANN_OP_REFINE, the body
     # the `x_ann_refine` export ran: x_ann/ops_entry_device.mojo / ops_entry_host.mojo `ann_refine_*_run`) under
     # the key the image published, GIL released (before: the export by name, a five-address and a six-to-eight
-    # word Python list, boxed per call).
-    var ops = ann_ops_entry(ann_ops_key(native))
+    # word Python list, boxed per call). A GPU image built with no vendor: its unkeyed entry (wave 5b).
+    var ops = _ann_function_ops(native)
     try:
         with GILReleased(Python()):
             _ = ann_function_call(ops, ANN_OP_REFINE, addresses, words)
@@ -1028,8 +1040,9 @@ def _knn_graph(args: PythonObject, b: PythonObject, context: PythonObject) raise
     # RUN (lane typed-core-L8 wave 5): ONE call of the image's ANN operations table (ANN_OP_KNN_GRAPH, the body
     # the `x_ann_knn_graph` export ran: x_ann/ops_entry_device.mojo / ops_entry_host.mojo
     # `ann_knn_graph_*_run`) under the key the image published, GIL released (before: the export by name, a
-    # three-address and an eight-word Python list, boxed per call).
-    var ops = ann_ops_entry(ann_ops_key(native))
+    # three-address and an eight-word Python list, boxed per call). A GPU image built with no vendor: its unkeyed
+    # entry (wave 5b).
+    var ops = _ann_function_ops(native)
     with GILReleased(Python()):
         _ = ann_function_call(ops, ANN_OP_KNN_GRAPH, addresses, words)
     _ = x  # keep the Python object alive through the native call above

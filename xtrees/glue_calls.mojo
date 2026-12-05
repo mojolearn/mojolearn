@@ -27,7 +27,7 @@ from xtrees.glue_abi import (
     XT_KSHAP_SCHEDULE, XT_KSHAP_SYNTH, XT_KSHAP_SOLVE, XT_KSHAP_MEANS, XT_KSHAP_SOLVE_EY, XT_PSHAP_SYNTH,
     XT_PSHAP_VALUES, XT_PSHAP_DSYNTH, XT_PSHAP_DVALUES, XT_PSHAP_VALUES_LINEAR, XT_AGN_MODEL_LOAD,
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
-    XT_KSHAP_SOLVE_LINEAR,
+    XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
 )
 
 
@@ -499,6 +499,27 @@ def xt_kshap_solve_linear(glue: EntryRef, x: Int, bg: Int, wb: Int, fnull: Int, 
     """params = x_trees_kshap_solve's 13 words, then the linear model's link word."""
     var addrs: List[Int] = [x, bg, wb, fnull, size_off, size_w, cdf, phi]
     return _xt_ints(glue, XT_KSHAP_SOLVE_LINEAR, addrs, params)
+
+
+def xt_import_shap_prepare(glue: EntryRef, ev: Int, meta: Int, model: Int, bg: Int, nb: Int, d: Int) raises -> Int:
+    """ImportedTreeModel's exact TreeSHAP prepared (lane typed-core-L8 wave 5b): the explainer handle."""
+    var addrs: List[Int] = [ev, meta]
+    var params: List[Int] = [model, bg, nb, d]
+    return _xt_ints(glue, XT_IMPORT_SHAP_PREPARE, addrs, params)
+
+
+def xt_import_shap_contribs(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int,
+                            interactions: Bool) raises -> Int:
+    """The contributions of an imported model into `dst`, in the model's own layout: returns n."""
+    var addrs: List[Int] = [x, dst]
+    var params: List[Int] = [handle, n, slots, width, 1 if interactions else 0]
+    return _xt_ints(glue, XT_IMPORT_SHAP_CONTRIBS, addrs, params)
+
+
+def xt_import_shap_release(glue: EntryRef, handle: Int) raises:
+    """The release of an imported model's explainer handle."""
+    var params: List[Int] = [handle]
+    _ = _xt_ints(glue, XT_IMPORT_SHAP_RELEASE, List[Int](), params)
 
 
 def xt_pshap_values_model(glue: EntryRef, x: Int, phi: Int, params: List[Int]) raises -> Int:

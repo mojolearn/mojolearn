@@ -291,6 +291,8 @@ CONNECTION = {"property": None, "training_property": None, "entry": None, "conte
 
 #: The argument tuple of the compiled entry that selects `training_digest_`.
 TRAINING_ARGUMENTS = ("training",)
+#: `mojolearn.digest(value)`: the door tests the class and walks a result's structure natively (wave 5b).
+VALUE_ARGUMENTS = ("value",)
 
 
 def _first(table, cls):
@@ -510,6 +512,10 @@ def connect(base):
     if "archive_unavailable" not in context:
         # `digest_skip`: the public names `digest_` never hashes; `digest_training`: the public names
         # `training_digest_` hashes (with `digest_training_extra`).
+        # `digest_property` / `digest_result`: what `mojolearn.digest`'s native class test and result walk read
+        # (bindings/fitted_digest_door.mojo `digest_value_text`, lane typed-core-L8 wave 5b)
+        from ._mode import Result
+        context.update(digest_property=CONNECTION["property"], digest_result=Result)
         context.update(digest_base=base, digest_extra=EXTRA, digest_refused=REFUSED,
                        digest_skip=NOT_STATE + TRAINING, digest_not_state=NOT_STATE, digest_training=TRAINING,
                        digest_training_extra=TRAINING_EXTRA, digest_layers=LAYERS, digest_canonical=CANONICAL,

@@ -4,12 +4,12 @@
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type
 from providers.python.neural_descriptor_pyapi_door import (
-    neural_descriptor_entry, neural_descriptor_execute,
+    neural_descriptor_execute, neural_descriptor_connect_once,
 )
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from providers.python.compiled_binding_snapshot_pyapi_door import CompiledBindingSnapshot
 from providers.python.x_neighbors_admission_pyapi_door import xn_is_module, xn_module, xn_capabilities
-from x_neighbors.descriptor_schema import xn_operation_id
+from x_neighbors.descriptor_schema import xn_operation_id, XN_ABI_NAME, XN_OPERATION_COUNT
 
 
 def xn_admit(binding: PythonObject) raises -> PythonObject:
@@ -38,18 +38,17 @@ def xn_admit_arguments(args: PythonObject, context: PythonObject) raises -> Pyth
     return result
 
 
+def _xn_module_provider(binding: PythonObject) raises -> PythonObject:
+    """The typed x_neighbors table of a module binding (fast mode, explicit internal callers), connected once per
+    module (lane typed-core-L8 wave 5b: the module case called the export `xn_<name>` by name with three boxed
+    Python lists; now the same operation of the image's own table, as the admitted snapshot's case runs)."""
+    var provider = neural_descriptor_connect_once(xn_module(binding), "x_neighbors_native_api_v1",
+                                                  String(XN_ABI_NAME), XN_OPERATION_COUNT)
+    return provider
+
+
 def xn_execute(binding: PythonObject, name: String, addresses: PythonObject,
                 ints: PythonObject, floats: PythonObject) raises:
-    if xn_is_module(binding):
-        var export_name = "xn_" + name
-        if name == "ocsvm_alpha_init" or name == "unit_ff":
-            export_name = "x_neighbors_" + name
-        elif name == "ocsvm_resident":
-            export_name = "x_neighbors_ocsvm_resident_idn"
-        elif name == "ocsvm_labels" or name == "nc_labels" or name == "nc_proba" or name == "lp_dense_proba":
-            export_name = "x_neighbors_" + name
-        _ = py_call(neural_descriptor_entry(binding, export_name), addresses, ints, floats)
-        return
     var a = List[Int]()
     var p = List[Int]()
     var f = List[Float64]()
@@ -59,5 +58,8 @@ def xn_execute(binding: PythonObject, name: String, addresses: PythonObject,
         p.append(Int(py=ints[i]))
     for i in range(len(floats)):  # small-loop(named operation's fixed scalar schema)
         f.append(Float64(py=floats[i]))
+    if xn_is_module(binding):
+        _ = neural_descriptor_execute(_xn_module_provider(binding), xn_operation_id(name), a, p, f)
+        return
     var snapshot = binding.downcast_value_ptr[CompiledBindingSnapshot]()
     _ = neural_descriptor_execute(snapshot[].provider, xn_operation_id(name), a, p, f)

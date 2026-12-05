@@ -30,11 +30,13 @@ def predict_arima(estimator, start=0, end=None, *, exog=None, devices=(0,), seri
     Exogenous models are deliberately refused until their partition contract is
     qualified. This does not alter public CPU inference on ordinary ARIMA.
     """
+    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _native_parallel_forecast('predict_arima', (estimator, start, end, exog, devices, series_per_shard))
 
 
 def forecast_arima(estimator, steps, *, exog=None, devices=(0,), series_per_shard=1):
     """Forecast independent ARIMA series with the prediction partition."""
+    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _native_parallel_forecast('forecast_arima', (estimator, steps, exog, devices, series_per_shard))
 
 
@@ -46,11 +48,13 @@ def predict_exponential_smoothing(estimator, start, end, *, index=None,
     and is explicitly outside this GPU API. Original single-series/index return
     shapes are preserved, including when shards have different widths.
     """
+    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _native_parallel_forecast('predict_exponential_smoothing',
                                      (estimator, start, end, index, devices, series_per_shard))
 
 
 def forecast_exponential_smoothing(estimator, h=1, *, index=None, devices=(0,), series_per_shard=1):
     """Forecast Holt-Winters series on independent GPU workers."""
+    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _native_parallel_forecast('forecast_exponential_smoothing',
                                      (estimator, h, index, devices, series_per_shard))

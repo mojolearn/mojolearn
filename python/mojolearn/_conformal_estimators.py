@@ -109,6 +109,7 @@ class SplitConformalRegressor(_CheckMixin):
     (3, 2, 1)
     """
 
+    # py-out-owed: bindings/conformal_estimator_door.mojo:78 the wrapped estimator runs through its public door (est_call)
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score="absolute", prefit=True, n_jobs=None,
                  verbose=0, random_state=None, *, device=None):
         self.estimator = estimator
@@ -229,6 +230,7 @@ class SplitConformalClassifier(_CheckMixin):
     (3, 2, 1)
     """
 
+    # py-out-owed: bindings/conformal_estimator_door.mojo:78 the wrapped estimator runs through its public door (est_call)
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score="lac", prefit=True, n_jobs=None,
                  verbose=0, random_state=None, *, k_reg=None, lambda_reg=0.01, device=None):
         self.estimator = estimator
@@ -349,6 +351,7 @@ class CrossConformalRegressor(_CheckMixin):
     (2, 2, 1)
     """
 
+    # py-out-owed: bindings/conformal_estimator_door.mojo:515 per-fold rows and fits through Python objects (est_call)
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score="absolute", method="plus", cv=5,
                  n_jobs=None, verbose=0, random_state=None, *, device=None):
         self.estimator = estimator
@@ -455,6 +458,7 @@ class ConformalizedQuantileRegressor(_CheckMixin):
     (2, 2, 1)
     """
 
+    # py-out-owed: bindings/conformal_estimator_door.mojo:78 the wrapped estimator runs through its public door (est_call)
     def __init__(self, estimator=None, confidence_level=0.9, prefit=False, *, device=None):
         self.estimator = estimator
         self.confidence_level = confidence_level

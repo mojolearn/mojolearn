@@ -75,6 +75,7 @@ class Conv2d(_Layer):
     digest_ = _DIGEST
     training_digest_ = _TRAINING_DIGEST
 
+    # py-out-owed: bindings/xcnn_conv_native_door.mojo:331 grouped convolution: per-group Python Arrays between runs
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1,
                  bias=True, padding_mode="zeros", random_state=0, input_shape=None, numeric_mode=None, device=None):
         _XCNN(self, "conv_init", (in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode, random_state, input_shape, numeric_mode, device), _XCNN_CONTEXT)
@@ -705,6 +706,7 @@ class BasicBlock(_Layer):
     digest_ = _DIGEST
     training_digest_ = _TRAINING_DIGEST
 
+    # py-out-owed: bindings/xcnn_conv_native_door.mojo:1372 the block composes the layer doors through Python Arrays
     def __init__(self, inplanes, planes, stride=1, downsample=None, random_state=0, input_shape=None,
                  numeric_mode=None, device=None):
         _XCNN(self, "block_init", (inplanes, planes, stride, downsample, random_state, input_shape, numeric_mode, device), _XCNN_CONTEXT)

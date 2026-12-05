@@ -8,6 +8,7 @@ Vendor 0 is the CPU column."""
 from std.python import PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_type, py_get, py_fields
+from bindings.py_scalars import builtin_types
 from core.neighbors_entry_table import NeighborsEntryKey
 
 
@@ -27,6 +28,22 @@ def ann_ops_key(binding: PythonObject) raises -> NeighborsEntryKey:
     """The ANN operations table key of `_mojolearn_x_ann` /
     `_mojolearn_x_ann_host` (`x_ann_native_key`)."""
     return _module_key(binding, "x_ann_native_key", "x_ann")
+
+
+def ann_function_ops_words(binding: PythonObject) raises -> Tuple[NeighborsEntryKey, Int]:
+    """`ann_ops_key`, for refine / knn_graph (lane typed-core-L8 wave 5b): (the key, 0), the same reads as before;
+    or, only when that read refuses a connected module recording no key and the module records
+    `x_ann_unkeyed_entry` (a GPU image built with no vendor, bindings/_mojolearn_x_ann.mojo `_publish_ann_ops`),
+    (a key nothing reads, the address of that image-lifetime entry). Any other refusal is raised unchanged."""
+    try:
+        return (ann_ops_key(binding), 0)
+    except error:
+        if not String(error).startswith("ImportError"):
+            raise error^
+        var unkeyed = py_get(py_fields(binding), "x_ann_unkeyed_entry")
+        if unkeyed is None or py_type(unkeyed) is not builtin_types()[].t_int:
+            raise error^
+        return (NeighborsEntryKey(0, -1), Int(py=unkeyed))
 
 
 def decomp_pca_ops_key(binding: PythonObject) raises -> NeighborsEntryKey:

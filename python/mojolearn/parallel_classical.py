@@ -99,6 +99,7 @@ def fit_logistic(estimator, X, y, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_logistic', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -124,6 +125,7 @@ def fit_exponential_smoothing(estimator, *, devices=(0,), series_per_shard=1):
     # a worker process per device, the packed components, statistics and
     # flags placed at each shard's series offset and stored as the plain fit
     # stores them.
+    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _pf._native_parallel_forecast('fit_exponential_smoothing', (estimator, devices, series_per_shard))
 
 
@@ -148,6 +150,7 @@ def fit_gram_estimator(estimator, X, y=None, *, devices=(0,), sample_weight=None
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_gram_estimator', (X, y, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -179,6 +182,7 @@ def fit_arima(estimator, y, *, devices=(0,), series_per_shard=1, exog=None):
     # whole series in `series_per_shard` ranges, each shard fitted by the
     # plain native fit in a worker process per device (shard i on device
     # i % len(devices)), every fitted array placed at its series offset.
+    # py-out-owed: bindings/parallel_forecast_native_door.mojo:473 shard requests carry Python payloads (shard_map)
     return _pf._native_parallel_forecast('fit_arima', (estimator, y, devices, series_per_shard, exog))
 
 
@@ -201,6 +205,7 @@ def fit_kmeans(estimator, X, *, devices=(0,), sample_weight=None):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_kmeans', (X, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -223,6 +228,7 @@ def fit_coordinate_descent(estimator, X, y, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_coordinate_descent', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -247,6 +253,7 @@ def fit_svm(estimator, X, y, *, devices=(0,), sample_weight=None):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_svm', (X, y, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -268,6 +275,7 @@ def predict_svm(estimator, X, *, devices=(0,), method='predict'):
     -------
     The same value ``estimator.<method>(X)`` returns.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('predict_svm', (X, devices, method)), _FAMILY_CONTEXT)
 
 
@@ -290,6 +298,7 @@ def fit_gaussian_process(estimator, X, y, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_gaussian_process', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -312,6 +321,7 @@ def predict_gaussian_process(estimator, X, *, devices=(0,), return_std=False):
     mean, or (mean, std)
         As ``estimator.predict(X, return_std=return_std)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('predict_gaussian_process', (X, devices, return_std)), _FAMILY_CONTEXT)
 
 
@@ -334,6 +344,7 @@ def fit_dbscan(estimator, X, *, devices=(0,), sample_weight=None):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_dbscan', (X, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -354,6 +365,7 @@ def fit_gaussian_mixture(estimator, X, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_gaussian_mixture', (X, devices)), _FAMILY_CONTEXT)
 
 
@@ -375,6 +387,7 @@ def predict_gaussian_mixture(estimator, X, *, devices=(0,), method='predict'):
     -------
     The same value ``estimator.<method>(X)`` returns.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('predict_gaussian_mixture', (X, devices, method)), _FAMILY_CONTEXT)
 
 
@@ -397,6 +410,7 @@ def bootstrap(data, *, devices=(0,), statistic="mean", n_resamples=9999, confide
     BootstrapResult
         Equal to ``mojolearn.resample.bootstrap(data, ...)`` with the same arguments.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(None, 'family_par_public', ('bootstrap', (data, statistic, n_resamples, confidence_level, method, alternative, random_state, q_or_prop, r_first, numeric_mode, paired, devices)), _FAMILY_CONTEXT)
 
 
@@ -418,6 +432,7 @@ def permutation_test(x, y, *, devices=(0,), statistic="diff_means", n_resamples=
     PermutationTestResult
         Equal to ``mojolearn.resample.permutation_test(x, y, ...)`` with the same arguments.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(None, 'family_par_public', ('permutation_test', (x, y, statistic, n_resamples, alternative, random_state, r_first, numeric_mode, permutation_type, devices)), _FAMILY_CONTEXT)
 
 
@@ -439,6 +454,7 @@ def monte_carlo_integrate(integrand, lower, upper, n_samples, *, devices=(0,), r
     MonteCarloResult
         Equal to the one-GPU result.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(None, 'family_par_public', ('monte_carlo_integrate', (integrand, lower, upper, n_samples, random_state, i_first, numeric_mode, devices)), _FAMILY_CONTEXT)
 
 
@@ -459,6 +475,7 @@ def fit_hdbscan(estimator, X, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_hdbscan', (X, devices)), _FAMILY_CONTEXT)
 
 
@@ -479,6 +496,7 @@ def fit_cholesky(estimator, A, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_cholesky', (A, devices)), _FAMILY_CONTEXT)
 
 
@@ -499,6 +517,7 @@ def solve_cholesky(estimator, B, *, devices=(0,)):
     Array
         Equal to ``estimator.solve(B)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('solve_cholesky', (B, devices)), _FAMILY_CONTEXT)
 
 
@@ -523,6 +542,7 @@ def fit_kernel_method(estimator, X, y=None, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_kernel_method', (X, y, devices)), _FAMILY_CONTEXT)
 
 
@@ -543,6 +563,7 @@ def apply_kernel_method(estimator, X, *, devices=(0,)):
     Array
         Equal to ``estimator.predict(X)`` or ``estimator.transform(X)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('apply_kernel_method', (X, devices)), _FAMILY_CONTEXT)
 
 
@@ -565,4 +586,5 @@ def transform_rbf_sampler(estimator, X, *, devices=(0,), rows_per_shard=4096):
     Array of shape (n_samples, n_components)
         Equal to ``estimator.transform(X)``.
     """
+    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('transform_rbf_sampler', (X, devices, rows_per_shard)), _FAMILY_CONTEXT)
