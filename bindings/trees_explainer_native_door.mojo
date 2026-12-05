@@ -39,8 +39,10 @@ from bindings.py_balanced import py_item
 from xtrees.tree_import import (
     IMP_FORMAT_GBDT, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES, IMP_META_COVERS,
 )
+from bindings.py_cpython_table import cpython_table
+from bindings.cpython_utf8_unpack import cpython_utf8
 # THE GLUE (wave 6 lane L3e): the explainer's stages as typed x_trees glue operations (xtrees/glue_runs.mojo).
-from core.entry_table import EntryRef, entry_ref_word, entry_ref_vendor, entry_ref_unresolved
+from core.entry_table import EntryRef, entry_ref_word, entry_ref_vendor
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.trees_entry_table import TreesEntryKey
 from xtrees.glue_abi import (
@@ -50,7 +52,7 @@ from xtrees.glue_abi import (
 )
 from xtrees.glue_calls import (
     xt_ref, xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
-    xt_import_load, xt_import_shap_prepare,
+    xt_import_load_utf8, xt_import_shap_prepare,
 )
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -380,28 +382,18 @@ def trees_glue_ref(key: PythonObject) raises -> EntryRef:
 
 
 struct TreeShapOwner(Movable, Writable):
-    """A native handle's owner. `release_op` 0: the handle is released by the compiled callable `release` (the
-    imported model's own load handle, bindings/trees_import_door.mojo); else by that x_trees glue operation through
-    `glue` (TreeExplainer's handles, wave 6 lane L3e: XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_RELEASE,
-    XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE), with no Python call."""
+    """A native handle's owner: the handle is released by the x_trees glue operation `release_op` through `glue`
+    (XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_RELEASE, XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE), with no
+    Python call. (Audit lane A3e: the former Python-callable release form had no user once ImportedTreeModel
+    released through XT_IMPORT_RELEASE; deleted.)"""
     var state: PythonObject
-    var release: PythonObject
     var glue: EntryRef
     var release_op: Int
     var handle: Int
     var closed: Bool
 
-    def __init__(out self, state: PythonObject, release: PythonObject, handle: Int):
-        self.state = state
-        self.release = release
-        self.glue = EntryRef(entry_ref_unresolved().call, 0)
-        self.release_op = 0
-        self.handle = handle
-        self.closed = False
-
     def __init__(out self, state: PythonObject, glue: EntryRef, release_op: Int, handle: Int):
         self.state = state
-        self.release = PythonObject(None)
         self.glue = glue
         self.release_op = release_op
         self.handle = handle
@@ -413,26 +405,17 @@ struct TreeShapOwner(Movable, Writable):
     def write_repr_to(self, mut writer: Some[Writer]):
         self.write_to(writer)
 
-    def _release(self, handle: Int) raises:
-        if self.release_op != 0:
-            xt_handle_release(self.glue, self.release_op, handle)
-        else:
-            _ = py_call(self.release, handle)
-
     def close(mut self) raises:
         var handle = self.handle
         self.handle = 0
         self.closed = True
         if handle > 0:
-            self._release(handle)
+            xt_handle_release(self.glue, self.release_op, handle)
 
     def __deinit__(deinit self):
         if self.handle > 0:
             try:
-                if self.release_op != 0:
-                    xt_handle_release(self.glue, self.release_op, self.handle)
-                else:
-                    _ = py_call(self.release, self.handle)
+                xt_handle_release(self.glue, self.release_op, self.handle)
             except:
                 pass
 
@@ -635,7 +618,14 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var prep_words: List[Int] = [nb, d, nt, k, nn]
     var handle = xt_tree_shap_prepare(glue, forest_words, trees_address(scales), trees_address(bg),
                                       trees_address(cover), trees_address(ev), trees_address(meta), prep_words)
-    if entry_ref_vendor(glue) != 0 and handle < 1:
+    # The old door refused a non-positive retained handle where it called the retaining prepare: the GPU binding.
+    # A keyed GPU glue (vendor 1-3) is that column. A glue with no vendor word (0xFF, `trees_glue_ref`) is a GPU
+    # binding built with no accelerator target, whose glue runs the CPU column (xtrees/glue_runs.mojo
+    # XTREES_DEVICE_OPS is False there: checks/vendor.mojo COMPILED_VENDOR "none" has no GPU target) and returns 0:
+    # the plain values path then serves it, as on the host image (audit lane A3e: refusing 0 there refused every
+    # explainer of such a build).
+    var vendor = entry_ref_vendor(glue)
+    if handle < 0 or (handle == 0 and vendor >= 1 and vendor <= 3):
         raise Error("ValueError: TreeExplainer cache handle must be positive")
     held[].handle = handle
     var mp = _I32(unsafe_from_address=trees_address(meta))
@@ -820,7 +810,19 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
         raise Error("TypeError: TreeExplainer requires compiled entry x_trees_import_load")
     var glue = trees_glue_ref(glue_key)
     var lmeta = admitted_vector(IMP_META_WORDS, "<i4", context)
-    var handle = xt_import_load(glue, String(py=text), False, Int(IMP_FORMAT_GBDT), trees_address(lmeta))
+    # The model text's UTF-8 bytes as CPython holds them (no copy; `text` stays alive in the learner's fields and
+    # is named after the call); the run copies them once, as the former export's String(py=...) did (audit lane
+    # A3e: a String built here first was a second copy of the whole model text).
+    var cpy = cpython_table()
+    var text_bytes = 0
+    var text_address = cpython_utf8(cpy, text._obj_ptr, text_bytes)
+    if text_address == 0:
+        # a str with no UTF-8 form: the old conversion's own error, raised by the same conversion
+        cpy[].PyErr_Clear()
+        _ = String(py=text)
+        raise Error("TypeError: TreeExplainer: the GradientBoosting model text (model_) must be a str")
+    var handle = xt_import_load_utf8(glue, text_address, text_bytes, False, Int(IMP_FORMAT_GBDT), trees_address(lmeta))
+    _ = text  # its UTF-8 bytes were read by address inside the call above
     if handle < 1:
         raise Error("ValueError: TreeExplainer model handle must be positive")
     # Until the explainer's handle owns the forest, this guard releases it on
