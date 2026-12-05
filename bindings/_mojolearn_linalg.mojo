@@ -578,6 +578,10 @@ def build__mojolearn_linalg() -> PythonObject:
         m.def_function[to_bf16_binding]("to_bf16")
         m.def_function[from_bf16_binding]("from_bf16")
         m.def_function[from_f16_binding]("from_f16")
-        return m.finalize()
+        return image_identity_register(m.finalize(), image_identity_gpu("linalg"))
     except e:
         abort(String("failed to create _mojolearn_linalg: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
