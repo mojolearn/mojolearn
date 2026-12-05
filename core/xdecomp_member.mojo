@@ -978,7 +978,7 @@ def _partial_ipca(slot: _Slot, call: _Call) raises:
                     ids.values[k] = prior[].handles[k]
         var driver = IPCANativeDriver(route.entry.call)
         var result = driver.partial(IPCAPartialRequest(held.x, rows, cols, requested, seen, previous_count,
-            previous_features, previous, outputs^, resident, ids^, resident))
+            previous_features, previous^, outputs^, resident, ids^, resident))
         _release(slot)
         slot[].clear()
         slot[].blocks = blocks^
@@ -1990,7 +1990,8 @@ def _query_coder(slot: _Slot, call: _Call, mut kit: DKit, x: Int, settings: _F64
         return dl_inverse_run(kit, x, d, settings[7] != 0.0)
     var words = _encode_at(settings, call[].x.cols, kit.nrows(d))
     if lent:
-        return dl_encode_run(kit, x, d, words, Gram(-1))
+        var no_gram = Gram(-1)  # a place: dl_encode_run takes its Gram `mut` (two Ints, as before)
+        return dl_encode_run(kit, x, d, words, no_gram)
     var gram = _kit_gram(slot, kit, dl_needs_gram(words))
     var out = dl_encode_run(kit, x, d, words, gram)
     _kit_keep_gram(slot, call, kit, gram)
