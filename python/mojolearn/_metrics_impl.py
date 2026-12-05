@@ -1440,15 +1440,10 @@ from ._expansion_metrics import (  # noqa: E402
 )
 
 
-def _label_entries():
-    # glue: the base binding's label entries (`_buffer._native`'s
-    # `prepare_targets` and `gather_i32`), connected once at import; a
-    # connection error is raised by the first call that needs them
-    try:
-        base = _backend.binding("_mojolearn", mode="identical")
-        return {"prepare_targets": base.prepare_targets, "gather_i32": base.gather_i32}
-    except Exception as error:  # glue: kept as text for the native owner to raise
-        return f"ImportError: mojolearn metrics: the base binding's label entries are not connected: {error}"
+# TOMBSTONE (lane PYW, wave 6): `_label_entries` (the base binding's `prepare_targets` and `gather_i32` fetched by
+# name at import into the shared context as `family_mcls_labels`) deleted with its `tables` call: its last reader
+# went in afbf730c94 (the metrics encode with core/label_cast and gather with `mexp_gather_i32` natively); rg
+# `mcls_labels` over the repo found only this writer. Code recoverable at ee3304f192.
 
 
 # The public functions above are one call each into the compiled owner of
@@ -1459,7 +1454,6 @@ _NATIVE, _NATIVE_CONTEXT = _native_family_bridge.connect("metrics")
 # table (bindings/native_operation_codes.mojo), read once at import.
 from ._native_ops import codes as _operation_codes  # noqa: E402
 _OP = _operation_codes()
-_native_family_bridge.tables(family_mcls_labels=_label_entries())
 # `connect_bindings("_mojolearn_metrics")` stood here; `_metrics_door.py`
 # makes it once, at the `_expansion_metrics` import above (lane hub-reach-2;
 # `_metrics_common.py` made it until lane metrics-split-1).
