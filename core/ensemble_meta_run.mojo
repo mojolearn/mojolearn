@@ -9,11 +9,18 @@ through their own public methods (adapter work, it stays there); what is here is
     `_vote_dispatch`).
   * `meta_f64_zero`: one zero pass over a float64 accumulator (the door's `_vote_zero` on a refused vote round;
     core/ensemble_member.mojo `_zero_dst` before a META vote RUN: ONE body, two callers, the same stores).
+  * `meta_given_rows`: THE GIVEN y of one unit, gathered into float64 words across the host cores (the body of
+    the door's `_given_rows`, which keeps only the reads of its Python row-number Array). Not the same loop as
+    core/ensemble_member.mojo `_fit_multi`'s `_given_column` (no row index there, and one task per output
+    column instead of row chunks of one column), so the two stay two (same element expression).
 
 No Python, no allocation that the door's code did not make, the same order of the same operations: no value
 changes.
 """
 from core.entry_table import EntryRef
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.member_abi import MEMBER_I32, MEMBER_I64
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_soft_run, vote_codes_run, vote_regress_run, vote_transform_run,
 )
@@ -45,3 +52,37 @@ def meta_vote_dispatch(glue: EntryRef, rows: VoteRows, members: List[VoteMember]
     if codes != 0:
         return vote_codes_run(glue, rows, members, k, soft, acc, codes)
     return vote_soft_run(glue, rows, members, k, acc)
+
+
+def meta_given_rows(src: Int, dtype: Int, width: Int, col: Int, rows_at: Int, wide: Bool,
+                    unit_n: Int) -> List[Float64]:
+    """THE GIVEN y of one unit (lane mf-tail5; the door's `_given_rows` body, unchanged): the `unit_n` rows of
+    column `col` of the given row-major view at `src` (`width` columns, element type `dtype`: MEMBER_I64,
+    MEMBER_I32, else float64), as float64 words (exact for float64, int32 and |int64| <= 2^53). `rows_at`:
+    0 for rows 0 .. unit_n-1, else the address of `unit_n` row numbers (int64 when `wide`, else int32). The
+    rows are split across the host's workers. The caller checked `col` < `width` and the row counts."""
+    var gathered = List[Float64](length=max(unit_n, 1), fill=0.0)
+    var dst = Int(gathered.unsafe_ptr())
+    var tasks = host_predict_task_count_work(unit_n, unit_n)
+    var chunk = host_predict_chunk(unit_n, tasks)
+
+    def task(t: Int) {imm src, imm dtype, imm width, imm col, imm rows_at, imm wide, imm dst, imm chunk, imm unit_n}:
+        var target = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var begin = t * chunk
+        var end = min(begin + chunk, unit_n)
+        for i in range(begin, end):
+            var r = i
+            if rows_at != 0:
+                r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)[i]) if wide else Int(
+                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows_at)[i])
+            var at = r * width + col
+            if dtype == MEMBER_I64:
+                target[i] = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at])
+            elif dtype == MEMBER_I32:
+                target[i] = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at])
+            else:
+                target[i] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at]
+
+    host_parallelize(task, max(tasks, 1))
+    gathered.resize(unit_n, 0.0)
+    return gathered^

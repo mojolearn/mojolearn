@@ -88,7 +88,7 @@ from bindings.member_set_door import (
 from bindings.member_given_y_unpack import member_given_y
 from core.member_unit_classes import member_unit_classes, member_unit_recode
 from core.member_abi import (
-    MemberMatrix, MEMBER_F64, MEMBER_I64,
+    MemberMatrix, MEMBER_F64,
     MEMBER_F32, MEMBER_I32, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_CAN_DECISION, MEMBER_CAN_PREDICT_PROBA, member_kind_capabilities,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
@@ -107,7 +107,7 @@ from xtrees.trees_meta_vote_run import (
     CalPair, CalFit, calibrated_proba_run,
 )
 # Lane FW-ENS (wave 6): the door's own arithmetic, moved unchanged into a Python-free run file.
-from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS
+from core.ensemble_meta_run import meta_vote_dispatch, meta_f64_zero, META_VOTE_REGRESS, meta_given_rows
 from bindings.prep_native_estimator_door import (
     prep_estimator_admit, prep_estimator_clone, prep_estimator_call, prep_estimator_has,
     prep_estimator_plan, prep_native_context, prep_native_split, prep_estimator_predict_internal,
@@ -123,10 +123,8 @@ from bindings.operation_names_mcls import MCLS_OPN_FAMILY_MCLS_R2
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.classical_pandas_door import native_pandas_exact
 from bindings.native_unit_threads_unpack import native_unit_jobs, native_unit_device_workers
-from core.host_parallel import host_parallelize
 from bindings.device_rows_door import DoorRows, door_is_device_rows
 from xtrees.meta_fold_rows import meta_rows_index, meta_rows_compose, meta_rows_take_u32
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from std.python._cpython import GILReleased
 from std.ffi import c_int, external_call
 from bindings.native_array_storage_door import native_array_from_values
@@ -566,10 +564,11 @@ def _given_rows(view: MemberMatrix, rows_of: PythonObject, column: Int, unit_n: 
     the `unit_n` rows `rows_of` (int64 or int32 row numbers Array; None: every
     row) of column `column` (-1: a one-column view) of the given `view`, as
     float64 words (exact for float64, int32 and |int64| <= 2^53), the rows
-    split across the host's workers. Empty when the rows do not match."""
+    split across the host's workers. Empty when the rows do not match.
+    UNPACK here (the row-number Array's count, dtype and address); the gather is
+    core/ensemble_meta_run.mojo `meta_given_rows` (lane FW-ENS, wave 6: this
+    function's former body, moved unchanged)."""
     var out = List[Float64]()
-    var src = view.data
-    var dtype = view.dtype
     var width = view.cols
     var col = column if column >= 0 else 0
     if col >= width:
@@ -587,31 +586,8 @@ def _given_rows(view: MemberMatrix, rows_of: PythonObject, column: Int, unit_n: 
         rows_at = trees_address(rows_of)
     elif view.rows != unit_n:
         return out^
-    out = List[Float64](length=max(unit_n, 1), fill=0.0)
-    var dst = Int(out.unsafe_ptr())
-    var tasks = host_predict_task_count_work(unit_n, unit_n)
-    var chunk = host_predict_chunk(unit_n, tasks)
-
-    def task(t: Int) {imm src, imm dtype, imm width, imm col, imm rows_at, imm wide, imm dst, imm chunk, imm unit_n}:
-        var target = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
-        var begin = t * chunk
-        var end = min(begin + chunk, unit_n)
-        for i in range(begin, end):
-            var r = i
-            if rows_at != 0:
-                r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows_at)[i]) if wide else Int(
-                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=rows_at)[i])
-            var at = r * width + col
-            if dtype == MEMBER_I64:
-                target[i] = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at])
-            elif dtype == MEMBER_I32:
-                target[i] = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at])
-            else:
-                target[i] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at]
-
-    host_parallelize(task, max(tasks, 1))
+    out = meta_given_rows(view.data, view.dtype, width, col, rows_at, wide, unit_n)
     _ = rows_of  # read through its address above
-    out.resize(unit_n, 0.0)
     return out^
 
 
