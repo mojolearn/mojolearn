@@ -43,6 +43,7 @@ from conformal.cross import (
     FoldRows, group_by_fold, complement_rows, fold_rows, fold_words, scatter_words, copy_words, METHOD_BASE,
 )
 from conformal.cqr import cqr_quantile_levels
+from conformal.door_run import conf_levels_changed, conf_classes_ascending
 from conformal.classify import CLASS_LAC, CLASS_RAPS, LAST_TRUE, LAST_RANDOMIZED
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_FOLDS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV,
@@ -158,11 +159,9 @@ def same_levels(model: PythonObject, levels: ConfVec, who: String, step: String,
     if held is None:
         raise Error("ValueError: " + who + ": call " + step + " first")
     var kept = conf_vec(held, who, "_conformal_levels", context, True)
-    var changed = kept.n != levels.n
-    if not changed:
-        for l in range(levels.n):  # small-loop(confidence levels)
-            if kept.ptr()[l] != levels.ptr()[l]:
-                changed = True
+    # RUN: conformal/door_run.mojo `conf_levels_changed` (this comparison, moved there unchanged, lane L9m wave 6)
+    var changed = conf_levels_changed(kept.ptr(), kept.n, levels.ptr(), levels.n)
+    _ = kept^
     if changed:
         raise Error("ValueError: " + who + ": confidence_level changed after " + step + "; call " + step + " again")
 
@@ -276,9 +275,9 @@ def class_codes_of(est: PythonObject, y: ConfVec, who: String, context: PythonOb
                            "the estimator's classes_", context)
     var cp = classes.ptr()
     var k_classes = classes.n
-    for k in range(1, k_classes):  # small-loop(classes: a fitted classifier's few labels)
-        if not (cp[k - 1] < cp[k]):
-            raise Error("ValueError: " + who + ": the estimator's classes_ must be ascending and distinct")
+    # RUN: conformal/door_run.mojo `conf_classes_ascending` (this check, moved there unchanged, lane L9m wave 6)
+    if not conf_classes_ascending(cp, k_classes):
+        raise Error("ValueError: " + who + ": the estimator's classes_ must be ascending and distinct")
     var codes = List[Float64](length=y.n, fill=0.0)
     var dp = F64P(unsafe_from_address=Int(codes.unsafe_ptr()))
     var yp = y.ptr()
