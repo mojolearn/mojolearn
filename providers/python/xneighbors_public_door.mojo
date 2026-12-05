@@ -172,6 +172,12 @@ from core.neighbors_native_driver import XnDriver
 from core.xneighbors_member import XNEIGHBORS_KIND_PAGERANK, PR_BLOCK_RANK, PR_BLOCK_SCALARS
 from core.xneighbors_member import XNEIGHBORS_KIND_LOUVAIN, LV_BLOCK_LABELS, LV_BLOCK_SCALARS
 from bindings.neighbors_graph_native_door import _label_order as _graph_label_order
+from bindings.neighbors_graph_native_door import (
+    _held as _graph_held, _float as _graph_float, _csr_of_dense as _graph_csr_of_dense, _Csr as _GraphCsr,
+)
+from core.xneighbors_member import XNEIGHBORS_KIND_LEIDEN
+from std.memory import bitcast
+from neighbors.neighbors_graph_run import xn_leiden_iterations_check, xn_leiden_quality, xn_leiden_kl_check
 from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
 from bindings.family_common_unpack import family_str
 from neighbors.svgp_run import SVGP_VARIANCE_NONE, SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
@@ -2515,15 +2521,128 @@ def _louvain_public_operation(model: PythonObject, operation: String, args: Pyth
     return family_lifecycle_finish(model, lifecycle, result, call, context)
 
 
+# ---------------------------------------------------------------- Leiden
+#
+# Leiden (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 13 (core/xneighbors_member.mojo
+# `_lv_fit`'s Leiden arm: neighbors/graph_fit_run.mojo `leiden_fit_run`, then `size_relabel_run` for labels by size,
+# the RUN the deleted door ran, the same request). UNPACK is the old `_leiden_fit` read for read, in its order
+# (n_iterations, the quality, random_state, the graph, resolution, the label order, directed, use_weights and the
+# quality / resolution check, an unweighted dense graph's CSR); labels_ is a view of the held state.
+
+
+def _leiden_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`Leiden.fit(A)`: the old `_leiden_fit`'s reads and refusals in its order, a NEW member state fitted with the
+    GIL released, PACK (n_communities_, labels_ as a view, quality_, n_iterations_). args: (binding, A)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var n_iterations = xn_leiden_iterations_check(Int(py=_graph_int(_graph_attr(model, "n_iterations"))))
+    var quality = xn_leiden_quality(family_str(_graph_attr(model, "objective_function")))
+    var random_state = _graph_attr(model, "random_state")
+    var seed = 0 if random_state is None else Int(py=_graph_int(random_state))
+    var csr = _graph_csr_lists(args[1], True, context)
+    var a = PythonObject(None)
+    var n: Int
+    if csr.present:
+        n = csr.n
+    else:
+        a = _graph_adjacency(args[1], context)
+        n = Int(py=a.shape[0])
+    var resolution_obj = _graph_held(model, fields, "resolution")
+    var resolution = 1.0 if resolution_obj is None else _graph_float(resolution_obj)
+    var by_size = _graph_label_order(model, fields)
+    var directed = _graph_held(model, fields, "directed")
+    if directed is not None and py_type(directed) is not b.bool:
+        raise Error("ValueError: Leiden: directed must be None, True or False")
+    var use_weights = _graph_truth(_graph_held(model, fields, "use_weights"))
+    xn_leiden_kl_check(quality, resolution_obj is not None, resolution,
+                       use_weights and (not csr.present or csr.vals is not None), "resolution", "Leiden")
+    if not use_weights and not csr.present:
+        var lists = _graph_csr_of_dense(a, n, False, context)
+        csr = _GraphCsr(True, lists[0], lists[1], PythonObject(None), n)
+        a = PythonObject(None)
+    var has_vals = csr.present and csr.vals is not None and use_weights
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_LEIDEN, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality),
+        bitcast[DType.float64](Int64(seed)), resolution, 1.0 if by_size else 0.0, 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.vals))) if has_vals else 0.0,
+        Float64(Int(py=csr.indices.shape[0])) if csr.present else 0.0, Float64(n)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(a)), n, n)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists and the adjacency stay alive through the fit above
+    _ = a
+    var labels_address = 0
+    var count = 0
+    var communities = 0
+    var quality_value = Float64(0.0)
+    var iterations = Float64(0.0)
+    try:
+        call.block = LV_BLOCK_LABELS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        labels_address = call.dst.data
+        count = call.dst.cols
+        call.block = LV_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        communities = Int(scalars[0])
+        quality_value = scalars[1]
+        iterations = scalars[2]
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [labels_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    py_setitem(fields, "n_communities_", PythonObject(communities))
+    py_setitem(fields, "labels_", member_family_view(owner, labels_address, count, 0, "<i4", False, context))
+    py_setitem(fields, "quality_", PythonObject(quality_value))
+    py_setitem(fields, "n_iterations_", _graph_int(PythonObject(iterations)))
+
+
+def _leiden_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_leiden_fit` / `_fit_predict` inside the lifecycle the old door's `neighbors_graph_operation`
+    ran for them, the arguments admitted once, as its route branches did."""
+    var predict = operation == "family_xn_graph_leiden_fit_predict"
+    var lifecycle = family_lifecycle_spec(operation)
+    if lifecycle.method.byte_length() == 0:
+        _leiden_public_fit(model, xn_admit_arguments(args, context), context)
+        return _graph_attr(model, "labels_") if predict else model
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _leiden_public_fit(model, xn_admit_arguments(call.args, context), context)
+        result = _graph_attr(model, "labels_") if predict else model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
 def xn_graph_public_operation(model: PythonObject, operation: String, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
     """Every `family_xn_graph_*` public operation (bindings/neighbors_native_pack.mojo): the estimators whose public
-    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain; lane typed-core-L4 wave 5b), else the graph
-    door's own operation, unchanged."""
+    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain, Leiden; lane typed-core-L4 wave 5b), else the
+    graph door's own operation, unchanged."""
     if operation.startswith("family_xn_graph_svgp_"):
         return xn_svgp_public_operation(model, operation, args, context)
     if operation == "family_xn_graph_pagerank_fit":
         return _pagerank_public_operation(model, operation, args, context)
     if operation == "family_xn_graph_louvain_fit" or operation == "family_xn_graph_louvain_fit_predict":
         return _louvain_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_leiden_fit" or operation == "family_xn_graph_leiden_fit_predict":
+        return _leiden_public_operation(model, operation, args, context)
     return neighbors_graph_operation(model, operation, args, context)

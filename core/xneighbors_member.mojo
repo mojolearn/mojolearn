@@ -241,6 +241,7 @@ query of the state.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
+from std.memory import bitcast
 from core.array_helpers_impl import class_ratio_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -316,6 +317,7 @@ from neighbors.svgp_run import SVGP_VARIANCE_NONE, SvgpFitRequest, SvgpQueryRequ
 from neighbors.svgp_run import SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
 from neighbors.graph_fit_run import PageRankRequest, pagerank_fit_run
 from neighbors.graph_fit_run import LouvainRequest, LouvainOutcome, louvain_fit_run, size_relabel_run
+from neighbors.graph_fit_run import LeidenRequest, leiden_fit_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
@@ -336,7 +338,11 @@ comptime XNEIGHBORS_KIND_SVGP = 10
 comptime XNEIGHBORS_KIND_PAGERANK = 11
 #: Lane typed-core-L4 wave 5b: Louvain (fit and export only; fit and fit_predict are adapters over this kind).
 comptime XNEIGHBORS_KIND_LOUVAIN = 12
-comptime XNEIGHBORS_KIND_COUNT = 13
+#: Lane typed-core-L4 wave 5b: Leiden (fit and export only; fit and fit_predict are adapters over this kind; the
+#: blocks are Louvain's: 64 labels, 65 [communities, quality, iterations]).
+comptime XNEIGHBORS_KIND_LEIDEN = 13
+comptime XNEIGHBORS_KIND_COUNT = 14
+comptime _LD_WORDS = 12
 comptime PR_BLOCK_RANK = MEMBER_BLOCK_FAMILY
 comptime PR_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 1
 comptime _PR_WORDS = 14
@@ -603,6 +609,12 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lv_by_size: Bool
     var lv_labels: List[Int32]
     var lv_scalars: List[Float64]
+    # Leiden words (kind 13, lane typed-core-L4 wave 5b); its labels, scalars [communities, quality, iterations] and
+    # label order are Louvain's fields, its graph PageRank's words.
+    var ld_iterations: Int
+    var ld_quality: Int
+    var ld_seed: Int
+    var ld_resolution: Float64
     # LabelPropagation / LabelSpreading words (kinds 7, 8) and the fitted
     # state; the fitted X is the borrowed `rows_addr` (or `fit_rows`), as for
     # LocalOutlierFactor. `lp_codes` are the transduction's class codes.
@@ -772,6 +784,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.lv_by_size = False
         self.lv_labels = List[Int32]()
         self.lv_scalars = List[Float64](length=3, fill=0.0)
+        self.ld_iterations = -1
+        self.ld_quality = 0
+        self.ld_seed = 0
+        self.ld_resolution = 1.0
         self.lp_knn = False
         self.lp_neighbors = 7
         self.lp_kernel = 0
@@ -996,6 +1012,18 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].pr_vals = Int(words[8])
             slot[].pr_nnz = Int(words[9])
             slot[].pr_n = Int(words[10])
+        elif slot[].kind == XNEIGHBORS_KIND_LEIDEN:
+            slot[].ld_iterations = Int(words[1])
+            slot[].ld_quality = Int(words[2])
+            slot[].ld_seed = Int(bitcast[DType.int64](words[3]))
+            slot[].ld_resolution = words[4]
+            slot[].lv_by_size = words[5] != 0.0
+            slot[].pr_csr = words[6] != 0.0
+            slot[].pr_indptr = Int(words[7])
+            slot[].pr_indices = Int(words[8])
+            slot[].pr_vals = Int(words[9])
+            slot[].pr_nnz = Int(words[10])
+            slot[].pr_n = Int(words[11])
         else:
             slot[].k = Int(words[1])
             slot[].novelty = words[2] != 0.0
@@ -1055,6 +1083,8 @@ def _name(slot: _SlotPtr) -> String:
         return String("PageRank")
     if slot[].kind == XNEIGHBORS_KIND_LOUVAIN:
         return String("Louvain")
+    if slot[].kind == XNEIGHBORS_KIND_LEIDEN:
+        return String("Leiden")
     return String("LocalOutlierFactor")
 
 
@@ -2852,17 +2882,30 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         adjacency = call[].x.data
     slot[].fitted = False
     slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
-    var request = LouvainRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
-        slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
-        slot[].pr_nnz if slot[].pr_csr else 0, adjacency, Int(slot[].lv_labels.unsafe_ptr()), n,
-        slot[].lv_max_level, slot[].lv_resolution, slot[].lv_threshold)
+    var labels = Int(slot[].lv_labels.unsafe_ptr())
     var driver = XnDriver(call[].route.entry.call)
-    var outcome = louvain_fit_run(driver, request)
-    if slot[].lv_by_size:
-        size_relabel_run(driver, request.labels, n, outcome.communities)
-    slot[].lv_scalars[0] = Float64(outcome.communities)
-    slot[].lv_scalars[1] = outcome.modularity
-    slot[].lv_scalars[2] = outcome.levels
+    if slot[].kind == XNEIGHBORS_KIND_LEIDEN:
+        # Leiden (kind 13, bindings/neighbors_graph_native_door.mojo `_leiden_fit`'s RUN, moved): the same request.
+        var leiden = leiden_fit_run(driver, LeidenRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
+            slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
+            slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n, slot[].ld_iterations, slot[].ld_quality,
+            slot[].ld_seed, slot[].ld_resolution))
+        if slot[].lv_by_size:
+            size_relabel_run(driver, labels, n, leiden.communities)
+        slot[].lv_scalars[0] = Float64(leiden.communities)
+        slot[].lv_scalars[1] = leiden.quality
+        slot[].lv_scalars[2] = leiden.iterations
+    else:
+        var request = LouvainRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
+            slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
+            slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n,
+            slot[].lv_max_level, slot[].lv_resolution, slot[].lv_threshold)
+        var outcome = louvain_fit_run(driver, request)
+        if slot[].lv_by_size:
+            size_relabel_run(driver, request.labels, n, outcome.communities)
+        slot[].lv_scalars[0] = Float64(outcome.communities)
+        slot[].lv_scalars[1] = outcome.modularity
+        slot[].lv_scalars[2] = outcome.levels
     slot[].rows = n
     slot[].features = n
     slot[].fitted = True
@@ -3373,7 +3416,8 @@ def _capabilities(slot: _SlotPtr) -> Int:
         return _OCSVM
     if slot[].kind == XNEIGHBORS_KIND_SVGP:
         return _SVGP
-    if slot[].kind == XNEIGHBORS_KIND_PAGERANK or slot[].kind == XNEIGHBORS_KIND_LOUVAIN:
+    if (slot[].kind == XNEIGHBORS_KIND_PAGERANK or slot[].kind == XNEIGHBORS_KIND_LOUVAIN
+            or slot[].kind == XNEIGHBORS_KIND_LEIDEN):
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return _LABEL_PROP | MEMBER_BORROWS_FIT
@@ -3440,6 +3484,10 @@ def _new(call: _CallPtr) raises:
         if call[].param_count != _PR_WORDS:
             raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
                 + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
+    elif kind == XNEIGHBORS_KIND_LEIDEN:
+        if call[].param_count != _LD_WORDS:
+            raise Error("member ABI: a Leiden member takes twelve parameters (kind, n_iterations, quality, seed bits, "
+                + "resolution, labels by size, csr, indptr, indices, vals, nnz, n)")
     elif kind == XNEIGHBORS_KIND_LOUVAIN:
         if call[].param_count != _LV_WORDS:
             raise Error("member ABI: a Louvain member takes eleven parameters (kind, max_level, resolution, "
@@ -3607,7 +3655,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         else:
             member_unsupported(_name(slot), operation)
         return 0
-    if slot[].kind == XNEIGHBORS_KIND_LOUVAIN:
+    if slot[].kind == XNEIGHBORS_KIND_LOUVAIN or slot[].kind == XNEIGHBORS_KIND_LEIDEN:
         if operation == MEMBER_OP_FIT:
             _lv_fit(slot, call)
         elif operation == MEMBER_OP_EXPORT:

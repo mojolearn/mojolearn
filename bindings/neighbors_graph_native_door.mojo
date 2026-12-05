@@ -51,8 +51,8 @@ from std.python._cpython import GILReleased
 from bindings.lof_provider_unpack import LofConnection
 from neighbors.graph_fit_run import (
     ComponentsRequest,
-    components_run, LeidenRequest, LeidenOutcome, leiden_fit_run,
-    SnnRequest, SnnOutcome, snn_run, PagaRequest, PagaOutcome, paga_run, size_relabel_run, GroupCsr,
+    components_run,
+    SnnRequest, SnnOutcome, snn_run, PagaRequest, PagaOutcome, paga_run, GroupCsr,
     paga_group_csr, PhenographRequest, PhenographOutcome, phenograph_run,
 )
 from neighbors.neighbors_graph_run import (
@@ -442,69 +442,10 @@ def _connected_components(args: PythonObject, context: PythonObject) raises -> P
 # ---------------------------------------------------------------- Leiden
 
 
-def _leiden_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`Leiden.fit(A)`: UNPACK reads the fields and admits the adjacency
-    (Louvain's forms), RUN is neighbors/graph_fit_run.mojo
-    `leiden_fit_run` under one GIL release, PACK publishes."""
-    # UNPACK
-    classical_connect_numpy(context)
-    var binding = args[0]
-    var fields = py_fields(model)
-    var n_iterations = xn_leiden_iterations_check(Int(py=_int(_attr(model, "n_iterations"))))
-    var quality = xn_leiden_quality(family_str(_attr(model, "objective_function")))
-    var random_state = _attr(model, "random_state")
-    var seed = 0 if random_state is None else Int(py=_int(random_state))
-    var csr = _csr_lists(args[1], True, context)
-    var a = PythonObject(None)
-    var n: Int
-    if csr.present:
-        n = csr.n
-    else:
-        a = _adjacency(args[1], context)
-        n = Int(py=a.shape[0])
-    # lane ref-gaps-3: resolution=None is leidenalg's "not passed" (Scanpy and phenograph pass it only when not
-    # None), whose default resolution_parameter is 1.0; Significance and Surprise take only None or 1.
-    # merge-release-1: resolution, directed and use_weights are read from the fields this fit already holds
-    # (`_held`), label_order under its interned key (`_label_order`, perf-fix-12a A7): no second __dict__ fetch.
-    var resolution_obj = _held(model, fields, "resolution")
-    var resolution = 1.0 if resolution_obj is None else _float(resolution_obj)
-    var by_size = _label_order(model, fields)
-    # lane sc-cyto-2 (2026-11-29): Scanpy's `directed` and `use_weights`, read once per fit. The graph is
-    # symmetric (refused otherwise), where the directed and undirected qualities are one function, so `directed`
-    # is admitted, not routed. use_weights=False clusters every stored edge at weight 1: the CSR forms drop
-    # their weights; a dense adjacency becomes its unweighted CSR (native, parallel), only for these callers.
-    var directed = _held(model, fields, "directed")
-    if directed is not None and py_type(directed) is not _b().bool:
-        raise Error("ValueError: Leiden: directed must be None, True or False")
-    var use_weights = _truth(_held(model, fields, "use_weights"))
-    xn_leiden_kl_check(quality, resolution_obj is not None, resolution,
-                       use_weights and (not csr.present or csr.vals is not None), "resolution", "Leiden")
-    if not use_weights and not csr.present:
-        var lists = _csr_of_dense(a, n, False, context)
-        csr = _Csr(True, lists[0], lists[1], PythonObject(None), n)
-        a = PythonObject(None)
-    var labels = family_array(Python.tuple(max(n, 1)), "<i4", context)
-    var has_vals = csr.present and csr.vals is not None and use_weights
-    var request = LeidenRequest(csr.present, _addr(csr.indptr) if csr.present else 0,
-                                _addr(csr.indices) if csr.present else 0, _addr(csr.vals) if has_vals else 0,
-                                Int(py=csr.indices.shape[0]) if csr.present else 0,
-                                0 if csr.present else _addr(a), _addr(labels), n, n_iterations, quality, seed,
-                                resolution)
-    var connection = LofConnection(binding)
-    var outcome = LeidenOutcome()
-    # RUN
-    with GILReleased(Python()):
-        outcome = leiden_fit_run(connection.driver, request)
-        if by_size:
-            size_relabel_run(connection.driver, request.labels, n, outcome.communities)
-    _ = csr^  # keep the admitted lists alive through the native call above
-    _ = a  # keep the Python object alive through the native call above
-    _ = labels  # keep the Python object alive through the native call above
-    # PACK
-    py_setitem(fields, "n_communities_", PythonObject(outcome.communities))
-    py_setitem(fields, "labels_", labels)
-    py_setitem(fields, "quality_", PythonObject(outcome.quality))
-    py_setitem(fields, "n_iterations_", _int(PythonObject(outcome.iterations)))
+# TOMBSTONE: `_leiden_fit` (Leiden's own fit) deleted by lane typed-core-L4 wave 5b: Leiden is an adapter over the
+# XNEIGHBORS member, kind 13 (providers/python/xneighbors_public_door.mojo section "Leiden": the same `leiden_fit_run`
+# / `size_relabel_run` requests, the reads and refusals in this door's order). Whole-repo rg: no other caller.
+# Recoverable at the parent of the commit that removed it.
 
 
 # ---------------------------------------------------------------- shared-nearest-neighbor graph
@@ -857,12 +798,7 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
         return _connected_components(xn_admit_arguments(selected, context), context)
     # Lane typed-core-L4 wave 5b: the PageRank, Louvain and SVGP branches left with their estimators
     # (providers/python/xneighbors_public_door.mojo `xn_graph_public_operation` takes them before this route).
-    if operation == "family_xn_graph_leiden_fit":
-        _leiden_fit(model, xn_admit_arguments(args, context), context)
-        return model
-    if operation == "family_xn_graph_leiden_fit_predict":
-        _leiden_fit(model, xn_admit_arguments(args, context), context)
-        return _attr(model, "labels_")
+    # Lane typed-core-L4 wave 5b: the two Leiden branches left with Leiden (`xn_graph_public_operation`).
     if operation == "family_xn_graph_paga_fit":
         _paga_fit(model, xn_admit_arguments(args, context), context)
         return model
