@@ -199,13 +199,13 @@ def _load_cpu_device(context, with_solver):
         x_metrics = _refusal(error)
     try:
         module = host(metrics_name)
-        r2 = {}
-        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
-            entry = getattr(module, name, None)
-            if isinstance(entry, BuiltinFunctionType):
-                r2[name] = entry
-        if "r2_score" not in r2:
-            raise TypeError("the CPU metrics image has no compiled r2_score")
+        # the score probe and the R^2 table key the label door's typed R^2 reads (lane SCR, wave 6: was the
+        # by-name `r2_score` / `r2_score_weighted` entries; an image without the key is refused here, as one
+        # without `r2_score` was)
+        from ._native_labels_bridge import _score_table
+        r2 = _score_table(module, BuiltinFunctionType)
+        if "metrics_r2_key" not in r2:
+            raise TypeError("the CPU metrics image has no R^2 table key")
     except errors as error:
         r2 = _refusal(error)
     from ._native_labels_bridge import cpu_metrics_entries as _labels_cpu_metrics_entries

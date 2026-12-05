@@ -19,6 +19,24 @@ def _refusal(error):
     return f"RuntimeError: {error}"
 
 
+def _score_table(module, builtin_function_type):
+    # glue: once at import, what the label door reads of a score image
+    # (bindings/classical_labels_door.mojo `labels_r2`): its compiled
+    # `score_numeric_mode` probe and the key of its R^2 table
+    # (`metrics_r2_key`, a tuple the image publishes at import: (mode, vendor)
+    # or (mode, -1, entry address) from a build with no vendor word), which
+    # the door's ONE typed call reaches (lane SCR, wave 6: was the by-name
+    # `r2_score` / `r2_score_weighted` entries)
+    table = {}
+    entry = getattr(module, "score_numeric_mode", None)
+    if isinstance(entry, builtin_function_type):
+        table["score_numeric_mode"] = entry
+    key = getattr(module, "metrics_r2_key", None)
+    if type(key) is tuple:
+        table["metrics_r2_key"] = key
+    return table
+
+
 def _base_binding():
     # glue: the GPU base binding whose `labels_native_api_v3` provider the
     # label steps connect once (core/labels_native_api.mojo), the module
@@ -62,11 +80,7 @@ def _metrics():
         try:
             module = _backend.binding("_mojolearn_score", mode)
             _connect_store(_backend, mode)  # the resident store entry the GPU slots resolve (bindings/metrics_slot_door.mojo)
-            table = {}
-            for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
-                entry = getattr(module, name, None)
-                if isinstance(entry, BuiltinFunctionType):
-                    table[name] = entry
+            table = _score_table(module, BuiltinFunctionType)
             connected[mode] = {"_mojolearn_score": table}
         except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
             connected[mode] = {"_mojolearn_score": _refusal(error)}
@@ -95,11 +109,7 @@ def _metrics_cpu():
     from . import _backend
     try:
         module = _backend.load_host_module("_mojolearn_score_host")
-        table = {}
-        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
-            entry = getattr(module, name, None)
-            if isinstance(entry, BuiltinFunctionType):
-                table[name] = entry
+        table = _score_table(module, BuiltinFunctionType)
     except Exception as error:  # noqa: BLE001 - recorded, raised at the first call
         table = _refusal(error)
     return {"identical": {"_mojolearn_score": table}, "fast": {"_mojolearn_score": table}}

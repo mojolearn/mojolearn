@@ -2769,8 +2769,8 @@ FAMILIES = (
             "score_host_numeric_mode", "score_host_vendor",
             "score_host_column", "score_host_sabotage",
             "score_vendor", "score_numeric_mode",
-            "accuracy_score", "accuracy_score_weighted",
-            "r2_score", "r2_score_weighted",
+            # lane SCR (wave 6): `accuracy_score(_weighted)` / `r2_score(_weighted)` left this binding (the scores
+            # call its R^2 table, published at import with `metrics_r2_key`)
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(
