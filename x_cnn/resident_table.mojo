@@ -34,6 +34,17 @@ comptime XR_AUX_LIVE = 8
 # (dev, handle) pair naming that slot)
 comptime XR_GRAD_AUX0 = 16
 comptime XR_GRAD_AUX1 = 32
+# Conv2d / Conv1d: the resident backward's dW / db are pending in slot "gw" / "gb" (was `_gw_dev` / `_gb_dev`, a
+# (dev, handle) pair; read back once on the first `grad_weight_` / `grad_bias_` read)
+comptime XR_GW_PENDING = 64
+comptime XR_GB_PENDING = 128
+# Conv2d / Conv1d (G3 pins): `weight_` / `bias_` are pinned in slots "pin_weight_" / "pin_bias_" of THIS owner (was
+# `_pins[0] is entries["module"]`, `_pins` = (module, {name: (handle, size)}))
+comptime XR_PIN_LIVE = 256
+# ... and the layer asked for pins and has not unpinned (was `_pins is not None`; a layer-level fact the old field kept
+# across a binding change, so a new owner made at a binding change inherits it: `XR_CARRIED`)
+comptime XR_PIN_SET = 512
+comptime XR_CARRIED = XR_PIN_SET
 
 
 struct XcnnResidentTable(Movable):

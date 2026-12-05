@@ -48,7 +48,9 @@ from x_cnn.door_run import (
 )
 from bindings.xcnn_keys_unpack import xcnn_keys
 from bindings.xcnn_resident_owner_pack import XcnnResidentOwner, xcnn_resident_is, xcnn_resident_new
-from x_cnn.resident_table import XcnnResidentTable, XR_MASK_LIVE, XR_GRAD_AUX0, XR_GRAD_AUX1
+from x_cnn.resident_table import (
+    XcnnResidentTable, XR_MASK_LIVE, XR_GRAD_AUX0, XR_GRAD_AUX1, XR_GW_PENDING, XR_GB_PENDING, XR_CARRIED,
+)
 from core.device_route import DEVICE_INSTALL, device_route_plan, device_route_admit, device_cpu_absent
 from providers.python.device_route_boundary_door import (
     DeviceRouteOwner, device_route_held, device_route_keep, device_request, device_admit_class, device_route_clear, device_unpack,
@@ -1448,6 +1450,22 @@ def _xcnn_settle_old_dev(fields: PythonObject, dev: PythonObject, context: Pytho
             py_setitem(fields, nk[].k__gw_1d, PythonObject(False))
     # lane XCS: a native owner says "the mask is resident" by its bit (was the `_mask_dev` handle field)
     var native = xcnn_resident_is(dev)
+    # lane XCS: a conv layer's pending dW / db on a native owner are its bits and its "gw" / "gb" slots (were the
+    # `_gw_dev` / `_gb_dev` pairs the loop above reads for an old-form owner): read back the same way, in the same order
+    if native:
+        for i in range(2):  # small-loop(the two pending gradient bits)
+            var weight = i == 0
+            var bit = XR_GW_PENDING if weight else XR_GB_PENDING
+            if not xcnn_res_bit(dev, bit):
+                continue
+            var shape = xcnn_shape(py_item(fields, nk[].k_weight_)) if weight else [Int(py=py_item(fields, nk[].k_out_channels))]
+            var value = xcnn_res_download(dev, xcnn_res_handle(dev, "gw" if weight else "gb"), xcnn_size(shape), context)
+            if weight and Bool(py=py_get(fields, nk[].k__gw_1d)):
+                shape = [shape[0], shape[1], shape[3]]
+            py_setitem(fields, "grad_weight_" if weight else "grad_bias_", xcnn_reshape(value, shape, context))
+            xcnn_res_mark(dev, bit, False)
+            if weight:
+                py_setitem(fields, nk[].k__gw_1d, PythonObject(False))
     var mask = PythonObject(None)
     if native:
         if xcnn_res_bit(dev, XR_MASK_LIVE):
@@ -1695,10 +1713,14 @@ def xcnn_res(fields: PythonObject, entries: PythonObject, context: PythonObject)
     after the old one's fields were settled and its arrays freed (the order of `_xcnn_dev_admitted`)."""
     var dev = xcnn_get(fields, XK_DEV)
     var module_word = Int(xcnn_item(entries, XK_MODULE)._obj_ptr)
+    var carried = 0
     if dev is not None:
         if xcnn_resident_is(dev):
-            if dev.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.module_word == module_word:
+            ref old = dev.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table
+            if old.module_word == module_word:
                 return dev
+            # the layer-level bits a Python field kept across a binding change (`_pins is not None`)
+            carried = old.flags & XR_CARRIED
             _xcnn_settle_old_dev(fields, dev, context)
             _xcnn_res_free(dev)
         else:
@@ -1706,7 +1728,9 @@ def xcnn_res(fields: PythonObject, entries: PythonObject, context: PythonObject)
             _ = xcnn_dev_fields(dev, context)
             _xcnn_settle_old_dev(fields, dev, context)
             _xcnn_dev_free(dev, context)
-    var made = xcnn_resident_new(XcnnResidentTable(xcnn_ref(entries), module_word))
+    var table = XcnnResidentTable(xcnn_ref(entries), module_word)
+    table.flags = carried
+    var made = xcnn_resident_new(table^)
     xcnn_put(fields, XK_DEV, made)
     return made
 
@@ -1749,6 +1773,15 @@ def xcnn_res_upload(fields: PythonObject, entries: PythonObject, name: String, a
 def xcnn_res_handle(owner: PythonObject, name: String) raises -> Int:
     """`dev.h[name][0]` of a native owner, or 0 when it holds no such array."""
     return owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.handle(name)
+
+
+def xcnn_res_words(owner: PythonObject, name: String) raises -> Int:
+    """`dev.h[name][1]` of a native owner (the array's words), or 0 when it holds no such array."""
+    ref t = owner.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table
+    var at = t.find(name)
+    if at < 0:
+        return 0
+    return t.words[at]
 
 
 def xcnn_res_download(owner: PythonObject, h: Int, count: Int, context: PythonObject) raises -> PythonObject:
