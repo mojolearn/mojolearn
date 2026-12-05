@@ -104,6 +104,36 @@ def native_archive_untyped_members(members: List[NativeArchiveDecoded]) -> List[
     return result^
 
 
+comptime ARCHIVE_INT_MAX = 9223372036854775807
+
+
+def archive_mul(a: Int, b: Int) -> Int:
+    """`a * b` of two saved words, as the old loaders' checks meant it (Python
+    ints never wrap), for a product the reader compares with a member's
+    element count or dimension: the exact product while it fits an Int, else
+    -1, which no count or dimension equals (lane ARCH2: a wrapped product
+    could equal a small member's count and admit meta words far larger than
+    the stored arrays, which predict then indexes)."""
+    if a == 0 or b == 0:
+        return 0
+    if a == -1:
+        return -b if b != -ARCHIVE_INT_MAX - 1 else -1
+    var product = a * b
+    if product // a != b:
+        return -1
+    return product
+
+
+def archive_add(a: Int, b: Int) -> Int:
+    """`a + b` of two nonnegative saved words (a sum compared with a count or
+    dimension): the exact sum while it fits an Int, else -1 (as `archive_mul`)."""
+    if a < 0 or b < 0:
+        return a + b if (a < 0) != (b < 0) else -1
+    if a > ARCHIVE_INT_MAX - b:
+        return -1
+    return a + b
+
+
 def archive_rank(member: NativeArchiveDecoded) -> Int:
     return len(member.layout.shape)
 
@@ -871,7 +901,7 @@ def native_archive_kernel_plan(members: List[NativeArchiveDecoded], numpy: Bool,
     if kind == 0:
         var t = plan.ints[2]
         var x_fit = archive_shape_is(members, "x_fit", "<f4", archive_dims(n, d))
-        var dual = archive_shape_is(members, "dual", "<f4", archive_dims(n * t))
+        var dual = archive_shape_is(members, "dual", "<f4", archive_dims(archive_mul(n, t)))
         plan.blocks = [x_fit, dual]
         return plan^
     var components = archive_shape_is(members, "components", "<f4", archive_dims(n, d))
@@ -928,9 +958,11 @@ def native_archive_mixture_plan(members: List[NativeArchiveDecoded], numpy: Bool
     archive_ancestry(members, ancestry, numpy, print_mode)
     plan.flags = archive_mode(members, numpy, print_mode)
     var weights = archive_vector(members, "weights", k)
-    var means = archive_vector(members, "means", k * d)
-    var covariances = archive_vector(members, "covariances", k * d * d)
-    var precisions = archive_vector(members, "precisions_cholesky", k * d * d)
+    # k, d >= 1 (checked above): an overflowing product is -1, which no count equals.
+    var cells = archive_mul(archive_mul(k, d), d)
+    var means = archive_vector(members, "means", archive_mul(k, d))
+    var covariances = archive_vector(members, "covariances", cells)
+    var precisions = archive_vector(members, "precisions_cholesky", cells)
     var log_det = archive_vector(members, "log_det_chol", k)
     plan.blocks = [weights, means, covariances, precisions, log_det]
     plan.ints = _archive_words_i64(members[meta])
@@ -1057,7 +1089,7 @@ def native_archive_logistic_plan(members: List[NativeArchiveDecoded], numpy: Boo
         raise Error(archive_where() + " must carry at least two classes")
     var targets = 1 if count == 2 else count
     var w = archive_exact(members, "w", "<f4")
-    if nf < 0 or archive_rank(members[w]) != 1 or members[w].layout.count != (nf + (1 if intercept else 0)) * targets:
+    if nf < 0 or archive_rank(members[w]) != 1 or members[w].layout.count != archive_mul(archive_add(nf, 1 if intercept else 0), targets):
         raise Error(archive_where() + " w does not match n_features_in_, fit_intercept and the class count")
     plan.blocks = [classes, w]
     plan.ints = [nf, 1 if intercept else 0, count, targets]
@@ -1305,7 +1337,10 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
                     + " resolves to " + String(expected_k))
     archive_ancestry(members, ancestry, numpy, print_mode)
     var mode = archive_mode(members, numpy, print_mode)
-    var complexity = p + q + sp + sq + expected_k + 1 + nx
+    # Every term is nonnegative here (the order checks above, nx >= 1): an overflowing sum is -1, which no
+    # saved dimension equals (it wrapped before, and could match a small file's params with huge orders).
+    var complexity = archive_add(archive_add(archive_add(archive_add(archive_add(archive_add(p, q), sp), sq),
+                                                         expected_k), 1), nx)
     var y = _archive_series(members, "y", "<f4", archive_dims(batch, n))
     var params = _archive_series(members, "params", "<f4", archive_dims(batch, complexity))
     var x = _archive_series(members, "x", "<f4", archive_dims(batch, complexity))
@@ -1425,7 +1460,7 @@ def native_archive_gpr_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     var n = xs[0]
     var factor = archive_exact(members, "L", "<f4")
     var dual = archive_exact(members, "alpha", "<f4")
-    if members[factor].layout.count != n * n or archive_rank(members[dual]) != 1 or members[dual].layout.count != n:
+    if members[factor].layout.count != archive_mul(n, n) or archive_rank(members[dual]) != 1 or members[dual].layout.count != n:
         raise Error(archive_where() + " L or alpha does not match " + String(n) + " training rows")
     var kinds = archive_exact(members, "kinds", "<i4")
     var params = archive_exact(members, "params", "<f8")
