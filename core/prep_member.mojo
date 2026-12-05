@@ -4794,9 +4794,9 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
 
 
 # ---------------------------------------------------------------- LabelEncoder (kind 18, lane pyout-w6-L6e)
-# PART 1 of the conversion, NOT YET CALLED: the public LabelEncoder stays on bindings/prep_labels_native_door.mojo
-# whole until every route is here (the resume point in pyout-w4-L6-RESULT.md `# wave 6c`). This part: the three
-# numeric label-buffer programs the door runs through its EncProg, the same builders (bindings/prep_labels_prog_run.mojo)
+# The public LabelEncoder runs this kind (bindings/prep_labels_native_door.mojo, section "LabelEncoder on the Prep
+# member"; the door's own routes named below are recoverable at 62fa0d0cbb). The buffer routes: the three
+# numeric label-buffer programs the door ran through its EncProg, the same builders (bindings/prep_labels_prog_run.mojo)
 # with the same owners (the label buffer, then the fitted class words), in the caller's arena (MEMBER_DST_ARENA) so
 # the adapter's PACK keeps the door's `_take_words` view of a mapped arena; an output in the image's output region
 # goes to the caller's separate store (`dst`, no MEMBER_DST_ARENA), as RegressOut's.
@@ -5412,7 +5412,8 @@ def _import(slot: _Slot, call: _Call) raises:
         var k = Int(slot[].scalars[1])
         complete = complete and k >= 0 and k <= d and (len(slot[].drop_idx) == d or len(slot[].drop_idx) == 0)
     elif kind == PREP_KIND_LABEL:
-        # Lane pyout-w6-L6e (kind 18, part 1): scalars [K, float labels]; CENTER the K class words.
+        # Lane pyout-w6-L6e (kind 18): an import is the numeric classes' (the adapter's miss: `_cats`); scalars
+        # [K, form], CENTER the K class words.
         complete = complete and len(slot[].center) == d
     elif kind == PREP_KIND_TARGET:
         # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
@@ -5670,7 +5671,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # copy goes through the scope's cache with its own lock, as X's).
             mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_LABEL:
-            # LabelEncoder (lane pyout-w6-L6e, kind 18 part 1): the same three facts (the typed label builders
+            # LabelEncoder (lane pyout-w6-L6e, kind 18): the same three facts (the typed label builders and str tables
             # over local words, `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its GIL release).
             mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_SC_HVG:
