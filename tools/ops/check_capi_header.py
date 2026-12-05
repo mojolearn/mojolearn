@@ -12,7 +12,7 @@ differs or is missing, so the header cannot drift:
     MOJOLEARN_DTYPE_<N>    == MEMBER_<N>          core/member_abi.mojo        (F32 F64 I32 I64 U8)
     MOJOLEARN_BLOCK_<N>    == MEMBER_BLOCK_<N>    core/member_abi.mojo
     MOJOLEARN_CAN_<N>      == MEMBER_CAN_<N>      core/member_abi.mojo
-    MOJOLEARN_BORROWS_FIT / MOJOLEARN_GIL_FREE == MEMBER_BORROWS_FIT / MEMBER_GIL_FREE
+    MOJOLEARN_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE == MEMBER_BORROWS_FIT / _GIL_FREE / _IMPORT_DONE
     MOJOLEARN_DEVICE_<N>   == DEVICE_<N>          core/device_route.mojo
     MOJOLEARN_CORE_ABI_VERSION == CAPI_ABI_VERSION capi/capi_abi.mojo
 
@@ -66,7 +66,7 @@ def mojo_name(define):
                                 ("MOJOLEARN_DEVICE_", "device", "DEVICE_")):
         if define.startswith(prefix):
             return key, target + define[len(prefix):]
-    if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE"):
+    if define in ("MOJOLEARN_BORROWS_FIT", "MOJOLEARN_GIL_FREE", "MOJOLEARN_IMPORT_DONE"):
         return "abi", "MEMBER_" + define[len("MOJOLEARN_"):]
     if define == "MOJOLEARN_CORE_ABI_VERSION":
         return "capi", "CAPI_ABI_VERSION"

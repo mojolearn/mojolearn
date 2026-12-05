@@ -42,6 +42,16 @@
  * are passed through to the member, which refuses a dtype it does not take in its own words; a caller
  * converts (R's doubles to float32) before the call. Ask mojolearn_member_outputs for an output's width
  * and dtype before allocating it.
+ * NO FLOAT64 AND NO COLUMN-MAJOR X WITHOUT A COPY: none of the four first-slice members reads a float64 X
+ * or a column-major X (core/member_abi.mojo MEMBER_X_F_ORDER is read only by the coordinate-descent pair);
+ * an R matrix (column-major doubles) is converted once, by the caller, to row-major float32.
+ *
+ * ADMISSION. Before each fit and call the library makes the input checks the Python doors make and the
+ * members leave to their caller (core/member_host_surface.mojo `member_host_admit`), with the same words:
+ * an empty X; a NaN or infinity in X (LinearRegression, Ridge, the forests; KMeans' kernel tests X itself;
+ * the scalers take NaN as data); a non-finite float y; a forest classifier's codes outside 0 .. classes-1;
+ * non-finite (and, for the forests, negative) sample weights. Dtype and shape refusals are the members'
+ * own.
  *
  * DEVICE. This version serves the HOST (CPU) column only: device must be MOJOLEARN_DEVICE_CPU, and the
  * library is compiled for one numeric mode (identical, -D MOJOLEARN_NUMERIC_IDENTICAL=1). A GPU device
@@ -70,7 +80,11 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 1
+#define MOJOLEARN_CORE_ABI_VERSION 2
+/* 2 (2026-12-05, the R lane's first-slice findings): fit takes a fit-output buffer (fit_predict /
+ * fit_transform); export answers the block's name and the block count; mojolearn_member_import,
+ * mojolearn_member_defaults, mojolearn_member_shape; the input admission of the Python doors on every
+ * fit and call (capi/README.md "Admission"). */
 
 /* ---- devices (core/device_route.mojo) --------------------------------------------------------- */
 
@@ -114,6 +128,8 @@ extern "C" {
 #define MOJOLEARN_BLOCK_FAMILY 64
 /* flags of mojolearn_member_export: `block` is an index 0 .. count-1 (MEMBER_BLOCK_BY_INDEX) */
 #define MOJOLEARN_BLOCK_BY_INDEX 1
+/* flags of mojolearn_member_import: this is the last block; the state is checked and marked fitted */
+#define MOJOLEARN_IMPORT_DONE 2
 
 /* ---- capability bits (core/member_abi.mojo MEMBER_CAN_* and the kind words) ------------------- */
 
@@ -218,13 +234,17 @@ int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *ma
 /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
  * transformer or a clusterer); weights is weights_len float32 sample weights (NULL / 0: none);
  * classes is a classifier's class count (y holds codes 0 .. classes-1), 0 otherwise; flags 0 (the
- * member's own MEMBER_* fit flags, for a caller that documents them). Every buffer is borrowed for
- * the call only. A refit replaces the state's fitted words. */
+ * member's own MEMBER_* fit flags, for a caller that documents them). fit_output 0, or the operation
+ * whose output for the training rows the fit also writes into dst (dst_rows x dst_cols of dst_dtype) in
+ * the same call: MOJOLEARN_OP_PREDICT (KMeans labels, LinearRegression / Ridge predictions) or
+ * MOJOLEARN_OP_TRANSFORM (the scalers); a family without the form refuses it (the forests). Every
+ * buffer is borrowed for the call only. A refit replaces the state's fitted words. */
 int64_t mojolearn_member_fit(int64_t family, int64_t state,
                              const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                              const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
                              const float *weights, int64_t weights_len,
-                             int64_t classes, int64_t flags);
+                             int64_t classes, int64_t flags,
+                             int64_t fit_output, void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype);
 
 /* One operation over a fitted state: op is MOJOLEARN_OP_PREDICT, _PREDICT_PROBA, _DECISION, _SCORE,
  * _TRANSFORM, _INVERSE_TRANSFORM, _PREDICT_STD or _SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS, EXPORT and
@@ -246,10 +266,32 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
 /* A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
  * MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED
  * into dst, which must hold dst_bytes >= rows * cols * element size (else refused, nothing written).
- * Call with dst NULL to size, then again to copy. flags 0 or MOJOLEARN_BLOCK_BY_INDEX. */
+ * Call with dst NULL to size, then again to copy. flags 0 (block is a name) or MOJOLEARN_BLOCK_BY_INDEX
+ * (block is an index 0 .. count-1). *name receives the block's name (with BY_INDEX: the name to import it
+ * under), *count the state's block count (each may be NULL). SAVE = for i in 0 .. count-1: export by index. */
 int64_t mojolearn_member_export(int64_t family, int64_t state, int64_t block, int64_t flags,
                                 void *dst, int64_t dst_bytes,
-                                int64_t *rows, int64_t *cols, int64_t *dtype);
+                                int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *name, int64_t *count);
+
+/* IMPORT one block (by NAME) into a state made by mojolearn_member_new with the same words: src is rows x
+ * cols of dtype, COPIED in (borrowed for the call). flags MOJOLEARN_IMPORT_DONE on the last block: the
+ * state is checked complete and becomes fitted; classes then is a classifier's class count (else 0).
+ * RESTORE = new, then import every exported (name, block), the last with MOJOLEARN_IMPORT_DONE. */
+int64_t mojolearn_member_import(int64_t family, int64_t state, int64_t block, int64_t flags,
+                                const void *src, int64_t rows, int64_t cols, int64_t dtype, int64_t classes);
+
+/* The hyperparameter words of the Python class's constructor defaults for (family, kind): SCALER 0
+ * StandardScaler / 1 MinMaxScaler; KMEANS 0; LINEAR 0 LinearRegression / 1 Ridge; FOREST 0 classifier /
+ * 1 regressor. *n receives the word count; with dst != NULL and cap >= *n they are copied to dst (else
+ * refused when dst != NULL). Edit a copy and pass it to mojolearn_member_new. random_state=None of the
+ * forests is seed 0, the Python adapter's own reading of None; KMeans takes no None (default 0). */
+int64_t mojolearn_member_defaults(int64_t family, int64_t kind, double *dst, int64_t cap, int64_t *n);
+
+/* A fitted state's shape: *features (n_features_in_), *outputs (columns of predict / transform: targets,
+ * transformed width, 1 for labels), *classes (a classifier's class count, else 0). Refused for an unfitted
+ * state, in the member's words. */
+int64_t mojolearn_member_shape(int64_t family, int64_t state, int64_t *features, int64_t *outputs,
+                               int64_t *classes);
 
 #ifdef __cplusplus
 }

@@ -3,7 +3,8 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 1
+comptime CAPI_ABI_VERSION = 2
+#: 2 (2026-12-05): fit-output buffer on fit, export name / count, import, defaults, shape, the admission.
 #: Return words of every member function: 0 success; the core refused (its text kept); this library
 #: refused the arguments before calling the core (its text kept).
 comptime CAPI_OK = 0

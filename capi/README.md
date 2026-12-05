@@ -11,6 +11,8 @@ import core modules; core never imports `capi/`; `capi/` never imports `bindings
 | `mojolearn_core_capi.mojo` | the library root: the `@export ... abi("C")` functions of the header |
 | `capi_abi.mojo` | `CAPI_ABI_VERSION` (mirrors `MOJOLEARN_CORE_ABI_VERSION`) |
 | `capi_error.mojo` | the per-thread last-error text |
+| (core) `core/member_route_resolve.mojo` | the host member routes, no Python, no image |
+| (core) `core/member_host_surface.mojo` | the doors' input admission, constructor defaults, fitted shape |
 | `tests/capi_smoke.c` | a plain C test (no Python, no Mojo) against the built library |
 
 The member routes (which kernel tables serve a family on the host) are resolved in core:
@@ -39,7 +41,7 @@ int64_t state = 0;
 double p[6] = {0, 1, 1, 0, 0, 1};                     /* StandardScaler */
 if (mojolearn_member_new(MOJOLEARN_FAMILY_SCALER, p, 6, MOJOLEARN_DEVICE_CPU, &state)) fail();
 if (mojolearn_member_fit(MOJOLEARN_FAMILY_SCALER, state, x, n, d, MOJOLEARN_DTYPE_F32,
-                         NULL, 0, 0, 0, NULL, 0, 0, 0)) fail();
+                         NULL, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, 0, 0, 0)) fail();
 int64_t cols, dtype;
 mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, d, 0, &cols, &dtype);
 mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, n, d, MOJOLEARN_DTYPE_F32,
@@ -64,9 +66,53 @@ char text[1024]; mojolearn_core_last_error(text, sizeof text);
 - **No dtype conversion in the library.** The dtype word goes through to the member, which refuses what
   it does not take. Converting R's doubles to float32 is the R adapter's (one copy, where R has it).
 
+## Changes by ABI version (update the R glue on each)
+
+- **1** (f341a65731): the first header.
+- **2** (the R lane's findings, RADAPT-RESULT.md):
+  - `mojolearn_member_fit` takes `fit_output, dst, dst_rows, dst_cols, dst_dtype` (5 arguments appended):
+    KMeans fit_predict labels, LinearRegression / Ridge training predictions, scaler fit_transform in the
+    fit call; the forests refuse a fit output (their member has none).
+  - `mojolearn_member_export` appends `int64_t *name, int64_t *count` (the block's name under
+    `MOJOLEARN_BLOCK_BY_INDEX`, the block count): SAVE is an export of every index.
+  - new `mojolearn_member_import(family, state, block, flags, src, rows, cols, dtype, classes)` and
+    `MOJOLEARN_IMPORT_DONE`: RESTORE is NEW with the same words, then every block, the last with DONE.
+  - new `mojolearn_member_defaults(family, kind, dst, cap, &n)`: the Python constructors' default words
+    from one place (core/member_host_surface.mojo `member_host_defaults`).
+  - new `mojolearn_member_shape(family, state, &features, &outputs, &classes)`.
+  - the ADMISSION below on every fit and call.
+  - random_state=None: no new word. The forests' None IS seed 0 in the Python adapter (`_rf_base`); KMeans
+    takes no None (its default is 0).
+  - float64 / column-major X: NOT accepted; none of the four members reads them, so the copy stays the
+    caller's (one cast-transpose per X). A later step can do that copy in the library in parallel.
+
+## Admission: the Python doors' input checks on the C path
+
+`core/member_host_surface.mojo` `member_host_admit`, called before every fit and data call, with the doors'
+words. Dtype and shape refusals are the members' own (they read only dense row-major views of their dtypes).
+
+| check | scaler | kmeans | linear | forest | where on the C path |
+|---|---|---|---|---|---|
+| X dtype float32, dense row-major | done | done | done | done | the member (`_dense`, its words) |
+| X columns = fitted columns | done | done | done | done | the member |
+| empty X (0 rows / 0 columns) | done | done | done | done | admission (`admitted_rows_shape`) |
+| X NaN / infinity | n/a (NaN is data) | done | done | done | KMeans: its kernel; linear, forest: admission |
+| X infinity for the scalers | not verified | | | | the scaler door's inf rule not traced |
+| y finite (regression) | | | done | done (regressor) | admission |
+| y class codes in 0 .. classes-1 | | | | done | admission (C only: Python encodes labels) |
+| class labels to codes (any labels) | | | | missing | the caller's: the C API takes codes |
+| at least 2 classes | | | | done | the member |
+| X / y row counts agree | | | done | done | the member |
+| weights finite | not verified | done | done | done | KMeans: member; linear, forest: admission |
+| weights non-negative | | | | done | admission |
+| class_weight, oob_score with bootstrap, max_samples range, refused params | | | | missing | the Python constructor (`_rf_base`) refuses them; the C path passes the words as given |
+| hyperparameter ranges (n_clusters >= 1, alpha >= 0, ...) | missing | missing | missing | missing | the Python constructors' validation; the members refuse only what breaks them |
+| regression target vs deviance criterion (poisson) | | | | missing | the door's `forest_target_check` (C path: squared_error only) |
+
 ## The four first-slice families (host column)
 
-Hyperparameter words, in order (the family's own documentation beside its entry is authoritative).
+Hyperparameter words, in order (the family's own documentation beside its entry is authoritative;
+`mojolearn_member_defaults` gives the Python constructors' defaults).
 An int64 travelling in a double "as bits" is `memcpy`'d (exact for every value).
 
 **StandardScaler / MinMaxScaler**: `MOJOLEARN_FAMILY_SCALER` (core/scaler_member.mojo), 6 words:
@@ -89,7 +135,7 @@ the route; a caller predicts and scores).
 **RandomForestClassifier / Regressor**: `MOJOLEARN_FAMILY_FOREST` (core/forest_member_run.mojo), 13 + 3S
 words: `[kind 0 classifier / 1 regressor, layout 0 (RF), criterion (classifier 0 gini / 1 entropy;
 regressor 2 squared_error), max_features form (0 all, 1 sqrt, 2 log2, 3 count, 4 fraction), its count,
-its fraction, 0, 0, 0 (identical tier), 0 (sequential predict engine), 0 (importances), 0 (oob), S = 16]`
+its fraction (form 4: the fraction; else 1.0), 0, 0, 0 (identical tier), 0 (sequential predict engine), 0 (importances), 0 (oob), S = 16]`
 then S triples `(int value as int64 bits, the same value as a double, 0)` for the RF slots in
 order: 0 rows, 1 cols, 2 classes (these three are written by the fit: give 0), 3 n_estimators,
 4 max_depth (2147483647: unlimited), 5 max_leaves (-1), 6 feature fraction (written by the fit: 0),

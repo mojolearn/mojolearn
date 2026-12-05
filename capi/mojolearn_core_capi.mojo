@@ -30,8 +30,10 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
-    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32,
+    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_OP_IMPORT,
+    MEMBER_IMPORT_DONE,
 )
+from core.member_host_surface import member_host_estimator, member_host_admit, member_host_defaults, member_host_shape
 from core.member_route_resolve import member_route_host, member_route_refusal
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
@@ -147,7 +149,8 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int) abi("C") -
 @export
 def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
-                         classes: Int, flags: Int) abi("C") -> Int:
+                         classes: Int, flags: Int, fit_output: Int, dst: Int, dst_rows: Int, dst_cols: Int,
+                         dst_dtype: Int) abi("C") -> Int:
     if state == 0:
         return _arguments("mojolearn_member_fit: state is 0 (make one with mojolearn_member_new)")
     var bad = _bad_matrix("x", x, rows, cols)
@@ -155,8 +158,12 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         bad = _bad_matrix("y", y, y_rows, y_cols)
     if bad.byte_length() == 0:
         bad = _bad_matrix("weights", weights, weights_len, 1)
+    if bad.byte_length() == 0:
+        bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_fit: " + bad)
+    if fit_output != 0 and dst == 0:
+        return _arguments("mojolearn_member_fit: fit_output " + String(fit_output) + " needs dst")
     try:
         var plan = _plan(family, DEVICE_CPU)
         var call = MemberCall(plan.route, state)
@@ -165,11 +172,20 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         call.weights = _view(weights, weights_len, 1, MEMBER_F32)
         call.classes = classes
         call.flags = flags
+        call.fit_output = fit_output
+        if fit_output != 0:
+            call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
+        # The kind's mask, once per fit (kind-exact: fixed at NEW): the admission's estimator name and
+        # THE LIFETIME RULE below both read it.
+        var probe = MemberCall(plan.route, state)
+        var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+        member_host_admit(family, mask, MEMBER_OP_FIT, call.x, call.y, call.weights, classes,
+                          member_host_estimator(family, mask))
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
         # THE LIFETIME RULE: the caller's arrays are borrowed for this call only, so a kind whose fitted
         # state still reads them copies them now (once per fit; a kind without the bit is sent nothing).
-        var held = MemberCall(plan.route, state)
-        if (member_call(plan.member, MEMBER_OP_CAPABILITIES, held) & MEMBER_BORROWS_FIT) != 0:
+        if (mask & MEMBER_BORROWS_FIT) != 0:
+            var held = MemberCall(plan.route, state)
             held.flags = MEMBER_EXPORT_OWN
             _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
         return CAPI_OK
@@ -205,6 +221,9 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         call.y = _view(y, y_rows, y_cols, y_dtype)
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = flags
+        var probe = MemberCall(plan.route, state)
+        var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+        member_host_admit(family, mask, op, call.x, call.y, MemberMatrix(), 0, member_host_estimator(family, mask))
         _ = member_call(plan.member, op, call)
         if value != 0:
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
@@ -237,7 +256,7 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, features: Int, ta
 
 @export
 def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst: Int, dst_bytes: Int,
-                            rows: Int, cols: Int, dtype: Int) abi("C") -> Int:
+                            rows: Int, cols: Int, dtype: Int, name: Int, count: Int) abi("C") -> Int:
     if rows == 0 or cols == 0 or dtype == 0:
         return _arguments("mojolearn_member_export: rows, cols and dtype must not be NULL")
     if flags != 0 and flags != MEMBER_BLOCK_BY_INDEX:
@@ -254,6 +273,10 @@ def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst
         _put(rows, view.rows)
         _put(cols, view.cols)
         _put(dtype, view.dtype)
+        if name != 0:
+            _put(name, call.block)
+        if count != 0:
+            _put(count, call.out_cols)
         if dst == 0:
             return CAPI_OK
         if view.stride != view.cols or view.offset != 0:
@@ -266,6 +289,68 @@ def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst
         if need > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
                 src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data), count=need)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_import(family: Int, state: Int, block: Int, flags: Int, src: Int, rows: Int, cols: Int,
+                            dtype: Int, classes: Int) abi("C") -> Int:
+    if flags != 0 and flags != MEMBER_IMPORT_DONE:
+        return _arguments("mojolearn_member_import: flags is 0 or MOJOLEARN_IMPORT_DONE, got " + String(flags))
+    if state == 0:
+        return _arguments("mojolearn_member_import: state is 0 (make one with mojolearn_member_new)")
+    var bad = _bad_matrix("src", src, rows, cols)
+    if bad.byte_length() > 0:
+        return _arguments("mojolearn_member_import: " + bad)
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var call = MemberCall(plan.route, state)
+        call.block = block
+        call.flags = flags
+        call.classes = classes
+        # A block of 0 rows (an empty seen row, a 1 x 0 count block) keeps its width: the member reads the shape.
+        call.x = MemberMatrix(src, rows, cols, dtype)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_defaults(family: Int, kind: Int, dst: Int, cap: Int, n: Int) abi("C") -> Int:
+    if n == 0:
+        return _arguments("mojolearn_member_defaults: n is NULL")
+    try:
+        var words = member_host_defaults(family, kind)
+        _put(n, len(words))
+        if dst == 0:
+            return CAPI_OK
+        if cap < len(words):
+            return _arguments("mojolearn_member_defaults: " + String(len(words)) + " words, dst holds " + String(cap))
+        var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(len(words)):  # small-loop(about 61 parameter words, once per model)
+            out[i] = words[i]
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_shape(family: Int, state: Int, features: Int, outputs: Int, classes: Int) abi("C") -> Int:
+    if features == 0 or outputs == 0 or classes == 0:
+        return _arguments("mojolearn_member_shape: features, outputs and classes must not be NULL")
+    if state == 0:
+        return _arguments("mojolearn_member_shape: state is 0 (make one with mojolearn_member_new)")
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var probe = MemberCall(plan.route, state)
+        var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
+        var shape = member_host_shape(plan, state, mask)
+        _put(features, shape[0])
+        _put(outputs, shape[1])
+        _put(classes, shape[2])
         return CAPI_OK
     except error:
         return _refused(String(error))
