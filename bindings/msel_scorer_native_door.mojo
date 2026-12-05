@@ -23,6 +23,7 @@ from bindings.native_buffer_owner_pack import native_storage_allocate
 from bindings.msel_estimator_native_door import msel_estimator_call, msel_estimator_plan, msel_planned_call
 from bindings.msel_member_device_unpack import msel_member_host_folds
 from core.device_route import device_cpu_fast
+from core.msel_scorer_sign_run import msel_scorer_negated
 
 
 def msel_metric_plan(function: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -589,23 +590,15 @@ def _per_label_typestr(result: PythonObject, context: PythonObject) raises -> St
 
 def _signed_array(result: PythonObject, typestr: String, sign: Int, context: PythonObject) raises -> PythonObject:
     """`sign * array` (scikit-learn's `_Scorer._score`): the metric's own
-    array for sign 1, else a new array of its dtype with its values negated
-    natively."""
+    array for sign 1, else a new array of its dtype (PACK) with its values
+    negated by the typed RUN (core/msel_scorer_sign_run.mojo
+    `msel_scorer_negated`, moved there unchanged by lane FW-MS, wave 6)."""
     if sign == 1:
         return result
     var n = Int(py=result.shape[0])
     var negated = family_array(Python.tuple(n), typestr, context)
     if n > 0:
-        if typestr == "<f4":
-            var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(result)))
-            var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(negated)))
-            for i in range(n):  # driver-loop: over the labels' values (the sign)
-                dst[i] = -src[i]
-        else:
-            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(result)))
-            var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(negated)))
-            for i in range(n):  # driver-loop: over the labels' values (the sign)
-                dst[i] = -src[i]
+        msel_scorer_negated(Int(py=classical_address(result)), Int(py=classical_address(negated)), n, typestr != "<f4")
     _ = result  # read through its address above
     _ = negated  # written through its address above
     return negated
