@@ -28,7 +28,8 @@ WORK signals
                names, keys, a constant) never counts. Nested loops count once. A `# driver-loop:` tag does not excuse
                a loop (tagged ones are counted apart, `data_loops_tagged`).
   copy_loops   a data-bound loop whose body only moves values (indexed assignment): a typed copy or conversion;
-               `data_copy` the subset with a strong data bound (rows, n, elements: a pass over the data).
+               `data_copy` the subset whose bound is unmistakably the data's size (rows, samples, nnz, elements,
+               cells, tokens, documents, a task chunk's `hi`: PASS_BOUND): a pass over the data.
   pyval_loops  a data-bound loop whose body is mostly Python calls (a per-element Python crossing). Glue, per element.
   device_strong  kernel launches and device buffers: enqueue_*(, `DeviceContext(`, create_buffer, compile_function,
                thread / block indices (a binding entry's `ctx.synchronize()` after its one typed call is device_weak).
@@ -36,7 +37,7 @@ WORK signals
                calls, plan builders, stages, runners, launches: device handling started here.
   resident     arena / lease / scope words (information only: the arena doors are a slot read, one typed run, unpins).
   host_parallel  host_parallelize / parallelize / vectorize called here: a data pass split over the host's cores.
-  scan_loops   a data-bound loop (strong data bound) whose body only compares buffer values and raises: a refusal
+  scan_loops   a loop over the data (PASS_BOUND) whose body only compares buffer values and raises: a refusal
                scan over the data (a data pass that belongs in RUN, the inventory's "value loops").
   dispatch     work sent elsewhere through Python objects: a process-pool wave, a shard map, a device-plan entry around
                a plain public door (`plan_enter_all`).
@@ -52,8 +53,10 @@ WORK signals
                names (cholesky, solve, gemm, matmul, qr, svd, eig, lstsq, dot, norm), random draws, reductions.
   compose      a public estimator method of a Python object called from here (`est_call(clone, "fit", ...)`,
                `meta_member_call(member, "predict", ...)`, `py_attr(est, "fit")`), a Python estimator class
-               instantiated (`py_call(cause_class)`), or another door's public operation called (`survival_cox_fit(`
-               imported from a `*_door` module): composition of public operations through Python objects.
+               instantiated (`py_call(cause_class)`), a member set built (`MemberSet(`: the door drives member fits
+               in waves), or another door's public operation called (`survival_cox_fit(` from a `*_door` module),
+               these three counted only inside a loop (per wave, member or cause). Cloning candidate estimators
+               (UNPACK of a meta model's members) is not counted.
   multi_run    a function calling two or more distinct typed RUN entries (`*_run(`, `run_*(`): RUN composed here.
   byname       a compiled export called by name with boxed Python values (the status tool's own crossing lines).
   boxed_entry  a compiled entry held in a variable called with boxed ints or addresses (`py_call(entry, Int(...))`).
@@ -185,6 +188,11 @@ LIGHT_BOUND = re.compile(r"^\s*(?:d|p|k|nf|nc|nk|ncol|cols?|columns|"
                          r"\w*folds?|\w*outputs?|\w*targets?|\w*lags?|\w*knots?|\w*chains?|\w*clusters?|\w*series|"
                          r"\w*layers?|\w*heads?|\w*blocks?|\w*groups?|\w*levels?|width|height|dim|"
                          r"len\(\s*[\w.]+\s*\))(?:\s*[-+]\s*\d+)?\s*$")
+#: a bound that is unmistakably the data's size (rows, samples, nnz, elements, cells, tokens, documents, a task's
+#: chunk `hi`): what makes a copy or a refusal scan a pass over the DATA (`data_copy`, `scan_loops`) rather than over
+#: a model-size vector
+PASS_BOUND = re.compile(r"\b(?:rows?|n_rows|nrows?|\w*_rows|\w*samples?\w*|nnz|\w*elements?|\w*cells|\w*tokens?|"
+                        r"\w*docs?|\w*documents?|hi|n_obs|\w*records?)\b|\.rows\b|\.num_elements\b")
 FOR_RE = re.compile(r"^(\s*)for\s+[\w, ]+\s+in\s+(?:range\((.*)\)|(.+?))\s*:\s*$")
 WHILE_RE = re.compile(r"^(\s*)while\s+(.+?)\s*:\s*$")
 PY_TOK = re.compile(r"\bpy_\w+\(|\bPython\b|\bPythonObject\b|\bPyObject\w*|\bcpy\.|\bcpython\b|\(py=|\bto_python\w*|"
@@ -283,7 +291,7 @@ OWED_RE = re.compile(r"#\s*py-out-owed:")
 PUBLIC_METHODS = r"(?:fit|predict|predict_proba|predict_log_proba|decision_function|transform|inverse_transform|" \
                  r"fit_transform|fit_predict|partial_fit|score|score_samples|set_params|get_params|split)"
 #: a Python estimator class instantiated here (`py_call(cause_class)`): a public object built to run its operation
-CONSTRUCT_RE = re.compile(r"\bpy_call\(\s*\w*(?:_class|_cls|cls)\s*\)")
+CONSTRUCT_RE = re.compile(r"\bpy_call\(\s*\w*(?:_class|_cls|cls)\s*\)|\bMemberSet\(")
 #: a typed RUN entry called (`ld_dev_gesv_run(...)`, `run_program(...)`): a function calling two or more distinct ones
 #: composes RUN steps in the door (`multi_run`)
 RUN_CALL = re.compile(r"\b(\w*_run|\w*_run_\w+|run_\w+)\(")
@@ -542,7 +550,7 @@ def scan_file(args):
             continue
         checks = sum(1 for k, l in enumerate(body) if l.lstrip().startswith(("if ", "elif ")) and "[" in l
                      and k + 1 < len(body) and body[k + 1].lstrip().startswith("raise"))
-        if checks and not arith and kind == "data" and py <= checks:
+        if checks and not arith and kind == "data" and py <= checks and PASS_BOUND.search(line):
             hit("scan_loops", i + 1)  # a refusal scan over the data: a data pass, no result
             points[owner_of(i)] += 1
             continue
@@ -556,7 +564,7 @@ def scan_file(args):
             hit("pyval_loops", i + 1)
         elif assigns:
             hit("copy_loops", i + 1)
-            if kind == "data":
+            if kind == "data" and PASS_BOUND.search(line):
                 hit("data_copy", i + 1)  # a typed copy / gather / conversion over the data
 
     # module level: slots, structs; line signals
