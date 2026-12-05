@@ -15,10 +15,14 @@
 # `(mode, -1, address of the image-lifetime entry)` from a GPU build with no vendor word
 # (metrics/r2_entry_device.mojo `metrics_r2_key_words`): that image's own entry, the bodies its by-name entries ran.
 # Metadata reads once per public call; no loop.
-from std.python import PythonObject
+from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2_WEIGHTED
+from core.metrics_entry_table import (
+    metrics_accuracy_run, metrics_accuracy_load_run, metrics_accuracy_loaded_run, metrics_regression_free_run,
+)
 
 
 def metrics_r2_key_entry(key: PythonObject) raises -> EntryRef:
@@ -49,3 +53,27 @@ def metrics_r2_default_run(entry: EntryRef, operation: Int, first: Int, second: 
     var answer = value[0]
     _ = value
     return answer
+
+
+def metrics_accuracy_two_phase(entry: EntryRef, weighted: Bool, ta: Int, pa: Int, wa: Int, n: Int) raises -> Float64:
+    """The fraction of MR_ACCURACY / MR_ACCURACY_WEIGHTED in two phases (lane R3-FUN, wave 7 round 3;
+    core/metrics_entry_table.mojo "Two-phase accuracy"): MR_ACC_LOAD with the GIL HELD (the device image copies the
+    labels and weights as its by-name export did, into a handle), the fraction released on the handle, MR_FREE on
+    every path after the load. Handle 0 (the host image, which reads in place): the one-call operation released, as
+    before. The caller keeps the three arrays alive. Lane R3-FUN: the public accuracy door's form
+    (bindings/mcls_classify_door.mojo `_accuracy`); the tree adapters' score
+    (bindings/trees_public_mixin_score_unpack.mojo) is the other caller of these operations."""
+    var handle = metrics_accuracy_load_run(entry, weighted, ta, pa, wa, n)
+    var value = 0.0
+    if handle == 0:
+        with GILReleased(Python()):
+            value = metrics_accuracy_run(entry, weighted, ta, pa, wa, n)
+        return value
+    try:
+        with GILReleased(Python()):
+            value = metrics_accuracy_loaded_run(entry, handle, weighted, n)
+    except error:
+        metrics_regression_free_run(entry, handle)
+        raise error^
+    metrics_regression_free_run(entry, handle)
+    return value

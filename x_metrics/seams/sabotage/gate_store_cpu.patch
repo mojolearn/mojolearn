@@ -1,7 +1,7 @@
 diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_host.mojo
 --- a/metrics/host/cluster_entry_host.mojo
 +++ b/metrics/host/cluster_entry_host.mojo
-@@ -38,6 +38,26 @@ from metrics.host.classification_oracle import host_rand_score, host_kl_divergen
+@@ -39,6 +39,26 @@
  from metrics.host.metrics_host_entries_impl import binary_ranking_checked
  from metrics.host.metrics_oracle import host_entropy_ptr
  from metrics.label_pair_admission import metrics_check_float_pair
@@ -28,7 +28,7 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
  from metrics.label_pair_admission import metrics_check_pair as _check_pair, metrics_check_range as _check_range
  from metrics.mojolearn_metrics_host_run import homogeneity_completeness_v_measure_run, silhouette_run, precision_recall_curve_run
  
-@@ -107,7 +127,11 @@ def metrics_silhouette_host_loaded(x: List[Float32], lab: List[Int32], n_rows: I
+@@ -101,7 +121,11 @@
                                     chunk: Int, scores_addr: Int) raises -> Float32:
      """`metrics_silhouette_host_run` after its two copies (lane XG-A, wave 7b: the two-phase form runs it on a
      CLUSTER_OP_LOAD handle's copies): `silhouette_run` writing the coefficients at `scores_addr`; the mean."""
@@ -41,7 +41,7 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
  
  
  def metrics_cluster_host_load(target: Int, first: Int, second: Int, p: ClusterWordPtr) raises -> ClusterLoaded:
-@@ -163,7 +187,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
+@@ -165,7 +189,7 @@
      if target == CLUSTER_OP_KL_DIVERGENCE:
          var count = loaded.words[0]
          metrics_check_float_pair(loaded.first_f32, loaded.second_f32, count)
@@ -50,16 +50,16 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
          return 1
      if target == CLUSTER_OP_TRUSTWORTHINESS:
          var n = loaded.words[0]
-@@ -174,7 +198,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
+@@ -176,7 +200,7 @@
          if n <= 0 or m <= 0 or d <= 0:
              raise Error("trustworthiness: n, n_features and n_components must all be positive, got "
                          + String(n) + ", " + String(m) + ", " + String(d))
 -        ClusterFloatPtr(unsafe_from_address=out0)[] = host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch)
 +        ClusterFloatPtr(unsafe_from_address=out0)[] = _sab_up64(host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch))  # SABOTAGE gate-cpu
          return 1
-     raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
- 
-@@ -224,7 +248,7 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+     if target == CLUSTER_OP_PRF:
+         # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
+@@ -237,7 +261,7 @@
              if p[0] <= 0:
                  raise Error("entropy: n must be positive, got " + String(p[0]))
              _check_range(Int32(p[1]), Int32(p[2]))

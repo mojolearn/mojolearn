@@ -11,7 +11,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
-    MR_LOAD, MR_ON_LOADED, MR_FREE,
+    MR_LOAD, MR_ON_LOADED, MR_FREE, MR_ACC_LOAD,
     metrics_r2_check_spans,
     metrics_r2_publish,
 )
@@ -75,6 +75,16 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if operation == MR_LOAD:
                 _regression_target(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1])
                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 0
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            return 0
+        if operation == MR_ACC_LOAD:
+            # lane R3-FUN, wave 7 round 3: the host accuracy bodies copy nothing (the by-name exports read in place,
+            # with the GIL released): the target checked, handle 0 answered; the door then runs the one-call
+            # MR_ACCURACY / MR_ACCURACY_WEIGHTED released, as before.
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            if target != MR_ACCURACY and target != MR_ACCURACY_WEIGHTED:
+                raise Error("metrics r2: operation " + String(target) + " has no two-phase accuracy form")
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[3])[] = 0
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
         if operation == MR_R2:
