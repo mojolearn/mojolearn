@@ -3,6 +3,7 @@
 # bindings/robust_keys_unpack.mojo, generated from tools/keys_tables/robust.keys.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
+from bindings.image_identity_entry_unpack import image_identity_entry_words
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_type, py_get, py_fields
 # TOMBSTONE: P1_NATIVE_SKLEARN_TAGS (removed: native code importing sklearn.utils._tags and building its Tag dataclasses; the tags are built by the Python compatibility layer, _mode.sklearn_tags) deleted 2026-11-09 by lane p1-python-callbacks-worst; code recoverable at e68654a757.
@@ -154,7 +155,14 @@ def robust_select_unpack(mode: PythonObject, entries: PythonObject, context: Pyt
     var metal = False
     if qselect and not host_column:
         var vendor = py_get(entries, nk[].k_x_prep_vendor)
-        metal = vendor is not None and String(py_call(vendor)) == "metal"
+        if vendor is not None:
+            # Lane AIDR (wave 6): the vendor text from the identity record of the module owning the entry
+            # (core/image_identity.mojo); an entry with no registered owner is called, as before.
+            var vendor_text = String()
+            var vendor_mode = 0
+            if not image_identity_entry_words(vendor, "x_prep", vendor_text, vendor_mode):
+                vendor_text = String(py_call(vendor))
+            metal = vendor_text == "metal"
     return robust_select_route(fast, qselect, host_column, metal)
 
 
