@@ -1423,6 +1423,20 @@ def xn_sampler_public_operation(model: PythonObject, operation: String, args: Py
 # (`_nc_state`) and re-points them.
 
 
+def _nc_refuse(error: Error, model: PythonObject) -> Error:
+    """Failure path only: the member names the class NearestCentroid in its
+    non-finite refusal ("Input X contains NaN or infinity (NearestCentroid)."); the
+    old door named the model's own class (a subclass's name), as `_lof_refuse`."""
+    var name = String("NearestCentroid")
+    try:
+        name = String(py_type(model).__name__)
+    except:
+        pass
+    if name == "NearestCentroid":
+        return Error(String(error))
+    return Error(String(error).replace("(NearestCentroid).", "(" + name + ")."))
+
+
 def _nc_plan(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
     mut pins: PythonObject, mut fused: Bool, mut wide: Bool) raises -> MemberPlan:
     """The member plan, resolved ONCE per estimator (`_route_of`: the image's
@@ -1551,7 +1565,8 @@ def _nc_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
-        raise error^
+        var failure = _nc_refuse(error, model)
+        raise failure^
     _ = x  # the rows and the label codes outlive the fit above
     _ = lab
     _ = _nc_pack_views(model, fields, binding, context, pins, plan, call.state, euclidean, True)
@@ -1605,8 +1620,12 @@ def _nc_public_predict(model: PythonObject, binding: PythonObject, source: Pytho
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(q)), rows, Int(py=q.shape[1]))
     call.dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except error:
+        var failure = _nc_refuse(error, model)
+        raise failure^
     _ = held.keeper
     _ = q
     var result = _class_array(classes, codes, label_context)
@@ -1643,8 +1662,12 @@ def _nc_public_scored(model: PythonObject, args: PythonObject, context: PythonOb
             MEMBER_F64 if wide_words else MEMBER_F32)
         if logarithmic:
             call.block = NC_PROBA_LOG
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, operation, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, operation, call)
+    except error:
+        var failure = _nc_refuse(error, model)
+        raise failure^
     _ = held.keeper
     _ = q
     return output

@@ -142,8 +142,15 @@ def _nc_scored(request: NcQueryRequest, narrow: List[Float32]) raises -> NcQuery
 def nc_labels_run(driver: XnDriver, request: NcQueryRequest, mut codes: NcLabelCodes) raises -> Int:
     """Predicted class codes into `codes`. Returns the deferred finite word
     of the fused entry (0 on the unfused entries, which defer nothing)."""
+    return nc_labels_run_at(driver, request, codes.address())
+
+
+def nc_labels_run_at(driver: XnDriver, request: NcQueryRequest, dst: Int) raises -> Int:
+    """`nc_labels_run` into the `request.rows` int32 words at `dst` (a
+    caller's own dense code buffer; lane typed-core-L4 wave 5: the
+    NearestCentroid member's predict writes the caller's buffer, as the old
+    door's RUN wrote its code holder, no copy). Same body, same kernels."""
     var fused = nc_fused(request.fused, request.rows)
-    var dst = codes.address()
     var status = 0
     if nc_uniform(request.prior, request.classes):
         # Uniform priors: nearest centroid by distance; the entry reads no

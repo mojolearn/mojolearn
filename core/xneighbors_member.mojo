@@ -18,7 +18,7 @@ Kinds (MEMBER_OP_NEW word 0): 0 NearestCentroid, 1 LocalOutlierFactor,
 predict 1; the outlier detectors: 1 column).
 
 NearestCentroid (kind 0). RUN: neighbors/nearest_centroid_run.mojo
-(`nc_fit_count_run`, `nc_fit_priors_run`, `nc_fit_run`, `nc_labels_run`,
+(`nc_fit_count_run`, `nc_fit_priors_run`, `nc_fit_run`, `nc_labels_run_at`,
 `nc_decision_run`, `nc_proba_run`), in the order the estimator's own door
 (bindings/neighbors_local_native_door.mojo `_nc_fit`) runs them; empirical
 priors are the host label ratio (core/array_helpers_impl.mojo
@@ -263,7 +263,7 @@ from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_refusals import admitted_finite_refuse
-from core.nearest_centroid_plan import NcLabelCodes, NcFitPlan
+from core.nearest_centroid_plan import NcFitPlan
 from neighbors.lof_run import (
     LofFitRequest, LofFitOutcome, LofQueryRequest, lof_fit_run, lof_fit_labels_run, lof_query_run,
 )
@@ -295,7 +295,7 @@ from core.neighbors_native_driver import XnDriver
 from neighbors.nearest_centroid_run import (
     NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN,
     NcFitRequest, NcFitOutcome, NcQueryRequest,
-    nc_fit_count_run, nc_fit_priors_run, nc_fit_run, nc_labels_run, nc_decision_run, nc_proba_wide, nc_proba_run,
+    nc_fit_count_run, nc_fit_priors_run, nc_fit_run, nc_labels_run_at, nc_decision_run, nc_proba_wide, nc_proba_run,
 )
 from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, lof_check_fit_rows, lof_fit_neighbors,
@@ -408,9 +408,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var std: List[Float32]
     var deviations: List[Float32]
     var prior: List[Float64]
-    # Per-state query scratch, grown once: the predicted codes and the
-    # probabilities of the other width when `dst` differs from the image's.
-    var pred: List[Int32]
+    # Per-state query scratch, grown once: the probabilities of the other
+    # width when `dst` differs from the image's. (Lane typed-core-L4 wave 5:
+    # the predicted-codes scratch `pred` went; predict writes `dst` in place.)
     var proba32: List[Float32]
     var proba64: List[Float64]
     # LocalOutlierFactor words (kind 1). `rows_addr` = the borrowed fit X,
@@ -569,7 +569,6 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.std = List[Float32]()
         self.deviations = List[Float32]()
         self.prior = List[Float64]()
-        self.pred = List[Int32]()
         self.proba32 = List[Float32]()
         self.proba64 = List[Float64]()
         self.k = 20
@@ -726,7 +725,6 @@ def _clear(slot: _SlotPtr):
     slot[].std = List[Float32]()
     slot[].deviations = List[Float32]()
     slot[].prior = List[Float64]()
-    slot[].pred = List[Int32]()
     slot[].proba32 = List[Float32]()
     slot[].proba64 = List[Float64]()
     slot[].rows_addr = 0
@@ -954,7 +952,6 @@ def _nc_fit(slot: _SlotPtr, call: _CallPtr) raises:
         nc_check_priors_size(len(slot[].given), classes)
     var driver = XnDriver(call[].route.entry.call)
     slot[].fitted = False
-    slot[].pred = List[Int32]()
     slot[].proba32 = List[Float32]()
     slot[].proba64 = List[Float64]()
     # The four fitted arrays are the state's own (the estimator's door
@@ -1019,21 +1016,12 @@ def _nc_predict(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: the prediction buffer holds one class code per row of X")
     if rows == 0:
         return
-    # The RUN writes into its code holder; the state's buffer (grown once)
-    # stands in for it, so a query allocates one word, not one per row.
-    if len(slot[].pred) < rows:
-        slot[].pred = List[Int32](length=rows, fill=Int32(0))
-    var codes = NcLabelCodes(1)
-    swap(codes.values, slot[].pred)
-    var status = 0
-    try:
-        status = nc_labels_run(XnDriver(call[].route.entry.call), request, codes)
-    finally:
-        swap(codes.values, slot[].pred)
-    _ = codes^
+    # The RUN writes the caller's dense int32 codes in place (lane typed-core-L4 wave 5: was the state's
+    # scratch `pred` and a rows-word copy into `dst` per query; the old public door's RUN wrote its own code
+    # holder, no copy). On a refused (non-finite) query `dst` holds no result, as before the copy.
+    var status = nc_labels_run_at(XnDriver(call[].route.entry.call), request, call[].dst.data)
     if status != 0:
         admitted_finite_refuse(status, estimator)
-    unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].pred.unsafe_ptr(), count=rows)
 
 
 def _nc_decision(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1165,7 +1153,6 @@ def _nc_import(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a fitted NearestCentroid state needs its centroids, deviations, "
             + "standard deviations and one prior per class")
     slot[].classes = classes
-    slot[].pred = List[Int32]()
     slot[].proba32 = List[Float32]()
     slot[].proba64 = List[Float64]()
     slot[].fitted = True
@@ -2669,7 +2656,6 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _lp_codes_check(call[].y.data, rows, given, marker, estimator)
     var k = xn_semi_knn_k(slot[].lp_neighbors, rows) if slot[].lp_knn else 0
     slot[].fitted = False
-    slot[].pred = List[Int32]()
     slot[].proba32 = List[Float32]()
     slot[].proba64 = List[Float64]()
     # Borrow the rows (LIFETIME, as LocalOutlierFactor: the door publishes the
@@ -2876,7 +2862,6 @@ def _lp_import(slot: _SlotPtr, call: _CallPtr) raises:
     if len(slot[].lp_codes) != 0 and len(slot[].lp_codes) != rows:
         raise Error("member ABI: a " + estimator + " member holds one transduction code per fitted row")
     slot[].lp_k = xn_semi_knn_k(slot[].lp_neighbors, rows) if slot[].lp_knn else 0
-    slot[].pred = List[Int32]()
     slot[].proba32 = List[Float32]()
     slot[].proba64 = List[Float64]()
     slot[].fitted = True
