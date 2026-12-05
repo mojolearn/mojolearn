@@ -23,7 +23,7 @@
 #             (base tools/ops/check_imports_defined.base.txt)           the base
 #   status    tools/ops/python_out_of_core_status.py --check    count = rows that differ
 #   names     tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt
-#             --kinds acde                                      count = findings not in the base
+#             --kinds acdef                                     count = findings not in the base
 #   hand      tools/ops/check_hand_numbers.py                   count = problems
 set -u
 
@@ -61,7 +61,7 @@ run_one() {
         imports) python3 tools/ops/check_imports_defined.py "$root" ;;
         status) python3 tools/ops/python_out_of_core_status.py --check ;;
         names) python3 tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt \
-                   --kinds acde ;;
+                   --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
     esac > "$log" 2>&1
     rc=$?
