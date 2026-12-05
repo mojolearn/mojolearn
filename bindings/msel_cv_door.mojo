@@ -558,6 +558,49 @@ def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonO
     if len(folds) == 0:
         raise Error("RuntimeError: cv tool invariant: the door handed the search kind no fold"
                     + " (msel_checked_folds refuses an empty split)")
+    var carrier = msel_cv_carrier(estimator, x_in, y_in, scoring, n_jobs, error_score, return_train, keep, method,
+                                  indices, context)
+    return msel_cv_carrier_run(carrier, folds, targets, failures, context)
+
+
+struct MselCvCarrier(Movable):
+    """THE CV TOOLS' carrier (`msel_cv_by_search`), made once and fitted once per fold set
+    (`msel_cv_carrier_run`): the carrier GridSearchCV over ONE candidate and everything about it that no fold
+    changes (lane A8, wave 5 audit second run: the parallel cross_val_score worker makes it once per run and
+    fits it per fold; every other cv tool makes it and fits it once, as before)."""
+    var search: PythonObject
+    var xa: PythonObject
+    var ya: PythonObject
+    var method: PythonObject
+    var scoring: PythonObject
+    var names: List[String]
+    var outputs: Int
+    var keep: Bool
+    var indices: Bool
+    var return_train: Bool
+    var device: Bool
+    var many: Bool
+
+    def __init__(out self):
+        self.search = PythonObject(None)
+        self.xa = PythonObject(None)
+        self.ya = PythonObject(None)
+        self.method = PythonObject(None)
+        self.scoring = PythonObject(None)
+        self.names = List[String]()
+        self.outputs = 0
+        self.keep = False
+        self.indices = False
+        self.return_train = False
+        self.device = False
+        self.many = False
+
+
+def msel_cv_carrier(estimator: PythonObject, x_in: PythonObject, y_in: PythonObject, scoring: PythonObject,
+                    n_jobs: PythonObject, error_score: PythonObject, return_train: Bool, keep: Bool,
+                    method: PythonObject, indices: Bool, context: PythonObject) raises -> MselCvCarrier:
+    """UNPACK of `msel_cv_by_search` up to the folds (its reads, in its order): X and y, the result buffer's
+    shape, the scorer names, the carrier search and where its fold rows live. Nothing here depends on a fold."""
     var b = msel_b()
     var ya = PythonObject(None)
     # A TEXT 2-D y (lane mf-tail5b) is no Array: the kind's UNPACK reads its
@@ -575,7 +618,6 @@ def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonO
         outputs = len(py_call(b.list, py_call(b.list, y_in)[0]))
     elif ya is not None and msel_is_array(ya, context) and Int(py=ya.ndim) == 2:
         outputs = Int(py=ya.shape[1])
-    var holder = Python.list(PythonObject(None))
     var names = _tool_names(scoring, context)
     var grid = Python.dict()
     var keywords = Python.dict()
@@ -586,19 +628,47 @@ def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonO
     py_setitem(keywords, "return_train_score", PythonObject(return_train))
     py_setitem(keywords, "estimator", estimator)
     py_setitem(keywords, "param_grid", grid)
-    var search = msel_carrier_search(msel_cls("GridSearchCV", context), keywords, context)
-    var fields = msel_search_fields(search, context)
-    py_setitem(fields, "_msel_cv_tool", Python.tuple(PythonObject(keep), method, PythonObject(indices), folds,
-                                                     holder, PythonObject(outputs), xa.shape[0]))
+    var carrier = MselCvCarrier()
+    carrier.search = msel_carrier_search(msel_cls("GridSearchCV", context), keywords, context)
+    var fields = msel_search_fields(carrier.search, context)
     # THE RESIDENT FOLD ROWS, as `msel_search_fit` reads them (the member's
-    # own device; the carrier names no `device`).
+    # own device; the carrier names no `device`): decided once per carrier.
+    carrier.device = (msel_device_rows_ok(estimator, scoring, context)
+                      and not msel_member_host_folds(fields, b, context))
+    carrier.xa = xa
+    carrier.ya = ya
+    carrier.method = method
+    carrier.scoring = scoring
+    carrier.names = names^
+    carrier.outputs = outputs
+    carrier.keep = keep
+    carrier.indices = indices
+    carrier.return_train = return_train
+    carrier.many = (len(carrier.names) != 1 or carrier.names[0] != "score"
+                    or msel_scorers(scoring, context) is not None)
+    return carrier^
+
+
+def msel_cv_carrier_run(carrier: MselCvCarrier, folds: PythonObject, targets: Int, failures: Int,
+                        context: PythonObject) raises -> PythonObject:
+    """RUN and PACK of `msel_cv_by_search` over `folds` (the door's checked index pairs): the carrier's
+    `_msel_cv_tool` names this fold set (a new tuple and result holder: they carry the folds), the search kind
+    fits it in place (THE REFUSAL RULE), and the scores and the tool's results are read back."""
+    var b = msel_b()
+    var holder = Python.list(PythonObject(None))
+    var search = carrier.search
+    var xa = carrier.xa
+    var ya = carrier.ya
+    var fields = msel_search_fields(search, context)
+    py_setitem(fields, "_msel_cv_tool", Python.tuple(PythonObject(carrier.keep), carrier.method,
+                                                     PythonObject(carrier.indices), folds, holder,
+                                                     PythonObject(carrier.outputs), xa.shape[0]))
     # (lane mf-tail5) Inside an enclosing scope of the same kind (the
     # permutation test's resident fold rows, `MselFoldRows` with `dev`, opened
     # by `msel_rows_scope_open` too) the RUN reads THAT scope: X stays
     # resident once across every permutation's carrier, no second scope.
     var scope = PythonObject(None)
-    if (msel_device_rows_ok(estimator, scoring, context) and not msel_member_host_folds(fields, b, context)
-            and member_scope_word(context["family_msel_rows_context"]) == MEMBER_SCOPE_NONE):
+    if carrier.device and member_scope_word(context["family_msel_rows_context"]) == MEMBER_SCOPE_NONE:
         scope = msel_rows_scope_open(context)
     try:
         if targets != 0 or failures != 0:
@@ -608,6 +678,7 @@ def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonO
     finally:
         if scope is not None:
             msel_rows_scope_close(scope, context)
+    var return_train = carrier.return_train
     var state = msel_search_fields(search, context)
     var results = py_get(state, "cv_results_")
     var tool = py_get(state, "_msel_cv_result")
@@ -620,16 +691,16 @@ def msel_cv_by_search(estimator: PythonObject, x_in: PythonObject, y_in: PythonO
     var name_list = Python.list()
     var tests = Python.list()
     var trains = Python.list()
-    var many = len(names) != 1 or names[0] != "score" or msel_scorers(scoring, context) is not None
-    for j in range(len(names)):  # driver-loop: over the scorer names (their fold columns)
-        var suffix = String("_") + names[j] if many else String("")
+    var many = carrier.many
+    for j in range(len(carrier.names)):  # driver-loop: over the scorer names (their fold columns)
+        var suffix = String("_") + carrier.names[j] if many else String("")
         var te = List[Float64](capacity=k)
         var tr = List[Float64](capacity=k)
         for i in range(k):  # driver-loop: over the folds (one cv_results_ column each, one candidate)
             te.append(Float64(py=results["split" + String(i) + "_test_score" + suffix][0]))
             if return_train:
                 tr.append(Float64(py=results["split" + String(i) + "_train_score" + suffix][0]))
-        _ = py_call(name_list.append, PythonObject(names[j]))
+        _ = py_call(name_list.append, PythonObject(carrier.names[j]))
         _ = py_call(tests.append, msel_f64_list(te, context))
         _ = py_call(trains.append, msel_f64_list(tr, context))
     py_setitem(out, "names", name_list)
