@@ -71,6 +71,10 @@ from core.lm_batch_run import lm_gather_rows
 from core.shared_slot import SharedSlot
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_CUT, TOK_GPU_OP_VOCAB_DECODE, TOK_GPU_OP_VOCAB_ENCODE, TOK_GPU_OP_VOCAB_LOAD
+from core.tokenizer_gpu_entry_table import (
+    TOK_GPU_OP_BPE_LOAD, TOK_GPU_OP_BPE_ENCODE, TOK_GPU_OP_BPE_DECODE, TOK_GPU_OP_BPE_FREE, TOK_GPU_OP_BPE_TRAIN,
+    TOK_GPU_OP_BPE_TRAINED_SIZES, TOK_GPU_OP_BPE_TRAINED_COPY, TOK_GPU_OP_BPE_TRAINED_FREE,
+)
 from bindings.tokenizer_gpu_connect_unpack import tokenizer_gpu_entry_connect, tokenizer_gpu_connection, TOKENIZER_GPU_PENDING
 
 
@@ -98,6 +102,11 @@ struct TokenizerPublicConnection(Defaultable, Movable):
     # resolved ONCE at connect_vocab, or the words device='gpu' is refused with.
     var vocab_gpu_entry: EntryRef
     var vocab_gpu_refusal: String
+    # `BpeTokenizer(device="gpu")` / `BpeVocabularyTrainer(device="gpu")` (lane FW-LM2 wave 6): the same
+    # GPU tokenizer image's entry, resolved ONCE at the first device='gpu' construction from the BPE
+    # context's connection holder ([8]), or the words device='gpu' is refused with.
+    var bpe_gpu_entry: EntryRef
+    var bpe_gpu_refusal: String
 
     def __init__(out self):
         self.vocab = PythonObject(None)
@@ -116,6 +125,8 @@ struct TokenizerPublicConnection(Defaultable, Movable):
         self.k_eos_ids = PythonObject(None)
         self.vocab_gpu_entry = entry_ref_unresolved()
         self.vocab_gpu_refusal = String("RuntimeError: tokenizer requires its import-time native connection")
+        self.bpe_gpu_entry = entry_ref_unresolved()
+        self.bpe_gpu_refusal = String("RuntimeError: BPE tokenizer requires its import-time native connection")
 
 
 comptime TOKENIZER_PUBLIC_CONNECTION = SharedSlot[TokenizerPublicConnection, "MojolearnTokenizerPublicConnectionV2"]
@@ -649,7 +660,58 @@ def _tokenizer_device(value: PythonObject, context: PythonObject) raises -> Int:
     var gpu = tokenizer_gpu_connection(context[8])
     if py_type(gpu[0]) is builtin_types()[].t_str:
         raise Error(String(gpu[0]))
+    _bpe_gpu_ready(context)
     return request
+
+
+def _bpe_gpu_ready(context: PythonObject) raises:
+    """The BpeTokenizer / BpeVocabularyTrainer GPU entry (core/tokenizer_gpu_entry_table.mojo
+    TOK_GPU_OP_BPE_*), resolved at the first device='gpu' construction from the BPE context's GPU
+    tokenizer holder ([8]; `tokenizer_gpu_connection`), once; then the words device='gpu' is
+    refused with, if any (lane FW-LM2 wave 6; the form of `_vocab_gpu_ready`). Later calls: one
+    string compare."""
+    var state = TOKENIZER_PUBLIC_CONNECTION.get_or_create_ptr()
+    if state[].bpe_gpu_refusal == TOKENIZER_GPU_PENDING:
+        state[].bpe_gpu_refusal = tokenizer_gpu_entry_connect(tokenizer_gpu_connection(context[8]),
+                                                              state[].bpe_gpu_entry)
+    if state[].bpe_gpu_refusal.byte_length() != 0:
+        raise Error(state[].bpe_gpu_refusal)
+
+
+def _bpe_gpu_load(entry: EntryRef, text: String) raises -> Int:
+    """device='gpu': the canonical rank text handed by address to the GPU tokenizer image
+    (TOK_GPU_OP_BPE_LOAD, the GIL released, as `bpe_gpu_load` released it around the parse and the
+    upload): parsed and uploaded ONCE. Its handle word is the result."""
+    var addresses: Array[Int, 1] = [Int(text.unsafe_ptr())]
+    var ints: Array[Int, 1] = [text.byte_length()]
+    var floats: Array[Float64, 0] = []
+    var handle: Int
+    var py = Python()
+    with GILReleased(py):
+        handle = entry_ref_call(entry, TOK_GPU_OP_BPE_LOAD, addresses, ints, floats)
+    _ = text.byte_length()  # the text is read by address inside the call above
+    if handle == 0:
+        raise Error("RuntimeError: tokenizer (gpu): the device table was not created")
+    return handle
+
+
+def _bpe_gpu_encode(handle: BpeHandle, text: List[UInt8], lengths: List[Int64], ids: List[Int32],
+                    counts: List[Int64], allow: Bool) raises -> Int:
+    """device='gpu' encode_batch (TOK_GPU_OP_BPE_ENCODE, the GIL released): the text uploaded once,
+    ids and counts read back once (tokenizer/gpu/bpe_gpu.mojo). Returns the id total."""
+    var addresses: Array[Int, 5] = [handle.gpu_table, Int(text.unsafe_ptr()), Int(lengths.unsafe_ptr()),
+                                    Int(ids.unsafe_ptr()), Int(counts.unsafe_ptr())]
+    var ints: Array[Int, 4] = [len(lengths), len(text), len(text), 1 if allow else 0]
+    var floats: Array[Float64, 0] = []
+    var total: Int
+    var py = Python()
+    with GILReleased(py):
+        total = entry_ref_call(handle.gpu_entry, TOK_GPU_OP_BPE_ENCODE, addresses, ints, floats)
+    _ = len(text)
+    _ = len(lengths)
+    _ = len(ids)
+    _ = len(counts)
+    return total
 
 
 def _cut_device(value: PythonObject, context: PythonObject) raises -> Int:
@@ -744,12 +806,25 @@ def _bpe_adopt(tokenizer: PythonObject, handle: PythonObject, source: PythonObje
     # `bpe_gpu_load` of the same canonical rank text); every operation then
     # routes on the handle flag it already downcasts: no added lookup per call.
     owner[].gpu_only = device == DEVICE_GPU
-    var gpu = PythonObject(None)
+    # TOK_GPU_OP_BPE_LOAD (lane FW-LM2 wave 6; was the by-name `bpe_gpu_load` with a Python str, its
+    # handle object kept in the tokenizer's `_gpu` field): the device tables live on the handle,
+    # released with it (`BpeHandle.__del__`), or here when the handle is adopted again (where the
+    # replaced `_gpu` object was dropped).
+    var former = owner[].gpu_table
+    var former_entry = owner[].gpu_entry
+    owner[].gpu_table = 0
     if device == DEVICE_GPU:
-        var entry = tokenizer_gpu_connection(context[8])[1]
-        _native(entry)
-        gpu = py_call(entry, PythonObject(text))
-    py_setitem(fields, "_gpu", gpu)
+        _bpe_gpu_ready(context)
+        var entry = TOKENIZER_PUBLIC_CONNECTION.get_or_create_ptr()[].bpe_gpu_entry
+        owner[].gpu_table = _bpe_gpu_load(entry, text)
+        owner[].gpu_entry = entry
+    if former != 0:
+        var addresses: Array[Int, 1] = [former]
+        var ints: Array[Int, 0] = []
+        var floats: Array[Float64, 0] = []
+        _ = entry_ref_call(former_entry, TOK_GPU_OP_BPE_FREE, addresses, ints, floats)
+    # `_gpu` stays a state field (None): the device tables are the handle's now
+    py_setitem(fields, "_gpu", PythonObject(None))
     var fast = PythonObject(None)
     if _fast_selected(context) and _bool(context[4][2], "connected fast encoder"):
         var entry = context[5][0]
@@ -811,12 +886,9 @@ def _bpe_encode(tokenizer: PythonObject, data: PythonObject, allow_value: Python
     if owner[].gpu_only:
         # device='gpu': every document (one for encode), with or without
         # allow_endoftext, on the GPU: the text uploaded once, ids and counts
-        # read back once (tokenizer/gpu/bpe_gpu.mojo).
-        var entry = tokenizer_gpu_connection(context[8])[2]
-        _native(entry)
-        total = _int(py_call(entry, native_instance_item(fields, PythonObject("_gpu")), Int(text.unsafe_ptr()),
-            Int(lengths.unsafe_ptr()), Int(ids.unsafe_ptr()), Int(counts.unsafe_ptr()),
-            Python.tuple(len(lengths), len(text), len(text), allow)), "encoded count")
+        # read back once (tokenizer/gpu/bpe_gpu.mojo). TOK_GPU_OP_BPE_ENCODE on the handle's device
+        # tables (lane FW-LM2 wave 6; was the by-name `bpe_gpu_encode_batch` with boxed words).
+        total = _bpe_gpu_encode(owner[], text, lengths, ids, counts, allow)
     elif not batch:
         if len(text) > 0:
             total = bpe_encode_into(owner[], Int(text.unsafe_ptr()), len(text), Int(ids.unsafe_ptr()), len(text), allow)
@@ -876,8 +948,10 @@ def _bpe_decode(tokenizer: PythonObject, data: PythonObject, bytes_only: Bool, b
     if batch:
         sequences = _documents(data, "decode_bytes_batch")
     if owner[].gpu_only:
-        return _bpe_decode_gpu(fields, owner[].max_token_bytes, owner[].tok.value().n_vocab(), sequences, bytes_only,
-                               batch, errors, context)
+        var decoded = _bpe_decode_gpu(owner[], owner[].max_token_bytes, owner[].tok.value().n_vocab(), sequences,
+                                      bytes_only, batch, errors)
+        _ = handle  # the handle (and its device tables) outlives the GPU call above
+        return decoded
     var count = len(sequences)
     var result = _tokenizer_result_list(count)
     ref cpy = Python().cpython()
@@ -906,8 +980,8 @@ def _bpe_decode(tokenizer: PythonObject, data: PythonObject, bytes_only: Bool, b
     return result if batch else result[0]
 
 
-def _bpe_decode_gpu(fields: PythonObject, max_token_bytes: Int, nv: Int, sequences: PythonObject, bytes_only: Bool,
-                    batch: Bool, errors: PythonObject, context: PythonObject) raises -> PythonObject:
+def _bpe_decode_gpu(handle: BpeHandle, max_token_bytes: Int, nv: Int, sequences: PythonObject, bytes_only: Bool,
+                    batch: Bool, errors: PythonObject) raises -> PythonObject:
     """decode / decode_batch of a tokenizer built with device='gpu': the admitted ids of every
     sequence in ONE int64 buffer (UNPACK of the caller's Python ints), one GPU call
     (`bpe_gpu_decode_batch`: the gather, the scan and the copy on the device, the bytes read back
@@ -939,11 +1013,16 @@ def _bpe_decode_gpu(fields: PythonObject, max_token_bytes: Int, nv: Int, sequenc
     var cap = nids * max(max_token_bytes, String(GPT2_ENDOFTEXT).byte_length())
     var out = List[UInt8](length=max(cap, 1), fill=UInt8(0))
     var lens = List[Int64](length=max(count, 1), fill=Int64(0))
-    var entry = tokenizer_gpu_connection(context[8])[3]
-    _native(entry)
-    var total = _int(py_call(entry, native_instance_item(fields, PythonObject("_gpu")), Int(all_ids.unsafe_ptr()),
-        Int(offs.unsafe_ptr()), Int(out.unsafe_ptr()), Int(lens.unsafe_ptr()), Python.tuple(count, nids, cap)),
-        "decoded byte count")
+    # TOK_GPU_OP_BPE_DECODE on the handle's device tables, the GIL released (lane FW-LM2 wave 6; was the
+    # by-name `bpe_gpu_decode_batch` with boxed words, which released it around the same call).
+    var addresses: Array[Int, 5] = [handle.gpu_table, Int(all_ids.unsafe_ptr()), Int(offs.unsafe_ptr()),
+                                    Int(out.unsafe_ptr()), Int(lens.unsafe_ptr())]
+    var ints: Array[Int, 3] = [count, nids, cap]
+    var floats: Array[Float64, 0] = []
+    var total: Int
+    var py = Python()
+    with GILReleased(py):
+        total = entry_ref_call(handle.gpu_entry, TOK_GPU_OP_BPE_DECODE, addresses, ints, floats)
     if total < 0:
         # The first offending id (global position -1 - total): its sequence's own check raises the
         # host route's words (refusal path only).
@@ -1094,6 +1173,50 @@ def _trained_from_handle(handle: PythonObject, sizes_entry: PythonObject, copy_e
     return _trained_finish(vocab, size, frequency, context)
 
 
+def _trained_from_gpu(entry: EntryRef, arena: List[UInt8], lengths: List[Int64], size: Int, frequency: Int,
+                      context: PythonObject) raises -> PythonObject:
+    """`BpeVocabularyTrainer(device="gpu").train` through the GPU tokenizer image's entry (lane FW-LM2
+    wave 6): TOK_GPU_OP_BPE_TRAIN with the GIL released (as `bpe_gpu_train` released it), then the
+    sizes and the copy-out into the trained vocabulary (the checks and words of
+    `_trained_from_handle`), then the trained handle released."""
+    var addresses: Array[Int, 2] = [Int(arena.unsafe_ptr()), Int(lengths.unsafe_ptr())]
+    var ints: Array[Int, 4] = [len(lengths), len(arena), size, frequency]
+    var floats: Array[Float64, 0] = []
+    var trained: Int
+    var py = Python()
+    with GILReleased(py):
+        trained = entry_ref_call(entry, TOK_GPU_OP_BPE_TRAIN, addresses, ints, floats)
+    _ = len(arena)
+    _ = len(lengths)
+    var vocab = TrainedVocabulary()
+    try:
+        var sizes = List[Int64](length=5, fill=Int64(0))
+        var size_addresses: Array[Int, 2] = [trained, Int(sizes.unsafe_ptr())]
+        var none: Array[Int, 0] = []
+        if entry_ref_call(entry, TOK_GPU_OP_BPE_TRAINED_SIZES, size_addresses, none, floats) != 5:
+            raise Error("RuntimeError: tokenizer trainer returned invalid sizes")
+        var count = Int(sizes[0])
+        var bytes_count = Int(sizes[1])
+        var merges = Int(sizes[2])
+        if count < 256 or bytes_count < 0 or merges < 0:
+            raise Error("RuntimeError: tokenizer trainer returned negative sizes")
+        vocab.arena = List[UInt8](length=bytes_count, fill=0)
+        vocab.length = List[Int](length=count, fill=0)
+        vocab.merge_left = List[Int](length=merges, fill=0)
+        vocab.merge_right = List[Int](length=merges, fill=0)
+        var copy_addresses: Array[Int, 5] = [trained, Int(vocab.arena.unsafe_ptr()), Int(vocab.length.unsafe_ptr()),
+                                             Int(vocab.merge_left.unsafe_ptr()), Int(vocab.merge_right.unsafe_ptr())]
+        _ = entry_ref_call(entry, TOK_GPU_OP_BPE_TRAINED_COPY, copy_addresses, none, floats)
+        vocab.n_ties_broken = Int(sizes[3])
+        vocab.n_groups = Int(sizes[4])
+        trained_vocab_settle(vocab, count, merges)
+    finally:
+        var free_addresses: Array[Int, 1] = [trained]
+        var no_ints: Array[Int, 0] = []
+        _ = entry_ref_call(entry, TOK_GPU_OP_BPE_TRAINED_FREE, free_addresses, no_ints, floats)
+    return _trained_finish(vocab, size, frequency, context)
+
+
 def _trainer_train(trainer: PythonObject, input_documents: PythonObject, context: PythonObject) raises -> PythonObject:
     var fields = _owner(trainer, context[2])
     var size = _int(native_instance_item(fields, PythonObject("vocab_size")), "vocab_size")
@@ -1129,16 +1252,12 @@ def _trainer_train(trainer: PythonObject, input_documents: PythonObject, context
         if reverse:
             raise Error("RuntimeError: device='gpu' has no tie-break sabotage arm; this build's negative "
                 + "control is the host trainer's")
-        var gpu = tokenizer_gpu_connection(context[8])
-        var g_entry = gpu[4]
-        var g_sizes = gpu[5]
-        var g_copy = gpu[6]
-        _native(g_entry)
-        _native(g_sizes)
-        _native(g_copy)
-        var g_handle = py_call(g_entry, Int(arena.unsafe_ptr()), Int(lengths.unsafe_ptr()),
-            Python.tuple(len(lengths), len(arena), size, frequency))
-        var result = _trained_from_handle(g_handle, g_sizes, g_copy, size, frequency, context)
+        # TOK_GPU_OP_BPE_TRAIN / _TRAINED_SIZES / _TRAINED_COPY / _TRAINED_FREE (lane FW-LM2 wave 6;
+        # was the by-name `bpe_gpu_train` / `bpe_gpu_trained_sizes` / `bpe_gpu_trained_copy` with boxed
+        # words and a Python-owned trained handle): the same steps on typed words.
+        _bpe_gpu_ready(context)
+        var result = _trained_from_gpu(TOKENIZER_PUBLIC_CONNECTION.get_or_create_ptr()[].bpe_gpu_entry, arena,
+                                       lengths, size, frequency, context)
         _ = arena
         _ = lengths
         _ = input_documents
@@ -1961,6 +2080,9 @@ def tokenizer_public_call(operation: String, args: PythonObject, context: Python
         if state[].bpe is not None and state[].bpe is not context:
             raise Error("TypeError: BPE native context was already connected")
         _connect_error_handlers()
+        # The GPU side of BpeTokenizer / BpeVocabularyTrainer(device="gpu"): resolved at the first
+        # device='gpu' construction (`_bpe_gpu_ready`), never at import (as `_vocab_gpu_ready`).
+        state[].bpe_gpu_refusal = String(TOKENIZER_GPU_PENDING)
         state[].bpe = context
         return PythonObject(None)
     if operation == "gather_rows":

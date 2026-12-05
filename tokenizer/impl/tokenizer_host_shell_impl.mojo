@@ -35,7 +35,7 @@ from tokenizer.impl.vocab_build import (
 )
 from tokenizer.vocab import VocabTokenizer
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
-from core.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_FREE
+from core.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_BPE_FREE
 from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe
 
 comptime TOKENIZER_HOST_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_HOST_SABOTAGE"]()
@@ -53,11 +53,33 @@ struct BpeHandle(Movable, Writable):
     # vdf-parallel): its operations without a fast arm refuse instead of
     # running this host table.
     var gpu_only: Bool
+    # device='gpu' (lane FW-LM2 wave 6): the GPU tokenizer image's handle
+    # word of the same tables on the device (TOK_GPU_OP_BPE_LOAD; 0 on the
+    # host route) and that image's entry, resolved once at connection, as
+    # `VocabHandle`. The device tables are released through the entry when
+    # this handle goes (they were the Python-owned `_GpuBpeHandle` in the
+    # tokenizer's `_gpu` field).
+    var gpu_table: Int
+    var gpu_entry: EntryRef
 
     def __init__(out self):
         self.tok = Optional[BpeTokenizer]()
         self.max_token_bytes = 0
         self.gpu_only = False
+        self.gpu_table = 0
+        self.gpu_entry = entry_ref_unresolved()
+
+    def __del__(deinit self):
+        # tp_dealloc holds the GIL; the entry touches none (a GIL-free
+        # dispatch). Best effort: nothing can be reported from here.
+        if self.gpu_table != 0:
+            try:
+                var addresses: List[Int] = [self.gpu_table]
+                var ints = List[Int]()
+                var floats = List[Float64]()
+                _ = entry_ref_call(self.gpu_entry, TOK_GPU_OP_BPE_FREE, addresses, ints, floats)
+            except error:
+                pass
 
     # Both spelled out: `add_type` derives whichever is missing by
     # reflection over the fields, and `Optional[BpeTokenizer]` is not
