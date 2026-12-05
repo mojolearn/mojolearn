@@ -1447,7 +1447,7 @@ def _xl_import_words(model: PythonObject, fields: PythonObject, kind: Int, link:
     link), ARDRegression's word 8 (threshold_lambda: the kept columns of
     predict(return_std), which the old door read on that call) and
     IsotonicRegression's word 6 (out_of_bounds) (core/xlinear_member.mojo
-    `_predict_into`, `_ard_kept`, `_isotonic_into`). The old predict read no
+    `_predict_into`, `_predict_std`, `_isotonic_into`). The old predict read no
     other fit parameter, so an import reads no other field: a parameter set
     after fit to a value the fit would refuse never refuses a predict (lane
     typed-core-L1 audit, 2026-12-04; the other words are zero)."""
@@ -2244,6 +2244,13 @@ def _xl_posterior_same(fields: PythonObject, held: MemberHeldView, ard: Bool, s_
                 or not member_held_object_extra(held, 0, offset_source, call.dst.data)):
             return False
         if ard:
+            # threshold_lambda: the old door read it on every return_std call
+            # (the kept columns, `xl_ard_kept_run`); the state reads its word
+            # 8 (the fit's or the import's). A value set after the fit is a
+            # miss, and the import takes the field's value (lane R2-LIN).
+            if (len(held.plan.params) < 9
+                    or _float(py_item(fields, nk[].k_threshold_lambda)) != held.plan.params[8]):
+                return False
             call.block = XL_MEMBER_BLOCK_SIGMA
             _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
             if call.dst.rows == 0:

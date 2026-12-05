@@ -311,12 +311,11 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     var extra: List[Float64]
     # BayesianRidge / ARDRegression's posterior (PREDICT_STD; lane
     # mf-iterimp2): BayesianRidge's factor (V features x features, then ev
-    # features), ARDRegression's sigma_ (dk x dk) and its dk kept columns
-    # (lambda_ < threshold_lambda, the fit's rule), and X_offset_.
+    # features), ARDRegression's sigma_ (dk x dk; its dk kept columns,
+    # lambda_ < threshold_lambda, are found per PREDICT_STD), and X_offset_.
     var factor: List[Float32]
     var sigma: List[Float32]
     var offset: List[Float32]
-    var kept: List[Int32]
     var dk: Int
     # THE SPLITTER CV (lane mf-split5): the fold count of the last fit (the
     # rows of mse_path_ / scores_; a splitter's is the fit's), and the FIT
@@ -344,7 +343,6 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.factor = List[Float32]()
         self.sigma = List[Float32]()
         self.offset = List[Float32]()
-        self.kept = List[Int32]()
         self.dk = 0
         self.cv_folds = 0
         self.notices = List[Float64]()
@@ -366,7 +364,6 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.factor = List[Float32]()
         self.sigma = List[Float32]()
         self.offset = List[Float32]()
-        self.kept = List[Int32]()
         self.dk = 0
         self.cv_folds = 0
         self.notices = List[Float64]()
@@ -386,7 +383,7 @@ struct XLinearMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XLinearMemberStore, "MojolearnXLinearMemberStoreV2", 2]
+comptime _STORE = SharedSlot[XLinearMemberStore, "MojolearnXLinearMemberStoreV3", 3]
 comptime _SlotP = MutPointer[XLinearMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1234,8 +1231,7 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
 
 
 def _keep_posterior(slot: _SlotP, result: List[Float32], sigma_at: Int, dk: Int, offset_at: Int, d: Int):
-    """The fit's posterior words into the state (one copy each, at fit),
-    and for ARD the kept columns (`_ard_kept`)."""
+    """The fit's posterior words into the state (one copy each, at fit)."""
     slot[].sigma = List[Float32](length=dk * dk, fill=0.0)
     if dk > 0:
         unsafe_memcpy(dest=slot[].sigma.unsafe_ptr(), src=result.unsafe_ptr() + sigma_at, count=dk * dk)
@@ -1243,21 +1239,6 @@ def _keep_posterior(slot: _SlotP, result: List[Float32], sigma_at: Int, dk: Int,
     if d > 0:
         unsafe_memcpy(dest=slot[].offset.unsafe_ptr(), src=result.unsafe_ptr() + offset_at, count=d)
     slot[].dk = dk
-    _ard_kept(slot)
-
-
-def _ard_kept(slot: _SlotP):
-    """ARDRegression's kept columns from its lambda_ record (the fit's rule,
-    x_linear/door_run.mojo `xl_ard_kept_run`); every column otherwise."""
-    slot[].kept = List[Int32]()
-    if _kind(slot) != XL_MEMBER_ARD or len(slot[].record) == 0:
-        return
-    var d = len(slot[].record)
-    var room = List[Int32](length=d, fill=0)
-    var count = xl_ard_kept_run(Int(slot[].record.unsafe_ptr()), d, slot[].params[8], Int(room.unsafe_ptr()))
-    slot[].kept = List[Int32](length=count, fill=0)
-    if count > 0:
-        unsafe_memcpy(dest=slot[].kept.unsafe_ptr(), src=room.unsafe_ptr(), count=count)
 
 
 def _predict_std(slot: _SlotP, call: _CallP) raises:
@@ -1279,8 +1260,20 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: this " + estimator + " member state holds no posterior (X_offset_ and "
             + ("sigma_" if _kind(slot) == XL_MEMBER_ARD else "the posterior factor") + ")")
     var ard = _kind(slot) == XL_MEMBER_ARD
-    if ard and len(slot[].kept) != slot[].dk:
-        raise Error("ValueError: this " + estimator + " member state's sigma_ does not match its kept features")
+    # ARD's kept columns (lambda_ < threshold_lambda, `xl_ard_kept_run`)
+    # from the lambda_ words on THIS call, as the old door computed them on
+    # every call (f2ed0dbf1e bindings/x_linear_native_door.mojo
+    # `xl_bayes_predict_std`): lambda_ is the public view of `record`, so an
+    # in-place write to it reaches this call (lane R2-LIN; kept at fit since
+    # f9a7d2d8e5, it did not).
+    var kept = List[Int32]()
+    if ard:
+        var d_lambda = len(slot[].record)
+        kept = List[Int32](length=max(d_lambda, 1), fill=0)
+        var count = xl_ard_kept_run(Int(slot[].record.unsafe_ptr()), d_lambda, slot[].params[8],
+            Int(kept.unsafe_ptr())) if d_lambda > 0 else 0
+        if count != slot[].dk:
+            raise Error("ValueError: this " + estimator + " member state's sigma_ does not match its kept features")
     if call[].y.rows > 0:
         _dense(call[].y, "the mean buffer", estimator)
         if call[].y.rows != rows or call[].y.cols != 1:
@@ -1301,8 +1294,9 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
     var ev = 0 if ard else Int(slot[].factor.unsafe_ptr()) + 4 * d * d
     var lam = 0.0 if ard else slot[].scalars[2]
     xl_bayes_std_run(XlBayesStdRequest(call[].route.entry.call, call[].x.data, s, ev,
-        Int(slot[].offset.unsafe_ptr()), Int(slot[].kept.unsafe_ptr()) if ard else 0, call[].dst.data, rows, d,
+        Int(slot[].offset.unsafe_ptr()), Int(kept.unsafe_ptr()) if ard else 0, call[].dst.data, rows, d,
         slot[].dk if ard else d, not ard, slot[].scalars[1], lam))
+    _ = len(kept)
 
 
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
@@ -1569,7 +1563,6 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if len(slot[].block) == 0 or len(slot[].scalars) != scalar_count:
         raise Error("member ABI: a fitted " + _name(slot) + " state needs its coefficient and scalars blocks")
     slot[].block[slot[].features] = Float32(slot[].scalars[0])
-    _ard_kept(slot)
     slot[].fitted = True
 
 
