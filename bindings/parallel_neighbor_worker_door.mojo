@@ -32,7 +32,7 @@ from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_obje
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.neighbors_knn_native_door import (
     _nn_fit, _check_metric_input, _report, knn_release,
-    knn_dist_words, knn_index_scan_due, knn_member_kneighbors, knn_member_kind, _knn_held,
+    knn_dist_words, knn_member_kneighbors, knn_member_kind, _knn_held,
     _clf_predict, _clf_predict_proba, _reg_predict, knn_door, _reduce,
     knn_admit_x, knn_x_tested, knn_host_finite, knn_ops_key,
 )
@@ -270,7 +270,8 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     finite once; nothing else differs. `member_kind` -1: the estimator's
     door-route state of `knn_member_kind`; the radius estimators' own queries
     give their kinds 4 / 5 (lane L4f). `held` receives the state the two passes
-    ran on, for a caller that runs its vote on it next (one hold per query)."""
+    ran on, for a caller that runs its vote on it next (one hold per query); a
+    caller that already holds that state passes it published (lane LEFT)."""
     classical_connect_numpy(context)
     var b = builtin_types()
     var fields = py_fields(model)
@@ -326,8 +327,12 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     # allocation whose size the count returns. The radius entries take host addresses: the index is uploaded
     # by the count pass per call, as before. The pass temporaries the door never returned (the int32 ids, and
     # under sort_results the unsorted distances and sorted ids) are the member's.
-    held = _knn_held(model, binding, fields,
-                     member_kind if member_kind >= 0 else knn_member_kind(fields, words is None), metric_value, context)
+    # A caller that already holds the state (bindings/radius_estimators_door.mojo `_csr`, after THE INDEX STAMP's
+    # scan, with these same arguments; lane LEFT, wave 6) hands it published: no second lookup.
+    if not held.published:
+        held = _knn_held(model, binding, fields,
+                         member_kind if member_kind >= 0 else knn_member_kind(fields, words is None), metric_value,
+                         context)
     var family = 0
     if source is None:
         family |= NB_RADIUS_SELF

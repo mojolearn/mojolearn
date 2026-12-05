@@ -155,6 +155,8 @@ from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, FpRows, fp_knn_metric_word, f
 # THE DOOR ROUTE's family queries (audit lane L4e, wave 6): kneighbors and the radius passes.
 from core.member_abi import MEMBER_FAMILY_QUERY
 from neighbors.neighbors_knn_run import knn_search_run, knn_rbc_search_run
+# THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
+from neighbors.neighbors_knn_run import knn_finite_status
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
 from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
@@ -184,7 +186,8 @@ comptime _CHUNK = 256
 #: rows (the estimator's `_y_cols`: the classifier's RAW int32 labels, any values, the regressor's float32
 #: targets): no copy, no transpose, no class-code presence scan, no class count read (the vote's class set
 #: is the entry's own `getUniquelabels`, POLICY 7); the caller ran the fit's checks (the metric input check
-#: with the estimator's name), so the member runs none; `call.params` holds ONE word, THE FAMILY WORD. A query:
+#: with the estimator's name), so the member runs none; `call.params` holds TWO words: THE FAMILY WORD, then the
+#: handle of the model's previous door-route state still held (0: none; THE INDEX STAMP below). A query:
 #: `call.params` holds seven words: THIS call's six in the NEW layout (the estimator's `n_neighbors`, metric,
 #: metric argument, weights, `query_tile` as its door read them per call), then THE FAMILY WORD; the
 #: classifier's `call.class_counts` the address of `call.classes` Int words (each output's class count, as
@@ -200,11 +203,24 @@ comptime _CHUNK = 256
 #: entry's per-output blocks as the door's flat buffer did (output after output, rows x count each).
 comptime NB_ROUTE_DOOR = MEMBER_FIT_OPTIONS
 #: THE FAMILY WORD's bits (a Float64 option word holding a small integer; read by this member only).
-#: NB_SCAN_INDEX, on a query on the CPU column: the fitted index's host finite scan is due (the caller's record of
-#: it, bindings/neighbors_knn_native_door.mojo `knn_index_scan_due`, said so). When that scan ran and passed,
-#: `call.out_cols` is 1 before any later refusal of the call, so the caller records it as the door did.
-comptime NB_SCAN_INDEX = 2
-#: NB_QUERY_FOLD, on a query: THE FOLD QUERIES of a DeviceRows X the resident entry gathers on the
+# TOMBSTONE (lane LEFT, wave 6): NB_SCAN_INDEX (bit 2 of THE FAMILY WORD: "the fitted index's host finite scan is
+# due", decided per query by the door's record `knn_index_scan_due` / `knn_index_scan_done`, the model's
+# `_resident_holder["index_finite"]` keyed on the index's address and shape, and `call.out_cols` 1 back when the
+# scan passed) deleted: THE INDEX STAMP is the state's own word (`index_scanned`, below), which the member reads and
+# writes itself. Bit 2 is not reused. Recoverable at 7b534421fe.
+#: THE INDEX STAMP (lane LEFT, wave 6; moved from the door's record above): a door-route state's `index_scanned`
+#: is True once its fitted index passed the host finite scan. The scans that read it: a query on the CPU column and
+#: every ball-cover kneighbors (PREDICT / PREDICT_PROBA / NB_QUERY_KNEIGHBORS: the scan inside the entry's RUN,
+#: with the GIL released, where the door ran it), and a k-NN estimator's or NearestNeighbors' radius query
+#: (NB_QUERY_INDEX_SCAN, with the GIL held, where the door ran it). Each scans only while the stamp is False and
+#: sets it the moment the scan passed (before any later refusal of the same call, as the door recorded it); a
+#: query that finds it set pays one slot read. Lifetime: the stamp goes with the state, i.e. with the index the
+#: state borrows: a refit, a replaced `_index`, a setstate, a META pack and a release drop the state, and a new
+#: state starts unstamped. A new state made on a miss while the model's previous door-route state is still held
+#: (a device move to another table, a replaced `_y_cols`, a radius estimator switching between its vote's kind and
+#: its kneighbors' kind) takes the previous state's stamp when that state borrowed the same index address, rows
+#: and features: exactly the door's key (address, shape), so an index edited in place keeps its stamp as before.
+#: The previous state is named by the door-form FIT's second option word (its handle; 0 none). THE FOLD QUERIES of a DeviceRows X the resident entry gathers on the
 #: device (the door's `_knn_fold`): `x` MEMBER_HOME_DEVICE with `data` the base store id, `rows` the base's
 #: rows, `cols` the features; `row_index` MEMBER_HOME_DEVICE with `data` the fold's int64 row-number store id
 #: and `rows` the fold's rows. Refused in `door_rows_refuse`'s words.
@@ -242,7 +258,7 @@ comptime NB_ROUTE_FP = 1
 #: n_queries x k (the ball cover's int32, the neighbors table's uint32 words, the door's arrays), a fingerprint
 #: state's int64 ids (the door's `wide`; the int32 ids are the member's temporary, widened as the door did);
 #: MEMBER_X_UNTESTED: the queries' finite test behind the resident upload (device) or one host scan (CPU, RBC);
-#: NB_SCAN_INDEX: the fitted index's host scan is due (CPU column, RBC; `call.out_cols` 1 once it passed);
+#: THE INDEX STAMP: the fitted index's host scan while it is unset (CPU column, RBC);
 #: the device column's search reads THE SHARED INDEX (`_door_handle`); refusals in `knn_query_refuse`'s order;
 #: `call.value` the entry's word (query tile or the ball cover's candidate count; -1 after a fingerprint search).
 comptime NB_QUERY_KNEIGHBORS = 1
@@ -276,6 +292,14 @@ comptime NB_QUERY_RADIUS_FILL = 3
 #: the addresses of the int32 class values (`_class_values`) and outlier values (`_outlier_values`). The
 #: entry's host or device column runs the vote; the GIL is the caller's to release.
 comptime NB_QUERY_RADIUS_VOTE = 4
+#: NB_QUERY_INDEX_SCAN (lane LEFT, wave 6; moved from bindings/radius_estimators_door.mojo `_csr`, the radius query
+#: of a k-NN estimator or NearestNeighbors): THE INDEX STAMP's scan for that query: while the stamp is unset, one
+#: parallel host scan of the fitted index (`knn_finite_status` over the rows x features words the state borrows,
+#: the door's `index.shape[0] * index.shape[1]`), refused in `admitted_finite_refuse`'s words with the estimator's
+#: name, then the stamp; nothing when it is set. Seven option words as every family query (only THE FAMILY WORD is
+#: read; it holds no bit here); no operand. The caller keeps the GIL held around it (the door scanned with it
+#: held). Block codes 5 and 6 are THE IVF KIND's (core/neighbors_ivf_words.mojo).
+comptime NB_QUERY_INDEX_SCAN = 7
 #: THE FAMILY WORD's bits of the family queries.
 comptime NB_KN_RBC = 8
 comptime NB_RADIUS_SELF = 16
@@ -365,6 +389,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # slot word but the resident index's mint (L4e: no class set is kept).
     var door_route: Bool
     var name: String
+    # THE INDEX STAMP (lane LEFT, wave 6): the door route's fitted index passed its host finite scan.
+    var index_scanned: Bool
     # THE FINGERPRINT ROUTE (NB_ROUTE_FP): the fitted rows are fingerprint
     # words of metric word `fp_metric` (x_neighbors/fp_cells.mojo), `features`
     # wide.
@@ -415,6 +441,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.query_fold = NbFold.none()
         self.door_route = False
         self.name = String("")
+        self.index_scanned = False
         self.fp = False
         self.fp_metric = 0
         self.ivf_key = 0
@@ -440,7 +467,8 @@ struct NeighborsMemberStore(Defaultable, Movable):
 # core/shared_slot.mojo).
 # V4 (lane IVF, wave 6; set at the integration merge, where both changes met): the slot's three IVF words (the slot
 # type lives in the store's chunks; its layout changed again, so the name and the version move together).
-comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV4", 4]
+# V5 (lane LEFT, wave 6): the slot's `index_scanned` (THE INDEX STAMP).
+comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV5", 5]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -483,6 +511,7 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
         slot[].handle_entry = entry_ref_unresolved()
         slot[].door_route = False
         slot[].name = String("")
+        slot[].index_scanned = False
         slot[].fp = False
         slot[].ivf_key = 0
         slot[].ivf_lists = 0
@@ -522,9 +551,33 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].proba = List[Float32]()
             slot[].door_route = False
             slot[].name = String("")
+            slot[].index_scanned = False
             slot[].fp = False
             store[].free.append(index)
         return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _index_stamp_of(previous: Int, points: Int, rows: Int, features: Int) raises -> Bool:
+    """THE INDEX STAMP a new door-route state takes from `previous` (the model's previous door-route state, still
+    held while the new one is made): True when that state is live, its index passed the scan, and it borrowed the
+    same index (address, rows, features: the door's key). Never a stale read and never a refusal: a handle that is
+    0, released or not this store's gives False. Once per state, at its door-form FIT."""
+    if previous <= 0:
+        return False
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = previous % _INDEX_SPAN - 1
+        if index < 0 or index >= store[].count:
+            return False
+        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
+        if not slot[].live or slot[].generation != previous // _INDEX_SPAN:
+            return False
+        return (slot[].door_route and not slot[].fp and slot[].index_scanned and slot[].points_addr == points
+                and slot[].rows == rows and slot[].features == features)
     finally:
         shared_slot_unlock(lock)
 
@@ -743,10 +796,11 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _door_word(call: _CallPtr, count: Int, estimator: String) raises -> Int:
-    """THE FAMILY WORD of a door-route call: the last of its `count` option words (FIT: 1; a query: 7)."""
+    """THE FAMILY WORD of a door-route query: the last of its `count` (7) option words. (Lane LEFT, wave 6: the
+    door-form FIT reads its two words itself, `_fit_door`.)"""
     if call[].param_count != count or not call[].params:
-        raise Error("member ABI: a " + estimator + " member's door-form "
-            + (String("fit") if count == 1 else String("query")) + " takes " + String(count) + " option words")
+        raise Error("member ABI: a " + estimator + " member's door-form query takes " + String(count)
+            + " option words")
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     return Int(words[count - 1])
 
@@ -762,7 +816,12 @@ def _fit_door(slot: _SlotPtr, call: _CallPtr) raises:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits no sample_weight")
-    var fp = (_door_word(call, 1, estimator) & NB_ROUTE_FP) != 0
+    # Two option words (lane LEFT, wave 6): THE FAMILY WORD, then the previous state's handle (THE INDEX STAMP).
+    if call[].param_count != 2 or not call[].params:
+        raise Error("member ABI: a " + estimator + " member's door-form fit takes 2 option words")
+    var option = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var fp = (Int(option[0]) & NB_ROUTE_FP) != 0
+    var previous = Int(option[1])
     if fp:
         # THE FINGERPRINT ROUTE: the rows in their own form (no dtype read).
         if call[].x.home != MEMBER_HOME_HOST or call[].x.data == 0 or call[].x.rows < 1 or call[].x.cols < 1:
@@ -806,6 +865,8 @@ def _fit_door(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].classes = 0
     slot[].fp = fp
     slot[].fp_metric = fp_knn_metric_word(slot[].metric) if fp else 0
+    # THE INDEX STAMP: unset, or the previous held state's when it borrowed this same index (one store lock).
+    slot[].index_scanned = (not fp) and _index_stamp_of(previous, call[].x.data, rows, call[].x.cols)
     slot[].door_route = True
     slot[].fitted = True
 
@@ -1387,8 +1448,8 @@ def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         request.handle = _door_handle(slot, call)
         request.device_status = untested
     else:
-        # The CPU column's index test, first query only (the caller's record), and the borrowed queries.
-        request.scan_index = (family & NB_SCAN_INDEX) != 0
+        # The CPU column's index test while THE INDEX STAMP is unset, and the borrowed queries.
+        request.scan_index = not slot[].index_scanned
         request.scan_queries = untested
     var outputs = slot[].outputs
     var outcome = KnnQueryOutcome()
@@ -1417,7 +1478,7 @@ def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     # The door's PACK of the status words (`knn_query_refuse`), in its order.
     if request.scan_index:
         admitted_finite_refuse(outcome.index_status, estimator)
-        call[].out_cols = 1  # the index scan ran and passed: the caller records it
+        slot[].index_scanned = True  # THE INDEX STAMP: the scan ran and passed (before any later refusal)
     if folded:
         door_rows_refuse(outcome.status, outcome.range_status, estimator, x.rows)
         knn_refuse_metric_status(estimator, outcome.metric_status)  # lane vdf-scope-cluster8: Jensen-Shannon
@@ -1475,9 +1536,9 @@ def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
     var entry = call[].route.entry.call
     var outcome = KnnQueryOutcome()
     if rbc:
-        # The ball cover reads host rows on every image: no resident handle; the index test at the first
-        # query only (the caller's record).
-        request.scan_index = (family & NB_SCAN_INDEX) != 0
+        # The ball cover reads host rows on every image: no resident handle; the index test while THE INDEX
+        # STAMP is unset.
+        request.scan_index = not slot[].index_scanned
         request.scan_queries = untested
         outcome = knn_rbc_search_run(entry, request, call[].y.data, call[].dst.data)
     else:
@@ -1487,13 +1548,13 @@ def _door_kneighbors(slot: _SlotPtr, call: _CallPtr) raises:
             request.handle = _door_handle(slot, call)
             request.device_status = untested
         else:
-            request.scan_index = (family & NB_SCAN_INDEX) != 0
+            request.scan_index = not slot[].index_scanned
             request.scan_queries = untested
         outcome = knn_search_run(entry, request, call[].dst.data, call[].y.data)
     # `knn_query_refuse` (no fold), in its order.
     if request.scan_index:
         admitted_finite_refuse(outcome.index_status, estimator)
-        call[].out_cols = 1  # the index scan ran and passed: the caller records it
+        slot[].index_scanned = True  # THE INDEX STAMP: the scan ran and passed (before any later refusal)
     admitted_finite_refuse(outcome.status, estimator)
     call[].value = Float64(outcome.used)
 
@@ -1646,6 +1707,20 @@ def _door_radius_vote(slot: _SlotPtr, call: _CallPtr) raises:
     nb_radius_classify_call(entry, request)
 
 
+def _door_index_scan(slot: _SlotPtr, call: _CallPtr) raises:
+    """NB_QUERY_INDEX_SCAN (see its constant). Moved unchanged from bindings/radius_estimators_door.mojo `_csr`
+    (file:line at 7b534421fe: :319-323, `knn_index_scan_due` then `admitted_finite_refuse(knn_finite_status(
+    address, rows * features), name)` then `knn_index_scan_done`): the record is THE INDEX STAMP."""
+    var estimator = _name(slot)
+    _ = _door_family_state(slot, call, estimator)
+    if slot[].index_scanned:
+        return
+    if slot[].fp:
+        raise Error("member ABI: a " + estimator + " member's fingerprint rows have no float index scan")
+    admitted_finite_refuse(knn_finite_status(slot[].points_addr, slot[].rows * slot[].features), estimator)
+    slot[].index_scanned = True
+
+
 def _door_family(slot: _SlotPtr, call: _CallPtr) raises:
     """THE DOOR ROUTE's family queries (MEMBER_FAMILY_QUERY on MEMBER_OP_PREDICT, `call.block`)."""
     var which = call[].block
@@ -1655,6 +1730,8 @@ def _door_family(slot: _SlotPtr, call: _CallPtr) raises:
         _door_radius(slot, call, which)
     elif which == NB_QUERY_RADIUS_VOTE:
         _door_radius_vote(slot, call)
+    elif which == NB_QUERY_INDEX_SCAN:
+        _door_index_scan(slot, call)
     else:
         raise Error("member ABI: a k-NN member has no family query " + String(which))
 

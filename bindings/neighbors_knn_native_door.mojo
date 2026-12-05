@@ -102,6 +102,8 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
     member_held_drop, member_route_keep, member_route_plan,
 )
+# THE INDEX STAMP's carry (lane LEFT, wave 6): the model's previous held state, read once per new state.
+from bindings.member_held_view_door import member_held_refit_view
 from core.cluster_member_words import member_words_append_text
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
@@ -114,7 +116,7 @@ from std.memory import unsafe_memcpy
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
 from core.neighbors_entry_table import NB_OPERATION_COUNT
 from core.neighbors_member import (
-    NB_ROUTE_DOOR, NB_SCAN_INDEX, NB_QUERY_FOLD, NB_ROUTE_FP, NB_KN_RBC, NB_QUERY_KNEIGHBORS,
+    NB_ROUTE_DOOR, NB_QUERY_FOLD, NB_ROUTE_FP, NB_KN_RBC, NB_QUERY_KNEIGHBORS,
     NB_KIND_RADIUS_CLASSIFIER, NB_KIND_RADIUS_REGRESSOR,
 )
 from core.member_abi import MEMBER_FAMILY_QUERY, MEMBER_I64
@@ -462,7 +464,7 @@ def knn_release(model: PythonObject) raises:
 # A cast X is refused by its cast and a model-selection fold by its gather.
 # The CPU column (a binding without `knn_index_prepare`) and the RBC search
 # (host addresses) keep one parallel host scan (`knn_host_finite`; the
-# fitted index's once, at the first query, `knn_index_scan_due` and the RUN scan). Every
+# fitted index's once, at the first query: the member state's THE INDEX STAMP and the RUN scan). Every
 # refusal is `admitted_finite_refuse`'s wording. Before this lane the k-NN
 # doors did not refuse a NaN X at all (behaviour: now refused, as
 # scikit-learn does).
@@ -488,24 +490,11 @@ def knn_host_finite(model: PythonObject, x: ArrayMetadata) raises:
     admitted_finite_refuse(knn_finite_status(x.source.addr, x.count), _class_name(model))
 
 
-def knn_index_scan_due(fields: PythonObject, idx: PythonObject, mut key: PythonObject) raises -> Bool:
-    """UNPACK of the fitted index's finite test where no device prepare tests
-    it (the CPU column, RBC): True when this estimator's index has not been
-    scanned yet. The scan itself is RUN (neighbors/neighbors_knn_run.mojo,
-    one parallel host scan with the GIL released); `knn_index_scan_done`
-    records it, keyed on the index's address and shape in the resident
-    holder (a refit starts a fresh holder), so no later query scans it
-    again. Moved from fit with the device upload (0.8.55's fit scanned
-    nothing; see `_nn_fit`)."""
-    var holder = _holder(fields)
-    key = Python.tuple(classical_address(idx), family_call(_b().tuple, idx.shape))
-    var held = py_get(holder, PythonObject("index_finite"), PythonObject(None))
-    return not (held is not None and _eq(held, key))
-
-
-def knn_index_scan_done(fields: PythonObject, key: PythonObject) raises:
-    """PACK: the index passed its host scan (`knn_index_scan_due`)."""
-    py_setitem(_holder(fields), "index_finite", key)
+# TOMBSTONE (lane LEFT, wave 6): `knn_index_scan_due` / `knn_index_scan_done` (the model's record of its fitted
+# index's host finite scan, `_resident_holder["index_finite"] = (address, shape)`, read per CPU / ball-cover query and
+# written after the scan passed) deleted: the record is the member state's THE INDEX STAMP (core/neighbors_member.mojo
+# `index_scanned`; its key, the index's address and shape, is the state's borrowed index; a state made while the
+# model's previous one is still held takes that one's stamp for the same index). Recoverable at 7b534421fe.
 
 
 # TOMBSTONE (audit lane L4e, wave 6): `_resident_handle` (NearestNeighbors' holder index, minted at its first
@@ -625,10 +614,16 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
     var words: List[Float64] = [Float64(kind), 0.0, Float64(code), 2.0, 0.0, 0.0, Float64(name.byte_length())]
     member_words_append_text(words, name)
     plan.params = words^
+    # THE INDEX STAMP's carry (lane LEFT, wave 6): the model's previous door-route state, while its record still
+    # holds it (a device move to another table, a replaced `_y_cols`, a radius estimator's other kind), is handed
+    # to the FIT, which takes its stamp when it borrowed this same index (the door's key: address and shape). One
+    # record read, on a miss only (once per state); a hit reads nothing more.
+    var before = member_held_refit_view(model)
+    var previous = before.state if before.published and before.plan.family == MEMBER_FAMILY_NEIGHBORS else 0
     var call = member_new(plan)
     # THE FAMILY WORD (core/neighbors_member.mojo; L4e: an option word under the shared MEMBER_FIT_OPTIONS
-    # selector, no family bit in the shared `call.flags`).
-    var option: List[Float64] = [Float64(NB_ROUTE_FP if fp else 0)]
+    # selector, no family bit in the shared `call.flags`), then the previous state's handle (lane LEFT).
+    var option: List[Float64] = [Float64(NB_ROUTE_FP if fp else 0), Float64(previous)]
     try:
         call.x = MemberMatrix(Int(py=classical_address(index)), rows, cols)
         if supervised:
@@ -636,13 +631,14 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
                                   Int(py=y_cols.shape[1]),
                                   MEMBER_I32 if kind == 0 or kind == NB_KIND_RADIUS_CLASSIFIER else MEMBER_F32)
         call.params = Int(option.unsafe_ptr())
-        call.param_count = 1
+        call.param_count = 2
         call.flags = NB_ROUTE_DOOR
         _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
         raise error^
-    _ = len(option)  # the member read the option word by address
+    _ = len(option)  # the member read the option words by address
+    _ = before.keeper  # the previous owner (and its state) stays alive past the FIT that read its stamp
     var owner = member_held_object_keep(model, scope, scope, pins, plan, call.state, List[Float64]())
     member_held_view_identify(owner, keys, List[Int]())
     held = MemberHeldView()
@@ -689,8 +685,8 @@ def knn_member_kneighbors(model: PythonObject, binding: PythonObject, fields: Py
     """UNPACK and RUN of `kneighbors` (bindings/parallel_neighbor_worker_door.mojo `neighbor_kneighbors`, every
     class with `_index`: NearestNeighbors and the k-NN estimators, a shard snapshot too) on the estimator's
     member state (THE HOLD; NB_QUERY_KNEIGHBORS): the request words the door built (`knn_query_unpack`'s
-    query_tile read per call, the ball cover's words under `rbc`), the index scan when the holder says it is
-    due (CPU column, ball cover), the queries' deferred test. The device column searches THE SHARED INDEX (one
+    query_tile read per call, the ball cover's words under `rbc`), the queries' deferred test; the index scan
+    (CPU column, ball cover) is THE INDEX STAMP's, in the state (lane LEFT, wave 6). The device column searches THE SHARED INDEX (one
     upload per fitted model, the copy predict reads). Returns the entry's word (`used`); the member raised the
     door's refusals in `knn_query_refuse`'s order."""
     var held = _knn_held(model, binding, fields, knn_member_kind(fields, False), dist.metric, context)
@@ -702,9 +698,7 @@ def knn_member_kneighbors(model: PythonObject, binding: PythonObject, fields: Py
         family |= NB_KN_RBC
     else:
         words[5] = Float64(Int(py=family_field(fields, "query_tile")))
-    var scan_key = PythonObject(None)
-    if (rbc or held.plan.route.vendor == 0) and knn_index_scan_due(fields, index, scan_key):
-        family |= NB_SCAN_INDEX
+    # The index scan (CPU column, ball cover) is THE INDEX STAMP's, in the state (lane LEFT, wave 6).
     words[6] = Float64(family)
     call.params = Int(words.unsafe_ptr())
     call.param_count = 7
@@ -713,19 +707,20 @@ def knn_member_kneighbors(model: PythonObject, binding: PythonObject, fields: Py
     call.dst = MemberMatrix(dist_address, nq, k)
     call.y = MemberMatrix(ids_address, nq, k, MEMBER_I32)
     call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY | (0 if tested else MEMBER_X_UNTESTED)
-    _knn_query_run(held, MEMBER_OP_PREDICT, call, fields, scan_key)
+    _knn_query_run(held, MEMBER_OP_PREDICT, call)
+    _ = index  # the state borrows the index the caller holds
     _ = words  # the member read this call's words by address
     _ = held.keeper  # the owner keeps the state (and its index) alive past the query
     return Int(call.value)
 
 
 def _knn_query_call(held: MemberHeldView, fields: PythonObject, q_addr: Int, nq: Int, q_cols: Int, tested: Bool,
-                    fold: DoorRowsStore, dist: KnnDistWords, idx: PythonObject, mut words: Array[Float64, 7],
-                    mut scan_key: PythonObject) raises -> MemberCall:
+                    fold: DoorRowsStore, dist: KnnDistWords, mut words: Array[Float64, 7]) raises -> MemberCall:
     """UNPACK of one door-route query (the door's `knn_query_unpack` words): this call's six words (k and
     query_tile read from the fields per call, the resolved distance words) and THE FAMILY WORD (the fold's
-    store ids, and on the CPU column the index scan when the holder says it is due), the queries or the
-    fold, the deferred finite test. `words` must outlive the call (the member reads them by address)."""
+    store ids), the queries or the fold, the deferred finite test. The CPU column's index scan is THE INDEX
+    STAMP's, in the state (lane LEFT, wave 6: the door's record `knn_index_scan_due` is gone). `words` must
+    outlive the call (the member reads them by address)."""
     var call = member_call_of(held.plan, held.state)
     words[0] = 0.0
     words[1] = Float64(Int(py=family_field(fields, "n_neighbors")))
@@ -746,8 +741,6 @@ def _knn_query_call(held: MemberHeldView, fields: PythonObject, q_addr: Int, nq:
         call.x = MemberMatrix(q_addr, nq, q_cols)
         if not tested:
             flags |= MEMBER_X_UNTESTED
-    if held.plan.route.vendor == 0 and knn_index_scan_due(fields, idx, scan_key):
-        family |= NB_SCAN_INDEX
     words[6] = Float64(family)
     call.params = Int(words.unsafe_ptr())
     call.param_count = 7
@@ -755,21 +748,14 @@ def _knn_query_call(held: MemberHeldView, fields: PythonObject, q_addr: Int, nq:
     return call^
 
 
-def _knn_query_run(held: MemberHeldView, operation: Int, mut call: MemberCall, fields: PythonObject,
-                   scan_key: PythonObject) raises:
+def _knn_query_run(held: MemberHeldView, operation: Int, mut call: MemberCall) raises:
     """RUN of one door-route query: the member call with the GIL released (the door released it around the
-    same entry call); the CPU column's index scan recorded when it ran and passed, whatever the call raised
-    after it (the door's `knn_query_refuse` order)."""
+    same entry call). THE INDEX STAMP (lane LEFT, wave 6): the CPU column's and the ball cover's index scan is
+    recorded by the state itself, the moment it passed, whatever the call raised after it (the door's
+    `knn_query_refuse` order); the door keeps no record."""
     var py = Python()
-    try:
-        with GILReleased(py):
-            _ = member_call(held.plan.member, operation, call)
-    except error:
-        if call.out_cols == 1:
-            knn_index_scan_done(fields, scan_key)
-        raise error^
-    if call.out_cols == 1:
-        knn_index_scan_done(fields, scan_key)
+    with GILReleased(py):
+        _ = member_call(held.plan.member, operation, call)
 
 
 def _knn_class_set(uniq_address: Int, total: Int, fields: PythonObject, y_cols: PythonObject,
@@ -1049,8 +1035,8 @@ def _nn_fit(model: PythonObject, x_source: PythonObject, context: PythonObject) 
     # its finite test into fit (`_resident_handle(..., True)` here); measured
     # k-NN fit 24.6 ms (0.8.55) -> 35.4 ms on taxi (L40S). The upload and the
     # finite test of the index now run at the first query, once per model
-    # (`_resident_handle` mints and tests; `knn_index_scan_due` on the CPU
-    # column and RBC), held with the handle so no later query pays them.
+    # (the member state's `_door_handle` mints and tests; its THE INDEX STAMP
+    # on the CPU column and RBC), held with the state so no later query pays them.
     # The metric is resolved once, by `_check_refusals` above (-1 for rbc).
     knn_door_clock_mark("fit_prepare_finite")
     if metric_value >= 0:
@@ -1473,8 +1459,7 @@ def _classify_on(model: PythonObject, binding: PythonObject, q_addr: Int, nq: In
     # UNPACK: the member state (THE HOLD), this call's words and views.
     var held = _knn_held(model, binding, fields, 0, dist.metric, context)
     var words: Array[Float64, 7] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    var scan_key = PythonObject(None)
-    var call = _knn_query_call(held, fields, q_addr, nq, q_cols, tested, fold, dist, idx, words, scan_key)
+    var call = _knn_query_call(held, fields, q_addr, nq, q_cols, tested, fold, dist, words)
     # The counts as the door counted them (the entry votes on that many outputs; more than the fitted
     # outputs is the member's refusal).
     call.classes = len(class_counts)
@@ -1486,7 +1471,7 @@ def _classify_on(model: PythonObject, binding: PythonObject, q_addr: Int, nq: In
         call.dst = MemberMatrix(Int(py=classical_address(labels)), nq, n_out, MEMBER_I32)
     knn_door_clock_mark("predict_resident_handle")
     # RUN: the member's door route, the GIL released once; its refusals are the door's, in its order.
-    _knn_query_run(held, MEMBER_OP_PREDICT_PROBA if want_proba else MEMBER_OP_PREDICT, call, fields, scan_key)
+    _knn_query_run(held, MEMBER_OP_PREDICT_PROBA if want_proba else MEMBER_OP_PREDICT, call)
     _ = words  # the member read this call's words by address
     _ = class_counts^
     knn_door_clock_mark("predict_classify_call")
@@ -1711,12 +1696,11 @@ def _reg_predict_on(model: PythonObject, binding: PythonObject, q_addr: Int, nq:
     # UNPACK: the member state (THE HOLD), this call's words and views.
     var held = _knn_held(model, binding, fields, 1, dist.metric, context)
     var words: Array[Float64, 7] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    var scan_key = PythonObject(None)
-    var call = _knn_query_call(held, fields, q_addr, nq, q_cols, tested, fold, dist, idx, words, scan_key)
+    var call = _knn_query_call(held, fields, q_addr, nq, q_cols, tested, fold, dist, words)
     call.dst = MemberMatrix(Int(py=classical_address(out)), nq, n_out)
     knn_door_clock_mark("predict_resident_handle")
     # RUN: the member's door route, the GIL released once.
-    _knn_query_run(held, MEMBER_OP_PREDICT, call, fields, scan_key)
+    _knn_query_run(held, MEMBER_OP_PREDICT, call)
     _ = words  # the member read this call's words by address
     knn_door_clock_mark("predict_regress_call")
     # PACK

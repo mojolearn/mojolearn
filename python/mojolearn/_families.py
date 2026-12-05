@@ -514,12 +514,12 @@ def _connect_pass(package):
             owner["native_estimator_entry"] = hub_entry
             if owner is not hub_context:
                 owner["native_estimator_context"] = hub_context
-        # A search clones a built-in learning-rate schedule parameter through the optimizer owner's compiled
-        # getstate / setstate (bindings/msel_estimator_native_door.mojo `msel_clone_parameter`; lane w3f2-rfe).
+        # A search clones a built-in learning-rate schedule parameter through the optimizer owner's typed
+        # getstate / setstate on this context (bindings/msel_estimator_native_door.mojo `msel_clone_parameter`;
+        # lane w3f2-rfe; lane LEFT: typed calls, no compiled entry by name).
         training = loaded("_training_impl")
         if training is not None:
-            hub_context.update(family_msel_schedule_entry=training._OPT_NATIVE,
-                               family_msel_schedule_context=training._OPT_CONTEXT)
+            hub_context.update(family_msel_schedule_context=training._OPT_CONTEXT)
         if trees is not None:
             # PermutationExplainer's resident linear route recognizes this
             # library's linear predict by identity (bindings/trees_agnostic_native_door.mojo).

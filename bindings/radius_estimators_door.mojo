@@ -54,13 +54,12 @@ from bindings.neighbors_graph_native_door import csr_graph_record
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object
 from bindings.parallel_neighbor_worker_door import radius_query_csr, neighbor_radius_rows, _flag
 from bindings.neighbors_knn_native_door import (
-    knn_clf_targets, knn_reg_targets, knn_resolve_weights, knn_index_scan_due, knn_index_scan_done,
+    knn_clf_targets, knn_reg_targets, knn_resolve_weights, knn_member_kind, _knn_held,
     knn_radius_estimator_kind, _reduce, _class_name,
 )
 from providers.python.radius_public_lifecycle_pyapi_door import radius_settings, radius_fit_settings
 from providers.python.estimator_binding_pyapi_door import estimator_binding
-from core.admitted_refusals import admitted_finite_refuse
-from neighbors.neighbors_knn_run import KNN_CODE_I32, KNN_REDUCE_MIN, knn_finite_status, knn_copy_proba_block
+from neighbors.neighbors_knn_run import KNN_CODE_I32, KNN_REDUCE_MIN, knn_copy_proba_block
 from neighbors.radius_vote import radius_compact_count_run, radius_compact_run, rn_most_frequent_code
 # Lane L4f (wave 6): the vote on the estimator's member state (core/neighbors_member.mojo NB_QUERY_RADIUS_VOTE).
 from bindings.member_held_view_door import MemberHeldView
@@ -69,6 +68,7 @@ from core.member_abi import (
 )
 from core.neighbors_member import (
     NB_ROUTE_DOOR, NB_QUERY_RADIUS_VOTE, NB_RADIUS_SELF, NB_VOTE_PROBA, NB_VOTE_WEIGHTED, NB_VOTE_OUTLIER,
+    NB_QUERY_INDEX_SCAN,
 )
 
 
@@ -315,12 +315,22 @@ def _csr(model: PythonObject, kind: String, source: PythonObject, radius: Python
     if kind == "knn" and index is not None:
         var name = _class_name(model)
         words = host_archive_rbc_metric_object(name, family_field(fields, "metric"), family_field(fields, "p"), context)
-        var key = PythonObject(None)
-        if knn_index_scan_due(fields, index, key):
-            admitted_finite_refuse(knn_finite_status(Int(py=classical_address(index)),
-                                                     Int(py=index.shape[0]) * Int(py=index.shape[1])), name)
-            _ = index^
-            knn_index_scan_done(fields, key)
+        # THE INDEX STAMP (lane LEFT, wave 6): the index's finite scan, once per fitted index, is the member state's
+        # (core/neighbors_member.mojo NB_QUERY_INDEX_SCAN, moved from here unchanged: `knn_finite_status` over the
+        # index's rows x features, `admitted_finite_refuse` with the estimator's name), at the same point and with
+        # the GIL held, as before; the door keeps no record. The state is the one the search below runs on, with
+        # the same arguments `radius_query_csr` held it with (its kind, the ball cover's metric word): that call
+        # takes it published and looks up nothing (one hold per query, as before).
+        held = _knn_held(model, binding, fields, knn_member_kind(fields, False), Int(py=words[0]), context)
+        var option: Array[Float64, 7] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        var call = member_call_of(held.plan, held.state)
+        call.params = Int(option.unsafe_ptr())
+        call.param_count = 7
+        call.block = NB_QUERY_INDEX_SCAN
+        call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        _ = option  # the member read the words by address
+        _ = index^
     var member_kind = knn_radius_estimator_kind(fields) if kind == "radius" else -1
     return radius_query_csr(model, source, kwargs, binding, tables, context, words, member_kind, held)
 
