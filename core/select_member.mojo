@@ -106,6 +106,9 @@ from bindings.prep_encode_cats_run import CatBlock
 from bindings.prep_select_run import (
     mi_check_neighbors, mi_check_shape, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage, MiProgram,
 )
+# Lane L6g: the public mutual_info_* with discrete columns (`_fit_mi_discrete`).
+from bindings.prep_select_run import mi_columns, mi_gather_stage, mi_discrete_check, mi_scatter
+from bindings.prep_encode_cats_run import CatFit, cat_fit_stage, cat_auto_held, cat_auto_state
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
@@ -128,6 +131,11 @@ comptime SELECT_KBEST_PARAM_COUNT = 7
 # encode door's `prep_encode_scores_call`): SelectKBest's seven words, then [7] center and [8] force_finite (1.0
 # True) of f_regression / r_regression; a score function's words keep every column ([5] 1.0: no top-k stage).
 comptime SELECT_KBEST_SCORE_COUNT = 9
+# Lane L6g (pyout-w6-FW, the public mutual_info_classif / mutual_info_regression on this kind: the encode owner's
+# `prep_mutual_info_call`): the nine words, then [9] n_neighbors, [10] the 30-bit noise seed, [11] the discrete
+# block's packed category route + 1 (0: none) and [12] its fallback route (the encode door's `_cat_fit` reads of the
+# image), then one word per column of X, 1.0 where it is discrete (SELECT_MI_FUNCTION_HEAD + d words in all).
+comptime SELECT_MI_FUNCTION_HEAD = 13
 comptime SELECT_SCORE_F_CLASSIF = 0
 comptime SELECT_SCORE_CHI2 = 1
 comptime SELECT_SCORE_F_REGRESSION = 2
@@ -203,7 +211,11 @@ def _kbest_stage(mut prog: EncProgram, n: Int, d: Int, words: List[Float64], cla
         var cont = List[Int](capacity=d)
         for j in range(d):  # driver-loop: over the column kinds (feature count): 'auto' on dense X, all continuous
             cont.append(j)
-        var staged = mi_stage(prog, MiProgram(n, _MI_NEIGHBORS, 0, score == SELECT_SCORE_MI_CLASSIF,
+        # The public mutual_info_* (SELECT_MI_FUNCTION_HEAD words, no discrete column: lane L6g): its n_neighbors and
+        # seed; SelectKBest's: 3 and 0, as `_select_fit` called it.
+        var mi_words = len(words) > SELECT_MI_FUNCTION_HEAD
+        var staged = mi_stage(prog, MiProgram(n, Int(words[9]) if mi_words else _MI_NEIGHBORS,
+            Int(words[10]) if mi_words else 0, score == SELECT_SCORE_MI_CLASSIF,
             words[6] != 0.0, (fam & _IDN_STATS_BLOCKED) != 0, cont^, List[Int](), 0, 1, n, counts^, -1,
             CatBlock(-1, 0, 0, -1, 0), List[Int]()))
         out.scores = staged.outc
@@ -638,7 +650,16 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
     (one program) and their check, then the one scoring program with the
     top-k stages on its float32 scores; then the door's k range refusal."""
     var discrete_target = Int(slot[].words[1]) == SELECT_SCORE_MI_CLASSIF
-    mi_check_neighbors(_MI_NEIGHBORS)
+    # The public function (lane L6g): its words carry n_neighbors and one discrete word per column of X.
+    var mi_words = len(slot[].words) > SELECT_MI_FUNCTION_HEAD
+    if mi_words and len(slot[].words) != SELECT_MI_FUNCTION_HEAD + d:
+        raise Error("member ABI: a mutual_info member takes one discrete word per column of X")
+    var discrete = 0
+    if mi_words:
+        for j in range(d):  # driver-loop: over the column kinds (feature count)
+            if slot[].words[SELECT_MI_FUNCTION_HEAD + j] != 0.0:
+                discrete += 1
+    mi_check_neighbors(Int(slot[].words[9]) if mi_words else _MI_NEIGHBORS)
     mi_check_shape(n, d)
     var r3 = slot[].words[4] != 0.0
     var counts = List[Int]()
@@ -650,7 +671,10 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
         counts = mi_int_words(Int(counted.unsafe_ptr()), tot, classes)
         _ = counted^  # the arena lives through the reads above
         _ = len(pc.consts_f)
-        mi_class_check(counts, True)
+        mi_class_check(counts, discrete < d)  # the door's `len(cont) > 0`
+    if discrete > 0:
+        _fit_mi_discrete(slot, call, n, d, counts^, y_at, scoped)
+        return
     var prog = EncProgram(r3)
     var staged = _kbest_stage(prog, n, d, slot[].words, call[].classes, counts^)
     var mo = staged.mask
@@ -680,6 +704,101 @@ def _fit_kbest_mi(slot: _Slot, call: _Call, n: Int, d: Int, k: Int, keep_all: Bo
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _transform_select(slot, call)
+
+
+def _fit_mi_discrete(slot: _Slot, call: _Call, n: Int, d: Int, var counts: List[Int], y_at: Int,
+    scoped: Bool) raises:
+    """The public mutual_info_* with discrete columns (lane L6g, pyout-w6-FW): the encode owner's
+    `prep_mutual_info_call` after its class counts (bindings/prep_mutual_info_native_door.mojo :187-215 at
+    7ecb14b958), MOVED: the continuous block gathered from X (one program, when a column is continuous), the
+    discrete block gathered (one program), its categories fitted (the door's `_cat_fit`: the packed route where the
+    image has it, then its fallback; `cat_auto_held` / `cat_auto_state`, the door's `_cat_fit_pack` and
+    `_category_build` over the same words), a continuous target's discrete-column refusal, the scoring program
+    (`mi_stage`, the same request: owners renumbered, each record the same words) and its scores scattered to their
+    columns (`mi_scatter`) into the state's SCORES block. X is owner 0, y owner 1; the gathered blocks, the category
+    block and its size words are the next owners. Each block is one run's host words, read in place by the next run
+    (the door copied each into an Array first: the same words)."""
+    if (call[].flags & SELECT_SCORES_IN_ARENA) != 0:
+        raise Error("member ABI: mutual_info with discrete columns leaves its scores in the state (no "
+                    + "SELECT_SCORES_IN_ARENA: the scoring arena's size is known after the category fit)")
+    var mask = List[Bool](capacity=d)
+    for j in range(d):  # driver-loop: over the column kinds (feature count)
+        mask.append(slot[].words[SELECT_MI_FUNCTION_HEAD + j] != 0.0)
+    var columns = mi_columns(mask)
+    var cont = columns[0].copy()
+    var disc = columns[1].copy()
+    var dd = len(disc)
+    var discrete_target = Int(slot[].words[1]) == SELECT_SCORE_MI_CLASSIF
+    var r3 = slot[].words[4] != 0.0
+    var stats_blocked = (len(cont) > 0 or not discrete_target) and (Int(slot[].words[3]) & _IDN_STATS_BLOCKED) != 0
+    # the door's `_mi_gather(values, cont)` (when a column is continuous), then `_mi_gather(values, disc)`
+    var cont_run = Optional[HostZeroArena](None)
+    var cont_at = 0
+    if len(cont) > 0:
+        var gc = EncProgram(r3)
+        var at = mi_gather_stage(gc, 0, n, d, cont)
+        cont_run = Optional[HostZeroArena](prep_enc_run(call, gc, List[Int](), 0, scoped))
+        _ = len(gc.consts_f)  # the program's own input words live past the run
+        cont_at = Int(cont_run.value().unsafe_ptr()) + 4 * at
+    var gd = EncProgram(r3)
+    var disc_offset = mi_gather_stage(gd, 0, n, d, disc)
+    var disc_run = prep_enc_run(call, gd, List[Int](), 0, scoped)
+    _ = len(gd.consts_f)
+    var xd_at = Int(disc_run.unsafe_ptr()) + 4 * disc_offset
+    # the door's `_fit_categories(xd)`: `_cat_fit`'s route order over the discrete block (owner 1 here)
+    var packed = Int(slot[].words[11]) - 1
+    var fallback = Int(slot[].words[12])
+    var held: List[Int] = [xd_at]
+    var cprog = EncProgram(r3)
+    var cplan = cat_fit_stage(cprog, CatFit(n, dd, 1, -1, packed if packed >= 0 else fallback))
+    var cats_run = prep_enc_run(call, cprog, held, 0, scoped)
+    _ = len(cprog.consts_f)
+    if packed >= 0 and not cat_auto_held(Int(cats_run.unsafe_ptr()), cplan, dd):
+        var again = EncProgram(r3)
+        cplan = cat_fit_stage(again, CatFit(n, dd, 1, -1, fallback))
+        cats_run = prep_enc_run(call, again, held, 0, scoped)
+        _ = len(again.consts_f)
+    var state = cat_auto_state(Int(cats_run.unsafe_ptr()), cplan, n, dd)
+    _ = cats_run^  # the category words were read into `state` above
+    var kx = state.sizes.copy()
+    if not discrete_target:
+        mi_discrete_check(kx, disc, n)
+    # `_category_build`'s size words (max(dd, 1) float32 words)
+    var sizes = List[Float32](length=max(dd, 1), fill=Float32(0))
+    for j in range(dd):  # driver-loop: over the per-column category counts (discrete feature count)
+        sizes[j] = Float32(kx[j])
+    var seconds: List[Int] = [y_at]
+    var x_owner = -1
+    if len(cont) > 0:
+        seconds.append(cont_at)
+        x_owner = len(seconds)
+    seconds.append(xd_at)
+    var xd_owner = len(seconds)
+    seconds.append(Int(state.block.unsafe_ptr()))
+    var block_owner = len(seconds)
+    seconds.append(Int(sizes.unsafe_ptr()))
+    var sizes_owner = len(seconds)
+    var prog = EncProgram(r3)
+    var staged = mi_stage(prog, MiProgram(n, Int(slot[].words[9]), Int(slot[].words[10]), discrete_target,
+        slot[].words[6] != 0.0, stats_blocked, cont.copy(), disc.copy(), x_owner, 1, n, counts^, xd_owner,
+        CatBlock(block_owner, len(state.block), state.kmax, sizes_owner, max(dd, 1)), kx^))
+    var arena = prep_enc_run(call, prog, seconds, 0, scoped)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    # Every buffer the runs above read lives to here (Mojo frees a local at its last named use).
+    _ = len(state.block)
+    _ = len(sizes)
+    _ = disc_run^
+    if cont_run:
+        _ = cont_run.value().unsafe_ptr()
+    slot[].clear()
+    slot[].variances = List[Float32](length=d, fill=Float32(0))
+    mi_scatter(Int(arena.unsafe_ptr()), staged, cont, disc, Int(slot[].variances.unsafe_ptr()))
+    _ = arena^
+    slot[].support = List[Float32](length=d, fill=Float32(1))
+    slot[].features = d
+    slot[].scalars = [Float64(d)]
+    _keep_columns(slot)
+    slot[].fitted = True
 
 
 def _transform_select(slot: _Slot, call: _Call) raises:
@@ -876,8 +995,12 @@ def _select_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count != SELECT_VARIANCE_PARAM_COUNT:
                 raise Error("member ABI: a VarianceThreshold member takes four parameters")
         elif source[0] == Float64(SELECT_KIND_KBEST):
-            if call[].param_count != SELECT_KBEST_PARAM_COUNT and call[].param_count != SELECT_KBEST_SCORE_COUNT:
-                raise Error("member ABI: a SelectKBest member takes seven parameters (nine: a score function's)")
+            if (call[].param_count != SELECT_KBEST_PARAM_COUNT and call[].param_count != SELECT_KBEST_SCORE_COUNT
+                    and not (call[].param_count > SELECT_MI_FUNCTION_HEAD
+                             and (source[1] == Float64(SELECT_SCORE_MI_CLASSIF)
+                                  or source[1] == Float64(SELECT_SCORE_MI_REGRESSION)))):
+                raise Error("member ABI: a SelectKBest member takes seven parameters (nine: a score function's; "
+                            + "thirteen and a word per column: mutual_info's)")
             if source[1] < 0.0 or source[1] > 5.0:
                 raise Error("member ABI: unknown SelectKBest score_func code")
         else:

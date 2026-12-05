@@ -68,7 +68,7 @@ from providers.python.select_public_door import rfe_public_transform
 from bindings.prep_stateless_words_unpack import _fam
 from bindings.prep_encode_words_unpack import _seed64
 from bindings.prep_encode_native_door import (
-    EncProg, _fit_categories, _take1, _take2, _default_mode, _cat_block, _record_sizes)
+    EncProg, _take1, _take2, _default_mode, _record_sizes)
 # Lane pyout-w5-L6: `_category_build` moved unchanged to this leaf.
 from bindings.prep_encode_cats_unpack import _category_build
 from bindings.prep_encode_words_unpack import IDN_STATS_BLOCKED

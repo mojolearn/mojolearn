@@ -282,76 +282,13 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
 
 
 # ---------------------------------------------------------------- categories
-def _cat_fit_pack(ran: PythonObject, plan: CatFitPlan, n: Int, d: Int, context: PythonObject) raises -> PythonObject:
-    """PACK of a category fit: the list of the d float32 category Arrays;
-    None when a packed plan did not hold the values (a column that does not
-    suit the presence flags, or more values than the packed region)."""
-    # Lane L6g (pyout-w6-FW): the packed plan's check (its overflow flags, then its counts against the region) is
-    # the one typed body the Prep member's category fit reads (bindings/prep_encode_cats_run.mojo `cat_auto_held`,
-    # the same words in the same order; this door held a copy of it). What is left here is PACK: one float32 Array
-    # per column, sliced from the run's words by its count word.
-    var out = Python.list()
-    if not cat_auto_held(Int(py=ran[0][1]), plan, d):
-        return PythonObject(None)
-    var o = 0
-    for c in range(d):  # list-output: one Array per column of the public category list (feature count)
-        var count = Int(_word(ran, plan.counts + c))
-        _ = py_call(out.append, _take1(ran, (plan.values + o) if plan.packed else (plan.values + c * n), count,
-                                       context))
-        o += count
-    return out
-
-
-def _cat_fit_try(values: PythonObject, words: List[Float64], n: Int, d: Int, route: Int, entries: PythonObject,
-                 caps: XprepCaps, context: PythonObject) raises -> PythonObject:
-    """One category fit program on `route`: X as `xprep_values` converted it
-    (an owner of the program), or, when `values` is None, the n label words
-    `words` as program-owned float32 words (one column)."""
-    # UNPACK
-    var p = EncProg()
-    var x = NONE
-    var held = NONE
-    if values is None:
-        held = p.prog.put_floats(words)
-    else:
-        x = p.own_x(values)
-    # RUN: the typed stages (bindings/prep_encode_cats_run.mojo), then the typed run.
-    var plan = cat_fit_stage(p.prog, CatFit(n, d, x, held, route))
-    var ran = p.run_caps(entries, context, caps)
-    # PACK
-    return _cat_fit_pack(ran, plan, n, d, context)
-
-
-def _cat_fit(values: PythonObject, words: List[Float64], n: Int, d: Int, mode: PythonObject, entries: PythonObject,
-             caps: XprepCaps, context: PythonObject) raises -> PythonObject:
-    # The image's route, read once: the packed program first where the FAST
-    # image has it, then the sort with a run scan or with unique_cols.
-    var fast = _fast_unique(mode, entries)
-    var cls2 = _cls2_cat(mode, entries)
-    if (cls2 & 1) != 0 and fast:
-        var got = _cat_fit_try(values, words, n, d, CAT_FIT_PACK_PRESENT if (cls2 & 2) != 0 else CAT_FIT_PACK_SORT,
-                               entries, caps, context)
-        if got is not None:
-            return got
-    return _cat_fit_try(values, words, n, d, CAT_FIT_SCAN if fast else CAT_FIT_UNIQUE, entries, caps, context)
-
-
-def _fit_categories_caps(values: PythonObject, mode: PythonObject, entries: PythonObject, caps: XprepCaps,
-                         context: PythonObject) raises -> PythonObject:
-    """`_fit_categories`: per column the sorted distinct values (-0.0 folded
-    into 0.0), on the image and capabilities of the estimator's operation."""
-    return _cat_fit(values, List[Float64](), Int(py=values[3]), Int(py=values[4]), mode, entries, caps, context)
-
-
-# Lane L6g: `_fit_category_words` (the label owner's numeric list fit) is deleted: its last caller, LabelEncoder's
-# list fit, runs on the Prep member kind 18 (core/prep_member.mojo `_fit_label_words` / `_label_cat_try`, the same
-# category program); whole-repo rg: its definition and one unused import only. Recoverable at 7ecb14b958.
-
-
-def _fit_categories(values: PythonObject, mode: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
-    # `_fit_categories_caps` for a stateless caller (no estimator route): the
-    # image's capabilities read from `entries` by name.
-    return _fit_categories_caps(values, mode, entries, xprep_caps(entries), context)
+# Lane L6g (pyout-w6-FW): the door's category fit is deleted: `_fit_category_words` (its last caller,
+# LabelEncoder's list fit, runs on the Prep member kind 18: `_fit_label_words` / `_label_cat_try`), and
+# `_fit_categories`, `_fit_categories_caps`, `_cat_fit`, `_cat_fit_try`, `_cat_fit_pack` (their last caller,
+# mutual_info's discrete block, runs on the Select member: core/select_member.mojo `_fit_mi_discrete`, the same
+# route order, `cat_fit_stage`, `cat_auto_held` and `cat_auto_state` over the same words). Whole-repo rg: no other
+# caller (bindings/prep_select_native_door.mojo imported two of these names unused; its import is trimmed).
+# Recoverable at 7ecb14b958.
 
 
 # Lane pyout-w5-L6: `_f32_array` moved unchanged to bindings/prep_encode_cats_pack.mojo. Wave 5b: its last users
@@ -365,14 +302,8 @@ def _fit_categories(values: PythonObject, mode: PythonObject, entries: PythonObj
 # `_CAT_SLOT`) moved unchanged, with its rationale, to bindings/prep_encode_cats_unpack.mojo.
 
 
-def _cat_block(mut p: EncProg, record: PythonObject, sizes: Bool) raises -> CatBlock:
-    """UNPACK of a category record (`_category_record`) for a typed stage
-    builder: its (d, kmax) block and, with `sizes`, its per-column size
-    words become owners of this program."""
-    var words = Int(py=record[6])
-    var block = p.own(record[2], words)
-    var count = max(len(record[4]), 1)
-    return CatBlock(block, words, Int(py=record[3]), p.own(record[5], count) if sizes else NONE, count if sizes else 0)
+# Lane L6g: `_cat_block` (a category record's block and size words as owners of a door program) is deleted with its
+# last caller, mutual_info's program (whole-repo rg: the Prep member's `_cat_block` is its own, over a state).
 
 
 # Lane pyout-w5-L6: `_group_lists` and `_record_sizes` moved unchanged to bindings/prep_encode_cats_unpack.mojo
