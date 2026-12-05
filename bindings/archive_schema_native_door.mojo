@@ -187,6 +187,7 @@ from core.native_archive_cholesky import NativeCholeskyArchiveSaved, native_chol
 from bindings.classical_keys_unpack import classical_keys
 from core.native_archive_writer import native_archive_cd_members, native_archive_forest_members
 from core.native_archive_writer import native_archive_pca_members, native_archive_tsvd_members
+from core.native_archive_writer import native_archive_kde_members, native_archive_dbscan_members, native_archive_gmm_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1487,9 +1488,153 @@ def _typed_save_decomposition(fields: PythonObject, path: PythonObject, name: St
     return path
 
 
+def _typed_flat(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> PythonObject:
+    """A `flat` step's value, as the interpreter made it: the field's C-order
+    bytes in a new 1-D Array of its dtype (kept here, with its copy, so the
+    dtype admission of `_store_code` refuses what it refused)."""
+    var parts = _schema_bytes(_schema_value(fields, PythonObject(field), name), context)
+    var width = Int(py=py_call(context["array_type"], _store_code(parts[0])).itemsize)
+    return _schema_copy(parts[1], parts[0], 0, len(parts[1]) // width, context)
+
+
+def _typed_dim(fields: PythonObject, field: String, axis: Int, name: String, context: PythonObject) raises -> Int:
+    """A `("dim", field, axis)` item (`_schema_whole`)."""
+    var shape = _schema_shape(_schema_value(fields, PythonObject(field), name), context)
+    return shape[axis]
+
+
+def _typed_write(word: String, path: PythonObject, names: List[String], values: List[PythonObject],
+                 name: String, fast: Bool, ints: List[Int], reals: List[Float64],
+                 context: PythonObject) raises -> PythonObject:
+    """Open the file (after every field refusal), unpack the caller-object
+    members in name order, ONE core writer call for `word` with the typed
+    words (`ints` / `reals` in the writer's documented order), write."""
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = _typed_admit(names, values, context, pins)
+        if word == "kde":
+            members = native_archive_kde_members(admitted^, name, fast, reals[0], ints)
+        elif word == "dbscan":
+            members = native_archive_dbscan_members(admitted^, name, fast, reals[0], ints)
+        elif word == "gmm":
+            members = native_archive_gmm_members(admitted^, name, fast, ints, reals)
+        else:
+            raise Error("RuntimeError: unknown native save writer " + word)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+    _ = values
+    return path
+
+
+def _typed_save_kde(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """KernelDensity (python/mojolearn/density.py): fitted(_x), head, kernel,
+    metric, x, bandwidth, meta (setflag _w), weights when _w is set."""
+    _typed_fitted(fields, "_x", name)
+    var fast = _typed_mode(fields, context)
+    var kernel = _typed_text(fields, "kernel", name, False)
+    var metric = _typed_text(fields, "metric", name, False)
+    var x = _typed_field(fields, "_x", name)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "bandwidth", name, context))
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_samples_fit_", name, context))
+    ints.append(0 if _schema_value(fields, PythonObject("_w"), name) is None else 1)
+    var names: List[String] = ["kernel", "metric"]
+    var values: List[PythonObject] = [kernel, metric]
+    if _schema_has(fields, PythonObject("_w")) and _schema_value(fields, PythonObject("_w"), name) is not None:
+        names.append("weights")
+        values.append(_typed_field(fields, "_w", name))
+    names.append("x")
+    values.append(x)
+    return _typed_write("kde", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_dbscan(fields: PythonObject, path: PythonObject, name: String,
+                       context: PythonObject) raises -> PythonObject:
+    """DBSCAN (python/mojolearn/density.py): fitted(labels_), need_true
+    prediction_data, need_set components_, head, metric (lower), algorithm,
+    components, core_sample_indices, core_labels, labels, eps, meta."""
+    var unstored = PythonObject(
+        "mojolearn DBSCAN.save: prediction data was not stored; fit with DBSCAN(prediction_data=True). A model "
+        + "without it can label no new row, so there is nothing a saved file could serve")
+    _typed_fitted(fields, "labels_", name)
+    var stored = PythonObject("prediction_data")
+    if not _schema_has(fields, stored) or not _schema_truth(_schema_value(fields, stored, name), context):
+        _schema_fail(PythonObject("ValueError"), unstored, name)
+    var held = PythonObject("components_")
+    if not _schema_has(fields, held) or _schema_value(fields, held, name) is None:
+        _schema_fail(PythonObject("ValueError"), unstored, name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, True)
+    var algorithm = _typed_text(fields, "algorithm", name, False)
+    var components = _typed_field(fields, "components_", name)
+    var indices = _typed_field(fields, "core_sample_indices_", name)
+    var core_labels = _typed_field(fields, "_core_labels", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "eps", name, context))
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_samples_fit_", name, context))
+    ints.append(_typed_int(fields, "min_samples", name, context))
+    var names: List[String] = ["algorithm", "components", "core_labels", "core_sample_indices", "labels", "metric"]
+    var values: List[PythonObject] = [algorithm, components, core_labels, indices, labels, metric]
+    return _typed_write("dbscan", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_gmm(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """GaussianMixture (python/mojolearn/mixture.py): fitted(weights_),
+    refuse_set _ext, need means_, head, covariance_type, init_params,
+    weights, means / covariances / precisions_cholesky (flat), log_det_chol,
+    ints, reals."""
+    _typed_fitted(fields, "weights_", name)
+    var ext = PythonObject("_ext")
+    if _schema_has(fields, ext) and _schema_value(fields, ext, name) is not None:
+        _schema_fail(PythonObject("NotImplementedError"), PythonObject(
+            "mojolearn GaussianMixture: save() carries the default fit's model format only; a fit with the "
+            + "options routed to x_cluster is not saved (x_cluster/NOT_IMPLEMENTED.tsv)"), name)
+    if not _schema_has(fields, PythonObject("means_")):
+        _schema_fail(PythonObject("AttributeError"), PythonObject("'{cls}' object has no attribute 'means_'"), name)
+    var fast = _typed_mode(fields, context)
+    var covariance_type = _typed_text(fields, "covariance_type", name, False)
+    var init_params = _typed_text(fields, "init_params", name, False)
+    var weights = _typed_field(fields, "weights_", name)
+    var means = _typed_flat(fields, "means_", name, context)
+    var covariances = _typed_flat(fields, "covariances_", name, context)
+    var precisions = _typed_flat(fields, "precisions_cholesky_", name, context)
+    var log_det = _typed_field(fields, "log_det_chol_", name)
+    var ints = List[Int]()
+    ints.append(_typed_dim(fields, "means_", 0, name, context))
+    ints.append(_typed_dim(fields, "means_", 1, name, context))
+    ints.append(_typed_int(fields, "n_iter_", name, context))
+    ints.append(1 if _typed_bool(fields, "converged_", name, context) else 0)
+    ints.append(_typed_int(fields, "max_iter", name, context))
+    ints.append(_typed_int(fields, "random_state", name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "lower_bound_", name, context))
+    reals.append(_typed_float(fields, "tol", name, context))
+    reals.append(_typed_float(fields, "reg_covar", name, context))
+    var names: List[String] = ["covariance_type", "covariances", "init_params", "log_det_chol", "means",
+                               "precisions_cholesky", "weights"]
+    var values: List[PythonObject] = [covariance_type, covariances, init_params, log_det, means, precisions, weights]
+    return _typed_write("gmm", path, names, values, name, fast, ints, reals, context)
+
+
 def _typed_save(word: String, fields: PythonObject, path: PythonObject, name: String,
                 context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "kde":
+        return _typed_save_kde(fields, path, name, context)
+    if word == "dbscan":
+        return _typed_save_dbscan(fields, path, name, context)
+    if word == "gmm":
+        return _typed_save_gmm(fields, path, name, context)
     if word == "pca" or word == "tsvd":
         return _typed_save_decomposition(fields, path, name, context, word == "pca")
     if word == "cd":

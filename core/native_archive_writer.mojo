@@ -182,6 +182,51 @@ def native_archive_pca_members(var admitted: List[NativeArchiveMember], estimato
     return admitted^
 
 
+def native_archive_kde_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               bandwidth: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+    """KernelDensity save (`mojolearn-kde-1`; read by native_archive_kde_plan).
+    `admitted` in name order: kernel, metric (texts), weights (when the
+    model holds sample weights), x. Typed: head, bandwidth <f8 [bandwidth],
+    meta <i8 [n_features_in_, n_samples_fit_, weights held]."""
+    archive_head_named(admitted, ARCHIVE_KDE_FORMAT, estimator, fast)
+    var one: List[Float64] = [bandwidth]
+    archive_add_named(admitted, archive_f64_words("bandwidth", one))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_dbscan_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                  eps: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+    """DBSCAN save (`mojolearn-dbscan-1`; read by native_archive_dbscan_plan).
+    `admitted` in name order: algorithm (text), components, core_labels,
+    core_sample_indices, labels, metric (lower-cased text). Typed: head,
+    eps <f8 [eps], meta <i8 [n_features_in_, n_samples_fit_, min_samples]."""
+    archive_head_named(admitted, ARCHIVE_DBSCAN_FORMAT, estimator, fast)
+    var one: List[Float64] = [eps]
+    archive_add_named(admitted, archive_f64_words("eps", one))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_gmm_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
+    """GaussianMixture save (`mojolearn-gmm-1`; read by
+    native_archive_mixture_plan). `admitted` in name order: covariance_type
+    (text), covariances (flat), init_params (text), log_det_chol, means
+    (flat), precisions_cholesky (flat), weights. Typed: head, ints <i8
+    [k, d, n_iter_, converged_, max_iter, random_state], reals <f8
+    [lower_bound_, tol, reg_covar]."""
+    archive_head_named(admitted, ARCHIVE_GMM_FORMAT, estimator, fast)
+    archive_add_named(admitted, archive_i64_words("ints", ints))
+    archive_add_named(admitted, archive_f64_words("reals", reals))
+    return admitted^
+
+
+comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
+comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
+comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"
+
+
 def native_archive_tsvd_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                 meta: List[Int]) -> List[NativeArchiveMember]:
     """`admitted` in name order: algorithm (text), components,
