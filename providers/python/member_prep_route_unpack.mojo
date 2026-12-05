@@ -262,7 +262,8 @@ def prep_sc_hvg_state(fields: PythonObject, plan: MemberPlan, d: Int, k: Int, cs
     `_hvg_raw`, in the door's read), and the other table when it is usable (read by a later transform of the other
     form; an empty block otherwise, never refused here: the member's transform refuses a table shorter than its
     read). `k` is the n_highly_variable_ the door read first, `d` X's width (checked by the door). The caller keeps
-    the two field objects pinned by its owner (they stay in the fields: case (b) of the hold recipe), or frees."""
+    the two field objects pinned by its owner and re-points each table the state took whole at its view (lane
+    pyout-w6-L6e), or frees."""
     var idx_obj = PythonObject(None)
     var inv_obj = PythonObject(None)
     var idx_at = 0
