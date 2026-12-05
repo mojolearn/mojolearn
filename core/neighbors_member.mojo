@@ -1863,7 +1863,8 @@ def _ivf_fit(slot: _SlotPtr, call: _CallPtr) raises:
         handle = ivf_build_run(key, IvfBuildRequest(call[].x.data, spans^, IvfIndexWords(n, dim, n_lists, metric),
                                                     Int(words[4]), Int(words[5])))
     else:
-        handle = ivf_prepare_run(key, spans^, IvfIndexWords(n, dim, n_lists, metric), False)
+        # A read argument: passed as the other callers pass it (bindings/ivf_ops_native_door.mojo:81).
+        handle = ivf_prepare_run(key, spans, IvfIndexWords(n, dim, n_lists, metric), False)
     if handle <= 0:
         # Unreachable (both registries mint handles from 1); a state never holds a handle it cannot release.
         raise Error("RuntimeError: mojolearn IVFIndex: the IVF image kept no resident index")
