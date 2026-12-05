@@ -20,18 +20,22 @@ bindings/neighbors_ann_native_door.mojo `ivf_release_held`, the native
 finalizer bindings/host_archive_lifetime_door.mojo), with a borrowed mark for
 the twin.
 
-THE KEY (the owner's `views`, 17 words): the (data address, identity) pairs
-of `centers_`, `center_norms_`, `list_offsets_`, `list_indices_`,
+THE KEY (the owner's `views`, 17 words or more): the (data address, identity)
+pairs of `centers_`, `center_norms_`, `list_offsets_`, `list_indices_`,
 `list_data_` (-1, -1 for a device index whose list vectors are not on the
 host: `_device_list_data`), then n_rows_, n_features_in_, n_lists_,
 metric_code_, the IVF table key word of the image, then the (address,
-identity) pair of the list vectors last exported from the state into its
-estimator (-1, -1: none). The query's key is the first 15 words; it hits when
-they are the owner's, the list-vector pair matching either the fifth pair or
-the exported one (the old door rewrote its tuple's fifth key at an export, so
-a search after `clone`, pickling or a shard split reused the handle; the
-owner may be shared with a twin, so it is never rewritten, the export is
-recorded beside it). The owner PINS every keyed array (case (b) of THE OBJECT
+identity) pairs of the list vectors exported from the state into an
+estimator holding it (-1, -1: none yet; one pair per export, at most one per
+holder, since an export clears that holder's `_device_list_data`). The
+query's key is the first 15 words; it hits when they are the owner's, the
+list-vector pair matching either the fifth pair or an exported one (the old
+door rewrote its tuple's fifth key at an export, so a search after `clone`,
+pickling or a shard split reused the handle; the owner may be shared with a
+twin, so no recorded pair is ever rewritten: audit AIVF, wave 6, made the
+record a list, because a twin's export overwrote its source's and the
+source's next search prepared again, which the old per-estimator tuples
+never did). The owner PINS every keyed array (case (b) of THE OBJECT
 KEY, bindings/member_held_view_door.mojo): their identities are not reused
 while it lives. The arrays are not views of the owner, so no cycle.
 
@@ -93,7 +97,8 @@ def ivf_held_hit(owner: PythonObject, keys: List[Int]) raises -> Bool:
     """Whether `owner`'s state is the index of the arrays and words `keys`
     names (THE KEY above): one compare per word."""
     var native = owner.downcast_value_ptr[MemberHeldOwner]()
-    if len(keys) != IVF_HELD_QUERY_WORDS or len(native[].views) != IVF_HELD_OWNER_WORDS:
+    var held = len(native[].views)
+    if len(keys) != IVF_HELD_QUERY_WORDS or held < IVF_HELD_OWNER_WORDS:
         return False
     for i in range(IVF_HELD_QUERY_WORDS):  # small-loop(the fixed key words)
         if i == 8 or i == 9:
@@ -102,7 +107,14 @@ def ivf_held_hit(owner: PythonObject, keys: List[Int]) raises -> Bool:
             return False
     if native[].views[8] == keys[8] and native[].views[9] == keys[9]:
         return True
-    return keys[8] != -1 and native[].views[15] == keys[8] and native[].views[16] == keys[9]
+    if keys[8] == -1:
+        return False
+    var at = IVF_HELD_QUERY_WORDS
+    while at + 1 < held:  # small-loop(the recorded exports: one per holder of the owner, one in general)
+        if native[].views[at] == keys[8] and native[].views[at + 1] == keys[9]:
+            return True
+        at += 2
+    return False
 
 
 def ivf_held_state(owner: PythonObject) raises -> Int:
@@ -145,12 +157,18 @@ def ivf_held_export(owner: PythonObject, address: Int, rows: Int, cols: Int) rai
 
 def ivf_held_exported(owner: PythonObject, data: PythonObject, address: Int) raises:
     """Record `data` (the list vectors just exported from the owner's state
-    into its estimator) beside the owner's key, and pin it."""
+    into an estimator holding it) beside the owner's key, and pin it. A pair
+    already recorded is never rewritten (the owner may be a cross-device
+    twin's too: each holder's export keeps its own pair)."""
     var native = owner.downcast_value_ptr[MemberHeldOwner]()
-    if len(native[].views) != IVF_HELD_OWNER_WORDS:
+    if len(native[].views) < IVF_HELD_OWNER_WORDS:
         return
-    native[].views[15] = address
-    native[].views[16] = Int(data._obj_ptr)
+    if native[].views[IVF_HELD_QUERY_WORDS] == -1:
+        native[].views[IVF_HELD_QUERY_WORDS] = address
+        native[].views[IVF_HELD_QUERY_WORDS + 1] = Int(data._obj_ptr)
+    else:
+        native[].views.append(address)
+        native[].views.append(Int(data._obj_ptr))
     native[].pins = Python.tuple(native[].pins, data)
 
 
