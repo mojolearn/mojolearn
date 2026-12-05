@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The native owner of one cached GCNConv / SAGEConv graph (audit lane ACNN, wave 6).
 
-The graph build on a cache miss runs Python-free (x_cnn/graph_layer_run.mojo `gcn_graph_store_run` /
-`sage_graph_store_run`, the GIL released once) into one `GraphStore`. `graph_store_publish` moves it into ONE
+The graph build on a cache miss runs Python-free over native storage (x_cnn/graph_layer_run.mojo: the caller's
+edge arrays read with the GIL held, then `gcn_graph_store_finish` / `sage_graph_store_finish` with the GIL released
+once) into one `GraphStore`. `graph_store_publish` moves it into ONE
 `GraphStoreOwner` and publishes each buffer as an array view pinned by that owner
 (bindings/member_view_array_pack.mojo `member_view_array`: a mojolearn Array over the words whose `_pin` is the
 owner, as an exact ndarray when NumPy is connected), the record bindings/xcnn_graph_native_door.mojo

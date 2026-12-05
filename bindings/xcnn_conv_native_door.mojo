@@ -81,6 +81,18 @@ def _snapshot(value: PythonObject, name: String, context: PythonObject) raises -
     return xcnn_reshape(admitted, xcnn_shape(admitted), context)
 
 
+def _held_copy(a: PythonObject, context: PythonObject) raises -> PythonObject:
+    """A copy of the admitted C-ordered float32 array `a`, taken here with
+    the GIL held (`xcnn_slice_f32`, the copy f2ed0dbf1e made per group with
+    `_host_rows` / `xcnn_slice_f32` / `_channels`): a run that then reads it
+    with the GIL released sees the values of one moment, never a buffer
+    another Python thread is writing (audit lane ACNN, second run: the
+    grouped runs of 95d25f1fe5 read the public weight_ / bias_ and a host
+    input in place inside the released window). The same words copied as
+    before, once per call instead of once per group."""
+    return xcnn_slice_f32(a, 0, xcnn_size(xcnn_shape(a)), context)
+
+
 def _weight_pair(fields: PythonObject, context: PythonObject) raises -> PythonObject:
     var nk = xcnn_keys()
     var w = _snapshot(py_item(fields, nk[].k_weight_), "weight_", context)
@@ -314,11 +326,17 @@ def _conv_backward_host(layer: PythonObject, fields: PythonObject, entries: Pyth
     # RUN, one typed call (x_cnn/conv_layer_run.mojo): the pad, every group over whole buffers
     # (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop allocating Python Arrays per group),
     # then the pad's backward
-    var x_addr = xcnn_ptr(x)
+    # the weight copied with the GIL held, as f2ed0dbf1e's per-group `xcnn_slice_f32` copied it (groups 1 included);
+    # a grouped conv's input and gradient channels likewise (`_channels`), unless the run's pad writes our own padded
+    # copy (audit lane ACNN, second run)
+    var w_held = _held_copy(w, context)
+    var x_held = _held_copy(x, context) if groups > 1 and not explicit else x
+    var g_held = _held_copy(g, context) if groups > 1 else g
+    var x_addr = xcnn_ptr(x_held)
     var xp_addr = xcnn_ptr(xp) if explicit else x_addr   # xp is x without explicit padding
     var dxp_addr = xcnn_ptr(dxp)
     var dx_addr = xcnn_ptr(dx) if explicit else dxp_addr
-    var addrs: List[Int] = [xcnn_ptr(w), xcnn_ptr(g), xcnn_ptr(dw), xcnn_ptr(db)]
+    var addrs: List[Int] = [xcnn_ptr(w_held), xcnn_ptr(g_held), xcnn_ptr(dw), xcnn_ptr(db)]
     var gs = xcnn_shape(g)
     with GILReleased(py):
         conv_layer_backward_host_run(key, x_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], dxp_addr,
@@ -328,6 +346,9 @@ def _conv_backward_host(layer: PythonObject, fields: PythonObject, entries: Pyth
     _ = xp
     _ = dxp
     _ = dx
+    _ = w_held
+    _ = x_held
+    _ = g_held
     _set(fields, "_x", x)
     _set(fields, "_xp", xp)
     _save_gradients(fields, dw, db, context)
@@ -420,13 +441,17 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
         # every group in the same call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
         # copying each group's weight slice into a new host Array and its gradients through fresh pieces), the weight
         # read and the gradients written in place in their rows
-        var hosts: List[Int] = [xcnn_ptr(w), xcnn_ptr(dw), xcnn_ptr(db)]
+        # the weight copied with the GIL held, as f2ed0dbf1e's per-group `xcnn_slice_f32` copied it (audit lane ACNN,
+        # second run)
+        var w_held = _held_copy(w, context)
+        var hosts: List[Int] = [xcnn_ptr(w_held), xcnn_ptr(dw), xcnn_ptr(db)]
         with GILReleased(py):
             conv_layer_groups_backward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, gw, ggw, dxgw,
                                                dxp_word, hosts[0], hosts[1], hosts[2], ps, shape, inc, outc, groups,
                                                og, per, prm, dx_word, pad_back)
-        # the weight snapshot (a converted copy when weight_ was not float32 C order) is read by address inside the
-        # call above: named again here (the old per-group loop named it in every iteration)
+        # the weight copy is read by address inside the call above: named again here (the old per-group loop named
+        # its slice in every iteration)
+        _ = w_held
         _ = w
         _save_gradients(fields, dw, db, context)
     _ = dxp  # the padded gradient the run read by handle word (dx is a new tensor when padding is explicit)
@@ -741,10 +766,11 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
         var key = xcnn_ref(entries)
         # every group in the same call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
         # copying each group's weight rows and bias into new host Arrays), the weight rows read in place
-        var w = values[0]
-        var bias = values[1]
+        # copied with the GIL held, as f2ed0dbf1e's per-group `_host_rows` copied them (audit lane ACNN, second run)
+        var w = _held_copy(values[0], context)
+        var bias = _held_copy(values[1], context)
         var hosts: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias)]
-        var wrow = conv_run_row_width(xcnn_shape(w))
+        var wrow = conv_run_row_width(xcnn_shape(values[0]))   # the copy is flat
         with GILReleased(py):
             conv_layer_groups_forward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, ygw, ow, hosts[0],
                                               hosts[1], ps, oshape, inc, outc, groups, og, wrow, prm)
@@ -806,16 +832,21 @@ def xcnn_conv2d_forward_fields(layer: PythonObject, fields: PythonObject, x: Pyt
     # RUN, one typed call (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6: the explicit pad was its own crossing
     # before the weight admission): the pad, then every group over whole buffers (x_cnn/conv_groups_run.mojo;
     # lane typed-core-L9 wave 6: was a door loop allocating a Python Array per group)
-    var w = values[0]
-    var bias = values[1]
-    var a_addr = xcnn_ptr(a)
+    # the weight rows and bias copied with the GIL held, as f2ed0dbf1e's `_host_rows` copied them (every group, groups
+    # 1 included); a grouped conv's host input channels likewise (`_channels`), unless the run's pad writes our own
+    # padded copy (audit lane ACNN, second run)
+    var w = _held_copy(values[0], context)
+    var bias = _held_copy(values[1], context)
+    var a_held = _held_copy(a, context) if groups > 1 and not explicit else a
+    var a_addr = xcnn_ptr(a_held)
     var xp_addr = xcnn_ptr(xp) if explicit else a_addr   # xp is a without explicit padding: one admission, as before
     var addrs: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias), xcnn_ptr(out)]
-    var wrow = conv_run_row_width(xcnn_shape(w))
+    var wrow = conv_run_row_width(xcnn_shape(values[0]))   # the copy is flat: the row width of the weight's shape
     with GILReleased(py):
         conv_layer_forward_host_run(key, a_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], addrs[2], ps,
                                     oshape, groups, cg, og, wrow, prm)
     _ = a
+    _ = a_held
     _ = bias  # keep the Python objects alive through the native call above
     _ = w
     _ = xp

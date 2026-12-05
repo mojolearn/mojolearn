@@ -18,9 +18,10 @@ here as native storage instead of Python arrays.
 `GraphCalls` is what a caller supplies: storage for the published buffers
 (handles) and the x_cnn entry operations. `GraphTableCalls` (native lists,
 the table entry called directly) is the one implementation: the door runs
-the graph build (`gcn_graph_store_run` / `sage_graph_store_run`, which hand
-the published lists over as one `GraphStore`) and the host backwards with
-the GIL released once, and publishes the store as array views pinned by one
+the graph build (the reads of the caller's edge arrays with the GIL held,
+then `gcn_graph_store_finish` / `sage_graph_store_finish`, which hand the
+published lists over as one `GraphStore`) and the host backwards with the
+GIL released once, and publishes the store as array views pinned by one
 native owner (audit lane ACNN, wave 6: the door's own `GraphDoorCalls`
 allocated each buffer as a Python array from inside the run). No Python
 object is read, built or called here.
@@ -146,7 +147,18 @@ def gcn_graph_run[C: GraphCalls](mut calls: C, edges: GraphEdges, n: Int, weight
     """`GCNConv._graph(n, edge_index, edge_weight)`: the edge weights (ones
     when `weight` is 0, else a copy of the `weight_count` float32 values at
     `weight`), the self loops when normalizing with them, both CSR views, the
-    weights gathered into the forward view, and the normalization."""
+    weights gathered into the forward view, and the normalization.
+    `gcn_graph_weights` then `gcn_graph_from_weights` (the door runs the
+    first, which reads the caller's edge weights, with the GIL held)."""
+    var wv = gcn_graph_weights(calls, edges, weight, weight_count)
+    return gcn_graph_from_weights(calls, edges, wv[0], wv[1], n, normalize, add_self_loops, improved, graph_route)
+
+
+def gcn_graph_weights[C: GraphCalls](mut calls: C, edges: GraphEdges, weight: Int,
+                                     weight_count: Int) raises -> Tuple[Int, Int]:
+    """The edge weights into a new float32 buffer: ones when `weight` is 0,
+    else a copy of the `weight_count` values at `weight` (the caller's
+    array), with the count refusal; (handle, count)."""
     var e = edges.count
     var w: Int
     var w_count: Int
@@ -159,6 +171,18 @@ def gcn_graph_run[C: GraphCalls](mut calls: C, edges: GraphEdges, n: Int, weight
         w_count = weight_count
         graph_run_slice(calls.address(w), weight, 0, weight_count)
     graph_run_check_edge_weight(w_count, e)
+    return (w, w_count)
+
+
+def gcn_graph_from_weights[C: GraphCalls](mut calls: C, edges: GraphEdges, weights: Int, weights_count: Int, n: Int,
+                                          normalize: Bool, add_self_loops: Bool, improved: Bool,
+                                          graph_route: Bool) raises -> GcnGraph:
+    """`gcn_graph_run` after its weights (`gcn_graph_weights`): the self
+    loops, both CSR views, the gather and the normalization. Reads only
+    buffers in `calls`."""
+    var e = edges.count
+    var w = weights
+    var w_count = weights_count
     var src = edges.src
     var dst = edges.dst
     if normalize and add_self_loops:
@@ -200,21 +224,11 @@ struct GraphEdgeWords(ImplicitlyCopyable, Movable):
     var little: Bool
 
 
-def gcn_graph_edges_run[C: GraphCalls](mut calls: C, e: GraphEdgeWords, n: Int, weight: Int, weight_count: Int,
-                                       normalize: Bool, add_self_loops: Bool, improved: Bool,
-                                       graph_route: Bool) raises -> GcnGraph:
-    """GCNConv's graph build on a cache miss as one call (lane FW-CNN, wave 6: bindings/xcnn_graph_native_door.mojo
-    `_gcn_graph` called the edge conversion and the build as two RUN steps): `graph_edges_run`, then
-    `gcn_graph_run`, unchanged."""
-    var edges = graph_edges_run(calls, e.base, e.row_step, e.edge_step, e.count, e.item, e.kind, e.little, n)
-    return gcn_graph_run(calls, edges, n, weight, weight_count, normalize, add_self_loops, improved, graph_route)
-
-
-def sage_graph_edges_run[C: GraphCalls](mut calls: C, e: GraphEdgeWords, n: Int) raises -> GraphViews:
-    """SAGEConv's graph build on a cache miss as one call (lane FW-CNN, wave 6: `xcnn_sage_forward` called the two
-    steps): `graph_edges_run`, then `graph_views_run` over its rows, unchanged."""
-    var edges = graph_edges_run(calls, e.base, e.row_step, e.edge_step, e.count, e.item, e.kind, e.little, n)
-    return graph_views_run(calls, edges.src, edges.dst, n, edges.count)
+def graph_edges_words_run[C: GraphCalls](mut calls: C, e: GraphEdgeWords, n: Int) raises -> GraphEdges:
+    """`graph_edges_run` over the admitted edge view's words: the caller's (2, E) edge index read into int32 rows
+    with the node range refusal. It reads the caller's array: the door runs it with the GIL held, as f2ed0dbf1e
+    did (audit lane ACNN, second run)."""
+    return graph_edges_run(calls, e.base, e.row_step, e.edge_step, e.count, e.item, e.kind, e.little, n)
 
 
 struct GraphStore(Movable):
@@ -268,22 +282,24 @@ def _store_take(mut calls: GraphTableCalls, views: GraphViews, vals: Int) -> Gra
     return store^
 
 
-def gcn_graph_store_run(entry: EntryRef, e: GraphEdgeWords, n: Int, weight: Int, weight_count: Int, normalize: Bool,
-                        add_self_loops: Bool, improved: Bool, graph_route: Bool) raises -> GraphStore:
-    """GCNConv's graph build on a cache miss (`gcn_graph_edges_run`, the same entries, words and order) over native
-    storage (`GraphTableCalls`), the published buffers returned as one `GraphStore` (audit lane ACNN, wave 6: the
-    door's `GraphDoorCalls` allocated each buffer as a Python array from inside this run). No Python: the door runs
-    it with the GIL released once."""
-    var calls = GraphTableCalls(entry)
-    var gv = gcn_graph_edges_run(calls, e, n, weight, weight_count, normalize, add_self_loops, improved, graph_route)
+# GCNConv / SAGEConv's graph build on a cache miss over native storage (`GraphTableCalls`; audit lane ACNN, wave 6:
+# the door's `GraphDoorCalls` allocated each buffer as a Python array from inside the run). The door runs the steps
+# that read the caller's arrays (`graph_edges_words_run`, `gcn_graph_weights`) with the GIL held, as f2ed0dbf1e did,
+# then one of these, which read only buffers in `calls`, with the GIL released; the published buffers come back as
+# one `GraphStore`.
+
+def gcn_graph_store_finish(mut calls: GraphTableCalls, edges: GraphEdges, weights: Int, weights_count: Int, n: Int,
+                           normalize: Bool, add_self_loops: Bool, improved: Bool,
+                           graph_route: Bool) raises -> GraphStore:
+    """`gcn_graph_from_weights` (the same entries, words and order), then the published buffers taken."""
+    var gv = gcn_graph_from_weights(calls, edges, weights, weights_count, n, normalize, add_self_loops, improved,
+                                    graph_route)
     return _store_take(calls, gv.views, gv.vals)
 
 
-def sage_graph_store_run(entry: EntryRef, e: GraphEdgeWords, n: Int) raises -> GraphStore:
-    """SAGEConv's graph build on a cache miss (`sage_graph_edges_run`) over native storage, as
-    `gcn_graph_store_run`."""
-    var calls = GraphTableCalls(entry)
-    var views = sage_graph_edges_run(calls, e, n)
+def sage_graph_store_finish(mut calls: GraphTableCalls, edges: GraphEdges, n: Int) raises -> GraphStore:
+    """`graph_views_run` over the edge rows, then the published buffers taken."""
+    var views = graph_views_run(calls, edges.src, edges.dst, n, edges.count)
     return _store_take(calls, views, -1)
 
 
