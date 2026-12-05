@@ -476,8 +476,18 @@ def neighbors_ann_search(model: PythonObject, kind: Int, args: PythonObject,
                                        indices_address, candidates_address)
         var operation = ann_search_operation(kind, ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH,
                                              ANN_OP_CAGRA_SEARCH)
-        with GILReleased(Python()):
-            _ = ann_search_call(entry, operation, addrs, plan.full_params)
+        try:
+            with GILReleased(Python()):
+                _ = ann_search_call(entry, operation, addrs, plan.full_params)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = q_pin
+            _ = candidates
+            _ = distances
+            _ = indices
+            _ = arrays
+            raise released_error^
     # The queries' finite status word (0 when a cast tested them already).
     admitted_finite_refuse(Int(status[0]), owner, "queries")
     _ = status^
@@ -488,8 +498,20 @@ def neighbors_ann_search(model: PythonObject, kind: Int, args: PythonObject,
                                        Int(py=classical_address(filtered_distances)),
                                        Int(py=classical_address(filtered_indices))]
         var filter_words = ann_filter_params(m, n, selected, k)
-        with GILReleased(Python()):
-            _ = ann_search_call(entry, ANN_OP_FILTER_TOPK, filter_addrs, filter_words)
+        try:
+            with GILReleased(Python()):
+                _ = ann_search_call(entry, ANN_OP_FILTER_TOPK, filter_addrs, filter_words)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = filtered_distances
+            _ = q_pin
+            _ = candidates
+            _ = distances
+            _ = filtered_indices
+            _ = indices
+            _ = arrays
+            raise released_error^
         # These owners are replaced below. Their raw addresses in the call's
         # argument list do not retain the original candidate buffers; keep
         # both alive until native filtering has consumed every candidate.

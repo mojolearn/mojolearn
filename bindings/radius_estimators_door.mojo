@@ -350,14 +350,32 @@ def _compact(triple: PythonObject, skip: Bool, wide: Bool, connectivity: Bool,
     var a_dist = Int(py=classical_address(dist))
     var a_starts = Int(py=classical_address(starts))
     var nnz = 0
-    with GILReleased(Python()):
-        nnz = radius_compact_count_run(a_ptr, a_ids, nq, skip, a_starts)
+    try:
+        with GILReleased(Python()):
+            nnz = radius_compact_count_run(a_ptr, a_ids, nq, skip, a_starts)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = ids
+        _ = dist
+        _ = ptr
+        _ = starts
+        raise released_error^
     var out_ids = family_array(Python.tuple(nnz), "<i8" if wide else "<i4", context)
     var out_data = family_array(Python.tuple(nnz), "<f4", context)
     var a_out_ids = Int(py=classical_address(out_ids))
     var a_out_data = Int(py=classical_address(out_data))
-    with GILReleased(Python()):
-        radius_compact_run(a_ptr, a_ids, a_dist, nq, skip, a_starts, a_out_ids, wide, a_out_data, connectivity)
+    try:
+        with GILReleased(Python()):
+            radius_compact_run(a_ptr, a_ids, a_dist, nq, skip, a_starts, a_out_ids, wide, a_out_data, connectivity)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out_ids
+        _ = out_data
+        _ = ids
+        _ = dist
+        _ = ptr
+        _ = starts
+        raise released_error^
     _ = ptr
     _ = ids
     _ = dist
@@ -516,8 +534,21 @@ def _rn_classify(model: PythonObject, kind: String, source: PythonObject, want_p
     call.classes = n_out
     call.class_counts = Int(table.unsafe_ptr())
     call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = values
+        _ = held
+        _ = proba
+        _ = labels
+        _ = outliers
+        _ = triple
+        _ = counts
+        _ = b
+        raise released_error^
     _ = option  # the member read the words by address
     _ = len(table)  # and the table
     _ = held.keeper  # the owner keeps the state (and its borrowed codes) alive past the vote
@@ -602,8 +633,18 @@ def _rn_regress(model: PythonObject, kind: String, source: PythonObject, binding
     call.dst = MemberMatrix(Int(py=classical_address(out)), nq, n_out)
     call.column_index = MemberMatrix(Int(py=classical_address(counts)), 1, max(nq, 1), MEMBER_I32)
     call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = y_cols
+        _ = out
+        _ = held
+        _ = triple
+        _ = counts
+        _ = b
+        raise released_error^
     _ = option  # the member read the words by address
     _ = held.keeper  # the owner keeps the state (and its borrowed targets) alive past the average
     _ = triple

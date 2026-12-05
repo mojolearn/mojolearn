@@ -108,8 +108,13 @@ def radius_fp_store(model: PythonObject, fields: PythonObject, x: FpInput, code:
     if metric == FP_MINMAX:
         var connection = LofConnection(_fp_xn_binding(model, context))
         var rows = FpRows(x.buf.addr, x.buf.addr, x.rows, x.rows, x.width, metric)
-        with GILReleased(Python()):
-            fp_admit_run(connection.driver, rows, cls_name)
+        try:
+            with GILReleased(Python()):
+                fp_admit_run(connection.driver, rows, cls_name)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = connection
+            raise released_error^
         _ = connection^
     py_setitem(fields, "_index", PythonObject(None))
     py_setitem(fields, "_metric_value", PythonObject(None))
@@ -160,8 +165,13 @@ def _fp_radius_triple(model: PythonObject, binding: PythonObject, rows: FpRows, 
     call.y = MemberMatrix(Int(py=classical_address(ptr)), 1, nq + 1, MEMBER_I32)
     call.column_index = MemberMatrix(Int(off.unsafe_ptr()), 1, len(off), MEMBER_I32)
     call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = ptr
+        raise released_error^
     var nnz = Int(call.value)
     var dist = family_array(Python.tuple(nnz), "<f4", context)
     var wide = family_array(Python.tuple(nnz), "<i8", context)
@@ -169,8 +179,15 @@ def _fp_radius_triple(model: PythonObject, binding: PythonObject, rows: FpRows, 
     call.block = NB_QUERY_RADIUS_FILL
     call.dst = MemberMatrix(Int(py=classical_address(wide)), 1, max(nnz, 1), MEMBER_I64)
     call.weights = MemberMatrix(Int(py=classical_address(dist)), 1, max(nnz, 1))
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = wide
+        _ = dist
+        _ = ptr
+        raise released_error^
     _ = option  # the member read the words by address
     _ = len(off)  # the plan's offsets, read by both passes
     _ = held.keeper

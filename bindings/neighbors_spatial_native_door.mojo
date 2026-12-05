@@ -204,8 +204,14 @@ def _spatial_neighbors(args: PythonObject, context: PythonObject) raises -> Pyth
                                       set_diag, transform, d, grid, n_rings)
     var outcome = SpatialGraphOutcome()
     # RUN
-    with GILReleased(Python()):
-        outcome = spatial_graph_run(connection.driver, request)
+    try:
+        with GILReleased(Python()):
+            outcome = spatial_graph_run(connection.driver, request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x_pin
+        _ = connection
+        raise released_error^
     _ = x  # keep the admitted coordinates alive through the native call above
     _ = x_pin
     # PACK
@@ -372,8 +378,16 @@ def _spatial_autocorr(args: PythonObject, context: PythonObject) raises -> Pytho
                                      mode, transform, n_perms, seed, two_tailed, alternative, corr)
     var outcome = AutocorrOutcome()
     # RUN
-    with GILReleased(Python()):
-        outcome = spatial_autocorr_run(connection.driver, request)
+    try:
+        with GILReleased(Python()):
+            outcome = spatial_autocorr_run(connection.driver, request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x_pin
+        _ = csr
+        _ = connection
+        _ = cols
+        raise released_error^
     _ = x  # keep the admitted values alive through the native call above
     _ = x_pin
     _ = csr^
@@ -571,8 +585,16 @@ def _ripley(args: PythonObject, context: PythonObject) raises -> PythonObject:
                                    wy1)
     var outcome = RipleyOutcome()
     # RUN
-    with GILReleased(Python()):
-        outcome = spatial_ripley_run(connection.driver, request)
+    try:
+        with GILReleased(Python()):
+            outcome = spatial_ripley_run(connection.driver, request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x_pin
+        _ = connection
+        _ = labels
+        _ = support
+        raise released_error^
     _ = x  # keep the admitted inputs alive through the native call above
     _ = x_pin
     _ = support
@@ -653,8 +675,16 @@ def _nhood_enrichment(args: PythonObject, context: PythonObject) raises -> Pytho
                                   Int(py=classical_address(libs)) if has_libs else 0, n, nnz, k, n_perms, seed)
     var outcome = NhoodOutcome()
     # RUN
-    with GILReleased(Python()):
-        outcome = spatial_nhood_run(connection.driver, request)
+    try:
+        with GILReleased(Python()):
+            outcome = spatial_nhood_run(connection.driver, request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = csr
+        _ = connection
+        _ = libs
+        _ = labels
+        raise released_error^
     _ = csr^  # keep the admitted inputs alive through the native call above
     _ = libs
     # PACK: Squidpy's (zscore, count)
@@ -724,8 +754,16 @@ def _co_occurrence(args: PythonObject, context: PythonObject) raises -> PythonOb
                                     Int(py=classical_address(given)) if has_given else 0, n, k, steps)
     var outcome = CooccurOutcome()
     # RUN
-    with GILReleased(Python()):
-        outcome = spatial_cooccur_run(connection.driver, request)
+    try:
+        with GILReleased(Python()):
+            outcome = spatial_cooccur_run(connection.driver, request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = given
+        _ = x_pin
+        _ = connection
+        _ = labels
+        raise released_error^
     _ = x  # keep the admitted inputs alive through the native call above
     _ = x_pin
     _ = given

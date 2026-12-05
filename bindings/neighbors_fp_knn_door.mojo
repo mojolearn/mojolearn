@@ -90,8 +90,15 @@ def knn_fp_fit(model: PythonObject, x_source: PythonObject, code: Int, context: 
     if metric == FP_MINMAX:
         var connection = LofConnection(_fp_xn_binding(model, context))
         var rows = FpRows(x.buf.addr, x.buf.addr, x.rows, x.rows, x.width, metric)
-        with GILReleased(Python()):
-            fp_admit_run(connection.driver, rows, cls_name)
+        try:
+            with GILReleased(Python()):
+                fp_admit_run(connection.driver, rows, cls_name)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = x
+            _ = connection
+            raise released_error^
         _ = connection^
     var columns = x.buf.shape[1]
     py_setitem(fields, "_index", PythonObject(None))

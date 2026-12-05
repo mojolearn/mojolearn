@@ -414,8 +414,19 @@ def _ivf_search(model: PythonObject, kind: PythonObject, args: PythonObject, adm
         if ops_key.on_device():
             _ = member_call(native[].plan.member, MEMBER_OP_PREDICT, call)
         else:
-            with GILReleased(Python()):
-                _ = member_call(native[].plan.member, MEMBER_OP_PREDICT, call)
+            try:
+                with GILReleased(Python()):
+                    _ = member_call(native[].plan.member, MEMBER_OP_PREDICT, call)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = fields
+                _ = owner
+                _ = q_pin
+                _ = ids
+                _ = dist
+                _ = keep
+                _ = count
+                raise released_error^
         _ = words  # the member read the words by address
     _ = owner  # a search in flight keeps the state (and its index) alive
     _ = q
