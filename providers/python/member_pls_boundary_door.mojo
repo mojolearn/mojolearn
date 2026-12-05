@@ -548,14 +548,13 @@ def _query_freeze(fields: PythonObject, name: String) raises:
     f2ed0dbf1e, through bindings/decomp_kit_native_door.mojo `decomp_door_resident_input`): on a resident GPU image a
     query freezes each fitted operand it reads, at the first query that reads it, exactly when the member uploads
     that block and keeps its device copy (x_decomp/pls_member.mojo `_block`), with the old rule
-    (`decomp_resident_freeze`: the Array's `_readonly` flag AND a read-only memoryview, so a NumPy view made from it
-    later is not writeable on any Python version). The fields are the hold's views (mojolearn Arrays of the
-    NumPy-free output context). Once frozen: one attribute read per operand per call (the old door read its
+    (`decomp_resident_freeze`: the Array's `_readonly` flag, which its `__array_interface__` and `__buffer__` both
+    honour, plus a read-only memoryview, exactly the old rule). The fields are the hold's views (mojolearn Arrays
+    of the NumPy-free output context). Once frozen: one attribute read per operand per call (the old door read its
     resident record per operand per call).
     Audit lane AMISC (wave 6): this replaced `_freeze_view` at PACK, which froze every published block (the
     weights, scores and `intercept_` too, which no old query read and the old door never froze) at the fit, before
-    any query, and set only the `_readonly` flag (a NumPy view through the Array's buffer export stayed writeable on
-    Python 3.12+, so the kept device copy could go stale)."""
+    any query."""
     var value = py_get(fields, name)
     if value is None or Bool(py=value._readonly):
         return
