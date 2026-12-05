@@ -93,6 +93,7 @@ from core.member_abi import (
     MEMBER_CAN_DECISION, MEMBER_CAN_PREDICT_PROBA, member_kind_capabilities,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE,
 )
+from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT
 from bindings.member_scope_door import member_pin_take, member_pin_return, member_scope_word
 from xtrees.trees_calibrated_fit_run import cal_fold_place
 from bindings.member_set_door import (
@@ -2400,6 +2401,16 @@ def _stacking_fit(model: PythonObject, X: PythonObject, y_full: PythonObject, co
     var fields = py_fields(model)
     var labels = _attr(model, PythonObject("classes_"), Python.list()) if classifier else PythonObject(None)
     var adm = _meta_fit_admit(model, fields, labels, context)
+    var served = adm.owner.published
+    if served and sample_weight is not None:
+        # Sample weights: every nested kind must take them (the META kind mask: all of them, core `_kind_mask`),
+        # as the door's member sets asked each member (`member_set_admit` needs MEMBER_CAN_SAMPLE_WEIGHT and
+        # refuses in its words): else the door's route, whose set raises those words. One kind question per
+        # weighted fit (one META state minted, asked, released); no answer: the door's route.
+        try:
+            served = (member_kind_capabilities(adm.owner.plan) & MEMBER_CAN_SAMPLE_WEIGHT) != 0
+        except:
+            served = False
     # THE FOLD IN PLACE (lane vdf-meta3): a DeviceRows fold is read out of its base (`_meta_x_fit`); the cv
     # folds' rows are then composed inside it (`_meta_compose`).
     var mx = _meta_x_fit(X, context)
@@ -2413,7 +2424,7 @@ def _stacking_fit(model: PythonObject, X: PythonObject, y_full: PythonObject, co
         if member_scope_word(py_item(mctx, PythonObject("family_msel_rows_context"))) == MEMBER_SCOPE_NONE:
             scope = _cal_scope_open(mctx)
     try:
-        if adm.owner.published:
+        if served:
             _stacking_member_fit(adm, model, fields, mx, y_full, splits, final, sample_weight, classifier, y_given,
                                  scoped, context)
         else:
