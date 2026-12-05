@@ -1,0 +1,272 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * capi_smoke.c: THE CORE FROM PLAIN C (lane CAPI, 2026-12-05). No Python, no Mojo in this program: it links
+ * build/capi/libmojolearn_core (tools/ops/capi_build.sh) and calls the flat API of capi/mojolearn_core.h.
+ *
+ *   StandardScaler  fit + transform of the 8 x 3 fixture of core/tests/core_member_smoke.mojo, checked against
+ *                   the float64 oracle (mean, population std) computed here, as that test does.
+ *   KMeans          fit + predict + centers on the smoke test's two groups of 6 rows (params n_clusters 2,
+ *                   k-means++, n_init 1, max_iter 300, tol 1e-4, seed 7, euclidean, oversampling 2): the groups
+ *                   split, the two query rows follow them, the centers are the group means.
+ *   LinearRegression  fit + predict + coefficients on an exact system y = 1 + 2 x0 - 3 x1 (6 rows).
+ *   Ridge           alpha 1, no intercept, X = [[1,0],[0,1],[1,1]], y = [1,2,3]: coef = [7/8, 11/8].
+ *   RandomForestClassifier  10 trees on 20 rows split by x0 >= 10; predicts the two extremes.
+ * Each family also exercises one refusal (a wrong column count) and checks that the error text arrives;
+ * an unrouted family is refused at NEW with its text.
+ *
+ *   bash tools/ops/capi_build.sh && bash tools/ops/capi_smoke.sh      (prints capi_smoke: PASS)
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "mojolearn_core.h"
+
+static int failures = 0;
+
+#define CHECK(cond, ...)                                                                    \
+    do {                                                                                    \
+        if (!(cond)) {                                                                      \
+            fprintf(stderr, "capi_smoke: FAIL %s:%d: ", __FILE__, __LINE__);                \
+            fprintf(stderr, __VA_ARGS__);                                                   \
+            fprintf(stderr, "\n");                                                          \
+            failures++;                                                                     \
+        }                                                                                   \
+    } while (0)
+
+static const char *last_error(void) {
+    static char text[2048];
+    mojolearn_core_last_error(text, (int64_t)sizeof text);
+    return text;
+}
+
+/* a call that must succeed: on a refusal print its text and count it */
+#define OK(call)                                                                            \
+    do {                                                                                    \
+        int64_t rc_ = (call);                                                               \
+        CHECK(rc_ == 0, "%s returned %lld: %s", #call, (long long)rc_, last_error());       \
+    } while (0)
+
+/* a call that must be refused with a nonempty error text */
+#define REFUSED(call, what)                                                                 \
+    do {                                                                                    \
+        int64_t rc_ = (call);                                                               \
+        int64_t len_ = mojolearn_core_last_error(NULL, 0);                                  \
+        CHECK(rc_ != 0, "%s was not refused (%s)", #call, what);                            \
+        CHECK(len_ > 0, "%s: refused with no error text (%s)", #call, what);                \
+        if (rc_ != 0) printf("capi_smoke: refused as expected (%s): %s\n", what, last_error()); \
+    } while (0)
+
+static double int64_bits(int64_t v) {
+    double d;
+    memcpy(&d, &v, sizeof d);
+    return d;
+}
+
+/* ---- StandardScaler */
+
+enum { SN = 8, SD = 3 };
+
+static void scaler_case(void) {
+    float x[SN * SD], dst[SN * SD];
+    for (int i = 0; i < SN; i++) {
+        x[i * SD] = (float)i * 0.5f;
+        x[i * SD + 1] = (float)((i * 3) % 5) - 2.0f;
+        x[i * SD + 2] = 10.0f + (float)((i % 2) * 4);
+    }
+    double params[6] = {0.0, 1.0, 1.0, 0.0, 0.0, 1.0};
+    int64_t state = 0;
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_SCALER, params, 6, MOJOLEARN_DEVICE_CPU, &state));
+    if (state == 0) return;
+    OK(mojolearn_member_fit(MOJOLEARN_FAMILY_SCALER, state, x, SN, SD, MOJOLEARN_DTYPE_F32,
+                            NULL, 0, 0, 0, NULL, 0, 0, 0));
+    int64_t cols = -1, dtype = -2;
+    OK(mojolearn_member_outputs(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, SD, 0, &cols, &dtype));
+    CHECK(cols == SD, "StandardScaler transform width %lld", (long long)cols);
+    OK(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD, MOJOLEARN_DTYPE_F32,
+                             NULL, 0, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL));
+    for (int j = 0; j < SD; j++) {
+        double mean = 0.0, var = 0.0;
+        for (int i = 0; i < SN; i++) mean += x[i * SD + j];
+        mean /= SN;
+        for (int i = 0; i < SN; i++) var += (x[i * SD + j] - mean) * (x[i * SD + j] - mean);
+        double sd = sqrt(var / SN);
+        for (int i = 0; i < SN; i++) {
+            double want = (x[i * SD + j] - mean) / sd, got = dst[i * SD + j];
+            CHECK(fabs(got - want) <= 1e-5 + 1e-5 * fabs(want), "StandardScaler [%d,%d] %g expected %g", i, j, got, want);
+        }
+    }
+    REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD - 1,
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, dst, SN, SD - 1, MOJOLEARN_DTYPE_F32, 0, NULL),
+            "StandardScaler transform with 2 columns after a 3-column fit");
+    OK(mojolearn_member_free(MOJOLEARN_FAMILY_SCALER, state));
+    REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_SCALER, state, MOJOLEARN_OP_TRANSFORM, x, SN, SD,
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, dst, SN, SD, MOJOLEARN_DTYPE_F32, 0, NULL),
+            "a freed StandardScaler state");
+}
+
+/* ---- KMeans */
+
+enum { KG = 6, KD = 3, KK = 2 };
+
+static void kmeans_case(void) {
+    enum { rows = 2 * KG };
+    float x[rows * KD];
+    for (int g = 0; g < 2; g++)
+        for (int i = 0; i < KG; i++)
+            for (int j = 0; j < KD; j++)
+                x[(g * KG + i) * KD + j] = (float)(g * 10) + (float)(((i + j) % 3) - 1) * 0.25f;
+    double params[8] = {KK, 0.0, 1.0, 300.0, 1e-4, int64_bits(7), 0.0, 2.0};
+    int64_t state = 0;
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_KMEANS, params, 8, MOJOLEARN_DEVICE_CPU, &state));
+    if (state == 0) return;
+    OK(mojolearn_member_fit(MOJOLEARN_FAMILY_KMEANS, state, x, rows, KD, MOJOLEARN_DTYPE_F32,
+                            NULL, 0, 0, 0, NULL, 0, 0, 0));
+    int32_t labels[rows];
+    for (int i = 0; i < rows; i++) labels[i] = -1;
+    OK(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, x, rows, KD, MOJOLEARN_DTYPE_F32,
+                             NULL, 0, 0, 0, labels, rows, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+    int32_t first = labels[0], second = labels[KG];
+    CHECK(first != second && (first == 0 || first == 1) && (second == 0 || second == 1),
+          "KMeans labels of the two groups: %d, %d", first, second);
+    for (int i = 0; i < rows; i++)
+        CHECK(labels[i] == (i < KG ? first : second), "KMeans label of row %d: %d", i, labels[i]);
+    float query[2 * KD] = {9.5f, 10.25f, 10.0f, 0.25f, -0.5f, 0.0f};
+    int32_t predicted[2] = {-1, -1};
+    OK(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 2, KD, MOJOLEARN_DTYPE_F32,
+                             NULL, 0, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+    CHECK(predicted[0] == second && predicted[1] == first, "KMeans predict: %d, %d", predicted[0], predicted[1]);
+    int64_t crow = 0, ccol = 0, cdt = -1;
+    OK(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, NULL, 0, &crow, &ccol, &cdt));
+    CHECK(crow == KK && ccol == KD && cdt == MOJOLEARN_DTYPE_F32, "KMeans centers shape %lld x %lld dtype %lld",
+          (long long)crow, (long long)ccol, (long long)cdt);
+    float centers[KK * KD];
+    REFUSED(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, centers, 4, &crow,
+                                    &ccol, &cdt), "KMeans centers into a 4-byte buffer");
+    OK(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, centers, (int64_t)sizeof centers,
+                               &crow, &ccol, &cdt));
+    for (int g = 0; g < 2; g++) {
+        int label = g == 0 ? first : second;
+        for (int j = 0; j < KD; j++) {
+            double mean = 0.0;
+            for (int i = 0; i < KG; i++) mean += x[(g * KG + i) * KD + j];
+            mean /= KG;
+            CHECK(fabs(centers[label * KD + j] - mean) <= 1e-5, "KMeans center %d column %d: %g expected %g", label, j,
+                  centers[label * KD + j], mean);
+        }
+    }
+    REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 3, KD - 1,
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
+            "KMeans predict with 2 columns after a 3-column fit");
+    OK(mojolearn_member_free(MOJOLEARN_FAMILY_KMEANS, state));
+}
+
+/* ---- LinearRegression and Ridge */
+
+static void linear_case(void) {
+    enum { n = 6, d = 2 };
+    float x[n * d] = {0, 0, 1, 0, 0, 1, 1, 1, 2, 1, 1, 3};
+    float y[n];
+    for (int i = 0; i < n; i++) y[i] = 1.0f + 2.0f * x[i * d] - 3.0f * x[i * d + 1];
+    double params[3] = {0.0, 1.0, 0.0};
+    int64_t state = 0;
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, params, 3, MOJOLEARN_DEVICE_CPU, &state));
+    if (state == 0) return;
+    OK(mojolearn_member_fit(MOJOLEARN_FAMILY_LINEAR, state, x, n, d, MOJOLEARN_DTYPE_F32,
+                            y, n, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0));
+    float query[4] = {2, 2, 3, 0}, got[2] = {0, 0};
+    OK(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, query, 2, d, MOJOLEARN_DTYPE_F32,
+                             NULL, 0, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(fabs(got[0] - (-1.0)) <= 1e-4 && fabs(got[1] - 7.0) <= 1e-4, "LinearRegression predict %g, %g (expected -1, 7)",
+          got[0], got[1]);
+    float coef[d];
+    int64_t r = 0, c = 0, t = -1;
+    OK(mojolearn_member_export(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_BLOCK_COEF, 0, coef, (int64_t)sizeof coef,
+                               &r, &c, &t));
+    CHECK(r == 1 && c == d && fabs(coef[0] - 2.0) <= 1e-4 && fabs(coef[1] + 3.0) <= 1e-4,
+          "LinearRegression coef %lld x %lld [%g, %g] (expected [2, -3])", (long long)r, (long long)c, coef[0], coef[1]);
+    double scalars[2];
+    OK(mojolearn_member_export(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_BLOCK_SCALARS, 0, scalars,
+                               (int64_t)sizeof scalars, &r, &c, &t));
+    CHECK(t == MOJOLEARN_DTYPE_F64 && fabs(scalars[0] - 1.0) <= 1e-4, "LinearRegression intercept %g (expected 1)",
+          scalars[0]);
+    REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, query, 1, 3,
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 1, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
+            "LinearRegression predict with 3 columns after a 2-column fit");
+    OK(mojolearn_member_free(MOJOLEARN_FAMILY_LINEAR, state));
+
+    float rx[6] = {1, 0, 0, 1, 1, 1}, ry[3] = {1, 2, 3};
+    double rparams[3] = {1.0, 0.0, 1.0};
+    state = 0;
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, rparams, 3, MOJOLEARN_DEVICE_CPU, &state));
+    if (state == 0) return;
+    OK(mojolearn_member_fit(MOJOLEARN_FAMILY_LINEAR, state, rx, 3, 2, MOJOLEARN_DTYPE_F32,
+                            ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0));
+    float rq[4] = {1, 0, 0, 1}, rgot[2] = {0, 0};
+    OK(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, rq, 2, 2, MOJOLEARN_DTYPE_F32,
+                             NULL, 0, 0, 0, rgot, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
+    CHECK(fabs(rgot[0] - 0.875) <= 1e-5 && fabs(rgot[1] - 1.375) <= 1e-5, "Ridge predict %g, %g (expected 0.875, 1.375)",
+          rgot[0], rgot[1]);
+    OK(mojolearn_member_free(MOJOLEARN_FAMILY_LINEAR, state));
+}
+
+/* ---- RandomForestClassifier */
+
+static void forest_case(void) {
+    enum { n = 20, d = 2, slots = 16, head = 13 };
+    float x[n * d];
+    int32_t y[n];
+    for (int i = 0; i < n; i++) {
+        x[i * d] = (float)i;
+        x[i * d + 1] = (float)((i * 7) % 5);
+        y[i] = i >= 10 ? 1 : 0;
+    }
+    /* core/forest_member_run.mojo: the 13 head words, then (int bits, double, no-reading flag) per RF slot */
+    double params[head + 3 * slots];
+    double head_words[head] = {0.0 /* classifier */, 0.0 /* RF layout */, 0.0 /* gini */, 1.0 /* sqrt */, 0.0, 0.0,
+                               0.0, 0.0, 0.0 /* identical */, 0.0 /* sequential predict */, 0.0, 0.0, (double)slots};
+    /* rows, cols, classes, n_estimators, max_depth, max_leaves, fraction, n_bins, min_samples_leaf,
+       min_samples_split, min_impurity_decrease, bootstrap, max_samples, random_state, n_streams, max_batch_size */
+    int64_t ints[slots] = {0, 0, 0, 10, 2147483647, -1, 0, 128, 1, 2, 0, 1, 1, 0, 4, 4096};
+    for (int k = 0; k < head; k++) params[k] = head_words[k];
+    for (int k = 0; k < slots; k++) {
+        params[head + 3 * k] = int64_bits(ints[k]);
+        params[head + 3 * k + 1] = (double)ints[k];
+        params[head + 3 * k + 2] = 0.0;
+    }
+    int64_t state = 0;
+    OK(mojolearn_member_new(MOJOLEARN_FAMILY_FOREST, params, head + 3 * slots, MOJOLEARN_DEVICE_CPU, &state));
+    if (state == 0) return;
+    OK(mojolearn_member_fit(MOJOLEARN_FAMILY_FOREST, state, x, n, d, MOJOLEARN_DTYPE_F32,
+                            y, n, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 2, 0));
+    float query[4] = {1.0f, 2.0f, 18.0f, 2.0f};
+    int32_t got[2] = {-1, -1};
+    OK(mojolearn_member_call(MOJOLEARN_FAMILY_FOREST, state, MOJOLEARN_OP_PREDICT, query, 2, d, MOJOLEARN_DTYPE_F32,
+                             NULL, 0, 0, 0, got, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+    CHECK(got[0] == 0 && got[1] == 1, "RandomForest predict %d, %d (expected 0, 1)", got[0], got[1]);
+    REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_FOREST, state, MOJOLEARN_OP_PREDICT, query, 1, 3,
+                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, got, 1, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
+            "RandomForest predict with 3 columns after a 2-column fit");
+    OK(mojolearn_member_free(MOJOLEARN_FAMILY_FOREST, state));
+}
+
+int main(void) {
+    CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
+          (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
+    OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_FOREST, MOJOLEARN_DEVICE_CPU));
+    int64_t state = 0;
+    double none[1] = {0.0};
+    REFUSED(mojolearn_member_new(MOJOLEARN_FAMILY_GBDT, none, 1, MOJOLEARN_DEVICE_CPU, &state), "an unrouted family");
+    REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_SCALER, MOJOLEARN_DEVICE_GPU), "the GPU device");
+    scaler_case();
+    kmeans_case();
+    linear_case();
+    forest_case();
+    if (failures) {
+        fprintf(stderr, "capi_smoke: %d failures\n", failures);
+        return 1;
+    }
+    printf("capi_smoke: PASS\n");
+    return 0;
+}

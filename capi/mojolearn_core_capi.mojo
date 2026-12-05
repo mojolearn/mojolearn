@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE LIBRARY ROOT OF THE CORE'S C API (lane CAPI, 2026-12-05): the `@export ... abi("C")` functions of
+capi/mojolearn_core.h. No Python import, no module of bindings/ (tools/ops/check_python_only_in_adapter.py
+--adapter-imports); built as a shared library by tools/ops/capi_build.sh:
+
+    pixi run mojo build --emit shared-lib -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
+        -o build/capi/libmojolearn_core.dylib capi/mojolearn_core_capi.mojo
+
+Each function takes plain words (pointers arrive as Int addresses, as `mojolearn_resolve<binding>` takes
+its words, core/native_resolve.mojo), builds the member's `MemberCall` INSIDE Mojo on its own frame from
+them (core/member_abi.mojo), resolves the family's host route in core (core/member_route_resolve.mojo
+`member_route_host`: the compiled-in kernel tables, no publication, no image) and calls the family's member
+entry, exactly as core/tests/core_member_smoke.mojo does. A refusal (the member's raised words, or this
+file's own argument check) is kept as the calling thread's last error (capi/capi_error.mojo) and returns
+nonzero; nothing raises across the C boundary.
+
+Lifetime (the header's rules): every caller buffer is read or written during the call only. After a FIT,
+a kind with MEMBER_BORROWS_FIT (its state would read the fit buffers later) is sent MEMBER_EXPORT_OWN once,
+so it copies them and the caller may free its arrays at once (core/member_abi.mojo THE LIFETIME RULE,
+`member_own`). The state handle is the family store's own (generation-checked) word.
+
+The route is re-derived per call from the family (compile-time entry names; KMeans asks its host entry one
+metadata word): one public call, one resolution, no loop. Serial by nature: each export is one member
+operation; the member's own RUN is parallel inside as the family is.
+"""
+from std.memory import unsafe_memcpy
+from core.device_route import DEVICE_CPU
+from core.member_abi import (
+    MemberCall, MemberMatrix, MemberPlan, member_call,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
+    MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32,
+)
+from core.member_route_resolve import member_route_host, member_route_refusal
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
+from capi.capi_error import capi_error_set, capi_error_get
+
+
+# ---- helpers (not exported)
+
+
+def _plan(family: Int, device: Int) raises -> MemberPlan:
+    """The family's host plan (core/member_route_resolve.mojo), this binary's mode, vendor 0."""
+    return member_route_host(family, device, Int(GLOBAL_NUMERIC_MODE), 0)
+
+
+def _refused(var text: String) -> Int:
+    capi_error_set(text^)
+    return CAPI_REFUSED
+
+
+def _arguments(text: String) -> Int:
+    capi_error_set("ValueError: mojolearn core C API: " + text)
+    return CAPI_ARGUMENTS
+
+
+def _put(address: Int, value: Int):
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[] = Int64(value)
+
+
+def _view(data: Int, rows: Int, cols: Int, dtype: Int) -> MemberMatrix:
+    """A dense row-major host view; not given (rows 0) when the address is 0 or rows is 0."""
+    if data == 0 or rows <= 0:
+        return MemberMatrix()
+    return MemberMatrix(data, rows, cols, dtype)
+
+
+def _bad_matrix(name: String, data: Int, rows: Int, cols: Int) -> String:
+    """The argument refusal of a view, "" when it is well formed (NULL with 0 rows is "not given")."""
+    if rows < 0 or cols < 0:
+        return name + ": negative shape (" + String(rows) + ", " + String(cols) + ")"
+    if rows > 0 and data == 0:
+        return name + " is NULL with " + String(rows) + " rows"
+    return String("")
+
+
+# ---- info
+
+
+@export
+def mojolearn_core_abi_version() abi("C") -> Int:
+    return CAPI_ABI_VERSION
+
+
+@export
+def mojolearn_core_last_error(buf: Int, cap: Int) abi("C") -> Int:
+    return capi_error_get(buf, cap)
+
+
+@export
+def mojolearn_member_route_check(family: Int, device: Int) abi("C") -> Int:
+    var refusal = member_route_refusal(family, device, Int(GLOBAL_NUMERIC_MODE), 0)
+    if refusal.byte_length() > 0:
+        return _refused(refusal^)
+    return CAPI_OK
+
+
+# ---- the member surface
+
+
+@export
+def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, state: Int) abi("C") -> Int:
+    if state == 0:
+        return _arguments("mojolearn_member_new: state is NULL")
+    if n_params < 0 or (n_params > 0 and params == 0):
+        return _arguments("mojolearn_member_new: params is NULL with " + String(n_params) + " words")
+    try:
+        var plan = _plan(family, device)
+        var call = MemberCall(plan.route)
+        call.params = params
+        call.param_count = n_params
+        _ = member_call(plan.member, MEMBER_OP_NEW, call)
+        _put(state, call.state)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_free(family: Int, state: Int) abi("C") -> Int:
+    if state == 0:
+        return CAPI_OK
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var call = MemberCall(plan.route, state)
+        _ = member_call(plan.member, MEMBER_OP_FREE, call)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_capabilities(family: Int, state: Int, mask: Int) abi("C") -> Int:
+    if mask == 0:
+        return _arguments("mojolearn_member_capabilities: mask is NULL")
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var call = MemberCall(plan.route, state)
+        _put(mask, member_call(plan.member, MEMBER_OP_CAPABILITIES, call))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
+                         y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
+                         classes: Int, flags: Int) abi("C") -> Int:
+    if state == 0:
+        return _arguments("mojolearn_member_fit: state is 0 (make one with mojolearn_member_new)")
+    var bad = _bad_matrix("x", x, rows, cols)
+    if bad.byte_length() == 0:
+        bad = _bad_matrix("y", y, y_rows, y_cols)
+    if bad.byte_length() == 0:
+        bad = _bad_matrix("weights", weights, weights_len, 1)
+    if bad.byte_length() > 0:
+        return _arguments("mojolearn_member_fit: " + bad)
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var call = MemberCall(plan.route, state)
+        call.x = _view(x, rows, cols, x_dtype)
+        call.y = _view(y, y_rows, y_cols, y_dtype)
+        call.weights = _view(weights, weights_len, 1, MEMBER_F32)
+        call.classes = classes
+        call.flags = flags
+        _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        # THE LIFETIME RULE: the caller's arrays are borrowed for this call only, so a kind whose fitted
+        # state still reads them copies them now (once per fit; a kind without the bit is sent nothing).
+        var held = MemberCall(plan.route, state)
+        if (member_call(plan.member, MEMBER_OP_CAPABILITIES, held) & MEMBER_BORROWS_FIT) != 0:
+            held.flags = MEMBER_EXPORT_OWN
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, held)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
+                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, dst: Int, dst_rows: Int,
+                          dst_cols: Int, dst_dtype: Int, flags: Int, value: Int) abi("C") -> Int:
+    if (op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_PROBA and op != MEMBER_OP_DECISION
+            and op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM and op != MEMBER_OP_INVERSE_TRANSFORM
+            and op != MEMBER_OP_PREDICT_STD and op != MEMBER_OP_SCORE_SAMPLES):
+        return _arguments("mojolearn_member_call: operation " + String(op)
+            + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD"
+            + " or SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS and EXPORT have their own functions)")
+    if state == 0:
+        return _arguments("mojolearn_member_call: state is 0 (make one with mojolearn_member_new)")
+    if op == MEMBER_OP_SCORE and value == 0:
+        return _arguments("mojolearn_member_call: SCORE needs value (a double*)")
+    var bad = _bad_matrix("x", x, rows, cols)
+    if bad.byte_length() == 0:
+        bad = _bad_matrix("y", y, y_rows, y_cols)
+    if bad.byte_length() == 0:
+        bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
+    if bad.byte_length() > 0:
+        return _arguments("mojolearn_member_call: " + bad)
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var call = MemberCall(plan.route, state)
+        call.x = _view(x, rows, cols, x_dtype)
+        call.y = _view(y, y_rows, y_cols, y_dtype)
+        call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
+        call.flags = flags
+        _ = member_call(plan.member, op, call)
+        if value != 0:
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = call.value
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_outputs(family: Int, state: Int, op: Int, features: Int, targets: Int, out_cols: Int,
+                             out_dtype: Int) abi("C") -> Int:
+    if out_cols == 0:
+        return _arguments("mojolearn_member_outputs: out_cols is NULL")
+    if state == 0:
+        return _arguments("mojolearn_member_outputs: state is 0 (ask a state made by mojolearn_member_new)")
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var call = MemberCall(plan.route, state)
+        call.flags = op
+        call.x.cols = features
+        call.y.cols = targets
+        _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
+        _put(out_cols, call.out_cols)
+        if out_dtype != 0:
+            _put(out_dtype, call.out_dtype)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_export(family: Int, state: Int, block: Int, flags: Int, dst: Int, dst_bytes: Int,
+                            rows: Int, cols: Int, dtype: Int) abi("C") -> Int:
+    if rows == 0 or cols == 0 or dtype == 0:
+        return _arguments("mojolearn_member_export: rows, cols and dtype must not be NULL")
+    if flags != 0 and flags != MEMBER_BLOCK_BY_INDEX:
+        return _arguments("mojolearn_member_export: flags is 0 or MOJOLEARN_BLOCK_BY_INDEX, got " + String(flags))
+    if state == 0:
+        return _arguments("mojolearn_member_export: state is 0 (make one with mojolearn_member_new)")
+    try:
+        var plan = _plan(family, DEVICE_CPU)
+        var call = MemberCall(plan.route, state)
+        call.block = block
+        call.flags = flags
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var view = call.dst
+        _put(rows, view.rows)
+        _put(cols, view.cols)
+        _put(dtype, view.dtype)
+        if dst == 0:
+            return CAPI_OK
+        if view.stride != view.cols or view.offset != 0:
+            return _refused("RuntimeError: mojolearn core C API: block " + String(block)
+                + " is not a dense row-major view (stride " + String(view.stride) + ")")
+        var need = view.rows * view.cols * view.element_bytes()
+        if dst_bytes < need:
+            return _arguments("mojolearn_member_export: block " + String(block) + " needs " + String(need)
+                + " bytes, dst holds " + String(dst_bytes))
+        if need > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=view.data), count=need)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
