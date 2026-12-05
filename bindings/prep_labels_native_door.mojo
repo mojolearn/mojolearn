@@ -1224,18 +1224,32 @@ def _le_class_keys(mut keys: List[Int], cats: PythonObject, classes: PythonObjec
     k borrowed reads and compares, below the door's per-call `_read` of every class's code points. Numeric classes
     (`_cats` set): nothing (their routes read `_cats`, never the list's classes, as the door's did). A tuple:
     nothing (it cannot change). Any other sequence (an archive's Array) never reaches here: its state is LOOSE,
-    rebuilt per call (`_le_hold_on`, audit L6g)."""
-    if cats is not None or py_type(classes) is not builtin_types()[].t_list:
+    rebuilt per call (`_le_hold_on`, audit L6g). Classes whose first is an exact int or float (a multilabel
+    indicator's column indices, numbers the ORDER RULE ordered): nothing (audit L6g, class A: no CLASS TABLE can
+    be built from them, `_read` refuses at the first class, so no in-place change can make the state stale: every
+    route over such a state reads `_classes` per call as the door did; the door's indicator route read no class per
+    call, and the k keys were an added loop on every LabelBinarizer indicator transform)."""
+    if not _le_per_class(cats, classes):
         return
     for i in range(len(classes)):  # driver-loop: over the fitted classes (one identity each, no Python call)
         keys.append(0)
         keys.append(Int(p3_item(classes, i, False)))
 
 
+def _le_per_class(cats: PythonObject, classes: PythonObject) raises -> Bool:
+    # Whether the hold keys each class (`_le_class_keys`): no numeric classes, an exact-list `_classes`, and a first
+    # class that is not an exact int or float (one borrowed read and two compares).
+    var bt = builtin_types()
+    if cats is not None or py_type(classes) is not bt[].t_list or len(classes) == 0:
+        return False
+    var first = p3_type_word(p3_item(classes, 0, False))
+    return first != Int(bt[].t_int._obj_ptr) and first != Int(bt[].t_float._obj_ptr)
+
+
 def _le_pins(entries: PythonObject, cats: PythonObject, classes: PythonObject) raises -> PythonObject:
     # The owner's pins: the plan key and the `_classes` list; with per-class keys (`_le_class_keys`) also a tuple of
     # the class objects, once per fit or miss.
-    if cats is None and py_type(classes) is builtin_types()[].t_list:
+    if _le_per_class(cats, classes):
         return Python.tuple(entries, classes, py_call(_builtins().tuple, classes))
     return Python.tuple(entries, classes)
 
