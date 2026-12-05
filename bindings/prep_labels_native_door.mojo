@@ -1007,17 +1007,19 @@ def _le_plan(model: PythonObject, entries: PythonObject, context: PythonObject, 
 
 
 def _le_run(plan: MemberPlan, mut call: MemberCall, operation: Int, pin_object: PythonObject,
-    context: PythonObject) raises:
+    context: PythonObject, scoped: Bool = True) raises:
     """RUN: one member operation with the GIL released (kind 18 is MEMBER_GIL_DOOR), inside the thread's resident
     scope as the door's EncProg run read it (`xprep_run_records` :361 at f2ed0dbf1e: on a range-runner image, once
     per run): the state's class words then stay on the device for the scope (core/prep_member.mojo THE STATE'S
     DEVICE COPY) and the caller's label buffer `pin_object` (None: none) is offered as `call.pin`, kept resident at
     or above the scope's floor as the door kept `_own_labels`' record pinning its object (`_second_pinned`). Audit
-    lane L6f, class A: the runs never read the scope, so inside `resident()` both were re-sent on every call."""
+    lane L6f, class A: the runs never read the scope, so inside `resident()` both were re-sent on every call.
+    `scoped` False: a run the door made with no program over an owned record (the 'U' and object fits and the 'U'
+    transform: native reads; the list fit: program-owned words only), so it read no scope: none is read here."""
     call.scope = MEMBER_SCOPE_NONE
     call.pin = 0
     var token = 0
-    if (plan.route.flags & PREP_ROUTE_RANGES) != 0:
+    if scoped and (plan.route.flags & PREP_ROUTE_RANGES) != 0:
         var scope = _scope_word(context)
         if scope >= 0:
             call.scope = scope
@@ -1132,7 +1134,7 @@ def _le_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObject,
                 call.x = MemberMatrix(Int(UnsafePointer(to=text)), n, _LE_TABLE_LAYOUT)
                 call.dst = MemberMatrix(Int(py=classical_address(written)), n, 1, MEMBER_I32)
                 call.value = Float64(PREP_LABEL_TEXT)
-                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context)
+                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context, False)
                 _ = text.points  # the labels' table is read in place by the member
                 _ = written
                 codes = written
@@ -1144,7 +1146,7 @@ def _le_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObject,
                 call.x = MemberMatrix(Int(words.unsafe_ptr()), len(words), 1, MEMBER_F64)
                 call.value = Float64(PREP_LABEL_WORDS + (PREP_LABEL_INTS if all_ints else 0))
                 call.dst = MemberMatrix()
-                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context)
+                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context, False)
                 _ = words^  # read in place by the member
                 route = 3
             else:
@@ -1156,7 +1158,7 @@ def _le_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObject,
                 call.out_cols = k
                 call.value = Float64(PREP_LABEL_OBJECT + (PREP_LABEL_TEXT if text_ok else 0))
                 call.x = MemberMatrix(Int(UnsafePointer(to=table)), k, _LE_TABLE_LAYOUT) if text_ok else MemberMatrix()
-                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context)
+                _le_run(plan, call, MEMBER_OP_FIT, PythonObject(None), context, False)
                 _ = table.points  # read in place by the member
                 route = 4
     except error:
@@ -1466,7 +1468,7 @@ def _le_text_codes(text: StrTable, held: LeHeld, context: PythonObject) raises -
     call.dst = MemberMatrix(Int(py=classical_address(written)), n, 1, MEMBER_I32)
     call.y = MemberMatrix(Int(rows.unsafe_ptr()), 5, 1, MEMBER_I64)
     call.value = Float64(PREP_LABEL_TEXT)
-    _le_run(held.plan, call, MEMBER_OP_TRANSFORM, PythonObject(None), context)
+    _le_run(held.plan, call, MEMBER_OP_TRANSFORM, PythonObject(None), context, False)
     _ = len(rows)  # written by the member's RUN above
     if call.value < 0.0:
         return PythonObject(None)
