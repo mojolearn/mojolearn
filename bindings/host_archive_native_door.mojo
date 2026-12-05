@@ -50,6 +50,8 @@ from core.native_archive_reader import (
     ARCHIVE_FOREST_DEPTH_CAP, ARCHIVE_FOREST_MAX_DEPTH, ARCHIVE_FOREST_MAX_FEATURES, ARCHIVE_MODE_FAST,
     ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES, ARCHIVE_GBDT_FEATURES,
     ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED, ARCHIVE_GBDT_CTR,
+    native_archive_cd_plan, ARCHIVE_CD_COEF, ARCHIVE_CD_FEATURES, ARCHIVE_CD_FIT_INTERCEPT, ARCHIVE_CD_MAX_ITER,
+    ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL, ARCHIVE_CD_INTERCEPT,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -246,24 +248,39 @@ def host_archive_held(arrays: PythonObject, name: String, dtype: String, count: 
     return value
 
 
-def host_archive_cd(cls: PythonObject, arrays: PythonObject, lasso: Bool, path: PythonObject,
-                    context: PythonObject) raises -> PythonObject:
+def host_archive_ancestry(cls: PythonObject) raises -> List[String]:
+    """UNPACK of `host_archive_object`'s class read: the ordinary-class
+    refusal, then the `__name__` of every class of the loading class's MRO
+    (the reader compares the saving class against them)."""
     var nk = host_tree_archive_keys()
-    # The refusals keep ElasticNet.load's and Lasso.load's wording and order;
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
+        raise Error("TypeError: native archive classes require an ordinary native class layout")
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
+    var names = List[String](capacity=len(mro))
+    for i in range(len(mro)):  # driver-loop: connected class ancestry metadata
+        names.append(String(py=mro[i].__name__))
+    return names^
+
+
+def host_archive_cd(cls: PythonObject, members: List[NativeArchiveDecoded], lasso: Bool, path: PythonObject,
+                    context: PythonObject, print_mode: Int) raises -> PythonObject:
+    var nk = host_tree_archive_keys()
+    # The refusals keep ElasticNet.load's and Lasso.load's wording and order (the reader's);
     # the fields follow the constructor's, then the loader's, assignments.
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 4, path, context)
-    var hyper = host_archive_held(arrays, "hyper", "<f8", 3, path, context)
-    var ratio = classical_f64(hyper, 1)
-    if lasso and ratio != 1.0:
-        raise Error(where + " carries l1_ratio " + _archive_builtin_repr(PythonObject(ratio)) + ", a Lasso is 1.0")
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_cd_plan(members, classical_numpy(context), print_mode, lasso, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    py_setitem(fields, nk[].k_alpha, classical_f64(hyper, 0))
-    py_setitem(fields, nk[].k_l1_ratio, ratio)
-    py_setitem(fields, nk[].k_fit_intercept, classical_i64(meta, 1) != 0)
-    py_setitem(fields, nk[].k_max_iter, classical_i64(meta, 2))
-    py_setitem(fields, nk[].k_tol, classical_f64(hyper, 2))
+    py_setitem(fields, nk[].k_alpha, plan.reals[ARCHIVE_CD_ALPHA])
+    py_setitem(fields, nk[].k_l1_ratio, plan.reals[ARCHIVE_CD_RATIO])
+    py_setitem(fields, nk[].k_fit_intercept, plan.ints[ARCHIVE_CD_FIT_INTERCEPT] != 0)
+    py_setitem(fields, nk[].k_max_iter, plan.ints[ARCHIVE_CD_MAX_ITER])
+    py_setitem(fields, nk[].k_tol, plan.reals[ARCHIVE_CD_TOL])
     py_setitem(fields, nk[].k_solver, "auto")
     py_setitem(fields, nk[].k_selection, "cyclic")
     py_setitem(fields, nk[].k_precompute, False)
@@ -271,16 +288,11 @@ def host_archive_cd(cls: PythonObject, arrays: PythonObject, lasso: Bool, path: 
     py_setitem(fields, nk[].k_warm_start, False)
     py_setitem(fields, nk[].k_positive, False)
     py_setitem(fields, nk[].k_random_state, PythonObject(None))
-    host_archive_mode(arrays, fields, context)
-    var nf = classical_i64(meta, 0)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
-    var coef = _archive_exact(arrays, "coef", "<f4", context)
-    if Int(py=coef.ndim) != 1 or Int(py=coef.size) != nf:
-        raise Error(where + " coef does not match n_features_in_")
-    py_setitem(fields, nk[].k_coef_, coef)
-    var intercept = host_archive_sized(arrays, "intercept", "<f8", 1, where + " intercept must hold one value", context)
-    py_setitem(fields, nk[].k_intercept_, classical_f64(intercept, 0))
-    py_setitem(fields, nk[].k_n_iter_, classical_i64(meta, 3))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_CD_FEATURES])
+    py_setitem(fields, nk[].k_coef_, archive_numeric_pack(members[plan.blocks[ARCHIVE_CD_COEF]], context))
+    py_setitem(fields, nk[].k_intercept_, plan.reals[ARCHIVE_CD_INTERCEPT])
+    py_setitem(fields, nk[].k_n_iter_, plan.ints[ARCHIVE_CD_N_ITER])
     return model
 
 
@@ -2320,6 +2332,9 @@ def host_archive_refusal(text: String, members: List[NativeArchiveDecoded], path
             result += part
         elif part == "W":
             result += host_archive_where(path, context)
+        elif part.startswith("F:"):
+            var bits = Int64(atol(String(part.split(":")[1])))
+            result += host_archive_float_repr(bitcast[DType.float64](bits))
         else:
             var name = String(part.split(":")[1])
             result += _archive_builtin_repr(host_archive_text_pack(members, name, context))
@@ -2790,6 +2805,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     # The typed reader's formats (lane ARCH; core/native_archive_reader.mojo): the members the old
     # builders read through the published dict are read from the decoded members, which stay alive
     # here; `native_archive_admit_members` keeps the one refusal that publishing every member made.
+    elif fmt == "mojolearn-cd-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_cd(cls, members, estimator == "Lasso", path, context, print_mode)
     elif fmt == "mojolearn-gbdt-1":
         _host_archive_admit(members, context)
         if public:
@@ -2843,8 +2861,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = decoded.value
     elif fmt == "mojolearn-pca-1" or fmt == "mojolearn-tsvd-1":
         model = host_archive_decomposition(cls, arrays, fmt == "mojolearn-pca-1", path, context)
-    elif fmt == "mojolearn-cd-1":
-        model = host_archive_cd(cls, arrays, estimator == "Lasso", path, context)
     elif fmt == "mojolearn-kernel-ridge-1" or fmt == "mojolearn-nystroem-1" or fmt == "mojolearn-rbf-sampler-1":
         model = host_archive_kernel(cls, arrays, 0 if fmt == "mojolearn-kernel-ridge-1" else (1 if fmt == "mojolearn-nystroem-1" else 2), path, context)
     elif fmt == "mojolearn-embedding-1":

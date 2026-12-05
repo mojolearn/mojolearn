@@ -51,6 +51,11 @@ def archive_repr_text(name: String) -> String:
     return archive_mark() + "R:" + name + archive_mark()
 
 
+def archive_repr_float(value: Float64) -> String:
+    """`repr()` of a Python float (its bit pattern, filled by the adapter)."""
+    return archive_mark() + "F:" + String(Int(bitcast[DType.int64](value))) + archive_mark()
+
+
 # ---- the plan ----
 
 struct NativeArchivePlan(Movable):
@@ -563,3 +568,110 @@ def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut pla
     var features = plan.ints[ARCHIVE_GBDT_FEATURES]
     plan.ints = [features, dim, classes, best, stopped]
     _gbdt_optional_tail(members, plan, features)
+
+
+# ---- schema helpers of the classical loaders (moved from the adapter's host_archive_* helpers) ----
+
+def archive_shape_text(shape: List[Int]) -> String:
+    """`repr(value.shape)`: a Python tuple of ints."""
+    if len(shape) == 1:
+        return "(" + String(shape[0]) + ",)"
+    var result = String("(")
+    for i in range(len(shape)):  # small-loop(rank): one member's dimensions
+        if i:
+            result += ", "
+        result += String(shape[i])
+    return result + ")"
+
+
+def archive_held(members: List[NativeArchiveDecoded], name: String, dtype: String, count: Int) raises -> Int:
+    """`host_archive_meta` / `host_archive_held` / `host_archive_fields`: an exact
+    member of `count` elements, refused as `{path!r} {name} holds {n} fields,
+    {count} are needed`."""
+    var index = archive_exact(members, name, dtype)
+    if members[index].layout.count != count:
+        raise Error(archive_where() + " " + name + " holds " + String(members[index].layout.count)
+                    + " fields, " + String(count) + " are needed")
+    return index
+
+
+def archive_sized(members: List[NativeArchiveDecoded], name: String, dtype: String, count: Int,
+                  message: String) raises -> Int:
+    """`host_archive_sized`: an exact member of `count` elements; any other size
+    raises `message`."""
+    var index = archive_exact(members, name, dtype)
+    if members[index].layout.count != count:
+        raise Error(message)
+    return index
+
+
+def archive_matrix(members: List[NativeArchiveDecoded], name: String, dtype: String, rows: Int,
+                   cols: Int) raises -> Int:
+    """`host_archive_matrix`: a 2-D exact member of shape (rows, cols), refused
+    as `{path!r} {name} shape {shape} is not ({rows}, {cols})`."""
+    var index = archive_exact(members, name, dtype)
+    ref shape = members[index].layout.shape
+    if len(shape) != 2 or shape[0] != rows or shape[1] != cols:
+        raise Error(archive_where() + " " + name + " shape " + archive_shape_text(shape)
+                    + " is not (" + String(rows) + ", " + String(cols) + ")")
+    return index
+
+
+def archive_ancestry(members: List[NativeArchiveDecoded], ancestry: List[String], numpy: Bool,
+                     print_mode: Int) raises:
+    """`host_archive_object`'s check: the saving class is one of the loading
+    class's ancestry (its `__name__`s, the adapter's one read of the class)."""
+    var saved = archive_text(members, "estimator", numpy, print_mode)
+    for name in ancestry:  # small-loop(ancestry): the loading class's MRO names
+        if name == saved:
+            return
+    raise Error("model archive estimator does not match its connected class")
+
+
+def archive_mode(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int) raises -> Int:
+    """`host_archive_mode_value`: the saved numeric_mode, fast or identical
+    (ARCHIVE_MODE_*), else refused showing its repr."""
+    var mode = archive_text_points(members, "numeric_mode", numpy, print_mode)
+    if archive_text_equal(mode, "identical"):
+        return ARCHIVE_MODE_IDENTICAL
+    if archive_text_equal(mode, "fast"):
+        return ARCHIVE_MODE_FAST
+    raise Error("mojolearn: invalid saved numeric_mode " + archive_repr_text("numeric_mode"))
+
+
+# ---- coordinate descent (ElasticNet / Lasso load, `mojolearn-cd-1`) ----
+
+comptime ARCHIVE_CD_COEF = 0          # blocks: coef
+comptime ARCHIVE_CD_FEATURES = 0      # ints: n_features_in_, fit_intercept, max_iter, n_iter_
+comptime ARCHIVE_CD_FIT_INTERCEPT = 1
+comptime ARCHIVE_CD_MAX_ITER = 2
+comptime ARCHIVE_CD_N_ITER = 3
+comptime ARCHIVE_CD_ALPHA = 0         # reals: alpha, l1_ratio, tol, intercept
+comptime ARCHIVE_CD_RATIO = 1
+comptime ARCHIVE_CD_TOL = 2
+comptime ARCHIVE_CD_INTERCEPT = 3
+
+
+def native_archive_cd_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int, lasso: Bool,
+                           ancestry: List[String]) raises -> NativeArchivePlan:
+    """ElasticNet.load / Lasso.load (the old `host_archive_cd`, in its order):
+    meta (4), hyper (3), Lasso's l1_ratio, the saving class, the mode, coef
+    (one per feature), the one intercept."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 4)
+    var hyper = archive_held(members, "hyper", "<f8", 3)
+    var ratio = archive_f64(members[hyper], 1)
+    if lasso and ratio != 1.0:
+        raise Error(archive_where() + " carries l1_ratio " + archive_repr_float(ratio) + ", a Lasso is 1.0")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var nf = archive_i64(members[meta], 0)
+    var coef = archive_exact(members, "coef", "<f4")
+    if archive_rank(members[coef]) != 1 or members[coef].layout.count != nf:
+        raise Error(archive_where() + " coef does not match n_features_in_")
+    var intercept = archive_sized(members, "intercept", "<f8", 1, archive_where() + " intercept must hold one value")
+    plan.blocks = [coef]
+    plan.ints = [nf, archive_i64(members[meta], 1), archive_i64(members[meta], 2), archive_i64(members[meta], 3)]
+    plan.reals = [archive_f64(members[hyper], 0), ratio, archive_f64(members[hyper], 2),
+                  archive_f64(members[intercept], 0)]
+    return plan^
