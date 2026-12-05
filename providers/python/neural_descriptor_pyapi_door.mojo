@@ -493,6 +493,16 @@ def neural_descriptor_image_provider(previous: PythonObject, module: PythonObjec
     keeps it exactly as it keeps a provider the factory connected (lane AIDR)."""
     if operation_count < 1:
         raise Error("native provider: operation_count must be positive")
+    # THE KEPT PROVIDER FIRST (round 1 COST, lane R1-SHR, finding F2 of lane NN): the block door calls this on
+    # every forward, backward and step; the registry read below takes the registry's spin lock and scans every
+    # published record. A provider kept for this same module object, ABI name and operation count holds the entry
+    # that module's record names: a record is published once, at the module's init, for the module object the
+    # registry pins (core/image_identity.mojo `image_identity_register`), and is never replaced by another entry.
+    # So the kept provider is returned with no registry read, as the reuse test below returned it after one.
+    if previous is not None:
+        var kept = previous.downcast_value_ptr[NeuralDescriptorProvider]()
+        if kept[].module is module and kept[].record[0].name == name and len(kept[].record[0].calls) == operation_count:
+            return previous
     var words = image_identity_provider_words(Int(module._obj_ptr), factory, name)
     if words.status != IMAGE_PROVIDER_FOUND and words.status != IMAGE_PROVIDER_ABI_DIFFERS:
         return PythonObject(None)
