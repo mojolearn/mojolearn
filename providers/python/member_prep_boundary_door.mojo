@@ -64,11 +64,14 @@ from bindings.prep_encode_words_unpack import (
     _float as enc_float, _is_str as enc_is_str, _real_like as enc_real_like, IDN_STATS_BLOCKED,
 )
 from bindings.prep_encode_native_door import (
-    _int_list as enc_int_list,
+    _int_list as enc_int_list, encode_auto_categories, encode_drop_fields, encode_infrequent_fields,
+)
+# Lane pyout-w5-L6: the encoders' UNPACK helpers moved unchanged to a leaf.
+from bindings.prep_encode_cats_unpack import (
     _check_infrequent_params as enc_check_infrequent, _fast_unique as enc_fast_unique, _cls2_cat as enc_cls2_cat,
     _c08_route as enc_c08_route, _category_record as enc_category_record, _index_list as enc_index_list,
-    encode_auto_categories, encode_drop_word, encode_drop_fields, encode_infrequent_fields,
-    encode_given_words as enc_given_words, encode_min_frequency as enc_min_frequency, encode_drop_given,
+    encode_drop_word, encode_given_words as enc_given_words, encode_min_frequency as enc_min_frequency,
+    encode_drop_given,
 )
 from bindings.prep_encode_cats_run import (
     CatAuto, CatInfrequent, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT,

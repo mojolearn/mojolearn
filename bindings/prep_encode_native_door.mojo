@@ -15,7 +15,7 @@ from std.python.bindings import ExceptionType, raise_python_exception
 from bindings.native_error_class import error_without_class
 from bindings.native_loaded_module_door import native_loaded_module, NativeModules
 from bindings.native_prepared_owner_unpack import prepared_get, prepared_put
-from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains, py_setattr
+from bindings.py_balanced import py_call, py_type, py_get, py_fields, py_setitem, py_contains
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_warnings_unpack import classical_warning
 from bindings.native_caller_frame_pack import native_frame_globals
@@ -31,8 +31,15 @@ from bindings.prep_entry_cache_unpack import prep_entry_word, prep_entry_text
 # Lane pyout-w4g-L6: the shared checks, `_missing_mark`, `_qselect`, `enc_caps` and IDN_STATS_BLOCKED moved unchanged
 # to a leaf (the Prep member admission leaf and the public adapters this door calls import them without a cycle).
 from bindings.prep_encode_words_unpack import (
-    _seed64, _kbins_strategy, _user_values, _f32, _spline_fused, _spline_checks,
-    IDN_STATS_BLOCKED, enc_caps, _truth, _is_str, _is_float, _is_nan_value, _real_like, _float, _missing_mark, _qselect,
+    _seed64, _kbins_strategy, _spline_fused, _spline_checks, IDN_STATS_BLOCKED, enc_caps, _truth, _is_str,
+    _real_like, _float,
+)
+# Lane pyout-w5-L6: the category encoders' UNPACK helpers moved unchanged to a leaf (the Prep member's encoder
+# admission leaf imports them without a cycle).
+from bindings.prep_encode_cats_unpack import (
+    _floats, _str_text, _index_list, _to_floats, _fast_unique, _cls2_cat, _c08_route, _category_freeze,
+    _category_record, encode_given_words, encode_min_frequency, EncodeDropGiven, encode_drop_given, encode_drop_word,
+    _cmp, _check_infrequent_params,
 )
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
 from providers.python.prep_spline_public_door import spline_public_fit, spline_public_transform
@@ -46,10 +53,10 @@ from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, InfrequentFit, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
     CAT_FIT_PACK_PRESENT, CAT_FIT_INVERSE, cat_fit_stage, cat_codes_stage, cat_i2f_stage, cat_grouped_sizes,
     cat_infrequent_stage, CatAuto, cat_auto_held, cat_auto_state, CatInfrequent, cat_infrequent_lists,
-    cat_infrequent_ks, cat_infrequent_threshold, cat_given_column, CAT_MF_NONE, CAT_MF_COUNT, CAT_MF_FRACTION)
+    cat_infrequent_ks, cat_infrequent_threshold, cat_given_column)
 from bindings.prep_encode_onehot_run import (
     OneHotApply, OneHotInverse, onehot_transform_stage, onehot_inverse_stage, onehot_auto_drops, OH_DROP_NONE,
-    OH_DROP_FIRST, OH_DROP_IF_BINARY, OH_DROP_GIVEN, onehot_drop_index)
+    OH_DROP_GIVEN, onehot_drop_index)
 from bindings.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_auto_clash,
     ordinal_auto_refusal, ordinal_cards_clash)
@@ -211,16 +218,6 @@ def _fitted_flat(owner: PythonObject, name: String, value: PythonObject, context
     return record
 
 
-def _floats(values: List[Float64], context: PythonObject) raises -> PythonObject:
-    var out = classical_typed(Python.tuple(max(len(values), 1)), "<f4", context["output_context"])
-    var dest = _ptr(out)
-    _ = out  # keep the Python object alive through the native call above
-    for i in range(len(values)):  # driver-loop: over a program's parameter words
-        dest[i] = Float32(values[i])
-        _ = out  # keep the Python object alive through the native call above
-    return out
-
-
 def _word(ran: PythonObject, offset: Int) raises -> Float32:
     return F32P(unsafe_from_address=Int(py=ran[0][1]))[offset]
 
@@ -282,10 +279,6 @@ def _seed_words(lo: Int, hi: Int) -> List[Int]:
 
 
 # ---------------------------------------------------------------- shared checks
-def _str_text(value: PythonObject) raises -> String:
-    return String(py_call(builtin_types()[].t_str, value))
-
-
 def _fitted(model: PythonObject) raises:
     # `_check_fitted`.
     if not py_contains(py_fields(model), "n_features_in_"):
@@ -304,41 +297,17 @@ def _default_mode(context: PythonObject) raises -> PythonObject:
     return context["backend_fields"]["_DEFAULT_MODE"]
 
 
-# ---------------------------------------------------------------- SimpleImputer
-def _index_list(value: PythonObject) raises -> List[Int]:
-    # A fitted list of Python ints (`_keep`, `_indicator`).
-    var b = builtin_types()
-    var items = py_call(b[].t_list, value)
-    var out = List[Int]()
-    for i in range(len(items)):  # driver-loop: over fitted column indices (feature metadata)
-        out.append(Int(py=py_call(b[].t_int, items[i])))
-    return out^
-
-
-def _to_floats(values: List[Int]) -> List[Float64]:
-    var out = List[Float64]()
-    for i in range(len(values)):  # driver-loop: over parameter words
-        out.append(Float64(values[i]))
-    return out^
-
-
+# Lane pyout-w5-L6: `_index_list` and `_to_floats` (SimpleImputer's and the encoders' converters), `_floats`,
+# `_str_text`, `_fast_unique`, `_cls2_cat`, `_c08_route`, `_cat_values`, the fitted category record
+# (`_category_record` and its helpers), `encode_given_words`, `encode_min_frequency`, `encode_drop_given`,
+# `encode_drop_word` and `_check_infrequent_params` (with `_integral`, `_is_bool`, `_cmp`) moved unchanged to the leaf
+# bindings/prep_encode_cats_unpack.mojo (imported back above): the Prep member's encoder admission leaf imports them
+# without a module cycle.
 # Lane pyout-w5-L6: `_check_weights` (KBinsDiscretizer's and SplineTransformer's weights program) is the Prep
 # member's `_weights_check` (core/prep_member.mojo); its last caller, the fused spline fit, moved there.
 
 
 # ---------------------------------------------------------------- categories
-def _fast_unique(mode: PythonObject, entries: PythonObject) raises -> Bool:
-    # `_fast_on("UNIQUE", mode)`: the FAST binding exports x_prep_fast_unique.
-    return String(mode) == "fast" and py_get(entries, "x_prep_fast_unique") is not None
-
-
-def _cls2_cat(mode: PythonObject, entries: PythonObject) raises -> Int:
-    # `_cls2_cat`: bit 1 PACK, bit 2 PRESENT on the FAST binding built with them.
-    if String(mode) != "fast":
-        return 0
-    return prep_entry_word(entries, "x_prep_cls2_cat")  # read once per binding
-
-
 def _cat_fit_pack(ran: PythonObject, plan: CatFitPlan, n: Int, d: Int, context: PythonObject) raises -> PythonObject:
     """PACK of a category fit: the list of the d float32 category Arrays;
     None when a packed plan did not hold the values (a column that does not
@@ -434,28 +403,6 @@ def _fit_categories_with_codes(values: PythonObject, entries: PythonObject, caps
     return (_cat_fit_pack(ran, plan, n, d, context), _take2(ran, plan.inverse, n, d, context))
 
 
-def _c08_route(mode: PythonObject, entries: PythonObject, bit: Int) raises -> Bool:
-    # `_c08_route`: the IDENTICAL binding's x_prep_c08_routes bit.
-    if String(mode) != "identical":
-        return False
-    return (prep_entry_word(entries, "x_prep_c08_routes") & bit) != 0  # read once per binding
-
-
-def _cat_values(cats: PythonObject, context: PythonObject) raises -> List[Float32]:
-    # A fitted category Array's float32 words.
-    var out = List[Float32]()
-    var count = Int(py=cats.size)
-    if count == 0:
-        return out^
-    var flat = _input(cats, 1, False, context)
-    var source = _ptr(flat)
-    _ = flat  # keep the Python object alive through the native call above
-    for i in range(count):  # driver-loop: over one column's fitted categories
-        out.append(source[i])
-        _ = flat  # keep the Python object alive through the native call above
-    return out^
-
-
 def _f32_array(values: List[Float32], context: PythonObject) raises -> PythonObject:
     # Array.from_list(values, "<f4"); an empty list is an empty Array.
     if len(values) == 0:
@@ -470,104 +417,8 @@ def _f32_array(values: List[Float32], context: PythonObject) raises -> PythonObj
 
 
 # ---------------------------------------------------------------- fitted category record
-# The fitted category state a transform, inverse_transform or infrequent
-# step reads (the (d, kmax) float32 category block, kmax, the per-column
-# sizes and their float32 words) used to be rebuilt and re-admitted on every
-# call: per column a full `_input` admission of the category Array (about
-# 40-60 CPython calls each, ~700-900 per 16-column transform). It is built
-# once per fitted `categories_` and kept in the prepared-owner registry
-# (bindings/native_prepared_owner.mojo) keyed weakly by the model, outside
-# its `__dict__` (perf2-prep). The record is valid while `categories_` is the
-# same object holding the same column objects (identity compares, no Python
-# protocol runs); a refit, set_params + fit, a reassignment or an item
-# replacement misses and rebuilds. In-place writes (hazard class A, p3-prep):
-# the record is only kept when every column is an exact mojolearn Array, and
-# those Arrays are made read-only at fit and when the record is taken
-# (`_category_freeze`), so `enc.categories_[0][1] = 9.0` through the public
-# NumPy view raises NumPy's read-only error instead of silently diverging
-# from the record. A column that cannot be frozen (a NumPy array or a list
-# assigned by the user) keeps no record: the block is rebuilt per call. A
-# copied or unpickled model has no record and builds one on first use
-# (pickle keeps the read-only flag). Same float32 words as before.
-comptime _CAT_SLOT = "prep_encode_category_block_v1"
-
-
-def _category_freeze(categories: PythonObject, context: PythonObject) raises -> Bool:
-    """Marks every fitted category column read-only; False (nothing kept)
-    when a column is not an exact mojolearn Array (its writes cannot be
-    refused, so no copy of it may be served later)."""
-    var b = builtin_types()
-    var kind = py_type(categories)
-    if kind is not b[].t_list and kind is not b[].t_tuple:
-        return False
-    var d = len(categories)
-    for j in range(d):  # driver-loop: type check of the per-column category arrays
-        if py_type(categories[j]) is not context["array_class"]:
-            return False
-    for j in range(d):  # driver-loop: freezes the per-column category arrays
-        py_setattr(categories[j], "_readonly", PythonObject(True))
-    return True
-
-
-def _category_build(categories: PythonObject, context: PythonObject) raises -> PythonObject:
-    """(categories, column objects, block, kmax, sizes, size words, block
-    words): `_category_block`'s block and `_sizes` built once."""
-    var b = builtin_types()
-    var d = len(categories)
-    var items = Python.list()
-    var sizes = List[Int]()
-    var kmax = 0
-    for j in range(d):  # driver-loop: over the per-column category arrays
-        var cats = categories[j]
-        _ = py_call(items.append, cats)
-        var k = Int(py=cats.size)
-        sizes.append(k)
-        kmax = max(kmax, k)
-    var words = max(d * kmax, 1)
-    var block = classical_typed(Python.tuple(words), "<f4", context["output_context"])
-    var dest = _ptr(block)
-    _ = block  # keep the Python object alive through the native call above
-    for j in range(d):  # driver-loop: over the per-column category arrays
-        var cats = _cat_values(items[j], context)
-        for i in range(len(cats)):  # driver-loop: over one column's categories
-            dest[j * kmax + i] = cats[i]
-            _ = block  # keep the Python object alive through the native call above
-    var size_list = Python.list()
-    for j in range(d):  # driver-loop: over the per-column category counts
-        _ = py_call(size_list.append, PythonObject(sizes[j]))
-    return Python.tuple(categories, py_call(b[].t_tuple, items), block, kmax, py_call(b[].t_tuple, size_list),
-                        _floats(_to_floats(sizes), context), words)
-
-
-def _category_same(record: PythonObject, categories: PythonObject) raises -> Bool:
-    if record is None or record[0] is not categories:
-        return False
-    var held = record[1]
-    var d = len(held)
-    if len(categories) != d:
-        return False
-    for j in range(d):  # driver-loop: identity compare of the per-column category arrays
-        if categories[j] is not held[j]:
-            return False
-    return True
-
-
-def _category_record(owner: PythonObject, categories: PythonObject, context: PythonObject) raises -> PythonObject:
-    """The category record of `categories` (the fitted `categories_` of
-    `owner`); without an owner (a fit's fresh lists) it is built for this
-    call only."""
-    if owner is None:
-        return _category_build(categories, context)
-    var mods = NativeModules()
-    var record = prepared_get(mods, _CAT_SLOT, owner)
-    if _category_same(record, categories):
-        return record
-    record = _category_build(categories, context)
-    if _category_freeze(categories, context):
-        prepared_put(mods, _CAT_SLOT, owner, record)
-    else:
-        prepared_put(mods, _CAT_SLOT, owner, PythonObject(None))
-    return record
+# Lane pyout-w5-L6: the record (`_category_record`, `_category_build`, `_category_same`, `_category_freeze`,
+# `_CAT_SLOT`) moved unchanged, with its rationale, to bindings/prep_encode_cats_unpack.mojo.
 
 
 def _cat_block(mut p: EncProg, record: PythonObject, sizes: Bool) raises -> CatBlock:
@@ -651,51 +502,8 @@ def _unknown_columns(ran: PythonObject, neg: Int, d: Int) raises -> List[Int]:
     return bad^
 
 
-def encode_given_words(values: PythonObject, context: PythonObject) raises -> List[Float32]:
-    """UNPACK of one user category (or drop) list: its values as float32
-    words (`_user_values`, then float(v) rounded to float32). The door per
-    fit and the Prep member's admission once (lane mf-enc6)."""
-    var raw = _user_values(values, context)
-    var words = List[Float32](capacity=len(raw))
-    for i in range(len(raw)):  # driver-loop: over one user category list
-        words.append(_f32(raw[i]))
-    return words^
-
-
-def encode_min_frequency(min_frequency: PythonObject, context: PythonObject) raises -> Tuple[Int, Float64]:
-    """UNPACK of a checked `min_frequency` (`_check_infrequent_params`) as
-    its (CAT_MF_*, value) words for `cat_infrequent_threshold`."""
-    if min_frequency is None:
-        return (Int(CAT_MF_NONE), Float64(0.0))
-    if _integral(min_frequency, context):
-        return (Int(CAT_MF_COUNT), Float64(Int(py=py_call(builtin_types()[].t_int, min_frequency))))
-    return (Int(CAT_MF_FRACTION), _float(min_frequency))
-
-
-struct EncodeDropGiven(Movable):
-    """UNPACK of a `drop` given per column (`_set_drop_idx` reads it): per
-    value a Python float NaN flag (`_is_nan_value`), else its float32 word
-    (`_f32`), and its str() text for the refusal."""
-    var nan: List[Bool]
-    var values: List[Float32]
-    var texts: List[String]
-
-    def __init__(out self):
-        self.nan = List[Bool]()
-        self.values = List[Float32]()
-        self.texts = List[String]()
-
-
-def encode_drop_given(drop: PythonObject, context: PythonObject) raises -> EncodeDropGiven:
-    var given = EncodeDropGiven()
-    var vals = _user_values(drop, context)
-    for j in range(len(vals)):  # driver-loop: over the per-column drop arguments
-        var v = vals[j]
-        var is_nan = _is_nan_value(v)
-        given.nan.append(is_nan)
-        given.values.append(Float32(0.0) if is_nan else _f32(v))
-        given.texts.append(_str_text(v))
-    return given^
+# Lane pyout-w5-L6: `encode_given_words`, `encode_min_frequency`, `EncodeDropGiven` and `encode_drop_given` moved
+# unchanged to bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
 def _given_categories(categories: PythonObject, values: PythonObject, entries: PythonObject, caps: XprepCaps,
@@ -724,35 +532,8 @@ def _given_categories(categories: PythonObject, values: PythonObject, entries: P
 
 
 # ---------------------------------------------------------------- infrequent categories
-def _integral(value: PythonObject, context: PythonObject) raises -> Bool:
-    # numbers.Integral: Python ints (bool included), NumPy integers.
-    return _int_like(value, context)
-
-
-def _is_bool(value: PythonObject) raises -> Bool:
-    var b = native_loaded_module("builtins")
-    return Bool(py=py_call(b.isinstance, value, b.bool))
-
-
-def _cmp(name: String, a: PythonObject, b: PythonObject) raises -> Bool:
-    # A Python comparison (operator.<name>) of two numbers.
-    var operator = native_loaded_module("operator")
-    return _truth(py_call(py_get(operator.__dict__, PythonObject(name)), a, b))
-
-
-def _check_infrequent_params(fields: PythonObject, context: PythonObject) raises -> Bool:
-    """`_check_infrequent_params`: the reference's constraints; True when
-    grouping is on."""
-    var mf = fields["min_frequency"]
-    var mc = fields["max_categories"]
-    if mf is not None:
-        var ok = (_integral(mf, context) and not _is_bool(mf) and _cmp("ge", mf, PythonObject(1))) or (
-            _real_like(mf, context) and not _integral(mf, context) and _cmp("lt", PythonObject(0), mf) and _cmp("lt", mf, PythonObject(1)))
-        if not ok:
-            raise Error("mojolearn: min_frequency must be an int >= 1 or a float in (0, 1), got " + _repr(mf))
-    if mc is not None and not (_integral(mc, context) and not _is_bool(mc) and _cmp("ge", mc, PythonObject(1))):
-        raise Error("mojolearn: max_categories must be an int >= 1, got " + _repr(mc))
-    return mc is not None or mf is not None
+# Lane pyout-w5-L6: `_check_infrequent_params` (with `_integral`, `_is_bool`, `_cmp`) moved unchanged to
+# bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
 def _fit_infrequent(model: PythonObject, values: PythonObject, entries: PythonObject, caps: XprepCaps,
@@ -912,18 +693,7 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
     py_setitem(fields, "_grouping", PythonObject(None))
 
 
-def encode_drop_word(drop: PythonObject) raises -> Int:
-    """OneHotEncoder `drop` as its word (OH_DROP_*); -1 for one category per
-    column (served by `_set_drop_idx`)."""
-    if drop is None:
-        return OH_DROP_NONE
-    if _is_str(drop):
-        var text = String(drop)
-        if text == "first":
-            return OH_DROP_FIRST
-        if text == "if_binary":
-            return OH_DROP_IF_BINARY
-    return -1
+# Lane pyout-w5-L6: `encode_drop_word` moved unchanged to bindings/prep_encode_cats_unpack.mojo (imported back).
 
 
 def encode_auto_drops(fields: PythonObject, drops: List[Int], none: Bool) raises:
