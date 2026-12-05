@@ -37,7 +37,10 @@ from bindings.py_balanced import py_item, py_call, py_type, py_get, py_setitem, 
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
@@ -129,13 +132,18 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var output_context = py_item(run, "output_context")
     var arrays = List[PythonObject](length=5, fill=PythonObject(None))
     if member_held_type_ready():
-        # The hold's views in the door's transform read order: lambdas_, _mean, _scale, _pt_anchor, _pt_anchor_kind.
-        var views: List[Int] = [addresses[0], addresses[3], addresses[4], addresses[1], addresses[2]]
+        # THE OBJECT FORM (wave 6): the hold's keys in the door's transform read order: lambdas_, _mean, _scale,
+        # _pt_anchor, _pt_anchor_kind, each (block address, the published view), or (0, None) for a None field.
         var words: List[Float64] = [Float64(d)]
-        var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+        var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
         for i in range(5):  # driver-loop: over the kind's five fitted blocks
             if addresses[i] != 0:
                 arrays[i] = member_view_array(owner, addresses[i], d, 0, "<f4", output_context)
+        var order: List[Int] = [0, 3, 4, 1, 2]
+        var keys = List[Int](capacity=10)
+        for i in range(5):  # small-loop(the kind's five fitted blocks)
+            member_held_key(keys, arrays[order[i]], addresses[order[i]])
+        member_held_view_identify(owner, keys, List[Int]())
     else:
         for i in range(5):  # driver-loop: over the kind's five fitted blocks
             if addresses[i] != 0:
@@ -243,10 +251,14 @@ def power_public_transform(model: PythonObject, source: PythonObject, run: Pytho
     if anchored and anchor_kind is None:
         _ = prep_fitted_vector(fields["_pt_anchor_kind"], run)
     var method = Int(py=fields["_method"])
-    var views: List[Int] = [_address(lambdas), _address(mean), _address(scale), _address(anchor),
-                            _address(anchor_kind)]
+    var keys = List[Int](capacity=10)
+    member_held_key(keys, lambdas, _address(lambdas))
+    member_held_key(keys, mean, _address(mean))
+    member_held_key(keys, scale, _address(scale))
+    member_held_key(keys, anchor, _address(anchor))
+    member_held_key(keys, anchor_kind, _address(anchor_kind))
     var words: List[Float64] = [Float64(x.cols)]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_object_view(model, entries, run, keys, words)
     _ = lambdas
     _ = mean
     _ = scale
