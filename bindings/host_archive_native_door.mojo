@@ -59,6 +59,7 @@ from core.native_archive_reader import (
     native_archive_agglomerative_plan, native_archive_logistic_plan,
     native_archive_knn_plan, native_archive_radius_plan, native_archive_radius_index,
     native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE, native_archive_spectral_plan, native_archive_gpr_plan,
+    native_archive_iforest_plan, native_archive_public_iforest_plan, native_archive_public_iforest_tail,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -1078,47 +1079,32 @@ def host_archive_neighbors(cls: PythonObject, members: List[NativeArchiveDecoded
     return model
 
 
-def host_archive_iforest(cls: PythonObject, arrays: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_archive_iforest(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                         context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var meta = host_archive_count(arrays, "ints", "<i8", 11, context, True)
-    var reals = host_archive_count(arrays, "reals", "<f8", 4, context, True)
-    var trees = classical_i64(meta, 0)
-    var samples_mode = classical_i64(meta, 1)
-    var samples_int = classical_i64(meta, 2)
-    var depth = classical_i64(meta, 3)
-    var features_mode = classical_i64(meta, 4)
-    var features_int = classical_i64(meta, 5)
-    var bootstrap = classical_i64(meta, 6)
-    var seed = classical_i64(meta, 7)
-    var auto_contamination = classical_i64(meta, 8)
-    var nf = classical_i64(meta, 9)
-    var samples_frac = classical_f64(reals, 0)
-    var features_frac = classical_f64(reals, 1)
-    var contamination = classical_f64(reals, 2)
-    if samples_mode < 0 or samples_mode > 2 or features_mode < 0 or features_mode > 1 or bootstrap < 0 or bootstrap > 1 or auto_contamination < 0 or auto_contamination > 1:
-        raise Error("IsolationForest archive carries an unknown knob mode")
-    if trees < 1:
-        raise Error("IsolationForest n_estimators must be at least one")
-    if samples_mode == 1 and samples_int <= 0:
-        raise Error("IsolationForest integer max_samples must be positive")
-    if samples_mode == 2 and not (samples_frac > 0.0 and samples_frac <= 1.0):
-        raise Error("IsolationForest fractional max_samples must be in (0, 1]")
-    if depth != -1 and depth < 1:
-        raise Error("IsolationForest max_depth must be None or positive")
-    if features_mode == 1 and features_int < 1:
-        raise Error("IsolationForest integer max_features must be positive")
-    if features_mode == 0 and not (features_frac > 0.0 and features_frac <= 1.0):
-        raise Error("IsolationForest fractional max_features must be in (0, 1]")
-    if auto_contamination == 0 and not (contamination > 0.0 and contamination <= 0.5):
-        raise Error("IsolationForest contamination must be auto or in (0, .5]")
-    if seed < 0 or seed > 4294967295:
-        raise Error("IsolationForest random_state must fit uint32")
-    var x = _archive_exact(arrays, "x", "<f4", context)
-    if Int(py=x.ndim) != 2 or Int(py=x.shape[1]) != nf or Int(py=x.shape[0]) < 1:
-        raise Error("IsolationForest saved training shape does not match its features")
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_iforest_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var trees = plan.ints[0]
+    var samples_mode = plan.ints[1]
+    var samples_int = plan.ints[2]
+    var depth = plan.ints[3]
+    var features_mode = plan.ints[4]
+    var features_int = plan.ints[5]
+    var bootstrap = plan.ints[6]
+    var seed = plan.ints[7]
+    var auto_contamination = plan.ints[8]
+    var nf = plan.ints[9]
+    var samples_frac = plan.reals[0]
+    var features_frac = plan.reals[1]
+    var contamination = plan.reals[2]
+    var x = host_archive_exact_pack(members[plan.blocks[0]], "<f4", context)
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     py_setitem(fields, nk[].k_n_estimators, trees)
     py_setitem(fields, nk[].k_max_samples, PythonObject("auto") if samples_mode == 0 else (PythonObject(samples_int) if samples_mode == 1 else PythonObject(samples_frac)))
     py_setitem(fields, nk[].k_max_depth, PythonObject(None) if depth == -1 else PythonObject(depth))
@@ -1144,44 +1130,41 @@ def host_archive_iforest(cls: PythonObject, arrays: PythonObject, context: Pytho
     py_setitem(fields, nk[].k__seed, seed)
     py_setitem(fields, nk[].k__x, x)
     py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k_offset_, classical_f64(reals, 3))
-    py_setitem(fields, nk[].k_max_samples_, classical_i64(meta, 10))
+    py_setitem(fields, nk[].k_offset_, plan.reals[3])
+    py_setitem(fields, nk[].k_max_samples_, plan.ints[10])
     return model
 
 
-def host_archive_public_iforest(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                                context: PythonObject, forest: Bool = False) raises -> PythonObject:
+def host_archive_public_iforest(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                                context: PythonObject, print_mode: Int, forest: Bool) raises -> PythonObject:
     """`IsolationForest.load(path)`: the public loader's refusals in its
-    order and wording; the saved knobs pass through the constructor's checks
-    again (`iforest_validate`, the native `_validate_params`), then the saved
-    mode, the training matrix (`mojolearn-iforest-1`) or the fitted forest
-    (`forest`, `mojolearn-iforest-2`) and the fitted scalars."""
+    order and wording (the reader's, in two parts); the saved knobs pass
+    through the constructor's checks again (`iforest_validate`, the native
+    `_validate_params`, on the published fields, between the two), then the
+    saved mode, the training matrix (`mojolearn-iforest-1`) or the fitted
+    forest (`forest`, `mojolearn-iforest-2`) and the fitted scalars."""
     var nk = host_tree_archive_keys()
     var b = builtin_types()
-    var where = host_archive_where(path, context)
-    var ints = _archive_exact(arrays, "ints", "<i8", context)
-    var reals = _archive_exact(arrays, "reals", "<f8", context)
-    if Int(py=ints.size) != 11 or Int(py=reals.size) != 4:
-        raise Error(where + " holds " + String(Int(py=ints.size)) + " ints and " + String(Int(py=reals.size))
-                    + " reals, 11 and 4 are needed")
-    var trees = classical_i64(ints, 0)
-    var samples_mode = classical_i64(ints, 1)
-    var samples_int = classical_i64(ints, 2)
-    var depth = classical_i64(ints, 3)
-    var features_mode = classical_i64(ints, 4)
-    var features_int = classical_i64(ints, 5)
-    var bootstrap = classical_i64(ints, 6)
-    var seed = classical_i64(ints, 7)
-    var auto_contamination = classical_i64(ints, 8)
-    var nf = classical_i64(ints, 9)
-    var resolved = classical_i64(ints, 10)
-    var samples_frac = classical_f64(reals, 0)
-    var features_frac = classical_f64(reals, 1)
-    var contamination = classical_f64(reals, 2)
-    var offset = classical_f64(reals, 3)
-    if (samples_mode < 0 or samples_mode > 2 or features_mode < 0 or features_mode > 1
-            or auto_contamination < 0 or auto_contamination > 1 or bootstrap < 0 or bootstrap > 1):
-        raise Error(where + " carries an unknown knob mode")
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_public_iforest_plan(members)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var trees = plan.ints[0]
+    var samples_mode = plan.ints[1]
+    var samples_int = plan.ints[2]
+    var depth = plan.ints[3]
+    var features_mode = plan.ints[4]
+    var features_int = plan.ints[5]
+    var bootstrap = plan.ints[6]
+    var seed = plan.ints[7]
+    var auto_contamination = plan.ints[8]
+    var nf = plan.ints[9]
+    var resolved = plan.ints[10]
+    var samples_frac = plan.reals[0]
+    var features_frac = plan.reals[1]
+    var contamination = plan.reals[2]
+    var offset = plan.reals[3]
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     # What `cls(n_estimators=..., ...)` stores: the eleven parameters, then
@@ -1199,36 +1182,21 @@ def host_archive_public_iforest(cls: PythonObject, arrays: PythonObject, path: P
     py_setitem(fields, nk[].k_output_type, PythonObject(None))
     py_setitem(fields, nk[].k_numeric_mode, PythonObject(None))
     iforest_validate(model, fields, context)
-    host_archive_mode(arrays, fields, context)
+    try:
+        native_archive_public_iforest_tail(members, plan, classical_numpy(context), print_mode, forest)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     if forest:
         # Lane fix-iforest-save-device-forest: the saved trees (flat arrays
-        # whose lengths agree with n_estimators); the node-level checks run
+        # whose lengths agree with n_estimators; checked by the reader); the node-level checks run
         # in the binding when the forest is first scored (if_forest_check).
-        if nf < 1 or resolved < 1:
-            raise Error(where + " carries " + String(nf) + " features and max_samples_ " + String(resolved))
-        var members = Python.tuple("tree_offsets", "node_feature", "node_threshold", "node_left", "node_right")
-        var types = Python.tuple("<i4", "<i4", "<f4", "<i4", "<i4")
         var parts = Python.list()
         for i in range(5):  # driver-loop: over the five fixed forest members
-            var part = _archive_exact(arrays, String(members[i]), String(types[i]), context)
-            if Int(py=part.ndim) != 1:
-                raise Error(where + " " + String(members[i]) + " must be one-dimensional")
-            _ = py_call(parts.append, part)
-        var total = Int(py=parts[1].size)
-        if Int(py=parts[0].size) != trees + 1 or total < trees:
-            raise Error(where + " tree_offsets holds " + String(Int(py=parts[0].size)) + " words for "
-                        + String(trees) + " trees")
-        for i in range(2, 5):  # driver-loop: over the fixed node members
-            if Int(py=parts[i].size) != total:
-                raise Error(where + " " + String(members[i]) + " holds " + String(Int(py=parts[i].size))
-                            + " nodes, node_feature " + String(total))
+            _ = py_call(parts.append, archive_numeric_pack(members[plan.blocks[i]], context))
         py_setitem(fields, nk[].k__if_forest, py_call(b[].t_tuple, parts))
     else:
-        var x = _archive_exact(arrays, "x", "<f4", context)
-        if Int(py=x.ndim) != 2 or Int(py=x.shape[1]) != nf or Int(py=x.shape[0]) < 1:
-            raise Error(where + " x has shape " + _archive_builtin_repr(py_call(b[].t_tuple, x.shape)) + ", meta says "
-                        + String(nf) + " features")
-        py_setitem(fields, nk[].k__x, x)
+        py_setitem(fields, nk[].k__x, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
     py_setitem(fields, nk[].k_n_features_in_, nf)
     py_setitem(fields, nk[].k_offset_, offset)
     py_setitem(fields, nk[].k_max_samples_, resolved)
@@ -2660,6 +2628,12 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-gp-1":
         _host_archive_admit(members, context)
         result.value = host_archive_gpr(cls, members, path, context, print_mode)
+    elif (fmt == "mojolearn-iforest-1" and public) or fmt == "mojolearn-iforest-2":
+        _host_archive_admit(members, context)
+        result.value = host_archive_public_iforest(cls, members, path, context, print_mode, fmt == "mojolearn-iforest-2")
+    elif fmt == "mojolearn-iforest-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_iforest(cls, members, path, context, print_mode)
     elif fmt == "mojolearn-arima-1" or fmt == "mojolearn-arima-2":
         _host_archive_admit(members, context)
         result.value = host_archive_arima(cls, members, fmt == "mojolearn-arima-2", path, context, print_mode)
@@ -2731,12 +2705,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_ann(cls, arrays, fmt, path, context)
     elif fmt == "mojolearn-hdbscan-2":
         model = host_archive_hdbscan(cls, arrays, path, context)
-    elif fmt == "mojolearn-iforest-1" and Bool(public_owner):
-        model = host_archive_public_iforest(cls, arrays, path, context)
-    elif fmt == "mojolearn-iforest-2":
-        model = host_archive_public_iforest(cls, arrays, path, context, True)
-    elif fmt == "mojolearn-iforest-1":
-        model = host_archive_iforest(cls, arrays, context)
     elif fmt == "mojolearn-umap-1":
         model = host_archive_umap(cls, arrays, path, context)
     elif fmt == "mojolearn.gpc.v1":

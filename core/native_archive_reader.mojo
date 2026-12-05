@@ -1448,6 +1448,120 @@ def native_archive_gpr_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     return plan^
 
 
+# ---- isolation forest (IsolationForest load `mojolearn-iforest-1` / `-2`; host_model of `-1`) ----
+# ints: the eleven saved ints; reals: the four saved reals; blocks: x, or the five forest members.
+
+def native_archive_iforest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                ancestry: List[String]) raises -> NativeArchivePlan:
+    """host_model of an IsolationForest file (the old `host_archive_iforest`, in
+    its order): ints (11) and reals (4), the knob checks, x, the saving
+    class, the mode."""
+    var plan = NativeArchivePlan()
+    var meta = archive_count(members, "ints", "<i8", 11, True)
+    var reals = archive_count(members, "reals", "<f8", 4, True)
+    var words = _archive_words_i64(members[meta])
+    var values = _archive_words_f64(members[reals])
+    var trees = words[0]
+    var samples_mode = words[1]
+    var samples_int = words[2]
+    var depth = words[3]
+    var features_mode = words[4]
+    var features_int = words[5]
+    var bootstrap = words[6]
+    var seed = words[7]
+    var auto_contamination = words[8]
+    var nf = words[9]
+    var samples_frac = values[0]
+    var features_frac = values[1]
+    var contamination = values[2]
+    if (samples_mode < 0 or samples_mode > 2 or features_mode < 0 or features_mode > 1 or bootstrap < 0
+            or bootstrap > 1 or auto_contamination < 0 or auto_contamination > 1):
+        raise Error("IsolationForest archive carries an unknown knob mode")
+    if trees < 1:
+        raise Error("IsolationForest n_estimators must be at least one")
+    if samples_mode == 1 and samples_int <= 0:
+        raise Error("IsolationForest integer max_samples must be positive")
+    if samples_mode == 2 and not (samples_frac > 0.0 and samples_frac <= 1.0):
+        raise Error("IsolationForest fractional max_samples must be in (0, 1]")
+    if depth != -1 and depth < 1:
+        raise Error("IsolationForest max_depth must be None or positive")
+    if features_mode == 1 and features_int < 1:
+        raise Error("IsolationForest integer max_features must be positive")
+    if features_mode == 0 and not (features_frac > 0.0 and features_frac <= 1.0):
+        raise Error("IsolationForest fractional max_features must be in (0, 1]")
+    if auto_contamination == 0 and not (contamination > 0.0 and contamination <= 0.5):
+        raise Error("IsolationForest contamination must be auto or in (0, .5]")
+    if seed < 0 or seed > 4294967295:
+        raise Error("IsolationForest random_state must fit uint32")
+    var x = archive_exact(members, "x", "<f4")
+    ref xs = members[x].layout.shape
+    if len(xs) != 2 or xs[1] != nf or xs[0] < 1:
+        raise Error("IsolationForest saved training shape does not match its features")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    plan.blocks = [x]
+    plan.ints = words^
+    plan.reals = values^
+    return plan^
+
+
+def native_archive_public_iforest_plan(members: List[NativeArchiveDecoded]) raises -> NativeArchivePlan:
+    """IsolationForest.load, first part (the old `host_archive_public_iforest`
+    up to the constructor's checks, which the adapter runs on the published
+    knobs): ints (11) and reals (4), the knob modes."""
+    var plan = NativeArchivePlan()
+    var ints = archive_exact(members, "ints", "<i8")
+    var reals = archive_exact(members, "reals", "<f8")
+    if members[ints].layout.count != 11 or members[reals].layout.count != 4:
+        raise Error(archive_where() + " holds " + String(members[ints].layout.count) + " ints and "
+                    + String(members[reals].layout.count) + " reals, 11 and 4 are needed")
+    var words = _archive_words_i64(members[ints])
+    if (words[1] < 0 or words[1] > 2 or words[4] < 0 or words[4] > 1
+            or words[8] < 0 or words[8] > 1 or words[6] < 0 or words[6] > 1):
+        raise Error(archive_where() + " carries an unknown knob mode")
+    plan.ints = words^
+    plan.reals = _archive_words_f64(members[reals])
+    return plan^
+
+
+def native_archive_public_iforest_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
+                                       print_mode: Int, forest: Bool) raises:
+    """IsolationForest.load, second part: the saved mode, then the fitted
+    forest (`forest`, format 2: five flat members whose lengths agree with
+    n_estimators) or the training matrix (format 1)."""
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var trees = plan.ints[0]
+    var nf = plan.ints[9]
+    var resolved = plan.ints[10]
+    if forest:
+        if nf < 1 or resolved < 1:
+            raise Error(archive_where() + " carries " + String(nf) + " features and max_samples_ " + String(resolved))
+        var names: List[String] = ["tree_offsets", "node_feature", "node_threshold", "node_left", "node_right"]
+        var types: List[String] = ["<i4", "<i4", "<f4", "<i4", "<i4"]
+        var parts = List[Int]()
+        for i in range(5):  # driver-loop: over the five fixed forest members
+            var part = archive_exact(members, names[i], types[i])
+            if archive_rank(members[part]) != 1:
+                raise Error(archive_where() + " " + names[i] + " must be one-dimensional")
+            parts.append(part)
+        var total = members[parts[1]].layout.count
+        if members[parts[0]].layout.count != trees + 1 or total < trees:
+            raise Error(archive_where() + " tree_offsets holds " + String(members[parts[0]].layout.count) + " words for "
+                        + String(trees) + " trees")
+        for i in range(2, 5):  # driver-loop: over the fixed node members
+            if members[parts[i]].layout.count != total:
+                raise Error(archive_where() + " " + names[i] + " holds " + String(members[parts[i]].layout.count)
+                            + " nodes, node_feature " + String(total))
+        plan.blocks = parts^
+        return
+    var x = archive_exact(members, "x", "<f4")
+    ref xs = members[x].layout.shape
+    if len(xs) != 2 or xs[1] != nf or xs[0] < 1:
+        raise Error(archive_where() + " x has shape " + archive_shape_text(xs) + ", meta says "
+                    + String(nf) + " features")
+    plan.blocks = [x]
+
+
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
     var text = archive_text_string(points)
     for name in names:  # small-loop(names): a fixed name table
