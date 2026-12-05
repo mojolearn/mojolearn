@@ -39,7 +39,9 @@ decision (euclidean only) writes float32 rows x 1 for two classes (the second
 class's score minus the first's), else rows x classes; predict_proba
 (euclidean only) writes rows x classes as float32 or float64 (the dtype of
 `dst`; the image computes one width and the other is cast from a slot-owned
-scratch). Score is not published: the caller predicts and runs its own metric.
+scratch); with `call.block` = NC_PROBA_LOG (lane typed-core-L4 wave 5) their
+logarithm (`predict_log_proba`). Score is not published: the caller predicts
+and runs its own metric.
 Fitted-state blocks (EXPORT / IMPORT), in index order: 64 centroids float32
 classes x features, 65 within_class_std_dev float32 1 x features, 66
 deviations float32 classes x features, 67 class_prior float64 1 x classes.
@@ -326,6 +328,11 @@ comptime NC_BLOCK_STD = MEMBER_BLOCK_FAMILY + 1
 comptime NC_BLOCK_DEVIATIONS = MEMBER_BLOCK_FAMILY + 2
 comptime NC_BLOCK_PRIOR = MEMBER_BLOCK_FAMILY + 3
 comptime _NC_BLOCKS = 4
+#: `call.block` of MEMBER_OP_PREDICT_PROBA of a NearestCentroid state (lane typed-core-L4 wave 5, family-local, a
+#: value no NearestCentroid block takes): the LOGARITHM of the probabilities (`predict_log_proba`, the door's
+#: `nc_proba_run(..., logarithmic=True)`; the width of `dst` then follows `nc_proba_wide(request, True)`). Any
+#: other block word (0, every existing caller): the probabilities, as before.
+comptime NC_PROBA_LOG = MEMBER_BLOCK_FAMILY + 40
 comptime LOF_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
 comptime LOF_BLOCK_DISTANCES = MEMBER_BLOCK_FAMILY + 1
 comptime LOF_BLOCK_DENSITIES = MEMBER_BLOCK_FAMILY + 2
@@ -1046,7 +1053,8 @@ def _nc_proba(slot: _SlotPtr, call: _CallPtr) raises:
     var request = _nc_request(slot, call, True)
     var rows = request.rows
     var classes = slot[].classes
-    var wide = nc_proba_wide(request, False)
+    var logarithmic = call[].block == NC_PROBA_LOG
+    var wide = nc_proba_wide(request, logarithmic)
     var asked_wide = call[].dst.dtype == MEMBER_F64
     _dense(call[].dst, MEMBER_F64 if asked_wide else MEMBER_F32, "the probability buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != classes:
@@ -1065,7 +1073,7 @@ def _nc_proba(slot: _SlotPtr, call: _CallPtr) raises:
             if len(slot[].proba32) < count:
                 slot[].proba32 = List[Float32](length=count, fill=Float32(0.0))
             target = Int(slot[].proba32.unsafe_ptr())
-    var status = nc_proba_run(XnDriver(call[].route.entry.call), request, target, False)
+    var status = nc_proba_run(XnDriver(call[].route.entry.call), request, target, logarithmic)
     if status != 0:
         admitted_finite_refuse(status, estimator)
     if wide == asked_wide or count == 0:

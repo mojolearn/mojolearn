@@ -124,6 +124,22 @@ from core.xneighbors_member import (
     XNEIGHBORS_KIND_LOF, LOF_BLOCK_ROWS, LOF_BLOCK_DISTANCES, LOF_BLOCK_DENSITIES, LOF_BLOCK_SCORES,
     LOF_BLOCK_OFFSET,
 )
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_NEAREST_CENTROID, NC_BLOCK_CENTROIDS, NC_BLOCK_STD, NC_BLOCK_DEVIATIONS, NC_BLOCK_PRIOR,
+    NC_PROBA_LOG,
+)
+from core.member_abi import MEMBER_OP_PREDICT_PROBA, MEMBER_F64, MEMBER_I32
+from bindings.neighbors_local_native_door import _ne as _loc_ne, _class_array
+from bindings.classical_labels_door import labels_cast, classical_encode_labels, classical_accuracy
+from bindings.classifier_public_lifecycle_door import classifier_label_list
+from bindings.admitted_input_unpack import admit_c_view, admitted_dtype
+from bindings.py_balanced import py_contains
+from neighbors.neighbors_local_run import (
+    nc_refuse_metric, nc_check_label_rows, nc_check_classes, nc_check_priors_ndim, nc_check_priors_size,
+    nc_refuse_decision_metric, nc_proba_mode,
+)
+from neighbors.nearest_centroid_run import NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN
+from providers.python.member_xneighbors_boundary_door import _nc_state
 
 
 # TOMBSTONE: `_ACHI2_HOLD_MARKER` (the local one view word, 1) deleted by lane typed-core-L4 wave 5: the
@@ -714,7 +730,20 @@ def _lof_public_query(model: PythonObject, args: PythonObject, context: PythonOb
 
 def _lof_public_route(model: PythonObject, operation: String, var args: PythonObject,
     context: PythonObject) raises -> PythonObject:
-    _ = neighbors_local_admit(model, operation, args, context)
+    var labels = neighbors_local_admit(model, operation, args, context)
+    if operation == "family_xn_loc_nc_fit":
+        _nc_public_fit(model, args, context)
+        return model
+    if operation == "family_xn_loc_nc_predict":
+        return _nc_public_predict(model, args[0], args[1], context, labels, labels_scope(model, context))
+    if operation == "family_xn_loc_nc_decision_function":
+        return _nc_public_scored(model, args, context, MEMBER_OP_DECISION, False)
+    if operation == "family_xn_loc_nc_predict_proba":
+        return _nc_public_scored(model, args, context, MEMBER_OP_PREDICT_PROBA, False)
+    if operation == "family_xn_loc_nc_predict_log_proba":
+        return _nc_public_scored(model, args, context, MEMBER_OP_PREDICT_PROBA, True)
+    if operation == "family_xn_loc_nc_score":
+        return _nc_public_score(model, args, context, labels)
     if operation == "family_xn_loc_lof_fit":
         return _lof_public_fit(model, args, context, False)
     if operation == "family_xn_loc_lof_fit_predict":
@@ -739,7 +768,7 @@ def _lof_public_route(model: PythonObject, operation: String, var args: PythonOb
 
 def xn_local_public_operation(model: PythonObject, operation: String, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
-    """A LocalOutlierFactor or KNNImputer public operation inside the lifecycle the old
+    """A LocalOutlierFactor, KNNImputer or NearestCentroid public operation inside the lifecycle the old
     door's `neighbors_local_operation` ran (begin, refusal translation, end,
     finish)."""
     var call = neighbors_public_begin(model, operation, args, context)
@@ -1376,3 +1405,255 @@ def xn_sampler_public_operation(model: PythonObject, operation: String, args: Py
     finally:
         neighbors_public_end(model, call)
     return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
+# ---------------------------------------------------------------- NearestCentroid
+#
+# NearestCentroid (wave 5, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 0
+# (core/xneighbors_member.mojo `_nc_fit`, `_nc_predict`, `_nc_decision`, `_nc_proba`:
+# neighbors/nearest_centroid_run.mojo `nc_fit_count_run`, `nc_fit_priors_run`, `nc_fit_run`, `nc_labels_run`,
+# `nc_decision_run`, `nc_proba_run`, the kernels the deleted door ran, same requests). UNPACK is the old
+# `_nc_fit_unpack` / `_nc_query_unpack` read for read; the image's fused and wide capability words are the held
+# plan's (resolved once per estimator, `_route_of`; the old door probed them through an NcConnection per call).
+# predict_log_proba: PREDICT_PROBA with the family-local block word NC_PROBA_LOG. score: predict, then the same
+# accuracy entry (`classical_accuracy` on the estimator's label scope), as before.
+# THE VIEW HOLD: centroids_ (64), within_class_std_dev_ (65), class_prior_ (67, float64) are views (mojolearn
+# Arrays, as the door's `admitted_storage_native`), compared (every query read them by address); deviations_ (66)
+# a view, not compared; the word: euclidean (the metric every query read). A miss imports the four fields ONCE
+# (`_nc_state`) and re-points them.
+
+
+def _nc_plan(model: PythonObject, binding: PythonObject, context: PythonObject, b: PythonObject,
+    mut pins: PythonObject, mut fused: Bool, mut wide: Bool) raises -> MemberPlan:
+    """The member plan, resolved ONCE per estimator (`_route_of`: the image's
+    route, entry and its fused / wide capability words), else the held one
+    (its NEW words [4], [5] carry the two capabilities)."""
+    var prior = member_held_route_plan(model, binding, context)
+    if prior.published and len(prior.plan.params) >= 6:
+        pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+        fused = prior.plan.params[4] != 0.0
+        wide = prior.plan.params[5] != 0.0
+        return prior.plan.copy()
+    var owner = MemberOwner()
+    _route_of(binding, b, owner)
+    fused = owner.plan.params[0] != 0.0
+    wide = owner.plan.params[1] != 0.0
+    owner.plan.family = MEMBER_FAMILY_XNEIGHBORS
+    owner.plan.kind = XNEIGHBORS_KIND_NEAREST_CENTROID
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_XNEIGHBORS, owner.plan.route)
+    pins = owner.pins
+    return owner.plan.copy()
+
+
+def _nc_pack_views(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    pins: PythonObject, plan: MemberPlan, state: Int, euclidean: Bool, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: hand `state` to the held owner (one record write) and
+    point class_prior_, centroids_, deviations_ and within_class_std_dev_ at
+    views of its blocks, in the old fit's order. Used by fit and by the
+    hold's re-point. Returns the owner."""
+    var call = MemberCall(plan.route, state)
+    var prior_address = 0
+    var classes = 0
+    var centroids_address = 0
+    var features = 0
+    var deviations_address = 0
+    var std_address = 0
+    try:
+        call.block = NC_BLOCK_PRIOR
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        prior_address = call.dst.data
+        classes = call.dst.cols
+        call.block = NC_BLOCK_CENTROIDS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        centroids_address = call.dst.data
+        features = call.dst.cols
+        call.block = NC_BLOCK_DEVIATIONS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        deviations_address = call.dst.data
+        call.block = NC_BLOCK_STD
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        std_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [centroids_address, std_address, prior_address]
+    var words: List[Float64] = [1.0 if euclidean else 0.0]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    py_setitem(fields, "class_prior_", member_view_native_array(owner, prior_address, classes, 0, "<f8", context))
+    py_setitem(fields, "centroids_", member_view_native_array(owner, centroids_address, classes, features, "<f4",
+        context))
+    py_setitem(fields, "deviations_", member_view_native_array(owner, deviations_address, classes, features, "<f4",
+        context))
+    py_setitem(fields, "within_class_std_dev_", member_view_native_array(owner, std_address, features, 0, "<f4",
+        context))
+    return owner
+
+
+def _nc_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`NearestCentroid.fit(X, y)` in `_nc_fit_unpack`'s order and words (the
+    metric, X, the label codes on the estimator's label scope, the label rows,
+    the class count, the priors (given ones cast to float64 into the member's
+    words), the shrink threshold), a NEW member state fitted with the GIL
+    released (the class counts, the priors, the centroids and the shrunken
+    deviations; its finite and variance refusals), PACK as views. args:
+    (binding, X, y)."""
+    var b = _loc_b()
+    var fields = py_fields(model)
+    var label_context = labels_scope(model, context)
+    var binding = args[0]
+    var metric = family_field(fields, "metric")
+    if not py_contains(Python.tuple(PythonObject("euclidean"), PythonObject("manhattan")), metric):
+        nc_refuse_metric()
+    var x = _loc_f32(args[1], context)
+    var n = Int(py=x.shape[0])
+    var d = Int(py=x.shape[1])
+    var encoded = classical_encode_labels(args[2], label_context)
+    var classes = encoded.classes
+    var lab = encoded.codes
+    nc_check_label_rows(Int(py=lab.size), n)
+    var count = len(classes)
+    nc_check_classes(count)
+    var priors = family_field(fields, "priors")
+    var kind = NC_PRIORS_GIVEN
+    if py_type(priors) is b.str:
+        var word = String(priors)
+        if word == "empirical":
+            kind = NC_PRIORS_EMPIRICAL
+        elif word == "uniform":
+            kind = NC_PRIORS_UNIFORM
+    var euclidean = _loc_eq(metric, PythonObject("euclidean"))
+    var words: List[Float64] = [Float64(XNEIGHBORS_KIND_NEAREST_CENTROID), 0.0 if euclidean else 1.0, Float64(kind),
+        0.0, 0.0, 0.0]
+    if kind == NC_PRIORS_GIVEN:
+        # The old door cast the given priors into its float64 prior array; here into the member's words.
+        var given = admit_c_view(priors, "priors", context)
+        nc_check_priors_ndim(Int(py=given.ndim))
+        nc_check_priors_size(Int(py=given.size), count)
+        words.resize(6 + count, 0.0)
+        labels_cast(Int(py=classical_address(given)), admitted_dtype(given, context), Int(words.unsafe_ptr()) + 6 * 8,
+            "<f8", count, context)
+        _ = given
+    var threshold = family_field(fields, "shrink_threshold")
+    words[3] = Float64(py=family_call(b.float, threshold)) if _loc_truth(threshold) else 0.0
+    var pins = PythonObject(None)
+    var fused = False
+    var wide = False
+    var plan = _nc_plan(model, binding, context, b, pins, fused, wide)
+    words[4] = 1.0 if fused else 0.0
+    words[5] = 1.0 if wide else 0.0
+    plan.params = words^
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        call.y = MemberMatrix(Int(py=classical_address(lab)), n, 1, MEMBER_I32)
+        call.classes = count
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x  # the rows and the label codes outlive the fit above
+    _ = lab
+    _ = _nc_pack_views(model, fields, binding, context, pins, plan, call.state, euclidean, True)
+    py_setitem(fields, "classes_", classes)
+    py_setitem(fields, "_codes_classes", classes)
+    py_setitem(fields, "n_features_in_", PythonObject(d))
+
+
+def _nc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, context: PythonObject,
+    euclidean: Bool) raises -> MemberHeldView:
+    """THE VIEW HOLD of a query: the held state while centroids_,
+    within_class_std_dev_ and class_prior_ are its blocks and the metric its
+    word; else the four fitted fields imported ONCE (`_nc_state`), kept, and
+    re-pointed."""
+    var views: List[Int] = [_field_address(family_field(fields, "centroids_")),
+        _field_address(family_field(fields, "within_class_std_dev_")),
+        _field_address(family_field(fields, "class_prior_"))]
+    var words: List[Float64] = [1.0 if euclidean else 0.0]
+    var held = member_held_view(model, binding, context, views, words)
+    if held.published:
+        return held^
+    var b = _loc_b()
+    var pins = PythonObject(None)
+    var fused = False
+    var wide = False
+    var plan = _nc_plan(model, binding, context, b, pins, fused, wide)
+    # A query reads the metric and the two capability words; the priors word is fit's only.
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_NEAREST_CENTROID), 0.0 if euclidean else 1.0,
+        Float64(NC_PRIORS_UNIFORM), 0.0, 1.0 if fused else 0.0, 1.0 if wide else 0.0]
+    plan.params = params^
+    var state = _nc_state(fields, context, plan)
+    held.keeper = _nc_pack_views(model, fields, binding, context, pins, plan, state, euclidean, False)
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def _nc_public_predict(model: PythonObject, binding: PythonObject, source: PythonObject, context: PythonObject,
+    labels: PythonObject, label_context: PythonObject) raises -> PythonObject:
+    """`NearestCentroid.predict(X)`: X, the class labels (the admitted list,
+    else `classes_`), the metric, the hold, one member predict (the class
+    codes, GIL released), the codes decoded to the labels as before."""
+    var fields = py_fields(model)
+    var q = _loc_f32(source, context)
+    var classes = labels if labels is not None else classifier_label_list(family_field(fields, "classes_"), context)
+    var held = _nc_hold(model, fields, binding, context, _loc_eq(family_field(fields, "metric"),
+        PythonObject("euclidean")))
+    var rows = Int(py=q.shape[0])
+    var codes = List[Int32](length=rows, fill=Int32(0))
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), rows, Int(py=q.shape[1]))
+    call.dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = held.keeper
+    _ = q
+    var result = _class_array(classes, codes, label_context)
+    _ = codes^  # the codes outlive the decode above
+    return result
+
+
+def _nc_public_scored(model: PythonObject, args: PythonObject, context: PythonObject, operation: Int,
+    logarithmic: Bool) raises -> PythonObject:
+    """decision_function / predict_proba / predict_log_proba: the euclidean
+    refusal before the rows are admitted, X, the hold, the result in the old
+    width (decision: one column for two classes; probabilities float64 when
+    the image computes them wide, the logarithm float32), one member call."""
+    var fields = py_fields(model)
+    if _loc_ne(family_field(fields, "metric"), PythonObject("euclidean")):
+        nc_refuse_decision_metric()
+    var q = _loc_f32(args[1], context)
+    var held = _nc_hold(model, fields, args[0], context, True)
+    var rows = Int(py=q.shape[0])
+    var classes = Int(py=family_field(fields, "class_prior_").size)
+    var output: PythonObject
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(q)), rows, Int(py=q.shape[1]))
+    if operation == MEMBER_OP_DECISION:
+        if classes == 2:
+            output = admitted_storage_native([rows], "<f4", context, as_array=True)
+        else:
+            output = admitted_storage_native([rows, classes], "<f4", context, as_array=True)
+        call.dst = MemberMatrix(Int(py=classical_address(output)), rows, 1 if classes == 2 else classes)
+    else:
+        var wide_words = nc_proba_mode(logarithmic, held.plan.params[5] != 0.0) == 2
+        output = admitted_storage_native([rows, classes], "<f8" if wide_words else "<f4", context, as_array=True)
+        call.dst = MemberMatrix(Int(py=classical_address(output)), rows, classes,
+            MEMBER_F64 if wide_words else MEMBER_F32)
+        if logarithmic:
+            call.block = NC_PROBA_LOG
+    with GILReleased(Python()):
+        _ = member_call(held.plan.member, operation, call)
+    _ = held.keeper
+    _ = q
+    return output
+
+
+def _nc_public_score(model: PythonObject, args: PythonObject, context: PythonObject,
+    labels: PythonObject) raises -> PythonObject:
+    """`NearestCentroid.score(X, y, sample_weight)`: predict, then the
+    accuracy entry on the estimator's label scope, as before."""
+    var label_context = labels_scope(model, context)
+    var prediction = _nc_public_predict(model, args[0], args[1], context, labels, label_context)
+    return PythonObject(classical_accuracy(args[2], prediction, args[3], PythonObject(None), label_context))
