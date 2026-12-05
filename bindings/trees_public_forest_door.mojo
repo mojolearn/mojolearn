@@ -64,28 +64,18 @@ from bindings.classical_arrays_door import classical_address, classical_c_order
 # TOMBSTONE: trees_f32 / trees_forest_layout / trees_all_finite / trees_check_sample_weight / trees_view / trees_vector / trees_empty uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
 # Restore: experiments/removed/A1B_LABELS_ADMISSION_COPY.patch.
 from bindings.trees_side_records_unpack import trees_finite_known, trees_finite_mark, trees_side_get, trees_side_put
-from bindings.py_trees_resident import (
-    TREES_RESIDENT_FOREST, TREES_RESIDENT_FOREST_STRICT, trees_resident_find, trees_resident_keep, trees_resident_ids,
-    trees_resident_pin, trees_resident_unpin, trees_resident_watch, trees_resident_forget,
-)
-from bindings.py_model_records import model_identity_key, model_generation
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
 from bindings.metrics_native_support_door import metric_is_integral, metric_warning_location
 from bindings.rf_fit_notices_pack import rf_fit_notices_word
 from bindings.forest_fit_loop_pack import forest_fit_loop_store
 from xtrees.trees_forest_run import (
     _refuse, _family, _classifier, _y_rows_check,
-    ForestFit, ForestHandle, FOREST_MODEL_FIELDS, forest_export_selection, forest_export_counts, forest_export_dtype,
+    ForestFit, FOREST_MODEL_FIELDS, forest_export_selection, forest_export_counts, forest_export_dtype,
     forest_export_verdict_check, forest_fit_notice_codes, trees_refuse, trees_check_features, forest_fit_core,
 )
 from bindings.forest_config_run import (
     ForestFeatures, ForestConfig, forest_features_fraction, forest_request, forest_target_need, forest_target_check,
     FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2, FOREST_FEATURES_COUNT, FOREST_FEATURES_FRACTION,
     FOREST_FEATURES_REFUSED, FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
-)
-from bindings.forest_predict_run import (
-    ForestState, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT, FOREST_ROUTE_RESIDENT, forest_labels_route,
-    forest_shape_check, forest_snapshot_prepare, forest_vote, forest_labels, forest_wrote_check,
 )
 from bindings.forest_fit_boundary_unpack import forest_request_from_words_py
 from bindings.gbdt_fit_boundary_unpack import gbdt_fit_param_py
@@ -94,13 +84,12 @@ from bindings.forest_fit_boundary_pack import forest_request_words_py
 from core.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
 from core.trees_entry_table import TreesEntryKey
 from core.forest_fit_request import (
-    ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_ORDERED_RESIDENT, XF_CAP_STRICT,
-    XF_RESIDENT_RELEASE, XF_STRICT_RELEASE,
+    ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_ORDERED_RESIDENT,
 )
 from core.entry_table import EntryRef
 from core.forest_calls import (
     ForestExport, xf_ref, xf_caps, xf_dt_default_bins, xf_export_sizes, xf_export_into,
-    xf_export_verify, xf_export_release, xf_snapshot_release,
+    xf_export_verify, xf_export_release,
 )
 from bindings.trees_keys_unpack import trees_keys
 
@@ -1134,7 +1123,6 @@ def forest_shard_prepare(model: PythonObject, rows: Int, cols: Int, y_source: Py
         raise Error("ValueError: parallel forests require IDENTICAL numeric mode")
     var nk = trees_keys()
     py_setitem(py_fields(model), nk[].k_numeric_mode, PythonObject("identical"))
-    trees_resident_forget(model_identity_key(model))
     var fields = forest_refresh(model, kind, context)
     var captured = forest_capture_mode(fields, context)
     var et = _family(kind) == "et"
@@ -1270,16 +1258,9 @@ def _report_engine(model: PythonObject, context: PythonObject) raises:
 
 
 # ---------------------------------------------------------------- predict
-# A predict is three steps (lane dw-trees, 2026-11-21):
-#   UNPACK  `_stage`: the fitted state as plain values (`ForestState`,
-#           bindings/forest_predict_run.mojo), read once; the model arrays
-#           are admitted only where the route reads them (`_snapshot` on a
-#           miss, `_walk_words` for the sequential walk).
-#   RUN     `forest_snapshot_prepare`, `forest_vote`, `forest_labels`: typed
-#           values and addresses only.
-#   PACK    the result Array (allocated before RUN, which writes into it),
-#           the widening, the label decode, and the Python pins of a kept
-#           snapshot.
+# Predict, predict_proba, score and the explainers' snapshot run on the forest members
+# (providers/python/member_tree_boundary_door.mojo, core/forest_member_run.mojo); what stays here are the helpers
+# they share with the boost, shard and explainer doors.
 # The fitted bytes stay the five package arrays in the instance dictionary:
 # the boost door, the explainers, save and pickling read them by name there.
 # model.check, fitted-model form: the state transfer to the other device's twin would attach here (a class hook of `_check_both.on_device`; the shared-files lane owns it).
@@ -1302,17 +1283,6 @@ def _ordered_export(native: PythonObject) raises -> Bool:
     return (xf_caps(forest_key(native)) & XF_CAP_ORDERED_RESIDENT) != 0
 
 
-def forest_handle_done(use: ForestHandle):
-    """End a predict's use of its snapshot (non-raising: error paths)."""
-    if use.kept:
-        trees_resident_unpin(use.handle)
-        return
-    try:
-        xf_snapshot_release(use.key, use.release_op, use.handle)
-    except:
-        pass
-
-
 def _model_list(fields: PythonObject) raises -> List[PythonObject]:
     """The five model arrays of the instance dictionary, in export order."""
     var nk = trees_keys()
@@ -1325,99 +1295,10 @@ def _model_list(fields: PythonObject) raises -> List[PythonObject]:
     return arrays^
 
 
-def _state(fields: PythonObject, native: PythonObject, key: EntryRef, caps: Int, mode: String,
-           engine: String) raises -> ForestState:
-    """UNPACK of a fitted forest for the image `key`: the mode and engine as
-    words, the route, and the dimensions the route reads (the fitted width
-    only where a snapshot is keyed on it)."""
-    var nk = trees_keys()
-    var groves = engine == "parallel_groves"
-    var outputs = Int(py=_int(py_item(fields, nk[].k__num_outputs)))
-    var trees = Int(py=_int(py_item(fields, nk[].k__n_trees)))
-    var features = 0
-    if groves or (caps & (XF_CAP_ORDERED_RESIDENT | XF_CAP_STRICT)) != 0:
-        features = Int(py=_int(py_item(fields, nk[].k_n_features_in_)))
-    return ForestState(key, Int(native._obj_ptr), caps, mode == "fast", groves, features, trees, outputs)
-
-
-def _snapshot(model: PythonObject, fields: PythonObject, native: PythonObject, state: ForestState,
-              context: PythonObject) raises -> ForestHandle:
-    """`ForestProtocol._prepare_resident_forest()` through the owner: the
-    snapshot of the five model arrays for the state's route (the device
-    snapshot, or a host image's strict snapshot), prepared once and kept in
-    the tree resident table (bindings/trees_resident_table_run.mojo) while
-    the model, its generation, the arrays, dimensions, mode and aggregation
-    are the same. The returned handle is pinned (or owned by the call); the
-    caller ends it with `forest_handle_done` after its launch.
-
-    The snapshot is keyed by (model_identity_key, model_generation), never
-    held in the model's `__dict__`. The mirrored arrays are frozen in place
-    (`fitted_freeze`), so an in-place write raises and the snapshot stays the
-    same bytes as the public arrays; replacing an array changes its identity
-    and the next call prepares again.
-
-    A hit is the table read and the pin. On a miss the arrays are admitted
-    (their flat dtypes, sizes and addresses: UNPACK), `forest_snapshot_prepare`
-    prepares and lists the snapshot (RUN), and the Python pins of a kept
-    snapshot are stored beside it before anything launches on it."""
-    var strict = state.route == FOREST_ROUTE_STRICT
-    var kind = TREES_RESIDENT_FOREST_STRICT if strict else TREES_RESIDENT_FOREST
-    var release_op = XF_STRICT_RELEASE if strict else XF_RESIDENT_RELEASE
-    var arrays = _model_list(fields)
-    var model_key = model_identity_key(model)
-    var generation = model_generation(model)
-    var held = trees_resident_find(model_key, generation, kind, native, state.words, arrays)
-    if held > 0:
-        trees_resident_pin(held)
-        return ForestHandle(held, True, state.key, release_op)
-    var nk = trees_keys()
-    var array_class = py_item(context, nk[].k_array_class)
-    var addrs = List[Int](capacity=_MODEL_FIELDS)
-    var sizes = List[Int](capacity=_MODEL_FIELDS)
-    for i in range(_MODEL_FIELDS):  # driver-loop: over the five model arrays
-        if (py_type(arrays[i]) is not array_class or String(arrays[i].dtype) != forest_export_dtype(i)
-                or Int(py=arrays[i].ndim) != 1):
-            raise Error("forest model arrays must have their original flat dtypes")
-        sizes.append(Int(py=arrays[i].size))
-        addrs.append(trees_address(arrays[i]))
-    if not strict:
-        forest_shape_check(state, sizes, addrs[0])
-    for i in range(_MODEL_FIELDS):  # driver-loop: over the five model arrays
-        # The read-only rule (p3nc_fitted_freeze): every mirrored exact Array
-        # is read-only from here on (the fit stored them frozen already; an
-        # Array assigned later is frozen in place, not copied).
-        _ = fitted_freeze(arrays[i], context)
-    var watchable = trees_resident_watch(model, model_key)
-    var use = forest_snapshot_prepare(state, kind, release_op, model_key, generation, addrs, sizes[1],
-                                      trees_resident_ids(arrays), watchable)
-    if use.kept:
-        try:
-            trees_resident_keep(use.handle, native, arrays)
-        except error:
-            forest_handle_done(use)
-            raise error^
-    _ = arrays  # keep the Python objects alive through the native calls above
-    return use^
-
-
-def _resident(model: PythonObject, fields: PythonObject, native: PythonObject, mode: String,
-              context: PythonObject) raises -> Int:
-    """The kept device snapshot of a fitted forest on the binding `native`
-    (the explainers' resident route): its handle, or 0 when nothing could be
-    kept (the snapshot was released again)."""
-    var engine = _engine(fields, mode)
-    var key = forest_key(native)
-    var caps = xf_caps(key)
-    if engine != "parallel_groves" and (caps & XF_CAP_ORDERED_RESIDENT) == 0:
-        raise Error("resident forest preparation requires parallel_groves")
-    var nk = trees_keys()
-    if not py_contains(fields, nk[].k__offsets):
-        raise Error("RuntimeError: this estimator is not fitted yet")
-    var state = _state(fields, native, key, caps, mode, engine)
-    var use = _snapshot(model, fields, native, state, context)
-    var handle = use.handle if use.kept else 0
-    forest_handle_done(use)
-    return handle
+# TOMBSTONE: `_state`, `_snapshot`, `_resident`, `forest_handle_done` (the explainers' kept resident snapshot in
+# the tree resident table, a second upload beside the member's predict snapshot) deleted 2026-12-04 by wave 5 audit
+# A3b; the explainers' gate asks the member (providers/python/member_tree_boundary_door.mojo `tree_public_snapshot`);
+# code recoverable at 7a10351b2d.
 
 
 def _widen(vote: PythonObject, shape: PythonObject, context: PythonObject) raises -> PythonObject:

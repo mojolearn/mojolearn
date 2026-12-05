@@ -55,24 +55,8 @@ struct ForestFit(Copyable, Movable):
         self.loop = loop
 
 
-struct ForestHandle(Movable):
-    """A forest snapshot a predict launches on: its handle, and whether the
-    resident table keeps it (pinned for the call) or the call owns it alone
-    (released when the call ends through the image's native release
-    `release_op` (XF_RESIDENT_RELEASE / XF_STRICT_RELEASE): a model that
-    takes no weak reference, or a snapshot over the table's byte cap). `key`
-    is the forest entry resolved once for the operation (lane
-    entry-table-zero-alloc)."""
-    var handle: Int
-    var kept: Bool
-    var key: EntryRef
-    var release_op: Int
-
-    def __init__(out self, handle: Int, kept: Bool, key: EntryRef, release_op: Int):
-        self.handle = handle
-        self.kept = kept
-        self.key = key.copy()
-        self.release_op = release_op
+# TOMBSTONE: `ForestHandle` (the forest door's predict snapshot handle; the members keep theirs in the slot)
+# deleted 2026-12-04 by wave 5 audit A3b; code recoverable at 7a10351b2d.
 
 
 def forest_fit_core(key: EntryRef, classifier: Bool, row_major: Bool, args: ForestFitArgs,

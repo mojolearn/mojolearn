@@ -25,8 +25,6 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_validate_unpack import classical_estimator_name
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.trees_side_records_unpack import trees_finite_known
-from bindings.py_trees_resident import trees_resident_forget
-from bindings.py_model_records import model_identity_key
 from bindings.forest_fit_loop_pack import forest_fit_loop_store
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from bindings.member_held_view_door import (
@@ -298,9 +296,9 @@ def tree_public_fit(model: PythonObject, args: PythonObject, context: PythonObje
     class's forest member."""
     var kind = forest_kind(model, context)
     var random = _random_splitter(model, kind)
-    # A refit releases the door's kept snapshots of the previous fit now (the explainers' resident route
-    # keeps them there), as `forest_fit`.
-    trees_resident_forget(model_identity_key(model))
+    # No tree-resident-table release here any more (wave 5 audit A3b): nothing keeps a forest snapshot there
+    # (predict and the explainers' gate use the member slot's, released with the old state when its owner goes:
+    # the refit's `member_held_drop`, then the last view of it).
     if random:
         # `dt_random_fit`: the inner one-tree ExtraTrees estimator, fitted (no importance request, no shard,
         # as the door's inner args), adopted.
