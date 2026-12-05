@@ -201,6 +201,7 @@ from core.native_archive_writer import native_archive_knn_members, native_archiv
 from core.native_archive_writer import native_archive_svc_members, native_archive_iforest_members
 from core.native_archive_writer import native_archive_gpr_members, native_archive_gpc_members
 from core.native_archive_writer import native_archive_kernel_members
+from core.native_archive_writer import native_archive_ann_members, native_archive_ivf_members, ARCHIVE_IVF_FORMAT
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -2606,9 +2607,151 @@ def _typed_save_kernel(fields: PythonObject, path: PythonObject, name: String, c
     return _typed_write(word, path, names, values, name, fast, ints, reals, context)
 
 
+def _typed_index_steps(steps: PythonObject, ivf: Bool) raises:
+    """The registered steps of an index format, checked before any field is
+    read: only the kinds its writer reads, the head once, the vectors its
+    writer names once each (IVFIndex `meta`; an x_ann index `params` and
+    `fitted`), IVFIndex's tag, no member name twice. A schema edited without
+    its writer refuses here, before the file is opened."""
+    var b = builtin_types()
+    var right = py_type(steps) is b[].t_tuple
+    var seen = List[String]()
+    var k = 0
+    while right and k < len(steps):  # driver-loop: over the fixed save steps of one class
+        var step = steps[k]
+        k += 1
+        if py_type(step) is not b[].t_tuple or len(step) < 2 or py_type(step[0]) is not b[].t_str:
+            right = False
+            break
+        var kind = String(step[0])
+        if kind == "need" or kind == "need_either":
+            continue
+        if py_type(step[1]) is not b[].t_str:
+            right = False
+            break
+        var member = String(step[1])
+        if kind == "format":
+            right = member == "format" and len(step) == 3 and py_type(step[2]) is b[].t_str
+            if right and ivf:
+                right = String(step[2]) == ARCHIVE_IVF_FORMAT
+        elif kind == "estimator":
+            right = member == "estimator"
+        elif kind == "mode":
+            right = member == "numeric_mode"
+        elif kind == "i8":
+            right = member == "meta" if ivf else (member == "params" or member == "fitted")
+        else:
+            right = kind == "array" or kind == "device_array"
+        for i in range(len(seen)):  # small-loop(members): a format's fixed member list
+            right = right and seen[i] != member
+        seen.append(member)
+    var wanted: List[String] = ["format", "estimator", "numeric_mode"]
+    if ivf:
+        wanted.append("meta")
+    else:
+        wanted.append("params")
+        wanted.append("fitted")
+    for i in range(len(wanted)):  # small-loop(the head and vector members)
+        var held = False
+        for j in range(len(seen)):  # small-loop(members): a format's fixed member list
+            held = held or seen[j] == wanted[i]
+        right = right and held
+    if not right:
+        raise Error("RuntimeError: the save schema does not hold the steps its writer reads")
+
+
+def _typed_save_index(fields: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                      context: PythonObject, ivf: Bool) raises -> PythonObject:
+    """IVFIndex (`ivf`, python/mojolearn/_ivf_impl.py) and the four x_ann
+    indexes (python/mojolearn/_expansion_ann.py `_ann_save_schema`). These
+    formats are described by the classes' tables, which the registered steps
+    and the reader's layout (`host_archive_ann_layouts`) both come from, so
+    the steps are READ here in their order, each by the interpreter's own arm:
+    the `need` / `need_either` refusals, the mode, every vector item by
+    `_schema_whole` (the `strict` / CagraIndex seed refusals in their words),
+    each array by `_schema_value`, a device-held array by
+    `_schema_device_array` (unchanged: one export, GIL held, before the file
+    is opened). Then the file, the arrays unpacked in name order (the old
+    unpack order) and ONE core writer call."""
+    _typed_index_steps(steps, ivf)
+    var tag = String("")
+    var fast = False
+    var params = List[Int]()
+    var fitted = List[Int]()
+    var meta = List[Int]()
+    var names = List[String]()
+    var values = List[PythonObject]()
+    for k in range(len(steps)):  # driver-loop: over the fixed save steps of one class
+        var step = steps[k]
+        var kind = String(step[0])
+        if kind == "need":
+            if not _schema_has(fields, step[1]):
+                if len(step) == 6 and _schema_has(fields, step[4]):
+                    _schema_fail(step[2], step[5], name)
+                _schema_fail(step[2], step[3], name)
+        elif kind == "need_either":
+            if not _schema_has(fields, step[1]) and not _schema_has(fields, step[2]):
+                _schema_fail(step[3], step[4], name)
+        elif kind == "format":
+            tag = String(step[2])
+        elif kind == "mode":
+            fast = String(py=_schema_mode(fields, step[2], context)) == "fast"
+        elif kind == "i8":
+            var items = step[2]
+            var words = List[Int]()
+            for i in range(len(items)):  # driver-loop: over the fixed elements of one saved metadata vector
+                words.append(_schema_whole(fields, items[i], name, context))
+            var member = String(step[1])
+            if member == "meta":
+                meta = words^
+            elif member == "params":
+                params = words^
+            else:
+                fitted = words^
+        elif kind == "array":
+            names.append(String(step[1]))
+            values.append(_schema_value(fields, step[2], name))
+        elif kind == "device_array":
+            names.append(String(step[1]))
+            values.append(_schema_device_array(fields, step, name, context))
+    # The arrays in name order (String byte order, the old writer's `sort`).
+    var order = List[Int]()
+    for i in range(len(names)):  # small-loop(members): the format's saved arrays
+        var at = len(order)
+        for j in range(len(order)):  # small-loop(members): the format's saved arrays
+            if names[i] < names[order[j]]:
+                at = j
+                break
+        order.insert(at, i)
+    var sorted_names = List[String]()
+    var sorted_values = List[PythonObject]()
+    for i in range(len(order)):  # small-loop(members): the format's saved arrays
+        sorted_names.append(names[order[i]].copy())
+        sorted_values.append(values[order[i]])
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = _typed_admit(sorted_names, sorted_values, context, pins)
+        if ivf:
+            members = native_archive_ivf_members(admitted^, name, fast, meta)
+        else:
+            members = native_archive_ann_members(admitted^, tag, name, fast, params, fitted)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+    _ = values
+    _ = sorted_values
+    return path
+
+
 def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
                 name: String, context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "ann" or word == "ivf":
+        return _typed_save_index(fields, steps, path, name, context, word == "ivf")
     if word == "kernel_ridge" or word == "nystroem" or word == "rbf_sampler":
         return _typed_save_kernel(fields, path, name, context, word)
     if word == "iforest":

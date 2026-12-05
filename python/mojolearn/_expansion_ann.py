@@ -104,15 +104,17 @@ _ANN_LAYOUTS = {
 _PQ_DEVICE = {"codes_": ("_device_codes", "x_ann_index_export_codes", (("int", "n_rows_"), ("int", "pq_dim_")),
                          "mojolearn IVFPQIndex: the resident index was released before its codes were read")}
 
+# `save` runs core/native_archive_writer.mojo `native_archive_ann_members` over these steps (read in order by
+# bindings/archive_schema_native_door.mojo `_typed_save_index`; `digest_` still runs them).
 _native_archive_bridge.register(IVFPQIndex, IVFPQIndex._SAVE_FORMAT, _ann_save_schema(IVFPQIndex, device=_PQ_DEVICE),
-                                host_archive_ann_layouts=_ANN_LAYOUTS)
+                                native="ann", host_archive_ann_layouts=_ANN_LAYOUTS)
 _native_archive_bridge.register(CagraIndex, CagraIndex._SAVE_FORMAT,
                                 _ann_save_schema(CagraIndex, {"random_state": _CAGRA_SEED}),
-                                host_archive_ann_layouts=_ANN_LAYOUTS)
+                                native="ann", host_archive_ann_layouts=_ANN_LAYOUTS)
 _native_archive_bridge.register(IVFSQIndex, IVFSQIndex._SAVE_FORMAT, _ann_save_schema(IVFSQIndex),
-                                host_archive_ann_layouts=_ANN_LAYOUTS)
+                                native="ann", host_archive_ann_layouts=_ANN_LAYOUTS)
 _native_archive_bridge.register(IVFRaBitQIndex, IVFRaBitQIndex._SAVE_FORMAT, _ann_save_schema(IVFRaBitQIndex),
-                                host_archive_ann_layouts=_ANN_LAYOUTS)
+                                native="ann", host_archive_ann_layouts=_ANN_LAYOUTS)
 # The device index of every x_ann kind is released by the native finalizer,
 # through the minting binding's `x_ann_index_release`.
 _native_archive_bridge.lifetime(_AnnResident, "x_ann_index_release")

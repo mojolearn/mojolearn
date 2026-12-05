@@ -501,6 +501,41 @@ def native_archive_kernel_members(var admitted: List[NativeArchiveMember], estim
     return admitted^
 
 
+def native_archive_ann_members(var admitted: List[NativeArchiveMember], tag: String, estimator: String,
+                               fast: Bool, params: List[Int], fitted: List[Int]) -> List[NativeArchiveMember]:
+    """IVFPQIndex (`mojolearn-ivf-pq-1`), CagraIndex (`mojolearn-cagra-2`),
+    IVFSQIndex (`mojolearn-ivf-sq-1`), IVFRaBitQIndex (`mojolearn-ivf-rabitq-1`)
+    save; read by native_archive_ann_plan. These formats are described by
+    their class's tables (`_SAVE_FORMAT`, `_SAVE_PARAMS`, `_SAVE_FITTED`,
+    `_SAVE_ARRAYS`, python/mojolearn/_ann_*.py), which the reader's layout
+    (`host_archive_ann_layouts`) and the registered save steps both come
+    from; `tag` is the class's `_SAVE_FORMAT`. `admitted` in name order: the
+    class's saved arrays, each named without its trailing underscore, as
+    held (IVFPQIndex's codes exported from the device index when only the
+    device holds them). Typed: head, params <i8 (the `_SAVE_PARAMS` words),
+    fitted <i8 (the `_SAVE_FITTED` words)."""
+    archive_head_named(admitted, tag, estimator, fast)
+    archive_add_named(admitted, archive_i64_words("params", params))
+    archive_add_named(admitted, archive_i64_words("fitted", fitted))
+    return admitted^
+
+
+comptime ARCHIVE_IVF_FORMAT = "mojolearn-ivf-flat-1"
+
+
+def native_archive_ivf_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               meta: List[Int]) -> List[NativeArchiveMember]:
+    """IVFIndex save (`mojolearn-ivf-flat-1`; read by native_archive_ivf_plan).
+    `admitted` in name order: center_norms, centers, list_data (the list
+    vectors, exported from the index's member state when only the device
+    holds them), list_indices, list_offsets. Typed: head, meta <i8 [n_rows_,
+    n_features_in_, n_lists_, metric_code_, n_probes, n_neighbors,
+    kmeans_n_iters, random_state]."""
+    archive_head_named(admitted, ARCHIVE_IVF_FORMAT, estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"
