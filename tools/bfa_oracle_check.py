@@ -31,7 +31,7 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, "python")
+sys.path.insert(0, "bindings")
 
 import catboost
 import mojolearn

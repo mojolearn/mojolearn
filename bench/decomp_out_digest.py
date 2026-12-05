@@ -6,7 +6,7 @@ after commit print the same lines on one box when an IDENTICAL change kept
 its bits. MOJOLEARN_VENDOR=cpu gives the CPU column's lines (they must match
 the GPU's too). env: ONLY (comma list of names)."""
 import os, sys, hashlib, warnings
-sys.path.insert(0, os.environ.get("ML_PY", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python")))
+sys.path.insert(0, os.environ.get("ML_PY", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bindings")))
 warnings.filterwarnings("ignore")
 import numpy as np
 import mojolearn as ml

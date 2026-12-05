@@ -27,7 +27,7 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bindings"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from x_neighbors_apple_speed import _acc, _kernel_err, _knn_recall, _np, _r2, _root  # noqa: E402

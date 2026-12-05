@@ -78,7 +78,7 @@ def _cc_files():
     """The case files, in name order: beside the harness (a wheel), else the checkout's python tree."""
     here = os.path.dirname(os.path.abspath(__file__))
     for base in (os.path.join(here, "verify_reference"),
-                 os.path.join(os.path.dirname(here), "python", "mojolearn", "verify_reference")):
+                 os.path.join(os.path.dirname(here), "bindings", "mojolearn", "verify_reference")):
         if os.path.isdir(base):
             names = sorted(n for n in os.listdir(base) if n.startswith(_CC_PREFIX) and n.endswith(".json"))
             if names:

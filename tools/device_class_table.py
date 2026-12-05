@@ -19,7 +19,7 @@ import os
 import re
 import sys
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python", "mojolearn")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bindings", "mojolearn")
 
 
 def _host_surface():

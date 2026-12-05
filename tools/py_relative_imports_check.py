@@ -5,7 +5,7 @@ No import is executed (no compiled binding is needed), so it runs anywhere in se
 Each file is an independent unit and is parsed in a process pool sized by the host's cores."""
 import ast, os, sys
 from concurrent.futures import ProcessPoolExecutor
-ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python", "mojolearn")
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bindings", "mojolearn")
 
 def names_of(path):
     tree = ast.parse(open(path, encoding="utf-8").read())

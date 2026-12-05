@@ -634,7 +634,7 @@ import importlib.util, json, os, sys
 # transport_initialize aborted (2026-10-24, the same fix as bindings/linux/build_sets.sh).
 _reg = "mojolearn._native_loaded_modules"
 if _reg not in sys.modules:
-    _spec = importlib.util.spec_from_file_location(_reg, os.path.join(os.getcwd(), "python", "mojolearn", "_native_loaded_modules.py"))
+    _spec = importlib.util.spec_from_file_location(_reg, os.path.join(os.getcwd(), "bindings", "mojolearn", "_native_loaded_modules.py"))
     _mod = importlib.util.module_from_spec(_spec); sys.modules[_reg] = _mod; _spec.loader.exec_module(_mod)
 args = sys.argv[1:]
 for i in range(0, len(args), 3):
@@ -696,7 +696,7 @@ import importlib.util, json, os, sys
 # transport_initialize aborted (2026-10-24, the same fix as bindings/linux/build_sets.sh).
 _reg = "mojolearn._native_loaded_modules"
 if _reg not in sys.modules:
-    _spec = importlib.util.spec_from_file_location(_reg, os.path.join(os.getcwd(), "python", "mojolearn", "_native_loaded_modules.py"))
+    _spec = importlib.util.spec_from_file_location(_reg, os.path.join(os.getcwd(), "bindings", "mojolearn", "_native_loaded_modules.py"))
     _mod = importlib.util.module_from_spec(_spec); sys.modules[_reg] = _mod; _spec.loader.exec_module(_mod)
 path, name = sys.argv[1], sys.argv[2]
 prefix = name[len('_mojolearn_'):]
@@ -731,7 +731,7 @@ import importlib.util, json, os, sys
 # transport_initialize aborted (2026-10-24, the same fix as bindings/linux/build_sets.sh).
 _reg = "mojolearn._native_loaded_modules"
 if _reg not in sys.modules:
-    _spec = importlib.util.spec_from_file_location(_reg, os.path.join(os.getcwd(), "python", "mojolearn", "_native_loaded_modules.py"))
+    _spec = importlib.util.spec_from_file_location(_reg, os.path.join(os.getcwd(), "bindings", "mojolearn", "_native_loaded_modules.py"))
     _mod = importlib.util.module_from_spec(_spec); sys.modules[_reg] = _mod; _spec.loader.exec_module(_mod)
 spec = importlib.util.spec_from_file_location('_mojolearn_byte_lm', sys.argv[1])
 module = importlib.util.module_from_spec(spec)
@@ -739,7 +739,7 @@ spec.loader.exec_module(module)
 assert module.byte_lm_numeric_mode() == {"fast": 0, "identical": 1}[sys.argv[2]]
 assert module.byte_lm_vendor() == 'metal'
 # Base profile plus this binary's arithmetic tags (bindings/byte_lm_profile.py; an arm define adds one).
-_ps = importlib.util.spec_from_file_location('_byte_lm_profile', os.path.join(os.getcwd(), 'packaging', 'byte_lm_profile.py'))
+_ps = importlib.util.spec_from_file_location('_byte_lm_profile', os.path.join(os.getcwd(), 'bindings', 'byte_lm_profile.py'))
 _pm = importlib.util.module_from_spec(_ps); _ps.loader.exec_module(_pm)
 _pm.check(module.byte_lm_profile())
 print(json.dumps(dict(extension='_mojolearn_byte_lm', native_vendor='metal', numeric_mode=module.byte_lm_numeric_mode(),

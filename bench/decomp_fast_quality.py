@@ -21,7 +21,7 @@ by the excess of trace(Y^T M Y) over the sum of the reference eigenvalues,
 relative to that sum, and by the distance of Y from the reference
 eigenvectors' span; LLE_SEEDS (default 2) seeds."""
 import os, sys, time, warnings
-sys.path.insert(0, os.environ.get("ML_PY", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python")))
+sys.path.insert(0, os.environ.get("ML_PY", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bindings")))
 warnings.filterwarnings("ignore")
 import numpy as np
 import mojolearn as ml

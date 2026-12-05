@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 def _allocation():
     """bindings/mojolearn/_allocation.py of this tree (the one allocation function, rel-fix-3), loaded by path."""
     import importlib.util
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "mojolearn", "_allocation.py")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bindings", "mojolearn", "_allocation.py")
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

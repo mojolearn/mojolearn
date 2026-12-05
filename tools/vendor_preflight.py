@@ -62,7 +62,7 @@ def main():
     # OUR OWN EXTENSION, which is the one import that is never optional and the
     # one a fresh box is most likely to get wrong: it is built against an
     # interpreter and loaded by another.
-    sys.path.insert(0, "python")
+    sys.path.insert(0, "bindings")
     try:
         import mojolearn
         print(f"PREFLIGHT {TAG} mojolearn OK [REQUIRED] mode={mojolearn.numeric_mode()}")

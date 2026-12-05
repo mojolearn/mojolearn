@@ -778,7 +778,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     rb = sub.add_parser("readback", help="read every host binding back on this CPU-only box")
-    rb.add_argument("--package-root", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "python"))
+    rb.add_argument("--package-root", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bindings"))
     rb.add_argument("--binding", action="append", default=[], metavar="BASENAME",
                     help="a host binding that must be built and read back as cpu (repeatable)")
     col = sub.add_parser("column", help="judge an identity_break JSON written on a CPU-only box")
