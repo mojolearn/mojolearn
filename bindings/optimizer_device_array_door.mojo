@@ -20,7 +20,7 @@ from bindings.py_balanced import py_item
 from core.train_dev_pool import TRAIN_DEV_F32
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_provider_id
 from core.neural_descriptor_run import neural_descriptor_record_admit
-from training.optimizer_device_run import optimizer_device_layer_run
+from training.optimizer_device_run import optimizer_device_layer_run, optimizer_device_outputs_call_run
 
 
 def device_float32(fields: PythonObject, name: String, where: String) raises:
@@ -170,6 +170,33 @@ struct DeviceLayerCall(Movable):
         self.provider_id = provider_id
         self.operation = operation
         self.binding = binding
+
+    def __init__(out self, entries: PythonObject, operation: Int, op_provider: PythonObject) raises:
+        """An operation of ANOTHER connected table (`op_provider`: the linalg binding's, whose device operations
+        read and write TrainDeviceArrays) with its outputs allocated in, and published from, the training binding of
+        `entries` (as `lin_dev_new` -> `device_allocate` did). Use `run_addressed`."""
+        var nk = optimizer_keys()
+        var driver = optimizer_driver(optimizer_provider_entries(entries))
+        var provider_id = neural_descriptor_provider_id(op_provider)
+        var binding = py_item(entries, nk[].k_module)
+        self.provider = op_provider
+        self.driver = driver^
+        self.provider_id = provider_id
+        self.operation = operation
+        self.binding = binding
+
+    def run_addressed(self, counts: List[Int], slots: List[Int], mut addresses: List[Int], words: List[Int],
+                      floats: List[Float64]) raises -> DeviceOutputLeases:
+        """`run` for an operation taking its handles among its address words: the admission (under the GIL), then
+        the outputs' allocations (handle i written to `addresses[slots[i]]`) and the operation in one RUN
+        (training/optimizer_device_run.mojo `optimizer_device_outputs_call_run`) with the GIL released."""
+        neural_descriptor_record_admit(self.provider_id, self.operation)
+        var handles = List[Int]()
+        var result = 0
+        with GILReleased(Python()):
+            handles = optimizer_device_outputs_call_run(self.driver, self.provider_id, self.operation, counts, slots,
+                                                        addresses, words, floats, result)
+        return DeviceOutputLeases(self.driver, handles^, result)
 
     def run(self, counts: List[Int], slots: List[Int], addresses: List[Int], mut words: List[Int],
             floats: List[Float64]) raises -> DeviceOutputLeases:

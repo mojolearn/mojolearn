@@ -100,3 +100,25 @@ def optimizer_device_layer_run(driver: OptimizerNativeDriver, provider_id: Int, 
         _free_best_effort(driver, handles)
         raise error^
     return handles^
+
+
+def optimizer_device_outputs_call_run(driver: OptimizerNativeDriver, provider_id: Int, operation: Int,
+                                      counts: List[Int], slots: List[Int], mut addresses: List[Int],
+                                      words: List[Int], floats: List[Float64], mut result: Int) raises -> List[Int]:
+    """`optimizer_device_layer_run` for an operation that takes its device handles among its ADDRESS words (the
+    linalg family's device operations, `LIN_OP_*_DEV`: bindings/linalg_ops_lowbit_run.mojo): allocates `counts[i]`
+    float words for each output through the training driver (the pool the TrainDeviceArrays live in), writes its
+    handle into `addresses[slots[i]]`, then runs `operation` of another provider record `provider_id` (the linalg
+    binding's table, admitted and pinned by the door). Returns the handles in order; on a failure every handle this
+    call allocated is freed and the error raised. Lane typed-core-L11 wave 6 (FW-OPT2)."""
+    var handles = List[Int](capacity=len(counts))
+    try:
+        for i in range(len(counts)):  # driver-loop: over the operation's outputs (one to three device arrays)
+            var handle = driver.allocate_device(counts[i])
+            handles.append(handle)
+            addresses[slots[i]] = handle
+        result = neural_descriptor_record_call(provider_id, operation, addresses, words, floats)
+    except error:
+        _free_best_effort(driver, handles)
+        raise error^
+    return handles^
