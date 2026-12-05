@@ -223,7 +223,9 @@ def spline_public_fit(model: PythonObject, values: PythonObject, weight_source: 
         except error:
             # Zero weights move the fused program's layout (uniform knots gather the positive-weight rows first):
             # the member refused the arena before its run and answered the weights' positive count. The door sized
-            # its arena after its weights check: the arena is sized at that count and the fit runs once more in it.
+            # its arena after its weights check: the arena is sized at that count and the fit runs once more in it,
+            # without the weights program (the refused state keeps the checked count for the same weights; audit
+            # A6). Left against the door: the first, unused storage (lazily mapped when large) and a program build.
             var positive = Int(call.value)
             if not (project and layout.words > 0 and positive > 0 and positive < x.rows):
                 raise error^
