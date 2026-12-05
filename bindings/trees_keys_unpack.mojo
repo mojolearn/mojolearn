@@ -586,7 +586,9 @@ struct TreesKeys(Defaultable, Movable):
 # V3 (audit ASCR, wave 6): TreesKeys lost `k_accuracy_score`, `k_accuracy_score_weighted`, `k_r2_score`,
 # `k_r2_score_weighted` and gained `k_metrics_r2_key` (lane SCR, 94deea5fee) with the name and version left (THE
 # RULE, core/shared_slot.mojo).
-comptime _TREES_KEYS = SharedSlot[TreesKeys, "MojolearnTreesKeysV3", 3]
+# V4 (audit ASCR, wave 6): TreesKeys lost `k_cpu_auto_learning_rate` / `k_gpu_auto_learning_rate` (lane PYW,
+# e1bb207051) with the name and version left.
+comptime _TREES_KEYS = SharedSlot[TreesKeys, "MojolearnTreesKeysV4", 4]
 
 
 def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
