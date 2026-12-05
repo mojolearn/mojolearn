@@ -70,16 +70,20 @@ def _cat_field_keys(fields: PythonObject) raises -> List[Int]:
     """THE VIEW HOLD's key (THE OBJECT FORM: each field's data address and
     identity): the fields the scoring program reads (`_flp`,
     class_log_prior_) and the merge reads (`_cc`, class_count_), in the
-    state's block order (`_cat_blocks_of`). Not compared: a user write of
-    n_categories_ or `_cmax` alone (the member refuses over its own counts).
-    At PACK it is read from the fields as `_cat_set` published them (the
-    views themselves, each the root of its base chain)."""
+    state's block order (`_cat_blocks_of`), then n_categories_ (the old
+    scoring read it per call for its range refusal, f2ed0dbf1e
+    `_score_refusals` / `_ncat_address` :218-253: an assigned one is a miss
+    and one import that reads it; w7 round 2, R2-SVM. An in-place write of
+    its words is not seen: the member refuses over its own counts). Not
+    compared: `_cmax` alone. At PACK it is read from the fields as `_cat_set`
+    published them (the views themselves, each the root of its base chain)."""
     var nk = prep_keys()
-    var keys = List[Int](capacity=8)
+    var keys = List[Int](capacity=10)
     nb_field_key(keys, fields, nk[].k_nb__flp)
     nb_field_key(keys, fields, nk[].k_class_log_prior_)
     nb_field_key(keys, fields, nk[].k_nb__cc)
     nb_field_key(keys, fields, nk[].k_gnb_class_count_)
+    nb_field_key(keys, fields, nk[].k_n_categories_)
     return keys^
 
 
@@ -338,8 +342,9 @@ def cat_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
     var native = keeper.downcast_value_ptr[MemberHeldOwner]()
     var moved = native[].views[1] != out.views[0] or native[].views[5] != out.views[2]
     _cat_set(fields, keeper, out, mode, moved, False, True, context)
-    if moved:
-        member_held_view_identify(keeper, _cat_field_keys(fields), List[Int]())
+    # The key again: the re-pointed tables when they moved, and every call the n_categories_ copy just published
+    # (`_cat_field_keys` keys it by identity).
+    member_held_view_identify(keeper, _cat_field_keys(fields), List[Int]())
     _ = keeper  # the owner holds the state through the calls above
     return model
 
