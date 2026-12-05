@@ -20,6 +20,9 @@ from bindings.msel_member_device_unpack import msel_member_host_folds
 from bindings.native_unit_os_threads_run import native_unit_cores
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_contains
 from bindings.native_buffer_owner_pack import native_storage_allocate
+from bindings.arena_cache_release_door import arena_cache_release_operation
+from bindings.arena_resident_native_door import arena_rows_error_raise
+from bindings.optimizer_public_words_unpack import stash_python_error
 from bindings.arena_resident_plan_unpack import ArenaResidentPlan
 from bindings.py_admitted_registry import admitted_scope_begin, admitted_scope_end
 from bindings.admitted_meta_scope_unpack import admitted_hold_array_f32_deferred
@@ -261,14 +264,23 @@ def msel_device_rows_ok(estimator: PythonObject, scoring_in: PythonObject, conte
     return True
 
 
-def _arena_rows_call(obj: PythonObject, op: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """One `_arena_io` DeviceRows / resident-scope operation through its
-    compiled door, as the Python methods call it."""
+def _rows_scope_call(scope: PythonObject, op: String, args: PythonObject, context: PythonObject) raises:
+    """One resident-scope operation of the arena rows door (`scope_enter`, `scope_exit`), called directly (lane
+    MSL, wave 6): the door function its C function runs for these two operations and nothing else
+    (bindings/arena_rows_native_door.mojo `arena_rows_c`: `arena_cache_release_operation`, no NumPy connect).
+    Was: a CPython call of that C function (the `_arena_io` rows entry) with the scope, the operation word, the
+    arguments and the rows context. The entry's refusal stays first, in its words; a failure is the door's own
+    Python exception (`arena_rows_error_raise`, the C function's one ladder), held as the pending error, as that
+    call left it (the form audit AMS gave the resident operations, bindings/msel_common_door.mojo
+    `_msel_resident_error`)."""
     var entry = context["family_msel_rows_entry"]
     if py_type(entry) is not py_type(msel_b().len):
         raise Error("ImportError: native cross-validation resident-row binding is unavailable")
-    # call-table: member DeviceRows (arena rows door over the Python owner) has no native entry yet
-    return family_call(entry, obj, PythonObject(op), args, context["family_msel_rows_context"])
+    try:
+        _ = arena_cache_release_operation(scope, op, args, context["family_msel_rows_context"])
+    except error:
+        _ = arena_rows_error_raise(error)
+        raise stash_python_error()
 
 
 def msel_rows_scope_open(context: PythonObject) raises -> PythonObject:
@@ -283,15 +295,15 @@ def msel_rows_scope_open(context: PythonObject) raises -> PythonObject:
                                                     PythonObject("resident")))
     # the floor goes to the native scope state with the enter call; no
     # Python attribute of the `resident` object is written
-    _ = _arena_rows_call(scope, "scope_enter", Python.tuple(PythonObject(1 << 62)), context)
+    _rows_scope_call(scope, "scope_enter", Python.tuple(PythonObject(1 << 62)), context)
     return scope
 
 
 def msel_rows_scope_close(scope: PythonObject, context: PythonObject) raises:
     """Leave a scope `msel_rows_scope_open` entered: its caches and the
     references they took are released."""
-    _ = _arena_rows_call(scope, "scope_exit", Python.tuple(PythonObject(None), PythonObject(None), PythonObject(None)),
-                         context)
+    _rows_scope_call(scope, "scope_exit", Python.tuple(PythonObject(None), PythonObject(None), PythonObject(None)),
+                     context)
 
 
 #: `-D MOJOLEARN_MSEL_FAST_LC_TEST_REUSE` (lane fx-board-modelsel-metrics,
