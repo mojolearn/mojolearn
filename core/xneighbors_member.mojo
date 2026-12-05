@@ -181,12 +181,17 @@ fit) and `svgp_query_run` (the mean), over the x_neighbors entry, as
 bindings/neighbors_graph_native_door.mojo `_svgp_fit` / `_svgp_query` run
 them. MEMBER_OP_NEW parameters (count 10): [0] kind 10, [1] n_inducing, [2]
 gamma (`_svgp_gamma`: 1 / (2 lengthscale^2)), [3] kernel_variance, [4]
-noise_variance, [5] jitter, [6] reserved, 0 (was the
-old-items switch), [7] the address of caller-given inducing points
+noise_variance, [5] jitter, [6] bits, 0 for every earlier caller (lane
+typed-core-L4 wave 5b: SV_Z_LENT, the state BORROWS the caller-given
+inducing points as Z, no copy: the public adapter, whose Z_ is that array as
+the door's was; was the old-items switch), [7] the address of caller-given inducing points
 (float32 C order, admitted and pinned with the plan at UNPACK; 0: the rows
 are picked from X), [8] their rows, [9] their columns (lane mf-nbr6). Views: X float32 rows x features, y float32
 rows x 1 (host, dense; no weights, index or device view). PREDICT writes the
-mean, float32 rows x 1. Score is not published (the caller predicts and runs
+mean, float32 rows x 1; with `call.block` SV_QUERY_LATENT / SV_QUERY_NOISY
+(family-local, lane typed-core-L4 wave 5b: predict_f / predict_y) also the
+variance into `call.y` (float32 rows x 1), predict_y's noise_variance the
+one word at `call.params`. Score is not published (the caller predicts and runs
 its own metric). Blocks: 64 Z float32 m x features, 65 alpha float32 1 x m,
 66 C float32 m x m, 67 q_mu float32 1 x m, 68 q_sqrt float32 m x m, 69
 scalars float64 1 x 2 (elbo, features). A fit reads X and y only during the
@@ -236,6 +241,7 @@ query of the state.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
+from std.memory import bitcast
 from core.array_helpers_impl import class_ratio_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -308,6 +314,12 @@ from neighbors.neighbors_local_run import (
 from core.labels_native_api import LabelsNativeDriver, LabelsGatherRequest
 from core.labels_native_host import LabelsHostKernels
 from neighbors.svgp_run import SVGP_VARIANCE_NONE, SvgpFitRequest, SvgpQueryRequest, svgp_fit_run, svgp_query_run
+from neighbors.svgp_run import SVGP_VARIANCE_LATENT, SVGP_VARIANCE_NOISY
+from neighbors.graph_fit_run import PageRankRequest, pagerank_fit_run
+from neighbors.graph_fit_run import LouvainRequest, LouvainOutcome, louvain_fit_run, size_relabel_run
+from neighbors.graph_fit_run import LeidenRequest, leiden_fit_run
+from neighbors.graph_fit_run import PagaRequest, paga_run, paga_group_csr
+from neighbors.graph_fit_run import PhenographRequest, phenograph_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
@@ -324,7 +336,42 @@ comptime XNEIGHBORS_KIND_LABEL_PROPAGATION = 7
 comptime XNEIGHBORS_KIND_LABEL_SPREADING = 8
 comptime XNEIGHBORS_KIND_IMPUTER = 9
 comptime XNEIGHBORS_KIND_SVGP = 10
-comptime XNEIGHBORS_KIND_COUNT = 11
+#: Lane typed-core-L4 wave 5b: PageRank (fit and export only; its public fit is an adapter over this kind).
+comptime XNEIGHBORS_KIND_PAGERANK = 11
+#: Lane typed-core-L4 wave 5b: Louvain (fit and export only; fit and fit_predict are adapters over this kind).
+comptime XNEIGHBORS_KIND_LOUVAIN = 12
+#: Lane typed-core-L4 wave 5b: Leiden (fit and export only; fit and fit_predict are adapters over this kind; the
+#: blocks are Louvain's: 64 labels, 65 [communities, quality, iterations]).
+comptime XNEIGHBORS_KIND_LEIDEN = 13
+#: Lane typed-core-L4 wave 5b: PAGA (fit and export only; its fit is an adapter over this kind).
+comptime XNEIGHBORS_KIND_PAGA = 14
+#: Lane typed-core-L4 wave 5b: PhenoGraph (fit and export only; fit and fit_predict are adapters over this kind).
+comptime XNEIGHBORS_KIND_PHENOGRAPH = 15
+comptime XNEIGHBORS_KIND_COUNT = 16
+comptime _PH_WORDS = 16
+#: PhenoGraph's blocks: the labels (1 x max(n, 1) int32), the published graph's indptr (1 x n + 1), indices and data
+#: (1 x nnz), the scalars [communities, quality, iterations].
+comptime PH_BLOCK_LABELS = MEMBER_BLOCK_FAMILY
+comptime PH_BLOCK_INDPTR = MEMBER_BLOCK_FAMILY + 1
+comptime PH_BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 2
+comptime PH_BLOCK_DATA = MEMBER_BLOCK_FAMILY + 3
+comptime PH_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 4
+comptime _LD_WORDS = 12
+comptime _PA_WORDS = 7
+#: PAGA's blocks: the connectivities' CSR (indptr 1 x c+1, indices, data), the tree's, the group sizes (1 x c).
+comptime PA_BLOCK_CONN_PTR = MEMBER_BLOCK_FAMILY
+comptime PA_BLOCK_CONN_IDX = MEMBER_BLOCK_FAMILY + 1
+comptime PA_BLOCK_CONN_VAL = MEMBER_BLOCK_FAMILY + 2
+comptime PA_BLOCK_TREE_PTR = MEMBER_BLOCK_FAMILY + 3
+comptime PA_BLOCK_TREE_IDX = MEMBER_BLOCK_FAMILY + 4
+comptime PA_BLOCK_TREE_VAL = MEMBER_BLOCK_FAMILY + 5
+comptime PA_BLOCK_SIZES = MEMBER_BLOCK_FAMILY + 6
+comptime PR_BLOCK_RANK = MEMBER_BLOCK_FAMILY
+comptime PR_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 1
+comptime _PR_WORDS = 14
+comptime LV_BLOCK_LABELS = MEMBER_BLOCK_FAMILY
+comptime LV_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 1
+comptime _LV_WORDS = 11
 comptime NC_BLOCK_CENTROIDS = MEMBER_BLOCK_FAMILY
 comptime NC_BLOCK_STD = MEMBER_BLOCK_FAMILY + 1
 comptime NC_BLOCK_DEVIATIONS = MEMBER_BLOCK_FAMILY + 2
@@ -372,6 +419,15 @@ comptime SV_BLOCK_QMU = MEMBER_BLOCK_FAMILY + 3
 comptime SV_BLOCK_QSQRT = MEMBER_BLOCK_FAMILY + 4
 comptime SV_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 5
 comptime _SV_BLOCKS = 6
+#: Lane typed-core-L4 wave 5b (SVGP, family-local, default 0): NEW word [6] bit: the state borrows the given
+#: inducing rows as Z; and PREDICT's `call.block` words for predict_f (the latent variance) and predict_y (plus
+#: noise_variance) into `call.y` (no export block has these numbers).
+comptime SV_Z_LENT = 1
+#: NEW word [6] bit: the caller makes the definite check itself (FIT answers `call.value` 1.0 definite, 0.0 not)
+#: so it can publish precision_ before refusing, in the old door's order.
+comptime SV_DEFINITE_CALLER = 2
+comptime SV_QUERY_LATENT = MEMBER_BLOCK_FAMILY + 40
+comptime SV_QUERY_NOISY = MEMBER_BLOCK_FAMILY + 41
 comptime LP_BLOCK_ROWS = MEMBER_BLOCK_FAMILY
 comptime LP_BLOCK_DISTRIBUTIONS = MEMBER_BLOCK_FAMILY + 1
 comptime LP_BLOCK_TRANSDUCTION = MEMBER_BLOCK_FAMILY + 2
@@ -538,6 +594,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var sv_given: Int
     var sv_given_rows: Int
     var sv_given_cols: Int
+    # Lane typed-core-L4 wave 5b: NEW word [6] bits (SV_Z_LENT), and the caller's given inducing rows the state
+    # BORROWS under it (0: the state's own `sv_z`).
+    var sv_flags: Int
+    var sv_z_lent: Int
     var sv_m: Int
     var sv_elbo: Float64
     var sv_z: List[Float32]
@@ -546,6 +606,61 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var sv_qmu: List[Float32]
     var sv_qsqrt: List[Float32]
     var sv_scalars: List[Float64]
+    # PageRank words (kind 11, lane typed-core-L4 wave 5b) and its fitted ranks: the fit's graph and vectors are
+    # the caller's admitted buffers, read during FIT only (their addresses are NEW words, as SVGP's given points).
+    var pr_max_iter: Int
+    var pr_tol: Float64
+    var pr_binary: Bool
+    var pr_alpha: Float64
+    var pr_csr: Bool
+    var pr_indptr: Int
+    var pr_indices: Int
+    var pr_vals: Int
+    var pr_nnz: Int
+    var pr_n: Int
+    var pr_personalization: Int
+    var pr_dangling: Int
+    var pr_nstart: Int
+    var pr_rank: List[Float32]
+    var pr_iterations: Int
+    var pr_scalars: List[Float64]
+    # Louvain words (kind 12, lane typed-core-L4 wave 5b) and its fitted labels and scalars [communities,
+    # modularity, levels]; the graph as PageRank's (pr_csr .. pr_n: the same words, the same borrowing).
+    var lv_max_level: Int
+    var lv_resolution: Float64
+    var lv_threshold: Float64
+    var lv_by_size: Bool
+    var lv_labels: List[Int32]
+    var lv_scalars: List[Float64]
+    # Leiden words (kind 13, lane typed-core-L4 wave 5b); its labels, scalars [communities, quality, iterations] and
+    # label order are Louvain's fields, its graph PageRank's words.
+    var ld_iterations: Int
+    var ld_quality: Int
+    var ld_seed: Int
+    var ld_resolution: Float64
+    # PAGA (kind 14, lane typed-core-L4 wave 5b): the caller's int32 group labels (address, read during FIT), the
+    # group count, the two c x c results as CSR lists (indptr, indices, data) and the group sizes.
+    var pa_labels: Int
+    var pa_groups: Int
+    var pa_conn_ptr: List[Int32]
+    var pa_conn_idx: List[Int32]
+    var pa_conn_val: List[Float32]
+    var pa_tree_ptr: List[Int32]
+    var pa_tree_idx: List[Int32]
+    var pa_tree_val: List[Float32]
+    var pa_sizes: List[Int32]
+    # PhenoGraph (kind 15, lane typed-core-L4 wave 5b): its words (the kNN graph as PageRank's CSR words, or X in
+    # call.x with `ph_k` neighbors), the labels, the published graph (indptr n + 1, indices / data of `ph_nnz`) and
+    # [communities, quality, iterations] in the Louvain fields' place (`lv_labels`, `lv_scalars`).
+    var ph_k: Int
+    var ph_prune: Bool
+    var ph_algo: Int
+    var ph_weighted: Bool
+    var ph_min_size: Int
+    var ph_indptr: List[Int32]
+    var ph_indices: List[Int32]
+    var ph_data: List[Float32]
+    var ph_nnz: Int
     # LabelPropagation / LabelSpreading words (kinds 7, 8) and the fitted
     # state; the fitted X is the borrowed `rows_addr` (or `fit_rows`), as for
     # LocalOutlierFactor. `lp_codes` are the transduction's class codes.
@@ -683,6 +798,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.sv_given = 0
         self.sv_given_rows = 0
         self.sv_given_cols = 0
+        self.sv_flags = 0
+        self.sv_z_lent = 0
         self.sv_m = 0
         self.sv_elbo = 0.0
         self.sv_z = List[Float32]()
@@ -691,6 +808,50 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.sv_qmu = List[Float32]()
         self.sv_qsqrt = List[Float32]()
         self.sv_scalars = List[Float64](length=2, fill=0.0)
+        self.pr_max_iter = 100
+        self.pr_tol = 0.0
+        self.pr_binary = True
+        self.pr_alpha = 0.85
+        self.pr_csr = False
+        self.pr_indptr = 0
+        self.pr_indices = 0
+        self.pr_vals = 0
+        self.pr_nnz = 0
+        self.pr_n = 0
+        self.pr_personalization = 0
+        self.pr_dangling = 0
+        self.pr_nstart = 0
+        self.pr_rank = List[Float32]()
+        self.pr_iterations = 0
+        self.pr_scalars = List[Float64](length=1, fill=0.0)
+        self.lv_max_level = 0
+        self.lv_resolution = 1.0
+        self.lv_threshold = 0.0
+        self.lv_by_size = False
+        self.lv_labels = List[Int32]()
+        self.lv_scalars = List[Float64](length=3, fill=0.0)
+        self.ld_iterations = -1
+        self.ld_quality = 0
+        self.ld_seed = 0
+        self.ld_resolution = 1.0
+        self.pa_labels = 0
+        self.pa_groups = 0
+        self.pa_conn_ptr = List[Int32]()
+        self.pa_conn_idx = List[Int32]()
+        self.pa_conn_val = List[Float32]()
+        self.pa_tree_ptr = List[Int32]()
+        self.pa_tree_idx = List[Int32]()
+        self.pa_tree_val = List[Float32]()
+        self.pa_sizes = List[Int32]()
+        self.ph_k = 0
+        self.ph_prune = False
+        self.ph_algo = 0
+        self.ph_weighted = True
+        self.ph_min_size = 0
+        self.ph_indptr = List[Int32]()
+        self.ph_indices = List[Int32]()
+        self.ph_data = List[Float32]()
+        self.ph_nnz = 0
         self.lp_knn = False
         self.lp_neighbors = 7
         self.lp_kernel = 0
@@ -775,6 +936,19 @@ def _clear(slot: _SlotPtr):
     slot[].im_miss32 = List[Int32]()
     slot[].im_plan = ImpKeepPlan(List[Int](), List[Int](), True)
     slot[].sv_z = List[Float32]()
+    slot[].sv_z_lent = 0
+    slot[].pr_rank = List[Float32]()
+    slot[].lv_labels = List[Int32]()
+    slot[].pa_conn_ptr = List[Int32]()
+    slot[].pa_conn_idx = List[Int32]()
+    slot[].pa_conn_val = List[Float32]()
+    slot[].pa_tree_ptr = List[Int32]()
+    slot[].pa_tree_idx = List[Int32]()
+    slot[].pa_tree_val = List[Float32]()
+    slot[].pa_sizes = List[Int32]()
+    slot[].ph_indptr = List[Int32]()
+    slot[].ph_indices = List[Int32]()
+    slot[].ph_data = List[Float32]()
     slot[].sv_alpha = List[Float32]()
     slot[].sv_c = List[Float32]()
     slot[].sv_qmu = List[Float32]()
@@ -883,9 +1057,70 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].sv_kernel_variance = words[3]
             slot[].sv_noise_variance = words[4]
             slot[].sv_jitter = words[5]
+            slot[].sv_flags = Int(words[6])
             slot[].sv_given = Int(words[7])
             slot[].sv_given_rows = Int(words[8])
             slot[].sv_given_cols = Int(words[9])
+        elif slot[].kind == XNEIGHBORS_KIND_PAGERANK:
+            slot[].pr_max_iter = Int(words[1])
+            slot[].pr_tol = words[2]
+            slot[].pr_binary = words[3] != 0.0
+            slot[].pr_alpha = words[4]
+            slot[].pr_csr = words[5] != 0.0
+            slot[].pr_indptr = Int(words[6])
+            slot[].pr_indices = Int(words[7])
+            slot[].pr_vals = Int(words[8])
+            slot[].pr_nnz = Int(words[9])
+            slot[].pr_n = Int(words[10])
+            slot[].pr_personalization = Int(words[11])
+            slot[].pr_dangling = Int(words[12])
+            slot[].pr_nstart = Int(words[13])
+        elif slot[].kind == XNEIGHBORS_KIND_LOUVAIN:
+            slot[].lv_max_level = Int(words[1])
+            slot[].lv_resolution = words[2]
+            slot[].lv_threshold = words[3]
+            slot[].lv_by_size = words[4] != 0.0
+            slot[].pr_csr = words[5] != 0.0
+            slot[].pr_indptr = Int(words[6])
+            slot[].pr_indices = Int(words[7])
+            slot[].pr_vals = Int(words[8])
+            slot[].pr_nnz = Int(words[9])
+            slot[].pr_n = Int(words[10])
+        elif slot[].kind == XNEIGHBORS_KIND_LEIDEN:
+            slot[].ld_iterations = Int(words[1])
+            slot[].ld_quality = Int(words[2])
+            slot[].ld_seed = Int(bitcast[DType.int64](words[3]))
+            slot[].ld_resolution = words[4]
+            slot[].lv_by_size = words[5] != 0.0
+            slot[].pr_csr = words[6] != 0.0
+            slot[].pr_indptr = Int(words[7])
+            slot[].pr_indices = Int(words[8])
+            slot[].pr_vals = Int(words[9])
+            slot[].pr_nnz = Int(words[10])
+            slot[].pr_n = Int(words[11])
+        elif slot[].kind == XNEIGHBORS_KIND_PAGA:
+            slot[].pr_csr = words[1] != 0.0
+            slot[].pr_indptr = Int(words[2])
+            slot[].pr_indices = Int(words[3])
+            slot[].pr_nnz = Int(words[4])
+            slot[].pr_n = Int(words[5])
+            slot[].pa_labels = Int(words[6])
+        elif slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
+            slot[].ph_k = Int(words[1])
+            slot[].pr_csr = words[2] != 0.0
+            slot[].pr_indptr = Int(words[3])
+            slot[].pr_indices = Int(words[4])
+            slot[].pr_nnz = Int(words[5])
+            slot[].pr_n = Int(words[6])
+            slot[].ph_prune = words[7] != 0.0
+            slot[].ph_algo = Int(words[8])
+            slot[].ph_weighted = words[9] != 0.0
+            slot[].ld_resolution = words[10]
+            slot[].lv_threshold = words[11]
+            slot[].ld_iterations = Int(words[12])
+            slot[].ld_quality = Int(words[13])
+            slot[].ld_seed = Int(bitcast[DType.int64](words[14]))
+            slot[].ph_min_size = Int(words[15])
         else:
             slot[].k = Int(words[1])
             slot[].novelty = words[2] != 0.0
@@ -941,6 +1176,16 @@ def _name(slot: _SlotPtr) -> String:
         return String("LabelPropagation")
     if slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return String("LabelSpreading")
+    if slot[].kind == XNEIGHBORS_KIND_PAGERANK:
+        return String("PageRank")
+    if slot[].kind == XNEIGHBORS_KIND_LOUVAIN:
+        return String("Louvain")
+    if slot[].kind == XNEIGHBORS_KIND_LEIDEN:
+        return String("Leiden")
+    if slot[].kind == XNEIGHBORS_KIND_PAGA:
+        return String("PAGA")
+    if slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        return String("PhenoGraph")
     return String("LocalOutlierFactor")
 
 
@@ -2486,19 +2731,30 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("mojolearn: rows is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) "
             + "while a minimum of 1 is required.")
     slot[].fitted = False
-    slot[].sv_z = List[Float32](length=max(m * features, 1), fill=Float32(0.0))
-    if not pick_rows and m * features > 0:
-        unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].sv_given),
-            count=m * features)
+    slot[].sv_z_lent = 0
+    if not pick_rows and (slot[].sv_flags & SV_Z_LENT) != 0:
+        # The caller's given inducing rows, BORROWED as Z (lane typed-core-L4 wave 5b: the public adapter keeps
+        # them as Z_ and pins them in its held owner, as the door read them in place): no copy.
+        slot[].sv_z = List[Float32]()
+        slot[].sv_z_lent = slot[].sv_given
+    else:
+        slot[].sv_z = List[Float32](length=max(m * features, 1), fill=Float32(0.0))
+        if not pick_rows and m * features > 0:
+            unsafe_memcpy(dest=slot[].sv_z.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].sv_given),
+                count=m * features)
     slot[].sv_alpha = List[Float32](length=m, fill=Float32(0.0))
     slot[].sv_c = List[Float32](length=m * m, fill=Float32(0.0))
     slot[].sv_qmu = List[Float32](length=m, fill=Float32(0.0))
     slot[].sv_qsqrt = List[Float32](length=m * m, fill=Float32(0.0))
     var fitted = svgp_fit_run(XnDriver(call[].route.entry.call), SvgpFitRequest(call[].x.data, call[].y.data,
-        Int(slot[].sv_z.unsafe_ptr()), Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()),
+        _sv_z_address(slot), Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()),
         Int(slot[].sv_qmu.unsafe_ptr()), Int(slot[].sv_qsqrt.unsafe_ptr()), rows, m, features, pick_rows,
         slot[].sv_gamma, slot[].sv_kernel_variance, slot[].sv_noise_variance, slot[].sv_jitter))
-    xn_svgp_definite_check(fitted[1])
+    if (slot[].sv_flags & SV_DEFINITE_CALLER) != 0:
+        # The public adapter refuses after publishing precision_, as the door's PACK did (it frees this state).
+        call[].value = 1.0 if fitted[1] else 0.0
+    else:
+        xn_svgp_definite_check(fitted[1])
     slot[].sv_m = m
     slot[].sv_elbo = fitted[0]
     slot[].rows = rows
@@ -2506,8 +2762,17 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def _sv_z_address(slot: _SlotPtr) -> Int:
+    """Z's words: the borrowed given rows (SV_Z_LENT) or the state's own."""
+    if slot[].sv_z_lent != 0:
+        return slot[].sv_z_lent
+    return Int(slot[].sv_z.unsafe_ptr())
+
+
 def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
-    """`SVGP.predict(X)`: the mean (`_svgp_query`, SVGP_VARIANCE_NONE)."""
+    """`SVGP.predict(X)`: the mean (`_svgp_query`, SVGP_VARIANCE_NONE); with `call.block` SV_QUERY_LATENT
+    (predict_f) or SV_QUERY_NOISY (predict_y, noise_variance the word at `call.params`) also the variance into
+    `call.y` (lane typed-core-L4 wave 5b: the same `svgp_query_run` request the door made per kind)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: mojolearn: call fit before predict")
@@ -2520,9 +2785,22 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one column per row of X")
-    svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, Int(slot[].sv_z.unsafe_ptr()),
-        Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, 0, rows, slot[].sv_m,
-        slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, 0.0, SVGP_VARIANCE_NONE))
+    var kind = SVGP_VARIANCE_NONE
+    var variance = 0
+    var noise = Float64(0.0)
+    if call[].block == SV_QUERY_LATENT or call[].block == SV_QUERY_NOISY:
+        kind = SVGP_VARIANCE_LATENT if call[].block == SV_QUERY_LATENT else SVGP_VARIANCE_NOISY
+        _dense(call[].y, MEMBER_F32, "the variance buffer", estimator)
+        if call[].y.rows != rows or call[].y.cols != 1:
+            raise Error("ValueError: the variance buffer holds one column per row of X")
+        variance = call[].y.data
+        if kind == SVGP_VARIANCE_NOISY:
+            if call[].param_count != 1 or not call[].params:
+                raise Error("member ABI: an SVGP predict_y reads noise_variance as one word at call.params")
+            noise = _F64P(unsafe_from_address=call[].params)[0]
+    svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, _sv_z_address(slot),
+        Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()), call[].dst.data, variance, rows,
+        slot[].sv_m, slot[].features, slot[].sv_gamma, slot[].sv_kernel_variance, noise, kind))
 
 
 def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2535,7 +2813,7 @@ def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
         block = SV_BLOCK_Z + block
     var m = slot[].sv_m
     if block == SV_BLOCK_Z:
-        call[].dst = MemberMatrix(Int(slot[].sv_z.unsafe_ptr()), m, slot[].features)
+        call[].dst = MemberMatrix(_sv_z_address(slot), m, slot[].features)
     elif block == SV_BLOCK_ALPHA:
         call[].dst = MemberMatrix(Int(slot[].sv_alpha.unsafe_ptr()), 1, m)
     elif block == SV_BLOCK_C:
@@ -2576,6 +2854,7 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         if block == SV_BLOCK_Z:
             slot[].sv_z = words^
+            slot[].sv_z_lent = 0
             slot[].sv_m = call[].x.rows
         elif block == SV_BLOCK_ALPHA:
             slot[].sv_alpha = words^
@@ -2594,6 +2873,338 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
             or len(slot[].sv_c) < m * m):
         raise Error("member ABI: an SVGP import needs Z_, _alpha, _C and the scalars of one fit")
     slot[].fitted = True
+
+
+# ------------------------------------------------------------ PageRank
+
+
+def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`PageRank.fit(A)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_pagerank_fit`'s
+    RUN, moved): the power iteration as one resident operation (neighbors/graph_fit_run.mojo `pagerank_fit_run`, the
+    same request) over the caller's admitted graph: its CSR lists (NEW words [5] .. [10]) or the dense n x n
+    adjacency (`call.x`), and the admitted personalization / dangling / nstart vectors (words [11] .. [13], 0:
+    none). The ranks are the state's block. `call.value` answers converged (1.0) or not (0.0): the caller refuses
+    in its words (the old door's `xn_pagerank_converged_check` with the estimator's max_iter text)."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var n = slot[].pr_n
+    var adjacency = 0
+    if not slot[].pr_csr:
+        _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
+        if call[].x.rows != n or call[].x.cols != n:
+            raise Error("member ABI: a PageRank member's dense adjacency is n x n (NEW word [10])")
+        adjacency = call[].x.data
+    slot[].fitted = False
+    slot[].pr_rank = List[Float32](length=max(n, 1), fill=Float32(0.0))
+    var got = pagerank_fit_run(XnDriver(call[].route.entry.call), PageRankRequest(slot[].pr_csr,
+        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
+        slot[].pr_vals if slot[].pr_csr else 0, slot[].pr_nnz if slot[].pr_csr else 0, adjacency,
+        Int(slot[].pr_rank.unsafe_ptr()), n, slot[].pr_personalization, slot[].pr_dangling, slot[].pr_nstart,
+        slot[].pr_max_iter, slot[].pr_tol, slot[].pr_binary, slot[].pr_alpha))
+    call[].value = 1.0 if got[1] else 0.0
+    slot[].pr_iterations = got[0]
+    slot[].rows = n
+    slot[].features = n
+    slot[].fitted = True
+
+
+def _pr_export(slot: _SlotPtr, call: _CallPtr) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: this PageRank member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= 2:
+            raise Error("member ABI: a PageRank member has two fitted blocks")
+        block = PR_BLOCK_RANK + block
+    if block == PR_BLOCK_RANK:
+        call[].dst = MemberMatrix(Int(slot[].pr_rank.unsafe_ptr()), 1, slot[].rows)
+    elif block == PR_BLOCK_SCALARS:
+        slot[].pr_scalars[0] = Float64(slot[].pr_iterations)
+        call[].dst = MemberMatrix(Int(slot[].pr_scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
+    else:
+        raise Error("member ABI: a PageRank member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 2
+
+
+def _pr_import(slot: _SlotPtr, call: _CallPtr) raises:
+    """Copy pagerank_ (1 x n float32) or the scalars (n_iter_) in; MEMBER_IMPORT_DONE completes the state."""
+    var estimator = _name(slot)
+    var block = call[].block
+    var count = call[].x.rows * call[].x.cols
+    if block == PR_BLOCK_RANK:
+        _dense(call[].x, MEMBER_F32, "pagerank_", estimator)
+        slot[].fitted = False
+        slot[].pr_rank = List[Float32](length=max(count, 1), fill=Float32(0.0))
+        unsafe_memcpy(dest=slot[].pr_rank.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].rows = count
+        slot[].features = count
+    elif block == PR_BLOCK_SCALARS:
+        _dense(call[].x, MEMBER_F64, "the PageRank scalars", estimator)
+        if count != 1:
+            raise Error("member ABI: the PageRank scalars are one float64 word (n_iter_)")
+        slot[].fitted = False
+        slot[].pr_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[0])
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a PageRank member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if slot[].rows < 0 or len(slot[].pr_rank) < slot[].rows:
+        raise Error("member ABI: a PageRank import needs pagerank_ and its scalars")
+    slot[].fitted = True
+
+
+# ------------------------------------------------------------ Louvain
+
+
+def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`Louvain.fit(A)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_louvain_fit`'s
+    RUN, moved): the aggregation levels as one resident operation (neighbors/graph_fit_run.mojo `louvain_fit_run`,
+    the same request), then, with labels by size, `size_relabel_run` on the same driver, as the door ran them inside
+    one GIL release. The graph is the caller's admitted CSR lists (NEW words [5] .. [10]) or the dense n x n
+    adjacency (`call.x`), read during FIT only. The labels (max(n, 1) int32, one word for an empty graph, as the
+    door's array) and [communities, modularity, levels] are the state's."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var n = slot[].pr_n
+    var adjacency = 0
+    if not slot[].pr_csr:
+        _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
+        if call[].x.rows != n or call[].x.cols != n:
+            raise Error("member ABI: a Louvain member's dense adjacency is n x n (NEW word [10])")
+        adjacency = call[].x.data
+    slot[].fitted = False
+    slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
+    var labels = Int(slot[].lv_labels.unsafe_ptr())
+    var driver = XnDriver(call[].route.entry.call)
+    if slot[].kind == XNEIGHBORS_KIND_LEIDEN:
+        # Leiden (kind 13, bindings/neighbors_graph_native_door.mojo `_leiden_fit`'s RUN, moved): the same request.
+        var leiden = leiden_fit_run(driver, LeidenRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
+            slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
+            slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n, slot[].ld_iterations, slot[].ld_quality,
+            slot[].ld_seed, slot[].ld_resolution))
+        if slot[].lv_by_size:
+            size_relabel_run(driver, labels, n, leiden.communities)
+        slot[].lv_scalars[0] = Float64(leiden.communities)
+        slot[].lv_scalars[1] = leiden.quality
+        slot[].lv_scalars[2] = leiden.iterations
+    else:
+        var request = LouvainRequest(slot[].pr_csr, slot[].pr_indptr if slot[].pr_csr else 0,
+            slot[].pr_indices if slot[].pr_csr else 0, slot[].pr_vals if slot[].pr_csr else 0,
+            slot[].pr_nnz if slot[].pr_csr else 0, adjacency, labels, n,
+            slot[].lv_max_level, slot[].lv_resolution, slot[].lv_threshold)
+        var outcome = louvain_fit_run(driver, request)
+        if slot[].lv_by_size:
+            size_relabel_run(driver, request.labels, n, outcome.communities)
+        slot[].lv_scalars[0] = Float64(outcome.communities)
+        slot[].lv_scalars[1] = outcome.modularity
+        slot[].lv_scalars[2] = outcome.levels
+    slot[].rows = n
+    slot[].features = n
+    slot[].fitted = True
+
+
+def _lv_export(slot: _SlotPtr, call: _CallPtr) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: this Louvain member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= 2:
+            raise Error("member ABI: a Louvain member has two fitted blocks")
+        block = LV_BLOCK_LABELS + block
+    if block == LV_BLOCK_LABELS:
+        call[].dst = MemberMatrix(Int(slot[].lv_labels.unsafe_ptr()), 1, len(slot[].lv_labels), MEMBER_I32)
+    elif block == LV_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].lv_scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
+    else:
+        raise Error("member ABI: a Louvain member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 2
+
+
+def _lv_import(slot: _SlotPtr, call: _CallPtr) raises:
+    """Copy labels_ (1 x max(n, 1) int32) or the scalars [n_communities_, modularity_, n_levels_] in;
+    MEMBER_IMPORT_DONE completes the state."""
+    var estimator = _name(slot)
+    var block = call[].block
+    var count = call[].x.rows * call[].x.cols
+    if block == LV_BLOCK_LABELS:
+        _dense(call[].x, MEMBER_I32, "labels_", estimator)
+        slot[].fitted = False
+        slot[].lv_labels = List[Int32](length=max(count, 1), fill=Int32(0))
+        unsafe_memcpy(dest=slot[].lv_labels.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
+        slot[].rows = count
+        slot[].features = count
+    elif block == LV_BLOCK_SCALARS:
+        _dense(call[].x, MEMBER_F64, "the Louvain scalars", estimator)
+        if count != 3:
+            raise Error("member ABI: the Louvain scalars are three float64 words (communities, modularity, levels)")
+        slot[].fitted = False
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        slot[].lv_scalars[0] = words[0]
+        slot[].lv_scalars[1] = words[1]
+        slot[].lv_scalars[2] = words[2]
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a Louvain member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].lv_labels) < 1:
+        raise Error("member ABI: a Louvain import needs labels_ and its scalars")
+    slot[].fitted = True
+
+
+# ------------------------------------------------------------ PhenoGraph
+
+
+def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`PhenoGraph.fit(X)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_phenograph_fit`'s
+    RUN, moved): neighbors/graph_fit_run.mojo `phenograph_run` with the same request over the caller's admitted
+    float32 rows (`call.x`, n x d, `ph_k` neighbors) or kNN graph lists (NEW words [2] .. [6]), read during FIT
+    only. X's finite status (nonzero: nothing else ran) is answered in `call.value` and the state stays unfitted:
+    the caller refuses in the model's own class name, as the door's PACK did. Kept: the labels (max(n, 1)), the
+    published graph's indptr (n + 1), its indices and data (moved in by swap, `nnz` of them), the scalars."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var n = slot[].pr_n
+    var x = 0
+    var d = 0
+    if not slot[].pr_csr:
+        _dense(call[].x, MEMBER_F32, "X", estimator)
+        if call[].x.rows != n:
+            raise Error("member ABI: a PhenoGraph member's X holds n rows (NEW word [6])")
+        x = call[].x.data
+        d = call[].x.cols
+    slot[].fitted = False
+    slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
+    slot[].ph_indptr = List[Int32](length=n + 1, fill=Int32(0))
+    var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(x, d, slot[].ph_k,
+        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
+        slot[].pr_nnz if slot[].pr_csr else 0, n, Int(slot[].ph_indptr.unsafe_ptr()),
+        Int(slot[].lv_labels.unsafe_ptr()), slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
+        slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size))
+    call[].value = Float64(outcome.status)
+    if outcome.status != 0:
+        return
+    swap(slot[].ph_indices, outcome.indices)
+    swap(slot[].ph_data, outcome.data)
+    slot[].ph_nnz = outcome.nnz
+    slot[].lv_scalars[0] = Float64(outcome.communities)
+    slot[].lv_scalars[1] = outcome.quality
+    slot[].lv_scalars[2] = outcome.iterations
+    _ = outcome^
+    slot[].rows = n
+    slot[].features = d
+    slot[].fitted = True
+
+
+def _ph_export(slot: _SlotPtr, call: _CallPtr) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: this PhenoGraph member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= 5:
+            raise Error("member ABI: a PhenoGraph member has five fitted blocks")
+        block = PH_BLOCK_LABELS + block
+    if block == PH_BLOCK_LABELS:
+        call[].dst = MemberMatrix(Int(slot[].lv_labels.unsafe_ptr()), 1, len(slot[].lv_labels), MEMBER_I32)
+    elif block == PH_BLOCK_INDPTR:
+        call[].dst = MemberMatrix(Int(slot[].ph_indptr.unsafe_ptr()), 1, len(slot[].ph_indptr), MEMBER_I32)
+    elif block == PH_BLOCK_INDICES:
+        call[].dst = MemberMatrix(Int(slot[].ph_indices.unsafe_ptr()), 1, slot[].ph_nnz, MEMBER_I32)
+    elif block == PH_BLOCK_DATA:
+        call[].dst = MemberMatrix(Int(slot[].ph_data.unsafe_ptr()), 1, slot[].ph_nnz)
+    elif block == PH_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].lv_scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
+    else:
+        raise Error("member ABI: a PhenoGraph member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 5
+
+
+# ------------------------------------------------------------ PAGA
+
+
+def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`PAGA.fit(A, labels)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_paga_fit`'s RUN,
+    moved): neighbors/graph_fit_run.mojo `paga_run` with the same request over the caller's admitted graph (its CSR
+    lists, NEW words [1] .. [5], or the dense n x n adjacency in `call.x`) and int32 group labels (word [6]), read
+    during FIT only; the two c x c results kept as the CSR lists `paga_group_csr` makes of them (the door's PACK
+    copied the same lists into its public arrays: the state answers them as views), and the group sizes."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var n = slot[].pr_n
+    var adjacency = 0
+    if not slot[].pr_csr:
+        _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
+        if call[].x.rows != n or call[].x.cols != n:
+            raise Error("member ABI: a PAGA member's dense adjacency is n x n (NEW word [5])")
+        adjacency = call[].x.data
+    slot[].fitted = False
+    var outcome = paga_run(XnDriver(call[].route.entry.call), PagaRequest(slot[].pr_csr,
+        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
+        slot[].pr_nnz if slot[].pr_csr else 0, adjacency, slot[].pa_labels, n))
+    var c = outcome.groups
+    var conn = paga_group_csr(outcome.connectivities, c)
+    var tree = paga_group_csr(outcome.tree, c)
+    swap(slot[].pa_conn_ptr, conn.indptr)
+    swap(slot[].pa_conn_idx, conn.indices)
+    swap(slot[].pa_conn_val, conn.data)
+    swap(slot[].pa_tree_ptr, tree.indptr)
+    swap(slot[].pa_tree_idx, tree.indices)
+    swap(slot[].pa_tree_val, tree.data)
+    swap(slot[].pa_sizes, outcome.sizes)
+    _ = conn^
+    _ = tree^
+    _ = outcome^
+    slot[].pa_groups = c
+    slot[].rows = n
+    slot[].features = n
+    slot[].fitted = True
+
+
+def _pa_export(slot: _SlotPtr, call: _CallPtr) raises:
+    """A view of one PAGA block (1 x count words; an empty block answers address 0 and count 0)."""
+    if not slot[].fitted:
+        raise Error("NotFittedError: this PAGA member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= 7:
+            raise Error("member ABI: a PAGA member has seven fitted blocks")
+        block = PA_BLOCK_CONN_PTR + block
+    if block == PA_BLOCK_CONN_PTR:
+        call[].dst = MemberMatrix(Int(slot[].pa_conn_ptr.unsafe_ptr()), 1, len(slot[].pa_conn_ptr), MEMBER_I32)
+    elif block == PA_BLOCK_CONN_IDX:
+        call[].dst = MemberMatrix(Int(slot[].pa_conn_idx.unsafe_ptr()), 1, len(slot[].pa_conn_idx), MEMBER_I32)
+    elif block == PA_BLOCK_CONN_VAL:
+        call[].dst = MemberMatrix(Int(slot[].pa_conn_val.unsafe_ptr()), 1, len(slot[].pa_conn_val))
+    elif block == PA_BLOCK_TREE_PTR:
+        call[].dst = MemberMatrix(Int(slot[].pa_tree_ptr.unsafe_ptr()), 1, len(slot[].pa_tree_ptr), MEMBER_I32)
+    elif block == PA_BLOCK_TREE_IDX:
+        call[].dst = MemberMatrix(Int(slot[].pa_tree_idx.unsafe_ptr()), 1, len(slot[].pa_tree_idx), MEMBER_I32)
+    elif block == PA_BLOCK_TREE_VAL:
+        call[].dst = MemberMatrix(Int(slot[].pa_tree_val.unsafe_ptr()), 1, len(slot[].pa_tree_val))
+    elif block == PA_BLOCK_SIZES:
+        call[].dst = MemberMatrix(Int(slot[].pa_sizes.unsafe_ptr()), 1, len(slot[].pa_sizes), MEMBER_I32)
+    else:
+        raise Error("member ABI: a PAGA member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 7
 
 
 # ------------------------------------------------------------ LabelPropagation / LabelSpreading
@@ -2674,12 +3285,17 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # THE UNLABELED MARKER: the caller's code of -1 is not a class; `lp_fit_run` reads it as the door does
     # (its marker word is that code; without one, the class count).
     var marker = slot[].lp_marker
-    if marker >= given or (marker >= 0 and given < 2):
+    # THE ALL-UNLABELED y (lane typed-core-L4 wave 5b): the estimator's door handed `lp_fit_run` zero classes
+    # (marker 0, nc 0) and refused only when it decoded transduction_ through the empty classes_ ("IndexError:
+    # list index out of range", after X's finite refusal and the fit's publications). The public adapter
+    # (LP_CODES_ADMITTED) keeps that run; another caller is refused here, as before.
+    var admitted = (slot[].lp_flags & LP_CODES_ADMITTED) != 0
+    if marker >= given or (marker >= 0 and given < 2 and not admitted):
         raise Error("ValueError: a " + estimator + " member's unlabeled marker is not one of its " + String(given)
                     + " class codes")
     var classes = given - 1 if marker >= 0 else given
     var marker_word = marker if marker >= 0 else given
-    if (slot[].lp_flags & LP_CODES_ADMITTED) == 0:
+    if not admitted:
         # A caller whose codes are not its own encoder's (a fold, a draw): the presence pass. The public
         # adapter's codes are its encoder's (LP_CODES_ADMITTED): no pass, as the estimator's door made none.
         _lp_codes_check(call[].y.data, rows, given, marker, estimator)
@@ -2693,7 +3309,9 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     _rows_dev_free(slot)
     slot[].fit_rows = List[Float32]()
     slot[].rows_addr = call[].x.data
-    slot[].lp_dist = List[Float32](length=rows * classes, fill=Float32(0.0))
+    # At least one word: with zero classes (the all-unlabeled y above) the final argmax reads word 0 of each
+    # row, as the door's (n, 0) array was read; never a null address. rows * classes >= 1 otherwise: unchanged.
+    slot[].lp_dist = List[Float32](length=max(rows * classes, 1), fill=Float32(0.0))
     slot[].lp_codes = List[Int32](length=rows, fill=Int32(0))
     var request = LpFitRequest(call[].x.data, call[].y.data, Int(slot[].lp_dist.unsafe_ptr()),
         Int(slot[].lp_codes.unsafe_ptr()), rows, features, classes, marker_word,
@@ -3045,6 +3663,11 @@ def _capabilities(slot: _SlotPtr) -> Int:
         return _OCSVM
     if slot[].kind == XNEIGHBORS_KIND_SVGP:
         return _SVGP
+    if (slot[].kind == XNEIGHBORS_KIND_PAGERANK or slot[].kind == XNEIGHBORS_KIND_LOUVAIN
+            or slot[].kind == XNEIGHBORS_KIND_LEIDEN):
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    if slot[].kind == XNEIGHBORS_KIND_PAGA or slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT
     if slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return _LABEL_PROP | MEMBER_BORROWS_FIT
     if (slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA or slot[].kind == XNEIGHBORS_KIND_PCS
@@ -3106,6 +3729,27 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: an SVGP member takes ten parameters (kind, n_inducing, gamma, "
                 + "kernel_variance, noise_variance, jitter, reserved, inducing address, inducing rows, "
                 + "inducing columns)")
+    elif kind == XNEIGHBORS_KIND_PAGERANK:
+        if call[].param_count != _PR_WORDS:
+            raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
+                + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
+    elif kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        if call[].param_count != _PH_WORDS:
+            raise Error("member ABI: a PhenoGraph member takes sixteen parameters (kind, k, csr, indptr, indices, "
+                + "nnz, n, prune, algo, weighted, resolution, q_tol, n_iterations, quality, seed bits, "
+                + "min_cluster_size)")
+    elif kind == XNEIGHBORS_KIND_PAGA:
+        if call[].param_count != _PA_WORDS:
+            raise Error("member ABI: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "
+                + "labels)")
+    elif kind == XNEIGHBORS_KIND_LEIDEN:
+        if call[].param_count != _LD_WORDS:
+            raise Error("member ABI: a Leiden member takes twelve parameters (kind, n_iterations, quality, seed bits, "
+                + "resolution, labels by size, csr, indptr, indices, vals, nnz, n)")
+    elif kind == XNEIGHBORS_KIND_LOUVAIN:
+        if call[].param_count != _LV_WORDS:
+            raise Error("member ABI: a Louvain member takes eleven parameters (kind, max_level, resolution, "
+                + "threshold, labels by size, csr, indptr, indices, vals, nnz, n)")
     elif kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         if call[].param_count != _LP_WORDS:
             raise Error("member ABI: a LabelPropagation / LabelSpreading member takes fourteen parameters (kind, "
@@ -3266,6 +3910,42 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             _lp_export(slot, call)
         elif operation == MEMBER_OP_IMPORT:
             _lp_import(slot, call)
+        else:
+            member_unsupported(_name(slot), operation)
+        return 0
+    if slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        if operation == MEMBER_OP_FIT:
+            _ph_fit(slot, call)
+        elif operation == MEMBER_OP_EXPORT:
+            _ph_export(slot, call)
+        else:
+            member_unsupported(_name(slot), operation)
+        return 0
+    if slot[].kind == XNEIGHBORS_KIND_PAGA:
+        if operation == MEMBER_OP_FIT:
+            _pa_fit(slot, call)
+        elif operation == MEMBER_OP_EXPORT:
+            _pa_export(slot, call)
+        else:
+            member_unsupported(_name(slot), operation)
+        return 0
+    if slot[].kind == XNEIGHBORS_KIND_LOUVAIN or slot[].kind == XNEIGHBORS_KIND_LEIDEN:
+        if operation == MEMBER_OP_FIT:
+            _lv_fit(slot, call)
+        elif operation == MEMBER_OP_EXPORT:
+            _lv_export(slot, call)
+        elif operation == MEMBER_OP_IMPORT:
+            _lv_import(slot, call)
+        else:
+            member_unsupported(_name(slot), operation)
+        return 0
+    if slot[].kind == XNEIGHBORS_KIND_PAGERANK:
+        if operation == MEMBER_OP_FIT:
+            _pr_fit(slot, call)
+        elif operation == MEMBER_OP_EXPORT:
+            _pr_export(slot, call)
+        elif operation == MEMBER_OP_IMPORT:
+            _pr_import(slot, call)
         else:
             member_unsupported(_name(slot), operation)
         return 0

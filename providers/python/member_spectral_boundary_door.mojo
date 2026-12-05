@@ -99,6 +99,15 @@ from providers.python.host_estimator_binding_pyapi_door import host_estimator_bi
 from providers.python.neural_descriptor_pyapi_door import (
     NeuralDescriptorProvider, neural_descriptor_connect_factory_once, neural_descriptor_connect_once,
 )
+# Lane typed-core-L4 wave 5b: the SpectralEmbedding public adapters (end of file).
+from bindings.spectral_native_boundary_unpack import SpectralRoutePins
+from bindings.function_scope_door import FunctionScope
+from bindings.classical_pandas_door import classical_admit_value
+from core.spectral_embedding_config import SpectralEmbeddingConfig
+from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
+from core.spectral_native_api import SPECTRAL_CAP_DEV_STORE
+from core.member_abi import MEMBER_OP_TRANSFORM
+from spectral.cfb_spectral_run import spectral_eigenpairs_fit
 
 comptime _KIND_SPECTRAL = 0
 comptime _KIND_EMBEDDING = 1
@@ -248,6 +257,37 @@ def _se_admit(model: PythonObject, fields: PythonObject, context: PythonObject, 
     var host_class = member_host_only(model)
     var fit_binding = (estimator_member_binding(model, "_mojolearn_spectral", context) if host_class
                        else _routed(model, "spectral", "_mojolearn_spectral", PythonObject(None), context))
+    var fit_dense = _se_route(model, fit_binding, PythonObject(None), PythonObject(None), affinity_code, context,
+        owner)
+    owner.plan.params = _se_words(config, affinity_code, fit_dense, drop_first, norm_laplacian)
+    return True
+
+
+def _se_words(config: SpectralEmbeddingConfig, affinity_code: Int, fit_dense: Bool, drop_first: Bool,
+    norm_laplacian: Bool) -> List[Float64]:
+    """The fifteen NEW words of a SpectralEmbedding state (moved unchanged out of `_se_admit`, lane typed-core-L4
+    wave 5b, so the public adapters build the same words)."""
+    var automatic = (1 if config.automatic_neighbors else 0) + (2 if config.automatic_gamma else 0)
+    var words: List[Float64] = [Float64(_KIND_EMBEDDING), 0.0, Float64(config.components), 0.0,
+        Float64(config.neighbors), config.tolerance, bitcast[DType.float64](Int64(config.seed)), -1.0,
+        Float64(affinity_code), 0.0, config.gamma, 1.0 if fit_dense else 0.0, 1.0 if drop_first else 0.0,
+        1.0 if norm_laplacian else 0.0, Float64(automatic)]
+    return words^
+
+
+def _se_route(model: PythonObject, fit_binding: PythonObject, base_given: PythonObject, decomp_given: PythonObject,
+    affinity_code: Int, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    """The SpectralEmbedding member's route and pins (moved unchanged out of `_se_admit`, lane typed-core-L4
+    wave 5b, so the class's public fit and the function form resolve the same route): the fit binding's spectral
+    entry (`route.entry`, its capability word `route.flags`), the base image's preparation entry for
+    'precomputed_nearest_neighbors' or a graph affinity on a fit entry without the dense capability
+    (`route.fourth`), the x_decomp image's entry for 'rbf' (`route.fifth`). `base_given` / `decomp_given`: the
+    caller's modules (the function form's routes; the public fit's `_routes`), or None: resolved here from
+    `model` as `_se_admit` resolves them (`model` None: the function form, never host-only). Returns whether the
+    fit entry serves a dense affinity (SPECTRAL_CAP_DENSE)."""
+    var host_class = False
+    if model is not None:
+        host_class = member_host_only(model)
     var fit = SpectralConnection(fit_binding, context)
     var mode = fit.driver.metadata(SPECTRAL_MODE)
     var vendor = _vendor(fit_binding)
@@ -260,8 +300,10 @@ def _se_admit(model: PythonObject, fields: PythonObject, context: PythonObject, 
     var base_binding = PythonObject(None)
     var preparation = PythonObject(None)
     if affinity_code == _AFF_PNN or (affinity_code != _AFF_NN and not fit_dense):
-        base_binding = (estimator_binding_host(model, "_mojolearn", context) if host_class
-                        else _routed(model, "base", "_mojolearn", context["family_cfb_identical"], context))
+        base_binding = base_given
+        if base_binding is None:
+            base_binding = (estimator_binding_host(model, "_mojolearn", context) if host_class
+                            else _routed(model, "base", "_mojolearn", context["family_cfb_identical"], context))
         var prep = SpectralPreparationConnection(base_binding, context)
         route.fourth = EntryRef(prep.driver.entry, entry_ref_word(mode, vendor, SPECTRAL_PREPARATION_COUNT))
         route.has_fourth = True
@@ -269,22 +311,18 @@ def _se_admit(model: PythonObject, fields: PythonObject, context: PythonObject, 
     var decomp_binding = PythonObject(None)
     var decomp = PythonObject(None)
     if affinity_code == _AFF_RBF:
-        decomp_binding = (estimator_binding_host(model, "_mojolearn_x_decomp", context) if host_class
-                          else _routed(model, "decomp", "_mojolearn_x_decomp", PythonObject(None), context))
+        decomp_binding = decomp_given
+        if decomp_binding is None:
+            decomp_binding = (estimator_binding_host(model, "_mojolearn_x_decomp", context) if host_class
+                              else _routed(model, "decomp", "_mojolearn_x_decomp", PythonObject(None), context))
         decomp = neural_descriptor_connect_once(decomp_binding, "x_decomp_native_api_v1", String(XD_ABI_NAME),
             XD_OPERATION_COUNT)
         route.fifth = EntryRef(decomp.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry,
             entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
         route.has_fifth = True
     owner.plan.route = route
-    var automatic = (1 if config.automatic_neighbors else 0) + (2 if config.automatic_gamma else 0)
-    var words: List[Float64] = [Float64(_KIND_EMBEDDING), 0.0, Float64(config.components), 0.0,
-        Float64(config.neighbors), config.tolerance, bitcast[DType.float64](Int64(config.seed)), -1.0,
-        Float64(affinity_code), 0.0, config.gamma, 1.0 if fit_dense else 0.0, 1.0 if drop_first else 0.0,
-        1.0 if norm_laplacian else 0.0, Float64(automatic)]
-    owner.plan.params = words^
     owner.pins = Python.tuple(fit_binding, fit.provider, base_binding, preparation, decomp_binding, decomp)
-    return True
+    return fit_dense
 
 
 def _se_pack(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int) raises:
@@ -1023,3 +1061,295 @@ def spectral_public_predict(model: PythonObject, binding: PythonObject, source: 
     if embedding:
         return Python.tuple(labels, extended)
     return labels
+
+
+# ---------------------------------------------------------------- SpectralEmbedding public adapters
+# Lane typed-core-L4 wave 5b: SpectralEmbedding's public fit / fit_transform and the function form
+# `spectral_embedding` are ADAPTERS over the Spectral member, kind 1 (spectral/spectral_member.mojo `_fit_se`,
+# `_fit_se_rows`): ONE path for both, as the old door's `_se_execute` (bindings/cfb_spectral_door.mojo, deleted)
+# was. UNPACK in `_se_execute`'s order and words (the option checks, the affinity's admission of X: the dataset
+# route's finite float32 rows; 'rbf' the densified float32 X; 'precomputed' the float32 square matrix (dense fit
+# entry), an exact sparse container's stored triples (MEMBER_X_COO) or the float64 words of `_coo_triples`;
+# 'precomputed_nearest_neighbors' the `_knn_admit` distances or a sparse graph's stored triples; the dataset
+# route's metrics-store slot inside a `resident()` scope), one member FIT with the GIL released (the same fit
+# entry's EMBED operation, the same dense / graph / dataset / fused RBF and k-NN requests, the preparation and
+# x_decomp entries, the refusals in `_se_execute`'s order), then PACK.
+# The class: the route is resolved once per estimator and held (`member_held_route_plan`, key = the fit binding
+# `_routes` names); embedding_ and the 'rbf' / 'precomputed_nearest_neighbors' affinity_matrix_ are VIEWS of the
+# held state (the old door's fresh Arrays: one allocation each, the same count). No query reads the state (the
+# class has no transform), so the hold only pins it. The function: the route of the call's modules, a state that
+# writes the embedding straight into the returned fresh Array (fit_output MEMBER_OP_TRANSFORM) and builds no
+# affinity block (_SE_NO_AFFINITY: the fused route downloads none, as the old function passed no output
+# address), freed before returning.
+comptime _SE_FIT_WORDS = 15
+comptime _SE_KEEP_KNN = 1
+comptime _SE_NO_AFFINITY = 2
+comptime _SE_EMBEDDING = MEMBER_BLOCK_FAMILY + 1
+comptime _SE_AFFINITY = MEMBER_BLOCK_FAMILY + 7
+
+
+def _se_fit_plan(model: PythonObject, routes: SpectralRoutePins, affinity_code: Int, context: PythonObject,
+    mut pins: PythonObject, mut fit_dense: Bool) raises -> MemberPlan:
+    """The member plan of a SpectralEmbedding fit: the held one when its route serves this fit's affinity (the
+    preparation entry for a k-NN affinity or a graph affinity on a fit entry without the dense capability, the
+    x_decomp entry for 'rbf'; `fit_dense` from its NEW word [11]), else resolved ONCE here (`_se_route` over the
+    modules `_routes` named, then the member entry)."""
+    var prior = member_held_route_plan(model, routes.metrics, context)
+    if prior.published and prior.plan.kind == _KIND_EMBEDDING and len(prior.plan.params) >= _SE_FIT_WORDS:
+        var dense = prior.plan.params[11] != 0.0
+        var preparation = affinity_code == _AFF_PNN or (affinity_code != _AFF_NN and not dense)
+        if ((not preparation or prior.plan.route.has_fourth)
+                and (affinity_code != _AFF_RBF or prior.plan.route.has_fifth)):
+            pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
+            fit_dense = dense
+            return prior.plan.copy()
+    var owner = MemberOwner()
+    fit_dense = _se_route(model, routes.metrics, routes.base, routes.decomp, affinity_code, context, owner)
+    owner.plan.family = MEMBER_FAMILY_SPECTRAL
+    owner.plan.kind = _KIND_EMBEDDING
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SPECTRAL, owner.plan.route)
+    pins = owner.pins
+    return owner.plan.copy()
+
+
+def _se_input(config: SpectralEmbeddingConfig, affinity_code: Int, fit_dense: Bool, source: PythonObject,
+    fields: PythonObject, context: PythonObject, mut held: PythonObject, mut coo_words: List[Int],
+    mut x_address: Int, mut rows: Int, mut cols: Int, mut wide: Bool) raises:
+    """UNPACK of X, `_se_execute`'s admission per affinity in its words (shared by the class and the function
+    form; `fields` None for the function): `held` keeps the admitted arrays alive through the fit; `coo_words`
+    the four COO words (rows, columns, values, count) of a sparse input; `wide` a dense 'precomputed' X in
+    float64 words. The dataset route publishes input_copied_ here, where the old door did (the class)."""
+    if affinity_code == _AFF_RBF:
+        var x = _x_decomp_input(source, context)
+        rows = Int(py=x.shape[0])
+        cols = Int(py=x.shape[1])
+        x_address = Int(py=classical_address(x))
+        held = x
+    elif affinity_code == _AFF_PNN:
+        var admitted = _knn_admit(fields, source, False, context, True, config.neighbors, config.automatic_neighbors)
+        rows = admitted.n
+        cols = admitted.n
+        if admitted.sparse():
+            coo_words = [admitted.row_address(), admitted.column_address(), admitted.value_address(), admitted.nnz]
+            x_address = Int(coo_words.unsafe_ptr())
+        else:
+            x_address = admitted.dense_address()
+        held = Python.tuple(admitted.rows, admitted.cols, admitted.vals,
+            admitted.dense.value() if admitted.dense else PythonObject(None))
+    elif affinity_code == _AFF_PRECOMPUTED:
+        if fit_dense and not _is_sparse(source):
+            var shape = _shape_of(source)
+            if not _square(shape):
+                raise Error("mojolearn SpectralEmbedding: with affinity='precomputed', X "
+                            + "must be a square affinity matrix or a SciPy sparse matrix, "
+                            + "got shape " + family_repr(shape))
+            var dense = admit_family(source, 2, "X", context).array
+            rows = Int(py=dense.shape[0])
+            cols = Int(py=dense.shape[1])
+            x_address = Int(py=classical_address(dense))
+            held = dense
+        else:
+            # `_coo_triples`: an exact SciPy COO / CSR / CSC container's stored triples, else the (densified)
+            # square matrix widened to float64 for the preparation entry's float64 count and fill.
+            var triples = _sparse_triples(source, context)
+            if triples is not None:
+                var given = _coo_of_triples(triples[0], triples[1], triples[2], triples[3], "SpectralEmbedding",
+                    context)
+                rows = given.n
+                cols = given.n
+                coo_words = [given.row_address(), given.column_address(), given.value_address(), given.count()]
+                x_address = Int(coo_words.unsafe_ptr())
+                held = Python.tuple(given.rows, given.cols, given.vals)
+            else:
+                var dense_source = _densified(source, context)
+                var shape = _shape_of(dense_source)
+                if not _square(shape):
+                    raise Error("mojolearn SpectralEmbedding: with affinity='precomputed', X "
+                                + "must be a square affinity matrix or a SciPy sparse matrix, "
+                                + "got shape " + family_repr(shape))
+                var pin = ArrayPin()
+                _ = admit_family_input(dense_source, 2, "X", context, pin)
+                var dense = admit_family_f64(pin.keep, "X", context)
+                rows = _int(shape[0])
+                cols = rows
+                x_address = Int(py=classical_address(dense))
+                held = dense
+                wide = True
+    else:
+        # Lane a8d: the admission's finite test (see `_x_decomp_input`).
+        var x = admit_family(source, 2, "X", context, finite=True,
+                             refusal="mojolearn SpectralEmbedding: X contains NaN or infinity").array
+        if fields is not None:
+            var nk = cluster_keys()
+            py_setitem(fields, nk[].k_input_copied_, PythonObject(not (x is source)))
+        rows = Int(py=x.shape[0])
+        cols = Int(py=x.shape[1])
+        x_address = Int(py=classical_address(x))
+        held = x
+
+
+def _se_store_slot(plan: MemberPlan, config: SpectralEmbeddingConfig, n_lanczos: Int, source: PythonObject,
+    x: PythonObject, rows: Int, cols: Int, context: PythonObject) raises -> Int:
+    """The dataset route's metrics-store slot of the admitted X inside the calling thread's `resident()` scope
+    (the old door's `_se_scope_slot`, lane gd-resident-2: kept once per scope, a hit after), or -1: outside a
+    scope (one atomic load), a fit entry without SPECTRAL_CAP_DEV_STORE (a host image), no published store, or
+    an X the admission converted. The store is the fit route's (mode, vendor), the words the old door read
+    (the fit entry's SPECTRAL_MODE, the binding's vendor). Only where the fit will run: a shape the member
+    refuses (`_se_check_shape`, n_neighbors above n) puts nothing, as the old door refused before its put."""
+    var scope = FunctionScope(context)
+    if not scope.active() or (plan.route.flags & SPECTRAL_CAP_DEV_STORE) == 0:
+        return -1
+    if not spectral_eigenpairs_fit(n_lanczos, rows) or config.neighbors_for(rows) > rows:
+        return -1
+    var store = metrics_store_find(plan.route.mode, plan.route.vendor)
+    if not store:
+        return -1
+    return scope.put(store.value(), String(METRICS_STORE_PREFIX), source, x, Int(py=classical_address(x)),
+        rows * cols)
+
+
+def se_public_fit(model: PythonObject, routes: SpectralRoutePins, source: PythonObject,
+    context: PythonObject) raises:
+    """`SpectralEmbedding.fit(X)` (fit_transform returns the embedding_ view it publishes): `_se_fit`'s UNPACK
+    in its order and words (the class's checks and derived fields, its two flags, the affinity's admission),
+    a NEW member state fitted with the GIL released, PACK as views in `_se_execute`'s publication order.
+    `routes`: the modules `_routes` named for this fit (resolved per fit, as before)."""
+    var b = _builtins()
+    var fields = py_fields(model)
+    var config = _se_validate(fields, context)
+    var drop_first = Bool(py=family_call(b.bool, family_raw_get(model, "_drop_first")))
+    var norm_laplacian = Bool(py=family_call(b.bool, family_raw_get(model, "_norm_laplacian")))
+    var n_lanczos = config.components + 1 if drop_first else config.components
+    var affinity_code = _affinity_code(config.affinity)
+    var pins = PythonObject(None)
+    var fit_dense = False
+    var plan = _se_fit_plan(model, routes, affinity_code, context, pins, fit_dense)
+    var held = PythonObject(None)
+    var coo_words = List[Int]()
+    var x_address = 0
+    var rows = 0
+    var cols = 0
+    var wide = False
+    _se_input(config, affinity_code, fit_dense, source, fields, context, held, coo_words, x_address, rows, cols,
+        wide)
+    var store_slot = -1
+    if affinity_code == _AFF_NN:
+        store_slot = _se_store_slot(plan, config, n_lanczos, source, held, rows, cols, context)
+    var words = _se_words(config, affinity_code, fit_dense, drop_first, norm_laplacian)
+    words.append(Float64(store_slot))
+    words.append(Float64(_SE_KEEP_KNN))
+    plan.params = words^
+    var call = member_new(plan)
+    try:
+        call.x = MemberMatrix(x_address, rows, cols, MEMBER_F64 if wide else MEMBER_F32)
+        if len(coo_words) > 0:
+            call.flags = MEMBER_X_COO
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    # The admitted X, the k-NN admission's arrays and the COO triples stay alive through the fit above.
+    _ = held
+    _ = len(coo_words)
+    _se_pack_views(model, fields, context, plan, call.state, routes.metrics, pins, affinity_code)
+
+
+def _se_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    binding: PythonObject, pins: PythonObject, affinity_code: Int) raises:
+    """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and publish what
+    `_se_execute` published, in its order: 'rbf' gamma_, affinity_matrix_, n_features_in_; the k-NN
+    affinity_matrix_; n_neighbors_; the dataset route's n_features_in_; embedding_ (input_copied_ was published
+    at the admission)."""
+    var nk = cluster_keys()
+    var call = MemberCall(plan.route, state)
+    var k = 0
+    var neighbors = -1
+    var features = -1
+    var gamma = Float64(-1.0)
+    var n = 0
+    var embedding_address = 0
+    var affinity_address = 0
+    try:
+        _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+        k = Int(scalars[0])
+        neighbors = Int(scalars[1])
+        features = Int(scalars[2])
+        gamma = scalars[3]
+        _export(plan, call, _SE_EMBEDDING)
+        embedding_address = call.dst.data
+        n = call.dst.rows
+        if affinity_code == _AFF_RBF or affinity_code == _AFF_PNN:
+            _export(plan, call, _SE_AFFINITY)
+            affinity_address = call.dst.data
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [embedding_address]
+    var words = List[Float64]()
+    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    if affinity_code == _AFF_RBF:
+        py_setitem(fields, nk[].k_gamma_, PythonObject(gamma))
+        py_setitem(fields, nk[].k_affinity_matrix_, member_family_view(owner, affinity_address, n, n, "<f4", False,
+            context))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+    elif affinity_code == _AFF_PNN:
+        py_setitem(fields, nk[].k_affinity_matrix_, member_family_view(owner, affinity_address, n, n, "<f4", False,
+            context))
+    if neighbors >= 0:
+        py_setitem(fields, nk[].k_n_neighbors_, PythonObject(neighbors))
+    if affinity_code == _AFF_NN:
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+    py_setitem(fields, nk[].k_embedding_, member_family_view(owner, embedding_address, n, k, "<f4", False, context))
+
+
+def se_public_function(config: SpectralEmbeddingConfig, drop_first: Bool, norm_laplacian: Bool,
+    routes: SpectralRoutePins, source: PythonObject, context: PythonObject) raises -> PythonObject:
+    """`spectral_embedding(adjacency, ...)`: the old door's `_se_execute` with no estimator, through the same
+    member: the route of the call's modules (connected per call, as before), the input's admission
+    (`classical_admit_value`, then the affinity's), a state whose FIT writes the embedding straight into the
+    returned fresh float32 Array (fit_output MEMBER_OP_TRANSFORM) and builds no affinity block, freed before
+    returning."""
+    var n_lanczos = config.components + 1 if drop_first else config.components
+    var affinity_code = _affinity_code(config.affinity)
+    var owner = MemberOwner()
+    var fit_dense = _se_route(PythonObject(None), routes.metrics, routes.base, routes.decomp, affinity_code,
+        context, owner)
+    # The standalone function does not pass through spectral_input: its input's admission, before any shape read.
+    classical_admit_value(source, context)
+    var held = PythonObject(None)
+    var coo_words = List[Int]()
+    var x_address = 0
+    var rows = 0
+    var cols = 0
+    var wide = False
+    _se_input(config, affinity_code, fit_dense, source, PythonObject(None), context, held, coo_words, x_address,
+        rows, cols, wide)
+    owner.plan.family = MEMBER_FAMILY_SPECTRAL
+    owner.plan.kind = _KIND_EMBEDDING
+    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SPECTRAL, owner.plan.route)
+    var store_slot = -1
+    if affinity_code == _AFF_NN:
+        store_slot = _se_store_slot(owner.plan, config, n_lanczos, source, held, rows, cols, context)
+    var words = _se_words(config, affinity_code, fit_dense, drop_first, norm_laplacian)
+    words.append(Float64(store_slot))
+    words.append(Float64(_SE_NO_AFFINITY))
+    owner.plan.params = words^
+    var k = config.components
+    var embedding = family_array(Python.tuple(rows, k), "<f4", context)
+    var call = member_new(owner.plan)
+    try:
+        call.x = MemberMatrix(x_address, rows, cols, MEMBER_F64 if wide else MEMBER_F32)
+        if len(coo_words) > 0:
+            call.flags = MEMBER_X_COO
+        call.fit_output = MEMBER_OP_TRANSFORM
+        call.dst = MemberMatrix(Int(py=classical_address(embedding)), rows, k)
+        with GILReleased(Python()):
+            _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
+    finally:
+        member_free(owner.plan, call)
+    _ = held
+    _ = len(coo_words)
+    _ = owner.pins  # the route's images stay loaded through the fit above
+    return embedding

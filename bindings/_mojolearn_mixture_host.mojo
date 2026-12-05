@@ -40,7 +40,6 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE
-from bindings.mixture_host_scoring_pack import gmm_sample_binding
 
 
 def mixture_native_api_v1_binding() raises -> PythonObject:
@@ -68,7 +67,9 @@ def build__mojolearn_mixture_host() -> PythonObject:
         module.def_function[entry_numeric_mode]("mixture_numeric_mode")
         # TOMBSTONE: the GaussianMixture Python entries gmm_fit, gmm_score_samples, gmm_predict_proba, gmm_predict and gmm_score_bic_aic (dead: the mixture door calls mixture_native_api_v1) deleted 2026-11-11 by 04229c83d5; code recoverable at 04229c83d5^.
         # Restore: git apply experiments/removed/dead_entries_gmm_python.patch
-        module.def_function[gmm_sample_binding]("gmm_sample")
+        # TOMBSTONE: the Python `gmm_sample` entry (bindings/mixture_host_scoring_pack.mojo) deleted by lane
+        # typed-core-L4 wave 5b: sample is the typed transport's MIXTURE_NATIVE_SAMPLE (the same body), run by the
+        # mixture member. Recoverable at the parent of the commit that removed it.
         module.def_function[mixture_native_api_v1_binding]("mixture_native_api_v1")
         var published_module = module.finalize()
         # The GaussianMixture member entry (mixture/mixture_member.mojo) beside its host kernel table.

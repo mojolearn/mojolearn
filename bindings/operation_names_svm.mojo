@@ -17,7 +17,9 @@
 
 comptime SVM_OPN_FAMILY_SVM_LINEAR_SVC_DECISION = 0
 comptime SVM_OPN_FAMILY_SVM_LINEAR_SVR_PREDICT = 1
-comptime SVM_OPN_FAMILY_SVM_GMM_SAMPLE = 2
+# TOMBSTONE: `family_svm_gmm_sample` (code 2) deleted by lane typed-core-L4 wave 5b: its one caller, the public
+# `family_mix_gmm_public_sample`, runs the mixture member adapter directly (bindings/svm_mixture_native_door.mojo
+# tombstone). Code 2 stays unused. Recoverable at the parent of the commit that removed it.
 
 
 def operation_names_svm(mut names: List[String], mut leaves: List[Int]):
@@ -26,5 +28,3 @@ def operation_names_svm(mut names: List[String], mut leaves: List[Int]):
     leaves.append(SVM_OPN_FAMILY_SVM_LINEAR_SVC_DECISION)
     names.append("family_svm_linear_svr_predict")
     leaves.append(SVM_OPN_FAMILY_SVM_LINEAR_SVR_PREDICT)
-    names.append("family_svm_gmm_sample")
-    leaves.append(SVM_OPN_FAMILY_SVM_GMM_SAMPLE)

@@ -91,6 +91,13 @@ from bindings.mixture_public_native_unpack import (
 )
 from bindings.boundary_read_door import read_bool
 from bindings.family_raw_attr_unpack import family_raw_has
+# Lane typed-core-L4 wave 5b: GaussianMixture.sample's adapter (`gmm_default_public_sample`).
+from bindings.family_raw_attr_pack import family_raw_get, family_raw_get_or
+from bindings.family_common_unpack import family_is_int
+from bindings.py_balanced import py_item
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.mode_answer_door import fast_answers_compiled_code
+from core.mode_answer import MODE_FAMILY_MIXTURE
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU, device_vendor_code
 from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.cluster_member_words import member_words_append_text
@@ -1650,10 +1657,20 @@ def _gmm_default_hold(model: PythonObject, binding: PythonObject, context: Pytho
         _xc_field_address(py_get(fields, PythonObject("covariances_"), PythonObject(None))),
         _xc_field_address(py_get(fields, PythonObject("precisions_cholesky_"), PythonObject(None))),
         _xc_field_address(py_get(fields, PythonObject("log_det_chol_"), PythonObject(None)))]
+    return _gmm_default_hold_of(model, binding, context, views, False)
+
+
+def _gmm_default_hold_of(model: PythonObject, binding: PythonObject, context: PythonObject, views: List[Int],
+    mode_checked: Bool) raises -> MemberHeldView:
+    """`_gmm_default_hold` over the five arrays' addresses its caller read (split unchanged out of it, lane
+    typed-core-L4 wave 5b, so `gmm_default_public_sample` reads each field once, as the old sample door did).
+    `mode_checked`: the caller made the binding's mode check this call (the sample door's own), so a miss does
+    not make it again."""
     var hit = member_held_view(model, binding, context, views, List[Float64]())
     if hit.published:
         return hit^
-    _check_mode(binding, model, context)
+    if not mode_checked:
+        _check_mode(binding, model, context)
     var held = MemberHeldView()
     var pins = PythonObject(None)
     var plan = _gmm_default_plan(model, binding, context, pins)
@@ -1729,3 +1746,86 @@ def gmm_default_public_words(model: PythonObject, binding: PythonObject, x: Pyth
     var result = List[Float64](length=3, fill=0.0)
     _ = _gmm_default_run(model, binding, x, MEMBER_OP_SCORE, "score", context, Int(result.unsafe_ptr()))
     return result^
+
+
+# = mixture/mixture_member.mojo MIXTURE_SAMPLE (a predict call's family-local word: draw samples).
+comptime _GMM_SAMPLE = MEMBER_BLOCK_FAMILY + 6
+
+
+def gmm_default_public_sample(model: PythonObject, binding: PythonObject, n_samples: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`GaussianMixture.sample(n_samples)`: (X, y). The old door's reads and refusals in its order
+    (bindings/svm_mixture_native_door.mojo `_gmm_sample`, deleted: an option-parity fit refused, the fitted
+    check, n_samples, random_state's range, the fitted fields, the two outputs (never zero-length), the binding's
+    compile-time mode, converged_ / n_iter_ / lower_bound_), then THE VIEW HOLD of the default queries over the
+    five arrays it read (a miss imports once and re-points them, as `_gmm_default_hold`) and one member call with
+    the GIL released: the image's MIXTURE_NATIVE_SAMPLE (the body the deleted Python `gmm_sample` entry ran)."""
+    var bt = builtin_types()
+    var operator = native_loaded_module("operator")
+    if family_raw_get_or(model, "_ext", PythonObject(None)) is not None:
+        raise Error("NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with "
+                    + "the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)")
+    if not family_raw_has(model, "weights_"):
+        raise Error("mojolearn GaussianMixture: call fit before sample")
+    if not family_is_int(n_samples):
+        raise Error("TypeError: mojolearn GaussianMixture: n_samples must be an int")
+    var seed = family_raw_get(model, "random_state")
+    var seed_ok = family_is_int(seed)
+    if seed_ok:
+        seed_ok = Bool(py=family_call(operator.le, PythonObject(0), seed)) and Bool(
+            py=family_call(operator.lt, seed, family_call(operator.lshift, PythonObject(1), PythonObject(64))))
+    if not seed_ok:
+        raise Error("mojolearn GaussianMixture: sample needs random_state to be an int in "
+                    + "[0, 2**64), got " + family_repr(seed) + "; it is the key of every draw (DEVIATION 2791)")
+    var n = Int(py=family_call(bt[].t_int, n_samples))
+    var weights = family_raw_get(model, "weights_")
+    _ = Int(py=weights.shape[0])  # the old door read k here (its refusal of a weights_ without a shape)
+    var d = Int(py=family_raw_get(model, "n_features_in_"))
+    var means = family_raw_get(model, "means_")
+    var covariances = family_raw_get(model, "covariances_")
+    var precisions = family_raw_get(model, "precisions_cholesky_")
+    var log_det = family_raw_get(model, "log_det_chol_")
+    # Never a zero-length buffer: a refused n still addresses real memory.
+    var rows = max(n, 1)
+    var x = family_array(Python.tuple(rows, d), "<f4", context)
+    var y = family_array(Python.tuple(rows), "<i4", context)
+    # `_extension`: the binary's own compile-time mode must be the one requested.
+    var fields = py_fields(model)
+    var nk = svm_keys()
+    var want = py_get(fields, nk[].k_numeric_mode, PythonObject(None))
+    if want is None or not Bool(py=py_call(bt[].t_bool, want)):
+        want = py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE)
+    var getter = neural_descriptor_entry(binding, "mixture_numeric_mode", False)
+    if getter is not None:
+        var got = Int(py=family_call(bt[].t_int, family_call(getter)))
+        var wanted = py_get(py_item(context, nk[].k_family_gmm_mode_codes), want, PythonObject(None))
+        if (wanted is None or Int(py=wanted) != got) and not fast_answers_compiled_code(
+                want, py_item(context, nk[].k_family_gmm_mode_codes), got, MODE_FAMILY_MIXTURE):
+            raise Error("RuntimeError: mojolearn GaussianMixture: numeric_mode=" + family_repr(want) + " was requested "
+                        + "but " + String(py_item(py_fields(binding), nk[].k___name__)) + " reports compile-time mode code "
+                        + String(got) + "; rebuild it with bash bindings/build_mixture.sh")
+    # The old door's reads of the three fitted scalars it handed the entry (their refusals, in its order); the
+    # state carries its own words.
+    _ = py_call(bt[].t_bool, family_raw_get(model, "converged_"))
+    _ = family_raw_get(model, "n_iter_")
+    _ = family_raw_get(model, "lower_bound_")
+    var views: List[Int] = [_xc_field_address(weights), _xc_field_address(means), _xc_field_address(covariances),
+        _xc_field_address(precisions), _xc_field_address(log_det)]
+    var held = _gmm_default_hold_of(model, binding, context, views, True)
+    var words: List[Float64] = [Float64(n), Float64(Int(py=family_call(operator.and_, seed, PythonObject(0xFFFFFFFF)))),
+        Float64(Int(py=family_call(operator.rshift, seed, PythonObject(32))))]
+    var call = MemberCall(held.plan.route, held.state)
+    call.block = _GMM_SAMPLE
+    call.params = Int(words.unsafe_ptr())
+    call.param_count = len(words)
+    call.dst = MemberMatrix(Int(py=classical_address(x)), rows, d)
+    call.y = MemberMatrix(Int(py=classical_address(y)), rows, 1, MEMBER_I32)
+    var py = Python()
+    with GILReleased(py):
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    # The held owner (its state and pins), the words and both outputs stay alive through the call above.
+    _ = held.keeper
+    _ = len(words)
+    _ = x
+    _ = y
+    return Python.tuple(x, y)

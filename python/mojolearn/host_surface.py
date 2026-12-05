@@ -3384,10 +3384,11 @@ FAMILIES = (
         exports=(
             "mixture_host_numeric_mode", "mixture_host_vendor",
             "mixture_host_column", "mixture_host_sabotage",
-            "mixture_vendor", "mixture_numeric_mode", "gmm_sample",
-            # the typed transport the mixture door calls for fit and scoring
-            # (lane thin-unpack-mixture-cluster; the Python gmm_fit and
-            # scoring entries were deleted by lane/round2-fixes)
+            "mixture_vendor", "mixture_numeric_mode",
+            # the typed transport the mixture door calls for fit, scoring and
+            # sample (lane thin-unpack-mixture-cluster; the Python gmm_fit and
+            # scoring entries were deleted by lane/round2-fixes, gmm_sample by
+            # lane typed-core-L4 wave 5b)
             "mixture_native_api_v1",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
@@ -3402,8 +3403,8 @@ FAMILIES = (
     dict(
         # The neighbors and density inference lane (2026-09-15): the
         # INFERENCE-ONLY mixture binding a wheel ships. It registers the typed
-        # scoring transport (mixture/host/gmm_native_infer_host.mojo, the
-        # reference binding's scoring body) and gmm_sample, and no fit, so
+        # scoring and sampling transport (mixture/host/gmm_native_infer_host.mojo,
+        # the reference binding's scoring and sampling body), and no fit, so
         # gmmh_fit and the starts are not compiled in; the neural family's
         # pattern. `routes` stays None (the reference binding keeps the
         # route); a saved model is served through `mojolearn.host_model`,
@@ -3420,7 +3421,7 @@ FAMILIES = (
         classes=("GaussianMixture",),
         display="the Gaussian mixture's scores, probabilities, labels and samples",
         host_modules=(
-            "bindings/mixture_host_scoring_pack.mojo",
+            "mixture/host/gmm_native_host_score.mojo",
             "mixture/host/gmm_native_infer_host.mojo",
             "mixture/host/gmm_host_oracle.mojo",
             "mixture/checks/sample.mojo",
@@ -3429,14 +3430,14 @@ FAMILIES = (
         exports=(
             "mixture_infer_host_numeric_mode", "mixture_infer_host_vendor",
             "mixture_infer_host_column", "mixture_infer_host_sabotage",
-            "mixture_vendor", "mixture_numeric_mode", "gmm_sample",
-            # the typed transport the mixture door scores a saved model through
+            "mixture_vendor", "mixture_numeric_mode",
+            # the typed transport the mixture door scores and samples a saved model through
             "mixture_native_api_v1",
         ),
         gate="tools/classical_host_gate.py",
         wheel_note=(
             "Ships: inference-only binding. The mixture family's fit stays a source reference build; "
-            "the scoring and sampling entries are shared through bindings/mixture_host_scoring_pack.mojo "
+            "the scoring and sampling bodies are shared through mixture/host/gmm_native_host_score.mojo "
             "and carry no fit symbol."
         ),
         ships_in_wheel=True,

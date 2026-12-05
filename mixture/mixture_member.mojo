@@ -55,7 +55,11 @@ Score (lane mf-rows8c): `call.value` = the mean log-likelihood, the public
 `MIXTURE_SCORE_WORDS` (lane typed-core-L4 wave 4h, family-local, default
 off: no other caller sets it on a score) the entry's three words (score,
 bic, aic) are also written into `call.dst`, a host float64 1 x 3 view: the
-public `bic` / `aic` read words 1 and 2 of the same call.
+public `bic` / `aic` read words 1 and 2 of the same call. Sample (lane
+typed-core-L4 wave 5b): MEMBER_OP_PREDICT with `call.block` =
+`MIXTURE_SAMPLE` (family-local, default off) draws n_samples rows into
+`call.dst` and their components into `call.y` (`_sample`, the image's
+MIXTURE_NATIVE_SAMPLE: the public GaussianMixture.sample).
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 0 `MEMBER_BLOCK_FAMILY` float32 1 x k, the weights;
@@ -101,6 +105,9 @@ comptime _EST = "GaussianMixture"
 comptime _BLOCKS = 6
 # A score call's family-local word (`call.block`): write the entry's three words into call.dst (module docstring).
 comptime MIXTURE_SCORE_WORDS = MEMBER_BLOCK_FAMILY + 5
+# A predict call's family-local word (`call.block`, lane typed-core-L4 wave 5b; no export block takes it): draw
+# samples instead (`_sample`; the public GaussianMixture.sample).
+comptime MIXTURE_SAMPLE = MEMBER_BLOCK_FAMILY + 6
 
 
 struct MixtureMemberSlot(Copyable, Movable, Defaultable):
@@ -339,6 +346,34 @@ def _score_rows(slot: _Slot, call: _Call, x: MemberScopeRows, operation: Int) ra
         GmmDriver(call[].route.entry.call).score(operation, request)
 
 
+def _sample(slot: _Slot, call: _Call) raises:
+    """`GaussianMixture.sample(n_samples)` (lane typed-core-L4 wave 5b; MEMBER_OP_PREDICT with `call.block` =
+    MIXTURE_SAMPLE, family-local, default off): the image's MIXTURE_NATIVE_SAMPLE over the state's fitted words
+    (the body each binding's deleted Python `gmm_sample` entry ran, the same words: core/mixture_native_api.mojo).
+    `call.params`: three words, n_samples and random_state's low and high 32 bits; `call.dst` X out (max(n, 1) x
+    features float32) and `call.y` the components (max(n, 1) x 1 int32): never a zero-length buffer, as the
+    public door allocated them. X is not read."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: " + String(_EST) + ": call fit before sample")
+    if call[].param_count != 3 or not call[].params:
+        raise Error("member ABI: a GaussianMixture sample takes three words (n_samples, random_state's low and"
+            + " high 32 bits)")
+    var words = _Words(unsafe_from_address=call[].params)
+    var n = Int(words[0])
+    var seed = (UInt64(Int(words[2])) << 32) | UInt64(Int(words[1]))
+    var d = slot[].features
+    var rows = max(n, 1)
+    _destination(call, rows, d, MEMBER_F32, "the sample buffer")
+    if not call[].y.dense_host(MEMBER_I32) or call[].y.rows != rows or call[].y.cols != 1:
+        raise Error("ValueError: the component buffer holds " + String(rows) + " x 1 int32 values")
+    # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model (the sample entry's model prefix).
+    var request = GmmScoreRequest(Int(slot[].weights.unsafe_ptr()), Int(slot[].means.unsafe_ptr()),
+        Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
+        Int(slot[].log_det.unsafe_ptr()), 0, call[].dst.data, slot[].components, d,
+        Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, n, slot[].scalars[2])
+    GmmDriver(call[].route.entry.call).sample(request, call[].y.data, seed)
+
+
 def _score_mean(slot: _Slot, call: _Call) raises:
     """MEMBER_OP_SCORE (lane mf-rows8c, 2026-11-23): `GaussianMixture.score(X)`, the mean log-likelihood of
     the call's X, into `call.value`. ONE BODY with the public call: the scoring entry's
@@ -531,6 +566,8 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT and call[].block == MIXTURE_SAMPLE:
+        _sample(slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _score(slot, call, MIXTURE_NATIVE_PREDICT)
     elif operation == MEMBER_OP_PREDICT_PROBA:

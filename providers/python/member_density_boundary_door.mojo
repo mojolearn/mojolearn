@@ -96,6 +96,7 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_I32, member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_X_ROWS_TESTED,
 )
 from providers.python.host_estimator_binding_pyapi_door import estimator_member_binding
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
 
 comptime _KIND_DBSCAN = 1
 comptime _KIND_KDE = 0
@@ -431,6 +432,17 @@ def density_member_state(model: PythonObject, fields: PythonObject, context: Pyt
 # old door did (no view of an empty block); its predict never reaches the hold (all -1, as before).
 
 
+def _density_entry_check(binding: PythonObject, factory_name: String) raises:
+    """THE REPLACED-FACTORY REFUSAL (lane typed-core-L4 wave 5b): the old DBSCAN / KernelDensity doors connected
+    per fit and per query (`DBSCANConnection` / `KDEConnection` -> `neural_descriptor_connect_once`), whose first
+    step reads the binding's factory entry and refuses anything but a compiled entry of that module ("TypeError:
+    native provider requires compiled entry <name>"). A held plan resolves nothing, so this is that one read, at
+    the old connection's place: on a dict-watching Python the cached entry (a key, one table find, one epoch
+    compare), else the namespace read the old door made too; the connection's table loop and capability call are
+    not repeated."""
+    _ = neural_descriptor_entry(binding, factory_name)
+
+
 def _dbscan_field_address(value: PythonObject) -> Int:
     """The data address of a fitted array field, -1 for anything without
     one: a miss, never a refusal here."""
@@ -441,12 +453,16 @@ def _dbscan_field_address(value: PythonObject) -> Int:
 
 
 def _dbscan_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
-    mut pins: PythonObject) raises -> MemberPlan:
+    mut pins: PythonObject, check_entry: Bool) raises -> MemberPlan:
     """The member plan of this estimator's binding: the held one (a refit or an
     import resolves nothing), else resolved ONCE here (`_dbscan_route`, then the
-    member entry). `pins`: what keeps the image loaded."""
+    member entry). `pins`: what keeps the image loaded. `check_entry`: a held
+    plan still reads the binding's compiled factory entry (`_density_entry_check`),
+    where the old door connected per call; False where the caller already read it."""
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
+        if check_entry:
+            _density_entry_check(binding, "dbscan_native_api_v1")
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         return prior.plan.copy()
     var plan = MemberPlan()
@@ -563,7 +579,7 @@ def dbscan_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
         w = w_pin.keep
         weight_address = Int(py=classical_address(w))
     var pins = PythonObject(None)
-    var plan = _dbscan_public_plan(model, binding, context, pins)
+    var plan = _dbscan_public_plan(model, binding, context, pins, True)
     var words: List[Float64] = [Float64(_KIND_DBSCAN), settings.eps, Float64(settings.min_samples),
         Float64(settings.metric), Float64(settings.method), Float64(settings.cap), Float64(budget),
         1.0 if settings.predicting else 0.0]
@@ -607,7 +623,7 @@ def _dbscan_hold(model: PythonObject, fields: PythonObject, components: PythonOb
     if held.published:
         return held^
     var pins = PythonObject(None)
-    var plan = _dbscan_public_plan(model, binding, context, pins)
+    var plan = _dbscan_public_plan(model, binding, context, pins, False)
     # A predict reads eps, the metric and prediction_data (True here: the
     # refusal ran before); the fit-only words are 0.
     var params: List[Float64] = [Float64(_KIND_DBSCAN), eps, 0.0, Float64(metric), 0.0, 0.0, 0.0, 1.0]
@@ -642,6 +658,8 @@ def dbscan_public_predict(model: PythonObject, binding: PythonObject, source: Py
         return empty
     var metric = dbscan_predict_metric(model, context)
     var eps = dbscan_predict_eps(model, context)
+    # The old predict connected here (`dbscan_reference_labels`' DBSCANConnection): its entry refusal, per call.
+    _density_entry_check(binding, "dbscan_native_api_v1")
     var fields = py_fields(model)
     var held = _dbscan_hold(model, fields, components, binding, metric, eps, context)
     var labels = dbscan_array(List[Int](length=1, fill=nq), "<i4", context)
@@ -689,12 +707,16 @@ def _kde_field_address(value: PythonObject) -> Int:
 
 
 def _kde_public_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
-    mut pins: PythonObject) raises -> MemberPlan:
+    mut pins: PythonObject, check_entry: Bool) raises -> MemberPlan:
     """The member plan of this estimator's binding: the held one (a refit or a re-borrow resolves nothing), else
     resolved ONCE here (`_kde_route` with no store, as the old door connected, then the member entry). `pins`:
-    the route's (an owner keeps (route pins, `_x`, x, `_w`, w))."""
+    the route's (an owner keeps (route pins, `_x`, x, `_w`, w)). `check_entry`: a held plan still reads the
+    binding's compiled factory entry (`_density_entry_check`), where the old fit connected; False where the
+    caller already read it."""
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
+        if check_entry:
+            _density_entry_check(binding, "kde_native_api_v1")
         var kept = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         var route_pins = kept[0]  # a local, not a return-position subscript (part 6, the tail-call rule)
         pins = route_pins
@@ -749,7 +771,7 @@ def kde_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
     var x = dense.array
     py_setitem(fields, "input_copied_", PythonObject(dense.copied))
     var pins = PythonObject(None)
-    var plan = _kde_public_plan(model, binding, context, pins)
+    var plan = _kde_public_plan(model, binding, context, pins, True)
     var immutable = kde_immutable_capable(plan.route.flags)
     if not dense.copied:
         # The caller's own float32 buffer: the one owned snapshot, with the fit's finite test in the same pass.
@@ -790,7 +812,7 @@ def _kde_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     if held.published:
         return held^
     var pins = PythonObject(None)
-    var plan = _kde_public_plan(model, binding, context, pins)
+    var plan = _kde_public_plan(model, binding, context, pins, False)
     if kde_resident_capable(plan.route.flags):
         _kde_validate(fields, context)
     var x = admit_family(x_field, 2, "_x", context).array
@@ -829,6 +851,8 @@ def kde_public_scores(model: PythonObject, args: PythonObject, want_total: Bool,
     if not want_total:
         dst = kde_array(List[Int](length=1, fill=rows), context)
     var w_field = family_field(fields, "_w")
+    # The old door connected here (`KDEConnection` after the `_w` read): its entry refusal, per call.
+    _density_entry_check(binding, "kde_native_api_v1")
     # A str bandwidth ('scott') revalidates on every route (the old `_kde_handle`): its refusal, here.
     if family_is_str(family_field(fields, "bandwidth")):
         _kde_validate(fields, context)
