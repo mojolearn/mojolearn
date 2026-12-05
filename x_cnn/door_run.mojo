@@ -17,6 +17,7 @@ it before the split, so the release points are unchanged.
 """
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef, entry_ref_call
+from core.xcnn_entry_table import XC_RES_UPLOAD
 
 comptime XCNN_F_ADAPT = 1
 comptime XCNN_F_GRAPH = 2
@@ -94,6 +95,15 @@ def xcnn_run_fixed2[NA: Int, NP: Int](entry: EntryRef, op: Int, addrs: Array[Int
     """`xcnn_run_call` with both fixed request envelopes inline: no heap."""
     var floats: Array[Float64, 0] = []
     return entry_ref_call(entry, op, addrs, ints, floats)
+
+
+def xcnn_run_upload(entry: EntryRef, h: Int, src: Int, count: Int) raises:
+    """`_Dev.upload(name, a)`'s transfer (bindings/xcnn_common_door.mojo `xcnn_dev_upload`: the same operation and
+    words): `count` float32 words from host `src` into resident array `h`, which the caller allocated through the
+    layer's resident-array table. For a RUN that uploads a host operand as its first step (lane FW-CNN, wave 6)."""
+    var req_addrs: Array[Int, 2] = [h, src]
+    var req_words: Array[Int, 1] = [count]
+    _ = xcnn_run_fixed2(entry, XC_RES_UPLOAD, req_addrs, req_words)
 
 
 # ---------------------------------------------------------------- shape words
