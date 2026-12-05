@@ -170,8 +170,9 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_NOTICES, member_unsupported,
+    MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY,
 )
+from xtrees.ops import tree_shape
 from core.host_entry_table import FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT
 from core.host_entry_table_calls import fh_vote, fh_groves_prepare, fh_groves_predict, fh_groves_release
 from core.member_notices import member_notice_add, MEMBER_NOTICE_FOREST, MEMBER_NOTICE_WORDS
@@ -221,6 +222,15 @@ comptime FM_FLAG_TREE_START = 274877906944
 #: explainers shared the predict snapshot of the tree resident table). Valid until the state's next fit,
 #: import or free. Family-local block; nothing else asks it.
 comptime FM_BLOCK_SNAPSHOT = MEMBER_BLOCK_FAMILY + 8
+#: THE TREE SHAPE QUERY (wave 6 lane L3e: DecisionTree* `get_depth` / `get_n_leaves`, moved from the public
+#: door bindings/trees_public_auxiliary_door.mojo `forest_shape`, which called the x_trees image's
+#: `x_trees_tree_shape` by name with a boxed list): MEMBER_OP_PREDICT with the shared MEMBER_FAMILY_QUERY flag and
+#: `call.block` = FM_QUERY_TREE_SHAPE. It reads NO state (`call.state` is not looked up: the door read the
+#: model's fields, never a held state, so a loaded model is not imported for it): `call.x` the model's
+#: `_offsets` (host int32 1 x n, n >= 2, admitted by the caller), `call.y` its `_left_child` (host int32 1 x m),
+#: `call.dst` host int32 1 x 2 <- [depth, leaf count] of the first tree (`xtrees/ops.mojo` `tree_shape`, the
+#: kernel the export ran). Family-local block id; nothing else asks it.
+comptime FM_QUERY_TREE_SHAPE = MEMBER_BLOCK_FAMILY + 9
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -1588,6 +1598,22 @@ def _capabilities(classifier: Bool, importances: Bool, weights: Bool, notices: B
     return mask
 
 
+def _tree_shape_query(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
+    """FM_QUERY_TREE_SHAPE (above): the public door's bound check of the first tree's node range and the
+    `x_trees_tree_shape` export's body, moved unchanged (the door's words); one walk over that tree's nodes."""
+    _dense(call[].x, MEMBER_I32, "the tree offsets", estimator)
+    _dense(call[].y, MEMBER_I32, "the tree child storage", estimator)
+    _dense(call[].dst, MEMBER_I32, "the tree shape buffer", estimator)
+    if call[].x.rows * call[].x.cols < 2 or call[].dst.rows * call[].dst.cols != 2:
+        raise Error("TypeError: tree shape requires flat int32 offsets covering the first tree")
+    var offsets = _I32P(unsafe_from_address=call[].x.data)
+    var lo = Int(offsets[0])
+    var hi = Int(offsets[1])
+    if lo < 0 or hi <= lo or hi > call[].y.rows * call[].y.cols:
+        raise Error("tree shape offsets exceed child storage")
+    tree_shape(_I32P(unsafe_from_address=call[].y.data + 4 * lo), hi - lo, _I32P(unsafe_from_address=call[].dst.data))
+
+
 def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int, address: Int,
                                                                    estimator: String) raises -> Int:
     """One member call on the store `name` (the family's own store).
@@ -1651,6 +1677,11 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F32
         elif proba and classifier:
             call[].out_dtype = MEMBER_F32
+        return 0
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == FM_QUERY_TREE_SHAPE):
+        # THE TREE SHAPE QUERY: no state read (above).
+        _tree_shape_query(call, estimator)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup[name](call[].state, False))
     if slot[].predict_only and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_SCORE):

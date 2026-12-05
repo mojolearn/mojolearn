@@ -75,7 +75,7 @@ from xtrees.ops import (
     isotonic_predict, platt_apply_strided, isotonic_predict_strided, complement_pairs, indicator_codes, column_f64,
     bag_rows, unseen_rows, transpose_f64, stack_w64, binary_proba, class_counts, remap_cols, positive_codes,
     rows_any_unset,
-    spread_leaves, tree_shape, margin2, normalized_weights, iota_i32, fill_class_major_f64,
+    spread_leaves, margin2, normalized_weights, iota_i32, fill_class_major_f64,
 )
 
 
@@ -868,22 +868,11 @@ def leaf_numbering_binding(left: PythonObject, node_col: PythonObject, params: P
     return PythonObject(result)
 
 
-#: lane fam2-forests (2026-10-04): `get_depth` / `get_n_leaves` walk the tree's
-#: nodes in this binding (xtrees/ops.mojo `tree_shape`) instead of a Python
-#: loop over `tolist()` rows. Integers; every build and both tiers.
 # TOMBSTONE: MOJOLEARN_IDN_TREE_SHAPE_NATIVE_OFF (unmeasured old path: the Python tree walk) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 3f0e029eb4.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TREE_SHAPE_NATIVE_OFF.patch; record in docs/TOMBSTONES.md.
-
-
-def tree_shape_binding(left: PythonObject, res: PythonObject, params: PythonObject) raises -> PythonObject:
-    """params = [n_nodes]: res (int32 2) = [depth, leaf count] of the tree
-    whose `left` (int32 n_nodes, tree-relative) starts at the address."""
-    _need(params, 1, "x_trees_tree_shape")
-    var nn = _count(_i(params, 0), "x_trees_tree_shape")
-    if nn == 0:
-        raise Error("x_trees_tree_shape: empty tree")
-    tree_shape(i32_ptr(Int(py=left)), nn, i32_ptr(Int(py=res)))
-    return PythonObject(nn)
+# `tree_shape_binding` (`x_trees_tree_shape`, the by-name export DecisionTree's get_depth / get_n_leaves called)
+# deleted by wave 6 lane L3e: the walk (xtrees/ops.mojo `tree_shape`) runs in the forest member's
+# FM_QUERY_TREE_SHAPE (core/forest_member_run.mojo); recoverable at this commit's parent.
 
 
 #: lane apple-fast-py2mojo-trees (2026-10-03, Andrew: "everything is supposed
@@ -1162,7 +1151,6 @@ def register(mut m: PythonModuleBuilder) raises:
     m.def_function[leaf_numbering_binding]("x_trees_leaf_numbering")
     # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old path, umbrella) deleted 2026-11-15 by lane/expdel2-37-series; this read folded by lane/expdel2-sweep.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-sweep.patch; record in docs/TOMBSTONES.md.
-    m.def_function[tree_shape_binding]("x_trees_tree_shape")
     m.def_function[normalized_weights_binding]("x_trees_normalized_weights")
     m.def_function[iota_i32_binding]("x_trees_iota_i32")
     m.def_function[fill_class_major_f64_binding]("x_trees_fill_class_major_f64")
