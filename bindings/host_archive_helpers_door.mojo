@@ -18,7 +18,7 @@ from bindings.classical_archive_read_door import _archive_exact as _raw_archive_
 from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.host_array_native_pack import host_archive_typed
 from core.host_archive_impl import host_archive_reorder_bytes
-from core.host_archive_gbdt import host_archive_gbdt_text
+from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.host_input_native_door import host_archive_check_layout
@@ -80,8 +80,14 @@ def host_archive_neighbor_metric(metric: PythonObject, p: Float64, rbc: Bool,
 
 
 def host_archive_gbdt_state(text: PythonObject, context: PythonObject) raises -> PythonObject:
+    return host_archive_gbdt_state_pack(host_archive_gbdt_text(String(text)), context)
+
+
+def host_archive_gbdt_state_pack(parsed: HostArchiveGBDT, context: PythonObject) raises -> PythonObject:
+    """PACK of the parsed model text as the host tree state dict (split from
+    `host_archive_gbdt_state` so the saved-model reader, which parses the
+    file's text bytes in core, publishes the same dict; lane ARCH)."""
     var nk = host_tree_archive_keys()
-    var parsed = host_archive_gbdt_text(String(text))
     var state = Python.dict()
     for entry in parsed.metadata.items():  # driver-loop: native parsed model dimensions
         py_setitem(state, entry.key, entry.value)

@@ -33,12 +33,39 @@ from bindings.classical_archive_output_door import archive_f32_c_pack
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_cholesky import NativeCholeskyArchivePlan, NativeCholeskyArchiveSaved, native_cholesky_archive_members
 from core.native_archive_cholesky import native_cholesky_archive_plan, native_cholesky_archive_error
-from core.host_archive_gbdt import host_archive_gbdt_text
+from core.host_archive_gbdt import HostArchiveGBDT
+from std.collections import Dict
+from bindings.optimizer_public_words_unpack import stash_python_error
+from bindings.classical_archive_output_door import archive_member_pack, archive_numeric_pack
+from providers.python.array_layout_boundary_pack import native_shape_pack
+from core.native_archive_copy import archive_copy_bytes
+from core.native_archive_write import archive_contiguous_strides
+from core.native_archive_reader import (
+    NativeArchivePlan, archive_mark, archive_member, native_archive_untyped_members,
+    native_archive_forest_plan, native_archive_public_forest_plan,
+    native_archive_gbdt_plan, native_archive_gbdt_text_plan, native_archive_public_gbdt_plan,
+    native_archive_public_gbdt_ctr, native_archive_gbdt_dim, native_archive_public_gbdt_tail,
+    ARCHIVE_FOREST_OFFSETS, ARCHIVE_FOREST_COLID, ARCHIVE_FOREST_QUESVAL, ARCHIVE_FOREST_LEFT, ARCHIVE_FOREST_LEAVES,
+    ARCHIVE_FOREST_CLASSES, ARCHIVE_FOREST_FEATURES, ARCHIVE_FOREST_TREES, ARCHIVE_FOREST_OUTPUTS,
+    ARCHIVE_FOREST_DEPTH_CAP, ARCHIVE_FOREST_MAX_DEPTH, ARCHIVE_FOREST_MAX_FEATURES, ARCHIVE_MODE_FAST,
+    ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES, ARCHIVE_GBDT_FEATURES,
+    ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED, ARCHIVE_GBDT_CTR,
+    native_archive_cd_plan, ARCHIVE_CD_COEF, ARCHIVE_CD_FEATURES, ARCHIVE_CD_FIT_INTERCEPT, ARCHIVE_CD_MAX_ITER,
+    ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL, ARCHIVE_CD_INTERCEPT,
+    native_archive_kmeans_plan, ARCHIVE_KMEANS_CENTERS, ARCHIVE_KMEANS_LABELS,
+    native_archive_decomposition_plan, ARCHIVE_DECOMP_COMPONENTS, ARCHIVE_DECOMP_SINGULAR, ARCHIVE_DECOMP_MEAN,
+    ARCHIVE_DECOMP_VARIANCE, ARCHIVE_DECOMP_RATIO, native_archive_kernel_plan,
+    native_archive_mixture_plan, native_archive_kde_plan, native_archive_dbscan_plan,
+    native_archive_agglomerative_plan, native_archive_logistic_plan,
+    native_archive_knn_plan, native_archive_radius_plan, native_archive_radius_index,
+    native_archive_arima_plan, ARCHIVE_ARIMA_TREND_NONE, native_archive_spectral_plan, native_archive_gpr_plan,
+    native_archive_iforest_plan, native_archive_public_iforest_plan, native_archive_public_iforest_tail,
+)
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
 from umap.host_archive_native_run import _umap_whole, _umap_real
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
-from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD, GBDT_IMPORTANCES_MEMBER
+from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD
 from bindings.py_balanced import py_item
 from bindings.host_input_native_door import host_archive_check_layout, host_archive_class_values
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object, host_archive_radius_refusals
@@ -47,8 +74,7 @@ from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_obje
 # bindings/host_archive_helpers_door.mojo, so the trees host's closure no longer holds this file; they are
 # imported back here for the loaders below.
 from bindings.host_archive_helpers_door import (
-    _archive_exact, host_archive_allocate, host_archive_gbdt_state, host_archive_category_map,
-    host_archive_neighbor_metric,
+    _archive_exact, host_archive_allocate, host_archive_gbdt_state_pack, host_archive_neighbor_metric,
 )
 
 
@@ -180,40 +206,42 @@ def host_archive_matrix(arrays: PythonObject, name: String, dtype: String, rows:
     return value
 
 
-def host_archive_decomposition(cls: PythonObject, arrays: PythonObject, pca: Bool, path: PythonObject,
-                               context: PythonObject) raises -> PythonObject:
+def host_archive_decomposition(cls: PythonObject, members: List[NativeArchiveDecoded], pca: Bool, path: PythonObject,
+                               context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep PCA.load's and TruncatedSVD.load's wording.
-    var meta = host_archive_meta(arrays, "meta", 4 if pca else 2, path, context)
-    var nc = classical_i64(meta, 0)
-    var nf = classical_i64(meta, 1)
-    var where = host_archive_where(path, context)
-    var model = host_archive_object(cls, arrays, context)
+    # The refusals keep PCA.load's and TruncatedSVD.load's wording (the reader's).
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_decomposition_plan(members, classical_numpy(context), print_mode, pca, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    var solver = _archive_string(arrays, "svd_solver" if pca else "algorithm", context)
-    host_archive_mode(arrays, fields, context)
+    var solver = host_archive_text_pack(members, "svd_solver" if pca else "algorithm", context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    var nc = plan.ints[0]
     py_setitem(fields, nk[].k_n_components, nc)
     py_setitem(fields, nk[].k_n_components_, nc)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[1])
     py_setitem(fields, nk[].k_tol, 0.0)
     py_setitem(fields, nk[].k_n_oversamples, 10)
     py_setitem(fields, nk[].k_power_iteration_normalizer, "auto")
     py_setitem(fields, nk[].k_random_state, PythonObject(None))
-    py_setitem(fields, nk[].k_components_, host_archive_matrix(arrays, "components", "<f4", nc, nf, path, context))
+    py_setitem(fields, nk[].k_components_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_COMPONENTS]], "<f4", context))
     if pca:
         py_setitem(fields, nk[].k_copy, True)
-        py_setitem(fields, nk[].k_whiten, classical_i64(meta, 3) != 0)
+        py_setitem(fields, nk[].k_whiten, plan.ints[3] != 0)
         py_setitem(fields, nk[].k_svd_solver, solver)
         py_setitem(fields, nk[].k_iterated_power, "auto")
-        py_setitem(fields, nk[].k_mean_, host_archive_sized(arrays, "mean", "<f4", nf, where + " mean_ does not match n_features_in_", context))
-        py_setitem(fields, nk[].k_singular_values_, host_archive_sized(arrays, "singular_values", "<f4", nc, where + " singular_values_ does not match n_components_", context))
-        py_setitem(fields, nk[].k_explained_variance_, host_archive_sized(arrays, "explained_variance", "<f4", nc, where + " explained_variance_ does not match n_components_", context))
-        py_setitem(fields, nk[].k_explained_variance_ratio_, host_archive_sized(arrays, "explained_variance_ratio", "<f4", nc, where + " explained_variance_ratio_ does not match n_components_", context))
-        var noise = host_archive_sized(arrays, "noise_variance", "<f8", 1, where + " noise_variance must hold one value", context)
-        py_setitem(fields, nk[].k_noise_variance_, classical_f64(noise, 0))
-        py_setitem(fields, nk[].k_n_samples_, classical_i64(meta, 2))
+        py_setitem(fields, nk[].k_mean_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_MEAN]], "<f4", context))
+        py_setitem(fields, nk[].k_singular_values_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_SINGULAR]], "<f4", context))
+        py_setitem(fields, nk[].k_explained_variance_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_VARIANCE]], "<f4", context))
+        py_setitem(fields, nk[].k_explained_variance_ratio_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_RATIO]], "<f4", context))
+        py_setitem(fields, nk[].k_noise_variance_, plan.reals[0])
+        py_setitem(fields, nk[].k_n_samples_, plan.ints[2])
     else:
-        py_setitem(fields, nk[].k_singular_values_, host_archive_sized(arrays, "singular_values", "<f4", nc, where + " singular_values does not match n_components_", context))
+        py_setitem(fields, nk[].k_singular_values_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_DECOMP_SINGULAR]], "<f4", context))
         py_setitem(fields, nk[].k_algorithm, solver)
         py_setitem(fields, nk[].k_n_iter, 5)
     return model
@@ -230,24 +258,39 @@ def host_archive_held(arrays: PythonObject, name: String, dtype: String, count: 
     return value
 
 
-def host_archive_cd(cls: PythonObject, arrays: PythonObject, lasso: Bool, path: PythonObject,
-                    context: PythonObject) raises -> PythonObject:
+def host_archive_ancestry(cls: PythonObject) raises -> List[String]:
+    """UNPACK of `host_archive_object`'s class read: the ordinary-class
+    refusal, then the `__name__` of every class of the loading class's MRO
+    (the reader compares the saving class against them)."""
     var nk = host_tree_archive_keys()
-    # The refusals keep ElasticNet.load's and Lasso.load's wording and order;
+    var b = builtin_types()
+    if py_type(cls) is not b[].t_type:
+        raise Error("TypeError: native archive classes require an ordinary native class layout")
+    var mro = py_call(py_item(b[].t_type.__dict__, nk[].k___mro__).__get__, cls)
+    var names = List[String](capacity=len(mro))
+    for i in range(len(mro)):  # driver-loop: connected class ancestry metadata
+        names.append(String(py=mro[i].__name__))
+    return names^
+
+
+def host_archive_cd(cls: PythonObject, members: List[NativeArchiveDecoded], lasso: Bool, path: PythonObject,
+                    context: PythonObject, print_mode: Int) raises -> PythonObject:
+    var nk = host_tree_archive_keys()
+    # The refusals keep ElasticNet.load's and Lasso.load's wording and order (the reader's);
     # the fields follow the constructor's, then the loader's, assignments.
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 4, path, context)
-    var hyper = host_archive_held(arrays, "hyper", "<f8", 3, path, context)
-    var ratio = classical_f64(hyper, 1)
-    if lasso and ratio != 1.0:
-        raise Error(where + " carries l1_ratio " + _archive_builtin_repr(PythonObject(ratio)) + ", a Lasso is 1.0")
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_cd_plan(members, classical_numpy(context), print_mode, lasso, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    py_setitem(fields, nk[].k_alpha, classical_f64(hyper, 0))
-    py_setitem(fields, nk[].k_l1_ratio, ratio)
-    py_setitem(fields, nk[].k_fit_intercept, classical_i64(meta, 1) != 0)
-    py_setitem(fields, nk[].k_max_iter, classical_i64(meta, 2))
-    py_setitem(fields, nk[].k_tol, classical_f64(hyper, 2))
+    py_setitem(fields, nk[].k_alpha, plan.reals[ARCHIVE_CD_ALPHA])
+    py_setitem(fields, nk[].k_l1_ratio, plan.reals[ARCHIVE_CD_RATIO])
+    py_setitem(fields, nk[].k_fit_intercept, plan.ints[ARCHIVE_CD_FIT_INTERCEPT] != 0)
+    py_setitem(fields, nk[].k_max_iter, plan.ints[ARCHIVE_CD_MAX_ITER])
+    py_setitem(fields, nk[].k_tol, plan.reals[ARCHIVE_CD_TOL])
     py_setitem(fields, nk[].k_solver, "auto")
     py_setitem(fields, nk[].k_selection, "cyclic")
     py_setitem(fields, nk[].k_precompute, False)
@@ -255,104 +298,83 @@ def host_archive_cd(cls: PythonObject, arrays: PythonObject, lasso: Bool, path: 
     py_setitem(fields, nk[].k_warm_start, False)
     py_setitem(fields, nk[].k_positive, False)
     py_setitem(fields, nk[].k_random_state, PythonObject(None))
-    host_archive_mode(arrays, fields, context)
-    var nf = classical_i64(meta, 0)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
-    var coef = _archive_exact(arrays, "coef", "<f4", context)
-    if Int(py=coef.ndim) != 1 or Int(py=coef.size) != nf:
-        raise Error(where + " coef does not match n_features_in_")
-    py_setitem(fields, nk[].k_coef_, coef)
-    var intercept = host_archive_sized(arrays, "intercept", "<f8", 1, where + " intercept must hold one value", context)
-    py_setitem(fields, nk[].k_intercept_, classical_f64(intercept, 0))
-    py_setitem(fields, nk[].k_n_iter_, classical_i64(meta, 3))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_CD_FEATURES])
+    py_setitem(fields, nk[].k_coef_, archive_numeric_pack(members[plan.blocks[ARCHIVE_CD_COEF]], context))
+    py_setitem(fields, nk[].k_intercept_, plan.reals[ARCHIVE_CD_INTERCEPT])
+    py_setitem(fields, nk[].k_n_iter_, plan.ints[ARCHIVE_CD_N_ITER])
     return model
 
 
-def host_archive_fields(arrays: PythonObject, name: String, dtype: String, count: Int, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
-    """An exact-dtype field vector refused as the kernel-method loaders
-    refused it: `{path!r} {name} holds {n} fields, {count} are needed`."""
-    var value = _archive_exact(arrays, name, dtype, context)
-    if Int(py=value.size) != count:
-        raise Error(host_archive_where(path, context) + " " + name + " holds " + String(Int(py=value.size))
-                    + " fields, " + String(count) + " are needed")
-    return value
+# host_archive_fields and host_archive_tuple_shape: moved to core/native_archive_reader.mojo (archive_held,
+# archive_shape_is; lane ARCH, wave 6) with their last caller, the kernel-method loader.
 
 
-def host_archive_tuple_shape(arrays: PythonObject, name: String, dtype: String, shape: PythonObject,
-                             path: PythonObject, context: PythonObject) raises -> PythonObject:
-    """A member whose shape is exactly `shape` (a tuple), refused as
-    `{path!r} {name} shape {shape} is not {want}`."""
-    var b = builtin_types()
-    var value = _archive_exact(arrays, name, dtype, context)
-    var got = py_call(b[].t_tuple, value.shape)
-    if not Bool(py=got == shape):
-        raise Error(host_archive_where(path, context) + " " + name + " shape " + _archive_builtin_repr(got)
-                    + " is not " + _archive_builtin_repr(shape))
-    return value
-
-
-def host_archive_kernel(cls: PythonObject, arrays: PythonObject, kind: Int, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
+def host_archive_kernel(cls: PythonObject, members: List[NativeArchiveDecoded], kind: Int, path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     # kind: 0 KernelRidge, 1 Nystroem, 2 RBFSampler. These are model
     # schemas, unrelated to benchmark shapes or device execution routes.
     # The refusals keep KernelRidge.load's, Nystroem.load's and
-    # RBFSampler.load's wording and order: meta, hyper, numeric_mode, then
-    # the arrays in the order the loaders read them.
-    var meta = host_archive_fields(arrays, "meta", "<i8", 7 if kind == 0 else (6 if kind == 1 else 3), path, context)
-    var hyper = host_archive_fields(arrays, "hyper", "<f8", 2 if kind == 1 else 3, path, context)
-    var model = host_archive_object(cls, arrays, context)
+    # RBFSampler.load's wording and order (the reader's): meta, hyper,
+    # numeric_mode, then the arrays in the order the loaders read them.
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_kernel_plan(members, classical_numpy(context), print_mode, kind, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
-    var gamma = classical_f64(hyper, 0)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    var gamma = plan.reals[0]
     py_setitem(fields, nk[].k_gamma, gamma)
     if kind == 2:
-        var d = classical_i64(meta, 0)
-        var q = classical_i64(meta, 1)
-        var seed = classical_i64(meta, 2)
+        var d = plan.ints[0]
+        var q = plan.ints[1]
+        var seed = plan.ints[2]
         py_setitem(fields, nk[].k_n_components, q)
         py_setitem(fields, nk[].k_random_state, seed)
         py_setitem(fields, nk[].k_n_features_in_, d)
-        py_setitem(fields, nk[].k_random_weights_, host_archive_tuple_shape(arrays, "random_weights", "<f4", Python.tuple(d, q), path, context))
-        py_setitem(fields, nk[].k_random_offset_, host_archive_tuple_shape(arrays, "random_offset", "<f4", Python.tuple(q), path, context))
-        py_setitem(fields, nk[].k_sigma_, classical_f64(hyper, 1))
-        py_setitem(fields, nk[].k_scale_, classical_f64(hyper, 2))
+        py_setitem(fields, nk[].k_random_weights_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+        py_setitem(fields, nk[].k_random_offset_, host_archive_exact_pack(members[plan.blocks[1]], "<f4", context))
+        py_setitem(fields, nk[].k_sigma_, plan.reals[1])
+        py_setitem(fields, nk[].k_scale_, plan.reals[2])
         py_setitem(fields, nk[].k__params, Python.tuple(gamma, seed))
         return model
-    var n = classical_i64(meta, 0)
-    var d = classical_i64(meta, 1)
-    var kernel = classical_i64(meta, 3 if kind == 0 else 2)
-    var degree = classical_i64(meta, 4 if kind == 0 else 3)
-    var coef0 = classical_f64(hyper, 1)
+    var n = plan.ints[0]
+    var d = plan.ints[1]
+    var kernel = plan.ints[3 if kind == 0 else 2]
+    var degree = plan.ints[4 if kind == 0 else 3]
+    var coef0 = plan.reals[1]
     py_setitem(fields, nk[].k_kernel, kernel)
     py_setitem(fields, nk[].k_degree, degree)
     py_setitem(fields, nk[].k_coef0, coef0)
     py_setitem(fields, nk[].k_n_features_in_, d)
     if kind == 0:
-        var t = classical_i64(meta, 2)
-        var alpha = classical_f64(hyper, 2)
-        var squeeze = classical_i64(meta, 6) != 0
+        var t = plan.ints[2]
+        var alpha = plan.reals[2]
+        var squeeze = plan.ints[6] != 0
         py_setitem(fields, nk[].k_alpha, alpha)
-        py_setitem(fields, nk[].k_X_fit_, host_archive_tuple_shape(arrays, "x_fit", "<f4", Python.tuple(n, d), path, context))
-        var dual = host_archive_tuple_shape(arrays, "dual", "<f4", Python.tuple(n * t), path, context)
+        py_setitem(fields, nk[].k_X_fit_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+        var dual = host_archive_exact_pack(members[plan.blocks[1]], "<f4", context)
         if not squeeze:
             dual = classical_wrap_array(dual._store, Python.tuple(n, t), "<f4", "C", context)
         py_setitem(fields, nk[].k_n_targets_, t)
         py_setitem(fields, nk[].k__squeeze, squeeze)
         py_setitem(fields, nk[].k_dual_coef_, dual)
-        py_setitem(fields, nk[].k_info_, classical_i64(meta, 5))
+        py_setitem(fields, nk[].k_info_, plan.ints[5])
         py_setitem(fields, nk[].k__kernel_params, Python.tuple(kernel, degree, gamma, coef0, alpha))
     else:
-        var seed = classical_i64(meta, 4)
+        var seed = plan.ints[4]
         py_setitem(fields, nk[].k_n_components, n)
         py_setitem(fields, nk[].k_random_state, seed)
-        py_setitem(fields, nk[].k_components_, host_archive_tuple_shape(arrays, "components", "<f4", Python.tuple(n, d), path, context))
-        py_setitem(fields, nk[].k_component_indices_, host_archive_tuple_shape(arrays, "component_indices", "<i4", Python.tuple(n), path, context))
-        py_setitem(fields, nk[].k_normalization_, host_archive_tuple_shape(arrays, "normalization", "<f4", Python.tuple(n, n), path, context))
-        py_setitem(fields, nk[].k_eigenvalues_, host_archive_tuple_shape(arrays, "eigenvalues", "<f4", Python.tuple(n), path, context))
-        py_setitem(fields, nk[].k_eigenvectors_, host_archive_tuple_shape(arrays, "eigenvectors", "<f4", Python.tuple(n, n), path, context))
-        py_setitem(fields, nk[].k_sweeps_, classical_i64(meta, 5))
+        py_setitem(fields, nk[].k_components_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+        py_setitem(fields, nk[].k_component_indices_, host_archive_exact_pack(members[plan.blocks[1]], "<i4", context))
+        py_setitem(fields, nk[].k_normalization_, host_archive_exact_pack(members[plan.blocks[2]], "<f4", context))
+        py_setitem(fields, nk[].k_eigenvalues_, host_archive_exact_pack(members[plan.blocks[3]], "<f4", context))
+        py_setitem(fields, nk[].k_eigenvectors_, host_archive_exact_pack(members[plan.blocks[4]], "<f4", context))
+        py_setitem(fields, nk[].k_sweeps_, plan.ints[5])
         py_setitem(fields, nk[].k__kernel_params, Python.tuple(kernel, degree, gamma, coef0, seed))
     return model
 
@@ -417,104 +439,91 @@ def host_archive_sorted(table: PythonObject) raises -> String:
     return String(py_call(b.repr, py_call(b.sorted, table)))
 
 
-def host_archive_kmeans(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
+def host_archive_table(table: PythonObject, mut names: List[String], mut codes: List[Int]) raises:
+    """UNPACK of a connected name -> code lookup table (a small dict fixed at
+    import) into the reader's typed lists, in the dict's order."""
+    var keys = py_call(builtin_types()[].t_list, table)
+    for i in range(len(keys)):  # driver-loop: a fixed lookup table's few entries
+        names.append(String(py=keys[i]))
+        codes.append(Int(py=py_item(table, keys[i])))
+
+
+def host_archive_kmeans(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep KMeans.load's wording and order.
-    var where = host_archive_where(path, context)
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    var reals = _archive_exact(arrays, "reals", "<f8", context)
-    if Int(py=meta.size) != 9 or Int(py=reals.size) != 5:
-        raise Error(where + " holds " + String(Int(py=meta.size)) + " meta fields and " + String(Int(py=reals.size))
-                    + " reals, 9 and 5 are needed")
-    var k = classical_i64(meta, 0)
-    var d = classical_i64(meta, 1)
-    var n = classical_i64(meta, 2)
-    if k < 1 or d < 1:
-        raise Error(where + " holds an empty model (" + String(k) + " centers of " + String(d) + " features)")
-    var metric = _archive_string(arrays, "metric", context)
-    var start = _archive_string(arrays, "init", context)
+    # The refusals keep KMeans.load's wording and order (the reader's).
     var metrics = py_item(context, nk[].k_host_archive_kmeans_metrics)
     var starts = py_item(context, nk[].k_host_archive_kmeans_starts)
-    if not py_contains(metrics, metric):
-        raise Error(where + " metric " + _archive_builtin_repr(metric) + " is not one KMeans serves ("
-                    + host_archive_sorted(metrics) + ")")
-    var metric_code = Int(py=metrics[metric])
-    if metric_code != classical_i64(meta, 4):
-        raise Error(where + " names metric " + _archive_builtin_repr(metric) + " (code " + String(metric_code)
-                    + ") but its meta holds code " + String(classical_i64(meta, 4)))
-    if not py_contains(starts, start):
-        raise Error(where + " init " + _archive_builtin_repr(start) + " is not one KMeans serves ("
-                    + host_archive_sorted(starts) + ")")
-    var start_code = Int(py=starts[start])
-    if start_code != classical_i64(meta, 5):
-        raise Error(where + " names init " + _archive_builtin_repr(start) + " (code " + String(start_code)
-                    + ") but its meta holds code " + String(classical_i64(meta, 5)))
-    var model = host_archive_object(cls, arrays, context)
+    var metric_names = List[String]()
+    var metric_codes = List[Int]()
+    host_archive_table(metrics, metric_names, metric_codes)
+    var start_names = List[String]()
+    var start_codes = List[Int]()
+    host_archive_table(starts, start_names, start_codes)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_kmeans_plan(members, classical_numpy(context), print_mode, metric_names, metric_codes,
+                                          start_names, start_codes, ancestry)
+    except error:
+        raise Error(host_archive_refusal_in(String(error), members, path, context, Python.tuple(metrics, starts)))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    py_setitem(fields, nk[].k_n_clusters, k)
-    py_setitem(fields, nk[].k_init, start)
-    py_setitem(fields, nk[].k_n_init, classical_i64(meta, 7))
-    py_setitem(fields, nk[].k_max_iter, classical_i64(meta, 6))
-    py_setitem(fields, nk[].k_tol, classical_f64(reals, 3))
-    py_setitem(fields, nk[].k_random_state, classical_i64(meta, 8))
+    py_setitem(fields, nk[].k_n_clusters, plan.ints[0])
+    py_setitem(fields, nk[].k_init, host_archive_text_pack(members, "init", context))
+    py_setitem(fields, nk[].k_n_init, plan.ints[7])
+    py_setitem(fields, nk[].k_max_iter, plan.ints[6])
+    py_setitem(fields, nk[].k_tol, plan.reals[3])
+    py_setitem(fields, nk[].k_random_state, plan.ints[8])
     py_setitem(fields, nk[].k_init_centroids, PythonObject(None))
-    py_setitem(fields, nk[].k_metric, metric)
-    py_setitem(fields, nk[].k_oversampling_factor, classical_f64(reals, 4))
-    host_archive_mode(arrays, fields, context)
-    var centers = _archive_exact(arrays, "centers", "<f4", context)
-    if Int(py=centers.ndim) != 2 or Int(py=centers.shape[0]) != k or Int(py=centers.shape[1]) != d:
-        raise Error(where + " centers shape " + _archive_builtin_repr(centers.shape) + " is not (" + String(k)
-                    + ", " + String(d) + "); the centroid count and the dimensionality disagree")
-    var labels = _archive_exact(arrays, "labels", "<i4", context)
-    if Int(py=labels.ndim) != 1 or Int(py=labels.size) != n:
-        raise Error(where + " labels hold " + String(Int(py=labels.size)) + " values, the fit had " + String(n) + " rows")
-    py_setitem(fields, nk[].k_cluster_centers_, centers)
-    py_setitem(fields, nk[].k_labels_, labels)
-    py_setitem(fields, nk[].k_n_features_in_, d)
-    py_setitem(fields, nk[].k_n_iter_, classical_i64(meta, 3))
-    py_setitem(fields, nk[].k_inertia_, classical_f64(reals, 0))
-    py_setitem(fields, nk[].k_sum_scale_, classical_f64(reals, 1))
-    py_setitem(fields, nk[].k_weight_scale_, classical_f64(reals, 2))
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
+    py_setitem(fields, nk[].k_oversampling_factor, plan.reals[4])
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_cluster_centers_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_KMEANS_CENTERS]], "<f4", context))
+    py_setitem(fields, nk[].k_labels_, archive_numeric_pack(members[plan.blocks[ARCHIVE_KMEANS_LABELS]], context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[1])
+    py_setitem(fields, nk[].k_n_iter_, plan.ints[3])
+    py_setitem(fields, nk[].k_inertia_, plan.reals[0])
+    py_setitem(fields, nk[].k_sum_scale_, plan.reals[1])
+    py_setitem(fields, nk[].k_weight_scale_, plan.reals[2])
     return model
 
 
-def host_archive_vector(arrays: PythonObject, name: String, count: Int, where: String,
-                        context: PythonObject) raises -> PythonObject:
-    """A 1-D float32 member of `count` values, refused as
-    `{path!r} {name} holds {n} values, {count} are needed`."""
-    var value = _archive_exact(arrays, name, "<f4", context)
-    if Int(py=value.ndim) != 1 or Int(py=value.size) != count:
-        raise Error(where + " " + name + " holds " + String(Int(py=value.size)) + " values, "
-                    + String(count) + " are needed")
-    return value
+# host_archive_vector: moved to core/native_archive_reader.mojo `archive_vector` (lane ARCH, wave 6) with its
+# last caller, the GaussianMixture loader.
 
 
-def host_archive_mixture(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                         context: PythonObject) raises -> PythonObject:
+def host_archive_names(table: PythonObject) raises -> List[String]:
+    """UNPACK of a connected collection of names (a dict's keys, or a tuple's
+    items: what `in` tests), fixed at import, as the reader's typed list."""
+    var keys = py_call(builtin_types()[].t_list, table)
+    var names = List[String](capacity=len(keys))
+    for i in range(len(keys)):  # driver-loop: a fixed name table's few entries
+        names.append(String(py=keys[i]))
+    return names^
+
+
+def host_archive_mixture(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                         context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep GaussianMixture.load's wording and order.
-    var where = host_archive_where(path, context)
-    var meta = _archive_exact(arrays, "ints", "<i8", context)
-    var reals = _archive_exact(arrays, "reals", "<f8", context)
-    if Int(py=meta.size) != 6 or Int(py=reals.size) != 3:
-        raise Error(where + " holds " + String(Int(py=meta.size)) + " ints and " + String(Int(py=reals.size))
-                    + " reals, 6 and 3 are needed")
-    var k = classical_i64(meta, 0)
-    var d = classical_i64(meta, 1)
-    if k < 1 or d < 1:
-        raise Error(where + " holds an empty model")
-    var covariance_type = _archive_string(arrays, "covariance_type", context)
-    var init_params = _archive_string(arrays, "init_params", context)
-    var model = host_archive_object(cls, arrays, context)
+    # The refusals keep GaussianMixture.load's wording and order (the reader's).
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_mixture_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var k = plan.ints[0]
+    var d = plan.ints[1]
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_components, k)
-    py_setitem(fields, nk[].k_covariance_type, covariance_type)
-    py_setitem(fields, nk[].k_tol, classical_f64(reals, 1))
-    py_setitem(fields, nk[].k_reg_covar, classical_f64(reals, 2))
-    py_setitem(fields, nk[].k_max_iter, classical_i64(meta, 4))
-    py_setitem(fields, nk[].k_init_params, init_params)
-    py_setitem(fields, nk[].k_random_state, classical_i64(meta, 5))
+    py_setitem(fields, nk[].k_covariance_type, host_archive_text_pack(members, "covariance_type", context))
+    py_setitem(fields, nk[].k_tol, plan.reals[1])
+    py_setitem(fields, nk[].k_reg_covar, plan.reals[2])
+    py_setitem(fields, nk[].k_max_iter, plan.ints[4])
+    py_setitem(fields, nk[].k_init_params, host_archive_text_pack(members, "init_params", context))
+    py_setitem(fields, nk[].k_random_state, plan.ints[5])
     py_setitem(fields, nk[].k_n_init, 1)
     py_setitem(fields, nk[].k_warm_start, False)
     py_setitem(fields, nk[].k_means_init, PythonObject(None))
@@ -527,129 +536,113 @@ def host_archive_mixture(cls: PythonObject, arrays: PythonObject, path: PythonOb
     # fit/save/load reproduction shows all three inference outputs match
     # once this state is restored (verify-0860-ptx-20261026/gmm-repro).
     py_setitem(fields, nk[].k__ext, PythonObject(None))
-    host_archive_mode(arrays, fields, context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     # A loaded model runs this installation's device (`device` is a
     # constructor parameter, not model state: `save` does not write it), as
     # every other loader of this door writes it (b0c8580738). Without the
     # field get_params refused ('constructor parameter is not stored under
     # its own name: device').
     py_setitem(fields, nk[].k_device, PythonObject(None))
-    var weights = host_archive_vector(arrays, "weights", k, where, context)
-    var means = host_archive_vector(arrays, "means", k * d, where, context)
-    var covariance = host_archive_vector(arrays, "covariances", k * d * d, where, context)
-    var precision = host_archive_vector(arrays, "precisions_cholesky", k * d * d, where, context)
-    var log_det = host_archive_vector(arrays, "log_det_chol", k, where, context)
+    var weights = archive_numeric_pack(members[plan.blocks[0]], context)
+    var means = archive_numeric_pack(members[plan.blocks[1]], context)
+    var covariance = archive_numeric_pack(members[plan.blocks[2]], context)
+    var precision = archive_numeric_pack(members[plan.blocks[3]], context)
+    var log_det = archive_numeric_pack(members[plan.blocks[4]], context)
     py_setitem(fields, nk[].k_n_features_in_, d)
     py_setitem(fields, nk[].k_weights_, weights)
     py_setitem(fields, nk[].k_means_, classical_wrap_array(means._store, Python.tuple(k, d), "<f4", "C", context))
     py_setitem(fields, nk[].k_covariances_, classical_wrap_array(covariance._store, Python.tuple(k, d, d), "<f4", "C", context))
     py_setitem(fields, nk[].k_precisions_cholesky_, classical_wrap_array(precision._store, Python.tuple(k, d, d), "<f4", "C", context))
     py_setitem(fields, nk[].k_log_det_chol_, log_det)
-    py_setitem(fields, nk[].k_n_iter_, classical_i64(meta, 2))
-    py_setitem(fields, nk[].k_converged_, classical_i64(meta, 3) != 0)
-    py_setitem(fields, nk[].k_lower_bound_, classical_f64(reals, 0))
+    py_setitem(fields, nk[].k_n_iter_, plan.ints[2])
+    py_setitem(fields, nk[].k_converged_, plan.ints[3] != 0)
+    py_setitem(fields, nk[].k_lower_bound_, plan.reals[0])
     return model
 
 
-def host_archive_density(cls: PythonObject, arrays: PythonObject, kde: Bool, path: PythonObject,
-                         context: PythonObject) raises -> PythonObject:
+def host_archive_density(cls: PythonObject, members: List[NativeArchiveDecoded], kde: Bool, path: PythonObject,
+                         context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     if not kde:
-        return host_archive_dbscan(cls, arrays, path, context)
-    var meta = host_archive_count(arrays, "meta", "<i8", 3, context, True)
-    var parameter = host_archive_count(arrays, "bandwidth", "<f8", 1, context, True)
-    var nf = classical_i64(meta, 0)
-    var n = classical_i64(meta, 1)
-    var metric = _archive_string(arrays, "metric", context)
-    var model = host_archive_object(cls, arrays, context)
+        return host_archive_dbscan(cls, members, path, context, print_mode)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_kde_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
-    py_setitem(fields, nk[].k_metric, metric)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k_n_samples_fit_, n)
-    var bandwidth = classical_f64(parameter, 0)
-    if not bandwidth > 0.0:
-        raise Error("mojolearn KernelDensity: bandwidth must be positive, got " + host_archive_float_repr(bandwidth))
-    py_setitem(fields, nk[].k_bandwidth, bandwidth)
-    py_setitem(fields, nk[].k_kernel, _archive_string(arrays, "kernel", context))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[0])
+    py_setitem(fields, nk[].k_n_samples_fit_, plan.ints[1])
+    py_setitem(fields, nk[].k_bandwidth, plan.reals[0])
+    py_setitem(fields, nk[].k_kernel, host_archive_text_pack(members, "kernel", context))
     py_setitem(fields, nk[].k_algorithm, "auto")
     py_setitem(fields, nk[].k_atol, 0)
     py_setitem(fields, nk[].k_rtol, 0)
     py_setitem(fields, nk[].k_breadth_first, True)
     py_setitem(fields, nk[].k_leaf_size, 40)
     py_setitem(fields, nk[].k_metric_params, PythonObject(None))
-    py_setitem(fields, nk[].k__x, host_archive_shape(arrays, "x", "<f4", Python.tuple(n, nf), context))
-    if classical_i64(meta, 2) != 0:
-        py_setitem(fields, nk[].k__w, host_archive_shape(arrays, "weights", "<f4", Python.tuple(n), context))
+    py_setitem(fields, nk[].k__x, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    if plan.blocks[1] >= 0:
+        py_setitem(fields, nk[].k__w, host_archive_exact_pack(members[plan.blocks[1]], "<f4", context))
     else:
-        if py_contains(arrays, nk[].k_weights):
-            raise Error("KernelDensity archive carries weights its meta says it lacks")
         py_setitem(fields, nk[].k__w, PythonObject(None))
     return model
 
 
-def host_archive_dbscan(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
-    """DBSCAN.load: the refusals keep the Python loader's wording and order."""
+def host_archive_dbscan(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """DBSCAN.load: the refusals keep the Python loader's wording and order (the reader's)."""
     var nk = host_tree_archive_keys()
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 3, path, context)
-    var eps = host_archive_sized(arrays, "eps", "<f8", 1, where + " eps must hold one value", context)
-    var nf = classical_i64(meta, 0)
-    var n = classical_i64(meta, 1)
-    var metric = _archive_string(arrays, "metric", context)
-    var algorithm = _archive_string(arrays, "algorithm", context)
-    var model = host_archive_object(cls, arrays, context)
+    var metrics = host_archive_names(py_item(context, nk[].k_host_archive_dbscan_metrics))
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_dbscan_plan(members, classical_numpy(context), print_mode, metrics, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    py_setitem(fields, nk[].k_eps, classical_f64(eps, 0))
-    py_setitem(fields, nk[].k_min_samples, classical_i64(meta, 2))
-    py_setitem(fields, nk[].k_metric, metric)
-    py_setitem(fields, nk[].k_algorithm, algorithm)
+    py_setitem(fields, nk[].k_eps, plan.reals[0])
+    py_setitem(fields, nk[].k_min_samples, plan.ints[2])
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
+    py_setitem(fields, nk[].k_algorithm, host_archive_text_pack(members, "algorithm", context))
     py_setitem(fields, nk[].k_max_mbytes_per_batch, PythonObject(None))
     py_setitem(fields, nk[].k_max_iterations, PythonObject(None))
     py_setitem(fields, nk[].k_prediction_data, True)
-    host_archive_mode(arrays, fields, context)
-    if not py_contains(py_item(context, nk[].k_host_archive_dbscan_metrics), metric):
-        raise Error(where + " metric " + _archive_builtin_repr(metric) + " is not one DBSCAN serves")
-    var components = _archive_exact(arrays, "components", "<f4", context)
-    var indices = _archive_exact(arrays, "core_sample_indices", "<i4", context)
-    var core_labels = _archive_exact(arrays, "core_labels", "<i4", context)
-    var labels = _archive_exact(arrays, "labels", "<i4", context)
-    var nc = Int(py=indices.size)
-    if Int(py=components.ndim) != 2 or Int(py=components.shape[0]) != nc or Int(py=components.shape[1]) != nf:
-        raise Error(where + " components shape " + _archive_builtin_repr(components.shape)
-                    + " is not (" + String(nc) + ", " + String(nf) + ")")
-    if Int(py=core_labels.size) != nc or Int(py=labels.size) != n:
-        raise Error(where + " core labels or labels do not match the saved counts")
-    py_setitem(fields, nk[].k_components_, components)
-    py_setitem(fields, nk[].k_core_sample_indices_, indices)
-    py_setitem(fields, nk[].k__core_labels, core_labels)
-    py_setitem(fields, nk[].k_labels_, labels)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k_n_samples_fit_, n)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_components_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    py_setitem(fields, nk[].k_core_sample_indices_, host_archive_exact_pack(members[plan.blocks[1]], "<i4", context))
+    py_setitem(fields, nk[].k__core_labels, host_archive_exact_pack(members[plan.blocks[2]], "<i4", context))
+    py_setitem(fields, nk[].k_labels_, host_archive_exact_pack(members[plan.blocks[3]], "<i4", context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[0])
+    py_setitem(fields, nk[].k_n_samples_fit_, plan.ints[1])
     return model
 
 
-def host_archive_agglomerative(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                               context: PythonObject) raises -> PythonObject:
+def host_archive_agglomerative(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                               context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     # The refusals keep AgglomerativeClustering.load's wording and order
-    # (the metric refusal is its constructor check's).
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 3, path, context)
-    var k = classical_i64(meta, 0)
-    var nf = classical_i64(meta, 1)
-    var n = classical_i64(meta, 2)
-    var metric = _archive_string(arrays, "metric", context)
+    # (the metric refusal is its constructor check's; the reader's).
     var metrics = py_item(context, nk[].k_host_archive_agglo_metrics)
-    if not py_contains(metrics, metric):
-        raise Error("NotImplementedError: mojolearn AgglomerativeClustering: metric=" + _archive_builtin_repr(metric)
-                    + " is refused by name; one of " + host_archive_sorted(metrics) + ". A callable metric would "
-                    + "compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv")
-    var model = host_archive_object(cls, arrays, context)
+    var names = host_archive_names(metrics)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_agglomerative_plan(members, classical_numpy(context), print_mode, names, ancestry)
+    except error:
+        raise Error(host_archive_refusal_in(String(error), members, path, context, Python.tuple(metrics)))
+    var k = plan.ints[0]
+    var nf = plan.ints[1]
+    var n = plan.ints[2]
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_clusters, k)
-    py_setitem(fields, nk[].k_metric, metric)
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
     py_setitem(fields, nk[].k_connectivity, PythonObject(None))
     py_setitem(fields, nk[].k_linkage, "single")
     py_setitem(fields, nk[].k_c, 15)
@@ -660,31 +653,29 @@ def host_archive_agglomerative(cls: PythonObject, arrays: PythonObject, path: Py
     py_setitem(fields, nk[].k_prediction_data, True)
     py_setitem(fields, nk[].k__connectivity, "pairwise")
     py_setitem(fields, nk[].k__compute_distances, False)
-    host_archive_mode(arrays, fields, context)
-    var x = _archive_exact(arrays, "x", "<f4", context)
-    var labels = _archive_exact(arrays, "labels", "<i4", context)
-    if Int(py=x.ndim) != 2 or Int(py=x.shape[0]) != n or Int(py=x.shape[1]) != nf:
-        raise Error(where + " x shape " + _archive_builtin_repr(x.shape) + " is not (" + String(n) + ", " + String(nf) + ")")
-    if Int(py=labels.size) != n:
-        raise Error(where + " labels do not match n_leaves_")
-    py_setitem(fields, nk[].k__fit_X, x)
-    py_setitem(fields, nk[].k_labels_, labels)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k__fit_X, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    py_setitem(fields, nk[].k_labels_, host_archive_exact_pack(members[plan.blocks[1]], "<i4", context))
     py_setitem(fields, nk[].k_n_clusters_, k)
     py_setitem(fields, nk[].k_n_leaves_, n)
     py_setitem(fields, nk[].k_n_features_in_, nf)
     return model
 
 
-def host_archive_logistic(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                          context: PythonObject) raises -> PythonObject:
+def host_archive_logistic(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                          context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep LogisticRegression.load's wording and order; the
+    # The refusals keep LogisticRegression.load's wording and order (the reader's); the
     # fields follow the constructor's, then the loader's, assignments.
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 2, path, context)
-    var nf = classical_i64(meta, 0)
-    var intercept = classical_i64(meta, 1) != 0
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_logistic_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var nf = plan.ints[0]
+    var intercept = plan.ints[1] != 0
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_penalty, "l2")
     py_setitem(fields, nk[].k_tol, 0.0001)
@@ -698,16 +689,10 @@ def host_archive_logistic(cls: PythonObject, arrays: PythonObject, path: PythonO
     # A loaded model runs on this installation's device (`device` is a
     # constructor parameter, not model state: `save` does not write it).
     py_setitem(fields, "device", PythonObject(None))
-    host_archive_mode(arrays, fields, context)
-    if not py_contains(arrays, nk[].k_classes):
-        raise Error(where + " has no classes member")
-    var classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
-    if len(classes) < 2:
-        raise Error(where + " must carry at least two classes")
-    var targets = 1 if len(classes) == 2 else len(classes)
-    var w = _archive_exact(arrays, "w", "<f4", context)
-    if nf < 0 or Int(py=w.ndim) != 1 or Int(py=w.size) != (nf + (1 if intercept else 0)) * targets:
-        raise Error(where + " w does not match n_features_in_, fit_intercept and the class count")
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[0]], context), context)
+    var targets = plan.ints[3]
+    var w = archive_numeric_pack(members[plan.blocks[1]], context)
     var coef = host_archive_typed(Python.tuple(targets, nf), "<f4", context)
     var bias = classical_array(targets, 0, context)
     host_archive_copy_f32(Int(py=classical_address(w)), 4, targets * 4, targets, nf, Int(py=classical_address(coef)))
@@ -726,111 +711,69 @@ def host_archive_logistic(cls: PythonObject, arrays: PythonObject, path: PythonO
     return model
 
 
-def _arima_order(values: PythonObject, label: String) raises:
-    """ARIMA `_as_order`'s refusal of a negative saved order entry."""
-    for i in range(len(values)):  # driver-loop: over the fixed entries of one order tuple
-        if Int(py=values[i]) < 0:
-            raise Error("ValueError: mojolearn ARIMA: " + label + " entries must be non-negative integers, got "
-                        + _archive_builtin_repr(values))
+# _arima_order: moved to core/native_archive_reader.mojo (lane ARCH, wave 6) with its one caller.
 
 
-def host_archive_arima(cls: PythonObject, arrays: PythonObject, exog: Bool, path: PythonObject,
-                       context: PythonObject) raises -> PythonObject:
+def host_archive_arima(cls: PythonObject, members: List[NativeArchiveDecoded], exog: Bool, path: PythonObject,
+                       context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep ARIMA.load's wording and order: the meta size and
+    # The refusals keep ARIMA.load's wording and order (the reader's): the meta size and
     # format checks, the constructor's validation, the trend's intercept,
     # the saved mode, then each array's shape.
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 13 if exog else 12, path, context)
-    var p = classical_i64(meta, 0)
-    var d = classical_i64(meta, 1)
-    var q = classical_i64(meta, 2)
-    var sp = classical_i64(meta, 3)
-    var sd = classical_i64(meta, 4)
-    var sq = classical_i64(meta, 5)
-    var period = classical_i64(meta, 6)
-    var k = classical_i64(meta, 7)
-    var batch = classical_i64(meta, 8)
-    var n = classical_i64(meta, 9)
-    var nx = classical_i64(meta, 12) if exog else 0
-    if exog and nx < 1:
-        raise Error(where + " is 'mojolearn-arima-2' with n_exog=" + String(nx))
-    if not exog and py_contains(arrays, nk[].k_exog):
-        raise Error(where + " is 'mojolearn-arima-1' and holds an exog member")
-    var trend = _archive_string(arrays, "trend", context)
-    var trend_arg = PythonObject(None) if String(trend) == "none" else trend
-    var method_saved = _archive_string(arrays, "method", context)
-    # The constructor's validation, in its order.
-    var order = Python.tuple(p, d, q)
-    var seasonal_order = Python.tuple(sp, sd, sq, period)
-    _arima_order(order, "order")
-    _arima_order(seasonal_order, "seasonal_order")
-    var expected_k = 0 if d + sd else 1
-    if trend_arg is not None:
-        var lower = String(py=py_call(trend.lower))
-        if lower == "n" or lower == "c":
-            expected_k = 1 if lower == "c" else 0
-        elif lower == "t" or lower == "ct":
-            raise Error("NotImplementedError: mojolearn ARIMA: trend=" + _archive_builtin_repr(trend)
-                        + " is refused. cuML has no time trend (its only switch is fit_intercept), so there is no "
-                        + "reference to hold one to; a time trend is a regressor, so pass the time index as an exog "
-                        + "column to fit, predict and forecast. This class carries trend=None, 'n' and 'c'; 'c' is "
-                        + "cuML's fit_intercept=True")
-        else:
-            raise Error("NotImplementedError: mojolearn ARIMA: trend=" + _archive_builtin_repr(trend)
-                        + " is refused. This class carries None (statsmodels' rule: 'c' when d + D == 0, "
-                        + "otherwise 'n'), 'n' and 'c'. A polynomial trend specification is a list of regressors: "
-                        + "pass them as exog")
-    var method = py_call(method_saved.lower)
-    if String(method) != "ml" and String(method) != "css" and String(method) != "css-ml":
-        raise Error("ValueError: mojolearn ARIMA: unknown method " + _archive_builtin_repr(method_saved)
-                    + "; cuML's three are ['css', 'css-ml', 'ml'] and this implementation offers 'ml'")
-    if k != expected_k:
-        raise Error(where + " records k=" + String(k) + ", its trend " + _archive_builtin_repr(trend)
-                    + " resolves to " + String(expected_k))
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_arima_plan(members, classical_numpy(context), print_mode, exog, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var p = plan.ints[0]
+    var q = plan.ints[2]
+    var sp = plan.ints[3]
+    var sq = plan.ints[5]
+    var expected_k = plan.ints[len(plan.ints) - 2]
+    var complexity = plan.ints[len(plan.ints) - 1]
+    var trend_arg = PythonObject(None)
+    if (plan.flags & ARCHIVE_ARIMA_TREND_NONE) == 0:
+        trend_arg = host_archive_text_pack(members, "trend", context)
+    var method_code = plan.flags >> 4
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    py_setitem(fields, nk[].k_order, order)
-    py_setitem(fields, nk[].k_seasonal_order, seasonal_order)
+    py_setitem(fields, nk[].k_order, Python.tuple(p, plan.ints[1], q))
+    py_setitem(fields, nk[].k_seasonal_order, Python.tuple(sp, plan.ints[4], sq, plan.ints[6]))
     py_setitem(fields, nk[].k_trend, trend_arg)
     py_setitem(fields, nk[].k_k_, expected_k)
-    py_setitem(fields, nk[].k_method, method)
-    py_setitem(fields, nk[].k_maxiter, classical_i64(meta, 10))
+    # `method.lower()`, which the reader admitted as exactly one of the three words.
+    py_setitem(fields, nk[].k_method, PythonObject("ml" if method_code == 1 else ("css" if method_code == 2 else "css-ml")))
+    py_setitem(fields, nk[].k_maxiter, plan.ints[10])
     py_setitem(fields, nk[].k_verbose, False)
     py_setitem(fields, nk[].k_output_type, PythonObject(None))
     py_setitem(fields, nk[].k_n_exog_, 0)
     py_setitem(fields, nk[].k_complexity_, p + q + sp + sq + expected_k + 1)
-    host_archive_mode(arrays, fields, context)
-    var complexity = p + q + sp + sq + expected_k + 1 + nx
-    var loaded = Python.dict()
-    py_setitem(loaded, nk[].k__y, host_archive_series_shape(arrays, "y", "<f4", Python.tuple(batch, n), path, context))
-    var coefficients = Python.tuple("params", "x", "x0")
-    for i in range(len(coefficients)):  # driver-loop: three saved coefficient states
-        var name = String(coefficients[i])
-        py_setitem(loaded, name + "_", host_archive_series_shape(arrays, name, "<f4", Python.tuple(batch, complexity), path, context))
-    py_setitem(loaded, nk[].k_fx_, host_archive_series_shape(arrays, "fx", "<f4", Python.tuple(batch), path, context))
-    py_setitem(loaded, nk[].k_n_iter_, host_archive_series_shape(arrays, "n_iter", "<i4", Python.tuple(batch), path, context))
-    py_setitem(loaded, nk[].k_retcode_, host_archive_series_shape(arrays, "retcode", "<i4", Python.tuple(batch), path, context))
-    var scores = Python.tuple("llf", "aic", "bic")
-    for i in range(len(scores)):  # driver-loop: three saved fit criterion arrays
-        var name = String(scores[i])
-        py_setitem(loaded, name + "_", host_archive_series_shape(arrays, name, "<f8", Python.tuple(batch), path, context))
-    py_setitem(loaded, nk[].k__exog, host_archive_series_shape(arrays, "exog", "<f4", Python.tuple(batch, n, nx), path, context) if exog else PythonObject(None))
-    py_setitem(fields, nk[].k_batch_size_, batch)
-    py_setitem(fields, nk[].k_n_obs_, n)
-    py_setitem(fields, nk[].k_input_copied_, classical_i64(meta, 11) != 0)
-    py_setitem(fields, nk[].k_n_exog_, nx)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    var exog_value = PythonObject(None)
+    if exog:
+        exog_value = host_archive_exact_pack(members[plan.blocks[10]], "<f4", context)
+    py_setitem(fields, nk[].k_batch_size_, plan.ints[8])
+    py_setitem(fields, nk[].k_n_obs_, plan.ints[9])
+    py_setitem(fields, nk[].k_input_copied_, plan.ints[11] != 0)
+    py_setitem(fields, nk[].k_n_exog_, plan.ints[12] if exog else 0)
     py_setitem(fields, nk[].k_complexity_, complexity)
-    var keys = Python.tuple("_exog", "_y", "params_", "x_", "x0_", "fx_", "n_iter_", "retcode_", "llf_", "aic_", "bic_")
-    for i in range(len(keys)):  # driver-loop: eleven saved fitted fields
-        py_setitem(fields, keys[i], loaded[keys[i]])
+    # The eleven fitted fields, in the old loader's order (`_exog` first).
+    py_setitem(fields, nk[].k__exog, exog_value)
+    py_setitem(fields, nk[].k__y, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    var names = Python.tuple("params_", "x_", "x0_", "fx_", "n_iter_", "retcode_", "llf_", "aic_", "bic_")
+    for i in range(9):  # driver-loop: nine saved fitted arrays after `_y`
+        var dtype: String = "<i4" if i == 4 or i == 5 else ("<f8" if i >= 6 else "<f4")
+        py_setitem(fields, names[i], host_archive_exact_pack(members[plan.blocks[1 + i]], dtype, context))
     return model
 
 
 def host_archive_series_shape(arrays: PythonObject, name: String, dtype: String, shape: PythonObject,
                               path: PythonObject, context: PythonObject) raises -> PythonObject:
     """An exact-dtype member of `shape`, refused as the series loaders
-    refused it: `{path!r} {name} has shape {shape}, not {expected}`."""
+    refused it: `{path!r} {name} has shape {shape}, not {expected}`. (The
+    ARIMA loader's copy is the reader's `_archive_series`; HoltWinters, not
+    yet on the reader, still reads through this one.)"""
     var value = _archive_exact(arrays, name, dtype, context)
     var got = py_call(builtin_types()[].t_tuple, value.shape)
     if not Bool(py=got == shape):
@@ -1053,183 +996,115 @@ def host_archive_float_repr(value: Float64) raises -> String:
     return _archive_builtin_repr(PythonObject(value))
 
 
-def _archive_index_finite(index: PythonObject, what: String) raises:
-    """Refuse a loaded float32 neighbor index holding a NaN or an infinity:
-    one parallel SIMD scan over its words (core/host_finite_scan.mojo), made
-    once at load so the queries never scan it."""
-    # parallel: host_finite_status splits the words across the host's cores
-    var status = host_finite_status(Int(py=classical_address(index)), Int(py=index.size))
-    _ = index  # keep the Python object alive through the native scan above
-    if status != 0:
-        raise Error(what + " contains NaN or infinity")
+# _archive_index_finite: moved into the reader (native_archive_knn_plan / native_archive_radius_index, the same
+# parallel host_finite_status scan, over the member's words; lane ARCH, wave 6).
 
 
-def host_archive_radius(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
+def host_archive_radius(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
     """RadiusNeighbors.load: the object, attributes and refusals (wording
     and order) of the Python loader it replaced."""
     var nk = host_tree_archive_keys()
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 2, path, context)
-    var saved_radius = _archive_exact(arrays, "radius", "<f8", context)
-    var saved_p = _archive_exact(arrays, "p", "<f8", context)
-    if Int(py=saved_radius.size) != 1 or Int(py=saved_p.size) != 1:
-        raise Error(where + " radius and p must hold one value each")
-    var radius = classical_f64(saved_radius, 0)
-    var metric = _archive_string(arrays, "metric", context)
-    var algorithm = _archive_string(arrays, "algorithm", context)
-    var p = classical_f64(saved_p, 0)
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_radius_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     # The constructor's attributes, in its order.
-    py_setitem(fields, nk[].k_radius, radius)
-    py_setitem(fields, nk[].k_metric, metric)
-    py_setitem(fields, nk[].k_algorithm, algorithm)
-    py_setitem(fields, nk[].k_p, p)
+    py_setitem(fields, nk[].k_radius, plan.reals[0])
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
+    py_setitem(fields, nk[].k_algorithm, host_archive_text_pack(members, "algorithm", context))
+    py_setitem(fields, nk[].k_p, plan.reals[1])
     py_setitem(fields, nk[].k__index, PythonObject(None))
     py_setitem(fields, nk[].k__metric_value, PythonObject(None))
     py_setitem(fields, nk[].k__metric_arg, PythonObject(None))
-    host_archive_mode(arrays, fields, context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     host_archive_radius_refusals(fields, String(cls.__name__), context)
-    var nf = classical_i64(meta, 0)
-    var ns = classical_i64(meta, 1)
-    var index = _archive_exact(arrays, "index", "<f4", context)
-    if Int(py=index.ndim) != 2 or Int(py=index.shape[0]) != ns or Int(py=index.shape[1]) != nf or ns < 1 or nf < 1:
-        raise Error(where + " index has shape " + _archive_builtin_repr(index.shape) + ", meta says ("
-            + String(ns) + ", " + String(nf) + ")")
+    try:
+        native_archive_radius_index(members, plan)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     # Lane a8b-device-x-neighbors-rest: the loaded index is tested finite
-    # ONCE, here (one parallel host scan of the words just read); no radius
+    # ONCE, by the reader (one parallel host scan of the member's words); no radius
     # query tests the index again.
-    _archive_index_finite(index, where + " index")
-    py_setitem(fields, nk[].k__index, index)
-    py_setitem(fields, nk[].k_n_samples_fit_, ns)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
+    py_setitem(fields, nk[].k__index, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    py_setitem(fields, nk[].k_n_samples_fit_, plan.ints[1])
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[0])
     return model
 
 
-def host_archive_neighbors(cls: PythonObject, arrays: PythonObject, kind: Int,
-                           context: PythonObject) raises -> PythonObject:
+def host_archive_neighbors(cls: PythonObject, members: List[NativeArchiveDecoded], kind: Int, path: PythonObject,
+                           context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     # kind: 0 nearest, 1 classifier, 2 regressor (RadiusNeighbors is
-    # host_archive_radius).
-    var meta = host_archive_count(arrays, "meta", "<i8", 6, context, True)
-    var parameter = host_archive_count(arrays, "p", "<f8", 1, context, True)
-    var p = classical_f64(parameter, 0)
-    var nf = classical_i64(meta, 0)
-    var n = classical_i64(meta, 1)
-    var metric = _archive_string(arrays, "metric", context)
-    var algorithm = _archive_string(arrays, "algorithm", context)
-    var rbc = String(algorithm) == "rbc"
-    if String(algorithm) != "auto" and String(algorithm) != "brute" and String(algorithm) != "rbc":
-        raise Error("saved neighbors require brute, auto or rbc search")
-    if rbc and (kind == 1 or kind == 2):
-        raise Error("saved neighbor classifiers and regressors require brute search")
-    _ = host_archive_neighbor_metric(metric, p, rbc, context)
-    var weights = PythonObject(None)
-    if kind == 1 or kind == 2:
-        weights = _archive_string(arrays, "weights", context)
-        if String(weights) != "uniform" and String(weights) != "distance":
-            raise Error("saved neighbor weights must be uniform or distance")
-        if String(weights) == "distance" and String(py=py_call(metric.lower)) == "inner_product":
-            raise Error("distance weights require a distance rather than inner product similarity")
-    if n < 1 or nf < 1:
-        raise Error("saved neighbor index must be nonempty")
-    var index = host_archive_shape(arrays, "index", "<f4", Python.tuple(n, nf), context)
-    # Lane a8b-device-x-neighbors-rest: tested once at load, as a fit tests
-    # it; a query's resident prepare does not test it again.
-    _archive_index_finite(index, "saved neighbor index")
-    var model = host_archive_object(cls, arrays, context)
+    # host_archive_radius). The checks are the reader's (native_archive_knn_plan).
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_knn_plan(members, classical_numpy(context), print_mode, kind, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var n = plan.ints[1]
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
-    py_setitem(fields, nk[].k_metric, metric)
-    py_setitem(fields, nk[].k_algorithm, algorithm)
-    py_setitem(fields, nk[].k_p, p)
-    py_setitem(fields, nk[].k__index, index)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
+    py_setitem(fields, nk[].k_algorithm, host_archive_text_pack(members, "algorithm", context))
+    py_setitem(fields, nk[].k_p, plan.reals[0])
+    py_setitem(fields, nk[].k__index, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
     py_setitem(fields, nk[].k_n_samples_fit_, n)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k_n_neighbors, classical_i64(meta, 2))
-    py_setitem(fields, nk[].k_query_tile, classical_i64(meta, 3))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[0])
+    py_setitem(fields, nk[].k_n_neighbors, plan.ints[2])
+    py_setitem(fields, nk[].k_query_tile, plan.ints[3])
     if kind == 0:
         return model
-    py_setitem(fields, nk[].k_weights, weights)
-    var outputs = classical_i64(meta, 5)
-    var y = host_archive_shape(arrays, "y_cols", "<i4" if kind == 1 else "<f4", Python.tuple(outputs, n), context)
-    py_setitem(fields, nk[].k__y_cols, y)
-    py_setitem(fields, nk[].k_outputs_2d_, classical_i64(meta, 4) != 0)
+    py_setitem(fields, nk[].k_weights, host_archive_text_pack(members, "weights", context))
+    var outputs = plan.ints[5]
+    py_setitem(fields, nk[].k__y_cols, host_archive_exact_pack(members[plan.blocks[1]], "<i4" if kind == 1 else "<f4", context))
+    py_setitem(fields, nk[].k_outputs_2d_, plan.ints[4] != 0)
     if kind == 1:
-        var counts = host_archive_count(arrays, "class_counts", "<i8", outputs, context, True)
-        var saved_classes = _archive_exact(arrays, "classes", "<i8", context)
-        if Int(py=saved_classes.ndim) != 1:
-            raise Error("saved neighbor classes must be a one-dimensional vector")
-        var available = Int(py=saved_classes.size)
+        # The reader's per-output class counts (ints 6 ..) and labels (after them), as Python lists.
         var restored = Python.list()
-        var off = 0
+        var at = 6 + outputs
         for output in range(outputs):  # driver-loop: saved classifier output columns
-            var count = classical_i64(counts, output)
-            if count < 0 or count > available - off:
-                raise Error("neighbor class_counts does not match saved classes")
-            var unique = host_archive_unique_i32(Int(py=classical_address(y)) + output * Int(py=y.strides[0]),
-                                                 Int(py=y.strides[1]), n)
-            _ = y  # keep the Python object alive through the native call above
-            if len(unique) != count:
-                raise Error("saved neighbor classes do not match distinct labels")
-            _ = y  # keep the Python object alive through the native calls above
             var labels = Python.list()
-            for i in range(count):  # driver-loop: sorted distinct class label metadata
-                var label = Int(unique[i])
-                _ = y  # keep the Python object alive through the native call above
-                if classical_i64(saved_classes, off + i) != label:
-                    raise Error("saved neighbor classes are not the sorted unique labels")
-                _ = py_call(labels.append, label)
+            for _ in range(plan.ints[6 + output]):  # driver-loop: sorted distinct class label metadata
+                _ = py_call(labels.append, plan.ints[at])
+                at += 1
             _ = py_call(restored.append, labels)
-            off += count
-        if off != available:
-            raise Error("neighbor class_counts does not consume saved classes")
         py_setitem(fields, nk[].k__classes_list, restored)
     return model
 
 
-def host_archive_iforest(cls: PythonObject, arrays: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_archive_iforest(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                         context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    var meta = host_archive_count(arrays, "ints", "<i8", 11, context, True)
-    var reals = host_archive_count(arrays, "reals", "<f8", 4, context, True)
-    var trees = classical_i64(meta, 0)
-    var samples_mode = classical_i64(meta, 1)
-    var samples_int = classical_i64(meta, 2)
-    var depth = classical_i64(meta, 3)
-    var features_mode = classical_i64(meta, 4)
-    var features_int = classical_i64(meta, 5)
-    var bootstrap = classical_i64(meta, 6)
-    var seed = classical_i64(meta, 7)
-    var auto_contamination = classical_i64(meta, 8)
-    var nf = classical_i64(meta, 9)
-    var samples_frac = classical_f64(reals, 0)
-    var features_frac = classical_f64(reals, 1)
-    var contamination = classical_f64(reals, 2)
-    if samples_mode < 0 or samples_mode > 2 or features_mode < 0 or features_mode > 1 or bootstrap < 0 or bootstrap > 1 or auto_contamination < 0 or auto_contamination > 1:
-        raise Error("IsolationForest archive carries an unknown knob mode")
-    if trees < 1:
-        raise Error("IsolationForest n_estimators must be at least one")
-    if samples_mode == 1 and samples_int <= 0:
-        raise Error("IsolationForest integer max_samples must be positive")
-    if samples_mode == 2 and not (samples_frac > 0.0 and samples_frac <= 1.0):
-        raise Error("IsolationForest fractional max_samples must be in (0, 1]")
-    if depth != -1 and depth < 1:
-        raise Error("IsolationForest max_depth must be None or positive")
-    if features_mode == 1 and features_int < 1:
-        raise Error("IsolationForest integer max_features must be positive")
-    if features_mode == 0 and not (features_frac > 0.0 and features_frac <= 1.0):
-        raise Error("IsolationForest fractional max_features must be in (0, 1]")
-    if auto_contamination == 0 and not (contamination > 0.0 and contamination <= 0.5):
-        raise Error("IsolationForest contamination must be auto or in (0, .5]")
-    if seed < 0 or seed > 4294967295:
-        raise Error("IsolationForest random_state must fit uint32")
-    var x = _archive_exact(arrays, "x", "<f4", context)
-    if Int(py=x.ndim) != 2 or Int(py=x.shape[1]) != nf or Int(py=x.shape[0]) < 1:
-        raise Error("IsolationForest saved training shape does not match its features")
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_iforest_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var trees = plan.ints[0]
+    var samples_mode = plan.ints[1]
+    var samples_int = plan.ints[2]
+    var depth = plan.ints[3]
+    var features_mode = plan.ints[4]
+    var features_int = plan.ints[5]
+    var bootstrap = plan.ints[6]
+    var seed = plan.ints[7]
+    var auto_contamination = plan.ints[8]
+    var nf = plan.ints[9]
+    var samples_frac = plan.reals[0]
+    var features_frac = plan.reals[1]
+    var contamination = plan.reals[2]
+    var x = host_archive_exact_pack(members[plan.blocks[0]], "<f4", context)
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     py_setitem(fields, nk[].k_n_estimators, trees)
     py_setitem(fields, nk[].k_max_samples, PythonObject("auto") if samples_mode == 0 else (PythonObject(samples_int) if samples_mode == 1 else PythonObject(samples_frac)))
     py_setitem(fields, nk[].k_max_depth, PythonObject(None) if depth == -1 else PythonObject(depth))
@@ -1255,44 +1130,41 @@ def host_archive_iforest(cls: PythonObject, arrays: PythonObject, context: Pytho
     py_setitem(fields, nk[].k__seed, seed)
     py_setitem(fields, nk[].k__x, x)
     py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k_offset_, classical_f64(reals, 3))
-    py_setitem(fields, nk[].k_max_samples_, classical_i64(meta, 10))
+    py_setitem(fields, nk[].k_offset_, plan.reals[3])
+    py_setitem(fields, nk[].k_max_samples_, plan.ints[10])
     return model
 
 
-def host_archive_public_iforest(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                                context: PythonObject, forest: Bool = False) raises -> PythonObject:
+def host_archive_public_iforest(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                                context: PythonObject, print_mode: Int, forest: Bool) raises -> PythonObject:
     """`IsolationForest.load(path)`: the public loader's refusals in its
-    order and wording; the saved knobs pass through the constructor's checks
-    again (`iforest_validate`, the native `_validate_params`), then the saved
-    mode, the training matrix (`mojolearn-iforest-1`) or the fitted forest
-    (`forest`, `mojolearn-iforest-2`) and the fitted scalars."""
+    order and wording (the reader's, in two parts); the saved knobs pass
+    through the constructor's checks again (`iforest_validate`, the native
+    `_validate_params`, on the published fields, between the two), then the
+    saved mode, the training matrix (`mojolearn-iforest-1`) or the fitted
+    forest (`forest`, `mojolearn-iforest-2`) and the fitted scalars."""
     var nk = host_tree_archive_keys()
     var b = builtin_types()
-    var where = host_archive_where(path, context)
-    var ints = _archive_exact(arrays, "ints", "<i8", context)
-    var reals = _archive_exact(arrays, "reals", "<f8", context)
-    if Int(py=ints.size) != 11 or Int(py=reals.size) != 4:
-        raise Error(where + " holds " + String(Int(py=ints.size)) + " ints and " + String(Int(py=reals.size))
-                    + " reals, 11 and 4 are needed")
-    var trees = classical_i64(ints, 0)
-    var samples_mode = classical_i64(ints, 1)
-    var samples_int = classical_i64(ints, 2)
-    var depth = classical_i64(ints, 3)
-    var features_mode = classical_i64(ints, 4)
-    var features_int = classical_i64(ints, 5)
-    var bootstrap = classical_i64(ints, 6)
-    var seed = classical_i64(ints, 7)
-    var auto_contamination = classical_i64(ints, 8)
-    var nf = classical_i64(ints, 9)
-    var resolved = classical_i64(ints, 10)
-    var samples_frac = classical_f64(reals, 0)
-    var features_frac = classical_f64(reals, 1)
-    var contamination = classical_f64(reals, 2)
-    var offset = classical_f64(reals, 3)
-    if (samples_mode < 0 or samples_mode > 2 or features_mode < 0 or features_mode > 1
-            or auto_contamination < 0 or auto_contamination > 1 or bootstrap < 0 or bootstrap > 1):
-        raise Error(where + " carries an unknown knob mode")
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_public_iforest_plan(members)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var trees = plan.ints[0]
+    var samples_mode = plan.ints[1]
+    var samples_int = plan.ints[2]
+    var depth = plan.ints[3]
+    var features_mode = plan.ints[4]
+    var features_int = plan.ints[5]
+    var bootstrap = plan.ints[6]
+    var seed = plan.ints[7]
+    var auto_contamination = plan.ints[8]
+    var nf = plan.ints[9]
+    var resolved = plan.ints[10]
+    var samples_frac = plan.reals[0]
+    var features_frac = plan.reals[1]
+    var contamination = plan.reals[2]
+    var offset = plan.reals[3]
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     # What `cls(n_estimators=..., ...)` stores: the eleven parameters, then
@@ -1310,87 +1182,50 @@ def host_archive_public_iforest(cls: PythonObject, arrays: PythonObject, path: P
     py_setitem(fields, nk[].k_output_type, PythonObject(None))
     py_setitem(fields, nk[].k_numeric_mode, PythonObject(None))
     iforest_validate(model, fields, context)
-    host_archive_mode(arrays, fields, context)
+    try:
+        native_archive_public_iforest_tail(members, plan, classical_numpy(context), print_mode, forest)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     if forest:
         # Lane fix-iforest-save-device-forest: the saved trees (flat arrays
-        # whose lengths agree with n_estimators); the node-level checks run
+        # whose lengths agree with n_estimators; checked by the reader); the node-level checks run
         # in the binding when the forest is first scored (if_forest_check).
-        if nf < 1 or resolved < 1:
-            raise Error(where + " carries " + String(nf) + " features and max_samples_ " + String(resolved))
-        var members = Python.tuple("tree_offsets", "node_feature", "node_threshold", "node_left", "node_right")
-        var types = Python.tuple("<i4", "<i4", "<f4", "<i4", "<i4")
         var parts = Python.list()
         for i in range(5):  # driver-loop: over the five fixed forest members
-            var part = _archive_exact(arrays, String(members[i]), String(types[i]), context)
-            if Int(py=part.ndim) != 1:
-                raise Error(where + " " + String(members[i]) + " must be one-dimensional")
-            _ = py_call(parts.append, part)
-        var total = Int(py=parts[1].size)
-        if Int(py=parts[0].size) != trees + 1 or total < trees:
-            raise Error(where + " tree_offsets holds " + String(Int(py=parts[0].size)) + " words for "
-                        + String(trees) + " trees")
-        for i in range(2, 5):  # driver-loop: over the fixed node members
-            if Int(py=parts[i].size) != total:
-                raise Error(where + " " + String(members[i]) + " holds " + String(Int(py=parts[i].size))
-                            + " nodes, node_feature " + String(total))
+            _ = py_call(parts.append, archive_numeric_pack(members[plan.blocks[i]], context))
         py_setitem(fields, nk[].k__if_forest, py_call(b[].t_tuple, parts))
     else:
-        var x = _archive_exact(arrays, "x", "<f4", context)
-        if Int(py=x.ndim) != 2 or Int(py=x.shape[1]) != nf or Int(py=x.shape[0]) < 1:
-            raise Error(where + " x has shape " + _archive_builtin_repr(py_call(b[].t_tuple, x.shape)) + ", meta says "
-                        + String(nf) + " features")
-        py_setitem(fields, nk[].k__x, x)
+        py_setitem(fields, nk[].k__x, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
     py_setitem(fields, nk[].k_n_features_in_, nf)
     py_setitem(fields, nk[].k_offset_, offset)
     py_setitem(fields, nk[].k_max_samples_, resolved)
     return model
 
 
-def host_archive_spectral(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                          context: PythonObject) raises -> PythonObject:
+def host_archive_spectral(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                          context: PythonObject, print_mode: Int) raises -> PythonObject:
     """SpectralClustering.load: the refusals keep the Python loader's
-    wording and order, `_validate_params` included."""
+    wording and order, `_validate_params` included (the reader's)."""
     var nk = host_tree_archive_keys()
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 8, path, context)
-    var clusters = classical_i64(meta, 0)
-    var k = classical_i64(meta, 1)
-    var neighbors = classical_i64(meta, 2)
-    var starts = classical_i64(meta, 3)
-    var seed = classical_i64(meta, 4)
-    var seed_none = classical_i64(meta, 5) != 0
-    var n = classical_i64(meta, 6)
-    var nf = classical_i64(meta, 7)
-    var tolerance = host_archive_sized(arrays, "eigen_tol", "<f8", 1, where + " eigen_tol must hold one value", context)
-    var tol = classical_f64(tolerance, 0)
-    var affinity = _archive_string(arrays, "affinity", context)
-    var name = String(affinity)
-    # SpectralClustering._validate_params, on the values the file holds.
     var affinities = py_item(context, nk[].k_host_archive_spectral_affinities)
-    if not py_contains(affinities, affinity):
-        raise Error("mojolearn SpectralClustering: affinity=" + _archive_builtin_repr(affinity)
-                    + " is refused; it must be one of "
-                    + _archive_builtin_repr(py_call(builtin_types()[].t_list, affinities))
-                    + ". A callable or another kernel name builds the affinity outside every identity column.")
-    if name == "rbf" or name == "precomputed_nearest_neighbors":
-        raise Error("NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity="
-                    + _archive_builtin_repr(affinity) + " is refused; the Nystrom predict (DEVIATION 2860) carries the "
-                    + "'nearest_neighbors' and 'precomputed' affinities only")
-    if not tol > 0.0:
-        raise Error("mojolearn SpectralClustering: eigen_tol must be positive, got "
-                    + _archive_builtin_repr(PythonObject(tol)) + " (DEVIATION 890; see the 'auto' note)")
-    if not seed_none and (seed < 0 or seed >= 4294967296):
-        raise Error("mojolearn SpectralClustering: random_state must satisfy 0 <= random_state < 2**32, got "
-                    + String(seed) + " (cuML's check_random_seed refuses the same range)")
-    if clusters < 1:
-        raise Error("mojolearn SpectralClustering: n_clusters must be at least 1")
-    if starts < 1:
-        raise Error("mojolearn SpectralClustering: n_init must be at least 1")
-    if neighbors < 1:
-        raise Error("mojolearn SpectralClustering: n_neighbors must be at least 1")
-    if k < 1:
-        raise Error("mojolearn SpectralClustering: n_components must be at least 1, or None to follow n_clusters")
-    var model = host_archive_object(cls, arrays, context)
+    var names = host_archive_names(affinities)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_spectral_plan(members, classical_numpy(context), print_mode, names, ancestry)
+    except error:
+        raise Error(host_archive_refusal_in(String(error), members, path, context, Python.tuple(affinities)))
+    var clusters = plan.ints[0]
+    var k = plan.ints[1]
+    var neighbors = plan.ints[2]
+    var starts = plan.ints[3]
+    var seed = plan.ints[4]
+    var seed_none = plan.ints[5] != 0
+    var nf = plan.ints[7]
+    var tol = plan.reals[0]
+    var affinity = host_archive_text_pack(members, "affinity", context)
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_n_clusters, clusters)
     py_setitem(fields, nk[].k_n_components, k)
@@ -1414,26 +1249,16 @@ def host_archive_spectral(cls: PythonObject, arrays: PythonObject, path: PythonO
     py_setitem(fields, nk[].k__eigen_tol, tol)
     py_setitem(fields, nk[].k__gamma, PythonObject(None))
     py_setitem(fields, nk[].k__seed, 0 if seed_none else seed)
-    host_archive_mode(arrays, fields, context)
-    var values = _archive_exact(arrays, "eigenvalues", "<f4", context)
-    var vectors = _archive_exact(arrays, "eigenvectors", "<f4", context)
-    var diag = _archive_exact(arrays, "diag", "<f4", context)
-    var centroids = _archive_exact(arrays, "centroids", "<f4", context)
-    var labels = _archive_exact(arrays, "labels", "<i4", context)
-    if (Int(py=values.size) != k or Int(py=vectors.ndim) != 2 or Int(py=vectors.shape[0]) != n
-            or Int(py=vectors.shape[1]) != k or Int(py=diag.size) != n or Int(py=centroids.ndim) != 2
-            or Int(py=centroids.shape[0]) != clusters or Int(py=centroids.shape[1]) != k or Int(py=labels.size) != n):
-        raise Error(where + " prediction data shapes do not match n_train=" + String(n) + ", n_components="
-                    + String(k) + ", n_clusters=" + String(clusters))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     py_setitem(fields, nk[].k__fit_X, PythonObject(None))
-    if name == "nearest_neighbors":
-        py_setitem(fields, nk[].k__fit_X, host_archive_matrix(arrays, "x", "<f4", n, nf, path, context))
+    if plan.blocks[5] >= 0:
+        py_setitem(fields, nk[].k__fit_X, host_archive_exact_pack(members[plan.blocks[5]], "<f4", context))
         py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k__pd_eigenvalues, values)
-    py_setitem(fields, nk[].k__pd_eigenvectors, vectors)
-    py_setitem(fields, nk[].k__pd_diag, diag)
-    py_setitem(fields, nk[].k__pd_centroids, centroids)
-    py_setitem(fields, nk[].k_labels_, labels)
+    py_setitem(fields, nk[].k__pd_eigenvalues, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    py_setitem(fields, nk[].k__pd_eigenvectors, host_archive_exact_pack(members[plan.blocks[1]], "<f4", context))
+    py_setitem(fields, nk[].k__pd_diag, host_archive_exact_pack(members[plan.blocks[2]], "<f4", context))
+    py_setitem(fields, nk[].k__pd_centroids, host_archive_exact_pack(members[plan.blocks[3]], "<f4", context))
+    py_setitem(fields, nk[].k_labels_, host_archive_exact_pack(members[plan.blocks[4]], "<i4", context))
     py_setitem(fields, nk[].k_n_components_, k)
     return model
 
@@ -1615,46 +1440,29 @@ def host_archive_gp_row(array: PythonObject, row: Int, cols: Int, shape: PythonO
     return result
 
 
-def host_archive_gpr(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                     context: PythonObject) raises -> PythonObject:
+def host_archive_gpr(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                     context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
-    # The refusals keep GaussianProcessRegressor.load's wording and order; the
+    # The refusals keep GaussianProcessRegressor.load's wording and order (the reader's); the
     # fields follow the constructor's, _validate_params's, then the loader's
     # assignments.
-    var where = host_archive_where(path, context)
-    var ints = _archive_exact(arrays, "ints", "<i8", context)
-    var reals = _archive_exact(arrays, "reals", "<f8", context)
-    if Int(py=ints.size) != 4 or Int(py=reals.size) != 4:
-        raise Error(where + " holds " + String(Int(py=ints.size)) + " ints and " + String(Int(py=reals.size))
-                    + " reals, 4 and 4 are needed")
-    var d = classical_i64(ints, 0)
-    var info = classical_i64(ints, 1)
-    var norm = classical_i64(ints, 2) != 0
-    var n_ls = classical_i64(ints, 3)
-    var x = _archive_exact(arrays, "X_train", "<f4", context)
-    if Int(py=x.ndim) != 2 or Int(py=x.shape[1]) != d or Int(py=x.shape[0]) < 1:
-        raise Error(where + " X_train has shape " + _archive_builtin_repr(x.shape) + ", ints say " + String(d) + " features")
-    var n = Int(py=x.shape[0])
-    var factor = _archive_exact(arrays, "L", "<f4", context)
-    var dual = _archive_exact(arrays, "alpha", "<f4", context)
-    if Int(py=factor.size) != n * n or Int(py=dual.ndim) != 1 or Int(py=dual.size) != n:
-        raise Error(where + " L or alpha does not match " + String(n) + " training rows")
-    var kinds = _archive_exact(arrays, "kinds", "<i4", context)
-    var params = _archive_exact(arrays, "params", "<f8", context)
-    var lengths = _archive_exact(arrays, "ls_len", "<i4", context)
-    var scales = _archive_exact(arrays, "ls", "<f8", context)
-    var count = Int(py=kinds.size)
-    if count != Int(py=params.size) or count != Int(py=lengths.size) or count < 1:
-        raise Error(where + " carries a malformed kernel spec")
-    var kind_list = py_call(kinds._mv.tolist)
-    var param_list = py_call(params._mv.tolist)
-    var length_list = py_call(lengths._mv.tolist)
-    var table = py_call(scales._mv.tolist)
-    var total = 0
-    for i in range(count):  # driver-loop: saved postfix kernel node metadata
-        total += Int(py=length_list[i])
-    if total != n_ls or Int(py=scales.size) != max(n_ls, 1):
-        raise Error(where + " length scale table does not match its node lengths")
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_gpr_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var d = plan.ints[0]
+    var info = plan.ints[1]
+    var norm = plan.ints[2] != 0
+    var n = plan.ints[4]
+    var count = members[plan.blocks[3]].layout.count
+    # PACK of the saved kernel object, as the old loader built it (the node words through the published
+    # Arrays' `tolist`; the reader has checked their counts and the length-scale table).
+    var kind_list = py_call(host_archive_exact_pack(members[plan.blocks[3]], "<i4", context)._mv.tolist)
+    var param_list = py_call(host_archive_exact_pack(members[plan.blocks[4]], "<f8", context)._mv.tolist)
+    var length_list = py_call(host_archive_exact_pack(members[plan.blocks[5]], "<i4", context)._mv.tolist)
+    var table = py_call(host_archive_exact_pack(members[plan.blocks[6]], "<f8", context)._mv.tolist)
     var nodes = Python.list()
     var offset = 0
     for i in range(count):  # driver-loop: saved postfix kernel node metadata
@@ -1666,8 +1474,8 @@ def host_archive_gpr(cls: PythonObject, arrays: PythonObject, path: PythonObject
         offset += length
     var kernel = host_archive_allocate(py_item(context, nk[].k_host_archive_gp_saved_kernel), context)
     py_setitem(sequential_fields(kernel), nk[].k__SavedKernel__nodes, nodes)
-    var alpha = classical_f64(reals, 0)
-    var model = host_archive_object(cls, arrays, context)
+    var alpha = plan.reals[0]
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_kernel, kernel)
     py_setitem(fields, nk[].k_alpha, alpha)
@@ -1687,17 +1495,18 @@ def host_archive_gpr(cls: PythonObject, arrays: PythonObject, path: PythonObject
     py_setitem(fields, nk[].k__n_restarts_optimizer, 0)
     py_setitem(fields, nk[].k__normalize_y, norm)
     py_setitem(fields, nk[].k__random_state, PythonObject(None))
-    host_archive_mode(arrays, fields, context)
-    py_setitem(fields, nk[].k_X_train_, x)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_X_train_, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
     py_setitem(fields, nk[].k_kernel_, kernel)
     py_setitem(fields, nk[].k_n_features_in_, d)
-    py_setitem(fields, nk[].k_L_, host_archive_reshape_f32(factor, Python.tuple(n, n), context))
-    py_setitem(fields, nk[].k_alpha_, dual)
+    py_setitem(fields, nk[].k_L_, host_archive_reshape_f32(host_archive_exact_pack(members[plan.blocks[1]], "<f4", context),
+                                                           Python.tuple(n, n), context))
+    py_setitem(fields, nk[].k_alpha_, archive_numeric_pack(members[plan.blocks[2]], context))
     py_setitem(fields, nk[].k_info_, info)
     py_setitem(fields, nk[].k_normalize_y_, norm)
-    py_setitem(fields, nk[].k__y_train_mean, classical_f64(reals, 1))
-    py_setitem(fields, nk[].k__y_train_std, classical_f64(reals, 2))
-    py_setitem(fields, nk[].k_log_marginal_likelihood_value_, classical_f64(reals, 3))
+    py_setitem(fields, nk[].k__y_train_mean, plan.reals[1])
+    py_setitem(fields, nk[].k__y_train_std, plan.reals[2])
+    py_setitem(fields, nk[].k_log_marginal_likelihood_value_, plan.reals[3])
     return model
 
 
@@ -2284,45 +2093,102 @@ def host_archive_svm(cls: PythonObject, arrays: PythonObject, classifier: Bool, 
     return model
 
 
-def host_archive_forest(cls: PythonObject, arrays: PythonObject, fmt: String,
-                        context: PythonObject) raises -> PythonObject:
+# ---- The typed reader's adapter (lane ARCH, wave 6): UNPACK -> ONE typed reader call
+# (core/native_archive_reader.mojo, Python-free: the schema checks the old Python-naming builders made, moved)
+# -> PACK (the estimator and its public fields, built from the plan's blocks as the old builders built them).
+
+def host_archive_refusal(text: String, members: List[NativeArchiveDecoded], path: PythonObject,
+                         context: PythonObject) raises -> String:
+    """The reader's refusal with its marks replaced (failure path only): `W`
+    by `mojolearn: {path!r}`, `R:name` by `repr()` of the saved text `name`
+    as the old loader read it (`_archive_string` of the published member),
+    `F:bits` by `repr()` of that float."""
+    return host_archive_refusal_in(text, members, path, context, Python.tuple())
+
+
+def host_archive_refusal_in(text: String, members: List[NativeArchiveDecoded], path: PythonObject,
+                            context: PythonObject, tables: PythonObject) raises -> String:
+    """`host_archive_refusal`, and `S:i` by `repr(sorted(tables[i]))`."""
+    var mark = archive_mark()
+    if mark not in text:
+        return text
+    var parts = text.split(mark)
+    var result = String("")
+    for i in range(len(parts)):  # small-loop(parts): the marks of one refusal
+        var part = String(parts[i])
+        if i % 2 == 0:
+            result += part
+        elif part == "W":
+            result += host_archive_where(path, context)
+        elif part.startswith("F:"):
+            var bits = Int64(atol(String(part.split(":")[1])))
+            result += host_archive_float_repr(bitcast[DType.float64](bits))
+        elif part.startswith("S:"):
+            result += host_archive_sorted(tables[Int(atol(String(part.split(":")[1])))])
+        elif part.startswith("L:"):
+            result += _archive_builtin_repr(py_call(builtin_types()[].t_list, tables[Int(atol(String(part.split(":")[1])))]))
+        else:
+            var name = String(part.split(":")[1])
+            result += _archive_builtin_repr(host_archive_text_pack(members, name, context))
+    return result
+
+
+def host_archive_text_pack(members: List[NativeArchiveDecoded], name: String, context: PythonObject) raises -> PythonObject:
+    """The saved text `name` as the Python str the old loaders read and
+    published (`_archive_string` of the published member; the reader has
+    checked it)."""
+    var arrays = Python.dict()
+    py_setitem(arrays, PythonObject(name), archive_member_pack(members[archive_member(members, name)], context))
+    return _archive_string(arrays, name, context)
+
+
+def host_archive_exact_pack(member: NativeArchiveDecoded, dtype: String, context: PythonObject) raises -> PythonObject:
+    """A stored array as the old loaders published it (`_archive_exact`): the
+    member's Array, or for a Fortran member of rank >= 2 a C-order Array.
+    That one is gathered straight from the member's bytes into its final
+    storage (one copy; the old loader published the member, then reordered
+    it into a second)."""
+    if not member.layout.fortran or len(member.layout.shape) < 2:
+        return archive_numeric_pack(member, context)
+    var result = host_archive_typed(native_shape_pack(member.layout.shape), dtype, context)
+    var strides = archive_contiguous_strides(member.layout.shape, member.layout.width, True)
+    archive_copy_bytes(member.layout.payload.address, member.layout.shape, strides, member.layout.count,
+                       member.layout.width, Int(py=classical_address(result)))
+    _ = member
+    return result
+
+
+def host_archive_utf8_pack(member: NativeArchiveDecoded, context: PythonObject) raises -> PythonObject:
+    """`bytes(model).decode("utf-8")` of a `<u1` text member: CPython's strict
+    UTF-8 codec over the member's bytes, one copy (the old loader made three:
+    the published Array, `bytes`, the str), the same UnicodeDecodeError."""
+    if member.layout.fortran and len(member.layout.shape) >= 2:
+        var ordered = host_archive_exact_pack(member, "<u1", context)
+        return py_call(py_call(builtin_types()[].t_bytes, ordered._mv).decode, "utf-8")
+    var raw = cpython_table()[].PyUnicode_DecodeUTF8(member.layout.payload.address, member.layout.payload.size, 0)
+    if not raw:
+        var failure = stash_python_error()
+        raise failure^
+    _ = member
+    return PythonObject(from_owned=raw)
+
+
+def host_archive_forest(cls: PythonObject, members: List[NativeArchiveDecoded], fmt: String, path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """`HostForest.from_file` / `host_model` of a forest file: the saving
+    estimator's registered kind (first, as before), the reader, the binding
+    checks, PACK."""
     var nk = host_tree_archive_keys()
-    var estimator = _archive_string(arrays, "estimator", context)
+    var numpy = classical_numpy(context)
+    var estimator = host_archive_text_pack(members, "estimator", context)
     var metadata = py_item(context, nk[].k_host_archive_forest_estimators)[estimator]
     var groves = fmt.endswith("-parallel-groves-1")
-    if groves:
-        var mode = _archive_string(arrays, "numeric_mode", context)
-        if String(py=py_call(py_call(mode.strip).lower)) != "identical":
-            raise Error("parallel_groves archives must be saved under numeric_mode='identical'")
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    if Int(py=meta.ndim) != 1 or Int(py=meta.size) < 3:
-        raise Error("saved forest metadata must hold at least three fields")
-    var features = classical_i64(meta, 0)
-    var trees = classical_i64(meta, 1)
-    var outputs = classical_i64(meta, 2)
-    if features < 1 or trees < 1 or outputs < 1:
-        raise Error("saved forest features, trees and outputs must be positive")
-    var colid = _archive_exact(arrays, "colid", "<i4", context)
-    var nodes = Int(py=colid.size)
-    if Int(py=colid.ndim) != 1 or String(colid.order) != "C" or nodes < trees:
-        raise Error("saved forest column array does not match its tree count")
-    var offsets = host_archive_count(arrays, "offsets", "<i4", trees + 1, context, True)
-    var thresholds = host_archive_count(arrays, "quesval", "<f4", nodes, context, True)
-    var left = host_archive_count(arrays, "left_child", "<i4", nodes, context, True)
-    var leaves = _archive_exact(arrays, "leaves", "<f4", context)
-    if Int(py=leaves.ndim) != 1 or Int(py=leaves.size) // outputs != nodes or Int(py=leaves.size) % outputs != 0:
-        raise Error("saved forest leaves do not match its nodes and outputs")
-    if Int(py=offsets._mv[0]) != 0 or Int(py=offsets._mv[trees]) != nodes:
-        raise Error("saved forest offsets do not cover its node array")
     var classifier = Bool(py=metadata[1])
-    # Optional, not a PythonObject(None) sentinel (modular/modular#7546).
-    var classes = Optional[PythonObject]()
-    if py_contains(arrays, nk[].k_classes):
-        classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
-    if classifier and (not classes or len(classes.value()) != outputs):
-        raise Error("saved forest classifier must carry num_outputs classes")
-    if not classifier and outputs != 1:
-        raise Error("saved forest regressor must carry one output")
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_forest_plan(members, numpy, print_mode, groves, classifier)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     var module = py_item(context, nk[].k_host_archive_forest_binding)
     if module is None:
         raise Error("ImportError: " + String(py_item(context, nk[].k_host_archive_forest_binding_error)))
@@ -2333,81 +2199,72 @@ def host_archive_forest(cls: PythonObject, arrays: PythonObject, fmt: String,
     py_setitem(fields, nk[].k_estimator, estimator)
     py_setitem(fields, nk[].k_family, metadata[0])
     py_setitem(fields, nk[].k_is_classifier, classifier)
-    # The file's `device` member is read for its refusal only; a loaded model
+    # The file's `device` member is read for its refusal only (by the reader); a loaded model
     # carries device=None, this installation's device, as every other loader
     # of this door writes it (lane dw-core round 2).
-    if py_contains(arrays, nk[].k_device):
-        _ = _archive_string(arrays, "device", context)
     py_setitem(fields, nk[].k_device, PythonObject(None))
     py_setitem(fields, nk[].k__inference_engine, "parallel_groves" if groves else "sequential")
     py_setitem(fields, nk[].k__groves, PythonObject(None))
-    py_setitem(fields, nk[].k__offsets, offsets)
-    py_setitem(fields, nk[].k__colid, colid)
-    py_setitem(fields, nk[].k__quesval, thresholds)
-    py_setitem(fields, nk[].k__left_child, left)
-    py_setitem(fields, nk[].k__leaves, leaves)
-    py_setitem(fields, nk[].k_n_features_in_, features)
-    py_setitem(fields, nk[].k__n_trees, trees)
-    py_setitem(fields, nk[].k__num_outputs, outputs)
+    py_setitem(fields, nk[].k__offsets, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_OFFSETS]], context))
+    py_setitem(fields, nk[].k__colid, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_COLID]], context))
+    py_setitem(fields, nk[].k__quesval, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_QUESVAL]], context))
+    py_setitem(fields, nk[].k__left_child, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_LEFT]], context))
+    py_setitem(fields, nk[].k__leaves, archive_numeric_pack(members[plan.blocks[ARCHIVE_FOREST_LEAVES]], context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_FOREST_FEATURES])
+    py_setitem(fields, nk[].k__n_trees, plan.ints[ARCHIVE_FOREST_TREES])
+    py_setitem(fields, nk[].k__num_outputs, plan.ints[ARCHIVE_FOREST_OUTPUTS])
     py_setitem(fields, nk[].k__binding, module)
     if classifier:
-        py_setitem(fields, nk[].k_classes_, classes.value())
-        py_setitem(fields, nk[].k_n_classes_, len(classes.value()))
+        var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_FOREST_CLASSES]], context), context)
+        py_setitem(fields, nk[].k_classes_, classes)
+        py_setitem(fields, nk[].k_n_classes_, len(classes))
     return model
 
 
-def host_archive_meta_word(meta: PythonObject, index: Int) raises -> Int:
-    """`int(meta[index])` of a 1-D int64 member, refused past its end as
-    `Array.__getitem__` refused it."""
-    var size = Int(py=meta.size)
-    if index >= size:
-        raise Error("IndexError: mojolearn: index " + String(index) + " out of range for axis 0 of size " + String(size))
-    return classical_i64(meta, index)
-
-
-def host_archive_public_forest(cls: PythonObject, arrays: PythonObject, fmt: String, extra: Bool,
-                               path: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_archive_public_forest(cls: PythonObject, members: List[NativeArchiveDecoded], fmt: String, extra: Bool,
+                               path: PythonObject, context: PythonObject, print_mode: Int) raises -> PythonObject:
     """`RandomForest*.load` / `ExtraTrees*.load` / `DecisionTree*.load`:
     the public estimator exactly as the Python loader built it from
-    `cls.__new__(cls)`, with its refusals in its order. `extra` reads the
-    three extra-trees meta fields."""
+    `cls.__new__(cls)`, its refusals (the reader's) in its order. `extra`
+    reads the three extra-trees meta fields."""
     var nk = host_tree_archive_keys()
-    var saved = _archive_string(arrays, "estimator", context)
-    if String(py=saved) != String(py=cls.__name__):
-        raise Error(host_archive_where(path, context) + " was saved by " + String(saved) + ", not " + String(cls.__name__))
+    var groves = fmt.endswith("-parallel-groves-1")
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_public_forest_plan(members, classical_numpy(context), print_mode,
+                                                 String(py=cls.__name__), groves, extra)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    # The file's `device` member is read for its refusal only; a loaded model
+    # The file's `device` member is read for its refusal only (by the reader); a loaded model
     # carries device=None, this installation's device (lane dw-trees).
-    _ = _archive_string(arrays, "device", context)
     py_setitem(fields, nk[].k_device, PythonObject(None))
     # The 0.8.55 `ForestProtocol._restore_inference_metadata`.
-    if fmt.endswith("-parallel-groves-1"):
+    if groves:
         py_setitem(fields, nk[].k_inference_engine, "parallel_groves")
         py_setitem(fields, nk[].k_inference_engine_, "parallel_groves")
-        var mode = py_call(py_call(_archive_string(arrays, "numeric_mode", context).strip).lower)
-        if String(py=mode) != "fast" and String(py=mode) != "identical":
-            raise Error("numeric_mode must be fast, identical or None")
+        # `numeric_mode.strip().lower()`, which the reader admitted as exactly one of the two words.
+        var mode = PythonObject("fast" if plan.flags == ARCHIVE_MODE_FAST else "identical")
         py_setitem(fields, nk[].k_numeric_mode, mode)
         py_setitem(fields, nk[].k__fit_numeric_mode, mode)
     else:
         py_setitem(fields, nk[].k_inference_engine, "sequential")
         py_setitem(fields, nk[].k_inference_engine_, "sequential")
-    py_setitem(fields, nk[].k__offsets, _archive_exact(arrays, "offsets", "<i4", context))
-    py_setitem(fields, nk[].k__colid, _archive_exact(arrays, "colid", "<i4", context))
-    py_setitem(fields, nk[].k__quesval, _archive_exact(arrays, "quesval", "<f4", context))
-    py_setitem(fields, nk[].k__left_child, _archive_exact(arrays, "left_child", "<i4", context))
-    py_setitem(fields, nk[].k__leaves, _archive_exact(arrays, "leaves", "<f4", context))
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    py_setitem(fields, nk[].k_n_features_in_, host_archive_meta_word(meta, 0))
-    py_setitem(fields, nk[].k__n_trees, host_archive_meta_word(meta, 1))
-    py_setitem(fields, nk[].k__num_outputs, host_archive_meta_word(meta, 2))
+    py_setitem(fields, nk[].k__offsets, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_OFFSETS]], "<i4", context))
+    py_setitem(fields, nk[].k__colid, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_COLID]], "<i4", context))
+    py_setitem(fields, nk[].k__quesval, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_QUESVAL]], "<f4", context))
+    py_setitem(fields, nk[].k__left_child, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_LEFT]], "<i4", context))
+    py_setitem(fields, nk[].k__leaves, host_archive_exact_pack(members[plan.blocks[ARCHIVE_FOREST_LEAVES]], "<f4", context))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_FOREST_FEATURES])
+    py_setitem(fields, nk[].k__n_trees, plan.ints[ARCHIVE_FOREST_TREES])
+    py_setitem(fields, nk[].k__num_outputs, plan.ints[ARCHIVE_FOREST_OUTPUTS])
     if extra:
-        py_setitem(fields, nk[].k_depth_cap_bound_, host_archive_meta_word(meta, 3) != 0)
-        py_setitem(fields, nk[].k_max_depth_resolved_, host_archive_meta_word(meta, 4))
-        py_setitem(fields, nk[].k_max_features_, host_archive_meta_word(meta, 5))
-    if py_contains(arrays, nk[].k_classes):
-        var classes = host_archive_class_values(py_item(arrays, nk[].k_classes), context)
+        py_setitem(fields, nk[].k_depth_cap_bound_, plan.ints[ARCHIVE_FOREST_DEPTH_CAP] != 0)
+        py_setitem(fields, nk[].k_max_depth_resolved_, plan.ints[ARCHIVE_FOREST_MAX_DEPTH])
+        py_setitem(fields, nk[].k_max_features_, plan.ints[ARCHIVE_FOREST_MAX_FEATURES])
+    if plan.blocks[ARCHIVE_FOREST_CLASSES] >= 0:
+        var classes = host_archive_class_values(archive_member_pack(members[plan.blocks[ARCHIVE_FOREST_CLASSES]], context), context)
         py_setitem(fields, nk[].k_classes_, classes)
         py_setitem(fields, nk[].k_n_classes_, len(classes))
     # The former `_mojolearn_after_fit` after a load: the five model arrays
@@ -2426,49 +2283,41 @@ def host_archive_public_forest(cls: PythonObject, arrays: PythonObject, fmt: Str
     return model
 
 
-def host_archive_feature_importances(arrays: PythonObject, n_features: Int, context: PythonObject) raises -> PythonObject:
-    """The fit's `feature_importances_` saved with a gradient-boosting model
-    (lane mf-imp6: float64, one per input column), or None for a file
-    without the member. The ONE read for both loaders, as the category map's;
-    a member of another length is refused as corrupt."""
-    if not py_contains(arrays, PythonObject(GBDT_IMPORTANCES_MEMBER)):
-        return PythonObject(None)
-    var values = _archive_exact(arrays, GBDT_IMPORTANCES_MEMBER, "<f8", context)
-    if Int(py=values.size) != n_features:
-        raise Error("the saved feature importances hold " + String(Int(py=values.size)) + " values for "
-                    + String(n_features) + " features; the file is corrupt")
-    return values
-
-
-def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonObject) raises -> PythonObject:
+def host_archive_gbdt(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                      context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """`HostGBDT.from_file` / `host_model` of a gradient-boosting file: the
+    saving class's losses (one table lookup), the reader's first part,
+    CPython's decode of the model text, the reader's second part (the parse
+    and its cross-checks, the binding check, the mode, the category map and
+    importances), PACK."""
     var nk = host_tree_archive_keys()
-    var estimator = _archive_string(arrays, "estimator", context)
-    var loss = _archive_string(arrays, "loss", context)
+    var numpy = classical_numpy(context)
+    var estimator = host_archive_text_pack(members, "estimator", context)
     var losses = py_item(context, nk[].k_host_archive_gbdt_estimators)[estimator]
-    if losses is not None and not py_contains(losses, loss):
-        raise Error("mojolearn: a " + String(estimator) + " archive with loss " + String(loss) + "; that class saves " + String(py=py_call(PythonObject(", ").join, losses)) + " only, the file is corrupt")
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    if Int(py=meta.ndim) != 1 or Int(py=meta.size) < 3:
-        raise Error("saved gradient boosting metadata needs at least three fields")
-    var bias = _archive_exact(arrays, "bias", "<f8", context)
-    if Int(py=bias.size) < 1:
-        raise Error("saved gradient boosting bias is empty")
-    var stored = _archive_exact(arrays, "model", "<u1", context)
-    var raw = py_call(builtin_types()[].t_bytes, stored._mv)
-    var text = py_call(raw.decode, "utf-8")
-    var state = host_archive_gbdt_state(text, context)
-    if classical_i64(meta, 0) != Int(py=py_item(state, nk[].k_n_input_features)) or classical_i64(meta, 1) != Int(py=py_item(state, nk[].k_dim)):
-        raise Error("saved gradient boosting metadata disagrees with its model text")
-    if classical_f64(bias, 0) != Float64(py=py_item(state, nk[].k_bias)):
-        raise Error("saved gradient boosting bias disagrees with its model text")
+    var names = List[String]()
+    if losses is not None:
+        for i in range(len(losses)):  # small-loop(losses): the class's fixed saved losses
+            names.append(String(py=losses[i]))
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_gbdt_plan(members, numpy, print_mode, String(py=estimator), names, losses is None)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var text = host_archive_utf8_pack(members[plan.blocks[ARCHIVE_GBDT_MODEL]], context)
     var module = py_item(context, nk[].k_host_archive_forest_binding)
+    var binding_error = String("")
     if module is None:
-        raise Error("ImportError: " + String(py_item(context, nk[].k_host_archive_forest_binding_error)))
+        binding_error = String(py_item(context, nk[].k_host_archive_forest_binding_error))
+    var parsed = HostArchiveGBDT(Dict[String, List[Int32]](), Dict[String, List[Float32]](), Dict[String, Int](), 0.0, False)
+    try:
+        parsed = native_archive_gbdt_text_plan(members, plan, numpy, print_mode, binding_error, module is not None)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var state = host_archive_gbdt_state_pack(parsed, context)
+    var loss = host_archive_text_pack(members, "loss", context)
     var mode = PythonObject(None)
-    if py_contains(arrays, nk[].k_numeric_mode):
-        mode = _archive_string(arrays, "numeric_mode", context)
-        if String(mode) != "fast" and String(mode) != "identical":
-            raise Error("invalid saved numeric_mode")
+    if plan.flags != 0:
+        mode = host_archive_text_pack(members, "numeric_mode", context)
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_estimator, estimator)
@@ -2480,7 +2329,8 @@ def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonOb
     py_setitem(fields, nk[].k_n_model_columns_, py_item(state, nk[].k_n_features))
     py_setitem(fields, nk[].k_approx_dim_, py_item(state, nk[].k_dim))
     py_setitem(fields, nk[].k_bias_, py_item(state, nk[].k_bias))
-    py_setitem(fields, nk[].k_n_classes_, PythonObject(None) if classical_i64(meta, 2) < 0 else PythonObject(classical_i64(meta, 2)))
+    var classes = plan.ints[0]
+    py_setitem(fields, nk[].k_n_classes_, PythonObject(None) if classes < 0 else PythonObject(classes))
     py_setitem(fields, nk[].k_is_classifier, py_contains(py_item(context, nk[].k_host_archive_gbdt_classification_losses), loss))
     py_setitem(fields, nk[].k_has_proba, py_contains(py_item(context, nk[].k_host_archive_gbdt_proba_losses), loss))
     py_setitem(fields, nk[].k__binding, module)
@@ -2491,60 +2341,41 @@ def host_archive_gbdt(cls: PythonObject, arrays: PythonObject, context: PythonOb
     # predicted on its Float32 words (wrong answers) and the digest lacked
     # the map. Held only when the file has one: a file without it loads
     # the same fields as before (no per-call cost in host_tree_fields).
-    var category_map = host_archive_category_map(arrays, context)
-    if category_map is not None:
-        py_setitem(fields, nk[].k_category_map_, category_map)
+    if plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP] >= 0:
+        py_setitem(fields, nk[].k_category_map_, host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]], "<i8", context))
     # lane mf-imp6: the fit's feature importances saved with the model
     # (HostGBDT.feature_importances_); held only when the file has them.
-    var importances = host_archive_feature_importances(arrays, Int(py=py_item(state, nk[].k_n_input_features)), context)
-    if importances is not None:
-        py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD), importances)
+    if plan.blocks[ARCHIVE_GBDT_IMPORTANCES] >= 0:
+        py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD),
+                   host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_IMPORTANCES]], "<f8", context))
     return model
 
 
-def _archive_one_string(value: PythonObject) raises -> PythonObject:
-    """`ensemble._one_string`: the single str a loaded member holds, or
-    None."""
-    var b = builtin_types()
-    var item = value
-    while py_type(item) is b[].t_list or py_type(item) is b[].t_tuple:  # driver-loop: over the nesting depth of a stored string field
-        if len(item) != 1:
-            return PythonObject(None)
-        item = item[0]
-    if py_type(item) is b[].t_str:
-        return item
-    return PythonObject(None)
-
-
-def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                             context: PythonObject) raises -> PythonObject:
+def host_archive_public_gbdt(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                             context: PythonObject, print_mode: Int) raises -> PythonObject:
     """`GradientBoosting.load` (and OrderedRMSE / FeatureFreq, which
     inherit it): the model exactly as the Python loader built it from
-    `cls.__new__(cls)`, with its refusals in its order. The output
+    `cls.__new__(cls)`, its refusals (the reader's) in its order. The output
     dimension comes from the model text through the GBDT binding's
     `gbdt_model_dim` (or, for a CTR text on the CPU binding, the native
-    text reader), as the loader read it."""
+    text reader), as the loader read it, between the reader's two parts."""
     var nk = host_tree_archive_keys()
     var b = builtin_types()
-    var saved = _archive_string(arrays, "estimator", context)
-    if String(py=saved) != String(py=cls.__name__):
-        raise Error(host_archive_where(path, context) + " was saved by " + String(saved) + ", not " + String(cls.__name__))
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_public_gbdt_plan(members, classical_numpy(context), print_mode, String(py=cls.__name__))
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     py_setitem(fields, nk[].k_numeric_mode, PythonObject(None))
-    if py_contains(arrays, nk[].k_numeric_mode):
-        var mode = _archive_one_string(py_item(arrays, nk[].k_numeric_mode))
-        if mode is None:
-            raise Error("mojolearn: saved numeric_mode must be one string")
-        if String(mode) != "fast" and String(mode) != "identical":
-            raise Error("mojolearn: invalid saved numeric_mode " + _archive_builtin_repr(mode))
-        py_setitem(fields, nk[].k_numeric_mode, mode)
-    py_setitem(fields, nk[].k_loss, _archive_string(arrays, "loss", context))
-    var stored = _archive_exact(arrays, "model", "<u1", context)
-    var text = py_call(py_call(b[].t_bytes, stored._mv).decode, "utf-8")
+    if plan.flags != 0:
+        py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_loss, host_archive_text_pack(members, "loss", context))
+    var text = host_archive_utf8_pack(members[plan.blocks[ARCHIVE_GBDT_MODEL]], context)
     py_setitem(fields, nk[].k_model_, text)
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    py_setitem(fields, nk[].k_n_features_in_, host_archive_meta_word(meta, 0))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[ARCHIVE_GBDT_FEATURES])
+    native_archive_public_gbdt_ctr(members, plan)
     # `obj._bind("_mojolearn_gbdt")`: the saved mode, else the process default.
     var mode = py_item(fields, nk[].k_numeric_mode)
     if mode is None:
@@ -2563,9 +2394,7 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
         raise Error("numeric_mode must be fast, identical or None")
     if py_type(table) is b[].t_str:
         raise Error(String(table))
-    var t = String(text)
-    var ctr = ("\nctr_columns " in t or t.startswith("ctr_columns ") or "\nctr_table " in t or t.startswith("ctr_table ")
-               or "\ntensor_ctr_registry " in t or t.startswith("tensor_ctr_registry "))
+    var ctr = (plan.flags & ARCHIVE_GBDT_CTR) != 0
     # call-table: sibling entry. gbdt_vendor and gbdt_model_dim are the GBDT
     # images' exports; their native entry is the gbdt table of lane
     # calltable-gbdt-forest-dart (core/gbdt_entry_table.mojo, which publishes
@@ -2574,33 +2403,35 @@ def host_archive_public_gbdt(cls: PythonObject, arrays: PythonObject, path: Pyth
     var cpu = vendor is not None and String(py_call(b[].t_str, py_call(vendor))) == "cpu"
     var dim = 0
     if ctr and cpu:
-        dim = Int(py=py_item(host_archive_gbdt_state(text, context), nk[].k_dim))
+        # The native text reader's dimension (the old loader built the whole host state dict for it).
+        dim = native_archive_gbdt_dim(members)
     else:
         var entry = py_get(table, nk[].k_gbdt_model_dim)
         if entry is None:
             raise Error("AttributeError: the GBDT binding has no gbdt_model_dim")
         dim = Int(py=py_call(entry, text))  # call-table: sibling entry (gbdt table, see above)
     py_setitem(fields, nk[].k_approx_dim_, PythonObject(dim))
-    var saved_dim = host_archive_meta_word(meta, 1)
-    if dim != saved_dim:
-        raise Error(host_archive_where(path, context) + " stores approx_dim " + String(saved_dim) + " but "
-                    + "its model text holds " + String(dim) + "; the file is "
-                    + "corrupt")
-    var classes = host_archive_meta_word(meta, 2)
+    try:
+        native_archive_public_gbdt_tail(members, plan, dim)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var classes = plan.ints[ARCHIVE_GBDT_CLASSES]
     py_setitem(fields, nk[].k_n_classes_, PythonObject(None) if classes < 0 else PythonObject(classes))
-    var best = host_archive_meta_word(meta, 3)
+    var best = plan.ints[ARCHIVE_GBDT_BEST]
     py_setitem(fields, nk[].k_best_iteration_, PythonObject(None) if best < 0 else PythonObject(best))
-    py_setitem(fields, nk[].k_stopped_early_, PythonObject(host_archive_meta_word(meta, 4) != 0))
-    var bias = _archive_exact(arrays, "bias", "<f8", context)
-    if Int(py=bias.size) < 1:
-        raise Error("IndexError: list index out of range")
-    py_setitem(fields, nk[].k_bias_, PythonObject(classical_f64(bias, 0)))
+    py_setitem(fields, nk[].k_stopped_early_, PythonObject(plan.ints[ARCHIVE_GBDT_STOPPED] != 0))
+    py_setitem(fields, nk[].k_bias_, PythonObject(plan.reals[0]))
     py_setitem(fields, nk[].k_loss_curve_, PythonObject(None))
     py_setitem(fields, nk[].k_test_loss_curve_, PythonObject(None))
-    py_setitem(fields, nk[].k_category_map_, host_archive_category_map(arrays, context))
+    var category_map = PythonObject(None)
+    if plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP] >= 0:
+        category_map = host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]], "<i8", context)
+    py_setitem(fields, nk[].k_category_map_, category_map)
     # lane mf-imp6: the fit's feature importances saved with the model (None without the member)
-    py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD),
-               host_archive_feature_importances(arrays, Int(py=py_item(fields, nk[].k_n_features_in_)), context))
+    var importances = PythonObject(None)
+    if plan.blocks[ARCHIVE_GBDT_IMPORTANCES] >= 0:
+        importances = host_archive_exact_pack(members[plan.blocks[ARCHIVE_GBDT_IMPORTANCES]], "<f8", context)
+    py_setitem(fields, PythonObject(GBDT_IMPORTANCES_FIELD), importances)
     return model
 
 
@@ -2672,6 +2503,8 @@ struct HostArchivePacked(Movable):
     var value: PythonObject
     var fmt: String
     var estimator: String
+    # The format was read by the typed reader while the decoded members were alive: `value` is the model.
+    var built: Bool
 
     def __init__(out self):
         self.cls = PythonObject(None)
@@ -2679,6 +2512,7 @@ struct HostArchivePacked(Movable):
         self.value = PythonObject(None)
         self.fmt = ""
         self.estimator = ""
+        self.built = False
 
 
 def host_archive_unpack(path: PythonObject, context: PythonObject,
@@ -2745,11 +2579,13 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
         if not matched:
             raise Error("model archive was saved by a different estimator")
         cls = requested_class
+    var public = Bool(public_owner)
     var result = HostArchivePacked()
     result.cls = cls
     result.public_owner = public_owner^
     result.fmt = fmt
     result.estimator = estimator
+    result.built = True
     if fmt == "mojolearn-scaler-1" and estimator == "MinMaxScaler":
         result.value = minmax_archive_decoded(cls, members, context, print_mode)
     elif fmt == "mojolearn-linear-2" or fmt == "mojolearn-linear-1":
@@ -2758,11 +2594,93 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
         result.value = standard_archive_decoded(cls, members, context, print_mode)
     elif fmt == "mojolearn-cholesky-1":
         result.value = host_archive_cholesky_decoded(cls, members, path, context, print_mode)
+    # The typed reader's formats (lane ARCH; core/native_archive_reader.mojo): the members the old
+    # builders read through the published dict are read from the decoded members, which stay alive
+    # here; `native_archive_admit_members` keeps the one refusal that publishing every member made.
+    elif fmt == "mojolearn-cd-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_cd(cls, members, estimator == "Lasso", path, context, print_mode)
+    elif fmt == "mojolearn-kmeans-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_kmeans(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-pca-1" or fmt == "mojolearn-tsvd-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_decomposition(cls, members, fmt == "mojolearn-pca-1", path, context, print_mode)
+    elif fmt == "mojolearn-kernel-ridge-1" or fmt == "mojolearn-nystroem-1" or fmt == "mojolearn-rbf-sampler-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_kernel(cls, members, 0 if fmt == "mojolearn-kernel-ridge-1" else (1 if fmt == "mojolearn-nystroem-1" else 2),
+                                           path, context, print_mode)
+    elif fmt == "mojolearn-gmm-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_mixture(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-kde-1" or fmt == "mojolearn-dbscan-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_density(cls, members, fmt == "mojolearn-kde-1", path, context, print_mode)
+    elif fmt == "mojolearn-agglomerative-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_agglomerative(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-logistic-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_logistic(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-spectral-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_spectral(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-gp-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_gpr(cls, members, path, context, print_mode)
+    elif (fmt == "mojolearn-iforest-1" and public) or fmt == "mojolearn-iforest-2":
+        _host_archive_admit(members, context)
+        result.value = host_archive_public_iforest(cls, members, path, context, print_mode, fmt == "mojolearn-iforest-2")
+    elif fmt == "mojolearn-iforest-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_iforest(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-arima-1" or fmt == "mojolearn-arima-2":
+        _host_archive_admit(members, context)
+        result.value = host_archive_arima(cls, members, fmt == "mojolearn-arima-2", path, context, print_mode)
+    elif fmt == "mojolearn-radius-1" and not _host_archive_untyped_tag(fmt, context):
+        _host_archive_admit(members, context)
+        result.value = host_archive_radius(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-knn-1" and not _host_archive_untyped_tag(fmt, context):
+        _host_archive_admit(members, context)
+        result.value = host_archive_neighbors(cls, members, 0 if estimator == "NearestNeighbors" else (1 if estimator == "KNeighborsClassifier" else 2),
+                                              path, context, print_mode)
+    elif fmt == "mojolearn-gbdt-1":
+        _host_archive_admit(members, context)
+        if public:
+            result.value = host_archive_public_gbdt(cls, members, path, context, print_mode)
+        else:
+            result.value = host_archive_gbdt(cls, members, path, context, print_mode)
+    elif public and (fmt.startswith("mojolearn-randomforest-1") or fmt.startswith("mojolearn-extratrees-1")):
+        _host_archive_admit(members, context)
+        result.value = host_archive_public_forest(cls, members, fmt, fmt.startswith("mojolearn-extratrees-1"), path,
+                                                  context, print_mode)
+    elif not _host_archive_untyped_tag(fmt, context) and py_contains(py_item(context, nk[].k_host_archive_forest_formats), fmt):
+        _host_archive_admit(members, context)
+        result.value = host_archive_forest(cls, members, fmt, path, context, print_mode)
     else:
         # Families awaiting typed schema migration retain their original PACK;
         # decode warnings/errors were already emitted exactly once above.
+        result.built = False
         result.value = archive_members_pack(members, context, False)
     return result^
+
+
+def _host_archive_admit(members: List[NativeArchiveDecoded], context: PythonObject) raises:
+    """The one refusal the old loaders' publication of every member could make
+    before the schema checks, kept: each member of a dtype no Array holds is
+    published as the old loader published it (and dropped), so it refuses
+    exactly as it did (`native_archive_untyped_members`; none in a file
+    Mojolearn wrote)."""
+    var untyped = native_archive_untyped_members(members)
+    for i in range(len(untyped)):  # small-loop(untyped): such members of one file
+        _ = archive_member_pack(members[untyped[i]], context)
+
+
+def _host_archive_untyped_tag(fmt: String, context: PythonObject) raises -> Bool:
+    """A tag an earlier arm of `host_archive_build` reads before its forest-table arm (the ANN layout
+    table's tags), so the typed forest arm above never takes a file that arm would read."""
+    var nk = host_tree_archive_keys()
+    return py_contains(py_get(context, nk[].k_host_archive_ann_layouts, Python.dict()), fmt)
 
 
 def host_archive_build(path: PythonObject, context: PythonObject,
@@ -2775,29 +2693,10 @@ def host_archive_build(path: PythonObject, context: PythonObject,
     var estimator = decoded.estimator
     var arrays = decoded.value
     var model = PythonObject(None)
-    if ((fmt == "mojolearn-scaler-1" and (estimator == "MinMaxScaler" or estimator == "StandardScaler"))
-            or fmt == "mojolearn-linear-2" or fmt == "mojolearn-linear-1" or fmt == "mojolearn-cholesky-1"):
+    if decoded.built:
         model = decoded.value
-    elif fmt == "mojolearn-pca-1" or fmt == "mojolearn-tsvd-1":
-        model = host_archive_decomposition(cls, arrays, fmt == "mojolearn-pca-1", path, context)
-    elif fmt == "mojolearn-cd-1":
-        model = host_archive_cd(cls, arrays, estimator == "Lasso", path, context)
-    elif fmt == "mojolearn-kernel-ridge-1" or fmt == "mojolearn-nystroem-1" or fmt == "mojolearn-rbf-sampler-1":
-        model = host_archive_kernel(cls, arrays, 0 if fmt == "mojolearn-kernel-ridge-1" else (1 if fmt == "mojolearn-nystroem-1" else 2), path, context)
     elif fmt == "mojolearn-embedding-1":
         model = host_archive_embedding(cls, arrays, context)
-    elif fmt == "mojolearn-kmeans-1":
-        model = host_archive_kmeans(cls, arrays, path, context)
-    elif fmt == "mojolearn-gmm-1":
-        model = host_archive_mixture(cls, arrays, path, context)
-    elif fmt == "mojolearn-kde-1" or fmt == "mojolearn-dbscan-1":
-        model = host_archive_density(cls, arrays, fmt == "mojolearn-kde-1", path, context)
-    elif fmt == "mojolearn-agglomerative-1":
-        model = host_archive_agglomerative(cls, arrays, path, context)
-    elif fmt == "mojolearn-logistic-1":
-        model = host_archive_logistic(cls, arrays, path, context)
-    elif fmt == "mojolearn-arima-1" or fmt == "mojolearn-arima-2":
-        model = host_archive_arima(cls, arrays, fmt == "mojolearn-arima-2", path, context)
     elif fmt == "mojolearn-holtwinters-1":
         model = host_archive_holtwinters(cls, arrays, path, context)
     elif fmt == "mojolearn-ivf-flat-1":
@@ -2806,10 +2705,15 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_ann(cls, arrays, fmt, path, context)
     elif fmt == "mojolearn-hdbscan-2":
         model = host_archive_hdbscan(cls, arrays, path, context)
-    elif fmt == "mojolearn-radius-1":
-        model = host_archive_radius(cls, arrays, path, context)
-    elif fmt == "mojolearn-knn-1":
-        model = host_archive_neighbors(cls, arrays, 0 if estimator == "NearestNeighbors" else (1 if estimator == "KNeighborsClassifier" else 2), context)
+    elif fmt == "mojolearn-umap-1":
+        model = host_archive_umap(cls, arrays, path, context)
+    elif fmt == "mojolearn.gpc.v1":
+        model = host_archive_gpc(cls, arrays, path, context)
+    elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
+        model = host_archive_svm(cls, arrays, fmt == "mojolearn-svc-1", path, context)
+    else:
+        raise Error("native host archive schema has not been implemented: " + fmt + "/" + estimator)
+    if fmt == "mojolearn-knn-1":
         # Native equivalent of the original loader's _mojolearn_after_fit:
         # a newly restored CPU neighbor model owns an empty query holder. A
         # public class's own `load` also set `used_query_tile_ = None`.
@@ -2822,32 +2726,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         # an empty holder. Build that final state once, without a callback or
         # a second dictionary allocation that discards used_query_tile_.
         py_setitem(sequential_fields(model), nk[].k__resident_holder, holder)
-    elif fmt == "mojolearn-iforest-1" and Bool(public_owner):
-        model = host_archive_public_iforest(cls, arrays, path, context)
-    elif fmt == "mojolearn-iforest-2":
-        model = host_archive_public_iforest(cls, arrays, path, context, True)
-    elif fmt == "mojolearn-iforest-1":
-        model = host_archive_iforest(cls, arrays, context)
-    elif fmt == "mojolearn-spectral-1":
-        model = host_archive_spectral(cls, arrays, path, context)
-    elif fmt == "mojolearn-umap-1":
-        model = host_archive_umap(cls, arrays, path, context)
-    elif fmt == "mojolearn-gp-1":
-        model = host_archive_gpr(cls, arrays, path, context)
-    elif fmt == "mojolearn.gpc.v1":
-        model = host_archive_gpc(cls, arrays, path, context)
-    elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
-        model = host_archive_svm(cls, arrays, fmt == "mojolearn-svc-1", path, context)
-    elif Bool(public_owner) and (fmt.startswith("mojolearn-randomforest-1") or fmt.startswith("mojolearn-extratrees-1")):
-        model = host_archive_public_forest(cls, arrays, fmt, fmt.startswith("mojolearn-extratrees-1"), path, context)
-    elif Bool(public_owner) and fmt == "mojolearn-gbdt-1":
-        model = host_archive_public_gbdt(cls, arrays, path, context)
-    elif fmt == "mojolearn-gbdt-1":
-        model = host_archive_gbdt(cls, arrays, context)
-    elif py_contains(py_item(context, nk[].k_host_archive_forest_formats), fmt):
-        model = host_archive_forest(cls, arrays, fmt, context)
-    else:
-        raise Error("native host archive schema has not been implemented: " + fmt + "/" + estimator)
     if py_contains(py_item(context, nk[].k_host_archive_fitted_estimators), estimator):
         py_setitem(sequential_fields(model), nk[].k__mojolearn_fitted, True)
     if requested_class is None:
