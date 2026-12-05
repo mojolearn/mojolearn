@@ -132,7 +132,7 @@ def _image_identity_registry() raises -> UnsafePointer[ImageIdentityRegistry, Mu
     """The process registry, after its layout word (SharedSlot) and its record layout (one compare) are checked."""
     var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
     if slot[].record_layout != _image_identity_record_layout():
-        abort("mojolearn: mixed binary versions (MojolearnImageIdentityV2 records)")
+        abort(String("mojolearn: mixed binary versions (MojolearnImageIdentityV2 records)"))
     return slot
 
 
