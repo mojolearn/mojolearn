@@ -31,6 +31,10 @@ WORK signals
                calls, plan builders, stages, runners, launches: device handling started here.
   resident     arena / lease / scope words (information only: the arena doors are a slot read, one typed run, unpins).
   host_parallel  host_parallelize / parallelize / vectorize called here: a data pass split over the host's cores.
+  scan_loops   a data-bound loop (strong data bound) whose body only compares buffer values and raises: a refusal
+               scan over the data (a data pass that belongs in RUN, the inventory's "value loops").
+  dispatch     work sent elsewhere through Python objects: a process-pool wave, a shard map, a family's parallel route.
+  process      worker-process management (fork / spawn / kill / reap / sockets).
   program      a program assembled here from typed stage builders (`*_stages(`, `.stage(`, `MetricDoorProg(`).
   state_strong a module-level slot (`comptime X = SharedSlot[T, ...]`) whose type T keeps typed buffers or owners (T's
                fields anywhere in the tree) or is an export registry / resident / arena / store; `state_weak`: a slot
@@ -40,7 +44,9 @@ WORK signals
   numerics     math calls on values (sqrt, exp, log, ...; NaN checks excluded), sort / argsort, exact linear algebra
                names (cholesky, solve, gemm, matmul, qr, svd, eig, lstsq, dot, norm), random draws, reductions.
   compose      a public estimator method of a Python object called from here (`est_call(clone, "fit", ...)`,
-               `meta_member_call(member, "predict", ...)`, `py_attr(est, "fit")`): composition through Python.
+               `meta_member_call(member, "predict", ...)`, `py_attr(est, "fit")`), a Python estimator class
+               instantiated (`py_call(cause_class)`), or another door's public operation called (`survival_cox_fit(`
+               imported from a `*_door` module): composition of public operations through Python objects.
   multi_run    a function calling two or more distinct typed RUN entries (`*_run(`, `run_*(`): RUN composed here.
   byname       a compiled export called by name with boxed Python values (the status tool's own crossing lines).
   boxed_entry  a compiled entry held in a variable called with boxed ints or addresses (`py_call(entry, Int(...))`).
@@ -51,9 +57,11 @@ setitem / setattr). typed_calls: distinct names imported from a Python-free modu
 THE RULE (the class of a file; calibrated by reading, pyout-w6-sweep-files-RESULT.md):
   WORK    data_loops >= 2, or device_strong >= 1, or byname >= 1, or boxed_entry >= 1, or state_strong >= 1, or
           numerics >= 8, or (data_loops == 1 and numerics >= 2), or compose >= 2, or (multi_run >= 1 and
-          device_weak >= 2), or device_weak >= 4, or host_parallel >= 1, or program >= 3: it computes, drives the
-          device or holds state.
-  ADAPTER no work signal at all: data_loops, device_weak, numerics, program, owed, compose and multi_run are 0
+          device_weak >= 2), or device_weak >= 4, or host_parallel >= 1, or program >= 3, or dispatch >= 1, or
+          process >= 3, or scan_loops >= 2, or (scan_loops >= 1 and data_loops >= 1): it computes, drives the device,
+          holds state or sends the work elsewhere through Python objects.
+  ADAPTER no work signal at all: data_loops, scan_loops, device_weak, numerics, program, process, owed, compose and
+          multi_run are 0
           (copy and Python-value loops, weak slots and request structs are adapter glue).
   THIN    what is left with small glue: data_loops <= 1, numerics <= 3, device_weak <= 3, host_parallel 0, compose
           <= 1, no owed marker.
@@ -144,7 +152,7 @@ def strip_brackets(s):
 
 #: a loop bound that is a data size
 DATA_BOUND = re.compile(
-    r"\b(?:n|m|k|p|d|nr|nc|nn|nk|nf|ns|nt|nb|nx|ny|nz|ncol|nrow|rows?|cols?|columns|n_\w+|\w+_n|\w*_rows|\w*_cols|"
+    r"(?<!\.)\b(?:n|m|k|p|d|nr|nc|nn|nk|nf|ns|nt|nb|nx|ny|nz|ncol|nrow|rows?|cols?|columns|n_\w+|\w+_n|\w*_rows|\w*_cols|"
     r"\w*samples?\w*|\w*features?\w*|nnz|\w*classes\w*|\w*trees?\b|\w*folds?\b|\w*iter\w*|\w*epochs?\w*|"
     r"\w*rounds?\b|\w*steps?\b|\w*count\w*|\w*size\b|\w*length\b|\w*_len\b|total\w*|width|height|batch\w*|"
     r"\w*elements?\b|\w*values?\b|\w*points?\b|\w*nodes?\b|\w*leaves\b|\w*bins?\b|\w*members?\b|\w*components?\b|"
@@ -152,7 +160,7 @@ DATA_BOUND = re.compile(
     r"\w*knots?\b|\w*draws?\b|\w*chains?\b|\w*particles?\b|\w*subjects?\b|\w*obs\b|\w*time\w*|horizon|dim\b|"
     r"num_\w+)\b"
     r"|\blen\(\s*(?!shape|dims|self\.dims|axes|names|keys|args|kwargs|fields|params|options|words|codes)[\w.]+\s*\)"
-    r"|\.(?:num_elements|size|rows|cols|n|length)\b")
+    r"|\.(?:num_elements|size|rows|length)\b")
 #: a bound over model structure or metadata (excused even when DATA_BOUND would match a word in it)
 STRUCT_BOUND = re.compile(r"^\s*(?:\d+|len\(\s*(?:[\w.]*\.)?(?:shape|dims|\w*shape|\w*dims|strides|\w*strides|"
                           r"suboffsets|axes|\w*axes|names|keys|args|kwargs|fields|params|options|\w*names|\w*keys|"
@@ -205,6 +213,11 @@ NUMERICS = re.compile(r"\b(?:sort|argsort|quick_sort|partial_sort|nth_element|ch
 #: a device or host program assembled here from typed stage builders (`mc_sums_stages(prog.plan, ...)`,
 #: `prog.stage("bin_curve", ...)`, `MetricDoorProg()`): the brief's "program / plan / stage builders"
 PROGRAM = re.compile(r"\b\w+_stages?\(|\.stage\(|\bMetricDoorProg\(|\bprog\.(?:stage|pin\w*|add\w*|emit)\(")
+#: work sent elsewhere through Python objects: a process-pool wave, a shard map, a family's parallel route that runs
+#: the plain public door under a device plan (the inventory's multi-GPU class-C drivers)
+DISPATCH = re.compile(r"\b(?:process_pool_map\w*|shard_map|family_par_\w+|plan_enter_all)\(")
+#: process management (worker processes, their sockets and reaping)
+PROCESS = re.compile(r"\b(?:waitpid|kill|fork|execv\w*|posix_spawn\w*|socket\w*|_reap\w*|sendall|recv\w*|accept)\(")
 #: a compiled entry called with boxed addresses or ints (`py_call(g_entry, Int(arena.unsafe_ptr()), ...)`): the
 #: boxed crossing form of the status tool's BY-NAME, with the entry held in a variable
 BOXED_ENTRY = re.compile(r"\bpy_call\(\s*\w*entry\w*\s*,\s*(?:Int\(|classical_address\(|\w+\.unsafe_ptr\(|Python\.tuple\()")
@@ -213,6 +226,8 @@ OWED_RE = re.compile(r"#\s*py-out-owed:")
 #: `py_attr(est, "predict")`): composition of public operations through Python objects, a call back into Python
 PUBLIC_METHODS = r"(?:fit|predict|predict_proba|predict_log_proba|decision_function|transform|inverse_transform|" \
                  r"fit_transform|fit_predict|partial_fit|score|score_samples|set_params|get_params|split)"
+#: a Python estimator class instantiated here (`py_call(cause_class)`): a public object built to run its operation
+CONSTRUCT_RE = re.compile(r"\bpy_call\(\s*\w*(?:_class|_cls|cls)\s*\)")
 #: a typed RUN entry called (`ld_dev_gesv_run(...)`, `run_program(...)`): a function calling two or more distinct ones
 #: composes RUN steps in the door (`multi_run`)
 RUN_CALL = re.compile(r"\b(\w*_run|\w*_run_\w+|run_\w+)\(")
@@ -307,7 +322,8 @@ def _line_arith(line):
     if '"' in line or "String(" in line or "repr(" in line or "address" in line or "_addr" in line:
         return False  # text building, or an address computed for a view
     if ARITH_ASSIGN.match(line):
-        return not COUNTER.match(line)
+        # a counter, cursor or address, or any `x += 1` (a count), is not arithmetic on values
+        return not (COUNTER.match(line) or re.match(r"^\s*[\w.]+\s*[-+]=\s*1\s*$", line))
     m = PLAIN_ASSIGN.match(line)
     if m:
         rhs = strip_brackets(m.group(2))
@@ -365,7 +381,8 @@ def scan_file(args):
     rawl = raw.split("\n")
     sig = collections.OrderedDict((k, [0, 0]) for k in (
         "data_loops", "data_loops_tagged", "copy_loops", "pyval_loops", "device_strong", "device_weak", "resident",
-        "state_strong", "state_weak", "locks", "owner_structs", "host_parallel", "program", "numerics", "compose",
+        "state_strong", "state_weak", "locks", "owner_structs", "host_parallel", "program", "dispatch", "process",
+        "scan_loops", "numerics", "compose",
         "multi_run",
         "byname", "boxed_entry", "owed",
         "arg_reads", "type_checks", "refusals", "wrapping", "typed_calls"))
@@ -394,8 +411,14 @@ def scan_file(args):
                 best = (s, name)
         return "%s:%d" % (best[1], best[0] + 1) if best else "<module>"
 
+    imports = _imports(lines)
+    # the public operations of OTHER doors this file imports (`survival_cox_fit` from bindings.survival_cox_door);
+    # one called, or a Python estimator class instantiated, inside a loop composes public operations per item
+    door_ops = {nm for mod, names in imports if mod.split(".")[-1].endswith("_door") for nm in names
+                if re.search(r"_(?:fit|predict|predict_proba|transform|fit_transform|score|decision_function)$", nm)}
     # loops
     covered = set()
+    composed = set()
     for i, line in enumerate(lines):
         if i in covered:
             continue
@@ -414,6 +437,12 @@ def scan_file(args):
         if kind is None or kind == "struct":
             continue
         end = _block_end(lines, i, indent)
+        for k in range(i + 1, end):
+            if k not in composed and (CONSTRUCT_RE.search(lines[k]) or (door_ops and any(
+                    nm in door_ops for nm in re.findall(r"\b(\w+)\(", lines[k])))):
+                composed.add(k)
+                hit("compose", k + 1, 2)
+                points[owner_of(k)] += 2
         body = [l for l in lines[i + 1:end] if l.strip()]
         py = sum(1 for l in body if PY_TOK.search(l))
         # a compare whose branch only raises is a check (a refusal), not arithmetic on values
@@ -422,6 +451,12 @@ def scan_file(args):
         assigns = sum(1 for l in body if PLAIN_ASSIGN.match(l) and "[" in l)
         tagged = bool(DRIVER_TAG.search(rawl[i]))
         if kind in ("other", "light") and arith < 2:
+            continue
+        checks = sum(1 for k, l in enumerate(body) if l.lstrip().startswith(("if ", "elif ")) and "[" in l
+                     and k + 1 < len(body) and body[k + 1].lstrip().startswith("raise"))
+        if checks and not arith and kind == "data" and py <= checks:
+            hit("scan_loops", i + 1)  # a refusal scan over the data: a data pass, no result
+            points[owner_of(i)] += 1
             continue
         if arith and arith >= py:
             hit("data_loops", i + 1)
@@ -437,7 +472,6 @@ def scan_file(args):
     # module level: slots, structs; line signals
     struct_name, struct_buf = None, 0
     slots = []
-    imports = _imports(lines)
     typed_names = set()
     for mod, names in imports:
         top = mod.split(".")[0]
@@ -490,6 +524,12 @@ def scan_file(args):
         if n and not line.lstrip().startswith("def "):
             hit("numerics", i + 1, n)
             points[owner_of(i)] += n
+        if DISPATCH.search(line):
+            hit("dispatch", i + 1)
+            points[owner_of(i)] += 3
+        if PROCESS.search(line):
+            hit("process", i + 1)
+            points[owner_of(i)] += 1
         n = len(PROGRAM.findall(line))
         if n:
             hit("program", i + 1, n)
@@ -540,10 +580,12 @@ def classify(sig):
             or g["state_strong"] >= 1
             or g["numerics"] >= 8 or (g["data_loops"] == 1 and g["numerics"] >= 2) or g["compose"] >= 2
             or (g["multi_run"] >= 1 and g["device_weak"] >= 2) or g["device_weak"] >= 4
-            or g["host_parallel"] >= 1 or g["program"] >= 3)
+            or g["host_parallel"] >= 1 or g["program"] >= 3 or g["dispatch"] >= 1 or g["process"] >= 3
+            or g["scan_loops"] >= 2 or (g["scan_loops"] >= 1 and g["data_loops"] >= 1))
     if work:
         return "WORK"
     if (g["data_loops"] == 0 and g["device_weak"] == 0 and g["numerics"] == 0 and g["program"] == 0
+            and g["scan_loops"] == 0 and g["process"] == 0
             and g["owed"] == 0 and g["compose"] == 0 and g["multi_run"] == 0):
         return "ADAPTER"
     if (g["data_loops"] <= 1 and g["numerics"] <= 3 and g["device_weak"] <= 3 and g["host_parallel"] == 0
