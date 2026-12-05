@@ -108,12 +108,15 @@ def _copy_words(address: Int, count: Int, run: PythonObject) raises -> PythonObj
 
 
 def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan,
-    state: Int, mode: PythonObject, fit: Bool) raises -> Int:
+    state: Int, mode: PythonObject, fit: Bool, mut keeper: PythonObject) raises -> Int:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point the fitted fields at
     views of its blocks (a block of no words: None, as the door left it); `fit`: also the door's other `_power_fit`
     attributes, in its order. Without the owner type the blocks are copied out and the caller frees `state`. On a
-    failed EXPORT `state` is freed here. Returns X's width."""
+    failed EXPORT `state` is freed here. Returns X's width. `keeper` receives the owner (THE SAFETY RULES 1, wave 7
+    round 3, R3-PREP: the caller's run on `state` names it after its window; the record and the re-pointed fields
+    alone may be replaced by another thread meanwhile)."""
     var call = MemberCall(plan.route, state)
+    var output_context = PythonObject(None)
     var d = 0
     var blocks: List[Int] = [PREP_BLOCK_EXTRA, PREP_BLOCK_ANCHOR, PREP_BLOCK_ANCHOR_KIND, PREP_BLOCK_CENTER,
                              PREP_BLOCK_SCALE]
@@ -128,16 +131,17 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
             _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
             # A block of no words stands for the door's None.
             addresses[i] = call.dst.data if call.dst.rows * call.dst.cols == d else 0
+        output_context = py_item(run, "output_context")  # before the keep (THE SAFETY RULES 4)
     except error:
         member_free(plan, call)
         raise error^
-    var output_context = py_item(run, "output_context")
     var arrays = List[PythonObject](length=5, fill=PythonObject(None))
     if member_held_type_ready():
         # THE OBJECT FORM (wave 6): the hold's keys in the door's transform read order: lambdas_, _mean, _scale,
         # _pt_anchor, _pt_anchor_kind, each (block address, the published view), or (0, None) for a None field.
         var words: List[Float64] = [Float64(d)]
         var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
+        keeper = owner
         for i in range(5):  # driver-loop: over the kind's five fitted blocks
             if addresses[i] != 0:
                 arrays[i] = member_view_array(owner, addresses[i], d, 0, "<f4", output_context)
@@ -195,10 +199,11 @@ def power_public_fit(model: PythonObject, source: PythonObject, run: PythonObjec
         raise error^
     var loose = not member_held_type_ready()
     var state = call.state
-    # PACK, in the door's `_power_fit` order.
-    _ = _pack(model, fields, entries, run, plan, state, mode, True)
+    var keeper = PythonObject(None)
     var output = PythonObject(None)
     try:
+        # PACK, in the door's `_power_fit` order (inside the try: a raise of the copying PACK frees the loose state).
+        _ = _pack(model, fields, entries, run, plan, state, mode, True, keeper)
         if project:
             # The door's fit_transform: its `_power_apply` on the X converted for the fit (standardize and `_method`,
             # read again there, are the fit's words 2 and 1: nothing runs between the reads).
@@ -207,6 +212,7 @@ def power_public_fit(model: PythonObject, source: PythonObject, run: PythonObjec
         if loose:
             var free_call = MemberCall(plan.route, state)
             member_free(plan, free_call)
+    _ = keeper  # THE SAFETY RULES 1: the owner of the state the fit_transform ran on
     _ = x^
     _ = entries
     if project:
@@ -276,7 +282,7 @@ def power_public_transform(model: PythonObject, source: PythonObject, run: Pytho
         plan = _plan(model, fields, mode, entries, run, True)
         state = prep_quantile_power_state(fields, run, plan, True, standardize)
         if member_held_type_ready():
-            _ = _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+            _ = _pack(model, fields, entries, run, plan, state, PythonObject(None), False, keeper)
         else:
             loose = True
     # The door's per-transform `_method` and standardize reads, as call.params [1], [2] (the member reads them

@@ -122,11 +122,14 @@ def _copy_words(address: Int, count: Int, run: PythonObject) raises -> PythonObj
 
 
 def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan,
-    state: Int, mode: PythonObject, fit: Bool) raises:
+    state: Int, mode: PythonObject, fit: Bool, mut keeper: PythonObject) raises:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `_knots` at a view of
     its CENTER block; `fit`: the door's `_spline_fit` attributes in its order. Without the owner type the block is
-    copied out and the caller frees `state`. On a failed EXPORT `state` is freed here."""
+    copied out and the caller frees `state`. On a failed EXPORT (or a raise before the keep) `state` is freed here.
+    `keeper` receives the owner (THE SAFETY RULES 1, wave 7 round 3, R3-PREP: the caller's run on `state` names it
+    after its window)."""
     var call = MemberCall(plan.route, state)
+    var output_context = PythonObject(None)
     var d = 0
     var nk = 0
     var k = 0
@@ -144,16 +147,17 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         call.block = PREP_BLOCK_CENTER
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         knots_address = call.dst.data
+        output_context = py_item(run, "output_context")  # before the keep (THE SAFETY RULES 4)
     except error:
         member_free(plan, call)
         raise error^
     var wd = nk + 2 * k
-    var output_context = py_item(run, "output_context")
     var knots = PythonObject(None)
     if member_held_type_ready():
         # THE OBJECT FORM (wave 6): key `_knots` as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(nk), Float64(k), Float64(features)]
         var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
+        keeper = owner
         knots = member_view_array(owner, knots_address, d * wd, 0, "<f4", output_context)
         var keys = List[Int](capacity=2)
         member_held_key(keys, knots, knots_address)
@@ -253,11 +257,16 @@ def spline_public_fit(model: PythonObject, values: PythonObject, weight_source: 
         raise error^
     _ = weights  # the weights' words live past the RUN
     var state = call.state
-    # PACK, in the door's `_spline_fit` order, then (fused) its `_take2` of the applied block.
-    _pack(model, fields, entries, run, plan, state, mode, True)
-    if not member_held_type_ready():
-        var free_call = MemberCall(plan.route, state)
-        member_free(plan, free_call)
+    # PACK, in the door's `_spline_fit` order, then (fused) its `_take2` of the applied block. A raise of the
+    # copying PACK frees the state (wave 7 round 3, R3-PREP; THE SAFETY RULES 4).
+    var keeper = PythonObject(None)
+    try:
+        _pack(model, fields, entries, run, plan, state, mode, True, keeper)
+    finally:
+        if not member_held_type_ready():
+            var free_call = MemberCall(plan.route, state)
+            member_free(plan, free_call)
+    _ = keeper
     var output = PythonObject(None)
     if project:
         if x.rows * features == 0:
@@ -315,7 +324,7 @@ def spline_public_transform(model: PythonObject, values: PythonObject, run: Pyth
         plan = _plan(model, fields, mode, entries, run, True)
         state = prep_spline_state(fields, run, plan)
         if member_held_type_ready():
-            _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+            _pack(model, fields, entries, run, plan, state, PythonObject(None), False, keeper)
         else:
             loose = True
     # The door's per-transform reads as the kind's words; `plan` is this call's own copy.

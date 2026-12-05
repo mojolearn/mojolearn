@@ -116,12 +116,14 @@ def _copy_words(address: Int, count: Int, run: PythonObject) raises -> PythonObj
 
 
 def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan,
-    state: Int, mode: PythonObject, fit: Bool) raises:
+    state: Int, mode: PythonObject, fit: Bool, mut keeper: PythonObject) raises:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `_edges` and `_ne` at
     views of its blocks; `fit`: first `bin_edges_` and `n_bins_`, then those, then the door's other `_kbins_fit`
     attributes, in its order. Without the owner type the blocks are copied out and the caller frees `state`. On a
-    failed EXPORT `state` is freed here."""
+    failed EXPORT, or a raise before the keep, `state` is freed here. `keeper` receives the owner (THE SAFETY RULES 1,
+    wave 7 round 3, R3-PREP: the caller's run on `state` names it after its window)."""
     var call = MemberCall(plan.route, state)
+    var output_context = PythonObject(None)
     var d = 0
     var stride = 0
     var edges_address = 0
@@ -139,29 +141,31 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         call.block = PREP_BLOCK_SCALE
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         counts_address = call.dst.data
+        # Before the keep, so a raise frees the state (THE SAFETY RULES 4, wave 7 round 3, R3-PREP).
+        output_context = py_item(run, "output_context")
+        if fit:
+            # The door's per-column edges (its `_take1` copies) and n_bins_ (int64), in its order.
+            var bin_edges = Python.list()
+            var n_bins_ = classical_typed(Python.tuple(d), "<i8", output_context)
+            var dest = _I64P(unsafe_from_address=Int(py=classical_address(n_bins_)))
+            var ne = f32_ptr(counts_address)
+            for j in range(d):  # driver-loop: over the per-column edge counts (feature metadata)
+                var count = Int(ne[j])
+                _ = py_call(bin_edges.append, _copy_words(edges_address + 4 * j * stride, count, run))
+                dest[j] = Int64(count - 1)
+                _ = n_bins_  # keep the Python object alive through the native write above
+            py_setitem(fields, "bin_edges_", bin_edges)
+            py_setitem(fields, "n_bins_", n_bins_)
     except error:
         member_free(plan, call)
         raise error^
-    var output_context = py_item(run, "output_context")
-    if fit:
-        # The door's per-column edges (its `_take1` copies) and n_bins_ (int64), in its order.
-        var bin_edges = Python.list()
-        var n_bins_ = classical_typed(Python.tuple(d), "<i8", output_context)
-        var dest = _I64P(unsafe_from_address=Int(py=classical_address(n_bins_)))
-        var ne = f32_ptr(counts_address)
-        for j in range(d):  # driver-loop: over the per-column edge counts (feature metadata)
-            var count = Int(ne[j])
-            _ = py_call(bin_edges.append, _copy_words(edges_address + 4 * j * stride, count, run))
-            dest[j] = Int64(count - 1)
-            _ = n_bins_  # keep the Python object alive through the native write above
-        py_setitem(fields, "bin_edges_", bin_edges)
-        py_setitem(fields, "n_bins_", n_bins_)
     var edges = PythonObject(None)
     var counts = PythonObject(None)
     if member_held_type_ready():
         # THE OBJECT FORM (wave 6): keys `_edges` and `_ne` as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(stride)]
         var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
+        keeper = owner
         edges = member_view_array(owner, edges_address, d * stride, 0, "<f4", output_context)
         counts = member_view_array(owner, counts_address, d, 0, "<f4", output_context)
         var keys = List[Int](capacity=4)
@@ -217,11 +221,15 @@ def kbins_public_fit(model: PythonObject, values: PythonObject, weight_source: P
         raise error^
     _ = weights  # the weights' words live past the RUN
     var state = call.state
-    # PACK, in the door's `_kbins_fit` order.
-    _pack(model, fields, entries, run, plan, state, mode, True)
-    if not member_held_type_ready():
-        var free_call = MemberCall(plan.route, state)
-        member_free(plan, free_call)
+    # PACK, in the door's `_kbins_fit` order (a raise of the copying PACK frees the state: R3-PREP, RULES 4).
+    var keeper = PythonObject(None)
+    try:
+        _pack(model, fields, entries, run, plan, state, mode, True, keeper)
+    finally:
+        if not member_held_type_ready():
+            var free_call = MemberCall(plan.route, state)
+            member_free(plan, free_call)
+    _ = keeper
     _ = x^
     _ = entries
 
@@ -264,7 +272,7 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
         plan = _plan(model, fields, entries, run, True)
         state = prep_kbins_state(fields, run, plan, True)
         if member_held_type_ready():
-            _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+            _pack(model, fields, entries, run, plan, state, PythonObject(None), False, keeper)
         else:
             loose = True
     # The door's per-transform encode read, as call.params [1], and, one-hot, its n_bins_ read (the widths, all of
@@ -363,7 +371,7 @@ def kbins_public_inverse(model: PythonObject, values: PythonObject, run: PythonO
         plan = _plan(model, fields, entries, run, True)
         state = prep_kbins_state(fields, run, plan, True)
         if member_held_type_ready():
-            _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+            _pack(model, fields, entries, run, plan, state, PythonObject(None), False, keeper)
         else:
             loose = True
     # The door's per-call encode and n_bins_ reads; `plan` is this call's own copy.

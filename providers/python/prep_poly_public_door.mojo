@@ -115,10 +115,12 @@ def _copy_words(address: Int, count: Int, run: PythonObject) raises -> PythonObj
 
 
 def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan,
-    state: Int, mode: PythonObject, fit: Bool) raises -> _PolyTable:
+    state: Int, mode: PythonObject, fit: Bool, mut keeper: PythonObject) raises -> _PolyTable:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `_poly_index` and
     `_poly_start` at views of its blocks; `fit`: also the door's other `_fit` attributes, in its order. Without the
-    owner type the blocks are copied out and the caller frees `state`. On a failed EXPORT `state` is freed here."""
+    owner type the blocks are copied out and the caller frees `state`. On a failed EXPORT `state` is freed here.
+    `keeper` receives the owner (THE SAFETY RULES 1, wave 7 round 3, R3-PREP: the caller's run on `state` names it
+    after its window; the record and the re-pointed fields alone may be replaced by another thread meanwhile)."""
     var call = MemberCall(plan.route, state)
     var d = 0
     var nout = 0
@@ -126,6 +128,7 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var index_words = 0
     var start_address = 0
     var start_words = 0
+    var output_context = PythonObject(None)
     try:
         call.block = MEMBER_BLOCK_SCALARS
         call.flags = 0
@@ -141,16 +144,17 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
         start_address = call.dst.data
         start_words = call.dst.rows * call.dst.cols
+        output_context = py_item(run, "output_context")  # before the keep (THE SAFETY RULES 4)
     except error:
         member_free(plan, call)
         raise error^
-    var output_context = py_item(run, "output_context")
     var index_array = PythonObject(None)
     var start_array = PythonObject(None)
     if member_held_type_ready():
         # THE OBJECT FORM (wave 6): keys `_poly_index` and `_poly_start` as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(nout)]
         var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
+        keeper = owner
         index_array = member_view_array(owner, index_address, index_words, 0, "<f4", output_context)
         start_array = member_view_array(owner, start_address, start_words, 0, "<f4", output_context)
         var keys = List[Int](capacity=4)
@@ -227,10 +231,11 @@ def poly_public_fit(model: PythonObject, source: PythonObject, run: PythonObject
         raise error^
     var loose = not member_held_type_ready()
     var state = call.state
-    # PACK, in the door's `_fit` order.
-    var table = _pack(model, fields, entries, run, plan, state, mode, True)
+    var keeper = PythonObject(None)
     var output = PythonObject(None)
     try:
+        # PACK, in the door's `_fit` order (inside the try: a raise of the copying PACK frees the loose state).
+        var table = _pack(model, fields, entries, run, plan, state, mode, True, keeper)
         if project:
             # The door's fit_transform: its `_transform` on the X converted for the fit, `order` read from the
             # estimator then.
@@ -239,6 +244,7 @@ def poly_public_fit(model: PythonObject, source: PythonObject, run: PythonObject
         if loose:
             var free_call = MemberCall(plan.route, state)
             member_free(plan, free_call)
+    _ = keeper  # THE SAFETY RULES 1: the owner of the state the fit_transform ran on
     _ = x^
     _ = entries
     if project:
@@ -287,7 +293,7 @@ def poly_public_transform(model: PythonObject, source: PythonObject, run: Python
         plan = _plan(model, fields, entries, run, True)
         state = prep_poly_state(fields, run, plan)
         if member_held_type_ready():
-            table = _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+            table = _pack(model, fields, entries, run, plan, state, PythonObject(None), False, keeper)
         else:
             loose = True
     var output = PythonObject(None)

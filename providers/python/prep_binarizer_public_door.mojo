@@ -291,8 +291,13 @@ def binarizer_public_fit(model: PythonObject, source: PythonObject, run: PythonO
     # PACK, in the door's `_fit` order.
     var output = PythonObject(None)
     if transform:
-        # The door's `xprep_take(arena, out, n, d)`: a view of a large mapped arena, else one copy.
-        output = xprep_take(dst[0], layout.out, x.rows, x.cols, py_item(run, "output_context"))
+        # The door's `xprep_take(arena, out, n, d)`: a view of a large mapped arena, else one copy. A raise here
+        # frees the new state (wave 7 round 3, R3-PREP; THE SAFETY RULES 4).
+        try:
+            output = xprep_take(dst[0], layout.out, x.rows, x.cols, py_item(run, "output_context"))
+        except error:
+            member_free(plan, call)
+            raise error^
     _ = dst
     if member_held_type_ready():
         _ = _keep(model, entries, run, plan, call.state, x.cols)
@@ -338,9 +343,11 @@ def binarizer_public_transform(model: PythonObject, source: PythonObject, run: P
             keeper = _keep(model, entries, run, plan, state, x.cols)
         else:
             loose = True
-    plan.params[1] = _threshold(fields)
     var output = PythonObject(None)
     try:
+        # Inside the try (wave 7 round 3, R3-PREP; THE SAFETY RULES 4): a `float(threshold)` refusal frees a loose
+        # state.
+        plan.params[1] = _threshold(fields)
         var layout = _layout(plan, x)
         var call = member_call_of(plan, state)
         var dst = _dst(call, layout, x, run)

@@ -120,12 +120,15 @@ def _copy_matrix(address: Int, rows: Int, cols: Int, run: PythonObject) raises -
 
 
 def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan,
-    state: Int, mode: PythonObject, fit: Bool) raises -> _QuantileTable:
+    state: Int, mode: PythonObject, fit: Bool, mut keeper: PythonObject) raises -> _QuantileTable:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point `_q` and `references_`
     at views of its blocks; `fit`: also `quantiles_` and the door's other `_quantile_fit` attributes, in its order.
     Without the owner type the blocks are copied out and the caller frees `state`. On a failed EXPORT `state` is
-    freed here."""
+    freed here. `keeper` receives the owner (THE SAFETY RULES 1, wave 7 round 3, R3-PREP: the caller's run on
+    `state` names it after its window; the record and the re-pointed fields alone may be replaced by another thread
+    meanwhile)."""
     var call = MemberCall(plan.route, state)
+    var output_context = PythonObject(None)
     var d = 0
     var nq = 0
     var q_address = 0
@@ -148,10 +151,10 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
             call.block = PREP_BLOCK_EXTRA
             _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
             extra_address = call.dst.data
+        output_context = py_item(run, "output_context")  # before the keep (THE SAFETY RULES 4)
     except error:
         member_free(plan, call)
         raise error^
-    var output_context = py_item(run, "output_context")
     var q_array = PythonObject(None)
     var ref_array = PythonObject(None)
     var extra_array = PythonObject(None)
@@ -159,6 +162,7 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         # THE OBJECT FORM (wave 6): keys `_q` and references_ as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(nq)]
         var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
+        keeper = owner
         q_array = member_view_array(owner, q_address, nq * d, 0, "<f4", output_context)
         ref_array = member_view_array(owner, ref_address, nq, 0, "<f4", output_context)
         var keys = List[Int](capacity=4)
@@ -215,10 +219,11 @@ def quantile_public_fit(model: PythonObject, source: PythonObject, run: PythonOb
         raise error^
     var loose = not member_held_type_ready()
     var state = call.state
-    # PACK, in the door's `_quantile_fit` order.
-    var table = _pack(model, fields, entries, run, plan, state, mode, True)
+    var keeper = PythonObject(None)
     var output = PythonObject(None)
     try:
+        # PACK, in the door's `_quantile_fit` order (inside the try: a raise of the copying PACK frees the loose state).
+        var table = _pack(model, fields, entries, run, plan, state, mode, True, keeper)
         if project:
             # The door's fit_transform: its `_quantile_apply` on the X converted for the fit (output_distribution, read
             # again there, is the fit's word 1: nothing runs between the two reads).
@@ -227,6 +232,7 @@ def quantile_public_fit(model: PythonObject, source: PythonObject, run: PythonOb
         if loose:
             var free_call = MemberCall(plan.route, state)
             member_free(plan, free_call)
+    _ = keeper  # THE SAFETY RULES 1: the owner of the state the fit_transform ran on
     _ = x^
     _ = entries
     if project:
@@ -284,7 +290,7 @@ def quantile_public_transform(model: PythonObject, source: PythonObject, run: Py
         # pyout-w6-L6c: the import had refused an absent or malformed quantiles_ the door served).
         state = prep_quantile_power_state(fields, run, plan, True)
         if member_held_type_ready():
-            table = _pack(model, fields, entries, run, plan, state, PythonObject(None), False)
+            table = _pack(model, fields, entries, run, plan, state, PythonObject(None), False, keeper)
         else:
             loose = True
     # The door's per-transform output_distribution read, as call.params [1] (the member reads it there); `plan` is
