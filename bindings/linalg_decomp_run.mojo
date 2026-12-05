@@ -11,7 +11,10 @@ solve and lu_solve keep a Python decision between two RUN pieces where the
 public behaviour needs one (the singular-matrix warning before the solve,
 and the right-hand side's admission, which depends on the factor's route)."""
 from std.memory import unsafe_memcpy
-from bindings.decomp_kit_run import DKit, DK_ADD, DK_SUB, DK_SQ, DK_SELECT, DK_RECIP, DK_MUL
+from bindings.decomp_kit_run import (
+    DKit, DK_ADD, DK_SUB, DK_SQ, DK_SELECT, DK_RECIP, DK_MUL, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS,
+)
+from core.decomp_native_impl import decomp_piv_valid
 from x_decomp.descriptor_schema import (
     XD_RANDOMIZED_SVD, XD_DEV_LU_SOLVE, XD_LU_GESV, XD_DEV_LU_FACTOR, XD_TSQR_R, XD_DEV_TSQR_R, XD_DEV_LU_GESV,
     XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE,
@@ -241,3 +244,147 @@ def ld_lstsq_run(mut kit: DKit, a: Int, bm: Int, rcond: Float64) raises -> Lstsq
         var squares = kit.ew(DK_SQ, diff)
         resid = kit.colsum(squares)
     return LstsqOut(x, resid, rank, usv[1])
+
+
+# ---------------------------------------------------------------- TrainDeviceArray operands (lane vdf-linalg7 / vdf-tail-b)
+# The RUN sequences of bindings/linalg_decomp_dev_door.mojo, moved here unchanged by lane typed-core-L1 (wave 6
+# FW-MISC): the door is UNPACK (admit the device arrays, read the options), one of these calls with the GIL released,
+# then PACK (the warning, new TrainDeviceArrays through `DKit.to_train`). Same operations, same order, same words.
+
+
+def ld_dev_pair_route(mut kit: DKit) raises -> Bool:
+    """The resident LU pair route (`_lu_factor_resident` + `_lu_solve_resident`): LU_FAST_RESIDENT (S_FLAGS bit 4 with
+    QFIX_FLAGS bit 4) or IDN_LU_RESIDENT_PAIR (S_FLAGS bit 8). Route words read once per kit."""
+    var sf = kit.flags(DK_HAS_S_FLAGS)
+    var qf = kit.flags(DK_HAS_QFIX_FLAGS)
+    return ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0
+
+
+def ld_dev_qfix_route(mut kit: DKit) raises -> Bool:
+    """LU_QFIX: the kit's own solve refines once on the float32 A (QFIX_FLAGS bit 4)."""
+    return (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0
+
+
+def ld_dev_pair_solve_route(mut kit: DKit) raises -> Bool:
+    """lu_solve on lu_factor's resident pair: the image has a resident pair route (S_FLAGS bit 4 or 8)."""
+    return (kit.flags(DK_HAS_S_FLAGS) & 12) != 0
+
+
+def ld_dev_solve_run(mut kit: DKit, a_handle: Int, b_handle: Int, n: Int, nrhs: Int) raises -> Tuple[Int, Int, Int]:
+    """`solve(a, b)` of device arrays after admission: (x, the singular diagonal number, the warning's stacklevel).
+    A and B are adopted from their training handles (tested finite on the device), then gesv (IDN_FLAGS bit 2, the host
+    route's first branch), else the resident LU pair (a singular factor: solved on the downloaded factor, no
+    refinement, as the host route does after its warning), else the kit's factor and solve (LU_QFIX's refinement on
+    the kit's A when the factor is regular)."""
+    var x = -1
+    var singular = 0
+    var idn = kit.flags(DK_HAS_IDN_FLAGS)
+    var sf = kit.flags(DK_HAS_S_FLAGS)
+    var qf = kit.flags(DK_HAS_QFIX_FLAGS)
+    var stacklevel = 2
+    var am = kit.adopt(a_handle, n, n, "a")
+    var bm = kit.adopt(b_handle, n, nrhs, "b")
+    if (idn & 2) != 0:
+        # gesv (the host route's first branch): one operation, the factor and pivots resident
+        var solved = ld_dev_gesv_run(kit, am, bm)
+        x = solved[0]
+        singular = solved[1]
+    elif ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0:
+        # `_lu_factor_resident` + `_lu_solve_resident` (LU_FAST_RESIDENT refines, IDN_LU_RESIDENT_PAIR not)
+        var pair = ld_dev_lu_pair_run(kit, am, bm, (sf & 4) != 0)
+        x = pair[0]
+        singular = pair[1]
+        stacklevel = 3
+        if x < 0:
+            # a singular factor: the host route warns, then solves on the downloaded factor (no refinement)
+            var lu = kit.add(-1, n, n, pair[2])
+            kit.matrices[lu].on_device = False
+            var piv = kit.istore(n)
+            kit.dev_download(pair[3], kit.iaddr(piv), n)
+            x = ld_lu_solve_run(kit, lu, kit.iaddr(piv), bm, 0, -1)
+    else:
+        # the kit's factor and solve, LU_QFIX's refinement on the kit's A when the factor is regular
+        var factor = kit.lu(am)
+        singular = factor[2]
+        var refine = singular == 0 and (qf & 4) != 0
+        x = ld_lu_solve_run(kit, factor[0], kit.iaddr(factor[1]), bm, 0, am if refine else -1)
+    return (x, singular, stacklevel)
+
+
+def ld_dev_lstsq_run(mut kit: DKit, a_handle: Int, b_handle: Int, m: Int, nn: Int, nrhs: Int,
+                     rcond: Float64) raises -> LstsqOut:
+    """`lstsq(a, b, rcond)` of device arrays after admission: A and B adopted, then `ld_lstsq_run` (its TSQR on the
+    pool ids)."""
+    var am = kit.adopt(a_handle, m, nn, "a")
+    var bm = kit.adopt(b_handle, m, nrhs, "b")
+    return ld_lstsq_run(kit, am, bm, rcond)
+
+
+def ld_dev_rsvd_run(mut kit: DKit, m_handle: Int, rows: Int, cols: Int, mut params: List[Int]) raises -> Tuple[Int, Int, Int]:
+    """`randomized_svd(M, ...)` of a device array after admission: M adopted, U / S / Vt device outputs, their pool ids
+    (and M's) in params[10..13] in place of the four addresses (unread), then the one driver. Returns (u, s, vt)."""
+    var kc = params[2]
+    var x = kit.adopt(m_handle, rows, cols, "M")
+    var u = kit.device_output(rows, kc)
+    var s = kit.device_output(1, kc)
+    var vt = kit.device_output(kc, cols)
+    # the pool ids of M, U, S and Vt replace the four addresses (unread)
+    params[10] = kit.device(x)
+    params[11] = kit.matrices[u].device
+    params[12] = kit.matrices[s].device
+    params[13] = kit.matrices[vt].device
+    ld_rsvd_run(kit, [0, 0, 0, 0], params)
+    return (u, s, vt)
+
+
+def ld_dev_lu_factor_pair_run(mut kit: DKit, a_handle: Int, da: Int, dlu: Int, dp: Int, n: Int, lu_handle: Int,
+                              piv_handle: Int) raises -> Int:
+    """`lu_factor(a)` of a device array on the resident pair route: the factor from the training handle into the
+    pair's pool ids (`ld_dev_lu_factor_train_run`), then LU and the pivots into their new training handles (one device
+    copy each). Returns the singular diagonal number (0: regular)."""
+    var singular = ld_dev_lu_factor_train_run(kit, a_handle, da, dlu, dp, n)
+    ld_pool_to_train(kit, dlu, lu_handle, n * n)
+    ld_pool_to_train(kit, dp, piv_handle, n)
+    return singular
+
+
+def ld_dev_lu_factor_kit_run(mut kit: DKit, a_handle: Int, n: Int, lu_handle: Int,
+                             piv_handle: Int) raises -> Tuple[Int, Int]:
+    """`lu_factor(a)` of a device array on an image without the resident pair: the kit's own factor (its host step) on
+    the adopted A, LU and the pivots into their training handles. Returns (info, the kit matrix of A the pair carries
+    for LU_QFIX's refinement, -1 when the factor is singular or the image has no LU_QFIX)."""
+    var qf = kit.flags(DK_HAS_QFIX_FLAGS)
+    var am = kit.adopt(a_handle, n, n, "a")
+    var factor = kit.lu(am)
+    var info = factor[2]
+    kit.to_train(factor[0], lu_handle)
+    ld_pivots_to_train(kit, factor[1], piv_handle, n)
+    var qfix = -1
+    if info == 0 and (qf & 4) != 0:
+        qfix = am
+    return (info, qfix)
+
+
+def ld_dev_lu_solve_on_pair_run(mut kit: DKit, b_handle: Int, n: Int, nrhs: Int, da: Int, dlu: Int,
+                                dp: Int) raises -> Int:
+    """`lu_solve` on lu_factor's resident pair: B adopted, then XD_DEV_LU_SOLVE_IN on the pair's LU, pivots and A
+    (`ld_dev_lu_solve_pair_run`; LU_FAST_RESIDENT refines). Returns x."""
+    var sf = kit.flags(DK_HAS_S_FLAGS)
+    var bm = kit.adopt(b_handle, n, nrhs, "b")
+    return ld_dev_lu_solve_pair_run(kit, da, dlu, dp, bm, (sf & 4) != 0)
+
+
+def ld_dev_lu_solve_kit_run(mut kit: DKit, l_handle: Int, l_cols: Int, piv_handle: Int, b_handle: Int, n: Int,
+                            nrhs: Int, trans: Int, qfix_handle: Int) raises -> Int:
+    """`lu_solve` of device arrays on any other pair: the kit's own solve (the host operand's route). LU adopted, the
+    pivots down (n words) and checked, then B adopted (and the pair's float32 A for LU_QFIX's refinement when
+    `qfix_handle` >= 0) and `ld_lu_solve_run`. Returns x, or -1 when a pivot is outside [0, n) (the door refuses)."""
+    var lm = kit.adopt(l_handle, n, l_cols, "lu")
+    var store = ld_train_pivots_down(kit, piv_handle, n)
+    if not decomp_piv_valid(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=kit.iaddr(store)), n):
+        return -1
+    var bm = kit.adopt(b_handle, n, nrhs, "b")
+    var am = -1
+    if qfix_handle >= 0:
+        am = kit.adopt(qfix_handle, n, n, "a")
+    return ld_lu_solve_run(kit, lm, kit.iaddr(store), bm, trans, am)

@@ -22,6 +22,11 @@ host operand's sequence on the same words, with the steps that took host address
   adopted B in place and writes X on the device; else the kit's own solve (`ld_lu_solve_run`, a host step: the
   pivots come down, n words, and LU and B as for a host operand), LU_QFIX's refinement on the pair's device A copy.
 
+Each RUN sequence above is one Python-free function of bindings/linalg_decomp_run.mojo (`ld_dev_solve_run`,
+`ld_dev_lstsq_run`, `ld_dev_rsvd_run`, `ld_dev_lu_factor_pair_run` / `ld_dev_lu_factor_kit_run`,
+`ld_dev_lu_solve_on_pair_run` / `ld_dev_lu_solve_kit_run`, the route words `ld_dev_pair_route` and kin), called
+once with the GIL released (moved there unchanged by lane typed-core-L1, wave 6 FW-MISC).
+
 PACK writes every array result into a new TrainDeviceArray (one training pool handle each, XD_DEV_TO_TRAIN); scalars
 (lstsq's rank) are Python ints, as for host operands. Same route, same words: the bits are the host operand's.
 device="cpu" with a device array is refused (it lives on the GPU).
@@ -40,13 +45,13 @@ from bindings.linalg_dev_arrays_unpack import (
 from bindings.decomp_kit_native_door import decomp_kit_unpack, decomp_float, decomp_int, decomp_seed, decomp_seed_word
 from bindings.classical_arrays_door import classical_typed
 from bindings.linalg_keys_unpack import linalg_keys
-from bindings.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
+from bindings.decomp_kit_run import DKit
 from bindings.linalg_decomp_run import (
-    LstsqOut, ld_rsvd_run, ld_dev_gesv_run, ld_dev_lu_pair_run, ld_lu_solve_run, ld_lstsq_run,
-    ld_dev_lu_factor_train_run, ld_dev_lu_solve_pair_run, ld_pool_to_train, ld_train_pivots_down, ld_pivots_to_train,
+    LstsqOut, ld_dev_solve_run, ld_dev_lstsq_run, ld_dev_rsvd_run, ld_dev_pair_route, ld_dev_qfix_route,
+    ld_dev_pair_solve_route, ld_dev_lu_factor_pair_run, ld_dev_lu_factor_kit_run, ld_dev_lu_solve_on_pair_run,
+    ld_dev_lu_solve_kit_run,
 )
 from bindings.linalg_decomp_native_unpack import _singular_warning, ld_entries, _decomp_module
-from core.decomp_native_impl import decomp_piv_valid
 
 
 comptime LD_F32_EPS = 1.1920928955078125e-07
@@ -113,43 +118,15 @@ def solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonObjec
     var entries = ld_entries(device, args[2], context)
     var kit = decomp_kit_unpack(entries)
     try:
-        var x = -1
-        var singular = 0
+        # RUN (bindings/linalg_decomp_run.mojo `ld_dev_solve_run`: the route words, the adoption of A and B and the
+        # gesv / resident pair / kit solve sequence), one typed call with the GIL released.
+        var solved: Tuple[Int, Int, Int] = (-1, 0, 2)
         var py = Python()
-        var idn = kit.flags(DK_HAS_IDN_FLAGS)
-        var sf = kit.flags(DK_HAS_S_FLAGS)
-        var qf = kit.flags(DK_HAS_QFIX_FLAGS)
-        var stacklevel = 2
         with GILReleased(py):
-            var am = kit.adopt(a.handle, n, n, "a")
-            var bm = kit.adopt(b.handle, n, nrhs, "b")
-            if (idn & 2) != 0:
-                # gesv (the host route's first branch): one operation, the factor and pivots resident
-                var solved = ld_dev_gesv_run(kit, am, bm)
-                x = solved[0]
-                singular = solved[1]
-            elif ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0:
-                # `_lu_factor_resident` + `_lu_solve_resident` (LU_FAST_RESIDENT refines, IDN_LU_RESIDENT_PAIR not)
-                var pair = ld_dev_lu_pair_run(kit, am, bm, (sf & 4) != 0)
-                x = pair[0]
-                singular = pair[1]
-                stacklevel = 3
-                if x < 0:
-                    # a singular factor: the host route warns, then solves on the downloaded factor (no refinement)
-                    var lu = kit.add(-1, n, n, pair[2])
-                    kit.matrices[lu].on_device = False
-                    var piv = kit.istore(n)
-                    kit.dev_download(pair[3], kit.iaddr(piv), n)
-                    x = ld_lu_solve_run(kit, lu, kit.iaddr(piv), bm, 0, -1)
-            else:
-                # the kit's factor and solve, LU_QFIX's refinement on the kit's A when the factor is regular
-                var factor = kit.lu(am)
-                singular = factor[2]
-                var refine = singular == 0 and (qf & 4) != 0
-                x = ld_lu_solve_run(kit, factor[0], kit.iaddr(factor[1]), bm, 0, am if refine else -1)
-        if singular != 0:
-            _singular_warning(singular, stacklevel)
-        return decomp_dev_out(kit, x, _x_dims(b, n), tentries, held)
+            solved = ld_dev_solve_run(kit, a.handle, b.handle, n, nrhs)
+        if solved[1] != 0:
+            _singular_warning(solved[1], solved[2])
+        return decomp_dev_out(kit, solved[0], _x_dims(b, n), tentries, held)
     finally:
         kit.close()
 
@@ -174,9 +151,7 @@ def lstsq_dev_call(args: PythonObject, device: FunctionDevice, held: PythonObjec
         var out = LstsqOut(-1, -1, 0, -1)
         var py = Python()
         with GILReleased(py):
-            var am = kit.adopt(a.handle, m, nn, "a")
-            var bm = kit.adopt(b.handle, m, nrhs, "b")
-            out = ld_lstsq_run(kit, am, bm, rcond)
+            out = ld_dev_lstsq_run(kit, a.handle, b.handle, m, nn, nrhs, rcond)
         var resid = PythonObject(None)
         if out.resid >= 0:
             resid = decomp_dev_out(kit, out.resid, List[Int](length=1, fill=nrhs), tentries, held)
@@ -234,24 +209,14 @@ def randomized_svd_dev_call(args: PythonObject, device: FunctionDevice, held: Py
     var entries = ld_entries(device, args[8], context)
     var kit = decomp_kit_unpack(entries)
     try:
-        var u = -1
-        var s = -1
-        var vt = -1
+        # RUN (bindings/linalg_decomp_run.mojo `ld_dev_rsvd_run`: M adopted, the three device outputs, the driver)
+        var usv: Tuple[Int, Int, Int] = (-1, -1, -1)
         var py = Python()
         with GILReleased(py):
-            var x = kit.adopt(source.handle, rows, cols, "M")
-            u = kit.device_output(rows, kc)
-            s = kit.device_output(1, kc)
-            vt = kit.device_output(kc, cols)
-            # the pool ids of M, U, S and Vt replace the four addresses (unread)
-            params[10] = kit.device(x)
-            params[11] = kit.matrices[u].device
-            params[12] = kit.matrices[s].device
-            params[13] = kit.matrices[vt].device
-            ld_rsvd_run(kit, [0, 0, 0, 0], params)
-        return Python.tuple(decomp_dev_out(kit, u, [rows, kc], tentries, held),
-                            decomp_dev_out(kit, s, List[Int](length=1, fill=kc), tentries, held),
-                            decomp_dev_out(kit, vt, [kc, cols], tentries, held))
+            usv = ld_dev_rsvd_run(kit, source.handle, rows, cols, params)
+        return Python.tuple(decomp_dev_out(kit, usv[0], [rows, kc], tentries, held),
+                            decomp_dev_out(kit, usv[1], List[Int](length=1, fill=kc), tentries, held),
+                            decomp_dev_out(kit, usv[2], [kc, cols], tentries, held))
     finally:
         kit.close()
 
@@ -333,13 +298,13 @@ def lu_factor_dev_call(args: PythonObject, device: FunctionDevice, held: PythonO
     var kit = decomp_kit_unpack(entries)
     try:
         var py = Python()
-        var sf = kit.flags(DK_HAS_S_FLAGS)
-        var qf = kit.flags(DK_HAS_QFIX_FLAGS)
+        # the route word (bindings/linalg_decomp_run.mojo `ld_dev_pair_route`), read where the route words were read
+        var pair_route = ld_dev_pair_route(kit)
         var lu_out = lin_dev_new(tentries, held, [n, n], TRAIN_DEV_F32)
         var piv_out = lin_dev_new(tentries, held, List[Int](length=1, fill=n), TRAIN_DEV_I32)
         var lh = lin_dev_handle(lu_out)
         var ph = lin_dev_handle(piv_out)
-        if ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0:
+        if pair_route:
             # the resident pair: A, LU and piv in pool ids the pair's holders own (they return to the pool with it)
             var module = _decomp_module(args[1], context)
             var da = _device_buffer(kit, module, n * n, context)
@@ -348,25 +313,18 @@ def lu_factor_dev_call(args: PythonObject, device: FunctionDevice, held: PythonO
             var ids: List[Int] = [Int(py=da.id), Int(py=dlu.id), Int(py=dp.id)]
             var singular = 0
             with GILReleased(py):
-                singular = ld_dev_lu_factor_train_run(kit, a.handle, ids[0], ids[1], ids[2], n)
-                ld_pool_to_train(kit, ids[1], lh, n * n)
-                ld_pool_to_train(kit, ids[2], ph, n)
+                singular = ld_dev_lu_factor_pair_run(kit, a.handle, ids[0], ids[1], ids[2], n, lh, ph)
             if singular != 0:
                 # the device buffers return to the pool with their holders
                 _singular_warning(singular, 2)
                 return Python.tuple(lu_out, piv_out)
             return _lu_pair(lu_out, piv_out, PythonObject(None), Python.tuple(da, dlu, dp, lu_out, piv_out), context)
         # the kit's own factor (an image without the resident pair): its host step on the adopted A
-        var info = 0
-        var qfix = -1
+        var factored: Tuple[Int, Int] = (0, -1)
         with GILReleased(py):
-            var am = kit.adopt(a.handle, n, n, "a")
-            var factor = kit.lu(am)
-            info = factor[2]
-            kit.to_train(factor[0], lh)
-            ld_pivots_to_train(kit, factor[1], ph, n)
-            if info == 0 and (qf & 4) != 0:
-                qfix = am
+            factored = ld_dev_lu_factor_kit_run(kit, a.handle, n, lh, ph)
+        var info = factored[0]
+        var qfix = factored[1]
         if info != 0:
             _singular_warning(info, 2)
         if qfix >= 0:
@@ -406,40 +364,32 @@ def lu_solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonOb
     var kit = decomp_kit_unpack(entries)
     try:
         var py = Python()
-        var sf = kit.flags(DK_HAS_S_FLAGS)
-        var qf = kit.flags(DK_HAS_QFIX_FLAGS)
+        # the route words (bindings/linalg_decomp_run.mojo), read where the route words were read
+        var pair_solve_route = ld_dev_pair_solve_route(kit)
+        var qfix_route = ld_dev_qfix_route(kit)
         var dev = py_call(bi.getattr, pair, PythonObject("_dev"), PythonObject(None))
         var x = -1
-        if dev is not None and not transposed and lu is dev[3] and piv is dev[4] and (sf & 12) != 0:
+        if dev is not None and not transposed and lu is dev[3] and piv is dev[4] and pair_solve_route:
             # lu_factor's pair: LU, piv and A where the factor left them (the pair's holders own them; `dev` is
             # named below past the solve)
             var ids: List[Int] = [Int(py=dev[0].id), Int(py=dev[1].id), Int(py=dev[2].id)]
             with GILReleased(py):
-                var bm = kit.adopt(b.handle, n, nrhs, "b")
-                x = ld_dev_lu_solve_pair_run(kit, ids[0], ids[1], ids[2], bm, (sf & 4) != 0)
+                x = ld_dev_lu_solve_on_pair_run(kit, b.handle, n, nrhs, ids[0], ids[1], ids[2])
             _ = dev  # keep the pair's device holders alive through the solve above
             return decomp_dev_out(kit, x, _x_dims(b, n), tentries, held)
         # the kit's own solve (the host operand's route for any other pair): the pivots come down (n words)
         var a0 = py_call(bi.getattr, pair, PythonObject("_qfix_a"), PythonObject(None))
         var refine = (a0 is not None and not transposed and lin_is_device_array(a0, held)
-                      and (qf & 4) != 0)
+                      and qfix_route)
         var qa = LinDevOperand(-1, List[Int](), TRAIN_DEV_F32)
         if refine:
             qa = decomp_dev_matrix(a0, "a", "lu_solve", tentries, held)
             refine = qa.dim(0) == n and qa.dim(1) == n
-        var bad = False
+        var qfix_handle = qa.handle if refine else -1
         with GILReleased(py):
-            var lm = kit.adopt(l.handle, n, l.dim(1), "lu")
-            var store = ld_train_pivots_down(kit, p.handle, n)
-            if not decomp_piv_valid(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=kit.iaddr(store)), n):
-                bad = True
-            else:
-                var bm = kit.adopt(b.handle, n, nrhs, "b")
-                var am = -1
-                if refine:
-                    am = kit.adopt(qa.handle, n, n, "a")
-                x = ld_lu_solve_run(kit, lm, kit.iaddr(store), bm, 1 if transposed else 0, am)
-        if bad:
+            x = ld_dev_lu_solve_kit_run(kit, l.handle, l.dim(1), p.handle, b.handle, n, nrhs,
+                                        1 if transposed else 0, qfix_handle)
+        if x < 0:
             raise Error("piv must hold one row index in [0, n) per row")
         return decomp_dev_out(kit, x, _x_dims(b, n), tentries, held)
     finally:
