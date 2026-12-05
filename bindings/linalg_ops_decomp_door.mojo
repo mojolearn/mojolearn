@@ -44,10 +44,13 @@ from bindings.py_balanced import py_item
 from bindings.operation_names_linops import (
     LINOPS_OPN_FAMILY_LIN_QR, LINOPS_OPN_FAMILY_LIN_EIGH, LINOPS_OPN_FAMILY_LIN_SVDVALS, LINOPS_OPN_FAMILY_LIN_SVD)
 from bindings.linalg_dev_arrays_unpack import (
-    lin_train_device, lin_is_device_array, lin_dev_device, lin_dev_entries, lin_dev_operand, lin_dev_new,
-    lin_dev_handle, lin_dev_call,
+    lin_train_device, lin_is_device_array, lin_dev_device, lin_dev_entries, lin_dev_operand, lin_dev_call,
 )
 from bindings.linalg_ops_lowbit_door import lin_call, lin_provider
+from bindings.linalg_dev_out_run import lin_kit_train_output_run
+from bindings.optimizer_device_array_door import DeviceOutputLeases, shape_count
+from bindings.optimizer_descriptor_boundary_door import optimizer_provider_entries, optimizer_driver
+from bindings.optimizer_keys_unpack import optimizer_keys
 from bindings.linalg_ops_lowbit_run import LIN_OP_SVDVALS_DEV, LIN_OP_QR_R_DEV, LIN_OP_SVDVALS, LIN_OP_QR_R
 from core.train_dev_pool import TRAIN_DEV_F32
 
@@ -294,11 +297,21 @@ def _lin_pack_vector(mut kit: LinKit, m: Int, length: Int, src: LinSource, entri
 def _lin_dev_out(mut kit: LinKit, m: Int, dims: List[Int], entries: PythonObject, held: PythonObject) raises -> PythonObject:
     """PACK: a new float32 TrainDeviceArray of `dims` (one training pool handle, `lin_dev_new`) holding matrix m's
     words; a device matrix is copied device to device, a host one (a small host-made result) uploaded once."""
-    var out = lin_dev_new(entries, held, dims, TRAIN_DEV_F32)
-    var handle = lin_dev_handle(out)
+    # lane typed-core-L11 wave 6 (FW-OPT2): the allocation and the copy are one RUN
+    # (bindings/linalg_dev_out_run.mojo `lin_kit_train_output_run`) under one GIL release; was `lin_dev_new`
+    # (provider resolution, GIL release, owner publication) then the copy's release. The handle is published after
+    # it under a native lease, as `lin_dev_new` published it (the training binding of `entries`, context held[1]).
+    var nk = optimizer_keys()
+    var provider = optimizer_provider_entries(entries)
+    var driver = optimizer_driver(provider)
+    var count = shape_count(dims)
+    var handle = -1
     var py = Python()
     with GILReleased(py):
-        kit.to_train(m, handle)
+        handle = lin_kit_train_output_run(kit, m, driver, count)
+    var outputs = DeviceOutputLeases(driver, [handle])
+    var out = outputs.publish(0, py_item(entries, nk[].k_module), dims, held[1])
+    _ = provider
     return out
 
 
