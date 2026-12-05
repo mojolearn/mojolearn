@@ -41,6 +41,11 @@ from bindings.prep_encode_cats_unpack import (
     _category_record, encode_given_words, encode_min_frequency, EncodeDropGiven, encode_drop_given, encode_drop_word,
     _cmp, _check_infrequent_params,
 )
+# Lane pyout-w5-L6: the encoders' fit PACK moved unchanged to a leaf (the Prep member boundary and the public
+# encoder adapter import it without a cycle).
+from bindings.prep_encode_cats_pack import (
+    _int_list, _f32_array, encode_infrequent_fields, encode_auto_categories, encode_auto_drops, encode_drop_fields,
+)
 from providers.python.prep_imputer_public_door import imputer_public_fit, imputer_public_transform
 from providers.python.prep_spline_public_door import spline_public_fit, spline_public_transform
 from providers.python.prep_kbins_public_door import kbins_public_fit, kbins_public_transform, kbins_public_inverse
@@ -242,11 +247,7 @@ def _take2(ran: PythonObject, offset: Int, rows: Int, cols: Int, context: Python
     return xprep_take(ran[0][0], offset, rows, cols, context["output_context"])
 
 
-def _int_list(values: List[Int]) raises -> PythonObject:
-    var out = Python.list()
-    for i in range(len(values)):  # driver-loop: over fitted per-column metadata
-        _ = py_call(out.append, PythonObject(values[i]))
-    return out
+# Lane pyout-w5-L6: `_int_list` moved unchanged to bindings/prep_encode_cats_pack.mojo (imported back).
 
 
 def _list_text(values: List[Int]) -> String:
@@ -403,17 +404,7 @@ def _fit_categories_with_codes(values: PythonObject, entries: PythonObject, caps
     return (_cat_fit_pack(ran, plan, n, d, context), _take2(ran, plan.inverse, n, d, context))
 
 
-def _f32_array(values: List[Float32], context: PythonObject) raises -> PythonObject:
-    # Array.from_list(values, "<f4"); an empty list is an empty Array.
-    if len(values) == 0:
-        return classical_wrap_array(py_call(context["array_type"], "f"), Python.tuple(0), "<f4", "C", context["output_context"])
-    var out = classical_typed(Python.tuple(len(values)), "<f4", context["output_context"])
-    var dest = _ptr(out)
-    _ = out  # keep the Python object alive through the native call above
-    for i in range(len(values)):  # driver-loop: over one column's category words
-        dest[i] = values[i]
-        _ = out  # keep the Python object alive through the native call above
-    return out
+# Lane pyout-w5-L6: `_f32_array` moved unchanged to bindings/prep_encode_cats_pack.mojo (imported back).
 
 
 # ---------------------------------------------------------------- fitted category record
@@ -586,30 +577,7 @@ def _fit_infrequent(model: PythonObject, values: PythonObject, entries: PythonOb
     _ = ran^
 
 
-def encode_infrequent_fields(fields: PythonObject, lists: CatInfrequent, columns: List[List[Float32]],
-                             context: PythonObject) raises:
-    """PACK of a fitted grouping (this door's `_fit_infrequent` and the Prep
-    member): `_infrequent`, `_grouping` and infrequent_categories_ (column
-    j's infrequent category values from its fitted words `columns[j]`),
-    None for a column with no infrequent category."""
-    var infrequent = Python.list()
-    var grouping = Python.list()
-    var categories = Python.list()
-    for j in range(len(lists.infrequent)):  # driver-loop: the fitted per-column lists (feature metadata)
-        if len(lists.infrequent[j]) == 0:
-            _ = py_call(infrequent.append, PythonObject(None))
-            _ = py_call(grouping.append, PythonObject(None))
-            _ = py_call(categories.append, PythonObject(None))
-            continue
-        _ = py_call(infrequent.append, _int_list(lists.infrequent[j]))
-        _ = py_call(grouping.append, _int_list(lists.groups[j]))
-        var picked = List[Float32]()
-        for i in range(len(lists.infrequent[j])):  # driver-loop: over one column's infrequent categories
-            picked.append(columns[j][lists.infrequent[j][i]])
-        _ = py_call(categories.append, _f32_array(picked, context))
-    py_setitem(fields, "_infrequent", infrequent)
-    py_setitem(fields, "_grouping", grouping)
-    py_setitem(fields, "infrequent_categories_", categories)
+# Lane pyout-w5-L6: `encode_infrequent_fields` moved unchanged to bindings/prep_encode_cats_pack.mojo (imported back).
 
 
 def _num_text(value: PythonObject) raises -> String:
@@ -666,58 +634,8 @@ def _auto_fit(values: PythonObject, mode: PythonObject, entries: PythonObject, c
     return PythonObject(None)
 
 
-def encode_auto_categories(model: PythonObject, fields: PythonObject, state: CatAuto, context: PythonObject) raises:
-    """PACK of a restricted category fit (this door's and the Prep member's):
-    `categories_` as frozen float32 Arrays, the category record of
-    `_category_record` built from the state's block (no admission of the
-    new Arrays), `_missing`, and `_infrequent` / `_grouping` None."""
-    var b = builtin_types()
-    var categories = Python.list()
-    for j in range(state.d):  # driver-loop: over the per-column category arrays
-        _ = py_call(categories.append, _f32_array(state.column(j), context))
-    py_setitem(fields, "categories_", categories)
-    var frozen = _category_freeze(categories, context)  # hazard A: fitted categories are read-only (p3-prep)
-    var words = len(state.block)
-    var block = classical_typed(Python.tuple(words), "<f4", context["output_context"])
-    unsafe_memcpy(dest=F32P(unsafe_from_address=Int(py=classical_address(block))),
-                  src=F32P(unsafe_from_address=Int(state.block.unsafe_ptr())), count=words)
-    var size_list = Python.list()
-    for j in range(state.d):  # driver-loop: over the per-column category counts
-        _ = py_call(size_list.append, PythonObject(state.sizes[j]))
-    var record = Python.tuple(categories, py_call(b[].t_tuple, categories), block, state.kmax, py_call(b[].t_tuple, size_list),
-                              _floats(_to_floats(state.sizes), context), words)
-    var mods = NativeModules()
-    prepared_put(mods, _CAT_SLOT, model, record if frozen else PythonObject(None))
-    py_setitem(fields, "_missing", _int_list(state.missing))
-    py_setitem(fields, "_infrequent", PythonObject(None))
-    py_setitem(fields, "_grouping", PythonObject(None))
-
-
-# Lane pyout-w5-L6: `encode_drop_word` moved unchanged to bindings/prep_encode_cats_unpack.mojo (imported back).
-
-
-def encode_auto_drops(fields: PythonObject, drops: List[Int], none: Bool) raises:
-    """PACK of `onehot_auto_drops`: `_drop_after` and `drop_idx_` (the same
-    indices without grouping), None for drop=None."""
-    encode_drop_fields(fields, drops, drops, none)
-
-
-def encode_drop_fields(fields: PythonObject, after: List[Int], idx: List[Int], none: Bool) raises:
-    """PACK of a drop fit (`onehot_auto_drops`, `onehot_drop_index`; this
-    door's and the Prep member's): `_drop_after` (grouped codes) and
-    drop_idx_ (category indices), -1 as None; both None for drop=None."""
-    if none:
-        py_setitem(fields, "_drop_after", PythonObject(None))
-        py_setitem(fields, "drop_idx_", PythonObject(None))
-        return
-    var after_list = Python.list()
-    var idx_list = Python.list()
-    for j in range(len(after)):  # driver-loop: over the per-column drop indices
-        _ = py_call(after_list.append, PythonObject(None) if after[j] < 0 else PythonObject(after[j]))
-    for j in range(len(idx)):  # driver-loop: over the per-column drop indices
-        _ = py_call(idx_list.append, PythonObject(None) if idx[j] < 0 else PythonObject(idx[j]))
-    py_setitem(fields, "_drop_after", after_list)
-    py_setitem(fields, "drop_idx_", idx_list)
+# Lane pyout-w5-L6: `encode_auto_categories`, `encode_auto_drops` and `encode_drop_fields` moved unchanged to
+# bindings/prep_encode_cats_pack.mojo (imported back); `encode_drop_word` to bindings/prep_encode_cats_unpack.mojo.
 
 
 # ---------------------------------------------------------------- OrdinalEncoder
