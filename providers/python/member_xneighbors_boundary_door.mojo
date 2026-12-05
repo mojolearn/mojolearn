@@ -725,10 +725,12 @@ def _f32_block(fields: PythonObject, name: String, ndim: Int, context: PythonObj
     return admit_x(source, ndim, name, context, finite=finite)
 
 
-def _nc_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    var centroids = _f32_block(fields, "centroids_", 2, context)
-    var deviations = _f32_block(fields, "deviations_", 2, context)
-    var std = _f32_block(fields, "within_class_std_dev_", 1, context)
+def _nc_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, finite: Bool = True) raises -> Int:
+    # `finite` False (wave 6 audit A4: the public adapter's hold miss): the three float fields are not scanned,
+    # as the old door's queries read them by address (a NaN in an assigned or loaded field was not refused).
+    var centroids = _f32_block(fields, "centroids_", 2, context, finite)
+    var deviations = _f32_block(fields, "deviations_", 2, context, finite)
+    var std = _f32_block(fields, "within_class_std_dev_", 1, context, finite)
     var prior_source = py_get(fields, "class_prior_")
     if prior_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
@@ -798,11 +800,14 @@ def _lof_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, sta
     py_setitem(fields, "offset_", PythonObject(offset))
 
 
-def _lof_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan) raises -> Int:
-    var fit_x = _f32_block(fields, "_fit_X", 2, context)
-    var distances = _f32_block(fields, "_fit_dist", 2, context)
-    var densities = _f32_block(fields, "_lrd", 1, context)
-    var scores = _f32_block(fields, "negative_outlier_factor_", 1, context)
+def _lof_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan,
+    finite: Bool = True) raises -> Int:
+    # `finite` False (wave 6 audit A4: the public adapter's hold miss): no finite scan, as the old door's queries
+    # read these fields by address.
+    var fit_x = _f32_block(fields, "_fit_X", 2, context, finite)
+    var distances = _f32_block(fields, "_fit_dist", 2, context, finite)
+    var densities = _f32_block(fields, "_lrd", 1, context, finite)
+    var scores = _f32_block(fields, "negative_outlier_factor_", 1, context, finite)
     var offset_source = py_get(fields, PythonObject("offset_"))
     if offset_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
@@ -867,7 +872,10 @@ def _ocsvm_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, s
     py_setitem(fields, "fit_status_", PythonObject(0))
 
 
-def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan) raises -> Int:
+def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, plan: MemberPlan,
+    finite: Bool = True) raises -> Int:
+    # `finite` False (wave 6 audit A4: the public adapter's hold miss): no finite scan of support_vectors_ /
+    # dual_coef_, as the old door's queries read them by address.
     # A precomputed kernel (word [13]) keeps no support vectors (the door's
     # `support_vectors_` is supports x 0): its width is `n_features_in_`, the
     # fitted Gram's columns, and the vectors block is not imported.
@@ -880,9 +888,9 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
             raise Error("NotFittedError: this member is not fitted yet")
         width = Int(py=py_call(b.int, features_source))
     else:
-        vectors = _f32_block(fields, "support_vectors_", 2, context)
+        vectors = _f32_block(fields, "support_vectors_", 2, context, finite)
         width = Int(py=vectors.shape[1])
-    var dual = _f32_block(fields, "dual_coef_", 2, context)
+    var dual = _f32_block(fields, "dual_coef_", 2, context, finite)
     var support_source = py_get(fields, PythonObject("support_"))
     var gamma_source = py_get(fields, PythonObject("_gamma"))
     var offset_source = py_get(fields, PythonObject("offset_"))
@@ -1115,7 +1123,7 @@ def _schi2_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, s
     py_setitem(fields, "n_features_in_", PythonObject(features))
 
 
-def _schi2_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def _schi2_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, finite: Bool = True) raises -> Int:
     """A state from `random_weights_` (the stored `_random_weights`, else a
     public `random_weights_` field, as the door's getter) and `random_offset_`.
     A pending `_schi2_z` (the FAST lazy form) is not imported."""
@@ -1124,8 +1132,10 @@ def _schi2_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) 
     var name = String("_random_weights")
     if not py_contains(fields, PythonObject(name)):
         name = String("random_weights_")
-    var weights = _f32_block(fields, name, 2, context)
-    var offset = _f32_block(fields, "random_offset_", 1, context)
+    # `finite` False (wave 6 audit A4: the public adapter's hold miss): no finite scan, as the old transform read
+    # both arrays by address.
+    var weights = _f32_block(fields, name, 2, context, finite)
+    var offset = _f32_block(fields, "random_offset_", 1, context, finite)
     var call = member_new(plan)
     try:
         call.block = SC_BLOCK_WEIGHTS
@@ -1170,9 +1180,11 @@ def _imputer_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan,
     py_setitem(fields, "n_features_in_", PythonObject(features))
 
 
-def _imputer_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    """A state from `_fit_X`, `_valid` and `_miss_cols`."""
-    var rows = _f32_block(fields, "_fit_X", 2, context)
+def _imputer_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, finite: Bool = True) raises -> Int:
+    """A state from `_fit_X`, `_valid` and `_miss_cols`. `finite` False (wave 6 audit A4: the public adapter's
+    hold miss): `_fit_X` is not scanned: its NaN missing entries are the fitted data, and the old door's transform
+    read it by address."""
+    var rows = _f32_block(fields, "_fit_X", 2, context, finite)
     var valid_source = py_get(fields, PythonObject("_valid"))
     var miss_source = py_get(fields, PythonObject("_miss_cols"))
     if valid_source is None or miss_source is None:

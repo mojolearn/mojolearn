@@ -86,7 +86,8 @@ from std.python._cpython import GILReleased
 from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_NO_ARRAY,
+    MemberHeldView, member_held_route_plan, MEMBER_HELD_NO_ARRAY, member_held_key, member_held_object_keep,
+    member_held_view_identify, member_held_object_view,
 )
 from bindings.classical_validate_unpack import classical_view
 from bindings.py_scalars import builtin_types
@@ -572,12 +573,17 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     # No reference rows kept (prediction_data False): the view word MEMBER_HELD_NO_ARRAY, never a data address
     # and never the -1 `_agglo_field_address` answers for an absent or unreadable `_fit_X`, so no field hits a
     # state without rows (an assigned `_fit_X` is admitted and imported, with the old door's refusals).
-    var views: List[Int] = [labels_address, refs_address if ref_rows > 0 else MEMBER_HELD_NO_ARRAY]
     # A lent cast X is pinned by the owner for the state's life (it reads those rows); none kept: no pin.
     var kept = pins + Python.tuple(x_lent) if (x_lent is not None and ref_rows > 0) else pins
-    var owner = member_held_view_keep(model, estimators, context, kept, plan, state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): labels_ and _fit_X are keyed
+    # on their data address AND the identity of the published view (each view is the field itself: premise 1).
+    var owner = member_held_object_keep(model, estimators, context, kept, plan, state, List[Float64]())
     var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context)
     var fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context) if ref_rows > 0 else PythonObject(None)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, labels, labels_address)
+    member_held_key(keys, fit_x, refs_address if ref_rows > 0 else MEMBER_HELD_NO_ARRAY)
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         agglo_publish(fields, "labels_", labels, context)
         agglo_publish(fields, "_fit_X", fit_x, context)
@@ -705,8 +711,10 @@ def _agglo_hold(model: PythonObject, fields: PythonObject, refs_source: PythonOb
     views."""
     var nk = cluster_keys()
     var label_source = py_get(fields, nk[].k_labels_)
-    var views: List[Int] = [_agglo_field_address(label_source), _agglo_field_address(refs_source)]
-    var held = member_held_view(model, estimators, context, views, List[Float64]())
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, label_source, _agglo_field_address(label_source))
+    member_held_key(keys, refs_source, _agglo_field_address(refs_source))
+    var held = member_held_object_view(model, estimators, context, keys, List[Float64]())
     if held.published:
         return held^
     var refs_pin = ArrayPin()

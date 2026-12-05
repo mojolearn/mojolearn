@@ -45,7 +45,8 @@ from bindings.cluster_native_door import _reference_queries
 from bindings.family_raw_attr_pack import family_raw_get
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 # KernelDensity's public adapter (lane typed-core-L4 wave 5; the section at the end of this file).
 from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
@@ -517,9 +518,11 @@ def _dbscan_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [components_address, indices_address, core_labels_address]
     var words: List[Float64] = [Float64(metric), eps, 1.0 if predicting else 0.0]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the three core arrays are keyed
+    # on their data address AND the identity of the published object (each view is the field itself: premise 1),
+    # after they are published below.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
     if fit:
         dbscan_publish(fields, "n_iter_", PythonObject(n_iter), context)
         dbscan_publish(fields, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context),
@@ -541,6 +544,11 @@ def _dbscan_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     dbscan_publish(fields, "core_sample_indices_", indices, context)
     dbscan_publish(fields, "components_", components, context)
     dbscan_publish(fields, "_core_labels", core_labels, context)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, components, components_address)
+    member_held_key(keys, indices, indices_address)
+    member_held_key(keys, core_labels, core_labels_address)
+    member_held_view_identify(owner, keys, List[Int]())
     return owner
 
 
@@ -615,11 +623,14 @@ def _dbscan_hold(model: PythonObject, fields: PythonObject, components: PythonOb
     into a new state (`density_member_state`: the same core arrays the old
     predict read by address), kept, and the three fields re-pointed to its
     frozen views."""
-    var views: List[Int] = [_dbscan_field_address(components),
-        _dbscan_field_address(family_raw_get(model, "core_sample_indices_")),
-        _dbscan_field_address(family_raw_get(model, "_core_labels"))]
+    var indices_source = family_raw_get(model, "core_sample_indices_")
+    var core_labels_source = family_raw_get(model, "_core_labels")
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, components, _dbscan_field_address(components))
+    member_held_key(keys, indices_source, _dbscan_field_address(indices_source))
+    member_held_key(keys, core_labels_source, _dbscan_field_address(core_labels_source))
     var words: List[Float64] = [Float64(metric), eps, 1.0]
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     var pins = PythonObject(None)
@@ -748,11 +759,17 @@ def _kde_borrow_keep(model: PythonObject, binding: PythonObject, context: Python
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [_kde_field_address(x_field),
-        _kde_field_address(w_field) if w_field is not None else MEMBER_HELD_NO_ARRAY]
     var words = plan.params.copy()
     var kept = Python.tuple(pins, x_field, x, w_field, w)
-    return member_held_view_keep(model, binding, context, kept, plan, call.state, views^, words^)
+    # THE OBJECT KEY, case (b) (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the fields `_x` and
+    # `_w` are kept as they are, keyed on their data address AND identity; the owner PINS both (`kept`), so
+    # neither identity can be reused while the record holds it. No `_w`: (MEMBER_HELD_NO_ARRAY, None).
+    var owner = member_held_object_keep(model, binding, context, kept, plan, call.state, words^)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, x_field, _kde_field_address(x_field))
+    member_held_key(keys, w_field, _kde_field_address(w_field) if w_field is not None else MEMBER_HELD_NO_ARRAY)
+    member_held_view_identify(owner, keys, List[Int]())
+    return owner
 
 
 def kde_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
@@ -806,9 +823,10 @@ def _kde_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     """THE VIEW HOLD of a query (see the section notes). A miss revalidates on a resident image (the old
     door's changed-key rule), admits `_x` / `_w` as float32 (no finite test: the old door read them by
     address), and re-borrows them in a new held state."""
-    var views: List[Int] = [_kde_field_address(x_field),
-        _kde_field_address(w_field) if w_field is not None else MEMBER_HELD_NO_ARRAY]
-    var held = member_held_view(model, binding, context, views, words)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, x_field, _kde_field_address(x_field))
+    member_held_key(keys, w_field, _kde_field_address(w_field) if w_field is not None else MEMBER_HELD_NO_ARRAY)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     var pins = PythonObject(None)
