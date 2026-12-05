@@ -52,7 +52,7 @@ from core.member_abi import (
 )
 
 
-def _gbdt_x(fields: PythonObject, X: PythonObject, category_map: PythonObject, layout: Bool,
+def _gbdt_x(fields: PythonObject, X: PythonObject, category_map: PythonObject, layout: Bool, host_ctr: Bool,
     context: PythonObject) raises -> AdmittedX:
     """The door's `_fitted_x` (moved; its fitted test is the caller's): a model fitted with cat_features admits
     its categorical columns like the fit's (numbers, text or None) and codes them through the map, searched in
@@ -71,6 +71,10 @@ def _gbdt_x(fields: PythonObject, X: PythonObject, category_map: PythonObject, l
     var x = trees_forest_x(X, "X", context) if layout else admit_f32(X, 2, "X", context, order="F", finite=False)
     var fitted = _int(py_item(fields, nk[].k_n_features_in_))
     if x.cols != fitted:
+        if host_ctr:
+            # The door's CPU CTR route (`host_tree_ctr_predict` -> `host_gbdt_predict`) refused a model without
+            # a category map in the host door's words (wave 5 audit A3: failure path only).
+            raise Error("X feature count differs from the fitted GBDT model")
         raise Error("mojolearn: model was fitted on " + String(fitted) + " features, got " + String(x.cols))
     return x^
 
@@ -130,7 +134,7 @@ def gbdt_predict(model: PythonObject, X: PythonObject, context: PythonObject) ra
     var category_map = py_get(fields, nk[].k_category_map_)
     var held = _gbdt_hold(model, fields, text, category_map, table, context)
     var dim = _int(py_item(fields, nk[].k_approx_dim_))
-    var x = _gbdt_x(fields, X, category_map, _x_resident(held), context)
+    var x = _gbdt_x(fields, X, category_map, _x_resident(held), held.plan.route.has_fourth, context)
     var rows = x.rows
     var out = admitted_vector(rows * dim, "<f4", context)
     var call = _gbdt_call(held, x, 0)
@@ -163,7 +167,7 @@ def gbdt_predict_proba(model: PythonObject, X: PythonObject, context: PythonObje
     var category_map = py_get(fields, nk[].k_category_map_)
     var held = _gbdt_hold(model, fields, text, category_map, table, context)
     var width = _int(py_item(fields, nk[].k_n_classes_)) if multi else 2
-    var x = _gbdt_x(fields, X, category_map, _x_resident(held), context)
+    var x = _gbdt_x(fields, X, category_map, _x_resident(held), held.plan.route.has_fourth and not multi, context)
     var rows = x.rows
     var out: PythonObject
     var call = _gbdt_call(held, x, 0)
@@ -214,7 +218,8 @@ def gbdt_predict_classes(model: PythonObject, X: PythonObject, context: PythonOb
     # The door's `_multi_output_symmetric`, read where it read it (a fast image, a multi-output loss).
     if held.plan.route.mode == 0 and not _is_binary(loss) and _multi_output_symmetric(fields, model):
         flags |= GB_FLAG_SYMMETRIC
-    var x = _gbdt_x(fields, X, category_map, _x_resident(held), context)
+    var x = _gbdt_x(fields, X, category_map, _x_resident(held), held.plan.route.has_fourth and _is_binary(loss),
+                    context)
     var rows = x.rows
     var out = admitted_vector(rows, "<i8", context)
     var call = _gbdt_call(held, x, flags)
@@ -255,7 +260,7 @@ def _adapter_binary(model: PythonObject, X: PythonObject, probabilities: Bool, c
     var table = gbdt_table(own, context)
     var category_map = py_get(own, nk[].k_category_map_)
     var held = _gbdt_hold(learner, own, text, category_map, table, context)
-    var x = _gbdt_x(own, X, category_map, _x_resident(held), context)
+    var x = _gbdt_x(own, X, category_map, _x_resident(held), held.plan.route.has_fourth, context)
     var rows = x.rows
     var call = _gbdt_call(held, x, GB_FLAG_BINARY_OUT)
     var output: PythonObject

@@ -117,10 +117,11 @@ def _linear_strengths_values(fields: PythonObject) raises -> Array[Float64, 2]:
 
 
 # ---------------------------------------------------------------- deleted
-# The fit and query UNPACK of the old public door (`_class_weight_message`,
-# `_qn_row_weights`, `LinearSvrFitUnpacked` / `linear_svr_fit_unpack`,
+# The fit and query UNPACK of the old public door (`_qn_row_weights`, `LinearSvrFitUnpacked` / `linear_svr_fit_unpack`,
 # `LinearSvcFitUnpacked` / `linear_svc_fit_unpack`, `LinearSvcCodesUnpacked` /
 # `linear_svc_codes_unpack`) is deleted (lane typed-core-L2, wave 4; recoverable
 # at f2ed0dbf1e): the public operations are the LinearSvm member's
 # (providers/python/member_linear_svm_boundary_door.mojo THE PUBLIC DOOR), whose
 # class weights are core/member_class_weight.mojo's (the same plan and product).
+# `_class_weight_message` moved whole to bindings/member_class_weight_unpack.mojo,
+# its one caller (lane typed-core-L2, wave 5).

@@ -156,7 +156,7 @@ from bindings.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_EXPORT_BYTES,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_DECISION,
     MEMBER_OP_SCORE,
@@ -173,7 +173,7 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.metrics_entry_table import MR_R2
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV2"
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV3"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -369,7 +369,7 @@ comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
@@ -481,7 +481,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -522,7 +522,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused. A released slot's fitted state is dropped by the
     caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1960,6 +1960,11 @@ def _binary_out(slot: _SlotPtr, call: _CallPtr, probabilities: Bool, dst: Int) r
     route `_apply` takes), the adapter's finiteness refusal, then the image's
     XG_BINARY transform. X is checked by the caller."""
     var rows = call[].x.rows
+    # The adapter's margins check before any write (wave 5 audit A3): a learner of more than one output column
+    # was refused by the door's `ndim != 1` test in these words (zero rows included); `raw` below holds one
+    # word per row, so the learner's rows x dim scores must never be written into it.
+    if slot[].dim != 1:
+        raise Error("Classifier margins must be finite scalar Float32 values")
     if rows == 0:
         return
     var raw = List[Float32](length=rows, fill=0.0)
@@ -1986,10 +1991,13 @@ def _sigmoid_pair(slot: _SlotPtr, call: _CallPtr, dst: Int) raises:
         if width != 2:
             raise Error("RuntimeError: mojolearn: predict_proba wrote width " + String(width) + ", expected 2")
         return
-    var raw32 = List[Float32](length=max(rows, 1), fill=0.0)
+    # The raw scores are rows x approx_dim words (the door's `gbdt_predict` output, widened whole): sized so a
+    # state whose dimension is not 1 never writes past the buffer (wave 5 audit A3: it was rows words).
+    var count = rows * slot[].dim
+    var raw32 = List[Float32](length=max(count, 1), fill=0.0)
     _ = _apply(slot, call, _PREDICT_RAW, Int(raw32.unsafe_ptr()))
-    var raw = List[Float64](length=max(rows, 1), fill=0.0)
-    _widen(Int(raw32.unsafe_ptr()), Int(raw.unsafe_ptr()), rows)
+    var raw = List[Float64](length=max(count, 1), fill=0.0)
+    _widen(Int(raw32.unsafe_ptr()), Int(raw.unsafe_ptr()), count)
     var wrote: Int
     if slot[].kind == _KIND_HOST and call[].route.has_fourth:
         # HostGBDT (wave 4g): its door's FH_GBDT_SIGMOID_PAIR on the forest host image (module flag note).
@@ -2383,7 +2391,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(block)
-    if block == MEMBER_BLOCK_FAMILY:
+    if block == MEMBER_BLOCK_FAMILY and (call[].flags & MEMBER_EXPORT_BYTES) != 0:
+        # MEMBER_EXPORT_BYTES (wave 5 audit A3): the model text as the state keeps it, its UTF-8 bytes in place
+        # (MEMBER_U8, 1 x byte count), for a PACK that copies them once into the public str. Before, the public
+        # fit PACKs read the int32 block below: a second copy of the whole text, kept in the slot (`x_text`) for
+        # the state's life.
+        var nbytes = slot[].text.byte_length()
+        call[].dst = MemberMatrix(Int(slot[].text.unsafe_ptr()), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
+    elif block == MEMBER_BLOCK_FAMILY:
         var nbytes = slot[].text.byte_length()
         if len(slot[].x_text) * 4 < nbytes or len(slot[].x_text) == 0:
             slot[].x_text = List[Int32](length=max((nbytes + 3) // 4, 1), fill=0)
@@ -2711,5 +2726,5 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 2].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 3].get_or_create_ptr()
     member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])
