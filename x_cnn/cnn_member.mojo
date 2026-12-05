@@ -92,7 +92,7 @@ from core.member_families import MEMBER_FAMILY_CNN
 from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
 from sequence.neural_model_dispatch import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CLOSE
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
@@ -142,6 +142,9 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
     var scope0: Int
     var scope1: Int
     var session_entry: EntryRef
+    # The predict claim (round 3 R3-NN; V4): one word, 0 free, 1 while a predict holds the session record above
+    # (`_predict_into`). A heap word so its address stays put when the slot is copied into its chunk.
+    var claim: List[Int64]
 
     def __init__(out self):
         self.generation = 0
@@ -160,6 +163,7 @@ struct CnnMemberSlot(Copyable, Movable, Defaultable):
         self.scope0 = 0
         self.scope1 = 0
         self.session_entry = entry_ref_unresolved()
+        self.claim = List[Int64](length=1, fill=Int64(0))
 
 
 struct CnnMemberStore(Defaultable, Movable):
@@ -177,7 +181,8 @@ struct CnnMemberStore(Defaultable, Movable):
 
 
 # V3 (audit XC, wave 6): CnnMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV3", 3]
+# V4 (round 3 R3-NN): CnnMemberSlot gained `claim` (the predict claim word).
+comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV4", 4]
 
 comptime _SlotP = MutPointer[CnnMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -404,25 +409,70 @@ def _predict_into(slot: _SlotP, call: _CallP, codes: Bool) raises:
         _dense(call[].dst, MEMBER_F32, "the probability buffer")
         if call[].dst.rows != n or call[].dst.cols != slot[].classes:
             raise Error("ValueError: the probability buffer holds one row of class probabilities per row of X")
-    if slot[].sid == 0:
-        var route = call[].route
-        var entry = XseqNeuralEntry(route.entry.call, route.entry.word)
-        var scope = List[Int](length=2, fill=0)
-        var addresses = cnnclf_run_open_addresses(Int(scope.unsafe_ptr()), _array_addresses(slot))
-        var sid = xseq_neural_run_call(entry, CNN_OPEN, addresses, cnnclf_run_open_ints(_plan(slot, 1)),
-            List[Float64]())
-        slot[].sid = sid
-        slot[].scope0 = scope[0]
-        slot[].scope1 = scope[1]
-        slot[].session_entry = route.entry
-    cnnclf_run_check_session(slot[].sid, 2)
-    var entry = XseqNeuralEntry(slot[].session_entry.call, slot[].session_entry.word)
+    # THE CLAIM (round 3 R3-NN, orchestrator decision): the slot's resident session is used by ONE predict at a
+    # time. One try-claim (a compare-exchange, never a wait): the winner opens the slot's session if none is open
+    # and predicts on it; only a claim holder reads or writes the session record (sid, scope, entry), so no reader
+    # sees it half written. A predict that loses the claim (another thread is inside this state's predict) opens a
+    # PRIVATE session, predicts on it and closes it: the old door's rule for a concurrent predict (f2ed0dbf1e
+    # bindings/xcnn_classifier_native_door.mojo `_run_predict`: the record was taken out of the registry, so a
+    # second predict opened its own session and closed it). Before, two predicts could open two sessions (one
+    # never closed) and replay on one session's scratch at once. The claim is released on every exit.
+    var claim = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].claim.unsafe_ptr())
+    var owned = shared_slot_try_lock(claim)
+    try:
+        if owned:
+            if slot[].sid == 0:
+                var scope = List[Int](length=2, fill=0)
+                var sid = _open_session(slot, call[].route, scope)
+                slot[].sid = sid
+                slot[].scope0 = scope[0]
+                slot[].scope1 = scope[1]
+                slot[].session_entry = call[].route.entry
+            _predict_on(slot, call, n, codes, slot[].sid, slot[].scope0, slot[].scope1, slot[].session_entry)
+        else:
+            var private_scope = List[Int](length=2, fill=0)
+            var private_sid = _open_session(slot, call[].route, private_scope)
+            try:
+                _predict_on(slot, call, n, codes, private_sid, private_scope[0], private_scope[1],
+                            call[].route.entry)
+            except error:
+                try:
+                    _close_private(call[].route.entry, private_sid, private_scope)
+                except:
+                    pass  # the predict's own error is the one raised
+                raise error^
+            _close_private(call[].route.entry, private_sid, private_scope)
+    finally:
+        if owned:
+            shared_slot_unlock(claim)
+
+
+def _open_session(slot: _SlotP, route: DeviceRoute, mut scope: List[Int]) raises -> Int:
+    """CNN_OPEN of the slot's learned arrays on `route`: the new session id; `scope` receives its two scope
+    words."""
+    var entry = XseqNeuralEntry(route.entry.call, route.entry.word)
+    var addresses = cnnclf_run_open_addresses(Int(scope.unsafe_ptr()), _array_addresses(slot))
+    return xseq_neural_run_call(entry, CNN_OPEN, addresses, cnnclf_run_open_ints(_plan(slot, 1)), List[Float64]())
+
+
+def _close_private(session_entry: EntryRef, sid: Int, scope: List[Int]) raises:
+    """SESSION_CLOSE of a private session `_predict_into` opened for one predict (its claim was taken)."""
+    var entry = XseqNeuralEntry(session_entry.call, session_entry.word)
+    var addresses: List[Int] = [sid]
+    _ = xseq_neural_run_call(entry, SESSION_CLOSE, addresses, scope, List[Float64]())
+
+
+def _predict_on(slot: _SlotP, call: _CallP, n: Int, codes: Bool, sid: Int, scope0: Int, scope1: Int,
+                session_entry: EntryRef) raises:
+    """One CNN_PREDICT of the call's rows on session `sid` (its scope words and entry)."""
+    cnnclf_run_check_session(sid, 2)
+    var entry = XseqNeuralEntry(session_entry.call, session_entry.word)
     # THE RESIDENT ROUTE: a store slot X carries its row width as the
     # descriptor's seventh word (sequence/cnn_classifier_program.mojo).
     var held = seq_rows_open(call, 0, _NAME)
     try:
         var addresses: List[Int] = [held.x, call[].dst.data]
-        var ints = cnnclf_run_predict_ints(slot[].scope0, slot[].scope1, slot[].sid, n, codes)
+        var ints = cnnclf_run_predict_ints(scope0, scope1, sid, n, codes)
         if held.x < 0:
             ints.append(_features(slot))
         _ = xseq_neural_run_call(entry, CNN_PREDICT, addresses, ints, List[Float64]())
