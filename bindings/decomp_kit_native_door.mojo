@@ -18,8 +18,7 @@ from bindings.decomp_device_route_door import (
 )
 from core.device_route import device_vendor_word, device_mode_word
 from bindings.py_cpython_table import cpython_table
-from bindings.native_loaded_module_door import native_loaded_module, NativeModules
-from bindings.native_prepared_owner_unpack import prepared_drop
+from bindings.native_loaded_module_door import native_loaded_module
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.py_balanced import py_call, py_get, py_type, py_contains, py_setattr, py_fields
@@ -303,12 +302,6 @@ def decomp_freeze_array(array: PythonObject) raises:
         py_setattr(array, "_readonly", PythonObject(True))
 
 
-# The prepared-registry slot of the old door-side resident record (dropped at
-# a fit by `decomp_resident_drop`; no live code writes it since wave 6, see
-# the TOMBSTONE-NOTE below).
-comptime _DK_RESIDENT_SLOT = "decomp_resident_operands_v1"
-
-
 # TOMBSTONE: DecompMatrix and the Python-holding DecompKit (its entries dict, output context,
 # one Python Array per matrix, input owners and query model) deleted 2026-11-12 by lane
 # entangled-decompkit; the typed DKit (bindings/decomp_kit_run.mojo) is the kit, the door
@@ -323,9 +316,8 @@ comptime _DK_RESIDENT_SLOT = "decomp_resident_operands_v1"
 # query keeps now live in the member states (core/xdecomp_member.mojo
 # `_kit_operand` / `_kit_keep_gram`, x_decomp/pls_member.mojo), each with its
 # own lifetime; what stays here is the read-only rule the member doors apply
-# before a state is built over a fitted array (`decomp_resident_freeze`), the
-# GPU-binding test (`decomp_resident_binding`) and the drop of a model's old
-# prepared-registry record at a fit (`decomp_resident_drop`).
+# before a state is built over a fitted array (`decomp_resident_freeze`) and the
+# GPU-binding test (`decomp_resident_binding`).
 # ---------------------------------------------------------------------------
 # TOMBSTONE-NOTE (lane typed-core-L1, wave 6 FW-MISC): the door-side resident record (`decomp_resident_generation`,
 # `decomp_resident_frozen`, `decomp_resident_find`, `decomp_resident_hold`, `decomp_door_resident_hit`,
@@ -333,7 +325,12 @@ comptime _DK_RESIDENT_SLOT = "decomp_resident_operands_v1"
 # and free plus a Python dict of capsules per model) had no caller left: every query that kept a fitted operand on the
 # device moved onto a member, which keeps it in its state (core/xdecomp_member.mojo:1557 `_kit_operand`, :1575
 # `_kit_keep_gram`, :3389). Only import lines named them (bindings/dict_learning_native_pack.mojo,
-# dict_learning_native_unpack.mojo). Recoverable at the parent of this commit.
+# dict_learning_native_unpack.mojo). Recoverable at 98d568b820^.
+# TOMBSTONE-NOTE (audit lane AMISC, wave 6): `decomp_resident_drop` and its prepared-registry slot
+# `_DK_RESIDENT_SLOT` ("decomp_resident_operands_v1") went with the record they dropped: nothing wrote it after
+# 98d568b820, so the three calls in providers/python/member_xdecomp_boundary_door.mojo (RP fit and pack, ALS fit)
+# dropped nothing (one registry lookup per fit). Whole-repo rg: no other reference. Recoverable at the parent of
+# this commit.
 
 
 def decomp_resident_freeze(source: PythonObject) raises -> Bool:
@@ -349,16 +346,6 @@ def decomp_resident_freeze(source: PythonObject) raises -> Bool:
     _ = fitted_freeze_any(source)
     decomp_freeze_array(source)
     return True
-
-
-def decomp_resident_drop(owner: PythonObject) raises:
-    """Drop the model's old door-side resident record (a fit is about to
-    publish new fitted arrays). No live code writes that record since wave 6
-    (the member states keep their device copies), so this finds none; its
-    three callers (providers/python/member_xdecomp_boundary_door.mojo) are
-    the family's to remove."""
-    var mods = NativeModules()
-    prepared_drop(mods, _DK_RESIDENT_SLOT, owner)
 
 
 def _decomp_key(entries: PythonObject) raises -> EntryRef:
