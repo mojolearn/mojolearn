@@ -93,6 +93,17 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
     """`encode_auto_categories` whose record also keeps `owner` as its eighth word (lane pyout-w5-L6, THE CATEGORY
     RECORD HOLD of the public encoder adapter, providers/python/prep_encoder_public_door.mojo: the held member owner of
     this fit; None: a seven-word record, as before). The same one registry write."""
+    encode_categories_record(model, fields, state, context, owner)
+    py_setitem(fields, "_missing", _int_list(state.missing))
+    py_setitem(fields, "_infrequent", PythonObject(None))
+    py_setitem(fields, "_grouping", PythonObject(None))
+
+
+def encode_categories_record(model: PythonObject, fields: PythonObject, state: CatAuto, context: PythonObject,
+                             owner: PythonObject) raises:
+    """`categories_` (frozen float32 Arrays) and the category record of a fitted category state, keeping `owner`
+    (None: none): `encode_auto_categories` before its `_missing` / grouping fields (lane pyout-w5-L6, split unchanged;
+    TargetEncoder's PACK writes these two only)."""
     var b = builtin_types()
     var categories = Python.list()
     for j in range(state.d):  # driver-loop: over the per-column category arrays
@@ -113,9 +124,6 @@ def encode_auto_categories(model: PythonObject, fields: PythonObject, state: Cat
         Python.tuple(categories, items, block, state.kmax, sizes, size_words, words, owner))
     var mods = NativeModules()
     prepared_put(mods, _CAT_SLOT, model, record if frozen else PythonObject(None))
-    py_setitem(fields, "_missing", _int_list(state.missing))
-    py_setitem(fields, "_infrequent", PythonObject(None))
-    py_setitem(fields, "_grouping", PythonObject(None))
 
 
 def encode_auto_drops(fields: PythonObject, drops: List[Int], none: Bool) raises:

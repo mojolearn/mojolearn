@@ -5,8 +5,10 @@ PolynomialFeatures (kind 4), QuantileTransformer (kind 5) and
 PowerTransformer (kind 6), SimpleImputer (kind 7), KBinsDiscretizer (kind 8),
 SplineTransformer (kind 9), OrdinalEncoder (kind 10) and OneHotEncoder
 (kind 11), the encoders in the restricted form (categories='auto', no
-infrequent grouping); TargetEncoder and
-IterativeImputer are not published (see the boundary file for each blocker).
+infrequent grouping); TargetEncoder (kind 12, lane pyout-w5-L6: its public
+adapter's two-call fit, the flags' note at PREP_TARGET_CATEGORIES; no meta
+caller admits it yet); IterativeImputer is not published (see the boundary
+file).
 
 One entry, `prep_member_v2`, published by each preprocessing image beside
 the scaler member (`prep_member_publish`, bindings/_mojolearn_preprocessing.mojo
@@ -148,6 +150,16 @@ handle words and fitted lists, in the caller's arena), PREP_ENC_CODES_GIVEN
 (the C08 fit's codes), PREP_EXPORT_REFUSED (a refused fit's categories),
 and FIT under MEMBER_DST_ARENA (the C08 fit in the caller's arena,
 `prep_cat_codes_fit_words`); each note is beside its flag.
+MEMBER_OP_NEW parameters, TargetEncoder (Float64 words, 17 + sections; lane
+pyout-w5-L6): [0] kind 12, [1] / [2] / [3] as OrdinalEncoder's (the C08
+route is `x_prep_c08_routes` bit 1), [4] the codes stay in device scratch
+(`x_prep_target_scratch` on the fast image) 0 / 1, [5] the host column's
+te_enc grouping (`x_prep_host_column`) 0 / 1, [6] smooth (-1 'auto'), [7]
+fit_transform's cv folds, [8] / [9] its seed low / high 32-bit words, [10]
+shuffle 0 / 1 ([7..10] 0 for a fit), then the shared words at t = 11 (no
+grouping, no drops: only the given category lists). Transform: n_features_in_
+x T columns, float32. Its FIT is two calls (PREP_TARGET_CATEGORIES,
+PREP_TARGET_RUN).
 
 MaxAbsScaler's direct fit (`maxabs_fit_direct`, x_prep/fastmaxabs.mojo, the
 measured PREP3_MAXABS route of the public door; lane pyout-w4-L6) is a member
@@ -226,6 +238,10 @@ OneHotEncoder: OrdinalEncoder's blocks 1-3, then
   4 `PREP_BLOCK_ANCHOR` float32 features (`_drop_after`: the dropped code after the grouping, -1 none)
   5 empty, 6 / 7 as OrdinalEncoder's
   8 `PREP_BLOCK_DROP_IDX` float32 features (drop_idx_, -1 None; 1 x 0 for drop=None)
+TargetEncoder (lane pyout-w5-L6):
+  0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, kmax, T, cmax]
+  1 `PREP_BLOCK_CENTER` / 2 `PREP_BLOCK_SCALE`: the category block and sizes, as OrdinalEncoder's
+  3 `PREP_BLOCK_EXTRA` float32 d x cmax x T (`_enc`), 4 `PREP_BLOCK_ANCHOR` float32 T x 2 (`_meta`)
 MEMBER_BLOCK_NOTICES (by name, every kind; OneHotEncoder only sets it): the
 last fit_transform's or transform's MEMBER_NOTICE_ONEHOT_UNKNOWN words.
 
@@ -273,6 +289,10 @@ from bindings.prep_encode_cats_run import (
     CAT_FIT_PACK_PRESENT, cat_list_max,
 )
 from x_prep.cat_cls2 import CAT_PACK_OPS
+from bindings.prep_encode_target_run import (
+    TargetFit, TargetApply, target_fit_stage, target_transform_stage, TE_FOLDS_NONE, TE_FOLDS_STAGED, TE_FOLDS_GIVEN,
+)
+from bindings.prep_encode_select_run import score_integral_stage
 from bindings.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
     ordinal_auto_refusal, ord_number_text,
@@ -380,7 +400,30 @@ comptime PREP_ENC_CODES_GIVEN = 562949953421312
 # door had written its categories and grouping (an OrdinalEncoder code clash, a OneHotEncoder drop not found) keeps
 # those blocks in the (unfitted) state; this flag exports them by name (CENTER, SCALE, EXTRA, GROUPS, INFREQUENT and
 # SCALARS). Without it an unfitted state refuses every export, as before. The next fit, import or free clears them.
+# TargetEncoder (kind 12): the categories its PREP_TARGET_CATEGORIES FIT kept, the same blocks.
 comptime PREP_EXPORT_REFUSED = PREP_KBINS_WIDTHS_GIVEN
+#: TargetEncoder (lane pyout-w5-L6, wave 5b; the encode door's `_target_run` / `_target_transform`).
+comptime PREP_KIND_TARGET = 12
+#: TargetEncoder's fixed words; the given category lists follow (the encoders' shared words at t = 11).
+comptime PREP_TARGET_PARAM_COUNT = 17
+comptime PREP_ENC_TAIL_TARGET = 11
+#: The per-call words of TargetEncoder's second FIT (PREP_TARGET_RUN), after its NEW words.
+comptime PREP_TARGET_CALL_WORDS = 7
+# FIT flags of TargetEncoder (kind 12 only; lane pyout-w5-L6, the Prep-family bits 2^48 / 2^49 on FIT; default off).
+# Its fit is the door's two programs, one call each, so that the second runs in the caller's arena (the door's
+# `_take2` of the fit_transform output: a view of a large mapped arena, no copy), sized from the first's categories:
+# PREP_TARGET_CATEGORIES: the category fit only (auto, given, or the C08 program in the caller's arena under
+#   MEMBER_DST_ARENA, its (n, d) codes left there at the word `call.value` answers); with `call.y` given (a dense
+#   host float32 / float64 vector) first the door's `_all_integral` program over it: `call.out_cols` 1 when every
+#   value is finite and an integer, 0 when not, -1 without y. The state keeps the categories, unfitted.
+# PREP_TARGET_RUN: the target program over those categories (`target_fit_stage`) in the caller's arena
+#   (MEMBER_DST_ARENA, `prep_target_fit_dst_words`); `call.params` = the NEW words, then PREP_TARGET_CALL_WORDS words
+#   [y kind 0 continuous / 1 class codes, T outputs, K classes, folds kind (TE_FOLDS_*), n_folds, apply 0 / 1, the
+#   C08 codes 0 / 1]; `call.x` X (or, codes 1, the C08 codes, n x d float32), `call.y` the target (float32 n words,
+#   or the int32 class codes), `call.weights` the given int32 folds (TE_FOLDS_GIVEN). `call.value`: the applied
+#   block's word (apply). The state is then fitted: the encodings and the statistics of the full data.
+comptime PREP_TARGET_CATEGORIES = PREP_KBINS_WIDTHS_GIVEN
+comptime PREP_TARGET_RUN = PREP_ENC_CODES_GIVEN
 
 comptime PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY
 comptime PREP_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 1
@@ -752,6 +795,61 @@ def prep_cat_codes_fit_words(n: Int, d: Int, work_on: Bool, route_flags: Int) ->
     return _enc_arena_words(prog, route_flags)
 
 
+def prep_target_fit_request(n: Int, d: Int, words: List[Float64], call_words: List[Float64], sizes: List[Int],
+    block_words: Int, target_words: Int, folds_words: Int) -> TargetFit:
+    """TargetEncoder's target program request (the encode door's `_target_run`), one function for the member's
+    PREP_TARGET_RUN FIT and the caller's arena layout (`prep_target_fit_dst_words`): `words` the NEW words,
+    `call_words` the PREP_TARGET_CALL_WORDS words, `sizes` the fitted per-column category counts. Owners: X 0 with
+    the category block 1 and the size words 2, or (the C08 codes) the codes 1; then the target, then the given
+    folds."""
+    var cmax = 0
+    for j in range(len(sizes)):  # driver-loop: largest category count (per-column category counts)
+        cmax = max(cmax, sizes[j])
+    var from_codes = call_words[6] != 0.0
+    var cats = CatBlock(-1, 0, 0, -1, 0) if from_codes else CatBlock(1, block_words, cmax, 2, max(d, 1))
+    var target = 2 if from_codes else 3
+    return TargetFit(n, d, Int(call_words[1]), 0, cats^, words[4] != 0.0, from_codes, 1, call_words[0] == 0.0,
+                     target, target_words, Int(call_words[2]), Int(call_words[3]), Int(call_words[4]), target + 1,
+                     folds_words, Int(words[8]), Int(words[9]), words[10] != 0.0, sizes.copy(), cmax, words[6],
+                     words[5] != 0.0, call_words[5] != 0.0)
+
+
+def prep_target_fit_dst_words(request: TargetFit, work_on: Bool, route_flags: Int) raises -> Int:
+    """The arena of TargetEncoder's target program, as `_enc_run` sizes it (its host words and non-device scratch,
+    then its output region): built from the request (one build per fit, no run). 0: past the Int32 bound."""
+    var prog = EncProgram(work_on)
+    _ = target_fit_stage(prog, request, (route_flags & PREP_ROUTE_OUT) != 0)
+    if prog.host + prog.scratch_size + prog.out_words > _INT32_BOUND:
+        return 0
+    return _enc_arena_words(prog, route_flags) + prog.out_words
+
+
+def prep_target_dst_words(n: Int, d: Int, T: Int, block_words: Int, sizes_words: Int, enc_words: Int,
+    meta_words: Int, device_codes: Bool, route_flags: Int) -> Int:
+    """The arena of `target_transform_stage` (the encode door's `_target_transform`): X, the block, the size
+    words, the codes (device scratch when `device_codes`, else host words and their unknown counts), the fitted
+    encodings and statistics, then the n x d * T output (past the host words in the image's output region when
+    large). Pure arithmetic over the builder's allocations; 0 past the Int32 bound."""
+    var host = n * d + max(block_words, 0) + max(sizes_words, 0)
+    var scratch = 0
+    if device_codes:
+        if n * d < SCRATCH_SPAN:
+            scratch = n * d
+        else:
+            host += n * d
+    else:
+        host += n * d + d
+    host += max(enc_words, 0) + max(meta_words, 0)
+    var out = n * d * T
+    var region = out >= OUT_MIN_WORDS and (route_flags & PREP_ROUTE_OUT) != 0
+    if not region:
+        host += out
+    if host + scratch + (out if region else 0) > _INT32_BOUND:
+        return 0
+    var device_scratch = scratch > 0 and (route_flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
+    return host + (0 if device_scratch else scratch) + (out if region else 0)
+
+
 def _enc_arena_at(call: _Call, prog: EncProgram, given: Bool, estimator: String) raises -> Int:
     """The caller's arena under MEMBER_DST_ARENA (`given`) for `prog`: the door's refusal past the Int32 bound
     first, then the caller's word count checked against the program's (its host words, then its output region);
@@ -941,6 +1039,8 @@ def _kind_name(kind: Int) -> String:
         return String("OrdinalEncoder")
     if kind == PREP_KIND_ONEHOT:
         return String("OneHotEncoder")
+    if kind == PREP_KIND_TARGET:
+        return String("TargetEncoder")
     return String("RobustScaler")
 
 
@@ -960,6 +1060,8 @@ def _block_count(kind: Int) -> Int:
         return 8  # blocks 4 / 5 (ANCHOR, ANCHOR_KIND) are empty
     if kind == PREP_KIND_ONEHOT:
         return 9  # block 5 (ANCHOR_KIND) is empty
+    if kind == PREP_KIND_TARGET:
+        return 5  # SCALARS, CENTER (block), SCALE (sizes), EXTRA (`_enc`), ANCHOR (`_meta`)
     return 3
 
 
@@ -967,7 +1069,7 @@ def _scalar_count(kind: Int) -> Int:
     if (kind == PREP_KIND_MAXABS or kind == PREP_KIND_POLYNOMIAL or kind == PREP_KIND_QUANTILE
             or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)):
         return 2
-    if kind == PREP_KIND_SPLINE:
+    if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
     return 1
 
@@ -980,6 +1082,12 @@ def _invertible(kind: Int) -> Bool:
 def _encoder(kind: Int) -> Bool:
     # The category encoders (the restricted form of the encode door).
     return kind == PREP_KIND_ORDINAL or kind == PREP_KIND_ONEHOT
+
+
+def _categorical(kind: Int) -> Bool:
+    # The kinds whose fit is the encode door's category fit (the encoders and TargetEncoder, lane pyout-w5-L6):
+    # their NEW words carry the category route and the given lists (`_enc_sections`).
+    return _encoder(kind) or kind == PREP_KIND_TARGET
 
 
 def _name(slot: _Slot) -> String:
@@ -2638,6 +2746,8 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
 # and drop_idx_ in `drop_idx`. The state OWNS them (copied from the fit's
 # arena): MEMBER_BORROWS_FIT clear.
 def _enc_tail(kind: Int) -> Int:
+    if kind == PREP_KIND_TARGET:
+        return PREP_ENC_TAIL_TARGET
     return PREP_ENC_TAIL_ORDINAL if kind == PREP_KIND_ORDINAL else PREP_ENC_TAIL_ONEHOT
 
 
@@ -2788,8 +2898,10 @@ def _given_state(slot: _Slot, call: _Call, who: String) raises -> CatAuto:
         columns.append(cat_given_column(lists[j], j, who))
     var state = cat_given_state(columns)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-    if w[4] != 0.0:
-        return state^  # not 'error': no check at fit (the door's check_unknown)
+    if w[4] != 0.0 or slot[].kind() == PREP_KIND_TARGET:
+        # not 'error': no check at fit (the door's check_unknown); TargetEncoder never checks (its door's
+        # `_given_categories(..., False, "TargetEncoder")`, lane pyout-w5-L6; its word [4] is another word)
+        return state^
     var n = _rows(call)
     var sizes = _size_words(state)
     var prog = EncProgram(w[3] != 0.0)
@@ -3373,6 +3485,193 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+# ---------------------------------------------------------------- TargetEncoder (kind 12, lane pyout-w5-L6)
+# The encode door's `_target_run` (the category fit, then one target program: the codes, the target words, the
+# folds, te_global, the bucketed te_enc and, for fit_transform, te_apply over the training rows) and
+# `_target_transform` (the codes and te_apply over the fitted encodings): the same typed builders
+# (bindings/prep_encode_target_run.mojo, bindings/prep_encode_cats_run.mojo), programs and arenas. Its fit is two
+# FIT calls (PREP_TARGET_CATEGORIES, then PREP_TARGET_RUN), the door's two programs, so the second runs in the
+# caller's arena. The state: the category block in `center`, the sizes in `scale`, the full-data encodings
+# (`_enc`, d x cmax x T) in `extra`, their target statistics (`_meta`, T x 2) in `anchor`, scalars [n_features_in_,
+# kmax, T, cmax].
+def _target_integral(slot: _Slot, call: _Call) raises -> Int:
+    """The door's `_all_integral` over `call.y` (a dense host float32 / float64 vector, read in place as its
+    float32 words): 1 when every value is finite and an integer, else 0."""
+    var y = call[].y
+    var f64 = y.dtype == MEMBER_F64
+    if not (y.dense_host(MEMBER_F32) or y.dense_host(MEMBER_F64)):
+        raise Error("TypeError: mojolearn: the integral test takes a float32 or float64 vector")
+    var n = y.rows * y.cols
+    var per = 2 if f64 else 1
+    if n == 0 or n * per > 1073741824:
+        raise Error("TypeError: mojolearn: the integral test takes a float32 or float64 vector")
+    var prog = EncProgram(slot[].words[3] != 0.0)
+    var tot = score_integral_stage(prog, 1, n * per, 4 if f64 else 0, n)
+    var seconds: List[Int] = [y.data]
+    var arena = _enc_run(call, prog, seconds, 0)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    var total = _iword(arena, tot)
+    _ = arena^
+    return 1 if total == 0 else 0
+
+
+def _fit_target_categories(slot: _Slot, call: _Call) raises:
+    """PREP_TARGET_CATEGORIES: the door's `_target_run` category fit (the C08 program where the image has it and the
+    categories are 'auto', in the caller's arena; the image's sort / scan / packed route; or the given lists,
+    checked and canonicalized, never checked against X), after the target's integral test when `call.y` is given."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    if call[].fit_output != 0 or call[].weights.rows > 0:
+        raise Error("member ABI: a TargetEncoder categories FIT takes X (and the target to test) only")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var auto = w[PREP_ENC_TAIL_TARGET + 4] < 0.0
+    var arena_given = (call[].flags & MEMBER_DST_ARENA) != 0
+    if arena_given and (w[2] == 0.0 or not auto):
+        raise Error("member ABI: a TargetEncoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories "
+                    + "'auto' on an image with the C08 route)")
+    # The door tested the target (its `_target_info`) before its category fit.
+    var integral = -1
+    if call[].y.rows * call[].y.cols > 0:
+        integral = _target_integral(slot, call)
+    var n = _rows(call)
+    var d = call[].x.cols
+    var arena = Optional[HostZeroArena](None)
+    var state = CatAuto()
+    if auto:
+        var base = 0
+        var plan = _cat_fit(slot, call, arena_given, arena, base)
+        state = cat_auto_state(base, plan, n, d)
+    else:
+        state = _given_state(slot, call, estimator)
+    _cat_keep(slot, state)
+    slot[].fitted = False  # the categories of a TargetEncoder fit: PREP_TARGET_RUN completes it
+    call[].out_cols = integral
+    _ = arena^
+
+
+def _fit_target_run(slot: _Slot, call: _Call) raises:
+    """PREP_TARGET_RUN: the door's target program (`target_fit_stage`) over the categories the first FIT kept, in
+    the caller's arena; the stratified folds' refusal in the door's words; then the full-data encodings and
+    statistics (the door's `_take1` of `_enc` / `_meta`) into the state."""
+    var estimator = _name(slot)
+    if slot[].fitted or len(slot[].scalars) != 2:
+        raise Error("member ABI: a TargetEncoder PREP_TARGET_RUN FIT follows its PREP_TARGET_CATEGORIES FIT")
+    var count = len(slot[].words)
+    if call[].params == 0 or call[].param_count != count + PREP_TARGET_CALL_WORDS or (call[].flags & MEMBER_DST_ARENA) == 0:
+        raise Error("member ABI: PREP_TARGET_RUN takes MEMBER_DST_ARENA, the NEW words and the "
+                    + String(PREP_TARGET_CALL_WORDS) + " per-call words")
+    var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var call_words = List[Float64](capacity=PREP_TARGET_CALL_WORDS)
+    for i in range(PREP_TARGET_CALL_WORDS):  # small-loop(params: the per-call words)
+        call_words.append(given_words[count + i])
+    var from_codes = call_words[6] != 0.0
+    var continuous = call_words[0] == 0.0
+    var folds_kind = Int(call_words[3])
+    _dense(call[].x, "the codes" if from_codes else "X", estimator)
+    if from_codes and call[].row_index.rows > 0:
+        raise Error("member ABI: the C08 codes are the fold's own rows (no row index)")
+    _whole(call, estimator)
+    var n = _rows(call)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var target_words = call[].y.rows * call[].y.cols
+    if not call[].y.dense_host(MEMBER_F32 if continuous else MEMBER_I32) or (continuous and target_words != n):
+        raise Error("member ABI: a TargetEncoder target is n float32 words or the int32 class codes")
+    var folds_words = 0
+    if folds_kind == TE_FOLDS_GIVEN:
+        if not call[].weights.dense_host(MEMBER_I32):
+            raise Error("member ABI: TargetEncoder's given folds are a dense host int32 vector")
+        folds_words = call[].weights.rows * call[].weights.cols
+    var sizes = _cat_words(slot[].scale)
+    var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, len(slot[].center), target_words,
+                                          folds_words)
+    var T = request.outputs
+    var F = request.n_folds
+    var cmax = request.cmax
+    var prog = EncProgram(slot[].words[3] != 0.0)
+    var plan = target_fit_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var seconds = List[Int]()
+    if from_codes:
+        seconds.append(call[].x.data)
+    else:
+        seconds.append(Int(slot[].center.unsafe_ptr()))
+        seconds.append(Int(slot[].scale.unsafe_ptr()))
+    seconds.append(call[].y.data)
+    seconds.append(call[].weights.data if folds_kind == TE_FOLDS_GIVEN else 0)
+    var at = _enc_arena_at(call, prog, True, estimator)
+    var host_words = _enc_arena_words(prog, call[].route.flags)
+    var arena = _enc_run(call, prog, seconds, at + 4 * host_words, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    _ = len(prog.consts_i)
+    var ap = _F32P(unsafe_from_address=at)
+    if plan.flag >= 0 and ap[plan.flag] != 0:
+        raise Error("mojolearn: n_splits=" + String(F) + " cannot be greater than the number of members in "
+                    + "each class")
+    var words = d * cmax * T
+    slot[].extra = List[Float32](length=words, fill=Float32(0))
+    if words > 0:
+        unsafe_memcpy(dest=slot[].extra.unsafe_ptr(), src=ap + plan.enc + F * words, count=words)
+    slot[].anchor = List[Float32](length=2 * T, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].anchor.unsafe_ptr(), src=ap + plan.meta + 2 * F * T, count=2 * T)
+    slot[].scalars = [Float64(d), slot[].scalars[1], Float64(T), Float64(cmax)]
+    slot[].fitted = True
+    call[].value = Float64(host_words if prog.out_words > 0 else plan.applied)
+    _ = arena^
+
+
+def _fit_target(slot: _Slot, call: _Call) raises:
+    if (call[].flags & PREP_TARGET_CATEGORIES) != 0:
+        _fit_target_categories(slot, call)
+    elif (call[].flags & PREP_TARGET_RUN) != 0:
+        _fit_target_run(slot, call)
+    else:
+        raise Error("member ABI: a TargetEncoder member fits in two calls, PREP_TARGET_CATEGORIES then "
+                    + "PREP_TARGET_RUN (core/prep_member.mojo, the flags' note)")
+
+
+def _transform_target(slot: _Slot, call: _Call) raises:
+    """The encode door's `_target_transform`: the codes (device scratch where the binding keeps them there) and
+    te_apply over the fitted encodings and statistics, in the caller's arena under MEMBER_DST_ARENA (no copy;
+    `call.value` the output's word), else in the member's own arena copied to the n x d * T dst."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+                    + String(d))
+    var n = _rows(call)
+    var T = Int(slot[].scalars[2])
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    if not given and (call[].dst.rows != n or call[].dst.cols != d * T):
+        raise Error("ValueError: the output buffer holds " + String(d * T) + " values per row of X")
+    if n * d == 0:
+        return
+    var request = TargetApply(n, d, T, Int(slot[].scalars[3]), 0, _cat_block(slot, True), slot[].words[4] != 0.0, 3,
+                              len(slot[].extra), 4, len(slot[].anchor))
+    var prog = EncProgram(slot[].words[3] != 0.0)
+    var result = target_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr()),
+                              Int(slot[].extra.unsafe_ptr()), Int(slot[].anchor.unsafe_ptr())]
+    var at = _enc_arena_at(call, prog, given, estimator)
+    var host_words = _enc_arena_words(prog, call[].route.flags)
+    var output = call[].dst.data if at == 0 else at + 4 * host_words
+    var arena = _enc_run(call, prog, seconds, output, True, at)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if given:
+        call[].value = Float64(host_words if prog.out_words > 0 else result)
+    elif prog.out_words == 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + result, count=n * d * T)
+    _ = arena^
+
+
 def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     if block == PREP_BLOCK_CENTER:
         return MemberMatrix(Int(slot[].center.unsafe_ptr()), 1, len(slot[].center))
@@ -3404,8 +3703,8 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if not slot[].fitted:
         # PREP_EXPORT_REFUSED (lane pyout-w5-L6): the categories and grouping an encoder fit kept before its refusal
-        # (`_fit_encoder`), by name only.
-        var refused = ((call[].flags & PREP_EXPORT_REFUSED) != 0 and _encoder(slot[].kind())
+        # (`_fit_encoder`), or a TargetEncoder's first FIT kept (`_fit_target_categories`), by name only.
+        var refused = ((call[].flags & PREP_EXPORT_REFUSED) != 0 and _categorical(slot[].kind())
                        and len(slot[].scalars) == 2
                        and (block == MEMBER_BLOCK_SCALARS or block == PREP_BLOCK_CENTER or block == PREP_BLOCK_SCALE
                             or block == PREP_BLOCK_EXTRA or block == PREP_BLOCK_GROUPS
@@ -3531,6 +3830,15 @@ def _import(slot: _Slot, call: _Call) raises:
             for j in range(min(len(slot[].anchor), len(sizes))):  # driver-loop: over the fitted drop indices
                 var drop = Int(slot[].anchor[j])
                 complete = complete and drop >= -1 and drop < sizes[j]
+    elif kind == PREP_KIND_TARGET:
+        # Lane pyout-w5-L6: the category block and sizes, `_enc` (d x cmax x T) and `_meta` (T x 2).
+        var kmax = Int(slot[].scalars[1])
+        var T = Int(slot[].scalars[2])
+        var cmax = Int(slot[].scalars[3])
+        complete = (complete and kmax >= 0 and T >= 1 and cmax >= 0 and len(slot[].center) == max(d * kmax, 1)
+                    and len(slot[].scale) == d and len(slot[].extra) == d * cmax * T and len(slot[].anchor) == 2 * T)
+        for j in range(len(slot[].scale)):  # driver-loop: over the fitted per-column sizes
+            complete = complete and Int(slot[].scale[j]) >= 0 and Int(slot[].scale[j]) <= kmax
     elif kind == PREP_KIND_POWER:
         complete = (complete and len(slot[].extra) == d and len(slot[].center) == len(slot[].scale)
                     and (len(slot[].center) == 0 or len(slot[].center) == d)
@@ -3583,6 +3891,9 @@ def _outputs(call: _Call) raises:
         if kind == PREP_KIND_ONEHOT:
             # the one-hot blocks are as wide as the fitted categories
             raise Error("member ABI: a OneHotEncoder member's output width is known after its fit")
+        if kind == PREP_KIND_TARGET:
+            # n_features_in_ times the target's outputs (a multiclass target's class count)
+            raise Error("member ABI: a TargetEncoder member's output width is known after its fit")
         if kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
@@ -3611,6 +3922,9 @@ def _outputs(call: _Call) raises:
     if slot[].kind() == PREP_KIND_ONEHOT and call[].flags == MEMBER_OP_TRANSFORM:
         call[].out_cols = onehot_total(_onehot_widths(slot))
         return
+    if slot[].kind() == PREP_KIND_TARGET:
+        call[].out_cols = slot[].features * Int(slot[].scalars[2])
+        return
     call[].out_cols = slot[].features
 
 
@@ -3637,6 +3951,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_ORDINAL_PARAM_COUNT
     if kind == PREP_KIND_ONEHOT:
         return PREP_ONEHOT_PARAM_COUNT
+    if kind == PREP_KIND_TARGET:
+        return PREP_TARGET_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -3721,6 +4037,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if held[].kind() == PREP_KIND_ONEHOT:
             # the transform's unknown-category warnings (`_transform_onehot`)
             mask |= MEMBER_CAN_NOTICES
+        if held[].kind() == PREP_KIND_TARGET:
+            # TargetEncoder (lane pyout-w5-L6; its public door runs this member): X is every word a category, as
+            # the encoders' (no finite refusal); the same three facts: its programs are the typed category and
+            # target builders over local words (EncProgram), its RUN `_enc_run`, the transport the door's
+            # `EncProg.run_caps` ran inside its GIL release; its transform writes nothing in the state.
+            mask |= MEMBER_CAN_TEST_ROWS | MEMBER_GIL_DOOR
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
@@ -3732,7 +4054,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             expected += Int(source[8])
         if kind == PREP_KIND_SPLINE and call[].param_count >= PREP_SPLINE_HEADER and source[12] >= 0.0:
             expected += Int(source[12]) * max(Int(source[13]), 0)
-        if _encoder(kind) and call[].param_count >= expected:
+        if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
         if Float64(kind) != source[0] or call[].param_count != expected:
@@ -3753,13 +4075,15 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if kind == PREP_KIND_SPLINE and (source[1] < 0.0 or source[1] > 7.0 or source[2] < 0.0 or source[2] > 2.0
                                          or source[4] < 0.0 or source[4] > 3.0):
             raise Error("member ABI: invalid SplineTransformer degree, knots or extrapolation code")
-        if _encoder(kind) and (source[1] < 0.0 or source[1] > 3.0):
+        if _categorical(kind) and (source[1] < 0.0 or source[1] > 3.0):
             raise Error("member ABI: an encoder member's category fit route is CAT_FIT_UNIQUE, CAT_FIT_SCAN or a "
                         + "CAT_FIT_PACK_* route")
+        if kind == PREP_KIND_TARGET and (source[PREP_ENC_TAIL_TARGET] != 0.0 or source[PREP_ENC_TAIL_TARGET + 5] != 0.0):
+            raise Error("member ABI: a TargetEncoder member has no infrequent grouping and no drop entries")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
         # an image without them refuses the word here instead of running an empty unit.
         comptime if not CAT_PACK_OPS:
-            if _encoder(kind) and source[1] >= 2.0:
+            if _categorical(kind) and source[1] >= 2.0:
                 raise Error("member ABI: this image has no packed category fit route (CAT_FIT_PACK_*); the encoder "
                             + "member's category fit route is CAT_FIT_UNIQUE or CAT_FIT_SCAN")
         if kind == PREP_KIND_ONEHOT and (source[4] < 0.0 or source[4] > 3.0 or source[5] < 0.0 or source[5] > 3.0
@@ -3798,6 +4122,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_spline(slot, call)
         elif _encoder(kind):
             _fit_encoder(slot, call)
+        elif kind == PREP_KIND_TARGET:
+            _fit_target(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -3821,6 +4147,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_ordinal(slot, call, 0)
         elif kind == PREP_KIND_ONEHOT:
             _transform_onehot(slot, call, 0)
+        elif kind == PREP_KIND_TARGET:
+            _transform_target(slot, call)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
