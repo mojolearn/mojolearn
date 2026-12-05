@@ -18,6 +18,10 @@ Coverage of a public name:
                  kind)` whose member family is published (core/member_abi.mojo;
                  a `member_publish[MEMBER_FAMILY_<X>]` site) and dispatches the
                  member operation of every public method (PARTIAL: some not);
+                 a `score` with no member SCORE counts when every door site
+                 that runs it is member PREDICT then one typed metric-entry
+                 call (`score_by_door`; detail "score: member PREDICT + typed
+                 metric entry (<door site>)");
   ENTRY          a function listed by a family entry's operation list (a
                  `comptime <X>_OPERATIONS = "<code> <name> <param>;..."` line
                  in core/*_entry.mojo; the function form, PYTHON_OUT_OF_CORE.md);
@@ -299,6 +303,212 @@ def entry_functions(repo):
     return out
 
 
+# ---------------------------------------------------------------- a `score` run by the door over the member
+# (orchestrator rule, wave 6, audit ASC): a member class whose member publishes no SCORE has its `score` counted as
+# converted when the source shows, at every door site that runs it, the member's PREDICT followed by one typed
+# metric-entry call (then PACK). Read from the source, never from a list of classes:
+#   * member PREDICT: a Mojo function whose body names `MEMBER_OP_PREDICT`, or calls (resolved by name in its own
+#     file, else through its `from <module> import` lines) a function that does, a few calls deep;
+#   * a typed metric-entry call: a function whose body names a metrics entry DEFINED in core (`def
+#     metrics_<x>_entry_v1` in core/metrics_*_entry.mojo, `def metrics_r2_entry` of the R^2 table in
+#     core/metrics_entry_table.mojo), or calls one that does, a few calls deep;
+#   * the door sites: in the door files that dispatch the operations of the class's fit, predict and score (its
+#     Python methods' operation names, inherited ones included), each `if` / `elif` whose condition names the score's
+#     operation and whose block reaches a PREDICT or a metric function. Every such site must show PREDICT before
+#     the metric call (two calls in the block in that order, or one called function whose body has them in that
+#     order); none may show only one of them. A class whose door predicts through its own program (no member
+#     PREDICT) stays "missing score".
+MEMBER_PREDICT_RE = re.compile(r"\bMEMBER_OP_PREDICT\b(?!_)")
+METRIC_ENTRY_NAME_RE = re.compile(r"\bmetrics_\w+_entry(?:_v1)?\b")
+METRIC_ENTRY_DEF_RE = re.compile(r"^def (metrics_\w+_entry(?:_v1)?)\s*[\[(]", re.M)
+CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
+FROM_IMPORT_RE = re.compile(r"^from ([\w.]+) import (?:\(([^)]*)\)|([^\n]*))", re.M)
+FUNC_DIRS = ("bindings/", "providers/", "core/")
+NOT_CALLS = {"if", "elif", "while", "for", "return", "and", "or", "not", "in", "def", "raise", "with", "print",
+             "String", "Int", "Float64", "Float32", "Bool", "List", "Error", "PythonObject", "Python", "len",
+             "range", "min", "max", "Optional", "Array", "UInt64", "UInt32", "Int32", "Int64"}
+
+
+def scan_functions(path):
+    """(path, {imported name: module}, [(name, def line, [(line, called name)], first member-PREDICT line or -1,
+    [(line, metrics entry name)])]) of one Mojo file's top-level functions (a definition ends at the next line
+    that starts in column 0 and is no comment or closing bracket)."""
+    text = read(path)
+    imports = {}
+    for m in FROM_IMPORT_RE.finditer(text):
+        names = m.group(2) if m.group(2) is not None else m.group(3)
+        for item in names.replace("\n", " ").split(","):
+            item = item.split("#", 1)[0].strip()
+            if not item:
+                continue
+            parts = item.split()
+            imports[parts[-1]] = (m.group(1), parts[0])
+    lines = text.splitlines()
+    out = []
+    i = 0
+    while i < len(lines):
+        m = re.match(r"def (\w+)\s*[\[(]", lines[i])
+        if not m:
+            i += 1
+            continue
+        j = i + 1
+        while j < len(lines):
+            s = lines[j]
+            if s and not s[0].isspace() and not s.startswith(("#", ")", "]")):
+                break
+            j += 1
+        calls, entries, predict = [], [], -1
+        for k in range(i, j):
+            code = lines[k].split("#", 1)[0]
+            if k == i:
+                code = code[m.end():]
+            for c in CALL_RE.finditer(code):
+                if c.group(1) not in NOT_CALLS:
+                    calls.append((k + 1, c.group(1)))
+            for e in METRIC_ENTRY_NAME_RE.finditer(code):
+                entries.append((k + 1, e.group(0)))
+            if predict < 0 and MEMBER_PREDICT_RE.search(code):
+                predict = k + 1
+        out.append((m.group(1), i + 1, calls, predict, entries))
+        i = j
+    return path, imports, out
+
+
+def function_index(repo, files):
+    """{(file, function): summary} and {file: imports} of the Mojo functions under FUNC_DIRS, split over the host's
+    cores as the file scan is."""
+    want = [f for f in files if f.startswith(FUNC_DIRS)]
+    workers = max(1, os.cpu_count() or 1)
+    chunk = max(1, len(want) // (workers * 8))
+    cwd = os.getcwd()
+    os.chdir(repo)
+    try:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+            scanned = list(pool.map(scan_functions, want, chunksize=chunk))
+    finally:
+        os.chdir(cwd)
+    funcs, imports = {}, {}
+    for path, imp, fns in scanned:
+        imports[path] = imp
+        for name, line, calls, predict, entries in fns:
+            funcs.setdefault((path, name), (line, calls, predict, entries))
+    return funcs, imports
+
+
+def _resolve(path, name, funcs, imports):
+    """The (file, function) a call of `name` in `path` reaches: its own file's, else the module it imports it from."""
+    if (path, name) in funcs:
+        return (path, name)
+    got = imports.get(path, {}).get(name)
+    if got is None:
+        return None
+    key = (got[0].replace(".", "/") + ".mojo", got[1])
+    return key if key in funcs else None
+
+
+def score_door_sets(repo, funcs, imports):
+    """(member-PREDICT functions, typed-metric functions): the two sets the rule above reads, each closed over calls a
+    few levels deep (fixed rounds: the closure is over the index, not a search)."""
+    entry_defs = set()
+    for f in os.listdir(os.path.join(repo, "core")):
+        if f.startswith("metrics_") and f.endswith((".mojo",)):
+            entry_defs |= set(METRIC_ENTRY_DEF_RE.findall(read(os.path.join(repo, "core", f))))
+    predict = {k for k, v in funcs.items() if v[2] >= 0}
+    metric = {k for k, v in funcs.items() if any(e in entry_defs and e != k[1] for _, e in v[3])}
+    resolved = {k: [(line, _resolve(k[0], c, funcs, imports)) for line, c in v[1]] for k, v in funcs.items()}
+    for rounds, found in ((4, predict), (6, metric)):
+        for _ in range(rounds):
+            grow = {k for k, calls in resolved.items() if k not in found and any(r in found for _, r in calls)}
+            if not grow:
+                break
+            found |= grow
+    return predict, metric, resolved, entry_defs
+
+
+def _ordered(key, funcs, resolved, predict, metric, entry_defs):
+    """Whether a function's body shows member PREDICT (the operation, or a call reaching it) before a typed
+    metric-entry call (an entry, or a call reaching one)."""
+    line, calls, pline, entries = funcs[key]
+    p = [pline] if pline >= 0 else []
+    p += [ln for ln, r in resolved[key] if r in predict and r != key]
+    t = [ln for ln, e in entries if e in entry_defs]
+    t += [ln for ln, r in resolved[key] if r in metric and r != key]
+    return bool(p) and bool(t) and min(p) < max(t)
+
+
+def score_by_door(repo, ops_of, doors, funcs, imports, sets, module_doors):
+    """'<door file>:<line>' of the first door site when the class's `score` (operation names `ops_of("score")`) is
+    member PREDICT then one typed metric-entry call at every site that runs it, else None (the rule above).
+    `module_doors`: the door files behind the compiled entries the class's Python module connects; a generic
+    operation name ("score") is dispatched by many families' doors, so the class's are those, when any is."""
+    score_ops = ops_of("score")
+    if not score_ops:
+        return None
+    files = None
+    for method in ("fit", "predict", "score"):
+        mo = ops_of(method)
+        if not mo:
+            continue
+        fs = set()
+        for o in mo:
+            fs |= set(doors.get(o, {}))
+        files = fs if files is None else files & fs
+    if not files:
+        return None
+    if files & module_doors:
+        files = files & module_doors
+    predict, metric, resolved, entry_defs = sets
+    first, ok = None, True
+    for f in sorted(files):
+        lines = read(os.path.join(repo, f)).splitlines()
+        tokens = [re.compile(r'==\s*"%s"' % re.escape(o)) for o in score_ops]
+        tokens += [re.compile(r"_OPN_%s\b" % re.escape(o.upper())) for o in score_ops]
+        for k, text in enumerate(lines):
+            code = text.split("#", 1)[0]
+            if not any(t.search(code) for t in tokens):
+                continue
+            # the `if` / `elif` statement this condition line belongs to (a condition may span a few lines)
+            s = k
+            while s >= 0 and k - s <= 4 and not lines[s].lstrip().startswith(("if ", "elif ", "if(", "elif(")):
+                if s != k and lines[s].split("#", 1)[0].rstrip().endswith(":"):
+                    s = -1
+                    break
+                s -= 1
+            if s < 0 or k - s > 4 or not lines[s].lstrip().startswith(("if ", "elif ", "if(", "elif(")):
+                continue
+            e = k
+            while e < len(lines) and not lines[e].split("#", 1)[0].rstrip().endswith(":"):
+                e += 1
+            indent = len(lines[s]) - len(lines[s].lstrip())
+            block = []
+            for b in range(e + 1, len(lines)):
+                t = lines[b]
+                if t.strip() and len(t) - len(t.lstrip()) <= indent:
+                    break
+                block.append((b + 1, t.split("#", 1)[0]))
+            calls = []
+            seen_predict = -1
+            for ln, code_b in block:
+                if seen_predict < 0 and MEMBER_PREDICT_RE.search(code_b):
+                    seen_predict = ln
+                for c in CALL_RE.finditer(code_b):
+                    r = _resolve(f, c.group(1), funcs, imports)
+                    if r is not None:
+                        calls.append((ln, r))
+            p_lines = ([seen_predict] if seen_predict >= 0 else []) + [ln for ln, r in calls if r in predict]
+            t_lines = [ln for ln, r in calls if r in metric]
+            if not p_lines and not t_lines:
+                continue  # a check before the run (labels, fitted state), not the score's run
+            good = (bool(p_lines) and bool(t_lines) and min(p_lines) < max(t_lines)) or any(
+                r in predict and r in metric and _ordered(r, funcs, resolved, predict, metric, entry_defs)
+                for _, r in calls)
+            if not good:
+                ok = False
+            elif first is None:
+                first = "%s:%d" % (f, s + 1)
+    return first if ok else None
+
+
 OP_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -348,11 +558,13 @@ def _owed(lines, node):
     return tuple(out)
 
 
-def python_classes(repo, functions=None, infos=None):
+def python_classes(repo, functions=None, infos=None, method_ops=None):
     """{(file, class): (methods, mark, predict_only, bases)} of python/mojolearn; with `functions` (a dict) also
     {(file, function): candidate operation names} of its module-level functions, from the same parse; with `infos`
     (a dict) also {(file, name): (candidate names, owed markers, called module functions, parameter count)} of each
-    class and module-level function (lane typed-core-L8 wave 5b: classes are traced as functions are)."""
+    class and module-level function (lane typed-core-L8 wave 5b: classes are traced as functions are); with
+    `method_ops` (a dict) also {(file, class): {method: candidate operation names}} of each class's own methods
+    (audit ASC wave 6: the score rule reads the door sites of a class's fit, predict and score)."""
     classes, by_name = {}, collections.defaultdict(list)
     pkg = os.path.join(repo, "python/mojolearn")
     for root, _, fs in os.walk(pkg):
@@ -389,6 +601,8 @@ def python_classes(repo, functions=None, infos=None):
                 methods, mark, predict_only = set(), None, False
                 bases = [getattr(b, "id", getattr(b, "attr", "")) for b in node.bases]
                 for st in node.body:
+                    if method_ops is not None and isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        method_ops.setdefault((path, node.name), {})[st.name] = _member_ops(st)
                     if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         decos = {getattr(d, "id", getattr(d, "attr", "")) for d in st.decorator_list}
                         # a body that only raises AttributeError is no method (the `available_if` form of a
@@ -568,6 +782,27 @@ def _owed_text(repo, owed):
     return "OWED " + "; ".join(parts)
 
 
+def class_method_ops(key, method, classes, by_name, method_ops, seen=None):
+    """The candidate operation names of `method` as the class has it: its own definition, else the first base's
+    (same module first, as `class_view`); None when no class in its line defines it."""
+    seen = seen if seen is not None else set()
+    if key in seen or key not in classes:
+        return None
+    seen.add(key)
+    own = method_ops.get(key, {})
+    if method in own:
+        return own[method]
+    for b in classes[key][3]:
+        cands = by_name.get(b, [])
+        if not cands:
+            continue
+        same = [c for c in cands if c[0] == key[0]]
+        got = class_method_ops((same or cands)[0], method, classes, by_name, method_ops, seen)
+        if got is not None:
+            return got
+    return None
+
+
 def class_bases(key, classes, by_name, seen=None):
     """Every base name of a class, through the package's own classes (builtin bases kept by name)."""
     seen = seen if seen is not None else set()
@@ -644,8 +879,10 @@ def surface(repo, rows_scanned):
     entries = entry_functions(repo)
     functions = {}
     infos = {}
-    classes, by_name = python_classes(repo, functions, infos)
+    method_ops = {}
+    classes, by_name = python_classes(repo, functions, infos, method_ops)
     doors = door_operations(rows_scanned)
+    score_sets = None  # the score rule's index, built at the first class that needs it
     by_entry = entry_doors(rows_scanned)
     module_cache = {}
     trees = {}
@@ -719,12 +956,28 @@ def surface(repo, rows_scanned):
                         uncovered = [m for m in public if m not in METHOD_OP and "FAMILY_QUERY" not in have]
                         if predict_only:
                             missing.append("fit(predict_only)")
+                        score_note = ""
+                        if "score" in missing:
+                            # the door's score over the member: member PREDICT, one typed metric entry, PACK
+                            if score_sets is None:
+                                funcs, imps = function_index(repo, [r[0] for r in rows_scanned])
+                                score_sets = (funcs, imps, score_door_sets(repo, funcs, imps))
+                            module_doors = set()
+                            for entry in module_entries(repo, cands[0][0], by_entry, module_cache):
+                                module_doors |= set(by_entry[entry])
+                            site = score_by_door(
+                                repo, lambda m, k=cands[0]: class_method_ops(k, m, classes, by_name, method_ops),
+                                doors, score_sets[0], score_sets[1], score_sets[2], module_doors)
+                            if site is not None:
+                                missing.remove("score")
+                                score_note = "; score: member PREDICT + typed metric entry (%s)" % site
                         if missing or uncovered:
                             cov = "MEMBER-PARTIAL"
-                            detail = "%s; missing %s; no member op %s" % (
-                                fam, ",".join(sorted(missing)) or "-", ",".join(sorted(uncovered)) or "-")
+                            detail = "%s; missing %s; no member op %s%s" % (
+                                fam, ",".join(sorted(missing)) or "-", ",".join(sorted(uncovered)) or "-",
+                                score_note)
                         else:
-                            cov, detail = "MEMBER-FULL", fam
+                            cov, detail = "MEMBER-FULL", fam + score_note
         out.append((name, kind, family, cov, detail))
     return out
 
