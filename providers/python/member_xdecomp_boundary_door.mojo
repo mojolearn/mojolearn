@@ -147,7 +147,7 @@ from bindings.family_common_unpack import family_str
 from core.cluster_member_words import member_words_append_text
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.decomp_kit_native_door import (
-    decomp_entries_routed, decomp_entries_ref, decomp_resident_binding, decomp_resident_drop,
+    decomp_entries_routed, decomp_entries_ref, decomp_resident_binding,
     decomp_kit_unpack, decomp_seed as kit_seed, decomp_seed_word, XD_SPARSE_ALGOS, _repr as kit_repr,
     decomp_mode as kit_mode, decomp_shape as kit_shape, decomp_resident_freeze,
 )
@@ -911,11 +911,11 @@ def _rp_matrix(view: MemberMatrix, context: PythonObject) raises -> PythonObject
 
 def _rp_pack(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
     state: Int) raises:
-    # the old door's `rp_fit` (bindings/rp_native_door.mojo, deleted wave 4), in its order: the resident
-    # copies of the old matrix dropped, numeric_mode_, density_ (Sparse),
-    # n_components_, n_features_in_, the `components_` setter's fields,
-    # inverse_components_ (with compute_inverse_components).
-    decomp_resident_drop(model)
+    # the old door's `rp_fit` (bindings/rp_native_door.mojo, deleted wave 4), in its order: numeric_mode_,
+    # density_ (Sparse), n_components_, n_features_in_, the `components_` setter's fields,
+    # inverse_components_ (with compute_inverse_components). The old door first dropped the model's door-side
+    # resident record; nothing writes that record since the member states keep their own device copies (freed
+    # with the state its held owner replaces), so the drop went (audit lane AMISC, wave 6).
     decomp_set_mode(fields, context)
     var call = MemberCall(plan.route, state)
     var scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
@@ -2457,9 +2457,9 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
     """`_RandomProjection.fit(X)` (returns the model) / `fit_transform(X)` (returns the projection of the X the
     fit admitted, one conversion): UNPACK as the old door, a NEW member state fitted, PACK as views."""
     var fields = py_fields(model)
-    # A new fitted matrix replaces the old: the model's resident device copies go now (N350; the member keeps
-    # its own from here on).
-    decomp_resident_drop(model)
+    # A new fitted matrix replaces the old. The old door-side resident record (N350) is written by nothing since
+    # the member keeps its own device copies (freed with the state the new held owner replaces), so its drop went
+    # (audit lane AMISC, wave 6).
     decomp_set_mode(fields, context)
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var entries = decomp_entries_routed(model, fields, mode, context)
@@ -5437,8 +5437,8 @@ def als_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
     state (the GIL released, as the door released it around the same run), PACK as views."""
     var nk = als_keys()
     var fields = py_fields(model)
-    # New factors replace the old: the model's resident records go now, as before (the member keeps its own)
-    decomp_resident_drop(model)
+    # New factors replace the old; the member state keeps their device copies (freed with the state the new held
+    # owner replaces), so the old door-side record drop went (nothing writes that record; audit lane AMISC, wave 6)
     var mode = kit_mode(py_item(fields, nk[].k_numeric_mode), context)
     py_setitem(fields, nk[].k_numeric_mode_, mode)
     var entries = decomp_entries_routed(model, fields, mode, context)
