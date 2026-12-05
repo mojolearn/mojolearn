@@ -45,6 +45,7 @@ from bindings.decomp_kit_native_door import (
     DecompDoor, decomp_entries_routed, decomp_kit_unpack, decomp_kit_publish, decomp_kit_out_shape, decomp_resident_freeze,
 )
 from bindings.member_owner_unpack import MemberOwner
+from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any
 from bindings.pls_boundary_pack import pls_fit_mark, pls_fit_warn
 from bindings.pls_boundary_unpack import _pls_settings, _pls_input, pls_algorithm_check, pls_store
 from bindings.pls_keys_unpack import (
@@ -626,7 +627,15 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
             var j = _view_block(k)
             if rows[j] * cols[j] > 0:
                 var name = _block_field(j)
-                pls_store(fields, state, name, py_item(published, name))
+                var view = py_item(published, name)
+                # The re-point keeps the replaced field's read-only flag (wave 7 leftovers; lane R2-SAVE's rule,
+                # c54203e38c): an unpickled model whose resident queries froze these operands holds read-only
+                # Arrays, which the old queries read as they were on every route. The same freeze as
+                # `_query_freeze`; one field read per miss.
+                var prior = py_get(fields, PythonObject(name))
+                if fitted_is_freezable_any(prior) and Bool(py=prior._readonly):
+                    _ = decomp_resident_freeze(view)
+                pls_store(fields, state, name, view)
         return owner
     # The old `pls_fit_pack` order.
     var counts = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addresses[_ALL_BLOCKS - 1])

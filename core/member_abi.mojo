@@ -457,6 +457,14 @@ comptime MEMBER_CONN_BORROWED = 524288
 #: rows block (kind 0, `MEMBER_BLOCK_FAMILY + 6`; lane typed-core-L4 wave 5):
 #: the caller's admission cast X (`cfb_borrow_copy` kept the cast buffer as
 #: `_fit_X`) is answered as the view, pinned by the caller's held owner.
+#: Also on MEMBER_OP_IMPORT (lane SAVE-F, w7b F4): the imported block's words
+#: are LENT, not copied: the state borrows them by address as a fit borrows
+#: its X, the caller's held owner pins them for the state's whole life, and
+#: MEMBER_EXPORT_OWN copies them. Read on IMPORT by three members: the
+#: hierarchy member's reference rows (kind 0, `MEMBER_BLOCK_FAMILY + 2`), the
+#: Spectral member's training rows (kind 0, `MEMBER_BLOCK_FAMILY + 6`) and
+#: the Gp member's X_train_ (both kinds) and the regressor's y_train_
+#: (gaussian_process/gp_member.mojo `_lent`). 0 (the default): IMPORT copies.
 comptime MEMBER_REFS_LENT = 536870912
 #: `call.flags` of MEMBER_OP_FIT to a MeanShift member (x_cluster kind 2)
 #: whose NEW words carry no seeds block: the caller's UNPACK admitted the

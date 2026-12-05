@@ -36,7 +36,7 @@ from std.memory import bitcast
 from std.python import Python, PythonObject
 from bindings.image_identity_pack import image_identity_words_of, image_identity_mode_of
 from std.python._cpython import GILReleased
-from bindings.classical_arrays_door import classical_address
+from bindings.classical_arrays_door import classical_address, classical_is_array
 from bindings.cluster_fit_public_native_unpack import _attr, _int, _float, _eq, _one_of, _seed, _set, _f32, _weights
 from bindings.cluster_public_native_unpack import _xc_fitted, _xc_input
 from bindings.family_common_pack import family_array
@@ -214,6 +214,18 @@ def _xc_query_freeze(model: PythonObject, plan: MemberPlan, d: Int, context: Pyt
     _ = fitted_freeze(centers, context)
 
 
+def _xc_prior_readonly(model: PythonObject, name: String, fit: Bool, context: PythonObject) raises -> Bool:
+    """The read-only flag a hold-miss re-point keeps (wave 7 leftovers; lane R2-SAVE's rule, c54203e38c /
+    337ed7f0cd): True when `fit` is False and the field `name` it replaces is a mojolearn Array marked read-only
+    (an unpickled model whose resident centers query froze cluster_centers_ before the pickle holds a read-only
+    Array, which the old queries read as it was on every route). A fit publishes writable views. One field read
+    per miss; a hit reads nothing."""
+    if fit:
+        return False
+    var prior = py_get(py_fields(model), PythonObject(name), PythonObject(None))
+    return classical_is_array(prior, context) and Bool(py=prior._readonly)
+
+
 def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
     binding: PythonObject, pins: PythonObject, fit: Bool) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record
@@ -257,12 +269,16 @@ def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberP
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the three compared arrays keyed
     # on their data address AND the identity of the published view.
     var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
-    # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ)
-    var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
+    # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ); an
+    # import re-point keeps each replaced field's read-only flag (`_xc_prior_readonly`)
+    var centers = member_family_view(owner, centers_address, k, d, "<f4",
+        _xc_prior_readonly(model, "cluster_centers_", fit, context), context)
+    var tree =member_family_view(owner, tree_address, m, d, "<f4",
+        _xc_prior_readonly(model, "_tree_centers", fit, context), context)
+    var nodes = member_family_view(owner, nodes_address, m, 3, "<i4",
+        _xc_prior_readonly(model, "tree_nodes_", fit, context), context)
     _set(model, "cluster_centers_", centers)
-    var tree =member_family_view(owner, tree_address, m, d, "<f4", False, context)
     _set(model, "_tree_centers", tree)
-    var nodes = member_family_view(owner, nodes_address, m, 3, "<i4", False, context)
     _set(model, "tree_nodes_", nodes)
     # The key: cluster_centers_; the extras: _tree_centers, tree_nodes_ (only the tree descent compares them,
     # `_centers_hold`; wave 6 lane ANB).
@@ -543,8 +559,10 @@ def _minibatch_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     # THE OBJECT KEY (wave 6, audit lane A4; one pair since wave 6 lane ANB): cluster_centers_ on (address,
     # identity of the published view).
     var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
-    # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ)
-    var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
+    # writable: frozen by the first resident centers query (`_xc_query_freeze`), as the old door (lane FZ); an
+    # import re-point keeps the replaced field's read-only flag (`_xc_prior_readonly`)
+    var centers = member_family_view(owner, centers_address, k, d, "<f4",
+        _xc_prior_readonly(model, "cluster_centers_", mode != _MB_PACK_IMPORT, context), context)
     _set(model, "cluster_centers_", centers)
     # wave 6 lane ANB: cluster_centers_ alone (no tree extras: a tree descent never hits this state; `_centers_hold`).
     var keys = List[Int](capacity=2)
@@ -823,8 +841,10 @@ def _meanshift_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     # view no query reads, not compared. bandwidth_, n_iter_, n_features_in_: copied attributes.
     # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view).
     var owner = _held_keep_or_free(model, binding, context, pins, plan, state, List[Float64]())
-    # writable: frozen by the first resident predict (`_xc_query_freeze`), as the old door (lane FZ)
-    var centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
+    # writable: frozen by the first resident predict (`_xc_query_freeze`), as the old door (lane FZ); an import
+    # re-point keeps the replaced field's read-only flag (`_xc_prior_readonly`)
+    var centers = member_family_view(owner, centers_address, k, d, "<f4",
+        _xc_prior_readonly(model, "cluster_centers_", fit, context), context)
     _set(model, "cluster_centers_", centers)
     var keys = List[Int](capacity=2)
     member_held_key(keys, centers, centers_address)
@@ -996,8 +1016,10 @@ def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: Membe
         _set(model, "n_features_in_", PythonObject(n if precomputed else d))
     var centers = PythonObject(None)
     if not precomputed:
-        # writable: frozen by the first resident predict (`_xc_query_freeze`), as the old door (lane FZ)
-        centers = member_family_view(owner, centers_address, k, d, "<f4", False, context)
+        # writable: frozen by the first resident predict (`_xc_query_freeze`), as the old door (lane FZ); an import
+        # re-point keeps the replaced field's read-only flag (`_xc_prior_readonly`)
+        centers = member_family_view(owner, centers_address, k, d, "<f4",
+            _xc_prior_readonly(model, "cluster_centers_", fit, context), context)
         _set(model, "cluster_centers_", centers)
     var keys = List[Int](capacity=2)
     member_held_key(keys, centers, MEMBER_HELD_NO_ARRAY if precomputed else centers_address)
