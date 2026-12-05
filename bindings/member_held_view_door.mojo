@@ -273,11 +273,14 @@ def member_held_object_view(model: PythonObject, plan_key: PythonObject, context
     return held^
 
 
+@always_inline
 def member_held_object_extra(held: MemberHeldView, index: Int, value: PythonObject, address: Int) raises -> Bool:
     """True when extra key `index` (0-based, in the order given to
     `member_held_view_identify`) of the owner `held.keeper` is `address` and
     the identity of `value`. False for an owner without that extra (or not
-    in THE OBJECT FORM)."""
+    in THE OBJECT FORM). Inlined (wave 6 lane ANC): a query that compares
+    its extras one by one pays their compares, not a call each (the keys
+    split into a main key and extras compare the same words as before)."""
     if held.keeper is None:
         return False
     var native = held.keeper.downcast_value_ptr[MemberHeldOwner]()

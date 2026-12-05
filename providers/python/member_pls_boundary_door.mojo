@@ -18,6 +18,8 @@ receives).
     writes (`pls_fit_pack`'s names, into the instance and its family state),
     from the member state's blocks, and the fitted mark.
   * `pls_member_state` (UNPACK): a member state from a fitted estimator.
+  * `pls_query_state` (UNPACK): a public query's hold-miss state, the
+    fields that query reads (and the others when they can be held).
 
 SERIAL BY NATURE: one member's admission or publication (record reads and
 one copy per fitted block); a caller runs its members in parallel.
@@ -28,7 +30,7 @@ from bindings.admitted_input_unpack import admit_f32
 from bindings.classical_arrays_door import classical_address, classical_wrap_layout
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
-    member_held_object_view,
+    member_held_object_view, member_held_object_extra,
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_foreign
@@ -56,6 +58,7 @@ from core.member_abi import (
 )
 from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
 from providers.python.member_xdecomp_boundary_door import _store_route as xdecomp_store_route
+from x_decomp.pls_member import PLS_IMPORT_QUERY
 
 # The family blocks `MEMBER_BLOCK_FAMILY + j` (x_decomp/pls_member.mojo) that
 # are public fields, by j; j 11 (the iteration counts) is `n_iter_`.
@@ -243,6 +246,125 @@ def pls_member_state(model: PythonObject, fields: PythonObject, context: PythonO
     return call.state
 
 
+def _pls_query_admit(fields: PythonObject, name: String, ndim: Int, required: Bool, context: PythonObject,
+    mut pin: ArrayPin, mut address: Int, mut rows: Int, mut cols: Int) raises -> Bool:
+    """One fitted operand of a query import. `required` (the query reads it): the old door's read, in its words
+    (f2ed0dbf1e bindings/pls_boundary_unpack.mojo `_fitted_row` / `_fitted_matrix`): `fields[name]` (absent: its
+    KeyError), then `_pls_input` of rank `ndim` (its rank, dtype and finite refusals). Not required: False when
+    absent or not admissible (nothing refused). `address` / `rows` / `cols`: the admitted words (a vector as one
+    row), alive while `pin` is."""
+    if required:
+        var source = fields[PythonObject(name)]
+        var admitted = _pls_input(source, name, context, pin, ndim)
+        address = admitted.source.addr
+        rows = 1 if len(admitted.shape) == 1 else admitted.shape[0]
+        cols = admitted.shape[0] if len(admitted.shape) == 1 else admitted.shape[1]
+        return True
+    var value = py_get(fields, name)
+    if value is None:
+        return False
+    try:
+        var admitted = _pls_input(value, name, context, pin, ndim)
+        address = admitted.source.addr
+        rows = 1 if len(admitted.shape) == 1 else admitted.shape[0]
+        cols = admitted.shape[0] if len(admitted.shape) == 1 else admitted.shape[1]
+        return True
+    except:
+        return False
+
+
+def pls_query_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, operation: Int,
+    paired: Bool) raises -> Int:
+    """UNPACK of a public query's hold miss (wave 6 lane ANC; the caller is `_pls_hold`; a raise frees the state
+    here). A new member state (PLS_IMPORT_QUERY) holding the fields this query reads, read as the old door read
+    them per call, in its order and words (`_pls_reads`, `_pls_query_admit`), then every other compared field that
+    is present, admissible and of the fitted size (held so that a query of another kind is served by the same
+    state; nothing refused for those; one that is not is not held: its block exports empty, `_pls_pack_views`
+    neither re-points nor keys it, and the query that reads it imports once, then, in the old words). Before, one
+    import required coef_, `_y_mean`, `_x_mean`, `_x_std` and n_features_in_ for every query (a transform refused
+    an absent coef_, a predict an absent `_x_std`), refused any present field it could not admit whether the query
+    read it or not, read x_rotations_.shape, and admitted the fields it read with no finite or rank test
+    (`admit_f32(..., finite=False)`) where the old door's `_pls_input` refused a NaN ("<name>: input must be
+    finite; NaN/inf are unsupported") or a wrong rank (the table of lane ANB called that SAME: it was not).
+    The width words: p the X mean's,
+    q the target mean's when held (else 0: no query of this state reads it), the components x_rotations_'s
+    (else 0; the adapter reads the block's own width)."""
+    var reads = _pls_reads(operation, paired)
+    var held = List[Bool](length=_VIEW_COUNT + 2, fill=False)
+    var call = member_new(plan)
+    var p = 0
+    var q = 0
+    var components = 0
+    try:
+        for i in range(len(reads)):  # small-loop(the query's fitted operands, in the old door's order)
+            var j = reads[i]
+            var pin = ArrayPin()
+            var address = 0
+            var rows = 0
+            var cols = 0
+            _ = _pls_query_admit(fields, _block_field(j), 1 if (j >= 1 and j <= 4) else 2, True, context, pin,
+                address, rows, cols)
+            _pls_query_import(plan, call, _block_name(j), address, rows, cols)
+            _ = pin^  # the admitted words outlive the member's copy above
+            held[j] = True
+            if j == _KEY_BLOCK:
+                p = rows * cols
+            elif j == 1:
+                q = rows * cols
+            elif j == 9:
+                components = cols
+        # the other compared fields, when they can be held: `_y_mean` first (it sizes coef_ and `_y_std`)
+        var others: List[Int] = [1, 0, 3, 4, 7, 8, 9, 10]
+        for i in range(len(others)):  # small-loop(the eight other compared fields)
+            var j = others[i]
+            if held[j]:
+                continue
+            var pin = ArrayPin()
+            var address = 0
+            var rows = 0
+            var cols = 0
+            if not _pls_query_admit(fields, _block_field(j), 1 if (j >= 1 and j <= 4) else 2, False, context, pin,
+                    address, rows, cols):
+                continue
+            var fits = True
+            if j == 1:
+                fits = rows * cols >= 1
+            elif j == 0:
+                fits = q >= 1 and rows == q and cols == p
+            elif j == 3:
+                fits = rows * cols == p
+            elif j == 4:
+                fits = q >= 1 and rows * cols == q
+            if not fits:
+                continue
+            _pls_query_import(plan, call, _block_name(j), address, rows, cols)
+            _ = pin^  # the admitted words outlive the member's copy above
+            held[j] = True
+            if j == 1:
+                q = rows * cols
+            elif j == 9:
+                components = cols
+        var scalars: List[Float64] = [Float64(components), Float64(p), Float64(q), 0.0]
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 4, MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE | PLS_IMPORT_QUERY
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        _ = len(scalars)
+    except error:
+        member_free(plan, call)
+        raise error
+    return call.state
+
+
+def _pls_query_import(plan: MemberPlan, mut call: MemberCall, block: Int, address: Int, rows: Int,
+    cols: Int) raises:
+    """One admitted operand copied into the state (the member copies the words in this call)."""
+    call.block = block
+    call.x = MemberMatrix(address, rows, cols)
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+
+
 # ---------------------------------------------------------------- the public door (THE VIEW HOLD)
 # (lane typed-core-L2, wave 4e.) PLSRegression, PLSCanonical and CCA's public
 # fit, fit_transform, predict, transform, inverse_transform (and score's
@@ -270,9 +392,15 @@ comptime _P_ONE_D = 11
 # The member's published blocks, j: 0 coef_, 1 _y_mean (and intercept_),
 # 2 .. 12 `_family_field(j - 2)`, 13 the iteration counts (n_iter_).
 comptime _ALL_BLOCKS = 14
-# The fields a query reads (predict, transform, inverse_transform), compared
-# by address on every query: j of the blocks above.
+# The fields a query reads (predict, transform, inverse_transform): j of the blocks above.
 comptime _VIEW_COUNT = 9
+# THE KEY (wave 6 lane ANC): `_x_mean` (block j 2), the one field every query reads (f2ed0dbf1e
+# bindings/pls_boundary_unpack.mojo `pls_predict_unpack` :511, `pls_transform_unpack` :477, `pls_inverse_unpack`
+# :496); the other eight a query reads are the owner's EXTRAS, e 0 .. 7 (`_extra_block`), each compared only by the
+# queries that read it (`_pls_extra_hit`); one the state does not hold is keyed (`_PLS_UNHELD`, 0) and never hits.
+comptime _KEY_BLOCK = 2
+comptime _EXTRA_COUNT = 8
+comptime _PLS_UNHELD = -2
 
 
 def _block_name(j: Int) -> Int:
@@ -297,6 +425,61 @@ def _view_block(k: Int) -> Int:
     if k < 5:
         return k
     return k + 2
+
+
+def _extra_block(e: Int) -> Int:
+    """The block j of extra key `e`: coef_, _y_mean, _x_std, _y_std, x_loadings_, y_loadings_, x_rotations_,
+    y_rotations_ (the compared fields but `_x_mean`, in block order)."""
+    if e < 2:
+        return e
+    if e < 4:
+        return e + 1
+    return e + 3
+
+
+def _extra_of(j: Int) -> Int:
+    """The extra key index of compared block `j` (the inverse of `_extra_block`; never `_KEY_BLOCK`)."""
+    if j < 2:
+        return j
+    if j < 5:
+        return j - 1
+    return j - 3
+
+
+def _pls_extra_hit(held: MemberHeldView, fields: PythonObject, j: Int) raises -> Bool:
+    """THE VIEW HOLD's check of one more field a query reads (wave 6 lane ANC): block `j`'s field is still the
+    view of the held state's block (its extra key: data address and identity)."""
+    var value = py_get(fields, _block_field(j))
+    return member_held_object_extra(held, _extra_of(j), value, _field_address(value))
+
+
+def _pls_reads(operation: Int, paired: Bool) -> List[Int]:
+    """The blocks j a query reads, in the old door's order (f2ed0dbf1e bindings/pls_boundary_unpack.mojo):
+    predict `_x_mean`, coef_, `_y_mean` (:511-513); transform `_x_mean`, `_x_std`, x_rotations_, then with Y
+    `_y_mean`, `_y_std`, y_rotations_ (:477-483); inverse_transform x_loadings_, `_x_std`, `_x_mean`, then with Y
+    y_loadings_, `_y_std`, `_y_mean` (:494-501). Once per hold miss."""
+    var reads = List[Int](capacity=6)
+    if operation == PLS_OPN_PREDICT:
+        reads.append(2)
+        reads.append(0)
+        reads.append(1)
+    elif operation == PLS_OPN_TRANSFORM:
+        reads.append(2)
+        reads.append(3)
+        reads.append(9)
+        if paired:
+            reads.append(1)
+            reads.append(4)
+            reads.append(10)
+    else:
+        reads.append(7)
+        reads.append(3)
+        reads.append(2)
+        if paired:
+            reads.append(8)
+            reads.append(4)
+            reads.append(1)
+    return reads^
 
 
 def _field_address(value: PythonObject) -> Int:
@@ -416,14 +599,27 @@ def _pls_pack_views(model: PythonObject, fields: PythonObject, state: PythonObje
         if frozen:
             _freeze_view(view)
         py_setitem(published, _block_field(j), view)
-    var keys = List[Int](capacity=2 * _VIEW_COUNT)
-    for k in range(_VIEW_COUNT):  # small-loop(the nine compared blocks)
-        member_held_key(keys, py_item(published, _block_field(_view_block(k))), addresses[_view_block(k)])
-    member_held_view_identify(owner, keys, List[Int]())
+    # THE KEY: `_x_mean`; the EXTRAS: the other eight compared fields, (`_PLS_UNHELD`, 0) for a block the state
+    # does not hold (a query import that could not admit it; a fit holds every block). Wave 6 lane ANC.
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, py_item(published, _block_field(_KEY_BLOCK)), addresses[_KEY_BLOCK])
+    var extras = List[Int](capacity=2 * _EXTRA_COUNT)
+    for e in range(_EXTRA_COUNT):  # small-loop(the eight other compared blocks)
+        var j = _extra_block(e)
+        if rows[j] * cols[j] > 0:
+            member_held_key(extras, py_item(published, _block_field(j)), addresses[j])
+        else:
+            extras.append(_PLS_UNHELD)
+            extras.append(0)
+    member_held_view_identify(owner, keys, extras)
     if not fit:
+        # the compared fields the state holds (wave 6 lane ANC: a field it does not hold, absent or not
+        # admissible, is left as the user's fields hold it; before, an empty view was published for it)
         for k in range(_VIEW_COUNT):  # small-loop(the nine compared fields)
-            var name = _block_field(_view_block(k))
-            pls_store(fields, state, name, py_item(published, name))
+            var j = _view_block(k)
+            if rows[j] * cols[j] > 0:
+                var name = _block_field(j)
+                pls_store(fields, state, name, py_item(published, name))
         return owner
     # The old `pls_fit_pack` order.
     var counts = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addresses[_ALL_BLOCKS - 1])
@@ -497,23 +693,43 @@ def pls_member_fit(model: PythonObject, context: PythonObject, fields: PythonObj
 
 
 def _pls_hold(model: PythonObject, fields: PythonObject, state: PythonObject, context: PythonObject,
-    entries: PythonObject) raises -> MemberHeldView:
-    """UNPACK of THE VIEW HOLD: the held state while the nine fields a query
-    reads are still its blocks; else (unpickle, clone, an assigned array) the
-    fitted fields imported ONCE (`pls_member_state`), kept, and those nine
-    re-pointed to the new state's views."""
-    var keys = List[Int](capacity=2 * _VIEW_COUNT)
-    for k in range(_VIEW_COUNT):  # small-loop(the nine compared fields)
-        var value = py_get(fields, _block_field(_view_block(k)))
-        member_held_key(keys, value, _field_address(value))
-    var held = member_held_object_view(model, entries, context, keys, List[Float64]())
-    if held.published:
-        return held^
+    entries: PythonObject, operation: Int, paired: Bool) raises -> MemberHeldView:
+    """UNPACK of THE VIEW HOLD: the held state while the fields this query
+    reads (`operation`, with the second operand when `paired`) are still its
+    blocks; else (unpickle, clone, an assigned array) the fields imported
+    ONCE (`pls_query_state`: this query's as the old door read them, the
+    others when they can be held), kept, and the held ones re-pointed to the
+    new state's views. Wave 6 lane ANC: the key is `_x_mean` (every query
+    reads it), and the query compares only its other fields (extras): predict
+    coef_, `_y_mean`; transform `_x_std`, x_rotations_ (+ `_y_mean`, `_y_std`,
+    y_rotations_); inverse_transform x_loadings_, `_x_std` (+ y_loadings_,
+    `_y_std`, `_y_mean`). Before, every query compared all nine. A model
+    fitted in this process holds every block: 3 pairs compared (6 with Y),
+    were 9."""
+    var keys = List[Int](capacity=2)
+    var mean = py_get(fields, _block_field(_KEY_BLOCK))
+    member_held_key(keys, mean, _field_address(mean))
+    var hit = member_held_object_view(model, entries, context, keys, List[Float64]())
+    if hit.published:
+        var same = False
+        if operation == PLS_OPN_PREDICT:
+            same = _pls_extra_hit(hit, fields, 0) and _pls_extra_hit(hit, fields, 1)
+        elif operation == PLS_OPN_TRANSFORM:
+            same = (_pls_extra_hit(hit, fields, 3) and _pls_extra_hit(hit, fields, 9)
+                    and (not paired or (_pls_extra_hit(hit, fields, 1) and _pls_extra_hit(hit, fields, 4)
+                                        and _pls_extra_hit(hit, fields, 10))))
+        else:
+            same = (_pls_extra_hit(hit, fields, 7) and _pls_extra_hit(hit, fields, 3)
+                    and (not paired or (_pls_extra_hit(hit, fields, 8) and _pls_extra_hit(hit, fields, 4)
+                                        and _pls_extra_hit(hit, fields, 1))))
+        if same:
+            return hit^
+    var held = MemberHeldView()
     # A query reads no fit setting: the kind is the only NEW word it uses.
     var words = List[Float64](length=8, fill=0.0)
     words[0] = Float64(_pls_kind(fields))
     var plan = _pls_route_plan(model, entries, context, words^)
-    var member_state = pls_member_state(model, fields, context, PythonObject(None), plan)
+    var member_state = pls_query_state(fields, context, plan, operation, paired)
     var one_d = Bool(py=py_get(fields, "_predict_1d", PythonObject(False)))
     var owner = _pls_pack_views(model, fields, state, context, entries, plan, member_state, False, one_d)
     held.plan = plan^
@@ -547,7 +763,7 @@ def pls_member_query(model: PythonObject, operation: Int, args: PythonObject, co
         y_cols = 1 if len(ym.shape) == 1 else ym.shape[1]
         y_address = ym.source.addr
     var entries = decomp_entries_routed(model, fields, py_get(fields, nk[].k_numeric_mode_), context)
-    var held = _pls_hold(model, fields, state, context, entries)
+    var held = _pls_hold(model, fields, state, context, entries, operation, second_source is not None)
     var p = Int(held.plan.params[_P_FEATURES])
     var q = Int(held.plan.params[_P_TARGETS])
     var components = Int(held.plan.params[_P_COMPONENTS])

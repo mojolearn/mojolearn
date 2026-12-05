@@ -79,7 +79,7 @@ from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_route_boundary_door import trees_route_context, trees_cpu_context, _process_cpu_only
 from bindings.trees_public_gbdt_door import (
     gbdt_table, gbdt_entry_of, _field, _repr, _real_setting, _int, _source_columns, _fitted_text,
-    _ordered_options, _checked_weights, ordered_permutation_ids,
+    _ordered_options, _checked_weights, ordered_permutation_ids, _is_multi_output,
 )
 from bindings.trees_public_inputs_door import trees_table
 from bindings.py_typed_call import py_call_typed
@@ -921,7 +921,21 @@ def gbdt_member_state(model: PythonObject, fields: PythonObject, context: Python
         # bias_ / n_classes_, or a stopped_early_ / boosting_type_ whose truth test or compare raises, refused
         # predict. Now the first three are not read (export words only: 0), and bias_ / n_classes_ convert
         # leniently (0.0 when not a number). Nothing here is published: neither miss re-points a field.
-        if classes_source is not None:
+        # (HostGBDT, kind 5: its old predict, host_tree_native_door.mojo `host_gbdt_predict` :277, read neither
+        # loss nor n_classes_ and answers raw scores: lenient as below.)
+        var loss = PythonObject(None)
+        if plan.kind != 5:
+            loss = py_get(own, nk[].k_loss)
+        if loss is not None and _is_multi_output(loss):
+            # wave 6 lane ANC (audit of 1c349cac6c): a multi-output model's class count is the member's score
+            # width (gbdt/gbdt_member.mojo `_classify` sizes its scores buffer rows x classes; `_proba` checks
+            # it), and every old multi-output route read it per call as `_int(n_classes_)` (f2ed0dbf1e
+            # bindings/trees_public_gbdt_door.mojo `gbdt_predict_proba` :423, which `gbdt_predict_classes`
+            # :530 falls back to): read so here, in its words. The lenient 0.0 of 1c349cac6c gave a state whose
+            # scores buffer held one word while the apply wrote rows x dim (a non-number n_classes_, which the
+            # old door refused).
+            classes = Float64(_int(py_item(own, nk[].k_n_classes_)))
+        elif classes_source is not None:
             try:
                 classes = Float64(py=classes_source)
             except:

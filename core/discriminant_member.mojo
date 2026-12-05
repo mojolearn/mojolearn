@@ -149,6 +149,14 @@ comptime DA_QUERY_JOINT = 2
 #: `_rank` (call.dst.cols), per call, as the public door's transform read them
 #: (lane typed-core-L2, wave 5; the public door is the caller; default off).
 comptime DA_TRANSFORM_CALLER = -1
+#: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANC; set only by the
+#: LinearDiscriminantAnalysis public queries' hold miss, providers/python/member_discriminant_boundary_door.mojo
+#: `discriminant_query_state`): A QUERY STATE. Each of LDA's three block groups (`_coef` / `_inter` the scoring,
+#: the pair rows the two-class decision, xbar_ / `_scal_full` the transform) is held whole or not at all; a group
+#: no query of this call reads may be absent, and then exports empty (the adapter's hold never serves that group's
+#: query from this state). Off (fit, every META import): the scoring blocks (and the pair rows with two classes)
+#: must be whole, as before. QDA never sets it.
+comptime DA_IMPORT_QUERY = 1125899906842624
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -725,7 +733,20 @@ def _import(slot: _Slot, call: _Call) raises:
     var d = Int(slot[].scalars[0])
     var K = Int(slot[].scalars[1])
     var whole = d >= 1 and K >= 2
-    if kind == DA_KIND_LDA:
+    if kind == DA_KIND_LDA and (call[].flags & DA_IMPORT_QUERY) != 0:
+        # A QUERY STATE (DA_IMPORT_QUERY): each group whole or absent; the pair rows only with two classes.
+        var scored = slot[].size(DA_BLOCK_COEF) > 0 or slot[].size(DA_BLOCK_INTER) > 0
+        var paired = slot[].size(DA_BLOCK_PAIR_COEF) > 0 or slot[].size(DA_BLOCK_PAIR_INTER) > 0
+        var projected = slot[].size(DA_BLOCK_XBAR) > 0 or slot[].size(DA_BLOCK_SCAL) > 0
+        if scored:
+            whole = whole and _holds(slot, DA_BLOCK_COEF, K * d) and _holds(slot, DA_BLOCK_INTER, K)
+        if paired:
+            whole = (whole and K == 2 and _holds(slot, DA_BLOCK_PAIR_COEF, d)
+                     and _holds(slot, DA_BLOCK_PAIR_INTER, 1))
+        if projected:
+            whole = whole and _holds(slot, DA_BLOCK_XBAR, d) and _holds(slot, DA_BLOCK_SCAL, d * d)
+        whole = whole and (scored or paired or projected)
+    elif kind == DA_KIND_LDA:
         whole = whole and _holds(slot, DA_BLOCK_COEF, K * d) and _holds(slot, DA_BLOCK_INTER, K)
         if K == 2:
             whole = whole and _holds(slot, DA_BLOCK_PAIR_COEF, d) and _holds(slot, DA_BLOCK_PAIR_INTER, 1)
