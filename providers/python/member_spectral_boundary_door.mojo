@@ -61,7 +61,8 @@ from bindings.family_raw_attr_unpack import family_raw_has
 from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_NO_ARRAY,
+    MemberHeldView, member_held_route_plan, MEMBER_HELD_NO_ARRAY, member_held_key, member_held_object_keep,
+    member_held_view_identify, member_held_object_view,
 )
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
 from bindings.py_balanced import py_item, py_contains
@@ -761,11 +762,12 @@ def _sc_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         member_free(plan, call)
         raise error^
     var rows_kept = keep and affinity == _AFF_NN
-    var views: List[Int] = [values_address, vectors_address, diagonal_address, centroids_address,
-        training_address if rows_kept else MEMBER_HELD_NO_ARRAY]
     var words: List[Float64] = [Float64(affinity), Float64(k), Float64(clusters), plan.params[4],
         Float64(d if rows_kept else 0)]
-    var owner = member_held_view_keep(model, binding, context, kept, plan, state, views^, words^)
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the four prediction arrays and
+    # _fit_X are keyed on their data address AND the identity of the published object (a view of the state, or
+    # the lent cast X the owner pins), after they are published below; absent ones as None.
+    var owner = member_held_object_keep(model, binding, context, kept, plan, state, words^)
     # The predict entry keeps the prediction state resident: its views are frozen (the old door froze them at
     # its first resident query; an in-place write would leave the device copy stale).
     var frozen = keep and (plan.route.flags & SPECTRAL_CAP_RESIDENT) != 0
@@ -798,15 +800,26 @@ def _sc_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         py_setitem(fields, nk[].k_labels_, member_family_view(owner, labels_address, n, 0, "<i4", False, context))
     elif rows_kept:
         py_setitem(fields, nk[].k__fit_X, fit_x)
+    var values_view = PythonObject(None)
+    var vectors_view = PythonObject(None)
+    var diagonal_view = PythonObject(None)
+    var centroids_view = PythonObject(None)
     if keep:
-        py_setitem(fields, nk[].k__pd_eigenvalues, member_family_view(owner, values_address, k, 0, "<f4", frozen,
-            context))
-        py_setitem(fields, nk[].k__pd_eigenvectors, member_family_view(owner, vectors_address, n, k, "<f4", frozen,
-            context))
-        py_setitem(fields, nk[].k__pd_diag, member_family_view(owner, diagonal_address, n, 0, "<f4", frozen,
-            context))
-        py_setitem(fields, nk[].k__pd_centroids, member_family_view(owner, centroids_address, clusters, k, "<f4",
-            frozen, context))
+        values_view = member_family_view(owner, values_address, k, 0, "<f4", frozen, context)
+        py_setitem(fields, nk[].k__pd_eigenvalues, values_view)
+        vectors_view = member_family_view(owner, vectors_address, n, k, "<f4", frozen, context)
+        py_setitem(fields, nk[].k__pd_eigenvectors, vectors_view)
+        diagonal_view = member_family_view(owner, diagonal_address, n, 0, "<f4", frozen, context)
+        py_setitem(fields, nk[].k__pd_diag, diagonal_view)
+        centroids_view = member_family_view(owner, centroids_address, clusters, k, "<f4", frozen, context)
+        py_setitem(fields, nk[].k__pd_centroids, centroids_view)
+    var keys = List[Int](capacity=10)
+    member_held_key(keys, values_view, values_address)
+    member_held_key(keys, vectors_view, vectors_address)
+    member_held_key(keys, diagonal_view, diagonal_address)
+    member_held_key(keys, centroids_view, centroids_address)
+    member_held_key(keys, fit_x, training_address if rows_kept else MEMBER_HELD_NO_ARRAY)
+    member_held_view_identify(owner, keys, List[Int]())
     return owner
 
 
@@ -948,7 +961,7 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
     _ = _sc_pack_views(model, fields, context, plan, call.state, binding, kept, True, cols, lent)
 
 
-def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, views: List[Int],
+def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, keys: List[Int],
     words: List[Float64], context: PythonObject) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state while the prediction arrays
     (and _fit_X) are its views and `words` (affinity, n_components_,
@@ -956,7 +969,7 @@ def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, v
     else (load, unpickle, clone, an assigned field, a changed parameter) the
     fields imported ONCE (`spectral_member_state`: its refusals) for the
     affinity the predict reads, kept, and re-pointed to the new views."""
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     var pins = PythonObject(None)
@@ -1011,6 +1024,7 @@ def spectral_public_predict(model: PythonObject, binding: PythonObject, source: 
     var n_train = Int(py=diag.shape[0])
     var q = PythonObject(None)
     var training_view = MEMBER_HELD_NO_ARRAY
+    var training_source = PythonObject(None)
     var n_features = 0
     var code = _AFF_NN
     if String(py=affinity) == "precomputed":
@@ -1030,7 +1044,8 @@ def spectral_public_predict(model: PythonObject, binding: PythonObject, source: 
     else:
         var fitted = Int(py=family_raw_get(model, "n_features_in_"))
         q = _reference_queries(source, fitted, "SpectralClustering.predict", context)
-        training_view = Int(py=classical_address(family_raw_get(model, "_fit_X")))
+        training_source = family_raw_get(model, "_fit_X")
+        training_view = Int(py=classical_address(training_source))
         n_features = fitted
     var nq = Int(py=q.shape[0])
     var labels = family_array(Python.tuple(nq), "<i4", context)
@@ -1039,13 +1054,18 @@ def spectral_public_predict(model: PythonObject, binding: PythonObject, source: 
         extended = family_array(Python.tuple(nq, k), "<f4", context)
     var n_clusters = _int(family_raw_get(model, "_n_clusters"))
     var n_neighbors = _int(family_raw_get(model, "_n_neighbors"))
-    var views: List[Int] = [_sc_field_address(eigenvalues),
-        _sc_field_address(family_raw_get(model, "_pd_eigenvectors")), _sc_field_address(diag),
-        _sc_field_address(family_raw_get(model, "_pd_centroids")), training_view]
+    var vectors_source = family_raw_get(model, "_pd_eigenvectors")
+    var centroids_source = family_raw_get(model, "_pd_centroids")
+    var keys = List[Int](capacity=10)
+    member_held_key(keys, eigenvalues, _sc_field_address(eigenvalues))
+    member_held_key(keys, vectors_source, _sc_field_address(vectors_source))
+    member_held_key(keys, diag, _sc_field_address(diag))
+    member_held_key(keys, centroids_source, _sc_field_address(centroids_source))
+    member_held_key(keys, training_source, training_view)
     var words: List[Float64] = [Float64(code), Float64(k), Float64(n_clusters), Float64(n_neighbors),
         Float64(n_features)]
     var fields = py_fields(model)
-    var held = _sc_hold(model, fields, binding, views, words, context)
+    var held = _sc_hold(model, fields, binding, keys, words, context)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(q)), nq, Int(py=q.shape[1]))
     call.dst = MemberMatrix(Int(py=classical_address(labels)), nq, 1, MEMBER_I32)
@@ -1286,9 +1306,9 @@ def _se_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [embedding_address]
-    var words = List[Float64]()
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
+    # THE OBJECT KEY (wave 6, audit lane A4): no query reads this state (the class has no transform); the owner
+    # pins it and serves the held plan, keyed on embedding_'s address and identity (identified after publication).
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     if affinity_code == _AFF_RBF:
         py_setitem(fields, nk[].k_gamma_, PythonObject(gamma))
         py_setitem(fields, nk[].k_affinity_matrix_, member_family_view(owner, affinity_address, n, n, "<f4", False,
@@ -1301,7 +1321,11 @@ def _se_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         py_setitem(fields, nk[].k_n_neighbors_, PythonObject(neighbors))
     if affinity_code == _AFF_NN:
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
-    py_setitem(fields, nk[].k_embedding_, member_family_view(owner, embedding_address, n, k, "<f4", False, context))
+    var embedding = member_family_view(owner, embedding_address, n, k, "<f4", False, context)
+    py_setitem(fields, nk[].k_embedding_, embedding)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, embedding, embedding_address)
+    member_held_view_identify(owner, keys, List[Int]())
 
 
 def se_public_function(config: SpectralEmbeddingConfig, drop_first: Bool, norm_laplacian: Bool,
