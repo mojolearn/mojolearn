@@ -9,6 +9,7 @@ from core.gp_native_api import (
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
+    GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -300,7 +301,7 @@ struct GPHostKernels(GPNativeKernels):
     def chol_factor(r: GPCholFactorRequest) raises -> Int:
         var n = r.rows
         var a = read_f32(r.source, max(0, n * n))
-        var info = _cholesky_factor_run(a, n, Float32(r.jitter), f32_ptr(r.factor), f64_ptr(r.scalars))
+        var info = _chol_factor_on(a, r)
         _ = a^
         return info
 
@@ -309,14 +310,51 @@ struct GPHostKernels(GPNativeKernels):
         var n = r.rows
         var l = read_f32(r.factor, max(0, n * n))
         var b = read_f32(r.source, max(0, n * r.nrhs))
-        var factor = CholHostFactor(l^, n, r.info, Float32(r.logdet), r.nb, Float32(r.jitter))
-        var x = chol_host_solve(factor, b, r.nrhs)
-        unsafe_memcpy(dest=f32_ptr(r.dst), src=x.unsafe_ptr(), count=max(0, n * r.nrhs))
-        _ = x^
-        _ = factor^
-        _ = b^
-        return 0
+        return _chol_solve_on(l^, b, r)
+
+    # lane XG-A, wave 7b: the two-phase form (core/gp_native_api.mojo GP_CHOL_LOAD): the one-call bodies' copies
+    # made with the caller's GIL held into a handle, then the same kernels over them.
+    @staticmethod
+    def chol_load(r: GPCholLoadRequest) raises -> Int:
+        var n = r.rows
+        if r.target == GP_CHOL_FACTOR:
+            var a = read_f32(r.first, max(0, n * n))
+            return gp_chol_loaded_keep(GPCholLoaded(a^, List[Float32]()))
+        var l = read_f32(r.first, max(0, n * n))
+        var b = read_f32(r.second, max(0, n * r.nrhs))
+        return gp_chol_loaded_keep(GPCholLoaded(l^, b^))
+
+    @staticmethod
+    def chol_factor_loaded(handle: Int, r: GPCholFactorRequest) raises -> Int:
+        var held = gp_chol_loaded_at(handle)
+        return _chol_factor_on(held[].first, r)
+
+    @staticmethod
+    def chol_solve_loaded(handle: Int, r: GPCholSolveRequest) raises -> Int:
+        # L moves into the factor as the one-call body's copy does (the handle keeps empty Lists for FREE).
+        var held = gp_chol_loaded_at(handle)
+        var l = List[Float32]()
+        var b = List[Float32]()
+        swap(l, held[].first)
+        swap(b, held[].second)
+        return _chol_solve_on(l^, b, r)
 
     @staticmethod
     def chol_jitter() raises -> Float64:
         return Float64(chol_host_jitter_pinned())
+
+
+def _chol_factor_on(a: List[Float32], r: GPCholFactorRequest) raises -> Int:
+    """GP_CHOL_FACTOR's kernel over the copy of A (the one-call body's, or GP_CHOL_LOAD's; lane XG-A, wave 7b)."""
+    return _cholesky_factor_run(a, r.rows, Float32(r.jitter), f32_ptr(r.factor), f64_ptr(r.scalars))
+
+
+def _chol_solve_on(var l: List[Float32], b: List[Float32], r: GPCholSolveRequest) raises -> Int:
+    """GP_CHOL_SOLVE's kernel over the copies of L (moved into the factor) and B (lane XG-A, wave 7b)."""
+    var n = r.rows
+    var factor = CholHostFactor(l^, n, r.info, Float32(r.logdet), r.nb, Float32(r.jitter))
+    var x = chol_host_solve(factor, b, r.nrhs)
+    unsafe_memcpy(dest=f32_ptr(r.dst), src=x.unsafe_ptr(), count=max(0, n * r.nrhs))
+    _ = x^
+    _ = factor^
+    return 0

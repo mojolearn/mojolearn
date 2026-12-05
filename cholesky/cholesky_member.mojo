@@ -49,7 +49,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.gp_native_api import GPDriver, GPCholFactorRequest, GPCholSolveRequest
 from core.neural_descriptor_run import neural_descriptor_record_call
-from bindings.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
+from bindings.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE, LIN_OP_ON_LOADED
 
 comptime CHOLESKY_KIND = 0
 comptime CHOLESKY_PARAM_COUNT = 4
@@ -58,6 +58,13 @@ comptime CHOLESKY_RECORD_WORD = 2
 comptime CHOLESKY_JITTER_WORD = 3
 comptime CHOLESKY_SCALAR_COUNT = 5
 comptime CHOLESKY_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY
+# lane XG-A, wave 7b (the GIL-window decision, option (a)): family-local `call.flags` bit (2^47; read by this
+# member only). FIT / PREDICT with it set: `call.block` is a two-phase handle the caller's load answered on this
+# state's table, with the GIL held (GP_CHOL_LOAD: A for the factor, L and B for the solve; or the linalg CPU table's
+# LIN_OP_LOAD: L and B for the solve), and the member runs the table's loaded form on it (GP_CHOL_FACTOR_LOADED,
+# GP_CHOL_SOLVE_LOADED, LIN_OP_ON_LOADED). The caller frees the handle (GP_CHOL_FREE / LIN_OP_FREE) after the call
+# and on every refusal. Not set: the one-call entries, unchanged.
+comptime CHOLESKY_X_LOADED = 140737488355328
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -213,7 +220,14 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     var l_addr = Int(factor.unsafe_ptr())
     var s_addr = Int(words.unsafe_ptr())
     var info = 0
-    if _gp(slot):
+    var loaded = (call[].flags & CHOLESKY_X_LOADED) != 0
+    if loaded and _gp(slot):
+        # lane XG-A, wave 7b: A was copied by the caller's GP_CHOL_LOAD with the GIL held
+        info = GPDriver(call[].route.entry.call).chol_factor_loaded(
+            call[].block, GPCholFactorRequest(a_addr, l_addr, s_addr, n, jitter))
+    elif loaded:
+        raise Error("member ABI: the Cholesky factor on the linalg CPU table takes no loaded handle")
+    elif _gp(slot):
         info = GPDriver(call[].route.entry.call).chol_factor(GPCholFactorRequest(a_addr, l_addr, s_addr, n, jitter))
     else:
         info = neural_descriptor_record_call(_record(slot), LIN_OP_CHOL_FACTOR, [a_addr, l_addr, s_addr],
@@ -248,7 +262,18 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     var logdet = slot[].scalars[3]
     var jitter = slot[].scalars[4]
     var l_addr = Int(slot[].factor.unsafe_ptr())
-    if _gp(slot):
+    if (call[].flags & CHOLESKY_X_LOADED) != 0:
+        # lane XG-A, wave 7b: L and B were copied by the caller's load with the GIL held; the solve runs on them
+        if _gp(slot):
+            _ = GPDriver(call[].route.entry.call).chol_solve_loaded(
+                call[].block, GPCholSolveRequest(l_addr, call[].x.data, call[].dst.data, n, nrhs, info, nb, logdet,
+                                                 jitter))
+        else:
+            _ = neural_descriptor_record_call(_record(slot), LIN_OP_ON_LOADED,
+                                              [call[].block, l_addr, call[].x.data, call[].dst.data],
+                                              [LIN_OP_CHOL_SOLVE, n, nrhs, info, nb, _f64_bits(logdet),
+                                               _f64_bits(jitter)], List[Float64]())
+    elif _gp(slot):
         _ = GPDriver(call[].route.entry.call).chol_solve(GPCholSolveRequest(l_addr, call[].x.data, call[].dst.data,
                                                                             n, nrhs, info, nb, logdet, jitter))
     else:

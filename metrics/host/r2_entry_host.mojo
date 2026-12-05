@@ -11,6 +11,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
+    MR_LOAD, MR_ON_LOADED, MR_FREE,
     metrics_r2_check_spans,
     metrics_r2_publish,
 )
@@ -41,6 +42,12 @@ def _r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: Int) raises ->
     return host_weighted_r2(y, yh, w, n)
 
 
+def _regression_target(target: Int) raises:
+    """MR_LOAD / MR_ON_LOADED: the target must be one of the three regression errors (lane XG-A, wave 7b)."""
+    if target != MR_MSE and target != MR_MAE and target != MR_RMSE:
+        raise Error("metrics r2: operation " + String(target) + " has no two-phase form")
+
+
 def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The R^2 entry of the host image's metrics table (`METRICS_R2_ABI`)."""
@@ -62,6 +69,14 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
+        if operation == MR_LOAD or operation == MR_FREE:
+            # lane XG-A, wave 7b: the host body copies nothing (its by-name export read y_true and y_pred in place,
+            # with the GIL released): MR_LOAD checks the target and answers handle 0; MR_FREE has nothing to free.
+            if operation == MR_LOAD:
+                _regression_target(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1])
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 0
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            return 0
         if operation == MR_R2:
             value = _r2_value(a[0], a[1], n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
@@ -69,14 +84,21 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             value = _r2_weighted_value(a[0], a[1], a[2], n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
         else:
-            # lane w3f3-c: the host binding's `_regression_error_entry` body
+            # lane w3f3-c: the host binding's `_regression_error_entry` body. MR_ON_LOADED (lane XG-A, wave 7b) runs
+            # it too, over its a[1], a[2] (a[0] is the handle word, 0 on this image) and out a[3], target p[1].
+            var target = operation
+            var at = 0
+            if operation == MR_ON_LOADED:
+                target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+                _regression_target(target)
+                at = 1
             if n <= 0:
                 raise Error("metrics: n must be positive, got " + String(n))
-            var y = f32_ptr(a[0])
-            var yh = f32_ptr(a[1])
+            var y = f32_ptr(a[at])
+            var yh = f32_ptr(a[at + 1])
             regression_inputs_finite(y, yh, n)
-            value = host_regression_error_ptr(y, yh, n, operation == MR_MAE, operation == MR_RMSE)
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
+            value = host_regression_error_ptr(y, yh, n, target == MR_MAE, target == MR_RMSE)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[at + 2])[] = Float64(value)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:

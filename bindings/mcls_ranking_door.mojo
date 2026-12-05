@@ -52,7 +52,9 @@ from std.python._cpython import GILReleased
 from bindings.metrics_program_pack import metric_arena_array, metric_sized_store_f32, metric_prefix_typed
 from bindings.native_array_storage_door import native_array_unfilled
 from bindings.native_buffer_address_unpack import native_buffer_address
-from core.metrics_cluster_table import cluster_roc_auc_run, cluster_pr_curve_run
+from core.metrics_cluster_table import (
+    CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE, cluster_load_run, cluster_loaded_run, cluster_free_run,
+)
 from bindings.mcls_ranking_run import (
     _CF_OUT, _CF_CHUNK, _OVO_WORDS, _RANK_ROW_SUM, _RANK_CURVE_SCORE, _RANK_AVERAGE, _RANK_OVO_MASK, _RANK_OVO_PAIR,
     _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS, mc_fold_stages, mc_stage_average, mc_roc_binary_stages, mc_roc_ovr_stages,
@@ -456,8 +458,16 @@ def _roc_auc(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var sa = Int(py=classical_address(scores))
     var ra = Int(py=classical_address(result))
     var count = true.n
-    with GILReleased(Python()):
-        cluster_roc_auc_run(entry, fa, sa, count, ra)
+    # lane XG-A, wave 7b: the flags and scores copied with the GIL held (CLUSTER_OP_LOAD, after the body's n check),
+    # as the by-name export copied them; the AUC released on the copies; the copies freed on every path.
+    var handle = cluster_load_run(entry, CLUSTER_OP_ROC_AUC, fa, sa, count, 0, 0, 0, 0)
+    try:
+        with GILReleased(Python()):
+            _ = cluster_loaded_run(entry, handle, ra, 0, 0)
+    except error:
+        cluster_free_run(entry, handle)
+        raise error^
+    cluster_free_run(entry, handle)
     _ = encoded  # keep the Python object alive through the native call above
     _ = scores  # keep the Python object alive through the native call above
     _ = result  # keep the Python object alive through the native call above
@@ -583,8 +593,16 @@ def _pr_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
         var ra = native_buffer_address(recall)
         var ta = native_buffer_address(thresholds)
         size = 0
-        with GILReleased(Python()):
-            size = cluster_pr_curve_run(entry, fa, sa, n, pa, ra, ta)
+        # lane XG-A, wave 7b: the flags and scores copied with the GIL held (CLUSTER_OP_LOAD, after the body's n
+        # check), as the by-name export copied them; the curve released on the copies; the copies freed on every path.
+        var handle = cluster_load_run(entry, CLUSTER_OP_PR_CURVE, fa, sa, n, 0, 0, 0, 0)
+        try:
+            with GILReleased(Python()):
+                size = cluster_loaded_run(entry, handle, pa, ra, ta)
+        except error:
+            cluster_free_run(entry, handle)
+            raise error^
+        cluster_free_run(entry, handle)
     _ = encoded  # keep the Python object alive through the native call above
     _ = recall  # keep the Python object alive through the native call above
     _ = precision  # keep the Python object alive through the native call above

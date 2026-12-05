@@ -9,6 +9,7 @@ from core.gp_native_api import (
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
+    GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -536,7 +537,7 @@ struct GPDeviceKernels(GPNativeKernels):
             # -D MOJOLEARN_CHOL_FAST_DEVIO_OFF reverts)
             return cholesky_factor_devio(_f32_ptr(r.source), _f32_ptr(r.factor), _f64_ptr(r.scalars), n, jitter)
         var a = read_f32(r.source, max(0, n * n))
-        var info = _cholesky_factor_run(a, n, jitter, _f32_ptr(r.factor), _f64_ptr(r.scalars))
+        var info = _chol_factor_on(a, r)
         _ = a^
         return info
 
@@ -545,12 +546,52 @@ struct GPDeviceKernels(GPNativeKernels):
         var n = r.rows
         var l = read_f32(r.factor, max(0, n * n))
         var b = read_f32(r.source, max(0, n * r.nrhs))
-        var factor = CholeskyFactor(l^, n, r.info, Float32(r.logdet), r.nb, Float32(r.jitter))
-        _cholesky_solve_run(factor, b, r.nrhs, _f32_ptr(r.dst))
-        _ = factor^
-        _ = b^
-        return 0
+        return _chol_solve_on(l^, b, r)
+
+    # lane XG-A, wave 7b: the two-phase form (core/gp_native_api.mojo GP_CHOL_LOAD): the one-call bodies' copies
+    # made with the caller's GIL held into a handle, then the same kernels over them. Under CHOL_FAST_DEVIO the
+    # factor copies nothing (A read in place, released, as the export read it): handle 0, and the caller runs the
+    # one-call GP_CHOL_FACTOR.
+    @staticmethod
+    def chol_load(r: GPCholLoadRequest) raises -> Int:
+        var n = r.rows
+        if r.target == GP_CHOL_FACTOR:
+            comptime if CHOL_FAST_DEVIO:
+                return 0
+            var a = read_f32(r.first, max(0, n * n))
+            return gp_chol_loaded_keep(GPCholLoaded(a^, List[Float32]()))
+        var l = read_f32(r.first, max(0, n * n))
+        var b = read_f32(r.second, max(0, n * r.nrhs))
+        return gp_chol_loaded_keep(GPCholLoaded(l^, b^))
+
+    @staticmethod
+    def chol_factor_loaded(handle: Int, r: GPCholFactorRequest) raises -> Int:
+        var held = gp_chol_loaded_at(handle)
+        return _chol_factor_on(held[].first, r)
+
+    @staticmethod
+    def chol_solve_loaded(handle: Int, r: GPCholSolveRequest) raises -> Int:
+        # L moves into the factor as the one-call body's copy does (the handle keeps empty Lists for FREE).
+        var held = gp_chol_loaded_at(handle)
+        var l = List[Float32]()
+        var b = List[Float32]()
+        swap(l, held[].first)
+        swap(b, held[].second)
+        return _chol_solve_on(l^, b, r)
 
     @staticmethod
     def chol_jitter() raises -> Float64:
         return Float64(cholesky_profile_jitter())
+
+
+def _chol_factor_on(a: List[Float32], r: GPCholFactorRequest) raises -> Int:
+    """GP_CHOL_FACTOR's kernel over the copy of A (the one-call body's, or GP_CHOL_LOAD's; lane XG-A, wave 7b)."""
+    return _cholesky_factor_run(a, r.rows, Float32(r.jitter), _f32_ptr(r.factor), _f64_ptr(r.scalars))
+
+
+def _chol_solve_on(var l: List[Float32], b: List[Float32], r: GPCholSolveRequest) raises -> Int:
+    """GP_CHOL_SOLVE's kernel over the copies of L (moved into the factor) and B (lane XG-A, wave 7b)."""
+    var factor = CholeskyFactor(l^, r.rows, r.info, Float32(r.logdet), r.nb, Float32(r.jitter))
+    _cholesky_solve_run(factor, b, r.nrhs, _f32_ptr(r.dst))
+    _ = factor^
+    return 0

@@ -54,4 +54,11 @@ comptime LIN_OP_QR_R = 31
 comptime LIN_OP_CHOL_FACTOR = 32
 comptime LIN_OP_CHOL_SOLVE = 33
 comptime LIN_OP_CHOL_JITTER = 34
-comptime LIN_OPERATION_COUNT = 35
+# lane XG-A, wave 7b (the GIL-window decision, option (a)): the two-phase form of qr(mode='r') (31) and the Cholesky
+# solve (33) (gemm/host/linalg_dispatch.mojo `linalg_loaded_host_address`): LOAD with the GIL held makes the copies
+# the host image's one-call body makes (the device image copies nothing: handle 0), ON_LOADED runs the rest released,
+# FREE releases the handle.
+comptime LIN_OP_LOAD = 35
+comptime LIN_OP_ON_LOADED = 36
+comptime LIN_OP_FREE = 37
+comptime LIN_OPERATION_COUNT = 38

@@ -12,6 +12,7 @@ does not change their modulo-2**64 semantics or numerical validation order.
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
+from std.memory import alloc
 
 comptime GP_NATIVE_ABI = "mojolearn.gp.native.v1"
 comptime GP_MODE = 0
@@ -48,7 +49,22 @@ comptime GP_LEASE_CLOSE = 16
 comptime GP_CHOL_FACTOR = 17
 comptime GP_CHOL_SOLVE = 18
 comptime GP_CHOL_JITTER = 19
-comptime GP_NATIVE_COUNT = 20
+# lane XG-A, wave 7b (the GIL-window decision, option (a)): the two-phase factor and solve (appended; 0 .. 19
+# unchanged). The by-name exports copied A (factor) and L, B (solve) with the GIL HELD and computed released;
+# GP_CHOL_FACTOR / GP_CHOL_SOLVE make the copies inside the caller's release. The Cholesky door calls instead:
+#   GP_CHOL_LOAD (GIL held)  a [first, second, handle out (one Int word)] p [target (GP_CHOL_FACTOR: first = A;
+#                            GP_CHOL_SOLVE: first = L, second = B), rows, nrhs]: exactly the copies the target's
+#                            one-call body makes, into a `GPCholLoaded` the image allocates; handle 0 when that
+#                            body copies nothing (the device factor under CHOL_FAST_DEVIO reads A in place, as its
+#                            export did, released); answers 0.
+#   GP_CHOL_FACTOR_LOADED    GP_CHOL_FACTOR's request with a[0] the handle (not A): the factor over the copy.
+#   GP_CHOL_SOLVE_LOADED     GP_CHOL_SOLVE's request with a[0] the handle (L and B copied), a[1] unread.
+#   GP_CHOL_FREE             a [handle]: the copies and the handle released (0: nothing); answers 0.
+comptime GP_CHOL_LOAD = 20
+comptime GP_CHOL_FACTOR_LOADED = 21
+comptime GP_CHOL_SOLVE_LOADED = 22
+comptime GP_CHOL_FREE = 23
+comptime GP_NATIVE_COUNT = 24
 
 @fieldwise_init
 struct GPKernelView(Copyable, Movable):
@@ -280,6 +296,53 @@ struct GPCholSolveRequest(Copyable, Movable):
     var logdet: Float64
     var jitter: Float64
 
+@fieldwise_init
+struct GPCholLoadRequest(Copyable, Movable):
+    """GP_CHOL_LOAD (lane XG-A, wave 7b): `target` GP_CHOL_FACTOR (`first` = A, n * n) or GP_CHOL_SOLVE (`first`
+    = L, n * n; `second` = B, n * nrhs); the copies the target's one-call body makes."""
+    var target: Int
+    var first: Int
+    var second: Int
+    var rows: Int
+    var nrhs: Int
+
+
+struct GPCholLoaded(Movable):
+    """The copies of one two-phase Cholesky call (GP_CHOL_LOAD): A (factor) or L and B (solve), float32."""
+    var first: List[Float32]
+    var second: List[Float32]
+
+    def __init__(out self, var first: List[Float32], var second: List[Float32]):
+        self.first = first^
+        self.second = second^
+
+
+comptime GPCholLoadedPtr = MutPointer[GPCholLoaded, MutUntrackedOrigin]
+
+
+def gp_chol_loaded_keep(var loaded: GPCholLoaded) -> Int:
+    """GP_CHOL_LOAD's last step: the copies moved into a handle the image allocates; its address."""
+    var slot = alloc[GPCholLoaded](1)
+    slot.unsafe_write(loaded^)
+    return Int(slot)
+
+
+def gp_chol_loaded_at(handle: Int) raises -> GPCholLoadedPtr:
+    """GP_CHOL_FACTOR_LOADED / GP_CHOL_SOLVE_LOADED: the handle GP_CHOL_LOAD wrote (refused when null)."""
+    if handle == 0:
+        raise Error("GP native ABI: null Cholesky load handle")
+    return GPCholLoadedPtr(unsafe_from_address=handle)
+
+
+def gp_chol_loaded_free(handle: Int):
+    """GP_CHOL_FREE: the copies and the handle released (0: nothing)."""
+    if handle == 0:
+        return
+    var slot = GPCholLoadedPtr(unsafe_from_address=handle)
+    slot.unsafe_deinit_pointee()
+    slot.free()
+
+
 trait GPNativeKernels:
     @staticmethod
     def mode() raises -> Int: ...
@@ -321,6 +384,13 @@ trait GPNativeKernels:
     def chol_solve(request: GPCholSolveRequest) raises -> Int: ...
     @staticmethod
     def chol_jitter() raises -> Float64: ...
+    # lane XG-A, wave 7b: the two-phase factor and solve (GP_CHOL_LOAD, GP_CHOL_FACTOR_LOADED, GP_CHOL_SOLVE_LOADED).
+    @staticmethod
+    def chol_load(request: GPCholLoadRequest) raises -> Int: ...
+    @staticmethod
+    def chol_factor_loaded(handle: Int, request: GPCholFactorRequest) raises -> Int: ...
+    @staticmethod
+    def chol_solve_loaded(handle: Int, request: GPCholSolveRequest) raises -> Int: ...
 
 def gp_native_dispatch[K: GPNativeKernels](operation: Int,
     aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -464,6 +534,36 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             value = K.chol_solve(GPCholSolveRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3], f[0], f[1]))
+        elif operation == GP_CHOL_LOAD:
+            # lane XG-A, wave 7b: the target's copies, made with the caller's GIL held, into a handle.
+            if na != 3 or np != 3 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("GP native ABI: chol_load requires 3 addresses, 3 integers and 0 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            if a[2] == 0:
+                raise Error("GP native ABI: missing chol_load handle word")
+            if p[0] != GP_CHOL_FACTOR and p[0] != GP_CHOL_SOLVE:
+                raise Error("GP native ABI: chol_load target must be the factor or the solve")
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = K.chol_load(
+                GPCholLoadRequest(p[0], a[0], a[1], p[1], p[2]))
+        elif operation == GP_CHOL_FACTOR_LOADED:
+            if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: chol_factor requires 3 addresses, 1 integers and 1 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            value = K.chol_factor_loaded(a[0], GPCholFactorRequest(0, a[1], a[2], p[0], f[0]))
+        elif operation == GP_CHOL_SOLVE_LOADED:
+            if na != 3 or np != 4 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: chol_solve requires 3 addresses, 4 integers and 2 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            value = K.chol_solve_loaded(a[0], GPCholSolveRequest(0, 0, a[2], p[0], p[1], p[2], p[3], f[0], f[1]))
+        elif operation == GP_CHOL_FREE:
+            if na != 1 or np != 0 or nf != 0 or aa == 0:
+                raise Error("GP native ABI: chol_free requires 1 address")
+            gp_chol_loaded_free(Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)[0])
         elif operation == GP_CHOL_JITTER:
             # The pinned ridge, written as one float64 to the caller's word (the result span is an Int).
             if na != 1 or np != 0 or nf != 0 or aa == 0:
@@ -591,6 +691,40 @@ struct GPDriver(Copyable, Movable):
         var p: Array[Int, 4] = [r.rows, r.nrhs, r.info, r.nb]
         var f: Array[Float64, 2] = [r.logdet, r.jitter]
         return native_descriptor_call_fixed(self.entry, GP_CHOL_SOLVE, a, p, f)
+
+    def chol_load(self, r: GPCholLoadRequest) raises -> Int:
+        """GP_CHOL_LOAD (lane XG-A, wave 7b), called with the GIL held: the handle (0: the target copies
+        nothing). The caller owes one `chol_free` per nonzero handle."""
+        var handle: Array[Int, 1] = [0]
+        var a: Array[Int, 3] = [r.first, r.second, Int(handle.unsafe_ptr())]
+        var p: Array[Int, 3] = [r.target, r.rows, r.nrhs]
+        var f: Array[Float64, 0] = []
+        _ = native_descriptor_call_fixed(self.entry, GP_CHOL_LOAD, a, p, f)
+        var word = handle[0]
+        _ = handle
+        return word
+
+    def chol_factor_loaded(self, handle: Int, r: GPCholFactorRequest) raises -> Int:
+        """GP_CHOL_FACTOR_LOADED: `chol_factor` over the handle's copy of A (`r.source` unread)."""
+        var a: Array[Int, 3] = [handle, r.factor, r.scalars]
+        var p: Array[Int, 1] = [r.rows]
+        var f: Array[Float64, 1] = [r.jitter]
+        return native_descriptor_call_fixed(self.entry, GP_CHOL_FACTOR_LOADED, a, p, f)
+
+    def chol_solve_loaded(self, handle: Int, r: GPCholSolveRequest) raises -> Int:
+        """GP_CHOL_SOLVE_LOADED: `chol_solve` over the handle's copies of L and B (`r.factor`, `r.source`
+        unread)."""
+        var a: Array[Int, 3] = [handle, 0, r.dst]
+        var p: Array[Int, 4] = [r.rows, r.nrhs, r.info, r.nb]
+        var f: Array[Float64, 2] = [r.logdet, r.jitter]
+        return native_descriptor_call_fixed(self.entry, GP_CHOL_SOLVE_LOADED, a, p, f)
+
+    def chol_free(self, handle: Int) raises:
+        """GP_CHOL_FREE: the handle `chol_load` answered, released."""
+        var a: Array[Int, 1] = [handle]
+        var p: Array[Int, 0] = []
+        var f: Array[Float64, 0] = []
+        _ = native_descriptor_call_fixed(self.entry, GP_CHOL_FREE, a, p, f)
 
     def chol_jitter(self) raises -> Float64:
         var word = List[Float64](length=1, fill=0.0)

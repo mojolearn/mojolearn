@@ -15,6 +15,8 @@ from core.shared_slot import SharedSlot
 from core.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
     MR_ACCURACY, MR_ACCURACY_WEIGHTED, metrics_r2_check_spans, metrics_r2_publish, metrics_vendor_word,
+    MR_RMSE, MR_LOAD, MR_ON_LOADED, MR_FREE, MetricsLoaded, metrics_loaded_keep, metrics_loaded_at,
+    metrics_loaded_free,
 )
 from metrics.r2_slot_device import r2_slot_run
 from metrics.slot_ops import MS_R2, MS_R2_W
@@ -58,6 +60,22 @@ def _accuracy_weighted_value(yt_addr: Int, yp_addr: Int, w_addr: Int, n: Int) ra
     return accuracy_score_weighted_host(yt, yp, w, n)
 
 
+def _regression_target(target: Int) raises:
+    """MR_LOAD / MR_ON_LOADED: the target must be one of the three regression errors (lane XG-A, wave 7b)."""
+    if target != MR_MSE and target != MR_MAE and target != MR_RMSE:
+        raise Error("metrics r2: operation " + String(target) + " has no two-phase form")
+
+
+def _regression_error_value(operation: Int, y: List[Float32], yh: List[Float32], n: Int) raises -> Float32:
+    """The reduction of MR_MSE / MR_MAE / MR_RMSE (any other word: RMSE, as the one-call arm's `else`) over the
+    two copies (`regression_error_binding`'s released part); the one-call arm and MR_ON_LOADED both run it."""
+    if operation == MR_MSE:
+        return regression_error_host[False, False](y, yh, n)
+    if operation == MR_MAE:
+        return regression_error_host[True, False](y, yh, n)
+    return regression_error_host[False, True](y, yh, n)
+
+
 def metrics_r2_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The R^2 entry of this image's metrics table (`METRICS_R2_ABI`), for
@@ -96,17 +114,30 @@ def metrics_r2_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == MR_R2_WEIGHTED:
             value = _r2_weighted_value(a[0], a[1], a[2], n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+        elif operation == MR_LOAD:
+            # lane XG-A, wave 7b: the one-call body's two copies (`_load_f32`, `regression_error_binding`), made
+            # with the caller's GIL held, into a handle; the target checked before any copy.
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            _regression_target(target)
+            var y = read_f32(a[0], max(0, n))
+            var yh = read_f32(a[1], max(0, n))
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[2])[] = metrics_loaded_keep(
+                MetricsLoaded(y^, yh^))
+        elif operation == MR_ON_LOADED:
+            # lane XG-A, wave 7b: the reduction over the handle's copies (GIL released by the caller).
+            var target = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1]
+            _regression_target(target)
+            var held = metrics_loaded_at(a[0])
+            value = _regression_error_value(target, held[].first, held[].second, n)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])[] = Float64(value)
+        elif operation == MR_FREE:
+            metrics_loaded_free(a[0])
         else:
             # lane w3f3-c: the Python `mean_squared_error` / `mean_absolute_error` /
             # `root_mean_squared_error` entries' body (`regression_error_binding`)
             var y = read_f32(a[0], max(0, n))
             var yh = read_f32(a[1], max(0, n))
-            if operation == MR_MSE:
-                value = regression_error_host[False, False](y, yh, n)
-            elif operation == MR_MAE:
-                value = regression_error_host[True, False](y, yh, n)
-            else:
-                value = regression_error_host[False, True](y, yh, n)
+            value = _regression_error_value(operation, y, yh, n)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = Float64(value)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0

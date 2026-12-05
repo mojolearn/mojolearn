@@ -38,7 +38,22 @@ Request layouts (a: addresses, p: Int words; no float words):
 `out` receives `Float64(value)` (the Python entries' return value); the result
 word is 0. Publication and lookup are small metadata operations with no
 independent numerical work to split.
+
+Two-phase regression errors (lane XG-A, wave 7b; w6-audit-gil-window-RESULT.md "MOVED not fixed", option (a)).
+The device image's by-name `mean_squared_error` / `mean_absolute_error` / `root_mean_squared_error` exports copied
+y_true and y_pred (`_load_f32`) with the GIL HELD and reduced with it released; MR_MSE / MR_MAE / MR_RMSE make
+the copies inside the caller's release. The public regression door calls instead:
+  MR_LOAD (GIL held)      a [y_true, y_pred, handle out (one Int word)] p [n, target (MR_MSE / MR_MAE / MR_RMSE)]:
+                          the image makes exactly the copies its one-call body makes (the device image: both
+                          vectors, `read_f32(addr, max(0, n))`, into a `MetricsLoaded` it allocates; the host
+                          image copies nothing, as its export read in place, and writes handle 0); answers 0.
+  MR_ON_LOADED (released) a [handle, y_true, y_pred, out f64 (1)] p [n, target]: the rest of the target's body
+                          (the device image over the handle's copies; the host image over the addresses, in place,
+                          as before); `out` as MR_MSE's.
+  MR_FREE                 a [handle] p [0]: the handle released (0: nothing); after ON_LOADED and on every
+                          refusal after LOAD answered.
 """
+from std.memory import alloc
 from core.entry_table import entry_table_publish, entry_table_read, EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
 
@@ -53,7 +68,12 @@ comptime MR_R2_WEIGHTED_SLOTS = 6
 # lane FW-MS, wave 6: accuracy_score's default fraction (appended; 0 .. 6 unchanged).
 comptime MR_ACCURACY = 7
 comptime MR_ACCURACY_WEIGHTED = 8
-comptime MR_OP_COUNT = 9
+# lane XG-A, wave 7b (the GIL-window decision, option (a)): the two-phase form of MR_MSE / MR_MAE / MR_RMSE
+# (appended; 0 .. 8 unchanged; module note "Two-phase regression errors").
+comptime MR_LOAD = 9
+comptime MR_ON_LOADED = 10
+comptime MR_FREE = 11
+comptime MR_OP_COUNT = 12
 
 
 @fieldwise_init
@@ -93,15 +113,27 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
         want = 3
     elif operation == MR_ACCURACY_WEIGHTED:
         want = 4
+    elif operation == MR_LOAD:
+        want = 3
+        ints = 2
+    elif operation == MR_ON_LOADED:
+        want = 4
+        ints = 2
+    elif operation == MR_FREE:
+        want = 1
     if want < 0:
         raise Error("metrics r2: unknown operation " + String(operation))
     if not result or na != want or np != ints or nf != 0 or not aa or not pp:
         raise Error("metrics r2: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     # The accuracy operations read their label buffers as the Python entries did (an empty pair's address may be
-    # 0); only their out address is required.
+    # 0); only their out address is required. The two-phase handle word may be 0 (a host image's LOAD copies
+    # nothing); MR_FREE's only word is that handle.
     var accuracy = operation == MR_ACCURACY or operation == MR_ACCURACY_WEIGHTED
+    var handle_first = operation == MR_ON_LOADED or operation == MR_FREE
     for i in range(want):  # small-loop(request addresses, not data)
+        if handle_first and i == 0:
+            continue
         if not a[i] and (not accuracy or i == want - 1):
             raise Error("metrics r2: null buffer address")
     return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
@@ -188,3 +220,82 @@ def metrics_accuracy_run(entry: EntryRef, weighted: Bool, truth: Int, pred: Int,
     var answer = value[0]
     _ = value
     return answer
+
+
+# ---------------------------------------------------------------- two-phase regression errors (lane XG-A, wave 7b)
+
+
+struct MetricsLoaded(Movable):
+    """The device image's copies of one two-phase regression error (module note "Two-phase regression errors"):
+    y_true and y_pred as its one-call body copies them. Allocated by MR_LOAD, released by MR_FREE."""
+
+    var first: List[Float32]
+    var second: List[Float32]
+
+    def __init__(out self, var first: List[Float32], var second: List[Float32]):
+        self.first = first^
+        self.second = second^
+
+
+comptime MetricsLoadedPtr = MutPointer[MetricsLoaded, MutUntrackedOrigin]
+
+
+def metrics_loaded_keep(var loaded: MetricsLoaded) -> Int:
+    """MR_LOAD's last step on an image that copies: the copies moved into a handle it allocates; its address."""
+    var slot = alloc[MetricsLoaded](1)
+    slot.unsafe_write(loaded^)
+    return Int(slot)
+
+
+def metrics_loaded_at(handle: Int) raises -> MetricsLoadedPtr:
+    """MR_ON_LOADED on an image that copies: the handle MR_LOAD wrote (refused when null)."""
+    if handle == 0:
+        raise Error("metrics r2: null load handle")
+    return MetricsLoadedPtr(unsafe_from_address=handle)
+
+
+def metrics_loaded_free(handle: Int):
+    """MR_FREE: the handle's copies and the handle released (0: nothing)."""
+    if handle == 0:
+        return
+    var slot = MetricsLoadedPtr(unsafe_from_address=handle)
+    slot.unsafe_deinit_pointee()
+    slot.free()
+
+
+def metrics_regression_load_run(entry: EntryRef, operation: Int, first: Int, second: Int, n: Int) raises -> Int:
+    """THE TYPED LOAD of a two-phase MR_MSE / MR_MAE / MR_RMSE (`operation`): called with the GIL HELD, as the
+    by-name exports made their copies. Answers the handle (0 from an image that copies nothing); a refusal raises
+    and leaves nothing allocated. The caller owes one `metrics_regression_free_run` per answered handle."""
+    var handle: Array[Int, 1] = [0]
+    var a: Array[Int, 3] = [first, second, Int(handle.unsafe_ptr())]
+    var p: Array[Int, 2] = [n, operation]
+    var f: Array[Float64, 0] = []
+    _ = entry_ref_call(entry, MR_LOAD, a, p, f)
+    var word = handle[0]
+    _ = handle
+    return word
+
+
+def metrics_regression_loaded_run(entry: EntryRef, handle: Int, operation: Int, first: Int, second: Int,
+                                  n: Int) raises -> Float64:
+    """THE TYPED RUN on a handle (MR_ON_LOADED), called with the GIL released: one float64 answer, as
+    `metrics_r2_default_run` answers MR_MSE / MR_MAE / MR_RMSE. `first` / `second` are the same addresses the load
+    was given (the host image reads them in place). The handle stays allocated."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 4] = [handle, first, second, Int(value.unsafe_ptr())]
+    var p: Array[Int, 2] = [n, operation]
+    var f: Array[Float64, 0] = []
+    _ = entry_ref_call(entry, MR_ON_LOADED, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
+
+
+def metrics_regression_free_run(entry: EntryRef, handle: Int) raises:
+    """MR_FREE: the handle `metrics_regression_load_run` answered, released (after the run, and on every refusal
+    between the load and the run's end)."""
+    var a: Array[Int, 1] = [handle]
+    var p: Array[Int, 1] = [0]
+    var f: Array[Float64, 0] = []
+    _ = entry_ref_call(entry, MR_FREE, a, p, f)
