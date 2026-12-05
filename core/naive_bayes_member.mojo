@@ -338,7 +338,8 @@ struct NaiveBayesMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[NaiveBayesMemberStore, "MojolearnNaiveBayesMemberStoreV2", 2]
+# V3 (audit XC, wave 6): NaiveBayesMemberSlot gained `retired` this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[NaiveBayesMemberStore, "MojolearnNaiveBayesMemberStoreV3", 3]
 comptime _Slot = MutPointer[NaiveBayesMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

@@ -200,21 +200,27 @@ comptime _SCALARS = 9
 #: (`trees_forest_x`: one cast-and-transpose pass): the resident model reads it as it is (row_major False)
 #: and the per-call parse reads it with no second transpose. Family-local flag; off (every older caller),
 #: X is row-major as before.
-comptime GB_FLAG_X_COLUMN_MAJOR = 137438953472
+#: VALUES (audit lane XC, wave 6): this member's flags sat on 2^37, 2^38, 2^39, 2^41 and 2^42, the values of the
+#: shared MEMBER_Y_COLUMNS, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT, MEMBER_CW_GIVEN_BALANCED and MEMBER_X_FOLD_GIVEN
+#: (core/member_abi.mojo), which a meta caller forwarding its call's flags (core/ensemble_member.mojo `inner.flags
+#: = call[].flags`) could set; they moved to the family-local range 2^47 .. 2^51 (no shared flag takes a value
+#: there). GB_FLAG_SYMMETRIC (2^40), GB_FLAG_HOST_ADMITTED (2^43) and GB_FLAG_TEXT_FIT_REQUEST (2^44) were clear.
+comptime GB_FLAG_X_COLUMN_MAJOR = 140737488355328   # 2^47
+
 #: X CODED (lane typed-core-L3, wave 4f; PREDICT / PREDICT_PROBA): the caller already coded the categorical
 #: columns of `call.x` through the fitted category map (GradientBoosting's own predict admission, the door's
 #: `_fitted_x`: `gbdt_category_admit` + `gbdt_category_apply` in place), so the member reads X as it is and
 #: codes nothing (no copy). Off: a model with a map codes a copy, as before.
-comptime GB_FLAG_X_CODED = 274877906944
+comptime GB_FLAG_X_CODED = 281474976710656   # 2^48
 #: CLASSES (wave 4f; PREDICT of the booster, kind 1): `GradientBoosting.predict_classes`, int64 codes rows x 1
 #: into `call.dst` (`_booster_classes`). With GB_FLAG_SYMMETRIC: the model grows symmetric trees (the caller
 #: reads `grow_policy` per call, as the door's `_multi_output_symmetric`).
-comptime GB_FLAG_CLASSES = 549755813888
+comptime GB_FLAG_CLASSES = 562949953421312   # 2^49
 comptime GB_FLAG_SYMMETRIC = 1099511627776
 #: BINARY OUT (wave 4f; PREDICT / PREDICT_PROBA of the booster, kind 1, the adapters' learner): the adapter's
 #: `_binary_output` over the learner's margins (`_binary_out`): PREDICT int32 codes rows x 1, PREDICT_PROBA
 #: float32 rows x 2.
-comptime GB_FLAG_BINARY_OUT = 2199023255552
+comptime GB_FLAG_BINARY_OUT = 1125899906842624   # 2^50
 #: THE CPU CTR APPLY (wave 4f): `call.route.has_fourth` with `route.fourth` the forest host entry
 #: (core/host_entry_table_calls.mojo; set by GradientBoosting's public predict only for a model with CTR
 #: records on the host image, vendor 0): a raw predict with no resident model runs `_apply_host_ctr`, the
@@ -233,7 +239,7 @@ comptime GB_FLAG_HOST_ADMITTED = 8796093022208
 #: held-out rows, ordered (0/1), category map address, its int64 word count, then three words the member writes:
 #: the fit loop's iterations, nanoseconds, recorded]; `call.x` the fit's block (rows x features, the request's
 #: layout), `call.weights` rows x 1 when weighted, `call.value` the resolved learning rate.
-comptime GB_FLAG_FIT_REQUEST = 4398046511104
+comptime GB_FLAG_FIT_REQUEST = 2251799813685248   # 2^51
 #: TEXT FIT REQUEST (wave 4h; FIT): OrderedRMSE's or ExperimentalTwoLevelFeatureFreq's own fit door hands its
 #: typed request (`ordered_rmse_unpack` / `feature_freq_unpack`, unchanged: every check ran there) and the member
 #: runs the door's RUN (`_fit_text_request`): `call.dst` MEMBER_I64 words [which (0 OrderedRMSE, 1 FeatureFreq),

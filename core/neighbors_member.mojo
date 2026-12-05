@@ -415,7 +415,9 @@ struct NeighborsMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV2", 2]
+# V3 (audit XC, wave 6): NeighborsMemberSlot gained `door_route`, `fp`, `fp_metric`, `name` this wave (THE RULE,
+# core/shared_slot.mojo).
+comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

@@ -178,7 +178,8 @@ struct ScalerMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ScalerMemberStore, "MojolearnScalerMemberStoreV2", 2]
+# V3 (audit XC, wave 6): ScalerMemberSlot gained `counts` this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[ScalerMemberStore, "MojolearnScalerMemberStoreV3", 3]
 comptime _Slot = MutPointer[ScalerMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

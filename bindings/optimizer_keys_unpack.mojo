@@ -335,7 +335,9 @@ struct OptimizerKeys(Defaultable, Movable):
         self.k_weight_decay = PythonObject(None)
 
 
-comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV4"]
+# Version 2 (audit XC, wave 6): the name moved V3 -> V4 with this wave's layout change; the version moves with it
+# (THE RULE, core/shared_slot.mojo).
+comptime _OPTIMIZER_KEYS = SharedSlot[OptimizerKeys, "MojolearnOptimizerKeysV4", 2]
 
 
 def _optimizer_keys_fill(nk: UnsafePointer[OptimizerKeys, MutUntrackedOrigin]) raises:

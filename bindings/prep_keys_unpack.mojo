@@ -395,7 +395,9 @@ struct PrepKeys(Defaultable, Movable):
 
 # V2 (merge-wave-4, 2026-11-29): the ops dict lost the four survival names (survival-2's own family) and the
 # scorecard codes moved 29..38 -> 25..34, so a binary built before that keeps its own table.
-comptime _PREP_KEYS = SharedSlot[PrepKeys, "MojolearnPrepKeysV2"]
+# V3 (audit XC, wave 6): the table gained the discriminant names (`k_da_*`) this wave; the version moves with the
+# name (THE RULE, core/shared_slot.mojo).
+comptime _PREP_KEYS = SharedSlot[PrepKeys, "MojolearnPrepKeysV3", 3]
 
 
 def _prep_keys_fill(nk: UnsafePointer[PrepKeys, MutUntrackedOrigin]) raises:
