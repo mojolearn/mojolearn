@@ -290,6 +290,7 @@ from x_prep.prep_stateless_native_run import (
 )
 from core.preprocessing_program import prep_program_stage as _stage
 from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
+from bindings.prep_labels_prog_run import LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage
 from bindings.prep_encode_kbins_run import (
     KBinsFit, KBinsApply, KBinsInverse, kbins_fit_stage, kbins_transform_stage, kbins_inverse_stage,
     enc_weights_stage, KB_DRAW_NONE, KB_DRAW_PLAIN, KB_DRAW_WEIGHTED, KB_RNG_WORDS,
@@ -1394,6 +1395,8 @@ def _kind_name(kind: Int) -> String:
         return String("RegressOut")
     if kind == PREP_KIND_SC_HVG:
         return String("HighlyVariableGenes")
+    if kind == PREP_KIND_LABEL:
+        return String("LabelEncoder")
     return String("RobustScaler")
 
 
@@ -1425,6 +1428,8 @@ def _block_count(kind: Int) -> Int:
         return 5  # SCALARS, CENTER (covariate_mean_), SCALE (covariate_scale_), EXTRA (mean_), ANCHOR (coef_)
     if kind == PREP_KIND_SC_HVG:
         return 9  # SCALARS and the eight blocks of PREP_KIND_SC_HVG's note
+    if kind == PREP_KIND_LABEL:
+        return 2  # SCALARS, CENTER (the class words)
     return 3
 
 
@@ -1432,7 +1437,7 @@ def _scalar_count(kind: Int) -> Int:
     if (kind == PREP_KIND_MAXABS or kind == PREP_KIND_POLYNOMIAL or kind == PREP_KIND_QUANTILE
             or kind == PREP_KIND_IMPUTER or kind == PREP_KIND_KBINS or _encoder(kind)
             or kind == PREP_KIND_SC_ROWTOTAL or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS
-            or kind == PREP_KIND_SC_HVG):
+            or kind == PREP_KIND_SC_HVG or kind == PREP_KIND_LABEL):
         return 2
     if kind == PREP_KIND_SPLINE or kind == PREP_KIND_TARGET:
         return 4
@@ -1441,7 +1446,7 @@ def _scalar_count(kind: Int) -> Int:
 
 def _invertible(kind: Int) -> Bool:
     return (kind == PREP_KIND_QUANTILE or kind == PREP_KIND_POWER or kind == PREP_KIND_KBINS
-            or _encoder(kind))
+            or _encoder(kind) or kind == PREP_KIND_LABEL)
 
 
 def _encoder(kind: Int) -> Bool:
@@ -4784,6 +4789,158 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     _ = arena^
 
 
+# ---------------------------------------------------------------- LabelEncoder (kind 18, lane pyout-w6-L6e)
+# PART 1 of the conversion, NOT YET CALLED: the public LabelEncoder stays on bindings/prep_labels_native_door.mojo
+# whole until every route is here (the resume point in pyout-w4-L6-RESULT.md `# wave 6c`). This part: the three
+# numeric label-buffer programs the door runs through its EncProg, the same builders (bindings/prep_labels_prog_run.mojo)
+# with the same owners (the label buffer, then the fitted class words), in the caller's arena (MEMBER_DST_ARENA) so
+# the adapter's PACK keeps the door's `_take_words` view of a mapped arena; an output in the image's output region
+# goes to the caller's separate store (`dst`, no MEMBER_DST_ARENA), as RegressOut's.
+#   FIT        door `_label_fit_run` :355 (`lab_fit_stage`): the presence program when the caller asks for it, else the
+#              sort and run scan; with fit_output TRANSFORM each label's int32 code. The door's None (the presence
+#              BAD flag, no class, or a NaN last class) is `call.value` = -1 and the state stays unfitted (the caller
+#              runs the sort program next, or the label input step, as the door's `_label_fit_device` :380 and
+#              `_fit_labels` :881 do); else CENTER = the K class words and `call.value` the codes' word.
+#   TRANSFORM  door `_le_transform_device` :938 (`lab_transform_stage`): an unknown label (a set per-chunk flag) is
+#              `call.value` = -1 (the door's None: the label input step names the refusal), else the codes' word.
+#   INVERSE    door `_le_inverse_device` :1034 (`lab_inverse_stage`): a code outside the classes refuses in the door's
+#              words; else `call.value` the 64-bit class words' arena word.
+# `call.x` = the label buffer's raw words (rows = labels, cols = words per label: 1 or 2); `call.value` IN = the
+# lab_load kind (0 f4, 1 i4, 2 u4, 3 i8, 4 f8) + PREP_LABEL_PRESENT (fit: the presence program) + PREP_LABEL_INTS
+# (inverse: int classes). State: CENTER the K float32 class words; scalars [K, 1.0 for float labels].
+comptime PREP_KIND_LABEL = 18
+comptime PREP_LABEL_PARAM_COUNT = 2  # [18, the work region word]
+comptime PREP_LABEL_PRESENT = 8
+comptime PREP_LABEL_INTS = 16
+comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
+
+
+def prep_label_fit_layout(kind: Int, n: Int, per: Int, present: Bool, codes: Bool, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(the caller's arena words, the output-region words) of the label fit program (`lab_fit_stage`), from the
+    same builder the FIT runs: one build per fit, no run."""
+    var prog = EncProgram(work_on)
+    _ = lab_fit_stage(prog, LabelWords(kind, n, n * per, 1), present, codes, (route_flags & PREP_ROUTE_OUT) != 0)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def prep_label_transform_layout(kind: Int, n: Int, per: Int, classes: Int, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(arena words, output-region words) of `lab_transform_stage` over `classes` fitted words."""
+    var prog = EncProgram(work_on)
+    _ = lab_transform_stage(prog, LabelWords(kind, n, n * per, 1), LabelCats(2, classes, classes),
+                            (route_flags & PREP_ROUTE_OUT) != 0)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def prep_label_inverse_layout(kind: Int, n: Int, per: Int, classes: Int, ints: Bool, work_on: Bool,
+    route_flags: Int) raises -> Int:
+    """The arena words of `lab_inverse_stage` (it has no output region)."""
+    var prog = EncProgram(work_on)
+    _ = lab_inverse_stage(prog, LabelWords(kind, n, n * per, 1), LabelCats(2, classes, classes), ints)
+    return _enc_arena_words(prog, route_flags)
+
+
+def _label_run(slot: _Slot, call: _Call, mut prog: EncProgram, seconds: List[Int], state: Int) raises -> HostZeroArena:
+    # One label program: in the caller's arena (MEMBER_DST_ARENA), or with an output region in the member's own arena
+    # and the region in the caller's separate store `dst`.
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    var at = _enc_arena_at(call, prog, given, String("LabelEncoder"), True)
+    if given and prog.out_words > 0:
+        raise Error("member ABI: a LabelEncoder program with its output in the output region takes the caller's "
+                    + "separate store as dst (no MEMBER_DST_ARENA)")
+    var output = call[].dst.data if at == 0 and prog.out_words > 0 else 0
+    var arena = _enc_run(call, prog, seconds, output, True, at, state)
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    return arena^
+
+
+def _label_base(call: _Call, arena: HostZeroArena) -> _F32P:
+    # The words the program left: the caller's arena, or the member's own.
+    var given = (call[].flags & MEMBER_DST_ARENA) != 0
+    return _F32P(unsafe_from_address=call[].dst.data if given else Int(arena.unsafe_ptr()))
+
+
+def _label_words(call: _Call) raises -> LabelWords:
+    # The label buffer `call.x` as the builders read it (the door's `_own_labels` :276: owner 1 here).
+    var spec = Int(call[].value)
+    var kind = spec % PREP_LABEL_PRESENT
+    if kind < 0 or kind > 4 or call[].x.rows < 1 or (call[].x.cols != 1 and call[].x.cols != 2):
+        raise Error("member ABI: a LabelEncoder member reads a label buffer of 1 or 2 raw words a label")
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
+        raise Error("member ABI: a LabelEncoder member reads its whole label buffer (no index, no weights)")
+    if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
+        member_unsupported(String("LabelEncoder"), call[].fit_output)
+    return LabelWords(kind, call[].x.rows, call[].x.rows * call[].x.cols, 1)
+
+
+def _fit_label(slot: _Slot, call: _Call) raises:
+    """The door's `_label_fit_run` :355 over the caller's label buffer (module note above, kind 18)."""
+    var w = _label_words(call)
+    var present = (Int(call[].value) & PREP_LABEL_PRESENT) != 0
+    var codes = call[].fit_output == MEMBER_OP_TRANSFORM
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_fit_stage(prog, w, present, codes, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var seconds: List[Int] = [call[].x.data]
+    var arena = _label_run(slot, call, prog, seconds, 0)
+    var base = _label_base(call, arena)
+    if present and Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(base))[plan.bad]) != 0:
+        call[].value = -1.0  # the door's None: the sort program next
+        _ = arena^
+        return
+    # The door's `_label_classes_of` :306: the class count word, then None for no class or a NaN last class.
+    var K = Int(base[plan.k])
+    if K == 0 or base[plan.u + K - 1] != base[plan.u + K - 1]:
+        call[].value = -1.0
+        _ = arena^
+        return
+    slot[].clear()
+    slot[].center = List[Float32](length=K, fill=Float32(0))
+    unsafe_memcpy(dest=slot[].center.unsafe_ptr(), src=base + plan.u, count=K)
+    slot[].features = K
+    slot[].scalars = [Float64(K), 1.0 if (w.kind == 0 or w.kind == 4) else 0.0]
+    slot[].fitted = True
+    call[].value = Float64(plan.codes) if codes else 0.0
+    _ = arena^
+
+
+def _transform_label(slot: _Slot, call: _Call) raises:
+    """The door's `_le_transform_device` :938 over the caller's label buffer and the state's class words."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    var w = _label_words(call)
+    var K = len(slot[].center)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_transform_stage(prog, w, LabelCats(2, K, K), (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    var seconds: List[Int] = [call[].x.data, Int(slot[].center.unsafe_ptr())]
+    var arena = _label_run(slot, call, prog, seconds, Int(slot))
+    var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(_label_base(call, arena)))
+    var unknown = False
+    for i in range(plan.chunks):  # native data loop (not a driver loop): the per-chunk unknown flags (the door's)
+        if flags[plan.neg + i] != 0:
+            unknown = True
+            break
+    call[].value = -1.0 if unknown else Float64(plan.codes)
+    _ = arena^
+
+
+def _inverse_label(slot: _Slot, call: _Call) raises:
+    """The door's `_le_inverse_device` :1034 over the caller's code buffer and the state's class words."""
+    if not slot[].fitted:
+        raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    var w = _label_words(call)
+    var ints = (Int(call[].value) & PREP_LABEL_INTS) != 0
+    var K = len(slot[].center)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_inverse_stage(prog, w, LabelCats(2, K, K), ints)
+    var seconds: List[Int] = [call[].x.data, Int(slot[].center.unsafe_ptr())]
+    var arena = _label_run(slot, call, prog, seconds, Int(slot))
+    if _label_base(call, arena)[plan.bad] > 0:
+        raise Error(_LABEL_UNSEEN)
+    call[].value = Float64(plan.words)
+    _ = arena^
+
+
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     """The door's `_log_transform` / `_asinh_apply` (`inverse`: sinh(x) * cofactor), in the caller's arena under
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
@@ -5033,6 +5190,9 @@ def _import(slot: _Slot, call: _Call) raises:
         # its read. The fit's reporting blocks are never read after it (empty after an import).
         var k = Int(slot[].scalars[1])
         complete = complete and k >= 0 and k <= d and (len(slot[].drop_idx) == d or len(slot[].drop_idx) == 0)
+    elif kind == PREP_KIND_LABEL:
+        # Lane pyout-w6-L6e (kind 18, part 1): scalars [K, float labels]; CENTER the K class words.
+        complete = complete and len(slot[].center) == d
     elif kind == PREP_KIND_TARGET:
         # Lane pyout-w5-L6: the category block and sizes, `_enc` (r x cmax x T for r <= d columns: lane pyout-w6-L6c,
         # the encodings of X's columns when a user-assigned `categories_` is wider than X; the transform refuses an X
@@ -5073,6 +5233,9 @@ def _outputs(call: _Call) raises:
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if call[].param_count >= 1 and call[].params:
             kind = Int(source[0])
+        if kind == PREP_KIND_LABEL:
+            # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note)
+            raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
         if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and _invertible(kind)):
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
@@ -5110,6 +5273,8 @@ def _outputs(call: _Call) raises:
         call[].out_cols = call[].x.cols
         return
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind() == PREP_KIND_LABEL:
+        raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
     if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
                                                     and _invertible(slot[].kind())):
         member_unsupported(_name(slot), call[].flags)
@@ -5171,6 +5336,8 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_SC_REGRESS_PARAM_COUNT
     if kind == PREP_KIND_SC_HVG:
         return PREP_SC_HVG_PARAM_COUNT
+    if kind == PREP_KIND_LABEL:
+        return PREP_LABEL_PARAM_COUNT
     raise Error("member ABI: unknown or unpublished Prep member kind")
 
 
@@ -5280,6 +5447,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # are the typed `regress_fit_stage` / `regress_apply_stage` over local words, its RUN `_enc_run_gathered`,
             # the transport the count-data door's `EncProg.run` ran inside its GIL release; the covariates' resident
             # copy goes through the scope's cache with its own lock, as X's).
+            mask |= MEMBER_GIL_DOOR
+        if held[].kind() == PREP_KIND_LABEL:
+            # LabelEncoder (lane pyout-w6-L6e, kind 18 part 1): the same three facts (the typed label builders
+            # over local words, `_enc_run`, the transport the door's `EncProg.run_caps` ran inside its GIL release).
             mask |= MEMBER_GIL_DOOR
         if held[].kind() == PREP_KIND_SC_HVG:
             # HighlyVariableGenes (lane pyout-w6-L6d; its public door runs this member): the same three facts (the
@@ -5391,6 +5562,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _fit_sc_regress(slot, call)
         elif kind == PREP_KIND_SC_HVG:
             _fit_sc_hvg(slot, call)
+        elif kind == PREP_KIND_LABEL:
+            _fit_label(slot, call)
         else:
             _fit_robust(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:
@@ -5426,6 +5599,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             _transform_sc_regress(slot, call)
         elif kind == PREP_KIND_SC_HVG:
             _transform_sc_hvg(slot, call)
+        elif kind == PREP_KIND_LABEL:
+            _transform_label(slot, call)
         else:
             _transform_robust(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_QUANTILE:
@@ -5438,6 +5613,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         _inverse_ordinal(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_ONEHOT:
         _inverse_onehot(slot, call)
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_LABEL:
+        _inverse_label(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_SC_POINTWISE:
         _apply_sc_pointwise(slot, call, True)
     elif operation == MEMBER_OP_EXPORT:
