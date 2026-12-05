@@ -496,20 +496,63 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
     class and module-level function (lane typed-core-L8 wave 5b: classes are traced as functions are); with
     `method_ops` (a dict) also {(file, class, method): the operation names its body hands the native call}."""
     classes, by_name = {}, collections.defaultdict(list)
-    parsed = []  # (file, tree) of every module, for THE SAVED FORMATS (lane TOOL3), from this one parse
     pkg = os.path.join(repo, "python/mojolearn")
-    for root, _, fs in os.walk(pkg):
-        for f in fs:
-            if not f.endswith(".py"):
-                continue
-            path = os.path.relpath(os.path.join(root, f), repo)
-            source = read(os.path.join(repo, path))
-            try:
-                tree = ast.parse(source)
-            except SyntaxError:
-                continue
+    # (the walk's order, as before: a class name two modules define resolves to the first, `by_name`)
+    paths = [os.path.relpath(os.path.join(root, f), repo)
+             for root, _, fs in os.walk(pkg) for f in fs if f.endswith(".py")]
+    # (lane TOOL3, speed) one unit per module, across the host's cores (worker count from os.cpu_count()); the
+    # parse was the run's serial bulk (ast walks per method)
+    workers = max(1, os.cpu_count() or 1)
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
+        parts = list(pool.map(_parse_module, [repo] * len(paths), paths,
+                              chunksize=max(1, len(paths) // (workers * 4))))
+    consts, parsed = {}, []
+    for got in parts:
+        if got is None:
+            continue
+        for k, v in got["classes"]:
+            classes[k] = v
+            by_name[k[1]].append(k)
+        CLASS_KIND.update((k, v) for k, v in got["kind"] if k not in CLASS_KIND)
+        METHOD_CANDS.update(got["cands"])
+        REFUSAL_METHODS.update(got["refusals"])
+        CLASSMETHODS.update(got["classmethods"])
+        BASE_FROM.update(got["base_from"])
+        consts.update(got["consts"])
+        if functions is not None:
+            functions.update(got["functions"])
+        if infos is not None:
+            infos.update(got["infos"])
+        if method_ops is not None:
+            method_ops.update(got["method_ops"])
+        if got["registers"]:
+            parsed.append((got["path"], ast.parse(read(os.path.join(repo, got["path"])))))
+    collect_formats(repo, parsed, consts)
+    return classes, by_name
+
+
+def _parse_module(repo, path):
+    """One module's share of `python_classes` (lane TOOL3: run in a worker): its classes, kinds, method
+    candidates, refusals, classmethods, import sources, module string constants (THE SAVED FORMATS' first pass),
+    functions, infos and method operations; `registers`: whether it may register formats (read again in the main
+    process by `collect_formats`)."""
+    out = {"path": path, "classes": [], "kind": [], "cands": {}, "refusals": set(), "classmethods": set(),
+           "base_from": {}, "consts": {}, "functions": {}, "infos": {}, "method_ops": {}, "registers": False}
+    source = read(os.path.join(repo, path))
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    out["registers"] = "register" in source or "formats" in source
+    out["consts"] = _module_consts(path, tree)
+    saved = (dict(CLASS_KIND), dict(METHOD_CANDS), set(REFUSAL_METHODS), set(CLASSMETHODS), dict(BASE_FROM))
+    for g in (CLASS_KIND, METHOD_CANDS, REFUSAL_METHODS, CLASSMETHODS, BASE_FROM):
+        g.clear()
+    classes, by_name = {}, collections.defaultdict(list)
+    functions, infos, method_ops = out["functions"], out["infos"], out["method_ops"]
+    try:
+        if True:  # the former per-module loop body, unchanged
             lines = source.splitlines()
-            parsed.append((path, tree))
             # THE KIND FILTER's table (lane TOOL): a module's dict literal from its classes to kind strings
             # (python/mojolearn/_prep_encode.py `{SimpleImputer: "simple_imputer", ..., OrdinalEncoder: "ordinal"}`)
             for d in ast.walk(tree):
@@ -526,6 +569,11 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
             connected = _connected_names(repo, path, tree)
             aliases = {a.asname: a.name for n in tree.body if isinstance(n, ast.ImportFrom)
                        for a in n.names if a.asname and a.asname != a.name}
+            for n in tree.body:
+                if isinstance(n, ast.ImportFrom) and n.level == 1 and n.module:
+                    for a in n.names:
+                        BASE_FROM[(path, a.name)] = os.path.join(os.path.dirname(path),
+                                                                 n.module.replace(".", "/") + ".py")
             if functions is not None:
                 for node in tree.body:
                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -588,8 +636,17 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                                 methods.add(t.id)
                 classes[(path, node.name)] = (methods, mark, predict_only, bases)
                 by_name[node.name].append((path, node.name))
-    collect_formats(repo, parsed)
-    return classes, by_name
+        out["classes"] = list(classes.items())
+        out["kind"] = list(CLASS_KIND.items())
+        out["cands"] = dict(METHOD_CANDS)
+        out["refusals"] = set(REFUSAL_METHODS)
+        out["classmethods"] = set(CLASSMETHODS)
+        out["base_from"] = dict(BASE_FROM)
+    finally:
+        for g, v in zip((CLASS_KIND, METHOD_CANDS, REFUSAL_METHODS, CLASSMETHODS, BASE_FROM), saved):
+            g.clear()
+            g.update(v)
+    return out
 
 
 #: (lane TOOL2) {(file, class, method)} whose Python body (docstring aside) is one `raise`.
@@ -605,7 +662,22 @@ ALL_TAGS = set()
 CLASSMETHODS = set()
 
 
-def collect_formats(repo, trees):
+def _module_consts(path, tree):
+    """THE SAVED FORMATS' first pass, one module: {(file, NAME): [its string]} of each module-level string
+    constant, and {(file, NAME.keys): [its keys]} of each module-level dict with string keys."""
+    consts = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            v = node.value
+            if isinstance(v, ast.Constant) and isinstance(v.value, str):
+                consts[(path, node.targets[0].id)] = [v.value]
+            elif isinstance(v, ast.Dict) and v.keys and all(isinstance(k, ast.Constant) and isinstance(
+                    k.value, str) for k in v.keys):
+                consts[(path, node.targets[0].id + ".keys")] = [k.value for k in v.keys]
+    return consts
+
+
+def collect_formats(repo, trees, consts):
     """THE SAVED FORMATS (lane TOOL3): which archive format tags each class is loaded under, read from the Python
     source, never from a list of names. A tag is a string constant, a module constant naming one (in the module, or
     imported from a sibling: `from ._gpc_impl import _GPC_FORMAT`, `_gbdt_host.GBDT_FORMAT`), a tuple of them, a
@@ -619,16 +691,6 @@ def collect_formats(repo, trees):
         `_register_tree_twins`).
     A context table (`host_archive_forest_formats=forest_formats`, where `forest_formats = tuple(formats)`) holds the
     tags assigned into that dict before it was frozen; a door arm testing membership in that table tests them."""
-    consts = {}
-    for path, tree in trees:
-        for node in tree.body:
-            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-                v = node.value
-                if isinstance(v, ast.Constant) and isinstance(v.value, str):
-                    consts[(path, node.targets[0].id)] = [v.value]
-                elif isinstance(v, ast.Dict) and v.keys and all(isinstance(k, ast.Constant) and isinstance(
-                        k.value, str) for k in v.keys):
-                    consts[(path, node.targets[0].id + ".keys")] = [k.value for k in v.keys]
     for path, tree in trees:
         here = os.path.dirname(path)
         imported, modules = {}, {}
@@ -741,6 +803,23 @@ def _refusal_method(key, method, classes, by_name):
     return owner is not None and owner in REFUSAL_METHODS
 
 
+#: (lane TOOL3) {(module file, imported class name): the module file it is imported from} of every module-level
+#: `from .<module> import <Class> [as <alias>]` (filled by `python_classes`)
+BASE_FROM = {}
+
+
+def _base_of(key, base, cands):
+    """(lane TOOL3, item 4) The class a base name of class `key` is: the same module's, else the one of the module
+    the name is imported from (`from ._mode import CheckMixin as _CheckMixin`: two parsed classes may share a
+    name, `Array`), else the first parsed one (as before)."""
+    same = [c for c in cands if c[0] == key[0]]
+    if same:
+        return same[0]
+    source = BASE_FROM.get((key[0], base))
+    there = [c for c in cands if c[0] == source]
+    return (there or cands)[0]
+
+
 def _method_owner(key, method, classes, by_name, seen=None):
     """The (file, class, method) that defines `method` for class `key`: the class itself, else its bases in the
     order `class_view` walks them (same-module base first). None when no parsed class defines it."""
@@ -754,8 +833,7 @@ def _method_owner(key, method, classes, by_name, seen=None):
         cands = by_name.get(b, [])
         if not cands:
             continue
-        same = [c for c in cands if c[0] == key[0]]
-        found = _method_owner((same or cands)[0], method, classes, by_name, seen)
+        found = _method_owner(_base_of(key, b, cands), method, classes, by_name, seen)
         if found is not None:
             return found
     return None
@@ -772,8 +850,7 @@ def class_view(key, classes, by_name, seen=None):
         cands = by_name.get(b, [])
         if not cands:
             continue
-        same = [c for c in cands if c[0] == key[0]]
-        m2, mark2, po2 = class_view((same or cands)[0], classes, by_name, seen)
+        m2, mark2, po2 = class_view(_base_of(key, b, cands), classes, by_name, seen)
         methods |= m2
         mark = mark if mark is not None else mark2
         predict_only = predict_only or po2
@@ -1197,13 +1274,28 @@ def _indent(line):
     return len(line) - len(line.lstrip())
 
 
+#: (lane TOOL3, speed) one answer per run for the pure helpers below: each door text, call set, resolution and
+#: function body is computed once, however many methods read it (the tool went 5 s -> 40 s as rules re-read them)
+_CALLS_CACHE, _RESOLVE_CACHE, _BODY_CACHE, _STRIP_CACHE, _FOLLOW_CACHE = {}, {}, {}, {}, {}
+
+
 def _calls(text):
-    return {c for c in CALL_RE.findall(text) if c not in MOJO_KEYWORDS}
+    got = _CALLS_CACHE.get(text)
+    if got is None:
+        got = _CALLS_CACHE[text] = frozenset(c for c in CALL_RE.findall(text) if c not in MOJO_KEYWORDS)
+    return got
 
 
 def _resolve(repo, path, name):
     """("def", file, name) for a function defined in `path` or imported into it from a file that names Python;
     ("core", file, name) for a name imported from a Python-free module; None otherwise (builtins, std, methods)."""
+    key = (path, name)
+    if key not in _RESOLVE_CACHE:
+        _RESOLVE_CACHE[key] = _resolve_once(repo, path, name)
+    return _RESOLVE_CACHE[key]
+
+
+def _resolve_once(repo, path, name):
     lines, _, defs, imports = _mojo(repo, path)
     if name in defs:
         return ("def", path, name)
@@ -1221,13 +1313,24 @@ def _resolve(repo, path, name):
 
 
 def _body(repo, path, name):
-    lines, _, defs, _ = _mojo(repo, path)
-    return "\n".join(_code(l) for s, e in defs[name] for l in lines[s:e])
+    key = (path, name)
+    if key not in _BODY_CACHE:
+        lines, _, defs, _ = _mojo(repo, path)
+        _BODY_CACHE[key] = "\n".join(_code(l) for s, e in defs[name] for l in lines[s:e])
+    return _BODY_CACHE[key]
 
 
 def _follow(repo, path, text, depth, skip=()):
     """The bodies reached from `text` (in `path`) within `depth` calls: [(file, name, body)], and whether a call of a
-    Python-free module was among them (at any of those depths). Functions of the files in `skip` are not entered."""
+    Python-free module was among them (at any of those depths). Functions of the files in `skip` are not entered.
+    One answer per run for the same text, depth and reading state (the class's kind, operations and formats)."""
+    key = (path, text, depth, tuple(skip), _KIND[0], frozenset(_OPS[0]), frozenset(_FORMATS[0]))
+    if key not in _FOLLOW_CACHE:
+        _FOLLOW_CACHE[key] = _follow_once(repo, path, text, depth, skip)
+    return _FOLLOW_CACHE[key]
+
+
+def _follow_once(repo, path, text, depth, skip):
     seen, out, core = set(), [], False
     frontier = [(path, text)]
     for _ in range(depth):  # glue: a fixed call depth from one door branch
@@ -1333,7 +1436,20 @@ def _owner_sites(repo, path, word):
 def _dispatch_sites(repo, path, ops, kind=None):
     """(preamble text, branch text, branch is one raise, branch ends) of each `if` / `elif` branch of `path` that
     tests the operation against one of `ops` (`_site_pattern`); a branch that only answers an owner word is
-    replaced by the branches testing that word (`_owner_sites`)."""
+    replaced by the branches testing that word (`_owner_sites`). One answer per run for the same file, operations
+    and kind (lane TOOL3, speed)."""
+    key = (path, tuple(sorted(ops)), kind)
+    if key not in _SITES_CACHE:
+        _SITES_CACHE[key] = _dispatch_sites_once(repo, path, ops, kind)
+    return _SITES_CACHE[key]
+
+
+_SITES_CACHE = {}
+VAR_PRED_RE = re.compile(r"^\s*var\s+(\w+)\s*=\s*(\w+)\(\s*(?:operation|op)\s*\)\s*$")
+VAR_ARITH_RE = re.compile(r"^\s*var\s+(\w+)\s*=\s*\(\s*(?:operation|op)\s*-\s*([A-Z]\w*?_OPN_)(\w+)\s*\)\s*%\s*(\d+)\s*$")
+
+
+def _dispatch_sites_once(repo, path, ops, kind):
     out = []
     pats = [_site_pattern(op) for op in ops] + [_RangePattern(op) for op in ops]
     # (lane TOOL2) THE OPERATION FLAG: `var loading = operation == CLASSICAL_OPN_LOAD` then `if loading:`
@@ -1348,17 +1464,18 @@ def _dispatch_sites(repo, path, ops, kind=None):
     for name in preds:
         pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\(\s*(?:operation|op)\s*\)\s*:$" % re.escape(name)))
     codes = _opn_names() if ops else {}
-    for line in _mojo(repo, path)[0]:
-        m = FLAG_RE.match(_code(line))
+    for code in _code_lines(repo, path):
+        if not code.lstrip().startswith("var "):
+            continue  # every form below declares its flag with `var`
+        m = FLAG_RE.match(code)
         if m and any(p.search(m.group(2)) for p in pats):
             pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*:$" % re.escape(m.group(1))))
-        m = re.match(r"^\s*var\s+(\w+)\s*=\s*(\w+)\(\s*(?:operation|op)\s*\)\s*$", _code(line))
+        m = VAR_PRED_RE.match(code)
         if m and m.group(2) in preds:
             pats.append(re.compile(r"^\s*(?:if|elif)\s+%s\s*:$" % re.escape(m.group(1))))
         # (lane TOOL3) THE CODE ARITHMETIC: `var step = (operation - XSEQ_OPN_THETA_INITIALIZE) % 4` then `if step ==
         # 1:` dispatches the operations whose code lies at base + 1 (mod 4) at or above the base
-        m = re.match(r"^\s*var\s+(\w+)\s*=\s*\(\s*(?:operation|op)\s*-\s*([A-Z]\w*?_OPN_)(\w+)\s*\)\s*%\s*(\d+)\s*$",
-                     _code(line))
+        m = VAR_ARITH_RE.match(code)
         if m and m.group(2) + m.group(3) in codes:
             base, every = codes[m.group(2) + m.group(3)], int(m.group(4))
             for op in ops:
@@ -1458,14 +1575,26 @@ def _testing_functions(repo, path, ops, most=2):
     return out
 
 
+_CODE_LINES = {}
+
+
+def _code_lines(repo, path):
+    """(lane TOOL3, speed) `_code` of every line of a file, once per run."""
+    if path not in _CODE_LINES:
+        _CODE_LINES[path] = [_code(l) for l in _mojo(repo, path)[0]]
+    return _CODE_LINES[path]
+
+
 def _branches(repo, path, pats):
     """(preamble text, branch text, branch is one raise, branch ends) of each `if` / `elif` branch of `path` whose
     condition matches one of `pats`."""
     lines = _mojo(repo, path)[0]
+    codes = _code_lines(repo, path)
     out = []
     for i, line in enumerate(lines):
-        code = _code(line)
-        if not any(p.search(code) for p in pats):
+        code = codes[i]
+        # (lane TOOL3, speed) the file's code lines are cut once per run (`_code_lines`); blank ones are skipped
+        if not code or not any(p.search(code) for p in pats):
             continue
         j = i  # the header's first line: this one, or an `if (` it continues
         while j >= 0 and not _code(lines[j]).lstrip().startswith(("if ", "if(", "elif ", "elif(")):
@@ -1622,7 +1751,18 @@ IDENTITY_KEY_RE = re.compile(r"\b\w*_key_(?:add|fields|value)\(\s*\w+\s*,\s*(\w+
 KEY_PUT_RE = re.compile(r"\b(?:\w+_)?(?:prepared|side|records?)_put\(\s*(?:\w+\s*,\s*)?(\w+)\s*,\s*\w+\s*,\s*(\w+)\s*\)")
 
 
+_RECORD_CACHE = {}
+
+
 def _model_record(text, name=""):
+    """`_model_record_once`, one answer per run for the same text and function (lane TOOL3, speed)."""
+    key = (text, name)
+    if key not in _RECORD_CACHE:
+        _RECORD_CACHE[key] = _model_record_once(text, name)
+    return _RECORD_CACHE[key]
+
+
+def _model_record_once(text, name=""):
     """Whether `text` (the body of function `name`) keeps a record of ONE MODEL'S FITTED STATE outside the member: a
     SIDE_RECORD_RE line that is not keyed by the class or the compiled image (`prepared_put(mods, slot, cls, ...)`,
     `trees_side_get(_KM_MODE_SLOT, binding)`: an admission or route check hoisted per class or per image) and is
@@ -1712,6 +1852,13 @@ def _suffix_word(expr, op):
 
 
 def _strip_caller_arms(body):
+    key = (body, _KIND[0], frozenset(_OPS[0]), frozenset(_FORMATS[0]))
+    if key not in _STRIP_CACHE:
+        _STRIP_CACHE[key] = _strip_once(body)
+    return _STRIP_CACHE[key]
+
+
+def _strip_once(body):
     """The text without the arms another caller takes (lane TOOL): an `if` / `elif` arm whose condition reads the
     connection `context` (`if Bool(py=py_get(context, nk[].k_scaler_explicit_host, False)):`, the explicit host
     class's own transform; `cv_fixed_owner`, the model-selection fold caller) serves the caller that context names,
@@ -1730,6 +1877,9 @@ def _strip_caller_arms(body):
             if ind > skip:
                 continue
             skip = None
+        if not line.lstrip().startswith(("if ", "if(", "elif ", "elif(", "var ", "method", "name", "which")):
+            out.append(line)  # (lane TOOL3, speed) every test below reads an arm header or a declaration
+            continue
         # (lane TOOL3) THE OPERATION'S SUFFIX FLAG: `var fitting = operation.endswith("_fit")` (bindings/
         # trees_gbdt_adapter_lifecycle_door.mojo, reached by THE PREFIX ROUTE) is known for the operations being
         # read; an arm `if fitting:` / `if not fitting:` that cannot run for them is not their path
@@ -1950,11 +2100,6 @@ def _typed_calls(repo, path, body, far):
     otherwise. Python objects handled around the calls are UNPACK / PACK. Limit (stated, never hidden): computation
     on Python objects with no float read is not seen here either."""
     if UNTYPED_WORK_RE.search(body) or any(UNTYPED_WORK_RE.search(b) for _, _, b in far):
-        if os.environ.get("TOOL3_DEBUG"):
-            for f, n, b in [(path, "branch", body)] + list(far):
-                for l in b.splitlines():
-                    if UNTYPED_WORK_RE.search(l):
-                        print("DEBUG untyped", f, n, l.strip()[:150], file=sys.stderr)
         return None
     called = set()
     for p, t in [(path, body)] + [(f, b) for f, _, b in far]:
@@ -2100,8 +2245,7 @@ def method_operations(key, method, classes, by_name, method_ops, seen=None):
     for b in classes[key][3]:
         cands = by_name.get(b, [])
         if cands:
-            same = [c for c in cands if c[0] == key[0]]
-            found = method_operations((same or cands)[0], method, classes, by_name, method_ops, seen)
+            found = method_operations(_base_of(key, b, cands), method, classes, by_name, method_ops, seen)
             if found is not None:
                 return found
     return None
@@ -2412,8 +2556,7 @@ def class_bases(key, classes, by_name, seen=None):
         out.add(b)
         cands = by_name.get(b, [])
         if cands:
-            same = [c for c in cands if c[0] == key[0]]
-            out |= class_bases((same or cands)[0], classes, by_name, seen)
+            out |= class_bases(_base_of(key, b, cands), classes, by_name, seen)
     return out
 
 
@@ -2728,10 +2871,15 @@ def main(argv):
                          "defining definition, its native-call candidates and the door files the door test read")
     args = ap.parse_args(argv)
     repo = os.path.abspath(args.repo)
+    import time
+    t0 = time.time()
     files = mojo_files(repo)
     rows = resolve_attr_calls(scan(repo, files))
+    t1 = time.time()
     dirs = directory_table(rows)
     names = surface(repo, rows)
+    if os.environ.get("MOJOLEARN_STATUS_TIMES"):  # (lane TOOL3) where a run's time goes, on stderr
+        print("times: scan %.1f s, surface %.1f s" % (t1 - t0, time.time() - t1), file=sys.stderr)
     if args.write_expected or args.check:
         return expected_guard(repo, names, args.write_expected)
     if args.trace:
