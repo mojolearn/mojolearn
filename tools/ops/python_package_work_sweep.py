@@ -1474,6 +1474,8 @@ def main(argv=None):
     ap.add_argument("--lanes", help="briefs directory: name the briefs / RESULTs that name each WORK function")
     ap.add_argument("--core", action="store_true", help="add Python-free Mojo defs of the same name (WORK rows)")
     ap.add_argument("--summary", action="store_true", help="print the per-scope / class table")
+    ap.add_argument("--tables", help="write modules.tsv and families.tsv (units / code lines per class) here")
+    ap.add_argument("--integration", help="a ref whose commit the table header names (the integration snapshot)")
     ap.add_argument("--explain", nargs="*", help="FILE[:QUALNAME] ... print each unit's class, terms and signals")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     args = ap.parse_args(argv)
@@ -1497,6 +1499,23 @@ def main(argv=None):
     texts = lane_index(args.lanes) if args.lanes else {}
     idx = core_index(repo) if args.core else {}
     head = os.popen(f"git -C {repo} rev-parse --short=10 HEAD 2>/dev/null").read().strip()
+    if args.integration:
+        head += " (integration %s)" % os.popen(
+            f"git -C {repo} rev-parse --short=10 {args.integration} 2>/dev/null").read().strip()
+    if args.tables:
+        classes = ("WORK", "UNSURE", "ADAPTER", "PYTHON-ONLY")
+        for fname, keyf in (("modules.tsv", lambda r: (r[8], r[0])), ("families.tsv", lambda r: (r[8], r[10]))):
+            agg = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
+            for r in rows:
+                cell = agg[keyf(r)][r[5]]
+                cell[0] += 1
+                cell[1] += r[4]
+            with open(os.path.join(args.tables, fname), "w", encoding="utf-8") as out:
+                out.write(f"# python_package_work_sweep.py at {head}: units / code lines per class\n")
+                out.write("scope\t%s\t%s\n" % (fname.split(".")[0][:-1], "\t".join(classes)))
+                for key in sorted(agg, key=lambda k: (k[0], -agg[k]["WORK"][1], -agg[k]["UNSURE"][1], k[1])):
+                    out.write("%s\t%s\t%s\n" % (key[0], key[1], "\t".join(
+                        "%d/%d" % tuple(agg[key][c]) for c in classes)))
     if args.tsv:
         with open(args.tsv, "w", encoding="utf-8") as out:
             out.write(f"# python_package_work_sweep.py at {head}; {len(files)} files; {len(rows)} units\n")
