@@ -303,7 +303,7 @@ def svc_accuracy_native(model: PythonObject, truth: PythonObject, prediction: Sv
     try:
         with GILReleased(Python()):
             result = metrics_cls_accuracy_copy(entry, rows, class_count, truth_at, prediction_at, ranges,
-                                               output_ranges)
+                                               output_ranges, 0)
     finally:
         _ = true_codes  # read by address inside the entry
         _ = pred_codes

@@ -44,6 +44,7 @@ from bindings.arena_prog_native_door import (
     _family_dictionary, metric_route_entries, metric_route_of, metric_inputs_unpack, metric_entry_run,
 )
 from core.entry_table import EntryRef
+from core.labels_accuracy_plan import label_accuracy_plan
 from core.metrics_cls_entry import (
     metrics_cls_entry_v1, METRICS_CLS_ACCURACY, METRICS_CLS_OP_ADMITTED, METRICS_CLS_ADDRESSES, METRICS_CLS_INTS,
     METRICS_CLS_FLOATS, METRICS_CLS_HEAD_WORDS, METRICS_CLS_FLAG_RANGES, METRICS_CLS_FLAG_OUTPUT_RANGES,
@@ -1538,19 +1539,21 @@ def _accuracy_context(context: PythonObject) raises -> PythonObject:
 # TOMBSTONE: the accuracy program's build, run and result read in this door (`_accuracy_run` over
 # `_metrics_run_plan` / `metrics_run_plan_entries` with a Python program context, and `_accuracy_codes`' arena
 # reads) deleted 2026-12-04 by lane SC (wave 6): the typed entry core/metrics_cls_entry.mojo METRICS_CLS_ACCURACY
-# builds the same plan and runs it on the same route with the same inputs and slots; code recoverable at 4ea5aa659c.
+# runs the same plan (still built in `_accuracy_codes`) on the same route with the same inputs and slots; code
+# recoverable at 4ea5aa659c.
 
 
-def _accuracy_run(inputs: List[PythonObject], n: Int, L: Int, mode: PythonObject, context: PythonObject,
-                  metrics: PythonObject) raises -> Float64:
+def _accuracy_run(plan_at: Int, inputs: List[PythonObject], n: Int, L: Int, mode: PythonObject,
+                  context: PythonObject, metrics: PythonObject) raises -> Float64:
     """UNPACK of the route and the inputs (the reads the runner made, in its
     order: the program context, the image's entries, its route, each input's
     address or resident slot), one call of the typed entry
     (METRICS_CLS_ACCURACY: the COUNT program, run with the GIL released;
     `metric_entry_run`), the slots released; PACK: the fraction from the
-    result head. `metrics`: None (the x_metrics image of `mode` in this
-    process), or the connected entries of the image an estimator's device
-    route names."""
+    result head. `plan_at`: the address of the caller's
+    `label_accuracy_plan(n, L, weighted)` (the caller keeps it alive).
+    `metrics`: None (the x_metrics image of `mode` in this process), or the
+    connected entries of the image an estimator's device route names."""
     var prog_context = _accuracy_context(context)
     var entries = metrics
     if metrics is not None:
@@ -1575,7 +1578,7 @@ def _accuracy_run(inputs: List[PythonObject], n: Int, L: Int, mode: PythonObject
     var head = Array[UInt32, METRICS_CLS_HEAD_WORDS](fill=UInt32(0))
     var a: Array[Int, METRICS_CLS_ADDRESSES] = [
         ins.addresses[0], ins.addresses[1], ins.addresses[2] if has_w else 0, Int(head.unsafe_ptr()),
-        Int(MutPointer(to=call)), 0, 0, 0, 0,
+        Int(MutPointer(to=call)), plan_at, 0, 0, 0,
     ]
     var q: Array[Int, METRICS_CLS_INTS] = [
         n, L, L, 0, 0, 0, 0, words,
@@ -1661,9 +1664,12 @@ def _accuracy_codes(yt: PythonObject, yp: PythonObject, n: Int, L: Int, var w: O
     var weighted = False
     if w:
         weighted = True
+    # The plan (its one refusal, the Int32 arena bound) is built here, before
+    # the image and the inputs are opened, as before; the entry runs it
+    # (address word 5; audit ASC, wave 6: the entry had built it after).
+    var plan = label_accuracy_plan(n, L, weighted)
     # Only lifetime pins cross the runner's existing boundary. No Python
     # stage records, input tuples, skip pairs or private program instance.
-    # (The plan is built by the entry, core/metrics_cls_entry.mojo.)
     var inputs: List[PythonObject] = [yt, yp]
     var w_array = PythonObject(None)
     if weighted:
@@ -1676,7 +1682,8 @@ def _accuracy_codes(yt: PythonObject, yp: PythonObject, n: Int, L: Int, var w: O
             wv.array, wv.address, Python.tuple(wv.rows), wv.rows, 1, py_item(context, nk[].k_array_class))
         inputs.append(w_array)
     # the zero-total refusal (weighted) is the entry's, after the run, in the door's words
-    var fraction = _accuracy_run(inputs, n, L, mode, context, routed)
+    var fraction = _accuracy_run(Int(MutPointer(to=plan)), inputs, n, L, mode, context, routed)
+    _ = plan^  # read by address inside the entry
     _ = yt
     _ = yp
     _ = w^
