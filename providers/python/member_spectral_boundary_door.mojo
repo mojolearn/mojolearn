@@ -62,7 +62,9 @@ from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_NO_ARRAY,
+    member_route_plan, member_route_keep,
 )
+from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
 from bindings.p3nc_fitted_freeze_unpack import fitted_freeze
 from bindings.py_balanced import py_item, py_contains
 from core.member_abi import (
@@ -1353,3 +1355,36 @@ def se_public_function(config: SpectralEmbeddingConfig, drop_first: Bool, norm_l
     _ = len(coo_words)
     _ = owner.pins  # the route's images stay loaded through the fit above
     return embedding
+
+
+# ---------------------------------------------------------------- DiffusionMap (kind 2, lane L4d wave 6)
+
+
+def diffmap_member_plan(model: PythonObject, binding: PythonObject, connection: SpectralConnection,
+    context: PythonObject) raises -> MemberPlan:
+    """The Spectral member plan of a DiffusionMap fit (spectral/spectral_member.mojo kind 2): the fit binding's
+    spectral entry (the connection the class's fit makes, `route.entry`, its capability word `route.flags`) on
+    the member entry and the image's (mode, vendor) resolved ONCE per estimator and binding (THE ROUTE RECORD,
+    bindings/member_held_view_door.mojo `member_route_plan` / `member_route_keep`; dropped by set_params). A hit
+    is one record read; the entry is this call's connection's."""
+    var held = member_route_plan(model, binding, context)
+    if held.published and held.plan.family == MEMBER_FAMILY_SPECTRAL and held.plan.kind == SPECTRAL_KIND_DIFFMAP:
+        var kept = held.plan.copy()
+        kept.route.entry = EntryRef(connection.driver.entry,
+            entry_ref_word(kept.route.mode, kept.route.vendor, SPECTRAL_NATIVE_COUNT))
+        kept.route.flags = connection.capabilities
+        return kept^
+    var mode = connection.driver.metadata(SPECTRAL_MODE)
+    var vendor = _vendor(binding)
+    var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
+    route.mode = mode
+    route.vendor = vendor
+    route.entry = EntryRef(connection.driver.entry, entry_ref_word(mode, vendor, SPECTRAL_NATIVE_COUNT))
+    route.flags = connection.capabilities
+    var plan = MemberPlan()
+    plan.family = MEMBER_FAMILY_SPECTRAL
+    plan.kind = SPECTRAL_KIND_DIFFMAP
+    plan.route = route^
+    plan.member = member_resolve_family(MEMBER_FAMILY_SPECTRAL, plan.route)
+    member_route_keep(model, binding, context, binding, plan)
+    return plan^
