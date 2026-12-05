@@ -37,7 +37,10 @@ from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_conta
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_stateless_words_unpack import _take_f
@@ -143,11 +146,15 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var index_array = PythonObject(None)
     var start_array = PythonObject(None)
     if member_held_type_ready():
-        var views: List[Int] = [index_address, start_address]
+        # THE OBJECT FORM (wave 6): keys `_poly_index` and `_poly_start` as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(nout)]
-        var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+        var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
         index_array = member_view_array(owner, index_address, index_words, 0, "<f4", output_context)
         start_array = member_view_array(owner, start_address, start_words, 0, "<f4", output_context)
+        var keys = List[Int](capacity=4)
+        member_held_key(keys, index_array, index_address)
+        member_held_key(keys, start_array, start_address)
+        member_held_view_identify(owner, keys, List[Int]())
     else:
         index_array = _copy_words(index_address, index_words, run)
         start_array = _copy_words(start_address, start_words, run)
@@ -261,11 +268,13 @@ def poly_public_transform(model: PythonObject, source: PythonObject, run: Python
         raise Error("RuntimeError: PolynomialFeatures term table does not match n_output_features_")
     var table = _PolyTable(x.cols, nout, Int(py=index.size), start_words)
     var fortran = String(fields["order"]) == "F"
-    var views: List[Int] = [held_field_address(index), held_field_address(start)]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, index, held_field_address(index))
+    member_held_key(keys, start, held_field_address(start))
     var words: List[Float64] = [Float64(x.cols), Float64(nout)]
+    var held = member_held_object_view(model, entries, run, keys, words)
     _ = index
     _ = start
-    var held = member_held_view(model, entries, run, views, words)
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper
