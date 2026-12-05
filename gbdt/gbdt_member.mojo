@@ -175,8 +175,9 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 
 # V4 (wave 5 audit A3b): the slot gained `parse_ready` / `resident_ready` / `build_lock` (core/shared_slot.mojo
-# THE RULE).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV4"
+# THE RULE). V5 (wave 7b TREE-D D1): the slot gained `text_addr` / `text_len` (THE LENT TEXT). V6 (wave 7b
+# TREE-D D3): the slot gained `host_addrs` / `host_meta` / `host_bias` / `host_nonsym` / `host_lent` (THE LENT PARSE).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV6"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -249,6 +250,95 @@ comptime GB_FLAG_FIT_REQUEST = 2251799813685248   # 2^51
 #: fitted state is the one the door's PACK published (one model dimension, bias 0, no curves), readable by the
 #: booster's predicts. Family-local flag; off (every older caller), nothing changes.
 comptime GB_FLAG_TEXT_FIT_REQUEST = 17592186044416
+#: THE LENT TEXT (wave 7b TREE-D D1; IMPORT). Before, a state handed to a public owner kept its model text as a
+#: String in the slot while the model's `model_` str held the same bytes: the whole text twice on the host for
+#: the model's life (the old door kept the str only). GB_FLAG_TEXT_LEND, on a FITTED state, block
+#: MEMBER_BLOCK_FAMILY, `call.x` MEMBER_U8 1 x bytes: the UTF-8 bytes of the `model_` str whose text this state
+#: holds (the same byte count, refused otherwise); the slot frees its String and reads the text at that address
+#: from then on (`text_addr`, `text_len`; `_text_address` / `_text_bytes`). The caller lends it only to a state
+#: whose owner pins that str for the state's whole life (bindings/trees_public_gbdt_door.mojo
+#: `gbdt_public_keep`: the held owner pins `model_` and frees the state when it dies), before the state is
+#: published (no other thread can read the text while it moves). A fit, an import or a free drops the lent
+#: address (`_clear`). States without such an owner (meta-estimators' members, CV folds, the leaf door's) are
+#: never lent and keep their String. Family-local flag; off (every older caller), nothing changes.
+comptime GB_FLAG_TEXT_LEND = 4503599627370496   # 2^52
+#: THE LENT PARSE (wave 7b TREE-D D3; IMPORT of kind 5, HostGBDT). Before, HostGBDT's constructor parsed its model
+#: text into `_arrays` (the parsed layout arrays and dimensions) and the held state imported the text again (a
+#: String) and parsed it AGAIN at its first predict (`_ensure_parsed`): a second parse once per model and the parsed
+#: model and the text twice on the host for the model's life (the old door read `_arrays` by address per call).
+#: GB_FLAG_HOST_LEND, block MEMBER_BLOCK_FAMILY in place of the text block, `call.x` MEMBER_I64 1 x
+#: GB_HOST_LEND_WORDS: the addresses of the GB_HOST_ARRAYS parsed arrays in `gbdt_host_array_name` order (0 for a
+#: CTR-only array of a model without CTR tables, which no apply reads), the GB_HOST_META dimensions in
+#: `gbdt_host_meta_name` order, the bias as the int64 bit pattern of its float64 and non_symmetric 0 / 1: the
+#: state reads its parse there (`host_addrs`, `host_meta`, `host_bias`, `host_nonsym`), holds no text and never
+#: parses; MEMBER_IMPORT_DONE takes a text byte count of 0. Only kind 5 takes it, and such a state predicts only
+#: on THE CPU CTR APPLY (raw scores; its sigmoid pair widens them); an export of its text block is refused. The
+#: caller lends only arrays its owner pins (each array, and the `_arrays` dict) for the state's whole life
+#: (providers/python/member_gbdt_host_public_door.mojo `_host_hold`). Family-local flag; off, nothing changes.
+comptime GB_FLAG_HOST_LEND = 9007199254740992   # 2^53
+comptime GB_HOST_ARRAYS = 18
+comptime GB_HOST_META = 14
+comptime GB_HOST_LEND_WORDS = 34   # arrays + meta + bias + non_symmetric
+# The parsed arrays (core/host_archive_gbdt.mojo's `integers` / `floats` keys), in this order.
+comptime _HA_CTR_INTS = 0
+comptime _HA_CTR_FLOATS = 1
+comptime _HA_TENSOR_INTS = 2
+comptime _HA_TENSOR_FLOATS = 3
+comptime _HA_CTR_COUNTS = 4
+comptime _HA_BORDER_OFFSETS = 5
+comptime _HA_BORDERS = 6
+comptime _HA_ONE_HOT = 7
+comptime _HA_FOLD_COUNTS = 8
+comptime _HA_NAN = 9
+comptime _HA_TREE_OFFSETS = 10
+comptime _HA_SPLIT_FEATURE = 11
+comptime _HA_SPLIT_BIN = 12
+comptime _HA_SPLIT_TAKE_BIN = 13
+comptime _HA_NODE_LEFT = 14
+comptime _HA_NODE_RIGHT = 15
+comptime _HA_LEAF_OFFSETS = 16
+comptime _HA_LEAVES = 17
+# The parsed dimensions (its `metadata` keys), in this order.
+comptime _HM_N_INPUT = 0
+comptime _HM_DIM = 1
+comptime _HM_N_FEATURES = 2
+comptime _HM_N_CTR_TABLES = 3
+comptime _HM_N_CTR_INTS = 4
+comptime _HM_N_CTR_FLOATS = 5
+comptime _HM_N_TENSOR_TABLES = 6
+comptime _HM_N_TENSOR_INTS = 7
+comptime _HM_N_TENSOR_FLOATS = 8
+comptime _HM_N_CTR_COUNTS = 9
+comptime _HM_N_BORDERS = 10
+comptime _HM_N_TREES = 11
+comptime _HM_N_SPLITS = 12
+comptime _HM_N_LEAF_VALUES = 13
+
+
+def gbdt_host_array_name(index: Int) -> String:
+    """The parse key of parsed array `index` (THE LENT PARSE order)."""
+    var names: List[String] = ["ctr_ints", "ctr_floats", "tensor_ints", "tensor_floats", "ctr_counts",
+        "border_offsets", "borders", "one_hot", "fold_counts", "nan_treatment", "tree_offsets", "split_feature",
+        "split_bin", "split_take_bin", "node_left", "node_right", "leaf_offsets", "leaves"]
+    return names[index]
+
+
+def gbdt_host_array_float(index: Int) -> Bool:
+    """Parsed array `index` holds float32 words (else int32)."""
+    return index == _HA_CTR_FLOATS or index == _HA_TENSOR_FLOATS or index == _HA_BORDERS or index == _HA_LEAVES
+
+
+def gbdt_host_array_ctr_only(index: Int) -> Bool:
+    """Parsed array `index` is read only by the CTR expansion (a model without CTR tables never reads it)."""
+    return index <= _HA_CTR_COUNTS
+
+
+def gbdt_host_meta_name(index: Int) -> String:
+    """The parse key of dimension `index` (THE LENT PARSE order)."""
+    var names: List[String] = ["n_input_features", "dim", "n_features", "n_ctr_tables", "n_ctr_ints",
+        "n_ctr_floats", "n_tensor_tables", "n_tensor_ints", "n_tensor_floats", "n_ctr_counts", "n_borders",
+        "n_trees", "n_splits", "n_leaf_values"]
+    return names[index]
 comptime _TEXT_FIT_REQUEST_WORDS = 15
 comptime _FIT_REQUEST_WORDS = 14
 comptime _PREDICT_RAW = 0
@@ -281,6 +371,10 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     var config: GbdtConfig
     var fitted: Bool
     var text: String
+    # THE LENT TEXT (GB_FLAG_TEXT_LEND, wave 7b D1): non-zero, the address of the model text's UTF-8 bytes in
+    # the `model_` str the state's owner pins (`text` is empty then); 0, the text is `text`.
+    var text_addr: Int
+    var text_len: Int
     var learn: List[Float64]
     var features: Int
     var dim: Int
@@ -330,6 +424,14 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     var parse_ready: Int64
     var resident_ready: Int64
     var build_lock: Int64
+    # THE CPU CTR APPLY's parse as addresses and words (wave 7b TREE-D D3), read by every apply: built from
+    # `host_parsed` by `_ensure_parsed`, or lent by a HostGBDT import (GB_FLAG_HOST_LEND: `host_lent`, the arrays
+    # are the owner's `_arrays` and no text is held).
+    var host_addrs: List[Int]
+    var host_meta: List[Int]
+    var host_bias: Float64
+    var host_nonsym: Bool
+    var host_lent: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -338,6 +440,8 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.config = GbdtConfig()
         self.fitted = False
         self.text = String("")
+        self.text_addr = 0
+        self.text_len = 0
         self.learn = List[Float64]()
         self.features = 0
         self.dim = 0
@@ -369,6 +473,11 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.parse_ready = 0
         self.resident_ready = 0
         self.build_lock = 0
+        self.host_addrs = List[Int]()
+        self.host_meta = List[Int]()
+        self.host_bias = 0.0
+        self.host_nonsym = False
+        self.host_lent = False
 
 
 struct GbdtMemberStore(Defaultable, Movable):
@@ -389,7 +498,7 @@ comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[GbdtMemberSlot]()
 
 
@@ -406,8 +515,13 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].resident_ready = 0
     slot[].fitted = False
     slot[].text = String("")
+    slot[].text_addr = 0
+    slot[].text_len = 0
     slot[].host_parsed = None
     slot[].parse_ready = 0
+    slot[].host_addrs = List[Int]()
+    slot[].host_meta = List[Int]()
+    slot[].host_lent = False
     slot[].learn = List[Float64]()
     slot[].x_text = List[Int32]()
     slot[].x_scalars = List[Float64]()
@@ -418,6 +532,39 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].features = 0
     slot[].dim = 0
     slot[].classes = 0
+
+
+@always_inline
+def _text_address(slot: _SlotPtr) -> Int:
+    """The address of the state's model text bytes: the lent str's (THE LENT TEXT), else the slot's String's."""
+    if slot[].text_addr != 0:
+        return slot[].text_addr
+    return Int(slot[].text.unsafe_ptr())
+
+
+@always_inline
+def _text_bytes(slot: _SlotPtr) -> Int:
+    """The byte count of the state's model text (`_text_address`)."""
+    if slot[].text_addr != 0:
+        return slot[].text_len
+    return slot[].text.byte_length()
+
+
+def _lend_text(slot: _SlotPtr, view: MemberMatrix) raises:
+    """GB_FLAG_TEXT_LEND (module flag note): the fitted state reads its model text from the owner's `model_` str
+    at `view` from now on and frees its own String (and the int32 export words, rebuilt on demand). Nothing is
+    parsed or prepared again: the resident model and the CPU CTR parse were built from the same bytes."""
+    _require_fitted(slot, "lend the model text")
+    var n = view.rows * view.cols
+    if not view.dense_host(MEMBER_U8) or view.data == 0 or n < 1:
+        raise Error("TypeError: a Gbdt member reads the lent model text as a dense host uint8 view")
+    if n != _text_bytes(slot):
+        raise Error("member ABI: the lent Gbdt model text holds " + String(n) + " bytes, the state's "
+                    + String(_text_bytes(slot)))
+    slot[].text_addr = view.data
+    slot[].text_len = n
+    slot[].text = String("")
+    slot[].x_text = List[Int32]()
 
 
 def _name(kind: Int) -> String:
@@ -503,7 +650,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a GradientBoostingClassifier member fits loss='Logloss'")
     if (kind == _KIND_REGRESSOR or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
         raise Error("member ABI: a " + _name(kind) + " member fits loss='RMSE'")
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -547,7 +694,7 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused. A released slot's fitted state is dropped by the
     caller (`_clear`) before the release."""
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -1837,7 +1984,7 @@ def _resident(slot: _SlotPtr, entry: EntryRef) raises -> Int:
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
-            slot[].resident = xg_resident_prepare(entry, Int(slot[].text.unsafe_ptr()), slot[].text.byte_length())
+            slot[].resident = xg_resident_prepare(entry, _text_address(slot), _text_bytes(slot))
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)
@@ -1852,6 +1999,13 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
     route. The width per row written."""
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
+    if slot[].host_lent:
+        # THE LENT PARSE (module flag note): no text, so no resident model and no per-call parse; only the CPU
+        # CTR APPLY (HostGBDT's raw scores, which its predict and its sigmoid pair read).
+        if mode != _PREDICT_RAW or not call[].route.has_fourth:
+            raise Error("member ABI: a HostGBDT state with a lent parse predicts raw scores on the CPU CTR apply only")
+        return _apply_host_ctr(slot, call, len(slot[].cat_map) > 0 and (call[].flags & GB_FLAG_X_CODED) == 0,
+                               (call[].flags & GB_FLAG_X_COLUMN_MAJOR) != 0, dst)
     var handle = _resident(slot, entry)
     # GB_FLAG_X_CODED: the caller coded the categorical columns (the door's `_fitted_x`); nothing to code here.
     var coded = len(slot[].cat_map) > 0 and (call[].flags & GB_FLAG_X_CODED) == 0
@@ -1894,7 +2048,25 @@ def _ensure_parsed(slot: _SlotPtr) raises:
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
-            slot[].host_parsed = host_archive_gbdt_text(slot[].text)
+            if slot[].text_addr != 0:
+                # THE LENT TEXT: the parser reads a String; one transient copy, freed when the parse returns
+                # (once per state; GradientBoosting's door copied and parsed the str at every CPU CTR predict).
+                slot[].host_parsed = host_archive_gbdt_text(gbdt_string_at(slot[].text_addr, slot[].text_len))
+            else:
+                slot[].host_parsed = host_archive_gbdt_text(slot[].text)
+            # The apply's words, once (wave 7b D3: the apply looked each array and dimension up by name per call).
+            ref parsed = slot[].host_parsed.value()
+            slot[].host_addrs = List[Int](length=GB_HOST_ARRAYS, fill=0)
+            for i in range(GB_HOST_ARRAYS):  # small-loop(the eighteen parsed arrays), once per state
+                if gbdt_host_array_float(i):
+                    slot[].host_addrs[i] = Int(parsed.floats[gbdt_host_array_name(i)].unsafe_ptr())
+                else:
+                    slot[].host_addrs[i] = Int(parsed.integers[gbdt_host_array_name(i)].unsafe_ptr())
+            slot[].host_meta = List[Int](length=GB_HOST_META, fill=0)
+            for m in range(GB_HOST_META):  # small-loop(the fourteen parsed dimensions), once per state
+                slot[].host_meta[m] = parsed.metadata[gbdt_host_meta_name(m)]
+            slot[].host_bias = parsed.bias
+            slot[].host_nonsym = parsed.non_symmetric
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)
@@ -1914,15 +2086,18 @@ def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool,
     var cols = call[].x.cols
     # Once per state (wave 4g): GradientBoosting's door parsed per call, HostGBDT's at construction.
     _ensure_parsed(slot)
-    ref parsed = slot[].host_parsed.value()
+    # The parse's words (wave 7b D3): `host_addrs` / `host_meta`, built once from the state's own parse or lent by
+    # a HostGBDT import from its `_arrays` (THE LENT PARSE); the same addresses and values the by-name reads gave.
+    ref a = slot[].host_addrs
+    ref meta = slot[].host_meta
     # `host_tree_initialize_gbdt`'s agreement checks, in its words.
-    if slot[].features != parsed.metadata["n_input_features"]:
+    if slot[].features != meta[_HM_N_INPUT]:
         raise Error("archive feature count disagrees with model text")
-    if slot[].dim != parsed.metadata["dim"]:
+    if slot[].dim != meta[_HM_DIM]:
         raise Error("archive approx_dim disagrees with model text")
     var dim = slot[].dim
-    var columns = parsed.metadata["n_features"]
-    var has_ctr = parsed.metadata["n_ctr_tables"] != 0 or parsed.metadata["n_tensor_tables"] != 0
+    var columns = meta[_HM_N_FEATURES]
+    var has_ctr = meta[_HM_N_CTR_TABLES] != 0 or meta[_HM_N_TENSOR_TABLES] != 0
     var fh = call[].route.fourth
     # The raw columns: the caller's column-major block as it is (the door's category block, read where it
     # is), else a column-major copy (the door's transpose of a row-major input) when the expansion reads it
@@ -1946,18 +2121,18 @@ def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool,
         expanded = List[Float32](length=max(rows * columns, 1), fill=0.0)
         var addresses = List[Int](capacity=10)
         addresses.append(x)
-        addresses.append(Int(parsed.integers["ctr_ints"].unsafe_ptr()))
-        addresses.append(Int(parsed.floats["ctr_floats"].unsafe_ptr()))
-        addresses.append(Int(parsed.integers["tensor_ints"].unsafe_ptr()))
-        addresses.append(Int(parsed.floats["tensor_floats"].unsafe_ptr()))
-        addresses.append(Int(parsed.integers["ctr_counts"].unsafe_ptr()))
-        addresses.append(Int(parsed.integers["border_offsets"].unsafe_ptr()))
-        addresses.append(Int(parsed.floats["borders"].unsafe_ptr()))
-        addresses.append(Int(parsed.integers["one_hot"].unsafe_ptr()))
+        addresses.append(a[_HA_CTR_INTS])
+        addresses.append(a[_HA_CTR_FLOATS])
+        addresses.append(a[_HA_TENSOR_INTS])
+        addresses.append(a[_HA_TENSOR_FLOATS])
+        addresses.append(a[_HA_CTR_COUNTS])
+        addresses.append(a[_HA_BORDER_OFFSETS])
+        addresses.append(a[_HA_BORDERS])
+        addresses.append(a[_HA_ONE_HOT])
         addresses.append(Int(expanded.unsafe_ptr()))
-        var params: List[Int] = [rows, cols, columns, parsed.metadata["n_ctr_tables"], parsed.metadata["n_ctr_ints"],
-            parsed.metadata["n_ctr_floats"], parsed.metadata["n_tensor_tables"], parsed.metadata["n_tensor_ints"],
-            parsed.metadata["n_tensor_floats"], parsed.metadata["n_ctr_counts"], parsed.metadata["n_borders"]]
+        var params: List[Int] = [rows, cols, columns, meta[_HM_N_CTR_TABLES], meta[_HM_N_CTR_INTS],
+            meta[_HM_N_CTR_FLOATS], meta[_HM_N_TENSOR_TABLES], meta[_HM_N_TENSOR_INTS],
+            meta[_HM_N_TENSOR_FLOATS], meta[_HM_N_CTR_COUNTS], meta[_HM_N_BORDERS]]
         var wrote = fh_gbdt_expand_ctr(fh, addresses, params)
         _ = len(cm)  # the column-major raw columns the expansion read
         if wrote != columns:
@@ -1966,29 +2141,29 @@ def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool,
         x_features = columns
         row_major = False
     var addresses = List[Int](capacity=15)
-    addresses.append(Int(parsed.integers["border_offsets"].unsafe_ptr()))
-    addresses.append(Int(parsed.floats["borders"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["fold_counts"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["one_hot"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["nan_treatment"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["tree_offsets"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["split_feature"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["split_bin"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["split_take_bin"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["node_left"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["node_right"].unsafe_ptr()))
-    addresses.append(Int(parsed.integers["leaf_offsets"].unsafe_ptr()))
-    addresses.append(Int(parsed.floats["leaves"].unsafe_ptr()))
+    addresses.append(a[_HA_BORDER_OFFSETS])
+    addresses.append(a[_HA_BORDERS])
+    addresses.append(a[_HA_FOLD_COUNTS])
+    addresses.append(a[_HA_ONE_HOT])
+    addresses.append(a[_HA_NAN])
+    addresses.append(a[_HA_TREE_OFFSETS])
+    addresses.append(a[_HA_SPLIT_FEATURE])
+    addresses.append(a[_HA_SPLIT_BIN])
+    addresses.append(a[_HA_SPLIT_TAKE_BIN])
+    addresses.append(a[_HA_NODE_LEFT])
+    addresses.append(a[_HA_NODE_RIGHT])
+    addresses.append(a[_HA_LEAF_OFFSETS])
+    addresses.append(a[_HA_LEAVES])
     addresses.append(x)
     addresses.append(dst)
-    var params: List[Int] = [rows, x_features, parsed.metadata["n_trees"], dim, 1 if parsed.non_symmetric else 0,
-        parsed.metadata["n_splits"], parsed.metadata["n_leaf_values"], parsed.metadata["n_borders"],
+    var params: List[Int] = [rows, x_features, meta[_HM_N_TREES], dim, 1 if slot[].host_nonsym else 0,
+        meta[_HM_N_SPLITS], meta[_HM_N_LEAF_VALUES], meta[_HM_N_BORDERS],
         1 if row_major else 0]
-    var wrote = fh_gbdt_predict(fh, addresses, params, parsed.bias)
-    # The parsed arrays, the coded copy and the expansion stay alive through the last kernel read.
+    var wrote = fh_gbdt_predict(fh, addresses, params, slot[].host_bias)
+    # The coded copy and the expansion stay alive through the last kernel read (the parsed arrays are the slot's
+    # `host_parsed`, or the owner's pinned `_arrays`).
     _ = len(expanded)
     _ = len(cm)
-    _ = parsed.bias
     if wrote != rows:
         raise Error("RuntimeError: GBDT prediction did not write every input row")
     return dim
@@ -1996,8 +2171,8 @@ def _apply_host_ctr(slot: _SlotPtr, call: _CallPtr, coded: Bool, given_cm: Bool,
 
 def _apply_text(slot: _SlotPtr, entry: EntryRef, mode: Int, cm: Int, rows: Int, dst: Int) raises -> Int:
     """The per-call parse of the model text over the column-major X at `cm`; the width per row written."""
-    var text = Int(slot[].text.unsafe_ptr())
-    var nbytes = slot[].text.byte_length()
+    var text = _text_address(slot)
+    var nbytes = _text_bytes(slot)
     if mode == _PREDICT_RAW and slot[].dim == 1:
         var wrote = xg_predict(entry, text, nbytes, cm, rows, dst)
         if wrote != rows:
@@ -2443,19 +2618,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(block)
+    if block == MEMBER_BLOCK_FAMILY and slot[].host_lent:
+        raise Error("member ABI: a HostGBDT state with a lent parse holds no model text")
     if block == MEMBER_BLOCK_FAMILY and (call[].flags & MEMBER_EXPORT_BYTES) != 0:
         # MEMBER_EXPORT_BYTES (wave 5 audit A3): the model text as the state keeps it, its UTF-8 bytes in place
         # (MEMBER_U8, 1 x byte count), for a PACK that copies them once into the public str. Before, the public
         # fit PACKs read the int32 block below: a second copy of the whole text, kept in the slot (`x_text`) for
         # the state's life.
-        var nbytes = slot[].text.byte_length()
-        call[].dst = MemberMatrix(Int(slot[].text.unsafe_ptr()), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
+        var nbytes = _text_bytes(slot)
+        call[].dst = MemberMatrix(_text_address(slot), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
     elif block == MEMBER_BLOCK_FAMILY:
-        var nbytes = slot[].text.byte_length()
+        var nbytes = _text_bytes(slot)
         if len(slot[].x_text) * 4 < nbytes or len(slot[].x_text) == 0:
             slot[].x_text = List[Int32](length=max((nbytes + 3) // 4, 1), fill=0)
             var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_text.unsafe_ptr()))
-            var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].text.unsafe_ptr()))
+            var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_text_address(slot))
             unsafe_memcpy(dest=into, src=from_text, count=nbytes)
         call[].dst = MemberMatrix(Int(slot[].x_text.unsafe_ptr()), 1, len(slot[].x_text), MEMBER_I32)
     elif block == MEMBER_BLOCK_FAMILY + 1:
@@ -2477,7 +2654,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         slot[].x_scalars = [Float64(slot[].features), Float64(slot[].dim), Float64(slot[].classes), slot[].bias,
                             Float64(slot[].best_iteration), 1.0 if slot[].stopped_early else 0.0, slot[].rate,
-                            Float64(slot[].text.byte_length()), 1.0 if slot[].ordered else 0.0]
+                            Float64(_text_bytes(slot)), 1.0 if slot[].ordered else 0.0]
         call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
@@ -2485,14 +2662,51 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = _BLOCKS
 
 
+def _host_lend(slot: _SlotPtr, view: MemberMatrix) raises:
+    """GB_FLAG_HOST_LEND (module flag note): the parse words of a HostGBDT import, read from the owner's `_arrays`
+    (its addresses, dimensions, bias and symmetry), in place of its text block. A used array's address is never
+    0; a dimension is never negative."""
+    if not view.dense_host(MEMBER_I64) or view.rows * view.cols != GB_HOST_LEND_WORDS:
+        raise Error("member ABI: a HostGBDT lent parse is " + String(GB_HOST_LEND_WORDS) + " int64 words")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)
+    var meta = List[Int](length=GB_HOST_META, fill=0)
+    for m in range(GB_HOST_META):  # small-loop(the fourteen parsed dimensions)
+        meta[m] = Int(w[GB_HOST_ARRAYS + m])
+        if meta[m] < 0:
+            raise Error("member ABI: a HostGBDT lent parse has a negative " + gbdt_host_meta_name(m))
+    var ctr = meta[_HM_N_CTR_TABLES] != 0 or meta[_HM_N_TENSOR_TABLES] != 0
+    var addrs = List[Int](length=GB_HOST_ARRAYS, fill=0)
+    for i in range(GB_HOST_ARRAYS):  # small-loop(the eighteen parsed arrays)
+        addrs[i] = Int(w[i])
+        if addrs[i] == 0 and (ctr or not gbdt_host_array_ctr_only(i)):
+            raise Error("member ABI: a HostGBDT lent parse has no " + gbdt_host_array_name(i))
+    slot[].host_addrs = addrs^
+    slot[].host_meta = meta^
+    slot[].host_bias = bitcast[DType.float64](w[GB_HOST_ARRAYS + GB_HOST_META])
+    slot[].host_nonsym = w[GB_HOST_ARRAYS + GB_HOST_META + 1] != 0
+    slot[].x_text = List[Int32]()
+    slot[].host_lent = True
+
+
 def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE builds the model text
-    and marks the state fitted."""
+    and marks the state fitted. GB_FLAG_TEXT_LEND: THE LENT TEXT (module flag note), on the fitted state."""
     var block = call[].block
+    if (call[].flags & GB_FLAG_TEXT_LEND) != 0:
+        if block != MEMBER_BLOCK_FAMILY:
+            raise Error("member ABI: a Gbdt member lends only its model text block")
+        _lend_text(slot, call[].x)
+        return
     if slot[].fitted:
         _clear[I](slot)
     var view = call[].x
+    if (call[].flags & GB_FLAG_HOST_LEND) != 0:
+        if block != MEMBER_BLOCK_FAMILY or slot[].kind != _KIND_HOST:
+            raise Error("member ABI: only a HostGBDT state takes a lent parse, in place of its text block")
+        _host_lend(slot, view)
+        return
     if block == MEMBER_BLOCK_FAMILY:
+        slot[].host_lent = False
         _dense(view, MEMBER_I32, "a fitted block")
         slot[].x_text = List[Int32](length=max(view.rows * view.cols, 1), fill=0)
         unsafe_memcpy(dest=slot[].x_text.unsafe_ptr(), src=_I32P(unsafe_from_address=view.data),
@@ -2549,15 +2763,23 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if len(slot[].x_scalars) != _SCALARS:
         raise Error("member ABI: a fitted Gbdt state needs its three blocks")
     var nbytes = Int(slot[].x_scalars[7])
-    if nbytes < 1 or nbytes > len(slot[].x_text) * 4:
-        raise Error("member ABI: the Gbdt model text block is shorter than its byte count")
-    slot[].text = gbdt_string_at(Int(slot[].x_text.unsafe_ptr()), nbytes)
-    # The imported int32 words are dropped once the text is built (audit w7 R1-TREE): kept, they were a second
-    # whole-model-text copy in the slot for the state's life. An int32 EXPORT of the text rebuilds them on demand
-    # (`_export`, the empty-list test), as after a fit.
-    slot[].x_text = List[Int32]()
-    slot[].host_parsed = None
-    slot[].parse_ready = 0
+    if slot[].host_lent:
+        # THE LENT PARSE: no text; the apply's words are the lent ones (`_host_lend`), so the state never parses.
+        if nbytes != 0:
+            raise Error("member ABI: a HostGBDT state with a lent parse imports a text byte count of 0")
+        slot[].text = String("")
+        slot[].host_parsed = None
+        slot[].parse_ready = 1
+    else:
+        if nbytes < 1 or nbytes > len(slot[].x_text) * 4:
+            raise Error("member ABI: the Gbdt model text block is shorter than its byte count")
+        slot[].text = gbdt_string_at(Int(slot[].x_text.unsafe_ptr()), nbytes)
+        # The imported int32 words are dropped once the text is built (audit w7 R1-TREE): kept, they were a second
+        # whole-model-text copy in the slot for the state's life. An int32 EXPORT of the text rebuilds them on
+        # demand (`_export`, the empty-list test), as after a fit.
+        slot[].x_text = List[Int32]()
+        slot[].host_parsed = None
+        slot[].parse_ready = 0
     slot[].features = Int(slot[].x_scalars[0])
     slot[].dim = Int(slot[].x_scalars[1])
     slot[].classes = Int(slot[].x_scalars[2])
@@ -2783,5 +3005,5 @@ def gbdt_member_publish_image[I: GbdtMemberImage](vendor: StaticString) raises:
     var word = gbdt_vendor_word(vendor)
     if word < 0:
         return
-    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 4].get_or_create_ptr()
+    var store = SharedSlot[GbdtMemberStore, _STORE_NAME, 6].get_or_create_ptr()
     member_publish[MEMBER_FAMILY_GBDT](Int(GLOBAL_NUMERIC_MODE), word, Int(store), gbdt_member_v2[I])

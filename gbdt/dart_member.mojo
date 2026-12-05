@@ -75,7 +75,7 @@ from core.forest_fit_request import ForestFitArgs
 from bindings.forest_config_run import ForestConfig, forest_request
 from bindings.trees_dart_rounds_run import (
     DartWords, DartRounds, dart_starts, dart_round_plan, dart_round_admit, dart_rounds_run,
-    DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS,
+    DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS, DART_M_OFF_N,
 )
 from xtrees.trees_forest_run import ForestFit
 from xtrees.dart_abi import XD_CAP_RESIDENT, XD_CAP_SLOT_X, XD_CAP_FIT_SLOT_X
@@ -88,7 +88,7 @@ from xtrees.glue_calls import xt_positive_codes, xt_transpose_f64, xt_argmax_row
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_GIL_FREE, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION,
@@ -103,14 +103,35 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
+from xtrees.trees_resident_lru import (
+    TreesLruVictim, trees_lru_image, trees_lru_register, trees_lru_use, trees_lru_unpin, trees_lru_drop,
+    TREES_LRU_DART,
+)
 
-# V3 (wave 5 lane L3c): DartMemberSlot gained `snapshot_bytes`.
-comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV3"
+# V3 (wave 5 lane L3c): DartMemberSlot gained `snapshot_bytes`. V4 (wave 7b TREE-D D2): it gained `lent` (THE LENT
+# TREES). V5 (wave 7b TREE-D D5): `lru_kept` / `lru_pins` / `lru_transient` (THE TREE RESIDENT BOUND).
+comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV5"
 comptime _ESTIMATOR = "DART"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _HEAD = 27
 comptime _BLOCKS = 10
+#: THE LENT TREES (wave 7b TREE-D D2; IMPORT). Before, a state held by the public estimator kept the fitted members'
+#: six arenas while the estimator's per-tree arrays (`trees_[j]`'s `_offsets`, `_colid`, `_quesval`, `_left_child`
+#: and `tree_values_[j]`) held the same words: the forest twice on the host for the model's life (the old door kept
+#: the per-tree arrays only and read them by address through its flat per-tree words, `_dart_forest`).
+#: DART_FLAG_LEND, on a FITTED state, block MEMBER_BLOCK_FAMILY, `call.x` MEMBER_I64 members x DART_LEND_WORDS:
+#: per member the address and word count of its `_offsets`, `_colid`, `_quesval`, `_left_child` and leaf values
+#: (int32, int32, float32, int32, float32: the arena dtypes), the words this state holds (each count checked
+#: against the member words, and the node range against the arrays, as an import checks the arenas). The predict
+#: words (`p_cols` .. `p_vals`) are re-pointed at those arrays, `p_sizes` checked equal, and the six arenas freed;
+#: an EXPORT of an arena block is refused from then on (no caller exports a held public state: the fit PACK reads
+#: the arenas before the lend). The caller lends only arrays its owner pins (each array itself, not only the
+#: lists) for the state's whole life, before the state is published (no predict runs while the words move):
+#: providers/python/member_dart_boundary_door.mojo `_dart_keep`. A fit, an import or a free ends the lend
+#: (`_clear`). Family-local flag; off (every older caller), nothing changes.
+comptime DART_FLAG_LEND = 140737488355328   # 2^47
+comptime DART_LEND_WORDS = 10
 comptime _SEED_REFUSAL = ("random_state must be None or a nonnegative int (a RandomState object is refused:"
     + " draws come from the lane's own counter RNG, xtrees/ops.mojo)")
 
@@ -175,6 +196,16 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
     # serializes concurrent first predicts.
     var prepared: Int64
     var prepare_lock: Int64
+    # THE LENT TREES (DART_FLAG_LEND): True once the predict words read the public per-tree arrays and the arenas
+    # are freed.
+    var lent: Bool
+    # THE TREE RESIDENT BOUND (wave 7b TREE-D D5, xtrees/trees_resident_lru.mojo): the kept device forest is listed
+    # in the process registry (`lru_kept`), pinned by the predicts running on it (`lru_pins`); `lru_transient` 1 when
+    # it was not kept within the bound (released at its last unpin). The registry writes `snapshot`,
+    # `snapshot_bytes`, `prepared` and `lru_transient` when it evicts it (under its lock, never while pinned).
+    var lru_kept: Bool
+    var lru_pins: Int64
+    var lru_transient: Int64
 
     def __init__(out self):
         self.generation = 0
@@ -220,6 +251,10 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
         self.snapshot_bytes = 0
         self.prepared = 0
         self.prepare_lock = 0
+        self.lent = False
+        self.lru_kept = False
+        self.lru_pins = 0
+        self.lru_transient = 0
 
 
 struct DartMemberStore(Defaultable, Movable):
@@ -241,12 +276,13 @@ comptime _SlotPtr = MutPointer[DartMemberSlot, MutUntrackedOrigin]
 
 def _slot_address(index: Int) raises -> Int:
     # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[DartMemberSlot]()
 
 
 def _clear(slot: _SlotPtr):
     slot[].fitted = False
+    slot[].lent = False
     slot[].offsets = List[Int32]()
     slot[].colid = List[Int32]()
     slot[].quesval = List[Float32]()
@@ -276,7 +312,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a DART member takes " + String(_HEAD) + " words and three per member slot")
     if words[0] != 0.0 and words[0] != 1.0:
         raise Error("member ABI: unknown DART member kind")
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -316,6 +352,10 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         _clear(slot)
         slot[].snapshot = 0
         slot[].snapshot_bytes = 0
+        slot[].prepared = 0
+        slot[].lru_kept = False
+        slot[].lru_pins = 0
+        slot[].lru_transient = 0
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -324,7 +364,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
 def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up
     handle is refused."""
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -351,14 +391,45 @@ def _release_snapshot(slot: _SlotPtr):
     """The kept device forest back to its image (non-raising); the next
     predict decides it again."""
     slot[].prepared = 0
-    if slot[].snapshot == 0:
-        return
+    # THE TREE RESIDENT BOUND: a listed forest's handle comes back from the registry unless it evicted (and
+    # released) it already; an unlisted one (its registration failed) is the slot's own, as before.
     var handle = slot[].snapshot
+    if slot[].lru_kept:
+        slot[].lru_kept = False
+        try:
+            handle = trees_lru_drop(Int(UnsafePointer(to=slot[].snapshot)))
+        except:
+            handle = 0
+    var bytes = slot[].snapshot_bytes
     slot[].snapshot = 0
-    trees_resident_released(slot[].snapshot_bytes)
     slot[].snapshot_bytes = 0
+    slot[].lru_transient = 0
+    if handle == 0:
+        return
+    trees_resident_released(bytes)
     try:
         _ = xd_forest_release(slot[].dart, handle)
+    except:
+        pass
+
+
+def _release_victims(victims: List[TreesLruVictim]):
+    """Kept forests the registry evicted (every one a DART forest of this image): released and counted, after the
+    registry's lock (non-raising)."""
+    for i in range(len(victims)):  # small-loop(victims: the evictions of one build, usually none)
+        trees_resident_released(victims[i].bytes)
+        try:
+            _ = xd_forest_release(victims[i].key, victims[i].handle)
+        except:
+            pass
+
+
+def _let_go(slot: _SlotPtr):
+    """The end of one predict's pin on the kept forest (`_hold`)."""
+    try:
+        var victims = trees_lru_unpin(Int(UnsafePointer(to=slot[].snapshot)), Int(UnsafePointer(to=slot[].lru_pins)),
+                                      Int(UnsafePointer(to=slot[].lru_transient)))
+        _release_victims(victims)
     except:
         pass
 
@@ -590,17 +661,37 @@ def _prepare(slot: _SlotPtr, dart: EntryRef, glue: EntryRef) raises:
     slot[].prepared = 0
 
 
-def _ensure_snapshot(slot: _SlotPtr) raises:
-    """On a resident image, the kept device forest of the fitted state,
-    uploaded at its first predict (the door's `_dart_resident_predict`).
-    After the first call: one acquire load."""
+def _hold(slot: _SlotPtr) raises -> Bool:
+    """On a resident image, the kept device forest of the fitted state, uploaded at its first predict (the door's
+    `_dart_resident_predict`) and PINNED for this caller (True: it calls `_let_go` after its kernel); False: the
+    image keeps none (the per-call walk; no lock, as its old route took none). THE TREE RESIDENT BOUND (wave 7b
+    D5): one registry lock per predict on the kept route (the old table's find-and-pin); a forest evicted since is
+    uploaded again here (the old table's re-upload at the next predict)."""
     var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
-    if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
-        return
+    while True:  # driver-loop: a build retried only after an eviction raced this call (rare)
+        if Atomic.load[ordering=Ordering.ACQUIRE](flag) != 0:
+            if not slot[].lru_kept:
+                return False
+            if trees_lru_use(Int(UnsafePointer(to=slot[].snapshot))):
+                return True
+            continue  # evicted since the flag was read (the registry set it to 0): build again
+        var built = False
+        var kept = False
+        _ensure_snapshot(slot, built, kept)
+        if built:
+            return kept
+
+
+def _ensure_snapshot(slot: _SlotPtr, mut built: Bool, mut kept: Bool) raises:
+    """The build of `_hold`, once, under the slot's own lock word: `built` True when this call built it (then a
+    kept forest is registered PINNED for this caller: `kept`)."""
+    var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepared)))
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].prepare_lock)))
     shared_slot_lock(lock)
     try:
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
+            built = True
+            slot[].lru_kept = False
             if (xd_caps(slot[].dart) & XD_CAP_RESIDENT) != 0:
                 var made: List[Int] = [0, 0]
                 slot[].snapshot = xd_forest_prepare(slot[].dart, Int(slot[].p_cols.unsafe_ptr()),
@@ -612,7 +703,16 @@ def _ensure_snapshot(slot: _SlotPtr) raises:
                     # The tree resident counts (wave 5 lane L3c): the bytes the door kept it under (`made[1]`).
                     slot[].snapshot_bytes = made[1]
                     trees_resident_built(made[1])
+                    # THE TREE RESIDENT BOUND: listed, pinned for this caller, within the old table's bound per
+                    # image (the evicted DART forests of this image released here, after the registry's lock).
+                    var victims = trees_lru_register(trees_lru_image(TREES_LRU_DART, slot[].dart), slot[].dart, 0,
+                        slot[].snapshot, slot[].snapshot_bytes, Int(UnsafePointer(to=slot[].snapshot)),
+                        Int(UnsafePointer(to=slot[].snapshot_bytes)), Int(UnsafePointer(to=slot[].prepared)),
+                        Int(UnsafePointer(to=slot[].lru_pins)), Int(UnsafePointer(to=slot[].lru_transient)), True)
+                    slot[].lru_kept = True
+                    _release_victims(victims)
                 _ = len(made)
+            kept = slot[].lru_kept
             Atomic.store[ordering=Ordering.RELEASE](flag, Int64(1))
     finally:
         shared_slot_unlock(lock)
@@ -716,9 +816,11 @@ def _raw(slot: _SlotPtr, x: MemberMatrix, dst: Int) raises:
     var n = x.rows
     if n == 0:
         return
-    _ensure_snapshot(slot)
-    if slot[].snapshot != 0:
-        _ = xd_forest_predict(slot[].dart, slot[].snapshot, x.data, dst, n, x.cols, slot[].k)
+    if _hold(slot):
+        try:
+            _ = xd_forest_predict(slot[].dart, slot[].snapshot, x.data, dst, n, x.cols, slot[].k)
+        finally:
+            _let_go(slot)
         return
     _ = xd_predict(slot[].dart, x.data, dst, Int(slot[].p_cols.unsafe_ptr()), Int(slot[].p_ques.unsafe_ptr()),
         Int(slot[].p_lefts.unsafe_ptr()), Int(slot[].p_vals.unsafe_ptr()), Int(slot[].p_sizes.unsafe_ptr()),
@@ -833,6 +935,10 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_of(block)
+    if slot[].lent and block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 5:
+        # THE LENT TREES (module flag note): the arenas were freed; the words are the estimator's per-tree arrays.
+        raise Error("member ABI: this DART state reads its trees from the estimator's per-tree arrays (lent); "
+            + "its arena blocks are not held")
     if block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].offsets.unsafe_ptr()), 1, len(slot[].offsets), MEMBER_I32)
     elif block == MEMBER_BLOCK_FAMILY + 1:
@@ -893,11 +999,57 @@ def _copy_f64(view: MemberMatrix) raises -> List[Float64]:
     return words^
 
 
+def _lend(slot: _SlotPtr, view: MemberMatrix) raises:
+    """DART_FLAG_LEND (module flag note): the fitted state's predict words read the public per-tree arrays at the
+    addresses `view` lists, and the arenas are freed. Every row is checked before anything moves (a refused lend
+    leaves the state as it was). Once per fit or hold miss: two walks of the members (a few words each)."""
+    _require_fitted(slot)
+    var members = len(slot[].members) // DART_M_WORDS
+    if not view.dense_host(MEMBER_I64) or view.cols != DART_LEND_WORDS or view.rows != members:
+        raise Error("member ABI: a DART lend is " + String(DART_LEND_WORDS) + " int64 words for each of the "
+            + String(members) + " members")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data)
+    for i in range(members):  # driver-loop: over the fitted members (a few words each), once per lend
+        var base = i * DART_M_WORDS
+        var row = i * DART_LEND_WORDS
+        var off = Int(w[row])
+        var n_off = Int(w[row + 1])
+        if (n_off != slot[].members[base + DART_M_OFF_N] or n_off < 2 or off == 0
+                or Int(w[row + 9]) != slot[].members[base + DART_M_VAL_N]):
+            raise Error("member ABI: the lent arrays of DART member " + String(i) + " are not the state's")
+        var lo = Int(_I32P(unsafe_from_address=off)[0])
+        var hi = Int(_I32P(unsafe_from_address=off)[1])
+        # The node range inside each of the tree's own three node arrays (the walk reads nodes lo .. hi of each).
+        if (lo < 0 or hi < lo or hi > Int(w[row + 3]) or hi > Int(w[row + 5]) or hi > Int(w[row + 7])
+                or (i < slot[].trees and Int64(hi - lo) != slot[].p_sizes[i])):
+            raise Error("member ABI: the lent arrays of DART member " + String(i) + " are not the state's")
+    for i in range(slot[].trees):  # driver-loop: over the predicted trees (one address per array), once per lend
+        var row = i * DART_LEND_WORDS
+        var lo = Int(_I32P(unsafe_from_address=Int(w[row]))[0])
+        slot[].p_cols[i] = w[row + 2] + Int64(4 * lo)
+        slot[].p_ques[i] = w[row + 4] + Int64(4 * lo)
+        slot[].p_lefts[i] = w[row + 6] + Int64(4 * lo)
+        slot[].p_vals[i] = w[row + 8]
+    slot[].offsets = List[Int32]()
+    slot[].colid = List[Int32]()
+    slot[].quesval = List[Float32]()
+    slot[].left = List[Int32]()
+    slot[].leaves = List[Float32]()
+    slot[].values = List[Float32]()
+    slot[].lent = True
+
+
 def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE checks the members'
     words against the arenas, prepares the predict words and marks the
-    state fitted."""
+    state fitted. DART_FLAG_LEND: THE LENT TREES (module flag note), on the
+    fitted state."""
     var block = call[].block
+    if (call[].flags & DART_FLAG_LEND) != 0:
+        if block != MEMBER_BLOCK_FAMILY:
+            raise Error("member ABI: a DART member lends only its trees, as one block")
+        _lend(slot, call[].x)
+        return
     if slot[].fitted:
         _release_snapshot(slot)
         _clear(slot)
@@ -1077,5 +1229,5 @@ def dart_member_publish_image(vendor_word: Int) raises:
     entry)."""
     if vendor_word < 0:
         return
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 3].get_or_create_ptr()
+    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
     dart_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, Int(store))

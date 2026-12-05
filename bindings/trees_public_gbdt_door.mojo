@@ -30,7 +30,7 @@ from bindings.cpython_utf8_unpack import cpython_utf8
 from core.trees_entry_table import TreesEntryKey
 from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
 from gbdt.fit_calls import xg_ref, xg_resident
-from gbdt.gbdt_member import GB_FLAG_TEXT_FIT_REQUEST
+from gbdt.gbdt_member import GB_FLAG_TEXT_FIT_REQUEST, GB_FLAG_TEXT_LEND
 from bindings.gbdt_importances_pack import gbdt_importances_store
 from bindings.trees_keys_unpack import trees_keys
 from bindings.host_tree_native_door import host_tree_key
@@ -42,7 +42,7 @@ from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_free, member_new, member_call, member_resolve_family, MEMBER_OP_FIT,
     MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_I64,
-    MEMBER_EXPORT_BYTES,
+    MEMBER_EXPORT_BYTES, MEMBER_OP_IMPORT, MEMBER_U8,
 )
 from core.shared_slot import SharedSlot
 from bindings.py_balanced import py_item
@@ -272,7 +272,26 @@ def gbdt_public_keep(model: PythonObject, plan: MemberPlan, state: Int, text: Py
     category_map: PythonObject, pins: PythonObject, table: PythonObject) raises -> PythonObject:
     """Hand `state` to `model`'s held owner, keyed by the text's and the map's identities (both pinned: THE
     OBJECT FORM's case (b), address 0 on both sides; wave 5 lane L3d) and by the table (plan key and context).
-    Frees `state` when no owner could be made. Returns the owner."""
+    Frees `state` when no owner could be made. Returns the owner.
+
+    THE LENT TEXT (wave 7b TREE-D D1; gbdt/gbdt_member.mojo GB_FLAG_TEXT_LEND): first, while `state` is still
+    this call's alone (not yet published, so no other thread reads its text), the state is lent the UTF-8
+    bytes of `text` (the `model_` str the owner pins below for as long as it holds the state, the same bytes
+    the state's text holds: the fit's PACK copied them into it, a miss imported them from it) and frees its
+    own copy, so the model text lives once on the host, in the str, as with the old door. Per fit or miss:
+    one UTF-8 address read (CPython caches it in the str; no copy for an ASCII model text) and one member
+    call; nothing per predict."""
+    var nbytes = 0
+    var address = _text_span(text, nbytes)
+    var lend = MemberCall(plan.route, state)
+    lend.block = MEMBER_BLOCK_FAMILY
+    lend.x = MemberMatrix(address, 1, nbytes, MEMBER_U8)
+    lend.flags = GB_FLAG_TEXT_LEND
+    try:
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, lend)
+    except error:
+        member_free(plan, lend)
+        raise error^
     var owner = PythonObject(None)
     try:
         owner = member_held_object_keep(model, table, table, pins, plan, state, List[Float64]())

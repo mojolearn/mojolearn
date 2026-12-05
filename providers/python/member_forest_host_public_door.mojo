@@ -19,8 +19,8 @@ float32 values.
 THE HOLD: one state per saved model, keyed by the identities of its five arrays, `family`, `_inference_engine`,
 `is_classifier` and `n_classes_` (every one pinned by the owner; THE OBJECT FORM's case (b), address 0 on both
 sides, wave 5 lane L3d), and the words n_trees, n_features_in_ and num_outputs (a setstate or an
-assignment re-imports once); plan key and context the host tree context. The state is a copy of the five arrays
-made once per hold miss (the door read them by address per call).
+assignment re-imports once); plan key and context the host tree context. The state BORROWS the five arrays
+(wave 7b TREE-D D4, THE BORROWED BLOCKS: read by address, as the door read them per call; no copy).
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -34,7 +34,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
-from providers.python.forest_member_common_boundary_door import forest_member_state_common
+from providers.python.forest_member_common_boundary_door import forest_member_state_lent
 from providers.python.member_forest_boundary_door import forest_host_public_plan
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call, member_free, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_F32,
@@ -54,11 +54,15 @@ def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, 
     for i in range(5):  # driver-loop: the five fixed forest model buffers
         _ = py_call(arrays.append, host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", host))
     var owner = forest_host_public_plan(model, context, host_tree_key(host))
-    var state = forest_member_state_common(model, context, owner.plan, query=True)
+    # THE BORROWED BLOCKS (wave 7b TREE-D D4; core/forest_member_run.mojo FM_FLAG_BORROW): the state reads the
+    # five saved arrays where they are (the door read them by address per call); the owner pins them (`arrays`,
+    # and the admitted views in `lent_pins`). Before, the import copied them and kept the copy beside them.
+    var lent_pins = Python.list()
+    var state = forest_member_state_lent(model, context, owner.plan, lent_pins)
     # Every object whose identity is a view word is pinned (wave 5 audit A3): the family, engine, is_classifier
     # and n_classes_ objects were keyed by address without a pin, so a freed one's address could be reused by a
     # different value and still match. Built here, on a miss only.
-    var pins = Python.tuple(owner.pins, arrays, Python.tuple(family, engine, is_classifier, n_classes))
+    var pins = Python.tuple(owner.pins, arrays, Python.tuple(family, engine, is_classifier, n_classes), lent_pins)
     try:
         held.keeper = member_held_object_keep(model, host, host, pins, owner.plan, state, words^)
     except error:

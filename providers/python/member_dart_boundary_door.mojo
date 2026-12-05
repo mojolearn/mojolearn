@@ -47,6 +47,11 @@ the door's fit made from its rounds), exported READ-ONLY (the node arrays by
 place; they do not pin the owner (no reference cycle through the pinned
 sequences). Not noticed, as by the door's key: an item assigned INTO an
 existing fitted list.
+THE LENT TREES (wave 7b TREE-D D2): once the per-tree arrays exist (the fit's
+PACK, or the arrays a miss imported), the held state's predict words read
+THEM by address and its arenas are freed (`_dart_keep`, gbdt/dart_member.mojo
+DART_FLAG_LEND), so the forest is held once on the host, as by the old door;
+the owner pins every lent array itself.
 
 SERIAL BY NATURE: one member's admission or publication (driver loops over
 its fitted trees); a caller runs its members in parallel.
@@ -87,12 +92,16 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
 
 comptime _ARENAS = 6
 # gbdt/dart_member.mojo `_HEAD`: the parameter words before the member slots.
 comptime _HEAD = 27
+# gbdt/dart_member.mojo `DART_FLAG_LEND` / `DART_LEND_WORDS` (THE LENT TREES, wave 7b TREE-D D2), restated as `_HEAD`
+# is: this door does not import the member module.
+comptime _DART_FLAG_LEND = 140737488355328   # 2^47
+comptime _DART_LEND_WORDS = 10
 
 
 def _int_word(value: Int) -> Float64:
@@ -250,9 +259,10 @@ def _dart_blocks(plan: MemberPlan, state: Int) raises -> _DartBlocks:
 
 
 def _dart_pack(fields: PythonObject, blocks: _DartBlocks, first: PythonObject, first_fields: PythonObject, seed: Int,
-    context: PythonObject) raises:
+    context: PythonObject, mut lent: List[Int64], lent_pins: PythonObject) raises:
     dart_pack_blocks(fields, blocks.arenas, blocks.members, blocks.count, blocks.coefs, blocks.n_coefs,
-        blocks.weights, blocks.n_weights, blocks.starts, blocks.k, blocks.d, first, first_fields, seed, context)
+        blocks.weights, blocks.n_weights, blocks.starts, blocks.k, blocks.d, first, first_fields, seed, context,
+        lent, lent_pins)
 
 
 def dart_member_pack(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -272,7 +282,9 @@ def dart_member_pack(model: PythonObject, fields: PythonObject, context: PythonO
         first_fields = built[1]
     if blocks.kind != 0:
         py_setitem(fields, "_KIND", PythonObject(blocks.kind))
-    _dart_pack(fields, blocks, first, first_fields, words.seed, run)
+    # A meta caller's state is its own (freed by it): nothing is lent.
+    var unlent = List[Int64]()
+    _dart_pack(fields, blocks, first, first_fields, words.seed, run, unlent, PythonObject(None))
 
 
 def _view_of(source: PythonObject, typestr: String, context: PythonObject) raises -> PythonObject:
@@ -289,11 +301,24 @@ def _view_of(source: PythonObject, typestr: String, context: PythonObject) raise
 
 def dart_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
     plan: MemberPlan, query: Bool = False) raises -> Int:
+    """UNPACK: `_dart_state_lent` collecting nothing (a meta caller's state, the leaf door's: nothing is lent)."""
+    var unlent = List[Int64]()
+    return _dart_state_lent(model, fields, context, b, plan, unlent, PythonObject(None), query)
+
+
+def _dart_state_lent(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
+    plan: MemberPlan, mut lent: List[Int64], lent_pins: PythonObject, query: Bool) raises -> Int:
     """UNPACK: a new member state holding the fitted members of `model`
     (their five model arrays and leaf values, laid into the six arenas), its
     coefficients, weights and starts. The caller frees it (`member_free`).
     `query` True (the public predicts' hold miss, `_dart_hold`): only what the
-    old predict read is required (below)."""
+    old predict read is required (below). `lent_pins` a Python list (THE LENT
+    TREES, wave 7b TREE-D D2): per tree the address and word count of the
+    admitted `_offsets`, `_colid`, `_quesval`, `_left_child` and leaf values
+    this import copied are appended to `lent` (DART_LEND_WORDS per tree, in
+    the copy loop) and those admitted arrays to `lent_pins` (the very arrays
+    read: a C-order copy `_view_of` made is the one pinned), for `_dart_keep`
+    to lend and pin; None: nothing is collected."""
     # wave 6 lane ANB (`query`): the old predict (f2ed0dbf1e bindings/trees_public_dart_door.mojo `_dart_forest`
     # :380-423, `_dart_raw` :481-508, `dart_codes` :527-542) read trees_ (each tree's _offsets, _colid, _quesval,
     # _left_child), tree_values_, tree_coefs_ and init_score_ over min(len) of the three sequences, n_classes_ with
@@ -383,6 +408,7 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
         else:
             arena_f32.append(List[Float32](length=max(totals[f], 1), fill=0.0))
     var at = List[Int](length=_ARENAS, fill=0)
+    var lending = lent_pins is not None
     for j in range(count):  # driver-loop: over the fitted member trees (one copy per array)
         var i32 = 0
         var f32 = 0
@@ -390,6 +416,11 @@ def dart_member_state(model: PythonObject, fields: PythonObject, context: Python
             var size = sizes[j * _ARENAS + f]
             # An empty part (a query import's unheld _leaves has no view) reads no address.
             var src = Int(py=classical_address(views[j * _ARENAS + f])) if size > 0 else 0
+            if lending and f != 4:
+                # THE LENT TREES: every array but `_leaves` (no predict reads it), in the arena order.
+                lent.append(Int64(src))
+                lent.append(Int64(size))
+                _ = py_call(lent_pins.append, views[j * _ARENAS + f])
             var dst = 0
             if typestrs[f] == "<i4":
                 dst = Int(arena_i32[i32].unsafe_ptr()) + 4 * at[f]
@@ -538,17 +569,37 @@ def _dart_key(fields: PythonObject, K: Int, d: Int) raises -> _DartKey:
 
 
 def _dart_keep(model: PythonObject, xt: PythonObject, context: PythonObject, pins: PythonObject, plan: MemberPlan,
-    state: Int, mut key: _DartKey) raises -> PythonObject:
+    state: Int, mut key: _DartKey, lent: List[Int64], lent_pins: PythonObject) raises -> PythonObject:
     """THE OBJECT FORM's keep of `state` with `key` (`member_held_object_keep`, then
     `member_held_view_identify` with the key's (0, identity) pairs: no view of the state is published, the
-    per-tree arrays are copies); the owner also pins the keyed sequences. Frees the state only when no owner
-    was made."""
+    per-tree arrays are not views of it); the owner also pins the keyed sequences. Frees the state only when no
+    owner was made.
+
+    THE LENT TREES (wave 7b TREE-D D2, option (b); gbdt/dart_member.mojo DART_FLAG_LEND): first, while `state` is
+    still this call's alone (not yet published: no predict reads its words), the state is lent the per-tree
+    arrays `lent` lists (DART_LEND_WORDS per member: the fit's PACK copies, or the arrays a miss imported) and
+    frees its six arenas, so the fitted forest lives once on the host, in the per-tree arrays, as with the old
+    door (which read them by address through its flat per-tree words). The owner pins `lent_pins`, the arrays
+    themselves (not only the lists: an array replaced inside a tree or a list stays alive while the state reads
+    it), for the state's whole life. A model without trees lends nothing. Per fit or miss: one member call."""
+    var members = len(lent) // _DART_LEND_WORDS
+    if members > 0:
+        var lend = MemberCall(plan.route, state)
+        lend.block = MEMBER_BLOCK_FAMILY
+        lend.x = MemberMatrix(Int(lent.unsafe_ptr()), members, _DART_LEND_WORDS, MEMBER_I64)
+        lend.flags = _DART_FLAG_LEND
+        try:
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, lend)
+        except error:
+            member_free(plan, lend)
+            raise error^
     # Swapped out, never moved out of the aggregate (part 6).
     var words = List[Float64]()
     swap(words, key.words)
     var owner = PythonObject(None)
     try:
-        owner = member_held_object_keep(model, xt, context, Python.tuple(pins, key.held), plan, state, words^)
+        owner = member_held_object_keep(model, xt, context, Python.tuple(pins, key.held, lent_pins), plan, state,
+                                        words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
@@ -662,14 +713,16 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
             _dart_restore(fields, names, previous, missing)
         raise error^
     var state = call.state
+    var lent = List[Int64]()
+    var lent_pins = Python.list()
     try:
         var blocks = _dart_blocks(plan, state)
-        _dart_pack(fields, blocks, first, first_fields, words.seed, context)
+        _dart_pack(fields, blocks, first, first_fields, words.seed, context, lent, lent_pins)
     except error:
         member_free(plan, call)
         raise error^
     var key = _dart_key(fields, _dart_k(fields), d)
-    _ = _dart_keep(model, xt, context, pins, plan, state, key)
+    _ = _dart_keep(model, xt, context, pins, plan, state, key, lent, lent_pins)
 
 
 def _dart_k(fields: PythonObject) raises -> Int:
@@ -726,8 +779,10 @@ def _dart_hold(model: PythonObject, fields: PythonObject, xt: PythonObject, K: I
     # The read-only rule of the mirrored arrays (the door applied it when it
     # built its kept device forest from them): the state below is a copy.
     _dart_freeze(fields, context)
-    var state = dart_member_state(model, fields, context, PythonObject(None), plan, query=True)
-    var owner = _dart_keep(model, xt, context, Python.list(xt, context), plan, state, key)
+    var lent = List[Int64]()
+    var lent_pins = Python.list()
+    var state = _dart_state_lent(model, fields, context, PythonObject(None), plan, lent, lent_pins, True)
+    var owner = _dart_keep(model, xt, context, Python.list(xt, context), plan, state, key, lent, lent_pins)
     held.plan = plan^
     held.state = state
     held.keeper = owner
