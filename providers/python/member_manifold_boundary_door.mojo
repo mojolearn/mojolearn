@@ -219,8 +219,10 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     var validated = umap_parameters_fields(fields, local)
     var config = validated[0]
     var extras = validated[1]
-    # the neighbor search refusal, as umap_parameters_fields made it before lane perf-fix-12a moved it out
-    _ = umap_neighbors_code(fields, Int(py=extras[0]))
+    # the neighbor search refusal, as umap_parameters_fields made it before lane perf-fix-12a moved it out; its
+    # code is the fit's (lane typed-core-L5 wave 5: it was discarded, so a meta caller's fit of neighbors='ivf'
+    # ran the exact search; the public door passes MANIFOLD_FIT_IVF per fit, a meta caller knows no family flag)
+    var neighbors = umap_neighbors_code(fields, Int(py=extras[0]))
     var init = py_get(fields, "init")
     var settings = _mode_word(fields, context, b)
     var mode_object = settings[0]
@@ -237,6 +239,8 @@ def manifold_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     route.entry = EntryRef(umap_ops_entry(key), entry_ref_word(key.mode, key.vendor, UMAP_OPERATION_COUNT))
     var init_words = List[Float64](length=10, fill=0.0)
     init_words[0] = Float64(_umap_init_code(init, route))
+    if neighbors != 0:
+        route.flags |= MANIFOLD_FIT_IVF  # the plan's own word: every FIT of this plan, whatever the caller's flags
     var start = PythonObject(None)
     var images = PythonObject(None)
     if init_words[0] == Float64(MANIFOLD_INIT_ARRAY):
