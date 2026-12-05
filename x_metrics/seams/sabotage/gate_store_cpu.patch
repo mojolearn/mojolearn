@@ -81,8 +81,8 @@ index e20fe10245..af7beeef2b 100644
      try:
          var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
          var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-@@ -98,6 +100,9 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
-             var yh = f32_ptr(a[at + 1])
+@@ -99,6 +101,9 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+                 raise Error("metrics: n must be positive, got " + String(n))
              regression_inputs_finite(y, yh, n)
              value = host_regression_error_ptr(y, yh, n, target == MR_MAE, target == MR_RMSE)
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-cpu (coverage-gate-x_metrics-store-cpu, lane w3-fix-10-s3): the search RUN's MSE/MAE/RMSE kernel answer one ulp up, the host bindings only
