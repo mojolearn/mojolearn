@@ -136,6 +136,12 @@ def _native_key(table, name):
         address = int(table["rf_tree_member_unkeyed"]())  # import-time: the image's unkeyed Tree member entry
         if address:
             table["rf_tree_member_unkeyed_key"] = (mode, address)
+    elif name == "_mojolearn_x_trees" and "x_trees_glue_unkeyed" in table and mode in (0, 1):
+        # glue: once at import, a build with no vendor word: its x_trees glue entry's address (the image keeps it
+        # for its lifetime), which TreeExplainer calls (bindings/trees_explainer_native_door.mojo `_explainer_glue`).
+        address = int(table["x_trees_glue_unkeyed"]())  # import-time: the image's unkeyed glue entry
+        if address:
+            table["x_trees_glue_unkeyed_key"] = (mode, address)
 
 
 def _estimators_native_key(table):

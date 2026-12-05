@@ -39,6 +39,19 @@ from bindings.py_balanced import py_item
 from xtrees.tree_import import (
     IMP_FORMAT_GBDT, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES, IMP_META_COVERS,
 )
+# THE GLUE (wave 6 lane L3e): the explainer's stages as typed x_trees glue operations (xtrees/glue_runs.mojo).
+from core.entry_table import EntryRef, entry_ref_word, entry_ref_vendor, entry_ref_unresolved
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.trees_entry_table import TreesEntryKey
+from xtrees.glue_abi import (
+    XT_OP_COUNT, XT_TREE_SHAP_CACHE_RELEASE, XT_TREE_SHAP_CACHE_VALUES, XT_TREE_SHAP_CACHE_INTERACTIONS,
+    XT_IMPORT_SHAP_VALUES, XT_IMPORT_SHAP_INTERACTIONS, XT_IMPORT_SHAP_RELEASE, XT_IMPORT_SHAP_RELEASE_MODEL,
+    XT_IMPORT_RELEASE,
+)
+from xtrees.glue_calls import (
+    xt_ref, xt_spread_leaves, xt_tree_shap_prepare, xt_tree_shap_values, xt_shap_handle_values, xt_handle_release,
+    xt_import_load, xt_import_shap_prepare,
+)
 
 comptime _I32 = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32 = MutPointer[Float32, MutUntrackedOrigin]
@@ -237,7 +250,7 @@ def _copy_into(source: PythonObject, dtype: String, size: Int, name: String, des
 
 
 def _flat(model: PythonObject, fields: PythonObject, context: PythonObject,
-          captures: PythonObject, table: PythonObject, snapshots: PythonObject) raises -> PythonObject:
+          captures: PythonObject, glue: EntryRef, snapshots: PythonObject) raises -> PythonObject:
     var kind = _kind(model, context)
     var arrays = Python.list()
     var k = 1
@@ -328,21 +341,69 @@ def _flat(model: PythonObject, fields: PythonObject, context: PythonObject,
         var expanded = vals
         if k > 1:
             expanded = admitted_vector(total * k, "<f4", context)
-            _ = py_call(_entry(table, "x_trees_spread_leaves"), trees_address(vals), trees_address(offsets), trees_address(expanded), Python.list(total, count, k))
+            # XT_SPREAD_LEAVES (wave 6 lane L3e: was the by-name `x_trees_spread_leaves` with a boxed list)
+            _ = xt_spread_leaves(glue, trees_address(vals), trees_address(offsets), trees_address(expanded), total,
+                                 count, k)
             _ = vals  # read by address inside the call above (`expanded` no longer holds it): named again (lane lastuse-addr-arg)
         arrays = Python.list(offsets, columns, questions, children, expanded)
     return Python.tuple(py_call(builtin_types()[].t_tuple, arrays), scales, initial)
 
 
+def trees_glue_key(table: PythonObject) raises -> PythonObject:
+    """The x_trees glue key of a connected table, read once by a constructor: `(mode, vendor)`
+    (`x_trees_native_key`), or on a build with no vendor word `(mode, -1, entry address)` (the bridge's
+    `x_trees_glue_unkeyed_key`, xtrees/glue_runs.mojo `XTreesGlueUnkeyed`; wave 6 lane L3e), or None."""
+    var key = py_get(table, PythonObject("x_trees_native_key"))
+    if key is not None:
+        return key
+    var unkeyed = py_get(table, PythonObject("x_trees_glue_unkeyed_key"))
+    if unkeyed is None:
+        return unkeyed
+    return Python.tuple(unkeyed[0], PythonObject(-1), unkeyed[1])
+
+
+def _forest_words(addresses: PythonObject) raises -> List[Int]:
+    """The five flat forest addresses the construction recorded (state[0]), for one values call (the former
+    by-name call unboxed the same five from the same list)."""
+    var out = List[Int](capacity=5)
+    for i in range(5):  # small-loop(the five forest address words)
+        out.append(Int(py=addresses[i]))
+    return out^
+
+
+def trees_glue_ref(key: PythonObject) raises -> EntryRef:
+    """The glue entry a `trees_glue_key` names: the trees table's (resolved once), or the unkeyed image's own."""
+    if len(key) == 3:
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=Int(py=key[2]))[0]
+        return EntryRef(call, entry_ref_word(Int(py=key[0]), 0xFF, XT_OP_COUNT))
+    return xt_ref(TreesEntryKey(Int(py=key[0]), Int(py=key[1])))
+
+
 struct TreeShapOwner(Movable, Writable):
+    """A native handle's owner. `release_op` 0: the handle is released by the compiled callable `release` (the
+    imported model's own load handle, bindings/trees_import_door.mojo); else by that x_trees glue operation through
+    `glue` (TreeExplainer's handles, wave 6 lane L3e: XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_RELEASE,
+    XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE), with no Python call."""
     var state: PythonObject
     var release: PythonObject
+    var glue: EntryRef
+    var release_op: Int
     var handle: Int
     var closed: Bool
 
     def __init__(out self, state: PythonObject, release: PythonObject, handle: Int):
         self.state = state
         self.release = release
+        self.glue = EntryRef(entry_ref_unresolved().call, 0)
+        self.release_op = 0
+        self.handle = handle
+        self.closed = False
+
+    def __init__(out self, state: PythonObject, glue: EntryRef, release_op: Int, handle: Int):
+        self.state = state
+        self.release = PythonObject(None)
+        self.glue = glue
+        self.release_op = release_op
         self.handle = handle
         self.closed = False
 
@@ -352,17 +413,26 @@ struct TreeShapOwner(Movable, Writable):
     def write_repr_to(self, mut writer: Some[Writer]):
         self.write_to(writer)
 
+    def _release(self, handle: Int) raises:
+        if self.release_op != 0:
+            xt_handle_release(self.glue, self.release_op, handle)
+        else:
+            _ = py_call(self.release, handle)
+
     def close(mut self) raises:
         var handle = self.handle
         self.handle = 0
         self.closed = True
         if handle > 0:
-            _ = py_call(self.release, handle)
+            self._release(handle)
 
     def __deinit__(deinit self):
         if self.handle > 0:
             try:
-                _ = py_call(self.release, self.handle)
+                if self.release_op != 0:
+                    xt_handle_release(self.glue, self.release_op, self.handle)
+                else:
+                    _ = py_call(self.release, self.handle)
             except:
                 pass
 
@@ -519,10 +589,16 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     if captured_mode is not None and _tree_mode(captured_mode) != mode:
         raise Error("ValueError: TreeExplainer numeric_mode differs from the fitted model")
     var table = trees_table(context, mode, "_mojolearn_x_trees")
+    # THE GLUE (wave 6 lane L3e): every explainer stage runs through this image's typed x_trees glue entry,
+    # resolved once here and kept in the owner (was a by-name read of each export, called with boxed lists).
+    var glue_key = trees_glue_key(table)
+    if glue_key is None:
+        raise Error("TypeError: TreeExplainer requires compiled entry x_trees_tree_shap")
+    var glue = trees_glue_ref(glue_key)
     var bg = _snapshot(data, "<f4", 2, "data", context, snapshots)
     var nb = Int(py=bg.shape[0])
     var d = Int(py=bg.shape[1])
-    var flat = _flat(model, state, context, captures, table, snapshots)
+    var flat = _flat(model, state, context, captures, glue, snapshots)
     var forest = flat[0]
     var scales = flat[1]
     var ev = flat[2]
@@ -548,19 +624,20 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
         _ = py_call(keep.append, array_owner_once(forest[i], context))
     _ = py_call(keep.append, array_owner_once(scales, context))
     _ = py_call(keep.append, array_owner_once(cover, context))
-    var prep = Python.list(addresses, trees_address(scales), trees_address(bg), trees_address(cover), trees_address(ev), trees_address(meta), Python.list(nb, d, nt, k, nn))
-    var retain = _entry(table, "x_trees_tree_shap_prepare_retain", False)
-    var release = _entry(table, "x_trees_tree_shap_cache_release", False)
-    var cached = _entry(table, "x_trees_tree_shap_cache_values", False)
-    var plain = _entry(table, "x_trees_tree_shap")
-    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), release, 0))
+    var forest_words = List[Int](capacity=5)
+    for i in range(5):  # driver-loop: over the five flat forest arrays
+        forest_words.append(trees_address(forest[i]))
+    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), glue, XT_TREE_SHAP_CACHE_RELEASE, 0))
     var held = owner.downcast_value_ptr[TreeShapOwner]()
-    if retain is not None:
-        if release is None or cached is None:
-            raise Error("RuntimeError: TreeExplainer retained cache entries are incomplete")
-        held[].handle = _int(trees_call(retain, prep), "cache handle", True)
-    else:
-        _ = trees_call(_entry(table, "x_trees_tree_shap_prepare"), prep)
+    # XT_TREE_SHAP_PREPARE: the GPU column keeps the forest, cover and leaf table under a handle (the former
+    # `x_trees_tree_shap_prepare_retain`, registered on the GPU binding only), the CPU column prepares the
+    # explainer's own buffers and returns 0 (the former `x_trees_tree_shap_prepare`).
+    var prep_words: List[Int] = [nb, d, nt, k, nn]
+    var handle = xt_tree_shap_prepare(glue, forest_words, trees_address(scales), trees_address(bg),
+                                      trees_address(cover), trees_address(ev), trees_address(meta), prep_words)
+    if entry_ref_vendor(glue) != 0 and handle < 1:
+        raise Error("ValueError: TreeExplainer cache handle must be positive")
+    held[].handle = handle
     var mp = _I32(unsafe_from_address=trees_address(meta))
     var slots = Int(mp[0])
     var depth = Int(mp[1])
@@ -569,17 +646,14 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
         width *= 2
     if width > 256:
         raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
-    var enabled = _entry(table, "x_trees_tree_shap_cache_enabled", False)
-    if held[].handle == 0 and enabled is not None:
-        var flag = py_call(enabled)
-        if py_type(flag) is not b.bool and py_type(flag) is not b.int:
-            raise Error("TypeError: native SHAP cache setting must be a boolean or integer")
-        if Bool(py=flag):
-            if release is None or cached is None:
-                raise Error("RuntimeError: TreeExplainer cache entries are incomplete")
-            held[].handle = _int(py_call(_entry(table, "x_trees_tree_shap_cache_create"), addresses, trees_address(scales), trees_address(cover), Python.list(d, nt, k, nn)), "cache handle", True)
+    # The host column's retained-cache arm (`x_trees_tree_shap_cache_enabled` / `_cache_create`) was read here by
+    # name; its switch is the comptime False of providers/python/xtrees_api_pyapi_door.mojo `_TREE_SHAP_CACHE`
+    # (the T44 arm, tombstoned 2026-11-15) and `tree_shap_cache_create_args` refuses always, so the read never
+    # created a cache: removed with the by-name reads (wave 6 lane L3e).
     var shape = Python.tuple(nt, k, nn, slots, width)
-    held[].state = Python.tuple(addresses, trees_address(scales), trees_address(cover), shape, d, keep, plain, cached, mode)
+    # state[6] / state[7] were the by-name values entries (plain, cached); the owner's glue replaces both.
+    held[].state = Python.tuple(addresses, trees_address(scales), trees_address(cover), shape, d, keep,
+                                PythonObject(None), PythonObject(None), mode)
     var changes = Python.dict()
     var names = Python.tuple("model", "data", "feature_perturbation", "model_output", "numeric_mode", "_bg", "n_outputs_", "_forest", "_tscale", "_cover", "_shape", "expected_value", "n_features_in_", "_shap_native", "_shap_cache", "_shap_closed")
     var expected = PythonObject(Float64(_F32(unsafe_from_address=trees_address(ev))[0])) if k == 1 else ev
@@ -596,14 +670,8 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
 # Lane shap-interact-1 (2026-11-29): TreeExplainer over an ImportedTreeModel,
 # and the interaction values of every TreeExplainer.
 
-def _sibling(entry: PythonObject, name: String) raises -> PythonObject:
-    """The compiled entry `name` of the module that holds `entry` (the
-    table set an explainer or a model captured at construction), so a call
-    runs in the same image as the state it names."""
-    var found = neural_descriptor_entry(entry.__self__, name, False)
-    if found is None:
-        raise Error("RuntimeError: TreeExplainer requires the compiled entry " + name + " (rebuild the x_trees bindings)")
-    return found
+# `_sibling` (a by-name read of an export beside a captured entry) deleted by wave 6 lane L3e: every call runs
+# through the owner's glue of the same image (rg: no other user); recoverable at this commit's parent.
 
 
 def _construct_imported(fields: PythonObject, args: PythonObject, context: PythonObject,
@@ -632,10 +700,12 @@ def _construct_imported(fields: PythonObject, args: PythonObject, context: Pytho
     var mode = _tree_mode(requested if requested is not None else py_item(py_item(context, nk[].k_backend_fields), nk[].k__DEFAULT_MODE))
     if mode != String(mstate[9]):
         raise Error("ValueError: TreeExplainer numeric_mode differs from the model's")
-    var predict = mstate[0]
-    var prepare = _sibling(predict, "x_trees_import_shap_prepare")
-    var values = _sibling(predict, "x_trees_import_shap_values")
-    var release = _sibling(predict, "x_trees_import_shap_release")
+    # THE GLUE of the model's own image (the key its constructor read, state[10]; wave 6 lane L3e: was
+    # `_sibling` reads of its by-name exports beside the model's captured predict entry).
+    var glue_key = mstate[10]
+    if glue_key is None:
+        raise Error("RuntimeError: TreeExplainer requires the compiled entry x_trees_import_shap_prepare (rebuild the x_trees bindings)")
+    var glue = trees_glue_ref(glue_key)
     var d = Int(py=mstate[1])
     var k = Int(py=mstate[2])
     var nt = Int(py=mstate[3])
@@ -653,11 +723,12 @@ def _construct_imported(fields: PythonObject, args: PythonObject, context: Pytho
         bg_addr = trees_address(bg)
     var ev = admitted_vector(k, "<f4", context)
     var meta = admitted_vector(3, "<i4", context)
-    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), release, 0))
+    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), glue, XT_IMPORT_SHAP_RELEASE, 0))
     var held = owner.downcast_value_ptr[TreeShapOwner]()
-    held[].handle = _int(trees_call(prepare, Python.list(mheld[].handle, bg_addr, trees_address(ev),
-                                                         trees_address(meta), Python.list(nb, d))),
-                         "cache handle", True)
+    var handle = xt_import_shap_prepare(glue, trees_address(ev), trees_address(meta), mheld[].handle, bg_addr, nb, d)
+    if handle < 1:
+        raise Error("ValueError: TreeExplainer cache handle must be positive")
+    held[].handle = handle
     var mp = _I32(unsafe_from_address=trees_address(meta))
     var slots = Int(mp[0])
     var depth = Int(mp[1])
@@ -667,7 +738,8 @@ def _construct_imported(fields: PythonObject, args: PythonObject, context: Pytho
     if width > 256:
         raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
     var shape = Python.tuple(nt, k, 0, slots, width)
-    held[].state = Python.tuple(PythonObject(None), 0, 0, shape, d, Python.list(), PythonObject(None), values, mode)
+    held[].state = Python.tuple(PythonObject(None), 0, 0, shape, d, Python.list(), PythonObject(None),
+                                PythonObject(None), mode)
     var changes = Python.dict()
     var names = Python.tuple("model", "data", "feature_perturbation", "model_output", "numeric_mode", "_bg", "n_outputs_", "_forest", "_tscale", "_cover", "_shape", "expected_value", "n_features_in_", "_shap_native", "_shap_cache", "_shap_closed")
     var expected = PythonObject(Float64(_F32(unsafe_from_address=trees_address(ev))[0])) if k == 1 else ev
@@ -741,17 +813,19 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
     if fitted is not None and _tree_mode(fitted) != mode:
         raise Error("ValueError: TreeExplainer numeric_mode differs from the fitted model")
     var table = trees_table(context, mode, "_mojolearn_x_trees")
-    var load = _entry(table, "x_trees_import_load")
-    var model_release = _entry(table, "x_trees_import_release")
-    var prepare = _entry(table, "x_trees_import_shap_prepare")
-    var values = _entry(table, "x_trees_import_shap_values")
-    var release = _entry(table, "x_trees_import_shap_release_model")
+    # THE GLUE (wave 6 lane L3e): XT_IMPORT_LOAD / XT_IMPORT_RELEASE / XT_IMPORT_SHAP_PREPARE /
+    # XT_IMPORT_SHAP_RELEASE_MODEL and the values operations (were five by-name reads called with boxed lists).
+    var glue_key = trees_glue_key(table)
+    if glue_key is None:
+        raise Error("TypeError: TreeExplainer requires compiled entry x_trees_import_load")
+    var glue = trees_glue_ref(glue_key)
     var lmeta = admitted_vector(IMP_META_WORDS, "<i4", context)
-    var handle = _int(trees_call(load, Python.list(text, 0, Int(IMP_FORMAT_GBDT), trees_address(lmeta))), "model handle",
-                      True)
+    var handle = xt_import_load(glue, String(py=text), False, Int(IMP_FORMAT_GBDT), trees_address(lmeta))
+    if handle < 1:
+        raise Error("ValueError: TreeExplainer model handle must be positive")
     # Until the explainer's handle owns the forest, this guard releases it on
     # any refusal below.
-    var guard = TreeShapOwner(PythonObject(None), model_release, handle)
+    var guard = TreeShapOwner(PythonObject(None), glue, XT_IMPORT_RELEASE, handle)
     var lp = _I32(unsafe_from_address=trees_address(lmeta))
     var d = Int(lp[IMP_META_FEATURES])
     var k = Int(lp[IMP_META_GROUPS])
@@ -773,12 +847,11 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
                     " node covers (SymmetricTree models do not store them); pass background data")
     var ev = admitted_vector(k, "<f4", context)
     var meta = admitted_vector(3, "<i4", context)
-    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), release, 0))
+    var owner = PythonObject(alloc=TreeShapOwner(PythonObject(None), glue, XT_IMPORT_SHAP_RELEASE_MODEL, 0))
     var held = owner.downcast_value_ptr[TreeShapOwner]()
-    var shap_handle = trees_call(prepare, Python.list(handle, bg_addr, trees_address(ev), trees_address(meta),
-                                                      Python.list(nb, d)))
+    var shap_handle = xt_import_shap_prepare(glue, trees_address(ev), trees_address(meta), handle, bg_addr, nb, d)
     # the explainer's handle now owns the forest: its release frees both
-    held[].handle = Int(py=shap_handle)
+    held[].handle = shap_handle
     guard.handle = 0
     if held[].handle < 1:
         raise Error("RuntimeError: TreeExplainer: invalid native handle")
@@ -791,7 +864,8 @@ def _construct_gbdt(fields: PythonObject, args: PythonObject, context: PythonObj
     if width > 256:
         raise Error("NotImplementedError: TreeExplainer supports paths with at most 255 distinct split features")
     var shape = Python.tuple(nt, k, 0, slots, width)
-    held[].state = Python.tuple(PythonObject(None), 0, 0, shape, d, Python.list(), PythonObject(None), values, mode)
+    held[].state = Python.tuple(PythonObject(None), 0, 0, shape, d, Python.list(), PythonObject(None),
+                                PythonObject(None), mode)
     var changes = Python.dict()
     var names = Python.tuple("model", "data", "feature_perturbation", "model_output", "numeric_mode", "_bg", "n_outputs_", "_forest", "_tscale", "_cover", "_shape", "expected_value", "n_features_in_", "_shap_native", "_shap_cache", "_shap_closed")
     var expected = PythonObject(Float64(_F32(unsafe_from_address=trees_address(ev))[0])) if k == 1 else ev
@@ -838,15 +912,17 @@ def _interactions(fields: PythonObject, owner: PythonObject, args: PythonObject,
     var slots = Int(py=shape[3])
     var width = Int(py=shape[4])
     var dst = admitted_vector(n * d * d * k, "<f4", context)
+    # Through the owner's glue (wave 6 lane L3e; were `_sibling` by-name reads of the interactions twins).
     if state[0] is None:
-        _ = py_call(_sibling(state[7], "x_trees_import_shap_interactions"), held[].handle, trees_address(x),
-                    trees_address(dst), Python.list(n, slots, width))
+        _ = xt_shap_handle_values(held[].glue, XT_IMPORT_SHAP_INTERACTIONS, held[].handle, trees_address(x),
+                                  trees_address(dst), n, slots, width)
     elif held[].handle > 0:
-        _ = py_call(_sibling(state[7], "x_trees_tree_shap_cache_interactions"), held[].handle, trees_address(x),
-                    trees_address(dst), Python.list(n, slots, width))
+        _ = xt_shap_handle_values(held[].glue, XT_TREE_SHAP_CACHE_INTERACTIONS, held[].handle, trees_address(x),
+                                  trees_address(dst), n, slots, width)
     else:
-        _ = py_call(_sibling(state[6], "x_trees_tree_shap_interactions"), state[0], state[1], state[2],
-                    trees_address(x), trees_address(dst), Python.list(n, d, nt, k, nn, slots, width))
+        var words: List[Int] = [n, d, nt, k, nn, slots, width]
+        _ = xt_tree_shap_values(held[].glue, _forest_words(state[0]), Int(py=state[1]), Int(py=state[2]),
+                                trees_address(x), trees_address(dst), words, True)
     _ = x
     _ = owner
     return trees_reshape(dst, Python.tuple(n, d, d) if k == 1 else Python.tuple(n, d, d, k), context)
@@ -916,10 +992,15 @@ def trees_explainer_operation(model: PythonObject, operation: Int, args: PythonO
     var slots = Int(py=shape[3])
     var width = Int(py=shape[4])
     var phi = admitted_vector(n * d * k, "<f4", context)
+    # Through the owner's glue (wave 6 lane L3e; were the by-name values entries kept in state[6] / state[7]).
     if held[].handle > 0:
-        _ = py_call(state[7], held[].handle, trees_address(x), trees_address(phi), Python.list(n, slots, width))
+        var op = XT_IMPORT_SHAP_VALUES if state[0] is None else XT_TREE_SHAP_CACHE_VALUES
+        _ = xt_shap_handle_values(held[].glue, op, held[].handle, trees_address(x), trees_address(phi), n, slots,
+                                  width)
     else:
-        _ = py_call(state[6], state[0], state[1], state[2], trees_address(x), trees_address(phi), Python.list(n, d, nt, k, nn, slots, width))
+        var words: List[Int] = [n, d, nt, k, nn, slots, width]
+        _ = xt_tree_shap_values(held[].glue, _forest_words(state[0]), Int(py=state[1]), Int(py=state[2]),
+                                trees_address(x), trees_address(phi), words, False)
     _ = x
     _ = owner
     return trees_reshape(phi, Python.tuple(n, d) if k == 1 else Python.tuple(n, d, k), context)
