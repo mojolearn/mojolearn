@@ -245,33 +245,33 @@ def _da_out(plan: MemberPlan, state: Int) raises -> _DaOut:
     return out^
 
 
-def _da_block(out: _DaOut, block: Int) -> MemberMatrix:
-    return out.blocks[block - DA_BLOCK_MEANS]
+def _da_block(dst: _DaOut, block: Int) -> MemberMatrix:
+    return dst.blocks[block - DA_BLOCK_MEANS]
 
 
-def _da_address(out: _DaOut, block: Int) -> Int:
+def _da_address(dst: _DaOut, block: Int) -> Int:
     """A block's address, -1 when the state has none (as `_gnb_address` of
     an absent field)."""
-    var view = _da_block(out, block)
+    var view = _da_block(dst, block)
     return view.data if view.rows * view.cols > 0 else -1
 
 
-def _da_view(owner: PythonObject, out: _DaOut, block: Int, rows: Int, cols: Int, oc: PythonObject) raises -> PythonObject:
+def _da_view(owner: PythonObject, dst: _DaOut, block: Int, rows: Int, cols: Int, oc: PythonObject) raises -> PythonObject:
     """A public array over a whole block: a view pinned by the owner; an
     empty block an empty array (the old door's `ClsProg.get` of no words)."""
-    var view = _da_block(out, block)
+    var view = _da_block(dst, block)
     if view.rows * view.cols == 0:
         return classical_typed(Python.tuple(0), "<f4", oc)
     return member_view_array(owner, view.data, rows, cols, "<f4", oc)
 
 
-def _da_pieces(owner: PythonObject, out: _DaOut, block: Int, rows: Int, cols: Int,
+def _da_pieces(owner: PythonObject, dst: _DaOut, block: Int, rows: Int, cols: Int,
     oc: PythonObject) raises -> PythonObject:
     """QDA's per-class list over a classes x (rows * cols) block: each
     class's contiguous slice as a view pinned by the owner."""
-    var view = _da_block(out, block)
+    var view = _da_block(dst, block)
     var pieces = Python.list()
-    for k in range(out.K):  # driver-loop: per-class blocks (class count)
+    for k in range(dst.K):  # driver-loop: per-class blocks (class count)
         _ = py_call(pieces.append, member_view_array(owner, view.data + 4 * k * rows * max(cols, 1), rows, cols, "<f4", oc))
     return pieces
 
@@ -390,19 +390,19 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     return _da_keyed(owner, fields, mode, kind, out)
 
 
-def _da_held(out: _DaOut, group: Int) -> Bool:
+def _da_held(dst: _DaOut, group: Int) -> Bool:
     """Whether the state holds LDA block group `group` (wave 6 lane ANC): its blocks are not empty (the pair
     rows only with two classes; a fit's state holds the scoring group always, the pair rows with two classes,
     the transform's records except after 'lsqr')."""
     if group == DA_GROUP_SCORE:
-        return _da_address(out, DA_BLOCK_COEF) >= 0 and _da_address(out, DA_BLOCK_INTER) >= 0
+        return _da_address(dst, DA_BLOCK_COEF) >= 0 and _da_address(dst, DA_BLOCK_INTER) >= 0
     if group == DA_GROUP_PAIR:
-        return out.K == 2 and _da_address(out, DA_BLOCK_PAIR_COEF) >= 0 and _da_address(out, DA_BLOCK_PAIR_INTER) >= 0
-    return _da_address(out, DA_BLOCK_XBAR) >= 0 and _da_address(out, DA_BLOCK_SCAL) >= 0
+        return dst.K == 2 and _da_address(dst, DA_BLOCK_PAIR_COEF) >= 0 and _da_address(dst, DA_BLOCK_PAIR_INTER) >= 0
+    return _da_address(dst, DA_BLOCK_XBAR) >= 0 and _da_address(dst, DA_BLOCK_SCAL) >= 0
 
 
 def _da_keyed(owner: PythonObject, fields: PythonObject, mode: PythonObject, kind: Int,
-    out: _DaOut) raises -> PythonObject:
+    dst: _DaOut) raises -> PythonObject:
     """STEP 2 of THE OBJECT FORM, once per fit or import: the owner's key of
     the fields as `_da_pack_views` published them (LDA: the mode pair, and
     each group's two fields as extras, `_DA_UNHELD` for a group the state
@@ -410,7 +410,7 @@ def _da_keyed(owner: PythonObject, fields: PythonObject, mode: PythonObject, kin
     var extras = List[Int](capacity=4 * DA_GROUPS)
     if kind == DA_KIND_LDA:
         for group in range(DA_GROUPS):  # small-loop(LDA's three block groups, once per fit or import)
-            _da_group_extras(extras, fields, group, _da_held(out, group))
+            _da_group_extras(extras, fields, group, _da_held(dst, group))
     member_held_view_identify(owner, _da_field_keys(fields, mode, kind), extras)
     return owner
 

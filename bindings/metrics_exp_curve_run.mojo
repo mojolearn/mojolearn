@@ -708,7 +708,7 @@ def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int
     return 0
 
 
-def _cv_curve_copy(arena: MetricArenaOwner, out: Int, n: Int, m: Int, kind: Int, outs: Int, first: Int) raises:
+def _cv_curve_copy(arena: MetricArenaOwner, rows: Int, n: Int, m: Int, kind: Int, outs: Int, first: Int) raises:
     """The curve's three binary64 rows (2 (n + 1) arena words each, the
     first `m`; PR's thresholds `m - 1`) into the caller's three buffers at
     `outs` words `first` .. `first + 2`: one copy each (was
@@ -721,7 +721,7 @@ def _cv_curve_copy(arena: MetricArenaOwner, out: Int, n: Int, m: Int, kind: Int,
         if length > 0:
             unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst[first + b]),
                           src=MutPointer[UInt32, MutUntrackedOrigin](
-                              unsafe_from_address=arena.base() + 4 * (out + 2 * b * (n + 1))),
+                              unsafe_from_address=arena.base() + 4 * (rows + 2 * b * (n + 1))),
                           count=2 * length)
 
 

@@ -134,7 +134,7 @@ def _cat_out(plan: MemberPlan, state: Int, counts: Bool) raises -> _CatOut:
     return out^
 
 
-def _cat_set(fields: PythonObject, owner: PythonObject, out: _CatOut, mode: PythonObject, tables: Bool,
+def _cat_set(fields: PythonObject, owner: PythonObject, dst: _CatOut, mode: PythonObject, tables: Bool,
     classes: Bool, publish: Bool, context: PythonObject) raises:
     """PACK in the old door's attribute order: `tables` the `_cc` / `_flp`
     views, `classes` the class_count_ / class_log_prior_ views, `publish`
@@ -144,35 +144,35 @@ def _cat_set(fields: PythonObject, owner: PythonObject, out: _CatOut, mode: Pyth
     var nk = prep_keys()
     # The array context the old door's ClsProg.get published through (mojolearn Arrays).
     var oc = py_item(context, nk[].k_output_context)
-    var words = out.d * out.K * out.cmax
-    # A block the state does not hold (`out.held`, a query import's scoring state) is never re-pointed: its field
+    var words = dst.d * dst.K * dst.cmax
+    # A block the state does not hold (`dst.held`, a query import's scoring state) is never re-pointed: its field
     # stays as the model has it, and `_cat_field_keys` keys it as it is.
-    if tables and out.held[2]:
-        py_setitem(fields, nk[].k_nb__cc, member_view_array(owner, out.views[2], words, 0, "<f4", oc))
+    if tables and dst.held[2]:
+        py_setitem(fields, nk[].k_nb__cc, member_view_array(owner, dst.views[2], words, 0, "<f4", oc))
     if publish:
         py_setitem(fields, nk[].k_nb_category_count_,
-                   _cat_blocks(MemberMatrix(out.views[2], out.d * out.K, out.cmax), out.d, out.K, out.cmax,
-                               out.ncat, context))
-        var counts = classical_typed(Python.tuple(out.d), "<i8", oc)
+                   _cat_blocks(MemberMatrix(dst.views[2], dst.d * dst.K, dst.cmax), dst.d, dst.K, dst.cmax,
+                               dst.ncat, context))
+        var counts = classical_typed(Python.tuple(dst.d), "<i8", oc)
         var cp = _I64P(unsafe_from_address=Int(py=classical_address(counts)))
-        for j in range(out.d):  # driver-loop: over the feature columns (model structure)
-            cp[j] = Int64(out.ncat[j])
+        for j in range(dst.d):  # driver-loop: over the feature columns (model structure)
+            cp[j] = Int64(dst.ncat[j])
         _ = counts  # keep the Python object alive through the writes above
         py_setitem(fields, nk[].k_n_categories_, counts)
     if tables:
-        py_setitem(fields, nk[].k_nb__flp, member_view_array(owner, out.views[0], words, 0, "<f4", oc))
+        py_setitem(fields, nk[].k_nb__flp, member_view_array(owner, dst.views[0], words, 0, "<f4", oc))
     if publish:
-        py_setitem(fields, nk[].k__cmax, PythonObject(out.cmax))
+        py_setitem(fields, nk[].k__cmax, PythonObject(dst.cmax))
         py_setitem(fields, nk[].k_feature_log_prob_,
-                   _cat_blocks(MemberMatrix(out.views[0], out.d * out.K, out.cmax), out.d, out.K, out.cmax,
-                               out.ncat, context))
+                   _cat_blocks(MemberMatrix(dst.views[0], dst.d * dst.K, dst.cmax), dst.d, dst.K, dst.cmax,
+                               dst.ncat, context))
     if classes:
-        if out.held[3]:
-            py_setitem(fields, nk[].k_gnb_class_count_, member_view_array(owner, out.views[3], out.K, 0, "<f4", oc))
-        py_setitem(fields, nk[].k_class_log_prior_, member_view_array(owner, out.views[1], out.K, 0, "<f4", oc))
+        if dst.held[3]:
+            py_setitem(fields, nk[].k_gnb_class_count_, member_view_array(owner, dst.views[3], dst.K, 0, "<f4", oc))
+        py_setitem(fields, nk[].k_class_log_prior_, member_view_array(owner, dst.views[1], dst.K, 0, "<f4", oc))
     if publish:
         py_setitem(fields, nk[].k_numeric_mode_, mode)
-        py_setitem(fields, nk[].k_n_features_in_, PythonObject(out.d))
+        py_setitem(fields, nk[].k_n_features_in_, PythonObject(dst.d))
 
 
 def _cat_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
