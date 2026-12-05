@@ -7,6 +7,13 @@ this file imports no member boundary, so a family boundary door may import it
 (bindings/member_held_door.mojo imports bindings/member_boundary_door.mojo,
 which imports every family's boundary door).
 
+Two key forms: the ADDRESS form (`member_held_view_keep` / `member_held_view`,
+the data address of each fitted block) and THE OBJECT FORM (lane HK, wave 5:
+`member_held_object_keep` / `member_held_view_identify` /
+`member_held_object_view`, address AND object identity of each fitted array;
+see "THE OBJECT KEY" below). The address form is retired family by family and
+deleted when no caller is left.
+
 SERIAL BY NATURE: one record read or write per public operation.
 """
 from std.python import Python, PythonObject
@@ -160,6 +167,146 @@ def member_held_view(model: PythonObject, plan_key: PythonObject, context: Pytho
     held.keeper = record
     held.published = True
     return held^
+
+
+# ------------------------------------------------------------ THE OBJECT KEY
+# (lane HK, wave 5, 2026-12-04; the finding: ~/mojolearn-evidence/briefs-20261204/
+# w5-audit-L7-RESULT.md "Item 7".) `member_held_view` hits when every fitted
+# block's DATA ADDRESS is the held one. A different array that starts at the
+# same byte (`model.coef_ = model.coef_[:, :j]`, a reshape, a `.view` of
+# another dtype) has that address too: the hold hit and ran the held state,
+# where the old doors admitted the new array on that call (refused it or read
+# it with its new shape). THE OBJECT FORM keys each fitted array on BOTH its
+# data address and its object identity:
+#   * identity alone is unsafe: the owner never pins its own views (THE CYCLE
+#     RULE), so a dead view's identity can be reused by another object;
+#   * address alone is unsafe: the defect above;
+#   * both: an array whose data starts in a held block is the published
+#     object or derives from it, and a derived view keeps the published
+#     object alive (NumPy: its `base` collapses to the first array whose base
+#     is not an ndarray, which is the published one, an ndarray over the
+#     mojolearn Array or over a memoryview; a mojolearn Array view: its
+#     `_base`), so while such an array exists the published identity is not
+#     reused. CONDITION on the family: the published object must be that
+#     first array (`member_view_array` / `member_view_native_array` itself, or
+#     an ndarray over a memoryview of it as `xseq_readonly_view` makes), never
+#     an ndarray view of another ndarray (`.view()`, a slice, `reshape`).
+#
+# The views pin the owner, so the owner exists before them and the keep is
+# two steps (one record write, then one list write, once per fit):
+#   1. `member_held_object_keep`: the owner, kept with no key yet (a query
+#      misses on it; `member_held_route_plan` finds it);
+#   2. publish the views, then `member_held_view_identify(owner, keys,
+#      extras)`: `keys` holds, per compared array, its data address then its
+#      identity (`member_held_key`), in the family's fixed order; `extras` the
+#      same pairs of arrays a later, narrower check compares
+#      (`member_held_object_extra`, e.g. BayesianRidge's posterior), which the
+#      main query does not compare.
+# The query `member_held_object_view` costs what `member_held_view` costs plus
+# one compare per call (the key count) and one per array (the identity): the
+# caller already holds each field's object to read its address, and its
+# identity is that object's pointer (no attribute read, no Python call).
+#
+# THE OWNER'S `views` IN THIS FORM: [count of `keys`, keys..., extras...].
+# The count is a small integer, never an address, so an address-form query
+# never matches it and this query never matches an address-form owner.
+#
+# A MISS import serves two cases with the same functions:
+#   (a) the fields re-pointed to views of the imported state (the linear
+#       family's import fallback): its keys are those views', as at a fit;
+#   (b) the user's own arrays held as they are (a borrowed or imported field
+#       left in place, ARIMA's `_y` / `params_`): the owner PINS each keyed
+#       object (`pins`; they are not its views, so no cycle), which is what
+#       makes their identities safe; the pin is required, not optional.
+# Not seen by any key: an in-place change of the SAME object (`arr.shape =
+# ...`, `arr.dtype = ...`): it hits, as the old identity-keyed resident
+# records did; no per-call header read is added for it.
+
+#: The key count an owner holds before `member_held_view_identify`: never a
+#: query's count (a query has at least one key pair), so nothing hits.
+comptime MEMBER_HELD_UNKEYED = 0
+
+
+@always_inline
+def member_held_key(mut keys: List[Int], value: PythonObject, address: Int) raises:
+    """Append one fitted array's key: `address` (its data address, as the
+    caller read it from `value`) and the identity of `value` itself."""
+    keys.append(address)
+    keys.append(Int(value._obj_ptr))
+
+
+def member_held_object_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject, pins: PythonObject,
+    member: MemberPlan, state: Int, var words: List[Float64]) raises -> PythonObject:
+    """STEP 1 of THE OBJECT FORM: `member_held_view_keep` with no key yet
+    (the owner's view list is [MEMBER_HELD_UNKEYED]). Same ownership rule:
+    from the call on, the owner frees `state`. Publish the views pinned by
+    the returned owner, then call `member_held_view_identify`."""
+    var views: List[Int] = [MEMBER_HELD_UNKEYED]
+    return member_held_view_keep(model, plan_key, context, pins, member, state, views^, words^)
+
+
+def member_held_view_identify(owner: PythonObject, keys: List[Int], extras: List[Int]) raises:
+    """STEP 2 of THE OBJECT FORM: give `owner` (from `member_held_object_keep`)
+    the key of every published array its query compares (`keys`: address,
+    identity pairs from `member_held_key`) and of those a narrower check
+    compares (`extras`, the same pairs; may be empty). One list write."""
+    var native = owner.downcast_value_ptr[MemberHeldOwner]()
+    var views = List[Int](capacity=1 + len(keys) + len(extras))
+    views.append(len(keys))
+    for i in range(len(keys)):  # small-loop(the family's fixed fitted blocks)
+        views.append(keys[i])
+    for i in range(len(extras)):  # small-loop(the family's fixed fitted blocks)
+        views.append(extras[i])
+    native[].views = views^
+
+
+def member_held_object_view(model: PythonObject, plan_key: PythonObject, context: PythonObject, keys: List[Int],
+    words: List[Float64]) raises -> MemberHeldView:
+    """THE OBJECT FORM of `member_held_view`: the held state of `model` when
+    every (address, identity) pair in `keys` is the one its owner was given
+    by `member_held_view_identify`, every fitted scalar in `words` is the
+    held one, and the owner was made for this `plan_key` and `context`.
+    `published` False: the caller imports once and keeps (steps 1 and 2).
+    Never frees anything."""
+    var held = MemberHeldView()
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+    if record is None:
+        return held^
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    if native[].plan_key is not plan_key or native[].context is not context:
+        return held^
+    var count = len(keys)
+    if (count == 0 or len(native[].views) <= count or native[].views[0] != count
+            or len(native[].words) != len(words)):
+        return held^
+    for i in range(count):  # small-loop(the family's fixed fitted blocks: address, identity)
+        if native[].views[i + 1] != keys[i]:
+            return held^
+    for i in range(len(words)):  # small-loop(the family's fixed fitted scalars)
+        if not _held_word_same(native[].words[i], words[i]):
+            return held^
+    held.plan = native[].plan.copy()
+    held.state = native[].state
+    held.keeper = record
+    held.published = True
+    return held^
+
+
+def member_held_object_extra(held: MemberHeldView, index: Int, value: PythonObject, address: Int) raises -> Bool:
+    """True when extra key `index` (0-based, in the order given to
+    `member_held_view_identify`) of the owner `held.keeper` is `address` and
+    the identity of `value`. False for an owner without that extra (or not
+    in THE OBJECT FORM)."""
+    if held.keeper is None:
+        return False
+    var native = held.keeper.downcast_value_ptr[MemberHeldOwner]()
+    var size = len(native[].views)
+    if size == 0:
+        return False
+    var at = 1 + native[].views[0] + 2 * index
+    if native[].views[0] <= 0 or index < 0 or at + 1 >= size:
+        return False
+    return native[].views[at] == address and native[].views[at + 1] == Int(value._obj_ptr)
 
 
 def member_held_scalars_keep(model: PythonObject, plan_key: PythonObject, context: PythonObject,
