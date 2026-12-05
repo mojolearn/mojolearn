@@ -39,7 +39,8 @@ from core.member_abi import (
 
 
 def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, context: PythonObject,
-    var views: List[Int], var words: List[Float64]) raises -> MemberHeldView:
+    var views: List[Int], var words: List[Float64], family: PythonObject, engine: PythonObject,
+    is_classifier: PythonObject, n_classes: PythonObject) raises -> MemberHeldView:
     """The held predict-only state of `model`, or one imported once from its fields and kept (module note)."""
     var held = member_held_view(model, host, host, views, words)
     if held.published:
@@ -51,7 +52,10 @@ def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, 
         _ = py_call(arrays.append, host_tree_array(fields, String(names[i]), "<f4" if i == 2 or i == 4 else "<i4", host))
     var owner = forest_host_public_plan(model, context, host_tree_key(host))
     var state = forest_member_state_common(model, context, owner.plan)
-    var pins = Python.tuple(owner.pins, arrays)
+    # Every object whose identity is a view word is pinned (wave 5 audit A3): the family, engine, is_classifier
+    # and n_classes_ objects were keyed by address without a pin, so a freed one's address could be reused by a
+    # different value and still match. Built here, on a miss only.
+    var pins = Python.tuple(owner.pins, arrays, Python.tuple(family, engine, is_classifier, n_classes))
     try:
         held.keeper = member_held_view_keep(model, host, host, pins, owner.plan, state, views^, words^)
     except error:
@@ -72,7 +76,8 @@ def host_forest_public_operation(model: PythonObject, fields: PythonObject, oper
     context."""
     var nk = host_tree_archive_keys()
     var probability = operation == "host_tree_proba"
-    var classifier = Bool(py=py_item(fields, nk[].k_is_classifier))
+    var is_classifier = py_item(fields, nk[].k_is_classifier)
+    var classifier = Bool(py=is_classifier)
     if probability and not classifier:
         raise Error("AttributeError: this forest regressor has no predict_proba")
     var x = host_tree_input(args[0], host)
@@ -85,15 +90,16 @@ def host_forest_public_operation(model: PythonObject, fields: PythonObject, oper
         raise Error("stored forest output count must be positive")
     var family = py_item(fields, nk[].k_family)
     var engine = py_item(fields, nk[].k__inference_engine)
+    var n_classes = py_get(fields, nk[].k_n_classes_)
     var views: List[Int] = [
         Int(py_item(fields, nk[].k__offsets)._obj_ptr), Int(py_item(fields, nk[].k__colid)._obj_ptr),
         Int(py_item(fields, nk[].k__quesval)._obj_ptr), Int(py_item(fields, nk[].k__left_child)._obj_ptr),
         Int(py_item(fields, nk[].k__leaves)._obj_ptr), Int(family._obj_ptr), Int(engine._obj_ptr),
-        Int(py_item(fields, nk[].k_is_classifier)._obj_ptr), Int(py_get(fields, nk[].k_n_classes_)._obj_ptr),
+        Int(is_classifier._obj_ptr), Int(n_classes._obj_ptr),
     ]
     var words: List[Float64] = [Float64(Int(py=py_item(fields, nk[].k__n_trees))), Float64(features),
         Float64(outputs)]
-    var held = _forest_hold(model, fields, host, context, views^, words^)
+    var held = _forest_hold(model, fields, host, context, views^, words^, family, engine, is_classifier, n_classes)
     var vote = host_archive_typed(Python.tuple(rows, outputs), "<f4", py_item(host, nk[].k_output_context))
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), rows, features, MEMBER_F32)

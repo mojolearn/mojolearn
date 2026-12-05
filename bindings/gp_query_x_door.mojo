@@ -22,7 +22,6 @@
 # Numerics: none (the same words reach the same kernels).
 from std.python import PythonObject
 from bindings.admitted_family_door import admit_family
-from bindings.classical_arrays_door import classical_address
 from bindings.admitted_input_unpack import admit_x_unrecorded
 from bindings.device_rows_door import door_is_device_rows
 from bindings.device_rows_door_run import DoorRowsStore
@@ -64,12 +63,8 @@ def gp_query(source: PythonObject, est: String, context: PythonObject, entry_tes
     return GpQuery(q, DoorRowsStore.none(), Int(py=q.shape[0]), Int(py=q.shape[1]), False)
 
 
-def gp_query_address(query: GpQuery) raises -> PythonObject:
-    """The host query's data address (0 for a device fold), as the entries
-    take it."""
-    if query.store.active():
-        return PythonObject(0)
-    return classical_address(query.q)
+# `gp_query_address` deleted (lane typed-core-L2, wave 5): its callers, the GP doors' queries, moved to the
+# GP member in wave 4f; recoverable at the parent of the commit that removed it.
 
 
 def gp_query_scan(query: GpQuery, est: String, context: PythonObject) raises:

@@ -52,14 +52,13 @@ from bindings.class_weight_boundary_unpack import (
 )
 from bindings.label_admission_native_unpack import labels_primitive_kind
 from bindings.logistic_config_boundary_unpack import logistic_scalar_text
-from bindings.svc_linear_boundary_unpack import _class_weight_message
-from bindings.classical_labels_door import labels_address
+from bindings.classical_labels_door import labels_address, labels_type_name
 from bindings.family_common_unpack import family_repr
 from bindings.label_admission_native_pack import classifier_label_list
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_call, py_contains, py_get, py_type
-from bindings.svc_common_unpack import svc_float
+from bindings.svc_common_unpack import svc_builtins, svc_float, svc_name
 from bindings.x_linear_common_unpack import xl_class_weights_unpack
 from core.class_weight_plan import class_weight_dict_refused
 from bindings.class_weight_absent_unpack import class_weight_absent_message
@@ -150,6 +149,17 @@ def _svc_values(class_weight: PythonObject, classes: PythonObject, b: PythonObje
             # scikit-learn's words, as the SVC door (lane mf-gate6)
             raise Error(class_weight_absent_message(classes, class_weight, b))
     return values^
+
+
+def _class_weight_message(model: PythonObject, class_weight: PythonObject) raises -> String:
+    """LinearSVC's words for a `class_weight` of the wrong type (the old door's
+    `_class_weight_message`, bindings/svc_linear_boundary_unpack.mojo at
+    f2ed0dbf1e, moved here whole with its only caller: the class name, a str
+    by its repr, anything else by its type name)."""
+    return ("The 'class_weight' parameter of " + svc_name(model) + " must be an "
+            + "instance of 'dict', a str among {'balanced'} or None. "
+            + "Got " + (family_repr(class_weight) if py_type(class_weight) is svc_builtins().str
+                        else "a " + labels_type_name(py_type(class_weight))) + " instead.")
 
 
 def member_cw_invalid_message(family: Int, model: PythonObject, class_weight: PythonObject,
