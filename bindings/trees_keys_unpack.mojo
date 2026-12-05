@@ -587,7 +587,10 @@ struct TreesKeys(Defaultable, Movable):
 # V2 (lane binding-split-1, 2026-11-28): `k_svm_native_key` ("svm_native_key")
 # became `k_iforest_native_key` ("iforest_native_key"), the key of the iforest
 # binding that now publishes IsolationForest's entry.
-comptime _TREES_KEYS = SharedSlot[TreesKeys, "MojolearnTreesKeysV2"]
+# V3 (audit ASCR, wave 6): TreesKeys lost `k_accuracy_score`, `k_accuracy_score_weighted`, `k_r2_score`,
+# `k_r2_score_weighted` and gained `k_metrics_r2_key` (lane SCR, 94deea5fee) with the name and version left (THE
+# RULE, core/shared_slot.mojo).
+comptime _TREES_KEYS = SharedSlot[TreesKeys, "MojolearnTreesKeysV3", 3]
 
 
 def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
