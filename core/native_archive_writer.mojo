@@ -375,6 +375,39 @@ def native_archive_knn_members(var admitted: List[NativeArchiveMember], estimato
     return admitted^
 
 
+def native_archive_arima_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                 exog: Bool, meta: List[Int]) -> List[NativeArchiveMember]:
+    """ARIMA save (`mojolearn-arima-1`, with exogenous regressors
+    `mojolearn-arima-2`; read by native_archive_arima_plan). `admitted` in
+    name order: aic, bic, exog (arima-2), fx, llf, method (text), n_iter,
+    params, retcode, trend (lower-cased text), x, x0, y (the series as
+    (batch, n_obs)). Typed: head, meta <i8 [order (3), seasonal_order (4), k_,
+    batch_size_, n_obs_, maxiter, input_copied_] (+ n_exog_ for arima-2)."""
+    var tag = String("mojolearn-arima-1")
+    if exog:
+        tag = "mojolearn-arima-2"
+    archive_head_named(admitted, tag, estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_umap_members(var admitted: List[NativeArchiveMember], estimator: String,
+                                extras: List[Float64], meta: List[Int],
+                                controls: List[Float64]) -> List[NativeArchiveMember]:
+    """UMAP save (`mojolearn-umap-1`; read by native_archive_umap_plan).
+    `admitted` in name order: embedding, init (the init name, or "array"),
+    metric (text), numeric_mode (the fit's mode text, as held), training.
+    Typed: estimator, format, extras <f8 (config words 11-14), meta <i8
+    (config words 0, 1, 2, 7, 10, n_epochs is None, input_copied_), controls
+    <f4 (config words 3, 4, 5, 6, 8, 9)."""
+    archive_add_named(admitted, archive_string("format", "mojolearn-umap-1"))
+    archive_add_named(admitted, archive_string("estimator", estimator))
+    archive_add_named(admitted, archive_f64_words("extras", extras))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    archive_add_named(admitted, archive_f32_words("controls", controls))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"

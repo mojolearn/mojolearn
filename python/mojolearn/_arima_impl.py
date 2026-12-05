@@ -728,7 +728,7 @@ _native_archive_bridge.register(ARIMA, (_ARIMA_FORMAT, _ARIMA_FORMAT_EXOG), (
         (("int", "n_exog_"),),
         (("reshape", "exog", "_exog", (("int", "batch_size_"), ("int", "n_obs_"), ("int", "n_exog_"))),),
     ))),
-))
+), native="arima")  # `save` runs core/native_archive_writer.mojo `native_archive_arima_members`
 
 
 # The class the AutoARIMA door builds its per-group models of.

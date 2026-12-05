@@ -193,7 +193,7 @@ from core.native_archive_writer import native_archive_radius_members, native_arc
 from core.native_archive_writer import native_archive_holtwinters_members, native_archive_svr_members
 from core.native_archive_writer import native_archive_hdbscan_members, native_archive_gbdt_members
 from core.native_archive_writer import native_archive_kmeans_members, native_archive_agglomerative_members
-from core.native_archive_writer import native_archive_knn_members
+from core.native_archive_writer import native_archive_knn_members, native_archive_arima_members, native_archive_umap_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1554,6 +1554,21 @@ def _typed_write(word: String, path: PythonObject, names: List[String], values: 
             members = native_archive_kmeans_members(admitted^, name, fast, ints, reals)
         elif word == "knn":
             members = native_archive_knn_members(admitted^, name, fast, reals[0], ints)
+        elif word == "arima1" or word == "arima2":
+            members = native_archive_arima_members(admitted^, name, fast, word == "arima2", ints)
+        elif word == "umap":
+            # reals: extras (four words), then controls (six words)
+            var extras = List[Float64]()
+            var controls = List[Float64]()
+            for i in range(len(reals)):  # small-loop(reals): the format's fixed float words
+                if i < 4:
+                    extras.append(reals[i])
+                else:
+                    controls.append(reals[i])
+            members = native_archive_umap_members(admitted^, name, extras, ints, controls)
+        elif word == "empty":
+            # An ARIMA instance holding no n_exog_: neither of its schema's branches wrote a member.
+            members = admitted^
         elif word == "agglomerative":
             members = native_archive_agglomerative_members(admitted^, name, fast, ints)
         else:
@@ -2128,9 +2143,136 @@ def _typed_save_knn(fields: PythonObject, path: PythonObject, name: String, cont
     return _typed_write("knn", path, names, values, name, fast, ints, reals, context)
 
 
+def _typed_reshape(fields: PythonObject, field: String, dims: List[String], name: String,
+                   context: PythonObject) raises -> PythonObject:
+    """A `reshape` step's value, as the interpreter made it (its copy kept):
+    the field's C-order bytes as a new Array of the shape the int fields
+    `dims` give, refused when the sizes differ."""
+    var b = builtin_types()
+    var parts = _schema_bytes(_schema_value(fields, PythonObject(field), name), context)
+    var width = Int(py=py_call(context["array_type"], _store_code(parts[0])).itemsize)
+    var total = len(parts[1]) // width
+    var shaped = Python.list()
+    var count = 1
+    for i in range(len(dims)):  # driver-loop: over the fixed dimension items of one saved shape
+        var dim = _typed_int(fields, dims[i], name, context)
+        _ = py_call(shaped.append, dim)
+        count *= dim
+    var shape = py_call(b[].t_tuple, shaped)
+    if count != total:
+        raise Error("ValueError: mojolearn: cannot reshape size " + String(total) + " into " + _archive_builtin_repr(shape))
+    return _schema_shaped(parts[1], parts[0], shape, context)
+
+
+def _typed_save_arima(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """ARIMA (python/mojolearn/_arima_impl.py): need params_, then the members
+    of `mojolearn-arima-1` (n_exog_ == 0) or `mojolearn-arima-2` (n_exog_ held
+    and != 0; meta + n_exog_, exog); neither when n_exog_ is not held (an
+    archive with no member, as the interpreter wrote)."""
+    _typed_need(fields, "params_", "ValueError", "mojolearn ARIMA: call fit() before save", name)
+    var exog_key = PythonObject("n_exog_")
+    var which = 0
+    if _schema_has(fields, exog_key) and _schema_equal(_schema_value(fields, exog_key, name), PythonObject(0), context):
+        which = 1
+    elif _schema_has(fields, exog_key) and not _schema_equal(_schema_value(fields, exog_key, name), PythonObject(0),
+                                                             context):
+        which = 2
+    if which == 0:
+        return _typed_write("empty", path, List[String](), List[PythonObject](), name, False, List[Int](),
+                            List[Float64](), context)
+    var fast = _typed_mode(fields, context)
+    var trend = _typed_text(fields, "trend", name, True)
+    var method = _typed_text(fields, "method", name, False)
+    var series: List[String] = ["batch_size_", "n_obs_"]
+    var y = _typed_reshape(fields, "_y", series, name, context)
+    var params = _typed_field(fields, "params_", name)
+    var x = _typed_field(fields, "x_", name)
+    var x0 = _typed_field(fields, "x0_", name)
+    var fx = _typed_field(fields, "fx_", name)
+    var n_iter = _typed_field(fields, "n_iter_", name)
+    var retcode = _typed_field(fields, "retcode_", name)
+    var llf = _typed_field(fields, "llf_", name)
+    var aic = _typed_field(fields, "aic_", name)
+    var bic = _typed_field(fields, "bic_", name)
+    var ints = List[Int]()
+    var order = PythonObject("order")
+    var seasonal = PythonObject("seasonal_order")
+    for i in range(3):  # driver-loop: over the fixed order words
+        ints.append(_schema_int(_schema_value(fields, Python.tuple(order, i), name), "order", context))
+    for i in range(4):  # driver-loop: over the fixed seasonal-order words
+        ints.append(_schema_int(_schema_value(fields, Python.tuple(seasonal, i), name), "seasonal_order", context))
+    ints.append(_typed_int(fields, "k_", name, context))
+    ints.append(_typed_int(fields, "batch_size_", name, context))
+    ints.append(_typed_int(fields, "n_obs_", name, context))
+    ints.append(_typed_int(fields, "maxiter", name, context))
+    if not _schema_has(fields, PythonObject("input_copied_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "input_copied_", name, context) else 0)
+    var names: List[String] = ["aic", "bic"]
+    var values: List[PythonObject] = [aic, bic]
+    if which == 2:
+        ints.append(_typed_int(fields, "n_exog_", name, context))
+        var exog_dims: List[String] = ["batch_size_", "n_obs_", "n_exog_"]
+        names.append("exog")
+        values.append(_typed_reshape(fields, "_exog", exog_dims, name, context))
+    var rest: List[String] = ["fx", "llf", "method", "n_iter", "params", "retcode", "trend", "x", "x0", "y"]
+    var held: List[PythonObject] = [fx, llf, method, n_iter, params, retcode, trend, x, x0, y]
+    for i in range(len(rest)):  # driver-loop: over the format's fixed member list
+        names.append(rest[i])
+        values.append(held[i])
+    var word = String("arima1")
+    if which == 2:
+        word = "arima2"
+    return _typed_write(word, path, names, values, name, fast, ints, List[Float64](), context)
+
+
+def _typed_save_umap(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """UMAP (python/mojolearn/_umap_impl.py): need _transform_training (the
+    graph-without-X reason when _umap_supplied_graph_no_x is held), format,
+    estimator, numeric_mode (the fit's mode text), metric, init name, extras,
+    training, embedding, meta, controls (config words of _transform_config)."""
+    if not _schema_has(fields, PythonObject("_transform_training")):
+        if _schema_has(fields, PythonObject("_umap_supplied_graph_no_x")):
+            _schema_fail(PythonObject("ValueError"), PythonObject(
+                "UMAP save needs the training rows: this model was fitted from a graph without X; fit(X, graph=...) "
+                + "keeps X and can be saved"), name)
+        _schema_fail(PythonObject("ValueError"), PythonObject("UMAP save requires a successful fit"), name)
+    var mode = _typed_text(fields, "_transform_mode", name, False)
+    var metric = _typed_text(fields, "metric", name, False)
+    var init_value = _schema_value(fields, PythonObject("init"), name)
+    var start = init_value if py_type(init_value) is builtin_types()[].t_str else PythonObject("array")
+    var config = PythonObject("_transform_config")
+    var reals = List[Float64]()
+    for i in range(11, 15):  # driver-loop: over the fixed extras config words
+        reals.append(_schema_float(_schema_value(fields, Python.tuple(config, i), name), context))
+    var training = _typed_field(fields, "_transform_training", name)
+    var embedding = _typed_field(fields, "_transform_embedding", name)
+    var ints = List[Int]()
+    var meta_words: List[Int] = [0, 1, 2, 7, 10]
+    for i in range(len(meta_words)):  # driver-loop: over the fixed meta config words
+        ints.append(_schema_int(_schema_value(fields, Python.tuple(config, meta_words[i]), name), "_transform_config",
+                                context))
+    ints.append(1 if _schema_value(fields, PythonObject("n_epochs"), name) is None else 0)
+    if not _schema_has(fields, PythonObject("input_copied_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "input_copied_", name, context) else 0)
+    var control_words: List[Int] = [3, 4, 5, 6, 8, 9]
+    for i in range(len(control_words)):  # driver-loop: over the fixed control config words
+        reals.append(_schema_float(_schema_value(fields, Python.tuple(config, control_words[i]), name), context))
+    var names: List[String] = ["embedding", "init", "metric", "numeric_mode", "training"]
+    var values: List[PythonObject] = [embedding, start, metric, mode, training]
+    return _typed_write("umap", path, names, values, name, False, ints, reals, context)
+
+
 def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
                 name: String, context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "arima":
+        return _typed_save_arima(fields, path, name, context)
+    if word == "umap":
+        return _typed_save_umap(fields, path, name, context)
     if word == "knn" or word == "knn_classifier" or word == "knn_regressor":
         return _typed_save_knn(fields, path, name, context,
                                1 if word == "knn_classifier" else (2 if word == "knn_regressor" else 0))
