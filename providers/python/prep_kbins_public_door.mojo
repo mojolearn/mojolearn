@@ -230,7 +230,6 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
     """transform of the public KBinsDiscretizer `model` over the door's admitted X record `values` (the door checked
     the model is fitted), with the door's refusals in its words and order."""
     var fields = py_fields(model)
-    var name = String(py_type(model).__name__)
     var x = prep_record_x(values)
     # UNPACK, in the door's `_kbins_transform` order: X's width, its finite scan, the fitted mode's image, `_stride`,
     # `_edges`, `_ne`, `encode`, one-hot `n_bins_` (lane pyout-w4i-L6: read where the door read it, so a user edit
@@ -238,7 +237,7 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
     var fitted = fields["n_features_in_"]
     var bt = builtin_types()
     if py_type(fitted) is not bt[].t_int or Int(py=fitted) != x.cols:
-        raise Error("mojolearn: X has " + String(x.cols) + " features, " + name + " was fitted with "
+        raise Error("mojolearn: X has " + String(x.cols) + " features, " + String(py_type(model).__name__) + " was fitted with "
                     + String(py_call(bt[].t_str, fitted)))
     _kbins_finite(values)
     var entries = scaler_entries(model, fields["numeric_mode_"], run)
@@ -322,7 +321,6 @@ def kbins_public_inverse(model: PythonObject, values: PythonObject, run: PythonO
     """inverse_transform of the public KBinsDiscretizer `model` over the door's admitted X record `values` (the door
     checked the model is fitted), with the door's `_kbins_inverse` refusals in its words and order."""
     var fields = py_fields(model)
-    var name = String(py_type(model).__name__)
     var x = prep_record_x(values)
     # UNPACK, in the door's `_kbins_inverse` order: n_bins_ (its columns), the fitted mode's image, `encode`, X's
     # width (ordinal: n_features_in_; one-hot: the n_bins_ sum), `_edges`, `_stride`.
@@ -336,7 +334,7 @@ def kbins_public_inverse(model: PythonObject, values: PythonObject, run: PythonO
     var features = Int(py=fitted) if py_type(fitted) is bt[].t_int else -1
     if ordinal:
         if features < 0 or features != x.cols:
-            raise Error("mojolearn: X has " + String(x.cols) + " features, " + name + " was fitted with "
+            raise Error("mojolearn: X has " + String(x.cols) + " features, " + String(py_type(model).__name__) + " was fitted with "
                         + String(py_call(bt[].t_str, fitted)))
     else:
         var total = 0
