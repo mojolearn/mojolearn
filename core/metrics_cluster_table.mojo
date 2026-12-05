@@ -70,9 +70,10 @@ f2ed0dbf1e bindings/_mojolearn_metrics.mojo `confusion_matrix_binding` / `precis
 host `precision_recall_fscore_binding`, copied both code vectors with the GIL HELD): CLUSTER_OP_LOAD takes them as
 targets, its p words padded to SIX (p [target, w0 .. w5]): CONFUSION's own words [n, k, normalization, out address]
 (the null-output refusal before the copies, as the export's), PRF's [n, k, average, positive, zero_division,
-selected]. ON_LOADED's out0 is the output (the same address). The host image's CONFUSION copies nothing (its export
-read the codes in place, released): its LOAD writes handle 0 and allocates nothing, and the door then runs the
-one-call CLUSTER_OP_CONFUSION released, as before. Handle 0 never comes from any other target.
+selected]. ON_LOADED's out0 is the output (the same address). ENTROPY likewise (its device export `_load_i32`-copied
+the labels held): words [n, lower, upper], ON_LOADED's out0 the one float64. The host image's CONFUSION and ENTROPY
+copy nothing (their exports read the codes in place, released): its LOAD writes handle 0 and allocates nothing, and
+the door then runs the one-call operation released, as before. Handle 0 never comes from any other target.
 """
 from std.memory import unsafe_memcpy, alloc
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
@@ -164,10 +165,12 @@ comptime ClusterLoadedPtr = MutPointer[ClusterLoaded, MutUntrackedOrigin]
 
 def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
     """The target's own p words (SILHOUETTE 4, TRUSTWORTHINESS 5, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3; lane R3-FUN:
-    CONFUSION 4, PRF 6), copied from `p`; any other target is refused before any input is read."""
+    CONFUSION 4, PRF 6, ENTROPY 3), copied from `p`; any other target is refused before any input is read."""
     var count = 3
     if target == CLUSTER_OP_SILHOUETTE or target == CLUSTER_OP_CONFUSION:
         count = 4
+    elif target == CLUSTER_OP_ENTROPY:
+        count = 3
     elif target == CLUSTER_OP_TRUSTWORTHINESS:
         count = 5
     elif target == CLUSTER_OP_PRF:
@@ -175,7 +178,7 @@ def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
     elif target != CLUSTER_OP_KL_DIVERGENCE and target != CLUSTER_OP_ROC_AUC and target != CLUSTER_OP_PR_CURVE:
         raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
     var words = List[Int](capacity=count)
-    for i in range(count):  # small-loop(words: the target's p words, at most 5)
+    for i in range(count):  # small-loop(words: the target's p words, at most 6)
         words.append(p[i])
     return words^
 

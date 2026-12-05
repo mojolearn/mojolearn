@@ -8,7 +8,8 @@ bindings/_mojolearn_metrics_host.mojo's `rand_score`, `adjusted_rand_score`,
 checks, refusal words and oracle calls, in their order) so the table entry
 and the binding's Python exports run ONE body. Called with the GIL released;
 no Python.
-Lane R3-FUN, wave 7 round 3: PRF likewise (its copies in the load half, GIL held); CONFUSION's load answers handle 0.
+Lane R3-FUN, wave 7 round 3: PRF likewise (its copies in the load half, GIL held); CONFUSION's and ENTROPY's load
+answers handle 0.
 Lane XG-A, wave 7b: SILHOUETTE, KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC and PR_CURVE are split in two halves
 (`metrics_cluster_host_load`: the checks before the copies and the copies; `metrics_cluster_host_loaded`: the
 checks after them and the oracles), so CLUSTER_OP_LOAD makes the copies with the caller's GIL held, as the
@@ -130,9 +131,9 @@ def metrics_cluster_host_load(target: Int, first: Int, second: Int, p: ClusterWo
         # `precision_recall_fscore` export's `read_i32`, GIL held); its check follows them, in the second half.
         loaded.first_i32 = read_i32(first, max(0, p[0]))
         loaded.second_i32 = read_i32(second, max(0, p[0]))
-    elif target == CLUSTER_OP_CONFUSION:
-        # never reached: the host CONFUSION load copies nothing (metrics_cluster_host_v1 answers handle 0).
-        raise Error("metrics cluster ops: the host confusion matrix has no loaded form")
+    elif target == CLUSTER_OP_CONFUSION or target == CLUSTER_OP_ENTROPY:
+        # never reached: the host CONFUSION / ENTROPY load copies nothing (metrics_cluster_host_v1 answers handle 0).
+        raise Error("metrics cluster ops: operation " + String(target) + " has no loaded form on the host")
     else:
         # CLUSTER_OP_TRUSTWORTHINESS (`cluster_loaded_words` refused every other target): the former
         # `trustworthiness` export's two copies (its size check follows them, in the second half).
@@ -194,10 +195,10 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var f = ClusterFloatPtr(unsafe_from_address=ff)
         var r = ClusterWordPtr(unsafe_from_address=result)
         if operation == CLUSTER_OP_LOAD:
-            if p[0] == CLUSTER_OP_CONFUSION:
-                # lane R3-FUN, wave 7 round 3: the host confusion body reads the codes in place (its by-name export
-                # did, released): nothing to copy, handle 0, nothing allocated; the door runs the one-call
-                # CLUSTER_OP_CONFUSION released, as before.
+            if p[0] == CLUSTER_OP_CONFUSION or p[0] == CLUSTER_OP_ENTROPY:
+                # lane R3-FUN, wave 7 round 3: the host confusion and entropy bodies read the codes in place (their
+                # by-name exports did, released): nothing to copy, handle 0, nothing allocated; the door runs the
+                # one-call operation released, as before.
                 ClusterWordPtr(unsafe_from_address=a[2])[] = 0
                 r[] = 1
                 return 0

@@ -11,7 +11,7 @@ exports run ONE body. Called with the GIL released; no Python.
 CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF (lane FW-MS, wave 6) run the bodies of
 the binding's former `confusion_matrix` / `precision_recall_fscore` exports
 (`metrics_confusion_device_run`, `metrics_prf_device_run`), moved unchanged.
-Lane R3-FUN, wave 7 round 3: CONFUSION and PRF likewise (their copies in the load half, GIL held).
+Lane R3-FUN, wave 7 round 3: CONFUSION, PRF and ENTROPY likewise (their copies in the load half, GIL held).
 Lane XG-A, wave 7b: SILHOUETTE, KL_DIVERGENCE, TRUSTWORTHINESS, ROC_AUC and PR_CURVE are split in two halves
 (`metrics_cluster_device_load`: the checks and copies; `metrics_cluster_device_loaded`: the kernels), so
 CLUSTER_OP_LOAD makes the copies with the caller's GIL held, as the by-name exports did; the one-call operations
@@ -177,6 +177,9 @@ def metrics_cluster_device_load(target: Int, first: Int, second: Int, p: Cluster
         # lane R3-FUN: `metrics_prf_device_run`'s two copies (the former `precision_recall_fscore` export's).
         loaded.first_i32 = read_i32(first, max(0, p[0]))
         loaded.second_i32 = read_i32(second, max(0, p[0]))
+    elif target == CLUSTER_OP_ENTROPY:
+        # lane R3-FUN: the one-call ENTROPY arm's copy (the former `entropy` export's `_load_i32`, GIL held).
+        loaded.first_i32 = read_i32(first, max(0, p[0]))
     else:
         # CLUSTER_OP_TRUSTWORTHINESS (`cluster_loaded_words` refused every other target): the former
         # `trustworthiness` export's two copies.
@@ -230,6 +233,11 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
         # lane R3-FUN: words [n, k, normalization, out address]; out0 is that address.
         return _confusion_device_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
                                         loaded.words[2], out0)
+    if target == CLUSTER_OP_ENTROPY:
+        # lane R3-FUN: words [n, lower, upper]; out0 the one float64 (nats).
+        ClusterFloatPtr(unsafe_from_address=out0)[] = entropy_host(loaded.first_i32, loaded.words[0],
+                                                                   Int32(loaded.words[1]), Int32(loaded.words[2]))
+        return 1
     if target == CLUSTER_OP_PRF:
         # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
         return _prf_device_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],

@@ -243,8 +243,21 @@ def _entropy(args: PythonObject, context: PythonObject) raises -> PythonObject:
         var lo = Int(lower)
         var hi = Int(upper)
         value = 0.0
-        with GILReleased(Python()):
-            value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, la, 0, n, lo, hi)
+        # lane R3-FUN, wave 7 round 3: in two phases (core/metrics_cluster_table.mojo "Two-phase operations"): the
+        # device image copies the labels with the GIL held (CLUSTER_OP_LOAD), as its by-name `entropy` export did,
+        # and computes released on the copy; the host image copies nothing (handle 0): the one-call body released.
+        var handle = cluster_load_run(entry, CLUSTER_OP_ENTROPY, la, 0, n, lo, hi, 0, 0)
+        if handle == 0:
+            with GILReleased(Python()):
+                value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, la, 0, n, lo, hi)
+        else:
+            try:
+                with GILReleased(Python()):
+                    value = cluster_value_loaded_run(entry, handle)
+            except error:
+                cluster_free_run(entry, handle)
+                raise error^
+            cluster_free_run(entry, handle)
     _ = lab  # keep the Python object alive through the native call above
     _ = lab^
     if args[2] is None:
