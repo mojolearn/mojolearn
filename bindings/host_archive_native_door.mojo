@@ -62,10 +62,11 @@ from core.native_archive_reader import (
     ArchiveClass, native_archive_forest_device, native_archive_text_check, native_archive_public_gbdt_meta,
     native_archive_gpr_class, native_archive_gpc_plan, native_archive_gpc_tail, ARCHIVE_GPC_KINDS, ARCHIVE_GPC_SCALES,
     ARCHIVE_GPC_X, ARCHIVE_GPC_CLASSES, ARCHIVE_GPC_Y, ARCHIVE_GPC_L, ARCHIVE_GPC_PI, ARCHIVE_GPC_WSR,
+    native_archive_umap_plan, ARCHIVE_UMAP_HAVE_A, ARCHIVE_UMAP_HAVE_B, ARCHIVE_UMAP_MINKOWSKI_KWDS,
+    ARCHIVE_UMAP_INIT_ARRAY, ARCHIVE_UMAP_TRAINING, ARCHIVE_UMAP_EMBEDDING,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
-from umap.host_archive_native_run import _umap_whole, _umap_real
 from bindings.host_tree_archive_keys_unpack import host_tree_archive_keys
 from bindings.gbdt_importances_pack import GBDT_IMPORTANCES_FIELD
 from bindings.py_balanced import py_item
@@ -1287,136 +1288,62 @@ def host_archive_spectral(cls: PythonObject, members: List[NativeArchiveDecoded]
     py_setitem(fields, nk[].k_n_components_, k)
     return model
 
-def host_archive_umap(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                      context: PythonObject) raises -> PythonObject:
+def host_archive_umap(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                      context: PythonObject, print_mode: Int) raises -> PythonObject:
+    """UMAP.load (lane ARCH2, wave 6): UNPACK of the connected metric table
+    and the class, ONE reader call (`native_archive_umap_plan`: every check
+    of the old loader, in its order and words), PACK of the same fields."""
     var nk = host_tree_archive_keys()
-    # The refusals keep UMAP.load's wording and order: the vector sizes,
-    # then the constructor's validation of the saved controls, the saved
-    # mode, the config round trip, then the training and embedding shapes.
-    var builtins = native_loaded_module("builtins")
-    var where = host_archive_where(path, context)
-    var meta = _archive_exact(arrays, "meta", "<i8", context)
-    var controls = _archive_exact(arrays, "controls", "<f4", context)
-    if Int(py=meta.size) != 7 or Int(py=controls.size) != 6:
-        raise Error(where + " holds " + String(Int(py=meta.size)) + " meta and " + String(Int(py=controls.size))
-                    + " control fields; 7 and 6 are needed")
-    var neighbors = classical_i64(meta, 0)
-    var components = classical_i64(meta, 1)
-    var epochs = classical_i64(meta, 2)
-    var seed = classical_i64(meta, 3)
-    var negatives = classical_i64(meta, 4)
-    var automatic_epochs = classical_i64(meta, 5) != 0
-    var values = controls._mv
-    var min_dist = Float64(py=values[0])
-    var spread = Float64(py=values[1])
-    var mix = Float64(py=values[2])
-    var connectivity = Float64(py=values[3])
-    var rate = Float64(py=values[4])
-    var repulsion = Float64(py=values[5])
-    var initialization = _archive_string(arrays, "init", context)
-    var extras_code = Float64(-1.0)
-    var power_saved = Float64(2.0)
-    var a_saved = Float64(0.0)
-    var b_saved = Float64(0.0)
-    if py_contains(arrays, nk[].k_extras):
-        var extras = _archive_exact(arrays, "extras", "<f8", context)
-        if Int(py=extras.size) != 4:
-            raise Error(where + " holds " + String(Int(py=extras.size)) + " extras; 4 are needed")
-        extras_code = classical_f64(extras, 0)
-        power_saved = classical_f64(extras, 1)
-        a_saved = classical_f64(extras, 2)
-        b_saved = classical_f64(extras, 3)
-    var metric = _archive_string(arrays, "metric", context)
-    # int(extras[0]), as the loader's constructor arguments evaluated it.
-    if extras_code != extras_code:
-        raise Error("ValueError: cannot convert float NaN to integer")
-    if not isfinite(extras_code):
-        raise Error("OverflowError: cannot convert float infinity to integer")
-    var saved_code = py_call(builtins.int, PythonObject(extras_code))
-    var minkowski_kwds = Bool(py=saved_code == PythonObject(9))
-    if String(initialization) == "array":
-        initialization = PythonObject("spectral")
-    var have_a = a_saved > 0
-    var have_b = b_saved > 0
-    # The constructor's validation (`UMAP._parameters`, then `_extras`).
-    _ = _umap_whole(neighbors, "n_neighbors", 2, 9223372036854775807)
-    _ = _umap_whole(components, "n_components", 1, 32)
-    var config_epochs = 0 if automatic_epochs else _umap_whole(epochs, "n_epochs", 1, 9223372036854775807)
-    _ = _umap_whole(seed, "random_state", 0, 9223372036854775807)
-    min_dist = _umap_real(min_dist, "min_dist")
-    spread = _umap_real(spread, "spread")
-    mix = _umap_real(mix, "set_op_mix_ratio")
-    connectivity = _umap_real(connectivity, "local_connectivity")
-    rate = _umap_real(rate, "learning_rate")
-    repulsion = _umap_real(repulsion, "repulsion_strength")
-    _ = _umap_whole(negatives, "negative_sample_rate", 0, 2147483647)
-    if rate <= 0:
-        raise Error("ValueError: UMAP learning_rate must be positive")
-    if repulsion < 0:
-        raise Error("ValueError: UMAP repulsion_strength must be nonnegative")
-    if not (min_dist >= 0 and min_dist <= spread) or spread <= 0:
-        raise Error("ValueError: UMAP requires 0 <= min_dist <= spread and spread > 0")
-    if not (mix >= 0 and mix <= 1):
-        raise Error("ValueError: UMAP set_op_mix_ratio must be in [0, 1]")
-    if connectivity < 0:
-        raise Error("ValueError: UMAP local_connectivity must be >= 0")
     var metrics = py_item(context, nk[].k_host_archive_umap_metrics)
-    if not py_contains(metrics, metric):
-        raise Error("ValueError: UMAP metric=" + _archive_builtin_repr(metric) + " is not supported; the kNN computes "
-                    + _archive_builtin_repr(py_call(builtins.sorted, metrics))
-                    + " (a callable, and every other name, is refused by name)")
-    var code = Int(py=metrics[metric])
-    var power = Float64(2.0)
-    if code == 9:
-        power = _umap_real(power_saved if minkowski_kwds else Float64(2.0), "metric_kwds['p']")
-        if not power > 0:
-            raise Error("ValueError: UMAP minkowski p must be positive")
-    elif minkowski_kwds:
-        raise Error("ValueError: UMAP metric_kwds ['p'] are not used by metric=" + _archive_builtin_repr(metric))
-    if have_a != have_b:
-        raise Error("ValueError: UMAP a and b must be given together")
-    var a = Float64(0.0)
-    var b = Float64(0.0)
-    if have_a:
-        a = _umap_real(a_saved, "a")
-        b = _umap_real(b_saved, "b")
-        if not (a > 0 and b > 0):
-            raise Error("ValueError: UMAP a and b must be positive")
-    var init_text = String(initialization)
-    # 'multi_component' last, as the constructor's chain (bindings/umap_parameters_native_door.mojo
-    # `umap_extras_fields`): a model saved with it loads; the three released names test what they did.
-    if init_text != "spectral" and init_text != "random" and init_text != "pca" and init_text != "multi_component":
-        raise Error("ValueError: UMAP init=" + _archive_builtin_repr(initialization)
-                    + " must be 'spectral', 'multi_component', 'random', 'pca' or an array")
-    var model = host_archive_object(cls, arrays, context)
+    var metric_names = List[String]()
+    var metric_codes = List[Int]()
+    host_archive_table(metrics, metric_names, metric_codes)
+    var ancestry = host_archive_ancestry(cls, context)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_umap_plan(members, classical_numpy(context), print_mode, metric_names, metric_codes,
+                                        ancestry)
+    except error:
+        raise Error(host_archive_refusal_in(String(error), members, path, context, Python.tuple(metrics)))
+    var neighbors = plan.ints[0]
+    var components = plan.ints[1]
+    var epochs = plan.ints[2]
+    var seed = plan.ints[3]
+    var negatives = plan.ints[4]
+    var automatic_epochs = plan.ints[5] != 0
+    var code = plan.ints[7]
+    var config_epochs = plan.ints[8]
+    var power_saved = plan.reals[7]
+    var a_saved = plan.reals[8]
+    var b_saved = plan.reals[9]
+    var have_a = (plan.flags & ARCHIVE_UMAP_HAVE_A) != 0
+    var have_b = (plan.flags & ARCHIVE_UMAP_HAVE_B) != 0
+    var minkowski_kwds = (plan.flags & ARCHIVE_UMAP_MINKOWSKI_KWDS) != 0
+    var metric = host_archive_text_pack(members, "metric", context)
+    var initialization = PythonObject("spectral")
+    if (plan.flags & ARCHIVE_UMAP_INIT_ARRAY) == 0:
+        initialization = host_archive_text_pack(members, "init", context)
+    var model = host_archive_new(cls)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
-    var config = Python.tuple(neighbors, components, config_epochs, min_dist, spread, mix, connectivity, seed,
-                              rate, repulsion, negatives, code, power, a, b)
-    var saved = Python.tuple(neighbors, components, epochs, Float64(py=values[0]), Float64(py=values[1]),
-                             Float64(py=values[2]), Float64(py=values[3]), seed, Float64(py=values[4]),
-                             Float64(py=values[5]), negatives, saved_code, power_saved, a_saved, b_saved)
-    if Bool(py=config != saved):
-        raise Error(where + " controls " + _archive_builtin_repr(saved) + " do not survive validation as "
-                    + _archive_builtin_repr(config))
-    var training = _archive_exact(arrays, "training", "<f4", context)
-    var embedding = _archive_exact(arrays, "embedding", "<f4", context)
-    if Int(py=training.ndim) != 2 or Int(py=embedding.ndim) != 2 or Int(py=embedding.shape[0]) != Int(py=training.shape[0]) or Int(py=embedding.shape[1]) != components:
-        raise Error(where + " training " + _archive_builtin_repr(py_call(builtins.tuple, training.shape)) + " and embedding "
-                    + _archive_builtin_repr(py_call(builtins.tuple, embedding.shape)) + " do not agree with n_components="
-                    + String(components))
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    # The validated config the transform reads (the reader checked it equals the saved controls).
+    var config = Python.tuple(neighbors, components, config_epochs, plan.reals[0], plan.reals[1], plan.reals[2],
+                              plan.reals[3], seed, plan.reals[4], plan.reals[5], negatives, code, plan.reals[10],
+                              plan.reals[11], plan.reals[12])
+    var training = host_archive_exact_pack(members[plan.blocks[ARCHIVE_UMAP_TRAINING]], "<f4", context)
+    var embedding = host_archive_exact_pack(members[plan.blocks[ARCHIVE_UMAP_EMBEDDING]], "<f4", context)
     py_setitem(fields, nk[].k_n_neighbors, neighbors)
     py_setitem(fields, nk[].k_n_components, components)
-    py_setitem(fields, nk[].k_min_dist, Float64(py=values[0]))
-    py_setitem(fields, nk[].k_spread, Float64(py=values[1]))
+    py_setitem(fields, nk[].k_min_dist, plan.reals[0])
+    py_setitem(fields, nk[].k_spread, plan.reals[1])
     py_setitem(fields, nk[].k_n_epochs, PythonObject(None) if automatic_epochs else PythonObject(epochs))
     py_setitem(fields, nk[].k_random_state, seed)
-    py_setitem(fields, nk[].k_set_op_mix_ratio, Float64(py=values[2]))
-    py_setitem(fields, nk[].k_local_connectivity, Float64(py=values[3]))
+    py_setitem(fields, nk[].k_set_op_mix_ratio, plan.reals[2])
+    py_setitem(fields, nk[].k_local_connectivity, plan.reals[3])
     py_setitem(fields, nk[].k_metric, metric)
     py_setitem(fields, nk[].k_init, initialization)
-    py_setitem(fields, nk[].k_learning_rate, Float64(py=values[4]))
-    py_setitem(fields, nk[].k_repulsion_strength, Float64(py=values[5]))
+    py_setitem(fields, nk[].k_learning_rate, plan.reals[4])
+    py_setitem(fields, nk[].k_repulsion_strength, plan.reals[5])
     py_setitem(fields, nk[].k_negative_sample_rate, negatives)
     py_setitem(fields, nk[].k_a, PythonObject(a_saved) if have_a else PythonObject(None))
     py_setitem(fields, nk[].k_b, PythonObject(b_saved) if have_b else PythonObject(None))
@@ -1433,8 +1360,8 @@ def host_archive_umap(cls: PythonObject, arrays: PythonObject, path: PythonObjec
     var store = py_call(py_item(context, nk[].k_array_type), "f")
     _ = py_call(store.frombytes, py_call(embedding._mv.cast, "B"))
     py_setitem(fields, nk[].k_embedding_, classical_wrap_array(store, embedding.shape, "<f4", String(embedding.order), context))
-    py_setitem(fields, nk[].k_n_features_in_, Int(py=training.shape[1]))
-    py_setitem(fields, nk[].k_input_copied_, classical_i64(meta, 6) != 0)
+    py_setitem(fields, nk[].k_n_features_in_, members[plan.blocks[ARCHIVE_UMAP_TRAINING]].layout.shape[1])
+    py_setitem(fields, nk[].k_input_copied_, plan.ints[6] != 0)
     return model
 
 
@@ -2145,6 +2072,10 @@ def host_archive_refusal_in(text: String, members: List[NativeArchiveDecoded], p
         elif part.startswith("F:"):
             var bits = Int64(atol(String(part.split(":")[1])))
             result += host_archive_float_repr(bitcast[DType.float64](bits))
+        elif part.startswith("I:"):
+            # repr(int(value)) of a finite float (UMAP's saved metric code).
+            var bits = Int64(atol(String(part.split(":")[1])))
+            result += _archive_builtin_repr(py_call(builtin_types()[].t_int, PythonObject(bitcast[DType.float64](bits))))
         elif part.startswith("S:"):
             result += host_archive_sorted(tables[Int(atol(String(part.split(":")[1])))])
         elif part.startswith("L:"):
@@ -2671,6 +2602,9 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn.gpc.v1":
         _host_archive_admit(members, context)
         result.value = host_archive_gpc(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-umap-1":
+        _host_archive_admit(members, context)
+        result.value = host_archive_umap(cls, members, path, context, print_mode)
     elif (fmt == "mojolearn-iforest-1" and public) or fmt == "mojolearn-iforest-2":
         _host_archive_admit(members, context)
         result.value = host_archive_public_iforest(cls, members, path, context, print_mode, fmt == "mojolearn-iforest-2")
@@ -2748,8 +2682,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_ann(cls, arrays, fmt, path, context)
     elif fmt == "mojolearn-hdbscan-2":
         model = host_archive_hdbscan(cls, arrays, path, context)
-    elif fmt == "mojolearn-umap-1":
-        model = host_archive_umap(cls, arrays, path, context)
     elif fmt == "mojolearn-svc-1" or fmt == "mojolearn-svr-1":
         model = host_archive_svm(cls, arrays, fmt == "mojolearn-svc-1", path, context)
     else:

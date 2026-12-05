@@ -31,8 +31,9 @@ from core.native_archive_linear import native_archive_field_index
 from core.native_archive_scalar_text import archive_data_word, archive_bytes_repr, archive_scalar_text
 from core.native_archive_unicode import archive_text_equal, archive_text_string
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
-from std.math import isfinite
+from std.math import isfinite, trunc
 from core.host_finite_scan import host_finite_status
+from umap.host_archive_native_run import _umap_whole, _umap_real
 from core.host_archive_impl import host_archive_unique_i32, host_archive_mean_f64
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 
@@ -795,6 +796,11 @@ def native_archive_cd_plan(members: List[NativeArchiveDecoded], numpy: Bool, pri
     plan.reals = [archive_f64(members[hyper], 0), ratio, archive_f64(members[hyper], 2),
                   archive_f64(members[intercept], 0)]
     return plan^
+
+
+def archive_repr_int_of(value: Float64) -> String:
+    """`repr(int(value))` of a finite Python float (filled by the adapter)."""
+    return archive_mark() + "I:" + String(Int(bitcast[DType.int64](value))) + archive_mark()
 
 
 def archive_sorted_table(index: Int) -> String:
@@ -1823,3 +1829,166 @@ def native_archive_gpc_tail(members: List[NativeArchiveDecoded], mut plan: Nativ
     plan.blocks.append(factors)
     plan.blocks.append(pis)
     plan.blocks.append(wsrs)
+
+
+# ---- UMAP load (`mojolearn-umap-1`; lane ARCH2) ----
+# blocks: training, embedding. ints: the seven meta words, then the metric code and the config's n_epochs (0 when
+# automatic). reals: the six saved controls (float32 widened), then extras' four words as read (code, p, a, b; the
+# defaults -1, 2, 0, 0 without the member), then the validated p, a, b. flags: the saved mode (ARCHIVE_MODE_*) and
+# the ARCHIVE_UMAP_* bits.
+comptime ARCHIVE_UMAP_HAVE_A = 4
+comptime ARCHIVE_UMAP_HAVE_B = 8
+comptime ARCHIVE_UMAP_MINKOWSKI_KWDS = 16
+comptime ARCHIVE_UMAP_INIT_ARRAY = 32     # the saved init is 'array', published as 'spectral'
+comptime ARCHIVE_UMAP_TRAINING = 0
+comptime ARCHIVE_UMAP_EMBEDDING = 1
+
+
+def _archive_umap_repr(value: Float64) -> String:
+    return archive_repr_float(value)
+
+
+def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                             metric_names: List[String], metric_codes: List[Int],
+                             ancestry: ArchiveClass) raises -> NativeArchivePlan:
+    """UMAP.load (the old `host_archive_umap`, in its order and words): the
+    vector sizes, the init / extras / metric reads, `int(extras[0])`, the
+    constructor's validation of the saved controls (`UMAP._parameters`, then
+    `_extras`; the metric names are the connected table, refusal table 0),
+    the saving class, the saved mode, the config round trip, then the
+    training and embedding shapes."""
+    var plan = NativeArchivePlan()
+    var meta = archive_exact(members, "meta", "<i8")
+    var controls = archive_exact(members, "controls", "<f4")
+    if members[meta].layout.count != 7 or members[controls].layout.count != 6:
+        raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " meta and "
+                    + String(members[controls].layout.count) + " control fields; 7 and 6 are needed")
+    var words = _archive_words_i64(members[meta])
+    var neighbors = words[0]
+    var components = words[1]
+    var epochs = words[2]
+    var seed = words[3]
+    var negatives = words[4]
+    var automatic_epochs = words[5] != 0
+    var saved = List[Float64](capacity=6)
+    for i in range(6):  # small-loop(controls): the six saved float32 controls
+        saved.append(archive_f32(members[controls], i))
+    var initialization = archive_text_points(members, "init", numpy, print_mode)
+    var extras_code = Float64(-1.0)
+    var power_saved = Float64(2.0)
+    var a_saved = Float64(0.0)
+    var b_saved = Float64(0.0)
+    var extras = native_archive_field_index(members, "extras")
+    if extras >= 0:
+        extras = archive_exact(members, "extras", "<f8")
+        if members[extras].layout.count != 4:
+            raise Error(archive_where() + " holds " + String(members[extras].layout.count) + " extras; 4 are needed")
+        extras_code = archive_f64(members[extras], 0)
+        power_saved = archive_f64(members[extras], 1)
+        a_saved = archive_f64(members[extras], 2)
+        b_saved = archive_f64(members[extras], 3)
+    var metric = archive_text_points(members, "metric", numpy, print_mode)
+    # int(extras[0]), as the loader's constructor arguments evaluated it.
+    if extras_code != extras_code:
+        raise Error("ValueError: cannot convert float NaN to integer")
+    if not isfinite(extras_code):
+        raise Error("OverflowError: cannot convert float infinity to integer")
+    # int() truncates toward zero; the truncated value compared with small codes needs no Int conversion.
+    var saved_code = trunc(extras_code)
+    var minkowski_kwds = saved_code == 9.0
+    var init_array = archive_text_equal(initialization, "array")
+    var have_a = a_saved > 0
+    var have_b = b_saved > 0
+    # The constructor's validation (`UMAP._parameters`, then `_extras`).
+    _ = _umap_whole(neighbors, "n_neighbors", 2, ARCHIVE_INT_MAX)
+    _ = _umap_whole(components, "n_components", 1, 32)
+    var config_epochs = 0 if automatic_epochs else _umap_whole(epochs, "n_epochs", 1, ARCHIVE_INT_MAX)
+    _ = _umap_whole(seed, "random_state", 0, ARCHIVE_INT_MAX)
+    var min_dist = _umap_real(saved[0], "min_dist")
+    var spread = _umap_real(saved[1], "spread")
+    var mix = _umap_real(saved[2], "set_op_mix_ratio")
+    var connectivity = _umap_real(saved[3], "local_connectivity")
+    var rate = _umap_real(saved[4], "learning_rate")
+    var repulsion = _umap_real(saved[5], "repulsion_strength")
+    _ = _umap_whole(negatives, "negative_sample_rate", 0, 2147483647)
+    if rate <= 0:
+        raise Error("ValueError: UMAP learning_rate must be positive")
+    if repulsion < 0:
+        raise Error("ValueError: UMAP repulsion_strength must be nonnegative")
+    if not (min_dist >= 0 and min_dist <= spread) or spread <= 0:
+        raise Error("ValueError: UMAP requires 0 <= min_dist <= spread and spread > 0")
+    if not (mix >= 0 and mix <= 1):
+        raise Error("ValueError: UMAP set_op_mix_ratio must be in [0, 1]")
+    if connectivity < 0:
+        raise Error("ValueError: UMAP local_connectivity must be >= 0")
+    var code = archive_table_code(metric, metric_names, metric_codes)
+    if code < 0 and not _archive_listed(metric, metric_names):
+        raise Error("ValueError: UMAP metric=" + archive_repr_text("metric") + " is not supported; the kNN computes "
+                    + archive_sorted_table(0) + " (a callable, and every other name, is refused by name)")
+    var power = Float64(2.0)
+    if code == 9:
+        power = _umap_real(power_saved if minkowski_kwds else Float64(2.0), "metric_kwds['p']")
+        if not power > 0:
+            raise Error("ValueError: UMAP minkowski p must be positive")
+    elif minkowski_kwds:
+        raise Error("ValueError: UMAP metric_kwds ['p'] are not used by metric=" + archive_repr_text("metric"))
+    if have_a != have_b:
+        raise Error("ValueError: UMAP a and b must be given together")
+    var a = Float64(0.0)
+    var b = Float64(0.0)
+    if have_a:
+        a = _umap_real(a_saved, "a")
+        b = _umap_real(b_saved, "b")
+        if not (a > 0 and b > 0):
+            raise Error("ValueError: UMAP a and b must be positive")
+    # 'multi_component' last, as the constructor's chain (bindings/umap_parameters_native_door.mojo
+    # `umap_extras_fields`): a model saved with it loads; the three released names test what they did.
+    if (not init_array and not archive_text_equal(initialization, "spectral")
+            and not archive_text_equal(initialization, "random") and not archive_text_equal(initialization, "pca")
+            and not archive_text_equal(initialization, "multi_component")):
+        raise Error("ValueError: UMAP init=" + archive_repr_text("init")
+                    + " must be 'spectral', 'multi_component', 'random', 'pca' or an array")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    var mode = archive_mode(members, numpy, print_mode)
+    # The config round trip: (neighbors, components, n_epochs, the six controls, seed, negatives, code, p, a, b)
+    # validated against the same fields as saved (Python's tuple equality, element by element).
+    var same = (config_epochs == epochs and min_dist == saved[0] and spread == saved[1] and mix == saved[2]
+                and connectivity == saved[3] and rate == saved[4] and repulsion == saved[5]
+                and Float64(code) == saved_code and power == power_saved and a == a_saved and b == b_saved)
+    if not same:
+        var head = "(" + String(neighbors) + ", " + String(components) + ", "
+        var saved_text = (head + String(epochs) + ", " + _archive_umap_repr(saved[0]) + ", " + _archive_umap_repr(saved[1])
+                          + ", " + _archive_umap_repr(saved[2]) + ", " + _archive_umap_repr(saved[3]) + ", " + String(seed)
+                          + ", " + _archive_umap_repr(saved[4]) + ", " + _archive_umap_repr(saved[5]) + ", "
+                          + String(negatives) + ", " + archive_repr_int_of(extras_code) + ", "
+                          + _archive_umap_repr(power_saved) + ", " + _archive_umap_repr(a_saved) + ", "
+                          + _archive_umap_repr(b_saved) + ")")
+        var config_text = (head + String(config_epochs) + ", " + _archive_umap_repr(min_dist) + ", "
+                           + _archive_umap_repr(spread) + ", " + _archive_umap_repr(mix) + ", "
+                           + _archive_umap_repr(connectivity) + ", " + String(seed) + ", " + _archive_umap_repr(rate)
+                           + ", " + _archive_umap_repr(repulsion) + ", " + String(negatives) + ", " + String(code)
+                           + ", " + _archive_umap_repr(power) + ", " + _archive_umap_repr(a) + ", "
+                           + _archive_umap_repr(b) + ")")
+        raise Error(archive_where() + " controls " + saved_text + " do not survive validation as " + config_text)
+    var training = archive_exact(members, "training", "<f4")
+    var embedding = archive_exact(members, "embedding", "<f4")
+    ref ts = members[training].layout.shape
+    ref es = members[embedding].layout.shape
+    if len(ts) != 2 or len(es) != 2 or es[0] != ts[0] or es[1] != components:
+        raise Error(archive_where() + " training " + archive_shape_text(ts) + " and embedding "
+                    + archive_shape_text(es) + " do not agree with n_components=" + String(components))
+    plan.blocks = [training, embedding]
+    words.append(code)
+    words.append(config_epochs)
+    plan.ints = words^
+    plan.reals = saved^
+    plan.reals.append(extras_code)
+    plan.reals.append(power_saved)
+    plan.reals.append(a_saved)
+    plan.reals.append(b_saved)
+    plan.reals.append(power)
+    plan.reals.append(a)
+    plan.reals.append(b)
+    plan.flags = (mode | (ARCHIVE_UMAP_HAVE_A if have_a else 0) | (ARCHIVE_UMAP_HAVE_B if have_b else 0)
+                  | (ARCHIVE_UMAP_MINKOWSKI_KWDS if minkowski_kwds else 0) | (ARCHIVE_UMAP_INIT_ARRAY if init_array else 0))
+    return plan^
