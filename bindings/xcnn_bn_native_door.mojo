@@ -7,7 +7,9 @@ beta), the running statistics (resident under G3, read back lazily by the
 layer's properties), the host or `_m` entry and the fitted fields are made
 here, by the Python body's rules and with its entries and residency bits,
 so no bit moves. The Python `backward` reads the same fields (`_aux`,
-`_aux_dev`, `_mode`, `_x3shape`, `_xdev`, `_xdev_dev`, `_shape`, `_x`).
+`_mode`, `_x3shape`, `_xdev`, `_xdev_dev`, `_shape`, `_x`). The resident
+arrays and the device-state bits that were `_run_dev`, `_aux_dev` and
+`_g_dev` are the native owner's in `_dev` (lane XCS, wave 7).
 """
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields, py_contains
@@ -15,16 +17,23 @@ from bindings.xcnn_common_door import (
     xcnn_device_word,
     XCNN_F_LAYER_IO, xcnn_builtins, xcnn_entries, xcnn_word, xcnn_ptr, xcnn_mixed, xcnn_idn, xcnn_resident, xcnn_shape,
     xcnn_size, xcnn_tuple, xcnn_is_t, xcnn_on_dev, xcnn_new, xcnn_host_f32, xcnn_f32, xcnn_reshape, xcnn_addr,
-    xcnn_dev, xcnn_dev_get, xcnn_dev_upload, xcnn_dev_has, xcnn_dev_handle, xcnn_download, xcnn_slice_f32,
+    xcnn_slice_f32,
     xcnn_put_f32, xcnn_shape_text,
 )
 from bindings.mode_metadata_native_door import _fields
 from bindings.neural_block_admission_door import neural_plain_value
 from bindings.native_loaded_module_door import NativeModules
 from bindings.sequential_admission_door import sequential_admit_value
-from bindings.xcnn_common_door import xcnn_out_new, xcnn_dev_fields, xcnn_ref, xcnn_device_init
+from bindings.xcnn_common_door import xcnn_out_new, xcnn_ref, xcnn_device_init
 from bindings.xcnn_common_door import xcnn_state_mapping
-from bindings.xcnn_common_door import xcnn_plain_scalar, xcnn_exact, xcnn_dev_get_f, XT_BOOL
+from bindings.xcnn_common_door import xcnn_plain_scalar, xcnn_exact, XT_BOOL
+# lane XCS (wave 7): the layer's resident table and its device-state bits (the running block uploaded, the aux slot
+# of the last resident forward, the pending dgamma / dbeta) are the native owner's (x_cnn/resident_table.mojo)
+from bindings.xcnn_common_door import (
+    xcnn_res, xcnn_res_peek, xcnn_res_on, xcnn_res_bit, xcnn_res_mark, xcnn_res_get, xcnn_res_upload,
+    xcnn_res_handle, xcnn_res_download, xcnn_owner_admit, xcnn_owner_on,
+)
+from x_cnn.resident_table import XR_RUNNING_LIVE, XR_AUX_LIVE, XR_GRAD_AUX0, XR_GRAD_AUX1
 from std.python._cpython import GILReleased
 from x_cnn.door_run import xcnn_run_fill_f32
 from x_cnn.bn_run import (
@@ -64,17 +73,13 @@ def _bn_admit(layer: PythonObject, context: PythonObject) raises -> PythonObject
         # are what the scan admits at its first test; it runs for the rest
         if not xcnn_plain_scalar(value):
             neural_plain_value(mods, value, 0, context)
-    for name in ["_run_dev", "_xdev_dev"]:  # driver-loop: resident owner metadata retained by forward
-        var owner = py_get(fields, PythonObject(name))
-        if owner is not None:
-            _ = xcnn_dev_fields(owner, context)
-    var b = xcnn_builtins()
-    for name in ["_g_dev", "_aux_dev"]:  # driver-loop: resident auxiliary buffer state
-        var pending = py_get(fields, PythonObject(name))
-        if pending is not None:
-            if py_type(pending) is not b.tuple or len(pending) != 2 or py_type(pending[1]) is not b.int or Int(py=pending[1]) < 1:
-                raise Error("TypeError: batch normalization pending state requires native owner/handle metadata")
-            _ = xcnn_dev_fields(pending[0], context)
+    # lane XCS (wave 7): `_run_dev`, `_g_dev` and `_aux_dev` are bits of the layer's native owner now
+    # (x_cnn/resident_table.mojo), so there is no Python metadata of theirs to admit; the owner a forward retained for
+    # its input (`_xdev_dev`: this layer's, or a BasicBlock's) is admitted as before (either owner form)
+    var nk = xcnn_keys()
+    var owner = py_get(fields, nk[].k__xdev_dev)
+    if owner is not None:
+        xcnn_owner_admit(owner, context)
     return fields
 
 
@@ -107,7 +112,8 @@ def _bn_init(layer: PythonObject, args: PythonObject, context: PythonObject) rai
     _set(fields, "running_mean_", xcnn_host_f32([count], context) if track else PythonObject(None))
     _set(fields, "running_var_", _ones(count, context) if track else PythonObject(None))
     _set(fields, "training", PythonObject(True))
-    _set(fields, "_run_dev", PythonObject(None))
+    # lane XCS: no `_run_dev` field (the running block's residency is a bit of the native owner, which a new layer
+    # does not have yet)
     _set(fields, "_run_stale", PythonObject(False))
     return PythonObject(None)
 
@@ -121,10 +127,14 @@ def _sync_running(fields: PythonObject, context: PythonObject) raises:
     if not _truth(py_get(fields, nk[].k__run_stale, PythonObject(False))):
         return
     _set(fields, "_run_stale", PythonObject(False))
-    var dev = py_get(fields, nk[].k__run_dev)
-    if dev is not None and xcnn_dev_has(dev, "running"):
+    # lane XCS: the owner the block was uploaded to is the layer's native owner with its running bit set (was
+    # `_run_dev`, the `_Dev` it was uploaded to, holding "running"); after a device move the new owner has no bit and
+    # nothing is read back, as the emptied old `_Dev` had no "running"
+    var dev = xcnn_res_peek(fields)
+    var rh = xcnn_res_handle(dev, "running") if xcnn_res_bit(dev, XR_RUNNING_LIVE) else 0
+    if rh != 0:
         var c = Int(py=py_item(fields, nk[].k_num_features))
-        var r = xcnn_download(dev, xcnn_dev_handle(dev, "running"), 2 * c, context)
+        var r = xcnn_res_download(dev, rh, 2 * c, context)
         _set(fields, "running_mean_", xcnn_slice_f32(r, 0, c, context))
         _set(fields, "running_var_", xcnn_slice_f32(r, c, c, context))
 
@@ -148,21 +158,23 @@ def _set_running(fields: PythonObject, running: PythonObject, context: PythonObj
     var c = Int(py=py_item(fields, nk[].k_num_features))
     _sync_running(fields, context)
     _set(fields, "running_mean_", xcnn_slice_f32(running, 0, c, context))
-    _set(fields, "_run_dev", PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_RUNNING_LIVE, False)   # was `_run_dev = None` (lane XCS)
     _sync_running(fields, context)
     _set(fields, "running_var_", xcnn_slice_f32(running, c, c, context))
-    _set(fields, "_run_dev", PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_RUNNING_LIVE, False)   # was `_run_dev = None`
 
 
 def _grads_host(fields: PythonObject, context: PythonObject) raises:
     """`_grads_host()`: the pending resident dgamma / dbeta read back."""
     var nk = xcnn_keys()
-    var pend = py_get(fields, nk[].k__g_dev)
-    if pend is None:
+    # lane XCS: pending in slot "aux0" / "aux1" of the layer's native owner by its bit (was `_g_dev`, (dev, handle))
+    var dev = xcnn_res_peek(fields)
+    var slot = 0 if xcnn_res_bit(dev, XR_GRAD_AUX0) else (1 if xcnn_res_bit(dev, XR_GRAD_AUX1) else -1)
+    if slot < 0:
         return
-    _set(fields, "_g_dev", PythonObject(None))
+    xcnn_res_mark(dev, XR_GRAD_AUX0 | XR_GRAD_AUX1, False)   # was `_g_dev = None`, before the read-back
     var c = Int(py=py_item(fields, nk[].k_num_features))
-    var aux = xcnn_download(pend[0], pend[1], 2 + 7 * c, context)
+    var aux = xcnn_res_download(dev, xcnn_res_handle(dev, "aux" + String(slot)), 2 + 7 * c, context)
     var gb = xcnn_slice_f32(aux, 2 + 3 * c, c, context)
     var gw = xcnn_slice_f32(aux, 2 + 4 * c, c, context)
     if not _truth(py_item(fields, nk[].k_affine)):
@@ -233,32 +245,33 @@ def _finish(fields: PythonObject, running: PythonObject, context: PythonObject) 
 def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObject, xh: PythonObject, yh: PythonObject,
                  n: Int, c: Int, hw: Int, dev_y: Bool, context: PythonObject) raises -> PythonObject:
     """`_forward_res`: G3, the running statistics and aux resident."""
-    var dev = xcnn_dev(layer, entries, context)
+    # lane XCS (wave 7): the layer's native owner (was the Python `_Dev`); `_run_dev`, `_g_dev`, `_aux_dev` are its
+    # bits, written where the fields were written (after the upload / the run)
+    var dev = xcnn_res(fields, entries, context)
     var prepared = _prep(fields, False, context)
     var aux = prepared.aux
     var batch_stats = prepared.batch_stats
     var nk = xcnn_keys()
     var k = 1 - Int(py=py_get(fields, nk[].k__aux_k, PythonObject(1)))
     var name = "aux" + String(k)
-    var pend = py_get(fields, nk[].k__g_dev)
-    var table = py_item(_fields(dev), nk[].k_h)
-    var cur = py_get(table, PythonObject(name))
-    if pend is not None and cur is not None and Bool(py=pend[1] == cur[0]):
+    # `_g_dev[1] == h[name][0]`: the pending gradients sit in the aux slot this forward reuses
+    var pending_here = xcnn_res_bit(dev, XR_GRAD_AUX0 if k == 0 else XR_GRAD_AUX1) and xcnn_res_handle(dev, name) != 0
+    if pending_here:
         _grads_host(fields, context)   # unread gradients in the array this forward reuses
     # lane fb15-sync-counts: the resident aux array only; the forward entry
     # copies the host block into it on its own stream (was RES_UPLOAD: one
     # more entry crossing and one more wait per forward)
-    var ah = xcnn_dev_get_f(fields, entries, name, bn_run_aux_count(c), context)   # `fields` is this layer's
-    var run_dev = py_get(fields, nk[].k__run_dev)
+    var ah = xcnn_res_get(fields, entries, name, bn_run_aux_count(c), context)   # `fields` is this layer's
     # The running block's upload is its own crossing once per device, then
-    # `_run_dev`, then the entry, as at f2ed0dbf1e (audit lane ACNN second
-    # run: a failed upload or entry leaves `_run_dev` as the old door left it;
-    # the steady state uploads nothing, one GIL window per forward).
-    if run_dev is None or run_dev is not dev or not xcnn_dev_has(dev, "running"):
+    # the running bit (was `_run_dev`), then the entry, as at f2ed0dbf1e (audit
+    # lane ACNN second run: a failed upload or entry leaves the bit as the old
+    # door left `_run_dev`; the steady state uploads nothing, one GIL window
+    # per forward).
+    if not xcnn_res_bit(dev, XR_RUNNING_LIVE) or xcnn_res_handle(dev, "running") == 0:
         var r = _running(fields, context)
-        _ = xcnn_dev_upload(layer, entries, "running", r, context)
-        _set(fields, "_run_dev", dev)
-    var rh = xcnn_dev_handle(dev, "running")
+        _ = xcnn_res_upload(fields, entries, "running", r, context)
+        xcnn_res_mark(dev, XR_RUNNING_LIVE, True)   # was `_run_dev = dev`
+    var rh = PythonObject(xcnn_res_handle(dev, "running"))
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(yh), xcnn_word(rh), xcnn_word(ah), xcnn_ptr(aux)]
     var py = Python()
@@ -270,7 +283,7 @@ def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObjec
         _set(fields, "_run_stale", PythonObject(True))
     _set(fields, "_aux_k", PythonObject(k))
     _set(fields, "_aux", aux)
-    _set(fields, "_aux_dev", Python.tuple(dev, ah))
+    xcnn_res_mark(dev, XR_AUX_LIVE, True)   # was `_aux_dev = (dev, ah)`: slot "aux<_aux_k>" of this owner
     _set(fields, "_mode", PythonObject(batch_stats))
     _set(fields, "_x3shape", Python.tuple(n, c, hw))
     return aux
@@ -282,7 +295,7 @@ def xcnn_bn_forward_dev(layer: PythonObject, fields: PythonObject, entries: Pyth
     var nk = xcnn_keys()
     if _truth(py_item(fields, nk[].k_track_running_stats)) and xcnn_resident(entries, context):
         return _forward_res(layer, fields, entries, xh, yh, n, c, hw, dev_y, context)
-    _set(fields, "_aux_dev", PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_AUX_LIVE, False)   # was `_aux_dev = None` (lane XCS)
     var prepared = _prep(fields, True, context)
     var aux = prepared.aux
     var running = prepared.running
@@ -331,7 +344,7 @@ def _bn_forward_admitted(layer: PythonObject, fields: PythonObject, x: PythonObj
             _set(fields, "_xdev", x.h)
             _set(fields, "_x", PythonObject(None))
             _set(fields, "_shape", xcnn_tuple(shape))
-            _set(fields, "_xdev_dev", xcnn_dev(layer, b, context))
+            _set(fields, "_xdev_dev", xcnn_res(fields, b, context))   # the layer's native owner (lane XCS)
             _set(fields, "_xt", x)  # keeps the resident words alive for the backward
             return y
     _set(fields, "_xt", PythonObject(None))
@@ -350,13 +363,13 @@ def _bn_forward_admitted(layer: PythonObject, fields: PythonObject, x: PythonObj
         # counter (audit lane ACNN second run: FW-CNN made it the first step
         # of the forward's one run, after the counter, so a device error in
         # the upload left num_batches_tracked_ moved; at f2ed0dbf1e it did not)
-        var xh = xcnn_dev_upload(layer, b, "x", x3, context)
+        var xh = xcnn_res_upload(fields, b, "x", x3, context)   # lane XCS: the layer's native owner
         _ = xcnn_bn_forward_dev(layer, fields, b, xh, xcnn_addr(y), n, c, hw, False, context)
         _ = y  # keep the Python object alive through the native call above
         _set(fields, "_xdev", xh)
         _set(fields, "_x", PythonObject(None))
         _set(fields, "_shape", xcnn_tuple(shape))
-        _set(fields, "_xdev_dev", xcnn_dev(layer, b, context))
+        _set(fields, "_xdev_dev", xcnn_res(fields, b, context))
         return _host_result(y, shape)
     var prepared = _prep(fields, True, context)
     var aux = prepared.aux
@@ -372,7 +385,7 @@ def _bn_forward_admitted(layer: PythonObject, fields: PythonObject, x: PythonObj
     _ = y  # keep the Python object alive through the native call above
     _ = x3  # keep the Python object alive through the native call above
     _finish(fields, running, context)
-    _set(fields, "_aux_dev", PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_AUX_LIVE, False)   # was `_aux_dev = None` (lane XCS)
     _set(fields, "_x", x3)
     _set(fields, "_aux", aux)
     _set(fields, "_shape", xcnn_tuple(shape))
@@ -409,7 +422,7 @@ def _shape_words(value: PythonObject, context: PythonObject) raises -> List[Int]
 
 
 def _backward_grads(fields: PythonObject, aux: PythonObject, c: Int, context: PythonObject) raises:
-    _set(fields, "_g_dev", PythonObject(None))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_GRAD_AUX0 | XR_GRAD_AUX1, False)   # was `_g_dev = None` (lane XCS)
     var nk = xcnn_keys()
     var affine = _truth(py_item(fields, nk[].k_affine))
     _set(fields, "grad_bias_", xcnn_slice_f32(aux, 2 + 3 * c, c, context) if affine else xcnn_host_f32([c], context))
@@ -424,21 +437,22 @@ def _backward_execute(layer: PythonObject, fields: PythonObject, entries: Python
     var c = Int(py=py_item(fields, nk[].k_num_features))
     bn_run_check_saved(shape, c)
     var stats = 1 if _truth(py_item(fields, nk[].k__mode)) else 0
-    var ad = py_get(fields, nk[].k__aux_dev)
-    if ad is not None:
-        var b = xcnn_builtins()
-        if py_type(ad) is not b.tuple or len(ad) != 2 or py_type(ad[1]) is not b.int:
-            raise Error("TypeError: batch normalization aux state requires native owner/handle metadata")
-    if (dev_x and ad is not None and py_item(_fields(ad[0]), nk[].k_b) is py_item(entries, nk[].k_module)
+    # lane XCS: the forward's resident aux is slot "aux<_aux_k>" of the layer's native owner, named by its bit (was
+    # `_aux_dev`, (dev, handle)); the pending gradients are that slot's bit (was `_g_dev = _aux_dev`)
+    var dev = xcnn_res_peek(fields)
+    var aux_live = xcnn_res_bit(dev, XR_AUX_LIVE)
+    if (dev_x and aux_live and xcnn_res_on(dev, entries)
             and _truth(py_item(fields, nk[].k_track_running_stats)) and xcnn_resident(entries, context)):
-        _set(fields, "_g_dev", PythonObject(None))
+        var k = Int(py=py_get(fields, nk[].k__aux_k, PythonObject(1)))
+        var slot_bit = XR_GRAD_AUX0 if k == 0 else XR_GRAD_AUX1
+        xcnn_res_mark(dev, XR_GRAD_AUX0 | XR_GRAD_AUX1, False)   # was `_g_dev = None`
         var key = xcnn_ref(entries)
-        var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_word(ad[1])]
+        var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_res_handle(dev, "aux" + String(k))]
         var py = Python()
         with GILReleased(py):
             bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], True, True, dev_g, dev_dx, shape, c,
                                    stats)
-        _set(fields, "_g_dev", ad)
+        xcnn_res_mark(dev, slot_bit, True)   # was `_g_dev = _aux_dev`
         return
     var original = xcnn_f32(py_item(fields, nk[].k__aux), "saved batch normalization aux", context)
     if Int(py=original.size) != bn_run_aux_count(c):
@@ -478,7 +492,9 @@ def _bn_backward_admitted(layer: PythonObject, fields: PythonObject, gradient: P
     var entries = xcnn_entries(layer, fields, context)
     var owner = py_get(fields, nk[].k__xdev_dev)
     var xh = py_get(fields, nk[].k__xdev)
-    var resident_x = xh is not None and owner is not None and py_item(_fields(owner), nk[].k_b) is py_item(entries, nk[].k_module) and xcnn_mixed(entries)
+    # lane XCS: `owner` is this layer's native owner or, under a BasicBlock chain, the block's (either form until the
+    # block's door moves): `xcnn_owner_on` is the old `owner.b is module`
+    var resident_x = xh is not None and owner is not None and xcnn_owner_on(owner, entries) and xcnn_mixed(entries)
     if (xcnn_on_dev(entries, gradient, context) and xcnn_idn(entries, XCNN_F_LAYER_IO)
             and resident_x and xcnn_size(xcnn_shape(gradient)) == xcnn_size(saved)):
         var result = xcnn_out_new(entries, shape, context)
@@ -515,7 +531,7 @@ def xcnn_bn_layers(layer: PythonObject, operation: Int, args: PythonObject, cont
         if operation == XCNN_OPN_BN_RUNNING_SET:
             sequential_admit_value(args[1], context)
             _set(fields, name, args[1])
-            _set(fields, "_run_dev", PythonObject(None))
+            xcnn_res_mark(xcnn_res_peek(fields), XR_RUNNING_LIVE, False)   # was `_run_dev = None` (lane XCS)
             return PythonObject(None)
         return py_get(fields, PythonObject(name))
     if operation == XCNN_OPN_BN_GRAD_GET or operation == XCNN_OPN_BN_GRAD_SET:
@@ -617,8 +633,8 @@ def xcnn_bn_load_prepare(layer: PythonObject, state: PythonObject, context: Pyth
         py_setitem(values, PythonObject(arrays[k] + "_"), xcnn_slice_f32(given, 0, count, context))
     if track:
         py_setitem(values, "num_batches_tracked_", PythonObject(Int(py=sd["num_batches_tracked"])))
-        py_setitem(values, "_run_dev", PythonObject(None))
-        # The device copy is dropped, so nothing is left to read back.
+        # The device copy is dropped (lane XCS: the owner's running bit, cleared by the commit when it writes
+        # `_run_stale`; was the `_run_dev = None` entry here), so nothing is left to read back.
         py_setitem(values, "_run_stale", PythonObject(False))
     return Python.tuple(fields, values)
 
@@ -630,3 +646,7 @@ def xcnn_bn_load_commit(prepared: PythonObject) raises:
     var keys = py_call(xcnn_builtins().list, values.keys())
     for k in range(len(keys)):  # driver-loop: over the checked state fields
         _set(fields, String(keys[k]), values[keys[k]])
+    # lane XCS: the running block's device copy dropped with the loaded statistics (was the `_run_dev = None` value,
+    # written in this loop just before `_run_stale`)
+    if py_contains(values, PythonObject("_run_stale")):
+        xcnn_res_mark(xcnn_res_peek(fields), XR_RUNNING_LIVE, False)

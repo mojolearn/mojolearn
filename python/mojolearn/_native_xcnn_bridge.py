@@ -242,7 +242,8 @@ def register(**tables):
             if type(descriptor) is not BuiltinFunctionType:
                 raise TypeError("CNN storage requires its native finalizer descriptor")
             cls.__del__ = descriptor(MethodType(_ENTRY, (context, "tensor_finalize")))
-            tables["xcnn_dev_class"].__del__ = descriptor(MethodType(_ENTRY, (context, "dev_finalize")))
+            # TOMBSTONE (lane XCS, wave 7): the `_Dev` class's `dev_finalize` finalizer is deleted with the class
+            # (the native owner bindings/xcnn_resident_owner_pack.mojo frees its arrays itself).
             context["xcnn_tensor_finalizer"] = vars(cls)["__del__"]
 
 

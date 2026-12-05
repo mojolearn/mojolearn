@@ -18,10 +18,19 @@ from bindings.xcnn_common_door import (
     xcnn_device_word,
     XCNN_F_GROUP, XCNN_F_PAD, XCNN_F_PIN, XCNN_F_LAYER_IO, xcnn_builtins, xcnn_entries, xcnn_ref, xcnn_word, xcnn_ptr, xcnn_mixed,
     xcnn_idn, xcnn_resident, xcnn_shape, xcnn_size, xcnn_tuple, xcnn_is_t, xcnn_on_dev, xcnn_new, xcnn_out_new,
-    xcnn_reshape_t, xcnn_wrap, xcnn_host_of, xcnn_host_f32, xcnn_f32, xcnn_reshape, xcnn_addr, xcnn_dev, xcnn_dev_get,
-    xcnn_dev_upload, xcnn_download, xcnn_slice_f32, xcnn_put_f32, xcnn_readonly, xcnn_writable_copy,
+    xcnn_reshape_t, xcnn_wrap, xcnn_host_of, xcnn_host_f32, xcnn_f32, xcnn_reshape, xcnn_addr,
+    xcnn_slice_f32, xcnn_put_f32, xcnn_readonly, xcnn_writable_copy,
     xcnn_device_init, xcnn_device_inherit,
 )
+# lane XCS (wave 7): the conv layers' and BasicBlock's resident tables and the conv device-state bits (pending dW /
+# db, the pin record) are the native owners' (x_cnn/resident_table.mojo); they were Python `_Dev` objects and the
+# `_gw_dev` / `_gb_dev` / `_pins` fields
+from bindings.xcnn_common_door import (
+    xcnn_res, xcnn_res_peek, xcnn_res_on, xcnn_res_bit, xcnn_res_mark, xcnn_res_get, xcnn_res_upload,
+    xcnn_res_handle, xcnn_res_words, xcnn_res_download,
+)
+from bindings.xcnn_resident_owner_pack import xcnn_resident_is
+from x_cnn.resident_table import XR_GW_PENDING, XR_GB_PENDING, XR_PIN_LIVE, XR_PIN_SET
 from bindings.xcnn_bn_native_door import xcnn_bn_state, xcnn_bn_load_prepare, xcnn_bn_load_commit
 from bindings.xcnn_bn_native_door import xcnn_bn_forward_dev, xcnn_bn_forward, xcnn_bn_layers, xcnn_bn_backward, xcnn_bn_backward_dev, _bn_admit
 from x_cnn.conv_run import (
@@ -261,39 +270,39 @@ def _conv_weights_commit(layer: PythonObject, fields: PythonObject, new_w: Pytho
     var nk = xcnn_keys()
     _set(fields, "weight_", new_w)
     _set(fields, "bias_", new_b)
-    if py_get(fields, nk[].k__pins) is not None:
+    if xcnn_res_bit(xcnn_res_peek(fields), XR_PIN_SET):   # was `_pins is not None` (lane XCS)
         _pin_weights(layer, fields, xcnn_entries(layer, fields, context), context)
 
 
 def _conv_gradient(fields: PythonObject, weight: Bool, context: PythonObject) raises -> PythonObject:
     # `fields`: the layer's fields, already admitted once by `xcnn_conv_layers`.
     var key = "grad_weight_" if weight else "grad_bias_"
-    var pending_key = "_gw_dev" if weight else "_gb_dev"
-    var pending = py_get(fields, PythonObject(pending_key))
-    if pending is not None:
-        var b = xcnn_builtins()
+    # lane XCS: the pending gradient is the layer's native owner's bit and its "gw" / "gb" slot (was `_gw_dev` /
+    # `_gb_dev`, a (dev, handle) pair)
+    var bit = XR_GW_PENDING if weight else XR_GB_PENDING
+    var dev = xcnn_res_peek(fields)
+    if xcnn_res_bit(dev, bit):
         var nk = xcnn_keys()
-        if py_type(pending) is not b.tuple or len(pending) != 2 or py_type(pending[0]) is not py_item(context, nk[].k_xcnn_dev_class) or py_type(pending[1]) is not b.int:
-            raise Error("TypeError: convolution gradient storage requires native metadata")
         var shape = xcnn_shape(xcnn_f32(py_item(fields, nk[].k_weight_), "weight_", context)) if weight else [Int(py=py_item(fields, nk[].k_out_channels))]
-        var value = xcnn_download(pending[0], pending[1], xcnn_size(shape), context)
+        var value = xcnn_res_download(dev, xcnn_res_handle(dev, "gw" if weight else "gb"), xcnn_size(shape), context)
         if weight and _truth(py_get(fields, nk[].k__gw_1d)):
             shape = [shape[0], shape[1], shape[3]]
         value = xcnn_reshape(value, shape, context)
         _set(fields, key, value)
-        _set(fields, pending_key, PythonObject(None))
+        xcnn_res_mark(dev, bit, False)   # was `_gw_dev` / `_gb_dev` = None
     if not py_contains(fields, PythonObject(key)):
         raise Error("AttributeError: " + key)
     return fields[PythonObject(key)]
 
 
 def _save_gradients(fields: PythonObject, dw: PythonObject, db: PythonObject, context: PythonObject) raises:
+    var dev = xcnn_res_peek(fields)
     _set(fields, "grad_weight_", dw)
-    _set(fields, "_gw_dev", PythonObject(None))
+    xcnn_res_mark(dev, XR_GW_PENDING, False)   # was `_gw_dev = None` (lane XCS)
     _set(fields, "_gw_1d", PythonObject(False))
     var nk = xcnn_keys()
     _set(fields, "grad_bias_", db if _truth(py_item(fields, nk[].k_bias)) else _zeros([Int(py=py_item(fields, nk[].k_out_channels))], context))
-    _set(fields, "_gb_dev", PythonObject(None))
+    xcnn_res_mark(dev, XR_GB_PENDING, False)   # was `_gb_dev = None`
 
 
 # ---------------------------------------------------------------- backward, with both host and resident routes
@@ -418,8 +427,8 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
     if groups == 1 and xcnn_resident(entries, context):
         var pair = _res_w_values(layer, fields, entries, values, context)
         var pw = pair[0]
-        var gwh = xcnn_dev_get(layer, entries, "gw", xcnn_size(ws), context)
-        var gbh = xcnn_dev_get(layer, entries, "gb", outc, context)
+        var gwh = xcnn_res_get(fields, entries, "gw", xcnn_size(ws), context)   # lane XCS: the native owner
+        var gbh = xcnn_res_get(fields, entries, "gb", outc, context)
         var addrs: List[Int] = [xcnn_word(pw) if pw is not None else xcnn_ptr(w),
                                 xcnn_word(grad.h), xcnn_word(gwh), xcnn_word(gbh)]
         var dev_word = 63 if pw is not None else 61
@@ -427,10 +436,10 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
         with GILReleased(py):
             conv_layer_backward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], dxp_word,
                                         addrs[2], addrs[3], dev_word, prm, dx_word, pad_back)
-        var dev = xcnn_dev(layer, entries, context)
-        _set(fields, "_gw_dev", Python.tuple(dev, gwh))
+        var dev = xcnn_res(fields, entries, context)
+        xcnn_res_mark(dev, XR_GW_PENDING, True)   # was `_gw_dev = (dev, gwh)`
         _set(fields, "_gw_1d", PythonObject(False))
-        _set(fields, "_gb_dev", Python.tuple(dev, gbh) if _truth(py_item(fields, nk[].k_bias)) else PythonObject(None))
+        xcnn_res_mark(dev, XR_GB_PENDING, _truth(py_item(fields, nk[].k_bias)))   # was `_gb_dev = (dev, gbh)` or None
         if not _truth(py_item(fields, nk[].k_bias)):
             _set(fields, "grad_bias_", _zeros([outc], context))
     elif groups == 1:
@@ -446,9 +455,9 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
     else:
         var og = outc // groups
         var per = xcnn_size(ws) // groups
-        var xg = xcnn_dev_get(layer, entries, "xg", xcnn_size(ps) // groups, context)
-        var gg = xcnn_dev_get(layer, entries, "gg", xcnn_size(shape) // groups, context)
-        var dxg = xcnn_dev_get(layer, entries, "dxg", xcnn_size(ps) // groups, context)
+        var xg = xcnn_res_get(fields, entries, "xg", xcnn_size(ps) // groups, context)   # lane XCS: the native owner
+        var gg = xcnn_res_get(fields, entries, "gg", xcnn_size(shape) // groups, context)
+        var dxg = xcnn_res_get(fields, entries, "dxg", xcnn_size(ps) // groups, context)
         # the handle words are the same for every group
         var xgw = xcnn_word(xg)
         var gw = xcnn_word(grad.h)
@@ -521,7 +530,7 @@ def _conv_backward_fields(layer: PythonObject, fields: PythonObject, args: Pytho
     else:
         out = _conv_backward_host(layer, fields, entries, grad, source, context)
     if one:
-        if py_get(fields, nk[].k__gw_dev) is not None:
+        if xcnn_res_bit(xcnn_res_peek(fields), XR_GW_PENDING):   # was `_gw_dev is not None` (lane XCS)
             _set(fields, "_gw_1d", PythonObject(True))
         else:
             var dw = py_item(fields, nk[].k_grad_weight_)
@@ -598,18 +607,17 @@ def _check_x(fields: PythonObject, shape: List[Int]) raises:
 
 def _pin_values(layer: PythonObject, fields: PythonObject, entries: PythonObject, values: PythonObject, context: PythonObject) raises:
     """`_pin_weights(layer, ("weight_", "bias_"))`: both uploaded once."""
-    var b = xcnn_builtins()
-    _set(fields, "_pins", PythonObject(None))
+    # lane XCS (wave 7): the pin record is two bits of the layer's native owner, its handles the owner's slots
+    # "pin_weight_" / "pin_bias_" with their words (was `_pins` = (module, {name: (handle, size)}))
+    xcnn_res_mark(xcnn_res_peek(fields), XR_PIN_LIVE | XR_PIN_SET, False)   # was `_pins = None`
     if not xcnn_idn(entries, XCNN_F_PIN):
         return
-    var handles = Python.dict()
     var names = Python.tuple("weight_", "bias_")
     for i in range(2):  # driver-loop: over the two named weight arrays
         var a = values[i]
-        var h = xcnn_dev_upload(layer, entries, "pin_" + String(py=names[i]), a, context)
-        py_setitem(handles, names[i], Python.tuple(h, xcnn_size(xcnn_shape(a))))
+        _ = xcnn_res_upload(fields, entries, "pin_" + String(py=names[i]), a, context)
     var nk = xcnn_keys()
-    _set(fields, "_pins", Python.tuple(py_item(entries, nk[].k_module), handles))
+    xcnn_res_mark(xcnn_res(fields, entries, context), XR_PIN_LIVE | XR_PIN_SET, True)   # was `_pins = (module, ...)`
     # p3-cnn-sequence-tsa (hazard A): the host words just uploaded become the
     # layer's `weight_` / `bias_` as read-only arrays (`xcnn_readonly`), so an
     # in-place edit (`weight_ -= lr * g`, `weight_[:] = W`) raises NumPy's
@@ -629,23 +637,22 @@ def _pin_weights(layer: PythonObject, fields: PythonObject, entries: PythonObjec
 
 
 def _pin_metadata(fields: PythonObject) raises:
+    # lane XCS: the pin record itself is the native owner's (bits and slots: nothing Python to admit); the pinned
+    # sources stay a Python pair (the identity of the user's arrays) and are admitted as before
     var b = xcnn_builtins()
     var nk = xcnn_keys()
-    var p = py_get(fields, nk[].k__pins)
     var src = py_get(fields, nk[].k__pin_src)
     if src is not None and (py_type(src) is not b.tuple or len(src) != 2):
         raise Error("TypeError: pinned sources require a native pair")
-    if p is None:
-        return
-    if py_type(p) is not b.tuple or len(p) != 2:
-        raise Error("TypeError: pinned weights require native metadata")
-    neural_string_keys(p[1])
-    var names = Python.tuple("weight_", "bias_")
-    for i in range(2):  # small-loop(fixed convolution pin names)
-        var hit = py_get(p[1], names[i])
-        if hit is not None:
-            if py_type(hit) is not b.tuple or len(hit) != 2 or py_type(hit[0]) is not b.int or py_type(hit[1]) is not b.int:
-                raise Error("TypeError: pinned weights require native handle and size words")
+
+
+def _pins_here(fields: PythonObject, entries: PythonObject) raises -> PythonObject:
+    """The layer's native owner when its weights are pinned on THIS binding (`_pins[0] is entries["module"]`), else
+    None (lane XCS)."""
+    var dev = xcnn_res_peek(fields)
+    if not xcnn_res_bit(dev, XR_PIN_LIVE) or not xcnn_res_on(dev, entries):
+        return PythonObject(None)
+    return dev
 
 
 def _auto_pin(layer: PythonObject, fields: PythonObject, entries: PythonObject, values: PythonObject, context: PythonObject) raises -> Bool:
@@ -654,26 +661,26 @@ def _auto_pin(layer: PythonObject, fields: PythonObject, entries: PythonObject, 
         return False
     _pin_metadata(fields)
     var nk = xcnn_keys()
-    var p = py_get(fields, nk[].k__pins)
     var src = py_get(fields, nk[].k__pin_src)
-    if p is not None and _truth(p) and p[0] is py_item(entries, nk[].k_module) and src is not None and len(src) == 2:
+    if _pins_here(fields, entries) is not None and src is not None and len(src) == 2:
         if src[0] is py_get(fields, nk[].k_weight_) and src[1] is py_get(fields, nk[].k_bias_):
             return True
     _pin_values(layer, fields, entries, values, context)
-    return _truth(py_get(fields, nk[].k__pins))
+    return xcnn_res_bit(xcnn_res_peek(fields), XR_PIN_SET)   # was `bool(_pins)`
 
 
 def _pinned(fields: PythonObject, entries: PythonObject, name: String, size: Int) raises -> PythonObject:
     """`_pinned(layer, b, name, size)`: the handle, or None."""
     _pin_metadata(fields)
-    var nk = xcnn_keys()
-    var p = py_get(fields, nk[].k__pins)
-    if p is None or not _truth(p) or p[0] is not py_item(entries, nk[].k_module):
+    var dev = _pins_here(fields, entries)
+    if dev is None:
         return PythonObject(None)
-    var hit = py_get(p[1], PythonObject(name))
-    if hit is None or Int(py=hit[1]) != size:
+    # `_pins[1][name]` = (handle, size): the slot "pin_<name>" holds max(size, 1) words, uploaded from `size` values
+    var slot = "pin_" + name
+    var handle = xcnn_res_handle(dev, slot)
+    if handle == 0 or xcnn_res_words(dev, slot) != max(size, 1):
         return PythonObject(None)
-    return hit[0]
+    return PythonObject(handle)
 
 
 def _res_w_values(layer: PythonObject, fields: PythonObject, entries: PythonObject, values: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -772,8 +779,8 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
     else:
         # each group's channels sliced, convolved and placed on the device
         var og = Int(py=py_item(fields, nk[].k_out_channels)) // groups
-        var xg = xcnn_dev_get(layer, entries, "xg", xcnn_size(ps) // groups, context)
-        var yg = xcnn_dev_get(layer, entries, "yg", xcnn_size(oshape) // groups, context)
+        var xg = xcnn_res_get(fields, entries, "xg", xcnn_size(ps) // groups, context)   # lane XCS: the native owner
+        var yg = xcnn_res_get(fields, entries, "yg", xcnn_size(oshape) // groups, context)
         var inc = Int(py=py_item(fields, nk[].k_in_channels))
         var outc = Int(py=py_item(fields, nk[].k_out_channels))
         # the handle words are the same for every group
@@ -1095,12 +1102,13 @@ def _block_conv_backward(block: PythonObject, conv: PythonObject, entries: Pytho
     var ws = xcnn_shape(w)
     var nk = xcnn_keys()
     var outc = Int(py=py_item(fields, nk[].k_out_channels))
-    var dxh = xcnn_dev_get(block, entries, name, xcnn_size(shape), context)
+    # lane XCS: the block's and the conv's native owners (`xcnn_dev_get(block, ...)` read the block's fields the same way)
+    var dxh = xcnn_res_get(_fields(block), entries, name, xcnn_size(shape), context)
     var py = Python()
     if xcnn_resident(entries, context):
         var pin = _res_w_values(conv, fields, entries, values, context)[0]
-        var gwh = xcnn_dev_get(conv, entries, "gw", xcnn_size(ws), context)
-        var gbh = xcnn_dev_get(conv, entries, "gb", outc, context)
+        var gwh = xcnn_res_get(fields, entries, "gw", xcnn_size(ws), context)
+        var gbh = xcnn_res_get(fields, entries, "gb", outc, context)
         var addrs: List[Int] = [xcnn_word(xh), xcnn_word(pin) if pin is not None else xcnn_ptr(w),
                                 xcnn_word(gh), xcnn_word(dxh), xcnn_word(gwh), xcnn_word(gbh)]
         var dev_word = 63 if pin is not None else 61
@@ -1108,10 +1116,10 @@ def _block_conv_backward(block: PythonObject, conv: PythonObject, entries: Pytho
         var key = xcnn_ref(entries)
         with GILReleased(py):
             conv_run_backward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], dev_word, prm)
-        var dev = xcnn_dev(conv, entries, context)
-        _set(fields, "_gw_dev", Python.tuple(dev, gwh))
+        var dev = xcnn_res(fields, entries, context)
+        xcnn_res_mark(dev, XR_GW_PENDING, True)   # was `_gw_dev = (dev, gwh)`
         _set(fields, "_gw_1d", PythonObject(False))
-        _set(fields, "_gb_dev", Python.tuple(dev, gbh) if _truth(py_item(fields, nk[].k_bias)) else PythonObject(None))
+        xcnn_res_mark(dev, XR_GB_PENDING, _truth(py_item(fields, nk[].k_bias)))   # was `_gb_dev = (dev, gbh)` or None
         if not _truth(py_item(fields, nk[].k_bias)):
             _set(fields, "grad_bias_", _zeros([outc], context))
     else:
@@ -1155,19 +1163,19 @@ def _block_backward_chain(block: PythonObject, fields: PythonObject, entries: Py
         gh = g.h
     else:
         g_count = Int(py=g.size)
-        gh = xcnn_dev_get(block, entries, "g", g_count, context)
+        gh = xcnn_res_get(fields, entries, "g", g_count, context)   # lane XCS: the block's native owner
         g_src = xcnn_ptr(g)
-    var gs = xcnn_dev_get(block, entries, "gs", n2, context)
+    var gs = xcnn_res_get(fields, entries, "gs", n2, context)
     var py = Python()
     var s_words: List[Int] = [xcnn_word(py_item(chain, nk[].k_s)), xcnn_word(gh), xcnn_word(gs)]
     var key = xcnn_ref(entries)
     with GILReleased(py):
         conv_layer_block_relu_grad_run(key, g_src, g_count, s_words[0], s_words[1], s_words[2], n2)
-    var gb2 = xcnn_dev_get(block, entries, "gb2", n2, context)
+    var gb2 = xcnn_res_get(fields, entries, "gb2", n2, context)
     xcnn_bn_backward_dev(py_item(fields, nk[].k_bn2), entries, py_item(chain, nk[].k_c2), gs, gb2, True, context)
     var gr1 = _block_conv_backward(block, py_item(fields, nk[].k_conv2), entries, py_item(chain, nk[].k_r1), s1, gb2, "gr1", context)
-    var gc1 = xcnn_dev_get(block, entries, "gc1", n1, context)
-    var gb1 = xcnn_dev_get(block, entries, "gb1", n1, context)
+    var gc1 = xcnn_res_get(fields, entries, "gc1", n1, context)
+    var gb1 = xcnn_res_get(fields, entries, "gb1", n1, context)
     var r_words: List[Int] = [xcnn_word(py_item(chain, nk[].k_b1)), xcnn_word(gr1), xcnn_word(gb1)]
     with GILReleased(py):
         conv_run_map2_m(key, r_words[0], r_words[1], r_words[2], 7, 1, n1)
@@ -1176,7 +1184,7 @@ def _block_backward_chain(block: PythonObject, fields: PythonObject, entries: Py
     var gi = gs
     var ds = py_item(fields, nk[].k_downsample)
     if ds is not None:
-        var gd = xcnn_dev_get(block, entries, "gd", n2, context)
+        var gd = xcnn_res_get(fields, entries, "gd", n2, context)
         xcnn_bn_backward_dev(ds[1], entries, py_item(chain, nk[].k_d1), gs, gd, True, context)
         gi = _block_conv_backward(block, ds[0], entries, py_item(chain, nk[].k_xh), shape, gd, "gdx", context)
     var dx = xcnn_out_new(entries, shape, context) if gt else xcnn_host_f32(shape, context)
@@ -1194,9 +1202,10 @@ def _block_backward(block: PythonObject, gradient: PythonObject, context: Python
     var nk = xcnn_keys()
     var dev = py_get(fields, nk[].k__dev)
     if py_get(fields, nk[].k__chain) is not None and dev is not None:
-        if py_type(dev) is not py_item(context, nk[].k_xcnn_dev_class):
+        # lane XCS: the block's resident table is its native owner (was a `_Dev` of the connected class)
+        if not xcnn_resident_is(dev):
             raise Error("TypeError: BasicBlock requires native resident storage")
-        if py_item(_fields(dev), nk[].k_b) is py_item(entries, nk[].k_module):
+        if xcnn_res_on(dev, entries):
             return _block_backward_chain(block, fields, entries, gradient, context)
     if xcnn_is_t(gradient, context):
         return xcnn_wrap(entries, _block_backward(block, xcnn_host_of(gradient, context), context), context)
@@ -1273,7 +1282,7 @@ def _conv_dev(block: PythonObject, entries: PythonObject, conv: PythonObject, cf
     # side effect of resolving its entries for the shape crossing).
     _ = xcnn_entries(conv, cf, context)
     var oshape = _conv_out(cf, xshape)
-    var yh = xcnn_dev_get(block, entries, name, xcnn_size(oshape), context)
+    var yh = xcnn_res_get(_fields(block), entries, name, xcnn_size(oshape), context)   # lane XCS: the block's owner
     var values = _weight_pair(cf, context)
     var pins = _res_w_values(conv, cf, entries, values, context)   # G3: the auto-pinned weights (None with the switch off)
     var py = Python()
@@ -1306,12 +1315,13 @@ def _bn_dev(block: PythonObject, entries: PythonObject, bn: PythonObject, xh: Py
     var hw = conv_run_spatial(shape)
     var nk = xcnn_keys()
     conv_run_check_channels(c, Int(py=py_item(bf, nk[].k_num_features)))
-    var yh = xcnn_dev_get(block, entries, name, n * c * hw, context)
+    var block_fields = _fields(block)   # lane XCS: the block's native owner (`xcnn_dev_get(block, ...)` read these)
+    var yh = xcnn_res_get(block_fields, entries, name, n * c * hw, context)
     _ = xcnn_bn_forward_dev(bn, bf, entries, xh, yh, n, c, hw, True, context)
     _set(bf, "_xdev", xh)
     _set(bf, "_x", PythonObject(None))
     _set(bf, "_shape", xcnn_tuple(shape))
-    _set(bf, "_xdev_dev", xcnn_dev(block, entries, context))
+    _set(bf, "_xdev_dev", xcnn_res(block_fields, entries, context))
     return yh
 
 
@@ -1326,7 +1336,7 @@ def _as_list(shape: PythonObject) raises -> List[Int]:
 def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObject, convf: PythonObject,
                    x: PythonObject, context: PythonObject) raises -> PythonObject:
     """`BasicBlock._forward_chain(b, x)`: the whole block on resident arrays."""
-    var dev = xcnn_dev(block, entries, context)
+    _ = xcnn_res(fields, entries, context)   # lane XCS: the block's native owner (made / settled first, as before)
     var xs = xcnn_shape(x)
     conv_run_check_rank(xs)
     var nk = xcnn_keys()
@@ -1342,12 +1352,12 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
         xh = x.h
     else:
         x_count = Int(py=x.size)
-        xh = xcnn_dev_get(block, entries, "x", x_count, context)
+        xh = xcnn_res_get(fields, entries, "x", x_count, context)
         x_src = xcnn_ptr(x)
     var c1 = _conv_dev(block, entries, conv1, convf[0], xh, xs, "c1", x_src, x_count, context)
     var s1 = _as_list(c1[1])
     var n1 = xcnn_size(s1)
-    var r1 = xcnn_dev_get(block, entries, "r1", n1, context)
+    var r1 = xcnn_res_get(fields, entries, "r1", n1, context)
     var b1 = _bn_dev(block, entries, py_item(fields, nk[].k_bn1), c1[0], s1, "b1", context)
     var py = Python()
     var b1w = xcnn_word(b1)
@@ -1371,7 +1381,7 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
         idh = _bn_dev(block, entries, ds[1], d1, _as_list(sd), "d2", context)
     else:
         conv_run_check_identity(xcnn_size(xs), n2)
-    var sh = xcnn_dev_get(block, entries, "s", n2, context)
+    var sh = xcnn_res_get(fields, entries, "s", n2, context)
     var sum_words: List[Int] = [xcnn_word(b2), xcnn_word(idh), xcnn_word(sh)]
     # the output is allocated before the tail's one call (it was allocated between the sum and the ReLU)
     var y = xcnn_out_new(entries, s2, context) if xt else xcnn_host_f32(s2, context)   # the ReLU stores every word
@@ -1489,13 +1499,14 @@ def xcnn_conv_layers(layer: PythonObject, operation: Int, name: PythonObject, ar
         return layer
     var nk = xcnn_keys()
     if operation == XCNN_OPN_CONV_UNPIN:
-        if py_get(fields, nk[].k__pins) is not None:
+        var res = xcnn_res_peek(fields)
+        if xcnn_res_bit(res, XR_PIN_SET):   # was `_pins is not None` (lane XCS)
             # p3-cnn-sequence-tsa: no resident copy any more, so the host
             # weights are handed back writeable (fresh copies of the words).
             var values = _weight_pair(fields, context)
             _set(fields, "weight_", xcnn_writable_copy(values[0], context))
             _set(fields, "bias_", xcnn_writable_copy(values[1], context))
-        _set(fields, "_pins", PythonObject(None))
+        xcnn_res_mark(res, XR_PIN_LIVE | XR_PIN_SET, False)   # was `_pins = None`
         _set(fields, "_pin_src", PythonObject(None))
         return layer
     if operation == XCNN_OPN_CONV_GRAD_WEIGHT or operation == XCNN_OPN_CONV_GRAD_BIAS:
@@ -1503,7 +1514,8 @@ def xcnn_conv_layers(layer: PythonObject, operation: Int, name: PythonObject, ar
     if operation == XCNN_OPN_CONV_GRAD_WEIGHT_SET or operation == XCNN_OPN_CONV_GRAD_BIAS_SET:
         var weight = operation == XCNN_OPN_CONV_GRAD_WEIGHT_SET
         _set(fields, "grad_weight_" if weight else "grad_bias_", args[0])
-        _set(fields, "_gw_dev" if weight else "_gb_dev", PythonObject(None))
+        # was `_gw_dev` / `_gb_dev` = None (lane XCS)
+        xcnn_res_mark(xcnn_res_peek(fields), XR_GW_PENDING if weight else XR_GB_PENDING, False)
         if weight:
             _set(fields, "_gw_1d", PythonObject(False))
         return PythonObject(None)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The CNN family's common glue: the connection of the compiled layer owner (bindings/xcnn_native_pack.mojo),
-the layer base (`_Layer`), the device buffer (`_Dev`), `DeviceTensor` and `to_device`.
+the layer base (`_Layer`), `DeviceTensor` and `to_device`.
 
 The CNN classes live one module per algorithm over this one native owner (lane py-algo-b3, 2026-11-28):
 `_cnn_layers` (the convolution, pooling, normalization, dropout and residual layers), `_cnn_classifier`
@@ -62,32 +62,10 @@ class _Layer:
 _digest_fields.layer(_Layer)
 
 
-class _Dev:
-    """A layer's resident device arrays (`x_cnn_res_alloc` handles) kept
-    between calls: one named array per intermediate, reallocated only when
-    its size changes, so a forward or backward allocates nothing (lane
-    gap-neural-overhead2, 2026-10-02). Freed with the layer."""
-
-    def __init__(self, binding):
-        self.b = binding
-        self.h = {}
-
-    # TOMBSTONE (lane PYW, wave 6): `get`, `upload`, `download` and `adopt` deleted; no caller anywhere (the
-    # table is built, filled and read natively: bindings/xcnn_common_door.mojo `_xcnn_dev_admitted` makes the
-    # object with `object.__new__` and fills `b` / `h`, `xcnn_dev_get_f` / `xcnn_dev_upload` are get / upload,
-    # bindings/xcnn_graph_native_door.mojo `_graph_dev` with x_cnn/graph_dev_run.mojo `graph_dev_attach_run` is
-    # adopt, XC_RES_DOWNLOAD is download). Code recoverable at ee3304f192.
-
-    def free(self):
-        h, self.h = self.h, {}
-        for k, (a, _) in h.items():  # glue: frees the device handle table
-            try:
-                self.b.x_cnn_res_free(a)
-            except Exception:  # noqa: BLE001  (interpreter shutdown)
-                pass
-
-    def __del__(self):
-        self.free()
+# TOMBSTONE (lane XCS, wave 7): the layer's resident-array table `_Dev` (a dict of name -> (handle, words) and its
+# finalizer, `dev_finalize`) is deleted. A layer's resident arrays and its device-state bits are a Python-free record
+# (x_cnn/resident_table.mojo) held by a native owner in the same `_dev` field (bindings/xcnn_resident_owner_pack.mojo),
+# which frees them when the layer is collected. Code recoverable at 46a9d4da07.
 
 
 # lane idn-cnn-resident (2026-10-04): DEVICE-RESIDENT TENSORS IN AND OUT.
@@ -205,7 +183,7 @@ def to_device(x, numeric_mode=None):
 # (`connect_classifier`: `xseq_base`, `os_urandom`, the label bindings;
 # bindings/xcnn_conv_native_door.mojo `XseqStream(seed, context)`).
 # The device="cpu" table exists from here on (empty until a layer module enters its rows).
-_native_xcnn_bridge.register(xcnn_tensor_class=DeviceTensor, xcnn_dev_class=_Dev, xcnn_device_io_off=_DEVICE_IO_OFF,
+_native_xcnn_bridge.register(xcnn_tensor_class=DeviceTensor, xcnn_device_io_off=_DEVICE_IO_OFF,
                              xcnn_device_cpu={})
 _native_xcnn_bridge.connect_classifier()
 
