@@ -98,7 +98,24 @@ comptime XT_KSHAP_SOLVE_LINEAR = 70
 comptime XT_IMPORT_SHAP_PREPARE = 71
 comptime XT_IMPORT_SHAP_CONTRIBS = 72
 comptime XT_IMPORT_SHAP_RELEASE = 73
-comptime XT_OP_COUNT = 74
+# TreeExplainer (wave 6 lane L3e; were the by-name exports x_trees_spread_leaves, x_trees_tree_shap_prepare(_retain),
+# x_trees_tree_shap, x_trees_tree_shap_cache_values / _interactions / _release, x_trees_tree_shap_interactions,
+# x_trees_import_shap_values / _interactions / _release_model, x_trees_import_load / _release, read by
+# bindings/trees_explainer_native_door.mojo and called with boxed Python values). The imported model's prepare and
+# release are XT_IMPORT_SHAP_PREPARE / XT_IMPORT_SHAP_RELEASE above.
+comptime XT_SPREAD_LEAVES = 74
+comptime XT_TREE_SHAP_PREPARE = 75
+comptime XT_TREE_SHAP_VALUES = 76
+comptime XT_TREE_SHAP_INTERACTIONS = 77
+comptime XT_TREE_SHAP_CACHE_VALUES = 78
+comptime XT_TREE_SHAP_CACHE_INTERACTIONS = 79
+comptime XT_TREE_SHAP_CACHE_RELEASE = 80
+comptime XT_IMPORT_SHAP_VALUES = 81
+comptime XT_IMPORT_SHAP_INTERACTIONS = 82
+comptime XT_IMPORT_SHAP_RELEASE_MODEL = 83
+comptime XT_IMPORT_LOAD = 84
+comptime XT_IMPORT_RELEASE = 85
+comptime XT_OP_COUNT = 86
 
 
 struct XtCall(Copyable, Movable):

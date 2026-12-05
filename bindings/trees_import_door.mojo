@@ -26,7 +26,7 @@ from bindings.classical_attributes_door import classical_check_layout
 from bindings.trees_public_inputs_door import trees_table, trees_call, trees_address, trees_reshape
 from bindings.admitted_input_unpack import admitted_vector
 from bindings.trees_explainer_native_door import (
-    TreeShapOwner, _get, _snapshot, _replace, _tree_mode, _admit_owner,
+    TreeShapOwner, _get, _snapshot, _replace, _tree_mode, _admit_owner, trees_glue_key, trees_glue_ref,
 )
 from bindings.trees_route_boundary_door import trees_explainer_device, trees_cpu_context
 from core.device_route import device_cpu_fast
@@ -110,7 +110,9 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var feature_names = _imp_entry(table, "x_trees_import_feature_names")
     # The image's trees-table key (`x_trees_native_key`: the glue entry the contributions run through, lane
     # typed-core-L8 wave 5b), read once here from the table the model's device names; None on an image without it.
-    var glue_key = py_get(table, PythonObject("x_trees_native_key"))
+    # wave 6 lane L3e: `trees_glue_key` also gives a build with no vendor word its unkeyed glue entry (TreeExplainer
+    # over this model reads this key; the old by-name exports served such builds).
+    var glue_key = trees_glue_key(table)
     var meta = admitted_vector(IMP_META_WORDS, "<i4", context)
     var handle = Int(py=trees_call(load, Python.list(source, 1 if model_file is not None else 0, code,
                                                        trees_address(meta))))
@@ -246,7 +248,7 @@ def _contributions(held: PythonObject, args: PythonObject, interactions: Bool, l
     if glue_key is None:
         raise Error("RuntimeError: " + _NAME + ".predict(pred_contribs) requires the compiled entries"
                     " x_trees_import_shap_prepare / _contribs / _release (rebuild the x_trees bindings)")
-    var glue = xt_ref(TreesEntryKey(Int(py=glue_key[0]), Int(py=glue_key[1])))
+    var glue = trees_glue_ref(glue_key)
     var ev = admitted_vector(max(k, 1), "<f4", context)
     var meta = admitted_vector(3, "<i4", context)
     var handle = xt_import_shap_prepare(glue, trees_address(ev), trees_address(meta), owner[].handle, 0, 0, d)

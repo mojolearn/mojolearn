@@ -20,7 +20,9 @@ from bindings.member_held_view_door import member_held_route_plan
 from providers.python.forest_member_common_boundary_door import forest_member_route
 from core.forest_member_run import FM_QUERY_TREE_SHAPE
 from core.member_families import MEMBER_FAMILY_TREE, member_table_resolve
-from core.entry_table import entry_ref_unresolved
+from core.entry_table import EntryRef, entry_ref_unresolved
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.device_route import DeviceRoute, DEVICE_GPU
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_FAMILY_QUERY,
 )
@@ -126,13 +128,35 @@ def forest_shape(model: PythonObject, operation: String,
     var native = native_got.value()
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, native, context)
+    var keyed = True
     if prior.published and prior.plan.family == MEMBER_FAMILY_TREE:
         plan = prior.plan.copy()
     else:
         plan.family = MEMBER_FAMILY_TREE
-        plan.route = forest_member_route(native, False)
-        plan.member = MemberRef(member_table_resolve(MEMBER_FAMILY_TREE, plan.route.mode, plan.route.vendor,
-                                                     entry_ref_unresolved().call), 0)
+        try:
+            plan.route = forest_member_route(native, False)
+        except error:
+            # Only "the forest binding publishes no native entry table" (no `rf_native_key`) falls to the unkeyed
+            # entry below; a vendor build never reaches it (the same one dict read as before).
+            if not String(error).startswith("ImportError:"):
+                raise error^
+            keyed = False
+        if keyed:
+            plan.member = MemberRef(member_table_resolve(MEMBER_FAMILY_TREE, plan.route.mode, plan.route.vendor,
+                                                         entry_ref_unresolved().call), 0)
+    if not keyed:
+        # A build with no vendor word (no `rf_native_key`, no member table slot): the image's own Tree member
+        # entry, its address recorded once by the bridge (xtrees/tree_member.mojo `TreeMemberUnkeyed`), the form
+        # of the metrics r2 key (c14e40e8e1). The old door served these builds through x_trees_tree_shape. The
+        # query reads no route word.
+        var unkeyed = py_get(native, PythonObject("rf_tree_member_unkeyed_key"))
+        if unkeyed is None:
+            raise Error("ImportError: mojolearn: the forest binding publishes no native entry table")
+        plan.route = DeviceRoute(DEVICE_GPU)
+        plan.route.mode = Int(py=unkeyed[0])
+        plan.route.vendor = -1
+        var entry = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=Int(py=unkeyed[1]))[0]
+        plan.member = MemberRef(EntryRef(entry, 0), 0)
     var offsets_object = _field(fields, "_offsets")
     var left_object = _field(fields, "_left_child")
     classical_admit_value(offsets_object, context)
