@@ -571,12 +571,12 @@ def _regression_error(args: PythonObject, context: PythonObject) raises -> Pytho
 
 def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
     """r2_score; args = (binding, y_true, y_pred, sample_weight, multioutput,
-    force_finite, numeric_mode). The device-input form
-    (`metric_slots`) runs when an input is resident in the active `resident()`
-    scope. The metrics binding and the score binding (`mcls_score_r2`, R^2
-    only: metrics/r2_slot_device.mojo) both export it; the by-name
-    `r2_score` / `r2_score_weighted` entries are the same kernels and bits
-    (bindings/score_entries_pack.mojo)."""
+    force_finite, numeric_mode). The device-input form (`_r2_slots`: the R^2
+    table's MR_R2_SLOTS / MR_R2_WEIGHTED_SLOTS, metrics/r2_slot_device.mojo)
+    runs when an input is resident in the active `resident()` scope, for the
+    metrics binding (public r2_score) and the score binding (`mcls_score_r2`)
+    alike; the host route's MR_R2 / MR_R2_WEIGHTED are the same kernels and
+    bits (bindings/score_entries_pack.mojo)."""
     var multioutput = args[4]
     var shape = mc_shape_of(args[1], context)
     if (not mc_is_str(multioutput) or String(multioutput) != "uniform_average"
@@ -650,9 +650,11 @@ def mcls_score_r2(args: PythonObject, context: PythonObject) raises -> PythonObj
     (r2_score, r2_score_weighted: one body with the metrics binding's), the
     same x_metrics program for a 2-D target or other options, and the same
     resident-input form: inside a `resident()` scope a resident y and
-    prediction are read in place by the score binding's `metric_slots`
-    (lane care-2-classical, 2026-12-02; between untangle-bridges and this
-    lane y was uploaded again on every score)."""
+    prediction are read in place by the R^2 table's MR_R2_SLOTS /
+    MR_R2_WEIGHTED_SLOTS (`_r2_slots`; lane SC wave 6, was the score
+    binding's by-name `metric_slots`; lane care-2-classical, 2026-12-02:
+    between untangle-bridges and that lane y was uploaded again on every
+    score)."""
     return _r2(args, context)
 
 def mcls_cluster_operation(operation: Int, args: PythonObject, context: PythonObject) raises -> PythonObject:
