@@ -344,7 +344,7 @@ def sgd_member_state(model: PythonObject, fields: PythonObject, context: PythonO
     if coefficient_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
     var classes = 0
-    if classifier:
+    if classifier and not query:
         var classes_source = py_get(fields, nk[].k_classes_)
         if classes_source is None:
             raise Error("NotFittedError: this member is not fitted yet")
@@ -405,7 +405,11 @@ def sgd_member_state(model: PythonObject, fields: PythonObject, context: PythonO
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_INTERCEPT
         call.x = MemberMatrix(intercept_address, 1, intercept_words)
-        call.classes = classes
+        # `query`: the old decision never read classes_ (predict decodes over
+        # it after the decision, in the door), so the import's class count is
+        # the one the T decision rows imply (lane R2-LIN: a missing or
+        # differently sized classes_ was refused here since 8b693c1bca)
+        call.classes = (2 if outputs == 1 else outputs) if (classifier and query) else classes
         call.flags = MEMBER_IMPORT_DONE
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
     except error:
