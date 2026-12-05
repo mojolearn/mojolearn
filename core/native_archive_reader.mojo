@@ -1,0 +1,565 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE saved-model reader (lane ARCH, wave 6): the archive members a model file
+holds (`core/native_archive_read.mojo` `native_archive_read_status`: the ZIP
+directory, inflate, CRC, npy headers, text cells) checked against their
+format's schema and handed out as typed blocks. Python-free.
+
+Bytes in, typed blocks out: a plan names the member of each stored array by
+its index into the decoded member list (a view of the caller's file bytes, or
+of the member's own inflated bytes, never copied here), and carries the meta
+words, reals and texts the format stores. The adapter
+(`bindings/host_archive_native_door.mojo`) opens the file, keeps the decoded
+members alive, makes ONE call per format here (two where a CPython step of
+the old loader sits between the checks: the GBDT text's UTF-8 decode and the
+GBDT binding's model dimension), then builds the estimator and its public
+attributes from the plan (PACK).
+
+Every check below is MOVED from the format's old Python-naming builder
+(`host_archive_<format>` of the adapter, deleted with its last caller), in
+its order and with its words. Where a refusal shows a value through Python's
+`repr` (a path, a saved text, a float) the text carries a mark that the
+adapter replaces on the failure path only (`host_archive_refusal`): the
+reader never formats a Python object. What the old builders read through a
+Python object is read from the member's layout here with the same meaning:
+`value.ndim` = rank, `value.size` = count, `value.shape` = shape, an int64 /
+int32 / float64 element by its C-order index (the old `_archive_exact`
+reordered a Fortran member of rank >= 2 to C order before any element read).
+"""
+from std.memory import bitcast
+from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_linear import native_archive_field_index
+from core.native_archive_scalar_text import archive_data_word, archive_bytes_repr, archive_scalar_text
+from core.native_archive_unicode import archive_text_equal, archive_text_string
+from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+
+
+# ---- refusal marks (the adapter's `host_archive_refusal` replaces them) ----
+
+def archive_mark() -> String:
+    """The mark character (U+001F) that opens and closes a placeholder."""
+    return chr(31)
+
+
+def archive_where() -> String:
+    """`mojolearn: {path!r}`, the head of the loaders' refusals."""
+    return archive_mark() + "W" + archive_mark()
+
+
+def archive_repr_text(name: String) -> String:
+    """`repr()` of the saved text member `name`, as the old loader read it
+    (`_archive_string`)."""
+    return archive_mark() + "R:" + name + archive_mark()
+
+
+# ---- the plan ----
+
+struct NativeArchivePlan(Movable):
+    """Typed blocks of one model file: `blocks` the member index of each stored
+    array the format names (-1: absent optional member), `ints` / `reals` the
+    format's words, `texts` its decoded texts, `flags` format-local bits. The
+    meaning of each slot is the format's (the ARCHIVE_* constants below)."""
+    var blocks: List[Int]
+    var ints: List[Int]
+    var reals: List[Float64]
+    var texts: List[String]
+    var flags: Int
+
+    def __init__(out self):
+        self.blocks = List[Int]()
+        self.ints = List[Int]()
+        self.reals = List[Float64]()
+        self.texts = List[String]()
+        self.flags = 0
+
+
+# ---- member reads with the old builders' meaning ----
+
+def archive_array_dtype(dtype: String) -> Bool:
+    """The dtypes a mojolearn Array holds: the archive publishes an Array for
+    these, an ndarray (NumPy connected) for every other numeric dtype."""
+    return (dtype == "<f4" or dtype == "<f8" or dtype == "<i8" or dtype == "<i4" or dtype == "<u4"
+            or dtype == "<u1" or dtype == "<i1" or dtype == "<f2" or dtype == "<u2")
+
+
+def native_archive_untyped_members(members: List[NativeArchiveDecoded]) -> List[Int]:
+    """The members whose publication could refuse the load, in member order:
+    the numeric members of a dtype no Array holds. The old loaders published
+    EVERY member before any schema check (`archive_members_pack`): such a
+    member raised there with NumPy absent (`native_array_code`), or went
+    through NumPy's constructor. Text members cannot refuse there (the decode
+    already refused out-of-range code points) and Array members cannot."""
+    var result = List[Int]()
+    for i in range(len(members)):  # small-loop(members): the file's members, once per load
+        if members[i].layout.kind == 0 and not archive_array_dtype(members[i].layout.dtype):
+            result.append(i)
+    return result^
+
+
+def archive_rank(member: NativeArchiveDecoded) -> Int:
+    return len(member.layout.shape)
+
+
+def archive_dtype_shown(member: NativeArchiveDecoded) -> String:
+    """The dtype a refusal names (`_archive_dtype_name` of the published value)."""
+    if member.layout.kind != 0:
+        if member.layout.count == 0:
+            return "list"
+        return "<U" if member.layout.kind == 1 else "|S"
+    return member.layout.dtype
+
+
+def archive_missing(name: String) -> String:
+    return "mojolearn: model file is missing field '" + name + "'"
+
+
+def archive_member(members: List[NativeArchiveDecoded], name: String) raises -> Int:
+    var index = native_archive_field_index(members, name)
+    if index < 0:
+        raise Error(archive_missing(name))
+    return index
+
+
+def archive_has(members: List[NativeArchiveDecoded], name: String) -> Bool:
+    return native_archive_field_index(members, name) >= 0
+
+
+def archive_exact(members: List[NativeArchiveDecoded], name: String, dtype: String) raises -> Int:
+    """`_archive_exact`: the member, numeric and of exactly `dtype`; a cast
+    could change bits, so any other dtype is refused, never converted."""
+    var index = archive_member(members, name)
+    if members[index].layout.kind != 0 or members[index].layout.dtype != dtype:
+        raise Error("mojolearn: model field '" + name + "' has dtype " + archive_dtype_shown(members[index])
+                    + ", the format stores " + dtype + "; refusing to cast a model file")
+    return index
+
+
+def archive_physical(member: NativeArchiveDecoded, index: Int) -> Int:
+    """The storage position of the element at C-order flat `index`."""
+    if not member.layout.fortran or len(member.layout.shape) < 2:
+        return index
+    var remaining = index
+    var offset = 0
+    var stride = 1
+    var rank = len(member.layout.shape)
+    var coords = List[Int](length=rank, fill=0)
+    for d in range(rank - 1, -1, -1):  # small-loop(rank): the member's dimensions
+        var length = member.layout.shape[d]
+        coords[d] = remaining % length if length > 0 else 0
+        remaining = remaining // length if length > 0 else 0
+    for d in range(rank):  # small-loop(rank): Fortran strides, first axis fastest
+        offset += coords[d] * stride
+        stride *= member.layout.shape[d]
+    return offset
+
+
+def archive_i64(member: NativeArchiveDecoded, index: Int) raises -> Int:
+    """Element `index` (C order) of an int64 member (`classical_i64`)."""
+    return Int(bitcast[DType.int64](archive_data_word(member.layout.payload, 8 * archive_physical(member, index), 8)))
+
+
+def archive_i32(member: NativeArchiveDecoded, index: Int) raises -> Int:
+    """Element `index` (C order) of an int32 member."""
+    var word = archive_data_word(member.layout.payload, 4 * archive_physical(member, index), 4)
+    return Int(bitcast[DType.int32](UInt32(word)))
+
+
+def archive_f64(member: NativeArchiveDecoded, index: Int) raises -> Float64:
+    """Element `index` (C order) of a float64 member (`classical_f64`)."""
+    return bitcast[DType.float64](archive_data_word(member.layout.payload, 8 * archive_physical(member, index), 8))
+
+
+def archive_meta_word(member: NativeArchiveDecoded, index: Int) raises -> Int:
+    """`int(meta[index])` of an int64 member, refused past its end as
+    `Array.__getitem__` refused it (`host_archive_meta_word`)."""
+    var size = member.layout.count
+    if index >= size:
+        raise Error("IndexError: mojolearn: index " + String(index) + " out of range for axis 0 of size " + String(size))
+    return archive_i64(member, index)
+
+
+def archive_count(members: List[NativeArchiveDecoded], name: String, dtype: String, count: Int,
+                  vector: Bool = False) raises -> Int:
+    """`host_archive_count`: an exact member of `count` elements (and, with
+    `vector`, one dimension)."""
+    var index = archive_exact(members, name, dtype)
+    if members[index].layout.count != count:
+        raise Error("model " + name + " must hold " + String(count) + " fields")
+    if vector and archive_rank(members[index]) != 1:
+        raise Error("model " + name + " must be a one-dimensional field vector")
+    return index
+
+
+def archive_text_points(members: List[NativeArchiveDecoded], name: String, numpy: Bool,
+                        print_mode: Int) raises -> List[UInt32]:
+    """The code points of `_archive_string(arrays, name)`: a text member's first
+    cell; a numeric member of an Array dtype is refused as not text; a numeric
+    member NumPy publishes (any other dtype) reads as `str(value.flat[0])`."""
+    var index = archive_member(members, name)
+    ref layout = members[index].layout
+    if layout.kind == 0 and (archive_array_dtype(layout.dtype) or not numpy):
+        raise Error("model string field " + name + " is not text")
+    if layout.count == 0:
+        raise Error("model string field is empty")
+    if layout.kind == 1:
+        return members[index].texts[0].points.copy()
+    var shown = String("")
+    if layout.kind == 2:
+        shown = archive_bytes_repr(members[index].texts[0].bytes)
+    else:
+        shown = archive_scalar_text(layout.payload, layout.dtype, print_mode)
+    var bytes = shown.as_bytes()
+    var points = List[UInt32](capacity=len(bytes))
+    for i in range(len(bytes)):  # small-loop(text): one saved text's bytes
+        points.append(UInt32(bytes[i]))
+    return points^
+
+
+def archive_text(members: List[NativeArchiveDecoded], name: String, numpy: Bool, print_mode: Int) raises -> String:
+    """`String(_archive_string(arrays, name))`."""
+    return archive_text_string(archive_text_points(members, name, numpy, print_mode))
+
+
+def archive_python_space(point: UInt32) -> Bool:
+    """`str.isspace()` of one code point (the characters `str.strip()` removes)."""
+    var p = Int(point)
+    return ((p >= 9 and p <= 13) or (p >= 28 and p <= 32) or p == 133 or p == 160 or p == 5760
+            or (p >= 8192 and p <= 8202) or p == 8232 or p == 8233 or p == 8239 or p == 8287 or p == 12288)
+
+
+def archive_folded_is(points: List[UInt32], word: String) -> Bool:
+    """`text.strip().lower() == word` for an ASCII lower-case `word`: only an
+    ASCII letter lowers to one ASCII letter (U+0130 lowers to two code points,
+    U+212A to 'k', which no saved word holds)."""
+    var first = 0
+    var last = len(points)
+    while first < last and archive_python_space(points[first]):
+        first += 1
+    while last > first and archive_python_space(points[last - 1]):
+        last -= 1
+    var bytes = word.as_bytes()
+    if last - first != len(bytes):
+        return False
+    for i in range(last - first):  # small-loop(word): a saved mode word
+        var p = Int(points[first + i])
+        if p >= 65 and p <= 90:
+            p += 32
+        if p != Int(bytes[i]):
+            return False
+    return True
+
+
+def archive_class_count(members: List[NativeArchiveDecoded], index: Int, numpy: Bool) raises -> Int:
+    """`len(host_archive_class_values(value))` of the saved `classes` member,
+    with its refusal: a str is one label, a list flattens, an Array counts
+    its elements; bytes and an ndarray are refused."""
+    ref layout = members[index].layout
+    if layout.kind == 0:
+        if not archive_array_dtype(layout.dtype) and numpy:
+            raise Error("TypeError: saved class labels must be native archive values")
+        return layout.count
+    if layout.kind == 1:
+        return layout.count
+    if layout.count == 0 and len(layout.shape) > 0:
+        return 0
+    raise Error("TypeError: saved class labels must be native archive values")
+
+
+def archive_join(values: List[String], separator: String) -> String:
+    var result = String("")
+    for i in range(len(values)):  # small-loop(values): a fixed name table
+        if i:
+            result += separator
+        result += values[i]
+    return result
+
+
+def archive_utf8_text(member: NativeArchiveDecoded) raises -> String:
+    """The UTF-8 bytes of a `<u1` text member as a String (the adapter has
+    decoded them with CPython's codec first, so they are valid)."""
+    if member.layout.count == 0:
+        return String("")
+    if member.layout.fortran and len(member.layout.shape) >= 2:
+        # The old loader read the text from the C-order copy `_archive_exact` made of such a member.
+        var ordered = List[UInt8](capacity=member.layout.count)
+        for i in range(member.layout.count):  # small-loop(text): a Fortran-flagged text member only
+            ordered.append(UInt8(member.layout.payload.byte(archive_physical(member, i))))
+        return String(from_utf8=Span(ordered))
+    var bytes = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=member.layout.payload.address),
+                     length=member.layout.payload.size)
+    return String(from_utf8=bytes)
+
+
+# ---- forest (HostForest.from_file / host_model; RandomForest*, ExtraTrees*, DecisionTree* load) ----
+
+comptime ARCHIVE_FOREST_OFFSETS = 0   # blocks: the five model arrays, then classes, device (-1 absent)
+comptime ARCHIVE_FOREST_COLID = 1
+comptime ARCHIVE_FOREST_QUESVAL = 2
+comptime ARCHIVE_FOREST_LEFT = 3
+comptime ARCHIVE_FOREST_LEAVES = 4
+comptime ARCHIVE_FOREST_CLASSES = 5
+comptime ARCHIVE_FOREST_DEVICE = 6
+comptime ARCHIVE_FOREST_FEATURES = 0  # ints: features, trees, outputs, then (extra) depth cap, depth, max features
+comptime ARCHIVE_FOREST_TREES = 1
+comptime ARCHIVE_FOREST_OUTPUTS = 2
+comptime ARCHIVE_FOREST_DEPTH_CAP = 3
+comptime ARCHIVE_FOREST_MAX_DEPTH = 4
+comptime ARCHIVE_FOREST_MAX_FEATURES = 5
+comptime ARCHIVE_MODE_FAST = 1        # flags: the saved numeric_mode, when the format reads one
+comptime ARCHIVE_MODE_IDENTICAL = 2
+
+
+def native_archive_forest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                               groves: Bool, classifier: Bool) raises -> NativeArchivePlan:
+    """`HostForest.from_file` / `host_model` of a forest file (the old
+    `host_archive_forest`, from its groves mode check to its device read):
+    `classifier` is the saving estimator's registered kind (the adapter's
+    one table lookup, made first as before)."""
+    var plan = NativeArchivePlan()
+    if groves:
+        var mode = archive_text_points(members, "numeric_mode", numpy, print_mode)
+        if not archive_folded_is(mode, "identical"):
+            raise Error("parallel_groves archives must be saved under numeric_mode='identical'")
+    var meta = archive_exact(members, "meta", "<i8")
+    if archive_rank(members[meta]) != 1 or members[meta].layout.count < 3:
+        raise Error("saved forest metadata must hold at least three fields")
+    var features = archive_i64(members[meta], 0)
+    var trees = archive_i64(members[meta], 1)
+    var outputs = archive_i64(members[meta], 2)
+    if features < 1 or trees < 1 or outputs < 1:
+        raise Error("saved forest features, trees and outputs must be positive")
+    var colid = archive_exact(members, "colid", "<i4")
+    var nodes = members[colid].layout.count
+    # `colid.order != "C"`: a one-dimensional member saved Fortran-flagged keeps that order.
+    if archive_rank(members[colid]) != 1 or members[colid].layout.fortran or nodes < trees:
+        raise Error("saved forest column array does not match its tree count")
+    var offsets = archive_count(members, "offsets", "<i4", trees + 1, True)
+    var thresholds = archive_count(members, "quesval", "<f4", nodes, True)
+    var left = archive_count(members, "left_child", "<i4", nodes, True)
+    var leaves = archive_exact(members, "leaves", "<f4")
+    var leaf_count = members[leaves].layout.count
+    if archive_rank(members[leaves]) != 1 or leaf_count // outputs != nodes or leaf_count % outputs != 0:
+        raise Error("saved forest leaves do not match its nodes and outputs")
+    if archive_i32(members[offsets], 0) != 0 or archive_i32(members[offsets], trees) != nodes:
+        raise Error("saved forest offsets do not cover its node array")
+    var classes = native_archive_field_index(members, "classes")
+    var labels = -1
+    if classes >= 0:
+        labels = archive_class_count(members, classes, numpy)
+    if classifier and (labels < 0 or labels != outputs):
+        raise Error("saved forest classifier must carry num_outputs classes")
+    if not classifier and outputs != 1:
+        raise Error("saved forest regressor must carry one output")
+    # The file's `device` member is read for its refusal only (after the binding checks the adapter
+    # makes; a double fault only).
+    var device = native_archive_field_index(members, "device")
+    if device >= 0:
+        _ = archive_text_points(members, "device", numpy, print_mode)
+    plan.blocks = [offsets, colid, thresholds, left, leaves, classes, device]
+    plan.ints = [features, trees, outputs]
+    return plan^
+
+
+def native_archive_public_forest_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                      class_name: String, groves: Bool, extra: Bool) raises -> NativeArchivePlan:
+    """`RandomForest*.load` / `ExtraTrees*.load` / `DecisionTree*.load` (the old
+    `host_archive_public_forest`, in its order): the saving class, the device
+    text, the groves mode, the five model arrays, the meta words (and with
+    `extra` the three extra-trees words) and the class labels' refusal."""
+    var plan = NativeArchivePlan()
+    var saved = archive_text(members, "estimator", numpy, print_mode)
+    if saved != class_name:
+        raise Error(archive_where() + " was saved by " + saved + ", not " + class_name)
+    _ = archive_text_points(members, "device", numpy, print_mode)
+    if groves:
+        var mode = archive_text_points(members, "numeric_mode", numpy, print_mode)
+        if archive_folded_is(mode, "fast"):
+            plan.flags = ARCHIVE_MODE_FAST
+        elif archive_folded_is(mode, "identical"):
+            plan.flags = ARCHIVE_MODE_IDENTICAL
+        else:
+            raise Error("numeric_mode must be fast, identical or None")
+    var offsets = archive_exact(members, "offsets", "<i4")
+    var colid = archive_exact(members, "colid", "<i4")
+    var quesval = archive_exact(members, "quesval", "<f4")
+    var left = archive_exact(members, "left_child", "<i4")
+    var leaves = archive_exact(members, "leaves", "<f4")
+    var meta = archive_exact(members, "meta", "<i8")
+    plan.ints = [archive_meta_word(members[meta], 0), archive_meta_word(members[meta], 1),
+                 archive_meta_word(members[meta], 2)]
+    if extra:
+        plan.ints.append(archive_meta_word(members[meta], 3))
+        plan.ints.append(archive_meta_word(members[meta], 4))
+        plan.ints.append(archive_meta_word(members[meta], 5))
+    var classes = native_archive_field_index(members, "classes")
+    if classes >= 0:
+        _ = archive_class_count(members, classes, numpy)
+    plan.blocks = [offsets, colid, quesval, left, leaves, classes, -1]
+    return plan^
+
+
+# ---- gradient boosting (HostGBDT.from_file / host_model; GradientBoosting* load) ----
+
+comptime ARCHIVE_GBDT_MODEL = 0       # blocks: model text, meta, bias, then (tail) category map, importances
+comptime ARCHIVE_GBDT_META = 1
+comptime ARCHIVE_GBDT_BIAS = 2
+comptime ARCHIVE_GBDT_CATEGORY_MAP = 3
+comptime ARCHIVE_GBDT_IMPORTANCES = 4
+comptime ARCHIVE_GBDT_FEATURES = 0    # ints of the public plan: n_features_in_, then (tail) approx_dim, classes, best, stopped
+comptime ARCHIVE_GBDT_SAVED_DIM = 1
+comptime ARCHIVE_GBDT_CLASSES = 2
+comptime ARCHIVE_GBDT_BEST = 3
+comptime ARCHIVE_GBDT_STOPPED = 4
+comptime ARCHIVE_GBDT_CTR = 4         # flags: the model text holds CTR tables (beside the mode bits)
+comptime ARCHIVE_GBDT_IMPORTANCES_NAME = "feature_importances"
+
+
+def _gbdt_line_start(text: String, word: String) -> Bool:
+    return text.startswith(word) or ("\n" + word) in text
+
+
+def archive_gbdt_ctr(text: String) -> Bool:
+    """The model text holds a CTR table (the old loader's six substring tests)."""
+    return (_gbdt_line_start(text, "ctr_columns ") or _gbdt_line_start(text, "ctr_table ")
+            or _gbdt_line_start(text, "tensor_ctr_registry "))
+
+
+def _gbdt_optional_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, n_features: Int) raises:
+    """The category map (exact int64, optional) and the fit's feature
+    importances (exact float64, one per input column, optional), in the old
+    loaders' order (`host_archive_category_map`, `host_archive_feature_importances`)."""
+    var category = -1
+    if archive_has(members, "category_map"):
+        category = archive_exact(members, "category_map", "<i8")
+    var importances = -1
+    if archive_has(members, ARCHIVE_GBDT_IMPORTANCES_NAME):
+        importances = archive_exact(members, ARCHIVE_GBDT_IMPORTANCES_NAME, "<f8")
+        if members[importances].layout.count != n_features:
+            raise Error("the saved feature importances hold " + String(members[importances].layout.count) + " values for "
+                        + String(n_features) + " features; the file is corrupt")
+    plan.blocks.append(category)
+    plan.blocks.append(importances)
+
+
+def native_archive_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                             estimator: String, losses: List[String], any_loss: Bool) raises -> NativeArchivePlan:
+    """`HostGBDT.from_file` / `host_model`, first part (the old
+    `host_archive_gbdt` up to the model text's decode): the loss against the
+    losses the saving class writes (`any_loss`: the class names none), meta
+    and bias, the model text member. `texts[0]` is the loss."""
+    var plan = NativeArchivePlan()
+    var loss = archive_text(members, "loss", numpy, print_mode)
+    if not any_loss:
+        var known = False
+        for name in losses:  # small-loop(losses): the class's saved losses
+            known = known or name == loss
+        if not known:
+            raise Error("mojolearn: a " + estimator + " archive with loss " + loss + "; that class saves "
+                        + archive_join(losses, ", ") + " only, the file is corrupt")
+    var meta = archive_exact(members, "meta", "<i8")
+    if archive_rank(members[meta]) != 1 or members[meta].layout.count < 3:
+        raise Error("saved gradient boosting metadata needs at least three fields")
+    var bias = archive_exact(members, "bias", "<f8")
+    if members[bias].layout.count < 1:
+        raise Error("saved gradient boosting bias is empty")
+    var model = archive_exact(members, "model", "<u1")
+    plan.blocks = [model, meta, bias]
+    plan.texts = [loss]
+    return plan^
+
+
+def native_archive_gbdt_text_plan(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
+                                  print_mode: Int, binding_error: String, binding: Bool) raises -> HostArchiveGBDT:
+    """`HostGBDT.from_file` / `host_model`, second part (after CPython decoded
+    the text): the parsed model text, its cross-checks against meta and bias,
+    the binding the model predicts with (`binding`; else ImportError with
+    `binding_error`), the optional saved numeric_mode, the category map and
+    the importances. Returns the parsed text (the adapter publishes it as
+    `_arrays`, as `host_archive_gbdt_state` does)."""
+    var parsed = host_archive_gbdt_text(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]]))
+    ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
+    if archive_i64(meta, 0) != parsed.metadata["n_input_features"] or archive_i64(meta, 1) != parsed.metadata["dim"]:
+        raise Error("saved gradient boosting metadata disagrees with its model text")
+    if archive_f64(members[plan.blocks[ARCHIVE_GBDT_BIAS]], 0) != parsed.bias:
+        raise Error("saved gradient boosting bias disagrees with its model text")
+    if not binding:
+        raise Error("ImportError: " + binding_error)
+    if archive_has(members, "numeric_mode"):
+        var mode = archive_text(members, "numeric_mode", numpy, print_mode)
+        if mode != "fast" and mode != "identical":
+            raise Error("invalid saved numeric_mode")
+        plan.flags |= ARCHIVE_MODE_FAST if mode == "fast" else ARCHIVE_MODE_IDENTICAL
+    _gbdt_optional_tail(members, plan, parsed.metadata["n_input_features"])
+    plan.ints = [archive_i64(meta, 2)]
+    return parsed^
+
+
+def native_archive_public_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                    class_name: String) raises -> NativeArchivePlan:
+    """`GradientBoosting.load` (and its subclasses), first part (the old
+    `host_archive_public_gbdt` up to the GBDT binding's model dimension):
+    the saving class, the optional numeric_mode (one string, fast or
+    identical), the loss (`texts[0]`), the model text member, meta and
+    `n_features_in_`, and whether the text holds CTR tables."""
+    var plan = NativeArchivePlan()
+    var saved = archive_text(members, "estimator", numpy, print_mode)
+    if saved != class_name:
+        raise Error(archive_where() + " was saved by " + saved + ", not " + class_name)
+    var mode = native_archive_field_index(members, "numeric_mode")
+    if mode >= 0:
+        # `_one_string`: a str, or a list nested one item deep at every level.
+        if members[mode].layout.kind != 1 or members[mode].layout.count != 1:
+            raise Error("mojolearn: saved numeric_mode must be one string")
+        ref points = members[mode].texts[0].points
+        if archive_text_equal(points, "fast"):
+            plan.flags = ARCHIVE_MODE_FAST
+        elif archive_text_equal(points, "identical"):
+            plan.flags = ARCHIVE_MODE_IDENTICAL
+        else:
+            raise Error("mojolearn: invalid saved numeric_mode " + archive_repr_text("numeric_mode"))
+    var loss = archive_text(members, "loss", numpy, print_mode)
+    var model = archive_exact(members, "model", "<u1")
+    var meta = archive_exact(members, "meta", "<i8")
+    plan.ints = [archive_meta_word(members[meta], 0)]
+    plan.blocks = [model, meta, -1]
+    plan.texts = [loss]
+    return plan^
+
+
+def native_archive_public_gbdt_ctr(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan) raises:
+    """After the text's decode: whether it holds CTR tables (a CPU binding
+    then reads its dimension with the native text reader)."""
+    if archive_gbdt_ctr(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]])):
+        plan.flags |= ARCHIVE_GBDT_CTR
+
+
+def native_archive_gbdt_dim(members: List[NativeArchiveDecoded]) raises -> Int:
+    """The output dimension the native text reader parses (the CPU binding's
+    route for a CTR text)."""
+    var model = archive_exact(members, "model", "<u1")
+    return host_archive_gbdt_text(archive_utf8_text(members[model])).metadata["dim"]
+
+
+def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan,
+                                    dim: Int) raises:
+    """`GradientBoosting.load`, second part (after the binding's dimension
+    `dim`): the saved approx_dim against it, the remaining meta words, the
+    bias, the category map and the importances. `ints` becomes
+    [n_features_in_, approx_dim, classes, best iteration, stopped early];
+    `reals[0]` the bias."""
+    ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
+    var saved_dim = archive_meta_word(meta, 1)
+    if dim != saved_dim:
+        raise Error(archive_where() + " stores approx_dim " + String(saved_dim) + " but "
+                    + "its model text holds " + String(dim) + "; the file is "
+                    + "corrupt")
+    var classes = archive_meta_word(meta, 2)
+    var best = archive_meta_word(meta, 3)
+    var stopped = archive_meta_word(meta, 4)
+    var bias = archive_exact(members, "bias", "<f8")
+    if members[bias].layout.count < 1:
+        raise Error("IndexError: list index out of range")
+    plan.blocks[ARCHIVE_GBDT_BIAS] = bias
+    plan.reals = [archive_f64(members[bias], 0)]
+    var features = plan.ints[ARCHIVE_GBDT_FEATURES]
+    plan.ints = [features, dim, classes, best, stopped]
+    _gbdt_optional_tail(members, plan, features)
