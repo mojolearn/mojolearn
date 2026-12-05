@@ -27,6 +27,7 @@ reordered a Fortran member of rank >= 2 to C order before any element read).
 """
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_span import ArchiveSpan
 from core.native_archive_linear import native_archive_field_index
 from core.native_archive_scalar_text import archive_data_word, archive_bytes_repr, archive_scalar_text
 from core.native_archive_unicode import archive_text_equal, archive_text_string
