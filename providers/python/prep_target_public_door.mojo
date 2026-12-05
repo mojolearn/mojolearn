@@ -25,9 +25,10 @@ the parameter check (`_target_check`), X's admission (`xprep_values`) and a user
 
 THE HOLD (the encoders' form (b), bindings/prep_encode_cats_unpack.mojo "THE CATEGORY RECORD HOLD", with the view
 hold's words): the door's category record is the validity test of `categories_` (the door's own per-call check),
-its eighth word the held owner, whose views are `_enc` / `_meta` (data addresses, the owner's own blocks) and words
-`_T`, `_cmax` (the door read all four per call): a HIT is the record check, two identity compares, two address and
-two word compares. A MISS (no owner, a reassigned field, another image or route) imports once
+its eighth word the held owner, whose keys (THE OBJECT FORM, wave 6) are `_enc` / `_meta` as (data address,
+identity) of the published views (the owner's own blocks, or with PREP_TARGET_ENC_IN_ARENA the arena it pins) and
+words `_T`, `_cmax` (the door read all four per call): a HIT is the record check, two identity compares, four key
+and two word compares. A MISS (no owner, a reassigned field, another image or route) imports once
 (`prep_target_serving_state`), keeps the owner in the record and the held slot and re-points `_enc` / `_meta` at the
 new state's views; a record the door did not keep (an unfreezable column) imports per call and frees.
 
@@ -43,7 +44,9 @@ from bindings.classical_labels_door import classical_encode_labels
 from bindings.admitted_input_unpack import admitted_dtype
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_key, member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take
@@ -138,6 +141,19 @@ def _block(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
     return prep_block_export(plan, call, block)
 
 
+def _keys(enc: PythonObject, enc_at: Int, meta: PythonObject, meta_at: Int) raises -> List[Int]:
+    # THE OBJECT FORM's keys of the two compared views, `_enc` then `_meta`: (data address, identity) each.
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, enc, enc_at)
+    member_held_key(keys, meta, meta_at)
+    return keys^
+
+
+def _identify(owner: PythonObject, enc: PythonObject, enc_at: Int, meta: PythonObject, meta_at: Int) raises:
+    # Step 2 of THE OBJECT FORM: the owner's keys are the published `_enc` / `_meta` (wave 6, audit A6).
+    member_held_view_identify(owner, _keys(enc, enc_at, meta, meta_at), List[Int]())
+
+
 def _keep_views(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject,
     plan: MemberPlan, state: Int, T: Int, cmax: Int, mut owner: PythonObject) raises:
     """Hand `state` to a new held owner (views `_enc` / `_meta`, words `_T` / `_cmax`) and point `_enc` / `_meta` at
@@ -146,11 +162,14 @@ def _keep_views(model: PythonObject, fields: PythonObject, entries: PythonObject
     var meta = _block(plan, state, PREP_BLOCK_ANCHOR)
     var out = run["output_context"]
     if member_held_type_ready():
-        var views: List[Int] = [enc.data, meta.data]
+        # THE OBJECT FORM (wave 6): keys `_enc` / `_meta` as (block address, the published view).
         var words: List[Float64] = [Float64(T), Float64(cmax)]
-        owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
-        py_setitem(fields, "_enc", member_view_array(owner, enc.data, enc.rows * enc.cols, 0, "<f4", out))
-        py_setitem(fields, "_meta", member_view_array(owner, meta.data, meta.rows * meta.cols, 0, "<f4", out))
+        owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
+        var enc_view = member_view_array(owner, enc.data, enc.rows * enc.cols, 0, "<f4", out)
+        var meta_view = member_view_array(owner, meta.data, meta.rows * meta.cols, 0, "<f4", out)
+        _identify(owner, enc_view, enc.data, meta_view, meta.data)
+        py_setitem(fields, "_enc", enc_view)
+        py_setitem(fields, "_meta", meta_view)
     else:
         py_setitem(fields, "_enc", _copy_words(enc.data, enc.rows * enc.cols, run))
         py_setitem(fields, "_meta", _copy_words(meta.data, meta.rows * meta.cols, run))
@@ -175,10 +194,11 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var enc = _block(plan, state, PREP_BLOCK_EXTRA)
     var meta = _block(plan, state, PREP_BLOCK_ANCHOR)
     if member_held_type_ready():
-        var views: List[Int] = [enc.data, meta.data]
+        # THE OBJECT FORM (wave 6): the owner first (the category record keeps it), its keys once `_enc` / `_meta`
+        # are published below.
         var words: List[Float64] = [Float64(T), Float64(cmax)]
         var pins = Python.tuple(entries, arena) if in_arena else entries
-        owner = member_held_view_keep(model, entries, run, pins, plan, state, views^, words^)
+        owner = member_held_object_keep(model, entries, run, pins, plan, state, words^)
     encode_categories_record(model, fields, cats, run, owner)
     py_setitem(fields, "target_type_", PythonObject(info.kind))
     py_setitem(fields, "numeric_mode_", mode)
@@ -187,17 +207,22 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     py_setitem(fields, "_T", T)
     py_setitem(fields, "_cmax", cmax)
     var out = run["output_context"]
+    var enc_object = PythonObject(None)
     if in_arena:
-        # The door's `_take1`: a view of the mapped arena (its `_addr` is the state's `extra_at`, the hold's view).
-        py_setitem(fields, "_enc", xprep_take(arena, enc_word, d * cmax * T, 0, out))
+        # The door's `_take1`: a view of the mapped arena (its `_addr` is the state's `extra_at`, the hold's key).
+        enc_object = xprep_take(arena, enc_word, d * cmax * T, 0, out)
     elif owner is not None:
-        py_setitem(fields, "_enc", member_view_array(owner, enc.data, d * cmax * T, 0, "<f4", out))
+        enc_object = member_view_array(owner, enc.data, d * cmax * T, 0, "<f4", out)
     else:
-        py_setitem(fields, "_enc", _copy_words(enc.data, d * cmax * T, run))
+        enc_object = _copy_words(enc.data, d * cmax * T, run)
+    py_setitem(fields, "_enc", enc_object)
+    var meta_object = PythonObject(None)
     if owner is not None:
-        py_setitem(fields, "_meta", member_view_array(owner, meta.data, 2 * T, 0, "<f4", out))
+        meta_object = member_view_array(owner, meta.data, 2 * T, 0, "<f4", out)
+        _identify(owner, enc_object, enc.data, meta_object, meta.data)
     else:
-        py_setitem(fields, "_meta", _copy_words(meta.data, 2 * T, run))
+        meta_object = _copy_words(meta.data, 2 * T, run)
+    py_setitem(fields, "_meta", meta_object)
     var encodings = Python.list()
     for j in range(d):  # driver-loop: slices the per-column encodings outputs (feature count)
         # The door's `_take1` of each column from its arena (a column of 2^20 words or more of a mapped arena is a
@@ -363,9 +388,12 @@ def target_public_transform(model: PythonObject, values: PythonObject, run: Pyth
     var T = Int(py=fields["_T"])
     var cmax = Int(py=fields["_cmax"])
     var record = _category_record(model, fields["categories_"], run)
-    var enc_at = held_field_address(fields["_enc"])
-    var meta_at = held_field_address(fields["_meta"])
-    var held = _hold(model, fields, record, entries, run, T, cmax, enc_at, meta_at)
+    var enc_field = fields["_enc"]
+    var meta_field = fields["_meta"]
+    var held = _hold(model, fields, record, entries, run, T, cmax,
+                     _keys(enc_field, held_field_address(enc_field), meta_field, held_field_address(meta_field)))
+    _ = enc_field
+    _ = meta_field
     var output = PythonObject(None)
     try:
         if n * d * T == 0:
@@ -394,15 +422,17 @@ def target_public_transform(model: PythonObject, values: PythonObject, run: Pyth
 
 
 def _hold(model: PythonObject, fields: PythonObject, record: PythonObject, entries: PythonObject, run: PythonObject,
-    T: Int, cmax: Int, enc_at: Int, meta_at: Int) raises -> _TargetHeld:
-    """THE HOLD (module docstring): the record's owner when it was made for `entries` and `run` and its views and
-    words are still `_enc` / `_meta`'s addresses and `_T` / `_cmax`; else imported once (kept in the record and the
-    held slot, `_enc` / `_meta` re-pointed), or for this call only (`loose`)."""
+    T: Int, cmax: Int, keys: List[Int]) raises -> _TargetHeld:
+    """THE HOLD (module docstring): the record's owner when it was made for `entries` and `run` and its keys (THE
+    OBJECT FORM, wave 6: [4, then the (address, identity) pairs of `_enc` and `_meta`]) and words are still `keys`
+    and `_T` / `_cmax`; else imported once (kept in the record and the held slot, `_enc` / `_meta` re-pointed), or
+    for this call only (`loose`)."""
     var keeper = encode_record_owner(record)
     if keeper is not None:
         var native = keeper.downcast_value_ptr[MemberHeldOwner]()
-        if (native[].plan_key is entries and native[].context is run and len(native[].views) == 2
-                and native[].views[0] == enc_at and native[].views[1] == meta_at and len(native[].words) == 2
+        if (native[].plan_key is entries and native[].context is run and len(native[].views) == 5
+                and native[].views[0] == 4 and native[].views[1] == keys[0] and native[].views[2] == keys[1]
+                and native[].views[3] == keys[2] and native[].views[4] == keys[3] and len(native[].words) == 2
                 and native[].words[0] == Float64(T) and native[].words[1] == Float64(cmax)):
             return _TargetHeld(native[].plan.copy(), native[].state, keeper, False)
     var plan = _serving_plan(model, fields, entries, run)
