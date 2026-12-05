@@ -68,7 +68,7 @@ from core.entry_table import EntryRef
 from core.gp_native_api import GP_CAP_RESIDENT
 from core.gp_native_storage import GPFreeParameters
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_STD,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_NO_RESIDENT,
@@ -93,6 +93,15 @@ comptime _SCALARS = 16
 comptime _Q_COVARIANCE = 1
 comptime _Q_SAMPLE = 2
 comptime _Q_LML = 3
+
+
+def _gpr_released(member: MemberRef, operation: Int, mut call: MemberCall) raises:
+    """RUN of one member operation with the GIL released, in a function of its own (THE SAFETY RULES
+    obligation 1 and its doubt 1, bindings/member_held_view_door.mojo; w7 round 3 safety, lane R3-SVM): the
+    caller's Python-holding locals (the hold view and its keeper, X's owners, the result) stay alive across
+    this call on every path, the raise edge included, so none is destroyed (a Py_DECREF) inside the window."""
+    with GILReleased(Python()):
+        _ = member_call(member, operation, call)
 
 
 def gpr_member_words(kernel: PythonObject, alpha: Float64, normalize: Bool, optimizer: PythonObject,
@@ -617,8 +626,7 @@ def _gpr_public_fit(model: PythonObject, args: GPArgumentPins, context: PythonOb
     call.flags = MEMBER_X_TESTED
     var notices = List[Float64]()
     try:
-        with GILReleased(Python()):
-            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        _gpr_released(plan.member, MEMBER_OP_FIT, call)
         lifecycle_admit_fields(fields)
         # The tenfold ridge retries' RuntimeWarnings, before anything is
         # published (the door warned inside its retry loop).
@@ -758,12 +766,10 @@ def _gpr_predict_result(model: PythonObject, fields: PythonObject,
         call.dst = MemberMatrix(Int(py=classical_address(std)), n_star, 1)
         call.y = MemberMatrix(mean.mean_address(), n_star, 1)
         call.weights = MemberMatrix(Int(py=classical_address(clamped)), n_star, 1, MEMBER_I32)
-        with GILReleased(Python()):
-            _ = member_call(held.plan.member, MEMBER_OP_PREDICT_STD, call)
+        _gpr_released(held.plan.member, MEMBER_OP_PREDICT_STD, call)
     else:
         call.dst = MemberMatrix(mean.mean_address(), n_star, 1)
-        with GILReleased(Python()):
-            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        _gpr_released(held.plan.member, MEMBER_OP_PREDICT, call)
     lifecycle_admit_fields(fields)
     # The held state and the query outlive RUN.
     _ = held.keeper
@@ -811,8 +817,7 @@ def _gpr_predict_cov(model: PythonObject, args: GPArgumentPins, context: PythonO
     call.y = MemberMatrix(Int(py=classical_address(mean)), n_star, 1)
     call.block = _Q_COVARIANCE
     call.flags = MEMBER_FAMILY_QUERY | MEMBER_X_TESTED
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _gpr_released(held.plan.member, MEMBER_OP_PREDICT, call)
     lifecycle_admit_fields(fields)
     _ = held.keeper
     _ = gq^
@@ -860,8 +865,7 @@ def _gpr_sample_y(model: PythonObject, args: GPArgumentPins, context: PythonObje
     call.classes = n
     call.block = _Q_SAMPLE
     call.flags = MEMBER_FAMILY_QUERY | MEMBER_X_TESTED
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _gpr_released(held.plan.member, MEMBER_OP_PREDICT, call)
     lifecycle_admit_fields(fields)
     _ = held.keeper
     _ = gq^
@@ -896,8 +900,7 @@ def _gpr_log_marginal_likelihood(model: PythonObject, args: GPArgumentPins, cont
         call.dst = MemberMatrix(Int(grad.unsafe_ptr()), 1, max(len(theta), 1), MEMBER_F64)
         call.block = _Q_LML
         call.flags = MEMBER_FAMILY_QUERY
-        with GILReleased(Python()):
-            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        _gpr_released(held.plan.member, MEMBER_OP_PREDICT, call)
         lifecycle_admit_fields(fields)
         _ = held.keeper
         var lml = call.value

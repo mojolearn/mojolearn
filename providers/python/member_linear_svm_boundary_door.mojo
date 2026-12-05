@@ -61,7 +61,7 @@ from bindings.svc_linear_boundary_unpack import linear_svc_check_fields, linear_
 from bindings.svc_common_unpack import svc_field, svc_attr, svc_float, svc_int, svc_truthy, svc_has, svc_name, svc_shape_of, svc_builtins
 from bindings.svm_keys_unpack import svm_keys
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
+    MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_DECISION,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS,
     MEMBER_IMPORT_DONE, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -71,6 +71,15 @@ from core.linear_svm_member import (
 )
 from providers.python.metrics_route_boundary_door import member_metrics_program_fifth
 from providers.python.device_route_boundary_door import device_route_value
+
+
+def _linear_svm_released(member: MemberRef, operation: Int, mut call: MemberCall) raises:
+    """RUN of one member operation with the GIL released, in a function of its own (THE SAFETY RULES
+    obligation 1 and its doubt 1, bindings/member_held_view_door.mojo; w7 round 3 safety, lane R3-SVM): the
+    caller's Python-holding locals (the hold view and its keeper, X's owners, the result) stay alive across
+    this call on every path, the raise edge included, so none is destroyed (a Py_DECREF) inside the window."""
+    with GILReleased(Python()):
+        _ = member_call(member, operation, call)
 
 
 def linear_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -484,8 +493,7 @@ def linear_svm_public_fit(model: PythonObject, args: PythonObject, svr: Bool, co
         call.weights = MemberMatrix(Int(py=classical_address(sw)), rows, 1)
     call.classes = k
     try:
-        with GILReleased(Python()):
-            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        _linear_svm_released(plan.member, MEMBER_OP_FIT, call)
     except error:
         member_free(plan, call)
         raise error^
@@ -555,8 +563,7 @@ def _linear_svm_query(model: PythonObject, fields: PythonObject, x: PythonObject
     call.x = MemberMatrix(Int(py=classical_address(x)), rows, Int(py=x.shape[1]))
     call.dst = dst
     try:
-        with GILReleased(Python()):
-            _ = member_call(held.plan.member, operation, call)
+        _linear_svm_released(held.plan.member, operation, call)
     except error:
         _linear_svm_refuse(error, model, svr)
         raise error^
