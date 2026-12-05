@@ -26,7 +26,6 @@ from bindings.host_svc_native_door import host_svc_attribute_c
 from bindings.gp_resident_boundary_unpack import GPPreparedLease
 from bindings.svr_native_boundary_unpack import SvrPreparedLease
 from bindings.gp_kernel_storage_boundary import GPPackedKernel
-from bindings.gp_kernel_cache_boundary_door import GPPreparedKernel
 from bindings.gp_state_cache_boundary_unpack import GPPreparedState
 from bindings.gp_class_table_boundary_unpack import GPPreparedClassTable
 
@@ -69,18 +68,6 @@ def register_GPPackedKernel(mut module: PythonModuleBuilder) raises:
     py_type_attach(module.module, "_GPPackedKernel", existing)
 
 
-def register_GPPreparedKernel(mut module: PythonModuleBuilder) raises:
-    var existing = PythonObject(None)
-    try:
-        existing = lookup_py_type_object[GPPreparedKernel]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[GPPreparedKernel]("_GPPreparedKernel")
-        return
-    py_type_attach(module.module, "_GPPreparedKernel", existing)
-
-
 def register_GPPreparedState(mut module: PythonModuleBuilder) raises:
     var existing = PythonObject(None)
     try:
@@ -112,7 +99,6 @@ def build__mojolearn_runtime_family_host() -> PythonObject:
         register_GPPreparedLease(module)
         register_SvrPreparedLease(module)
         register_GPPackedKernel(module)
-        register_GPPreparedKernel(module)
         register_GPPreparedState(module)
         register_GPPreparedClassTable(module)
         module.def_py_c_function(classical_family_c, "family_native_call")

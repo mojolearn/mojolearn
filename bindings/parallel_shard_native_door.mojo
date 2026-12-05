@@ -124,7 +124,7 @@ from bindings.parallel_shard_native_run import (
     reference_width, reference_ids_admit, reference_merge_admit, ivf_open_admit, ivf_offsets_admit,
     ivf_receipt_admit, ivf_queries_admit, ivf_features_admit, ivf_parts_admit, ivf_merge_admit,
 )
-from bindings.kernel_methods_native_door import _rbf_transform
+from bindings.rbf_shard_transform_door import rbf_shard_transform
 from bindings.gp_classifier_native_door import (
     gpc_validate, gpc_worker_fit, gpc_worker_latent, _gpc_binary_result, GPCFitPublication, _gpc_set_fitted, _gpc_ovr_combine,
 )
@@ -315,7 +315,7 @@ def _transform_rbf_sampler(args: PythonObject) raises -> PythonObject:
     rbf_features_admit(d, Int(py=py_item(fields, nk[].k_n_features_in_)))
     var rows = Int(py=x.shape[0])
     if rows == 0:
-        return _rbf_transform(estimator, Python.tuple(args[4], x), context, x_meta, x_pin)
+        return rbf_shard_transform(estimator, Python.tuple(args[4], x), context, x_meta, x_pin)
     var n_devices = shard_devices(args[2])
     var ranges = shard_ranges(rows, rps, "rows_per_shard", "")
     var state = shard_state(fields, b.frozenset(Python.list("_resident_holder")), context)
@@ -1693,8 +1693,8 @@ def shard_worker_dispatch(operation: Int, request: PythonObject) raises -> Pytho
         var args = request[1]
         var rows_pin = ArrayPin()
         var rows_meta = admit_family_meta(args[0], 2, "X", context, rows_pin, True)
-        var rows_out = _rbf_transform(model, Python.tuple(_worker_binding("_mojolearn_kernel_methods"), rows_pin.keep),
-                                      context, rows_meta, rows_pin)
+        var rows_out = rbf_shard_transform(model, Python.tuple(_worker_binding("_mojolearn_kernel_methods"), rows_pin.keep),
+                                           context, rows_meta, rows_pin)
         _ = rows_pin^
         return rows_out
     var state = shard_resolve_stored(request[0])

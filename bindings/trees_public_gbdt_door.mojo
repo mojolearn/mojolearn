@@ -42,6 +42,7 @@ from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_free, member_new, member_call, member_resolve_family, MEMBER_OP_FIT,
     MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_I64,
+    MEMBER_EXPORT_BYTES,
 )
 from core.shared_slot import SharedSlot
 from bindings.py_balanced import py_item
@@ -565,7 +566,8 @@ def _text_fit_member(model: PythonObject, call: GbdtTextFit, feature_freq: Bool,
         _ = len(words)  # read through its address by the fit above (`call` keeps the request's buffers alive)
         var scalars = _text_export(plan, state, MEMBER_BLOCK_SCALARS)
         var nbytes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)[7])
-        var block = _text_export(plan, state, MEMBER_BLOCK_FAMILY)
+        # The text's own bytes (MEMBER_EXPORT_BYTES: no int32 copy of the text in the state).
+        var block = _text_export(plan, state, MEMBER_BLOCK_FAMILY, MEMBER_EXPORT_BYTES)
         var view = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=block.data), length=nbytes)
         text = PythonObject(StringSlice(unsafe_from_utf8=view))
         py_setitem(fields, nk[].k_model_, text)
@@ -584,9 +586,10 @@ def _text_fit_member(model: PythonObject, call: GbdtTextFit, feature_freq: Bool,
     _ = gbdt_public_keep(model, plan, state, text, PythonObject(None), pins, call.table)
 
 
-def _text_export(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+def _text_export(plan: MemberPlan, state: Int, block: Int, flags: Int = 0) raises -> MemberMatrix:
     var call = MemberCall(plan.route, state)
     call.block = block
+    call.flags = flags
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     return call.dst
 
