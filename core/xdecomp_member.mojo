@@ -218,6 +218,13 @@ in `call.y` with XDECOMP_MDS_INIT_LENT, wave 4h), [10] n_init, [11] the Philox s
 [13] eps (bindings/mani_decomp_native_door.mojo `_mds_fit`'s plan). Its
 matrices: dissimilarity_matrix_, embedding_; scalars [n, n_features_in_,
 n_components, stress_, then (rows, cols) per matrix, then n_iter_].
+ClassicalMDS (kind 19, lane typed-core-L5 wave 5; fit, export and import: the
+class has no transform) runs the same kit: words [1 .. 3] as above, then [4]
+metric code, [5] Minkowski power, [6] n_components
+(bindings/mani_decomp_native_door.mojo `_cmds_fit`'s reads, moved: `cmds_core`).
+Its matrices: dissimilarity_matrix_, eigenvalues_ (1 x n_components),
+embedding_; scalars [n, n_features_in_, n_components, 0, then (rows, cols) per
+matrix].
 Blocks: 0 scalars float64 [n, n_features_in_, n_components, Isomap
 n_connected_components_ / LLE reconstruction_error_, then (rows, cols) of
 every matrix], then float32 matrices: Isomap dist_matrix_m_, _k_col, _k_all,
@@ -285,6 +292,7 @@ from core.cluster_member_words import member_words_byte_slots, member_words_take
 from bindings.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
+    cmds_core,
 )
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -373,6 +381,8 @@ comptime XDECOMP_LLE_PARAM_COUNT = 15    # [12 .. 14] the helper image (lane mf-
 comptime XDECOMP_LLE_HELPER_WORD = 12
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
 comptime XDECOMP_MDS_PARAM_COUNT = 14
+comptime XDECOMP_KIND_CMDS = 19          # lane typed-core-L5, wave 5 (ClassicalMDS: its door's `_cmds_fit`, moved)
+comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
 #: family-local, noted in core/member_abi.mojo): the caller's UNPACK admitted the `init` array of `MDS.fit(X,
 #: init=...)` as the public door does (`admit_family_meta(init, 2, "init")`, float32 C order, its pin held through
@@ -527,7 +537,7 @@ def _is_spca(kind: Int) -> Bool:
 def _pooled(kind: Int) -> Bool:
     """Handles of this kind are x_decomp pool ids (XD_DEV_FREE)."""
     return (_is_rp(kind) or _is_kit(kind) or kind == XDECOMP_KIND_ENVELOPE or kind == XDECOMP_KIND_ISOMAP
-            or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS)
+            or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS)
 
 
 def _free_handles(entry: EntryRef, handles: List[Int], pool: Bool) raises:
@@ -627,6 +637,8 @@ def _kind_name(kind: Int) -> String:
         return String("LocallyLinearEmbedding")
     if kind == XDECOMP_KIND_MDS:
         return String("MDS")
+    if kind == XDECOMP_KIND_CMDS:
+        return String("ClassicalMDS")
     return String("IncrementalPCA")
 
 
@@ -2652,13 +2664,18 @@ comptime _LLE_FITX = 1
 comptime _MDS_MATS = 2  # lane mf-member8: dissimilarity_matrix_, embedding_
 comptime _MDS_DIS = 0
 comptime _MDS_EM = 1
+comptime _CMDS_MATS = 3  # wave 5: dissimilarity_matrix_, eigenvalues_, embedding_
+comptime _CMDS_DIS = 0
+comptime _CMDS_VALUES = 1
+comptime _CMDS_EM = 2
 comptime _MANI_HEAD = 4  # [n, features, n_components, components (Isomap) / reconstruction_error (LLE)]
 comptime _MANI_ONE = 9
 comptime _MANI_HANDLES = 10
 
 
 def _is_mani(kind: Int) -> Bool:
-    return kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS
+    return (kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS
+            or kind == XDECOMP_KIND_CMDS)
 
 
 def _mani_count(slot: _Slot) -> Int:
@@ -2666,6 +2683,8 @@ def _mani_count(slot: _Slot) -> Int:
         return _ISO_MATS
     if slot[].kind() == XDECOMP_KIND_MDS:
         return _MDS_MATS
+    if slot[].kind() == XDECOMP_KIND_CMDS:
+        return _CMDS_MATS
     return _LLE_MATS
 
 
@@ -3051,6 +3070,44 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         run.close()
 
 
+def _fit_cmds(slot: _Slot, call: _Call) raises:
+    """ClassicalMDS (wave 5): bindings/mani_decomp_native_door.mojo `_cmds_fit`'s RUN, moved unchanged: the
+    caller's X into the image's kit, then `cmds_core` (the dissimilarities, the double centring, the eigen solve)
+    with the metric code [4], power [5] and n_components [6] its UNPACK read; fit_output TRANSFORM =
+    fit_transform's embedding_. The state keeps dissimilarity_matrix_, eigenvalues_ and embedding_ as HOST words:
+    the door's PACK published each through `mk_out` (`run.addr`: a device matrix downloaded once, it moves), and
+    its `mk_owner` of embedding_m_ then took the host words, so no device copy outlived the fit. The same three
+    downloads here, before the takes (ClassicalMDS has no query to read a device copy)."""
+    var estimator = String("ClassicalMDS")
+    _fit_mani_begin(slot, call, estimator)
+    var run = MRun()
+    try:
+        var k = run.image(_mani_image(slot, call))
+        var m = _mani_x(call, run, k)
+        var rows = run.r(m)
+        var features = run.c(m)
+        var got = cmds_core(run, k, m, Int(slot[].words[4]), slot[].words[5], Int(slot[].words[6]))
+        var nc = run.c(got[2])
+        if call[].fit_output == MEMBER_OP_TRANSFORM:
+            _mani_out(call, run, got[2], estimator)
+        # the door's `mk_out2` / `mk_out` / `mk_out2` order: each matrix on the host once (a host one: no work)
+        _ = run.addr(got[0])
+        _ = run.addr(got[1])
+        _ = run.addr(got[2])
+        _mani_take(slot, call, run, got[0], _CMDS_DIS)
+        _mani_take(slot, call, run, got[1], _CMDS_VALUES)
+        _mani_take(slot, call, run, got[2], _CMDS_EM)
+        slot[].scalars[0] = Float64(rows)
+        slot[].scalars[1] = Float64(features)
+        slot[].scalars[2] = Float64(nc)
+        slot[].count = nc
+        slot[].features = features
+        slot[].fitted = True
+        _mani_keep_one(slot, call, run)
+    finally:
+        run.close()
+
+
 def _query_lle(slot: _Slot, call: _Call) raises:
     """`_lle_transform`: barycentric weights of the caller's rows over their
     training neighbors, applied to embedding_ (n_neighbors params [5], reg
@@ -3331,7 +3388,7 @@ def _outputs(call: _Call) raises:
                 member_unsupported("LatentDirichletAllocation", asked_first)
             call[].out_cols = Int(words[1])
             return
-        if kind == XDECOMP_KIND_MDS:
+        if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
             member_unsupported(_kind_name(kind), asked_first)
         if _is_mani(kind):
             if asked_first != MEMBER_OP_TRANSFORM:
@@ -3367,7 +3424,7 @@ def _outputs(call: _Call) raises:
             member_unsupported(_name(slot), asked)
         call[].out_cols = slot[].count if slot[].fitted else Int(slot[].words[1])
         return
-    if slot[].kind() == XDECOMP_KIND_MDS:
+    if slot[].kind() == XDECOMP_KIND_MDS or slot[].kind() == XDECOMP_KIND_CMDS:
         member_unsupported(_name(slot), asked)
     if _is_mani(slot[].kind()):
         if asked != MEMBER_OP_TRANSFORM:
@@ -3415,9 +3472,9 @@ def _capabilities(call: _Call) raises -> Int:
         return mask | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES
     if kind == XDECOMP_KIND_LDA:
         return mask | MEMBER_CAN_SCORE
-    if kind == XDECOMP_KIND_MDS:
+    if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
         # Lane mf-member8: fit, export and import (a fitted MDS held by a
-        # meta-estimator's state); no transform.
+        # meta-estimator's state); no transform. ClassicalMDS likewise (wave 5).
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     if _is_mani(kind):
         # transform of new rows only (no inverse, no score); no
@@ -3503,6 +3560,9 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         elif source[0] == Float64(XDECOMP_KIND_MDS):
             if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
                 raise Error("member ABI: an MDS member takes fourteen parameters")
+        elif source[0] == Float64(XDECOMP_KIND_CMDS):
+            if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
+                raise Error("member ABI: a ClassicalMDS member takes seven parameters")
         else:
             raise Error("member ABI: unknown or unpublished XDecomp member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
@@ -3544,6 +3604,8 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             _fit_lle(slot, call)
         elif kind == XDECOMP_KIND_MDS:
             _fit_mds(slot, call)
+        elif kind == XDECOMP_KIND_CMDS:
+            _fit_cmds(slot, call)
         else:
             _fit_ipca(slot, call)
     elif kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_PARTIAL_FIT:
@@ -3578,6 +3640,10 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     elif kind == XDECOMP_KIND_MDS and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
         # scikit-learn's own failure: MDS has no transform (round b: its words).
         raise Error("AttributeError: 'MDS' object has no attribute '"
+                    + ("transform" if operation == MEMBER_OP_TRANSFORM else "inverse_transform") + "'")
+    elif kind == XDECOMP_KIND_CMDS and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
+        # scikit-learn's own failure: ClassicalMDS has no transform (the public class has none either).
+        raise Error("AttributeError: 'ClassicalMDS' object has no attribute '"
                     + ("transform" if operation == MEMBER_OP_TRANSFORM else "inverse_transform") + "'")
     elif kind == XDECOMP_KIND_ISOMAP and operation == MEMBER_OP_TRANSFORM:
         _query_iso(slot, call)

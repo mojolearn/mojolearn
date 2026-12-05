@@ -93,6 +93,7 @@ from core.xdecomp_member import (
     XDECOMP_DL_INIT_WORD, XDECOMP_MBDL_INIT_WORD, XDECOMP_SPCA_INIT_WORD, XDECOMP_LLE_HELPER_WORD,
     XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT, XDECOMP_RP_PARAM_COUNT, XDECOMP_FA_PARAM_COUNT,
     XDECOMP_NMF_PARAM_COUNT, XDECOMP_CODER_LENT, XDECOMP_MDS_INIT_LENT,
+    XDECOMP_KIND_CMDS, XDECOMP_CMDS_PARAM_COUNT,
 )
 from bindings.manifold_settings_native_door import ManifoldSettings, mani_route_context
 from bindings.manifold_storage_native_unpack import ManifoldMatrix
@@ -174,7 +175,7 @@ from bindings.decomp_owner_common_unpack import decomp_attr
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
 )
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_array, member_view_native_array
 from bindings.decomp_owner_common_unpack import decomp_check
 from x_decomp.decomp_owner_common_run import decomp_min_samples
 from core.fit_loop_clock import FitLoop
@@ -1385,15 +1386,21 @@ def _lda_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
 # model), the public embedding_ / dist_matrix_ as float32 Arrays (`mk_out2`).
 
 def _mani_route(model: PythonObject, fields: PythonObject, settings: ManifoldSettings, helper_word: Int,
-    context: PythonObject, mut owner: MemberOwner, mut words: List[Float64]) raises:
+    context: PythonObject, binding_in: PythonObject, mut owner: MemberOwner, mut words: List[Float64]) raises:
     """The family's route (`_table_route`) plus what `mk_image` reads from the
     estimator's x_decomp binding: its entry, capability word, ordered-LLE word
-    and key, into params [1 .. 3]. `helper_word` >= 0 (LocallyLinearEmbedding):
+    and key, into params [1 .. 3]. `binding_in`: the image the caller already
+    holds (the public doors' `_mani_binding`: the estimator's route, or the
+    explicit module the old `_mani_arguments` admitted, lane typed-core-L5
+    wave 5); None (the meta admits): the estimator's route, resolved here as
+    before. `helper_word` >= 0 (LocallyLinearEmbedding):
     its fit also runs a helper image, the default mode's binding (`_lle_fit`'s
     `hk`); when that is another binding (lane mf-nbr6) its entry is
     `route.second` and its capability, ordered-LLE and key words go to params
     [helper_word .. helper_word + 3) (capability -1: the same image)."""
-    var binding = estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", context)
+    var binding = binding_in
+    if binding is None:
+        binding = estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", context)
     var helper = PythonObject(None)
     if helper_word >= 0:
         words[helper_word] = -1.0
@@ -1432,7 +1439,7 @@ def _iso_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var plan = mani_iso_plan(settings.values, context)
     var words = List[Float64](length=XDECOMP_ISOMAP_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_ISOMAP)
-    _mani_route(model, fields, settings, -1, context, owner, words)
+    _mani_route(model, fields, settings, -1, context, PythonObject(None), owner, words)
     words[4] = Float64(-1 if plan.use_radius else plan.nn)
     words[5] = Float64(plan.kind)
     words[6] = plan.pw
@@ -1456,7 +1463,7 @@ def _lle_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     var plan = mani_lle_plan(settings.values, context)
     var words = List[Float64](length=XDECOMP_LLE_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_LLE)
-    _mani_route(model, fields, settings, XDECOMP_LLE_HELPER_WORD, context, owner, words)
+    _mani_route(model, fields, settings, XDECOMP_LLE_HELPER_WORD, context, PythonObject(None), owner, words)
     words[4] = Float64(plan.method)
     words[5] = Float64(plan.nn)
     words[6] = Float64(plan.nc)
@@ -1481,7 +1488,7 @@ def _mds_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
                             mani_field(values, nk[].k_metric_params, "metric_params"), "MDS", context)
     var words = List[Float64](length=XDECOMP_MDS_PARAM_COUNT, fill=0.0)
     words[0] = Float64(XDECOMP_KIND_MDS)
-    _mani_route(model, fields, settings, -1, context, owner, words)
+    _mani_route(model, fields, settings, -1, context, PythonObject(None), owner, words)
     var metric_mds = _mani_truth(mani_field(values, nk[].k_metric_mds, "metric_mds"), context)
     var normalized = mani_field(values, nk[].k_normalized_stress, "normalized_stress")
     var norm = (normalized is PythonObject(True)) or (_mani_eq(normalized, "auto", context) and not metric_mds)
@@ -3934,8 +3941,9 @@ def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: 
     helper_word: Int, context: PythonObject, mut pins: PythonObject) raises -> MemberPlan:
     """The manifold member plan (LLE `helper_word` XDECOMP_LLE_HELPER_WORD, MDS -1) for the estimator's image (`binding`, the route owner): the held state's when it was
     made for this binding (a refit resolves nothing), else resolved ONCE with what the old door's `_mani_kit` /
-    `mk_image` read (`_mani_route`: the image and the helper image words). No scope transport: a public door never
-    passes a scope (the old door had none). `pins` receives what keeps the route's images loaded."""
+    `mk_image` read (`_mani_route` over `binding` itself: the image and the helper image words). No scope
+    transport: a public door never passes a scope (the old door had none). `pins` receives what keeps the route's
+    images loaded."""
     var prior = member_held_route_plan(model, binding, _mani_hold(context))
     if prior.published and prior.plan.kind == kind:
         # the held owner's pins are (route pins, the fitted owners it is keyed on): the route's are item 0, so a
@@ -3946,7 +3954,9 @@ def _mani_public_plan(model: PythonObject, settings: ManifoldSettings, binding: 
     var owner = MemberOwner()
     var words = List[Float64](length=count, fill=0.0)
     words[0] = Float64(kind)
-    _mani_route(model, settings.values, settings, helper_word, context, owner, words)
+    # `binding` is the image the caller resolved (`_mani_binding`), so the route is built on it: the same module
+    # `_mani_route`'s own lookup selected for the estimator, and an explicit module where one was passed (wave 5)
+    _mani_route(model, settings.values, settings, helper_word, context, binding, owner, words)
     var plan = owner.plan.copy()
     plan.route.flags &= ~SEQ_ROUTE_STORE
     plan.route.has_fifth = False
@@ -4044,12 +4054,19 @@ def _lle_pack_views(model: PythonObject, settings: ManifoldSettings, binding: Py
 
 
 def _mani_binding(settings: ManifoldSettings, args: PythonObject, model: PythonObject, name: String,
-    context: PythonObject) raises -> PythonObject:
+    context: PythonObject, explicit: Bool) raises -> PythonObject:
     # The old `_mani_arguments`: the estimator's x_decomp image of the requested mode. The public shell passes no
-    # module; an explicit one (the internal slots) is not carried by the member door.
+    # module. `explicit` (a fit that reads only the first slot, as the old ClassicalMDS / MDS fits did: wave 5): an
+    # explicit module in args[0] is the image, as the old door admitted it (`mk_image` refuses a non-module in the
+    # route resolve, as before); args[1] is accepted and unread (the old default-mode lookup fed only the LLE helper).
+    # Otherwise (LLE, Isomap) an explicit one is not carried by the member door.
     if len(args) < 2:
         raise Error("TypeError: manifold operation requires two binding slots")
-    if not (args[0] is None) or not (args[1] is None):
+    if explicit:
+        var given = args[0]  # a local, never `return args[0]` (the borrowed-argument tail-call rule)
+        if not (given is None):
+            return given
+    elif not (args[0] is None) or not (args[1] is None):
         raise Error("TypeError: " + name + " runs on its estimator's x_decomp image; pass None for both "
             + "binding slots")
     return estimator_binding_routed(model, settings.mode, "_mojolearn_x_decomp", mani_route_context(context))
@@ -4058,7 +4075,7 @@ def _mani_binding(settings: ManifoldSettings, args: PythonObject, model: PythonO
 def lle_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
     context: PythonObject) raises -> PythonObject:
     """`LocallyLinearEmbedding.fit(X)` / fit_transform: returns embedding_ (the caller returns the model for fit)."""
-    var binding = _mani_binding(settings, args, model, "LocallyLinearEmbedding", context)
+    var binding = _mani_binding(settings, args, model, "LocallyLinearEmbedding", context, False)
     classical_connect_numpy(context)
     var lle = mani_lle_plan(settings.values, context)  # before X, as the old door
     var pins = PythonObject(None)
@@ -4093,7 +4110,7 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     var fields = settings.values
     var nk = mani_keys()
     _mani_check(model, fields, "embedding_m_")
-    var binding = _mani_binding(settings, args, model, "LocallyLinearEmbedding", context)
+    var binding = _mani_binding(settings, args, model, "LocallyLinearEmbedding", context, False)
     classical_connect_numpy(context)
     var bt = builtin_types()
     var views: List[Int] = [_mani_owner_key(py_get(fields, nk[].k__fit_X)),
@@ -4185,7 +4202,7 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     """`Isomap.fit(X)` / fit_transform: returns embedding_ (the caller returns the model for fit)."""
     classical_connect_numpy(context)
     var iso = mani_iso_plan(settings.values, context)  # before the image, as the old door
-    var binding = _mani_binding(settings, args, model, "Isomap", context)
+    var binding = _mani_binding(settings, args, model, "Isomap", context, False)
     var pins = PythonObject(None)
     var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_ISOMAP, XDECOMP_ISOMAP_PARAM_COUNT, -1,
         context, pins)
@@ -4270,7 +4287,7 @@ def _iso_public_held(model: PythonObject, settings: ManifoldSettings, args: Pyth
     re-published)."""
     var fields = settings.values
     var nk = mani_keys()
-    var binding = _mani_binding(settings, args, model, "Isomap", context)
+    var binding = _mani_binding(settings, args, model, "Isomap", context, False)
     var views: List[Int] = [_mani_owner_key(py_get(fields, nk[].k__fit_X)),
         _mani_owner_key(py_get(fields, nk[].k_dist_matrix_m_)), _mani_owner_key(py_get(fields, nk[].k__k_col)),
         _mani_owner_key(py_get(fields, nk[].k__k_all)), _mani_owner_key(py_get(fields, nk[].k__iso_v_m_)),
@@ -4356,6 +4373,79 @@ def iso_public_reconstruction_error(model: PythonObject, settings: ManifoldSetti
     return PythonObject(value)
 
 
+# ------------------------------------------------------------ ClassicalMDS (lane typed-core-L5, wave 5)
+# The old door (bindings/mani_decomp_native_door.mojo `_cmds_fit`, recoverable at the parent of the switch commit):
+# the estimator's x_decomp image as a kit, X admitted into it, the metric and n_components read, `cmds_core`,
+# PACK of dissimilarity_matrix_, eigenvalues_, embedding_m_ and embedding_. Here: the settings read in the old
+# words before one member FIT (kind 19: the same `cmds_core` on the same image, moved), PACK in the old order
+# with dissimilarity_matrix_, eigenvalues_ and embedding_ VIEWS of the state's blocks (were copies; mojolearn Arrays
+# as before) pinned by the estimator's held owner, embedding_m_ the `_ManifoldMatrix` copy the old PACK made. An
+# explicit first binding slot is the image, as the old door admitted it. ClassicalMDS has no query.
+
+
+def cmds_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
+    context: PythonObject) raises -> PythonObject:
+    """`ClassicalMDS.fit(X)` / fit_transform (the caller returns the model for fit); returns embedding_."""
+    # the old order: the binding slots (`_mani_arguments`, an explicit first slot admitted), then NumPy's connection
+    var binding = _mani_binding(settings, args, model, "ClassicalMDS", context, True)
+    classical_connect_numpy(context)
+    var fields = settings.values
+    var nk = mani_keys()
+    var pins = PythonObject(None)
+    var plan = _mani_public_plan(model, settings, binding, XDECOMP_KIND_CMDS, XDECOMP_CMDS_PARAM_COUNT, -1, context,
+        pins)
+    var spec = _mani_metric(mani_field(fields, nk[].k_metric, "metric"),
+                            mani_field(fields, nk[].k_metric_params, "metric_params"), "ClassicalMDS", context)
+    var nc = _mani_int(mani_field(fields, nk[].k_n_components, "n_components"), context)
+    plan.params[4] = Float64(spec[0])
+    plan.params[5] = spec[1]
+    plan.params[6] = Float64(nc)
+    var call = member_new(plan)
+    call.x = MemberMatrix(x.source.addr, x.source.rows, x.source.cols)
+    var py = Python()
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = x
+    var state = call.state
+    var features = 0
+    var dis = MemberMatrix()
+    var values = MemberMatrix()
+    var em = MemberMatrix()
+    var embedding_m = PythonObject(None)
+    var out = MemberCall(plan.route, state)
+    try:
+        var scalars_view = _export(plan, out, MEMBER_BLOCK_SCALARS)
+        var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+        features = Int(scalars[1])
+        dis = _export(plan, out, XDECOMP_BLOCK_COMPONENTS)
+        values = _export(plan, out, XDECOMP_BLOCK_COMPONENTS + 1)
+        em = _export(plan, out, XDECOMP_BLOCK_COMPONENTS + 2)
+        embedding_m = _mani_owner(em)  # the old `mk_owner`
+    except error:
+        member_free(plan, out)
+        raise error^
+    var views: List[Int] = [dis.data, em.data]
+    # the route's pins as item 0, as every manifold owner keeps them (`_mani_public_plan` reads item 0)
+    var owner = member_held_view_keep(model, binding, _mani_hold(context), Python.tuple(pins), plan, state, views^,
+        List[Float64]())
+    # mojolearn Arrays, as the old `mk_out` made them (`family_array` over THIS context's Array class, never a NumPy
+    # array): the manifold context has no `output_context` (manifold_input adds one only around a sparse densify)
+    var dissimilarity = member_view_native_array(owner, dis.data, dis.rows, dis.cols, "<f4", context)
+    var eigenvalues = member_view_native_array(owner, values.data, values.rows * values.cols, 0, "<f4", context)
+    var embedding = member_view_native_array(owner, em.data, em.rows, em.cols, "<f4", context)
+    py_setitem(settings.fields, nk[].k_numeric_mode_, settings.mode)
+    py_setitem(settings.fields, nk[].k_dissimilarity_matrix_, dissimilarity)
+    py_setitem(settings.fields, nk[].k_eigenvalues_, eigenvalues)
+    py_setitem(settings.fields, nk[].k_embedding_m_, embedding_m)
+    py_setitem(settings.fields, nk[].k_embedding_, embedding)
+    py_setitem(settings.fields, nk[].k_n_features_in_, PythonObject(features))
+    return embedding
+
+
 # ------------------------------------------------------------ MDS (lane typed-core-L5, wave 4h)
 # The old door (bindings/mani_decomp_native_door.mojo `_mds_fit`, recoverable at 2852b90f30): the dissimilarities,
 # then the settings read, then the SMACOF starts. Here: the settings read in the old order before one member FIT
@@ -4368,7 +4458,7 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
     context: PythonObject) raises -> PythonObject:
     """`MDS.fit_transform(X, init=init)` (fit: the caller returns the model); returns embedding_. args = (None,
     None, X, init)."""
-    var binding = _mani_binding(settings, args, model, "MDS", context)
+    var binding = _mani_binding(settings, args, model, "MDS", context, False)
     classical_connect_numpy(context)
     var bt = builtin_types()
     var fields = settings.values
