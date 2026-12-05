@@ -47,8 +47,10 @@ from bindings.metrics_r2_key_unpack import metrics_r2_key_entry, metrics_r2_defa
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV,
-    cluster_ops_entry, cluster_pair_run, cluster_hcv_run, cluster_silhouette_run,
-    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, cluster_scalar_run, cluster_trustworthiness_run,
+    cluster_ops_entry, cluster_pair_run, cluster_hcv_run,
+    CLUSTER_OP_ENTROPY, CLUSTER_OP_KL_DIVERGENCE, cluster_scalar_run,
+    CLUSTER_OP_SILHOUETTE, CLUSTER_OP_TRUSTWORTHINESS, cluster_load_run, cluster_value_loaded_run,
+    cluster_silhouette_loaded_run, cluster_free_run,
 )
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
@@ -342,13 +344,21 @@ def _silhouette(args: PythonObject, caller: String, context: PythonObject) raise
         # `cluster_silhouette_run`, the image's one body) with the GIL released -> PACK (lane
         # typed-core-L8 wave 4d; was the binding's by-name `silhouette` export with a params list; a vendorless
         # image's own entry, audit AMS)
+        # lane XG-A, wave 7b: in two phases, so X and the codes are copied with the GIL held, as the by-name export
+        # copied them (CLUSTER_OP_LOAD), then the kernel released on those copies, then the copies freed.
         var entry = mcls_function_table_entry(args[0])
         var xa = Int(py=classical_address(x))
         var ma = Int(py=classical_address(mapped))
         var sa = Int(py=classical_address(scores))
         var value = Float64(0.0)
-        with GILReleased(Python()):
-            value = cluster_silhouette_run(entry, xa, ma, rows, cols, k, chunk, sa)
+        var handle = cluster_load_run(entry, CLUSTER_OP_SILHOUETTE, xa, ma, rows, cols, k, chunk, 0)
+        try:
+            with GILReleased(Python()):
+                value = cluster_silhouette_loaded_run(entry, handle, sa)
+        except error:
+            cluster_free_run(entry, handle)
+            raise error^
+        cluster_free_run(entry, handle)
         mean = PythonObject(value)
     _ = x  # keep the Python object alive through the native call above
     _ = scores  # keep the Python object alive through the native call above
@@ -414,14 +424,22 @@ def _trustworthiness(args: PythonObject, context: PythonObject) raises -> Python
     else:
         # UNPACK -> CLUSTER_OP_TRUSTWORTHINESS, GIL released (lane typed-core-L8 wave 4f; was the by-name
         # `trustworthiness` export with a params list; a vendorless image's own entry, audit AMS)
+        # lane XG-A, wave 7b: X and X_embedded copied with the GIL held (CLUSTER_OP_LOAD), as the by-name export
+        # copied them; the kernel released on the copies; the copies freed on every path.
         var entry = mcls_function_table_entry(args[0])
         var xa = Int(py=classical_address(x))
         var ea = Int(py=classical_address(emb))
         var d = Int(py=emb.shape[1])
         var neighbors = mc_int(args[3])
         var value = Float64(0.0)
-        with GILReleased(Python()):
-            value = cluster_trustworthiness_run(entry, xa, ea, rows, m, d, neighbors, batch)
+        var handle = cluster_load_run(entry, CLUSTER_OP_TRUSTWORTHINESS, xa, ea, rows, m, d, neighbors, batch)
+        try:
+            with GILReleased(Python()):
+                value = cluster_value_loaded_run(entry, handle)
+        except error:
+            cluster_free_run(entry, handle)
+            raise error^
+        cluster_free_run(entry, handle)
         result = PythonObject(value)
     _ = emb  # keep the Python object alive through the native call above
     _ = x  # keep the Python object alive through the native call above
@@ -451,13 +469,21 @@ def _kl_divergence(args: PythonObject, context: PythonObject) raises -> PythonOb
     else:
         # UNPACK -> CLUSTER_OP_KL_DIVERGENCE, GIL released (lane typed-core-L8 wave 4f; was the by-name
         # `kl_divergence` export with a params list; a vendorless image's own entry, audit AMS)
+        # lane XG-A, wave 7b: P and Q copied with the GIL held (CLUSTER_OP_LOAD), as the by-name export copied them;
+        # the fold released on the copies; the copies freed on every path.
         var entry = mcls_function_table_entry(args[0])
         var pa = Int(py=classical_address(p))
         var qa = Int(py=classical_address(q))
         var n = Int(py=p.size)
         var value = Float64(0.0)
-        with GILReleased(Python()):
-            value = cluster_scalar_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0)
+        var handle = cluster_load_run(entry, CLUSTER_OP_KL_DIVERGENCE, pa, qa, n, 0, 0, 0, 0)
+        try:
+            with GILReleased(Python()):
+                value = cluster_value_loaded_run(entry, handle)
+        except error:
+            cluster_free_run(entry, handle)
+            raise error^
+        cluster_free_run(entry, handle)
         result = PythonObject(value)
     _ = q  # keep the Python object alive through the native call above
     _ = p  # keep the Python object alive through the native call above
