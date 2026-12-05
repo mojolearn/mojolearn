@@ -1027,3 +1027,101 @@ def member_set_fit_at(mut run: MemberSetRun, mut failed_at: Int) raises:
         member_set_run_release(run)
         failed_at = first
         raise Error(words)
+
+
+# ------------------------------------------------------------------ THE GIL HOOKS
+#: THE GIL HOOKS (wave 7b lane MSE-D, 2026-12-05): CPython's `PyEval_SaveThread` and `PyEval_RestoreThread`
+#: as plain C addresses (the thread state travels as an address word), resolved ONCE per process by the
+#: adapter (bindings/py_cpython_table.mojo) and handed to a typed RUN that the adapter calls WITH the GIL
+#: held, so that RUN releases the GIL in exactly the windows the old door's member set released it
+#: (bindings/member_set_door.mojo `member_set_run` at f2ed0dbf1e :572-612) and holds it everywhere else. This
+#: file stays Python-free: it calls two addresses, it never names an interpreter object.
+comptime MemberGilSave = def() thin abi("C") -> Int
+comptime MemberGilRestore = def(Int) thin abi("C") -> NoneType
+
+
+def _gil_none_save() abi("C") -> Int:
+    """The hooks of a caller that handed none: never called (`MemberGilHooks.held` is False)."""
+    return 0
+
+
+def _gil_none_restore(state: Int) abi("C") -> NoneType:
+    """The hooks of a caller that handed none: never called (`MemberGilHooks.held` is False)."""
+    _ = state
+
+
+struct MemberGilHooks(ImplicitlyCopyable, Movable):
+    """THE GIL HOOKS of one typed RUN. `held`: the caller holds the GIL and handed its two hooks, so the RUN
+    releases it around its GIL-free work (`release` / `reacquire`, always in pairs on the calling thread)
+    and holds it for everything else. Not held (the default: a Mojo test, a nested RUN, a caller that
+    released the GIL itself): `release` answers 0 and `reacquire` does nothing; no address is called."""
+    var save_thread: MemberGilSave
+    var restore_thread: MemberGilRestore
+    var held: Bool
+
+    def __init__(out self):
+        self.save_thread = _gil_none_save
+        self.restore_thread = _gil_none_restore
+        self.held = False
+
+    def __init__(out self, save_thread: MemberGilSave, restore_thread: MemberGilRestore):
+        self.save_thread = save_thread
+        self.restore_thread = restore_thread
+        self.held = True
+
+    def release(self) -> Int:
+        """Release the GIL (held hooks only): the thread state the matching `reacquire` takes back."""
+        if not self.held:
+            return 0
+        var save = self.save_thread
+        return save()
+
+    def reacquire(self, state: Int):
+        """Take the GIL back after the matching `release` (held hooks only)."""
+        if not self.held:
+            return
+        var restore = self.restore_thread
+        restore(state)
+
+
+def member_set_fit_hooked(mut run: MemberSetRun, mut failed_at: Int, hooks: MemberGilHooks) raises:
+    """`member_set_fit_at` for a caller that holds the GIL and handed THE GIL HOOKS (wave 7b lane MSE-D): the
+    old door's `member_set_run` windows, moved here whole: `member_set_fit_free` (the class-cover pass, then
+    the worker members on host workers) with the GIL released; then each other member's turn on this
+    thread, the GIL released around a `MEMBER_GIL_DOOR` member's turn and held for any other. The same
+    functions in the same order as `member_set_fit_at` (so the same fits, the same first failure in member
+    order, the same words); only the GIL windows differ. Without held hooks it IS `member_set_fit_at`.
+
+    Per site: loop = one nested set of a public meta fit; old = the door's two releases (worker phase, each
+    GIL_DOOR turn); new = the same two releases through two C calls each; no copy, scan or allocation."""
+    if not hooks.held:
+        member_set_fit_at(run, failed_at)
+        return
+    failed_at = -1
+    if len(run.plans) == 0:
+        return
+    var turns = member_set_prepare(run)
+    # THE GIL RULE: no member of the worker phase touches the interpreter (`member_set_fit_free` never raises).
+    var state = hooks.release()
+    var covered = member_set_fit_free(run)
+    hooks.reacquire(state)
+    if not covered:
+        raise Error(MEMBER_SET_LACKING)
+    if turns:
+        for u in range(len(run.plans)):  # driver-loop: over the members that are not worker members
+            if run.gil_free[u] == MEMBER_SET_WORKER:
+                continue
+            if run.gil_free[u] == MEMBER_SET_TURN_RELEASED:
+                # MEMBER_GIL_DOOR: still this thread, one member at a time; other Python threads run meanwhile,
+                # as during the family's own door (`member_set_turn` never raises).
+                var turn_state = hooks.release()
+                member_set_turn(run, u)
+                hooks.reacquire(turn_state)
+            else:
+                member_set_turn(run, u)
+    var first = member_set_first_failure(run)
+    if first >= 0:
+        var words = run.errors[first].copy()
+        member_set_run_release(run)
+        failed_at = first
+        raise Error(words)

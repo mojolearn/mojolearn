@@ -699,6 +699,12 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
         raise error^
     _ = init_meta^
     _ = init_pin^  # the pin held the start array through RUN
+    # The member copied the NEW words into its state at NEW and reads its own copy from then on (the exports
+    # below read none): the kept plan holds none, so a transform's hold hit copies no parameter list
+    # (`member_held_object_view` copies the plan per hit; wave 7 round 1, lane R1-NEI).
+    call.params = 0
+    call.param_count = 0
+    plan.params = List[Float64]()
     var kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc, True)
     # THE GRAPH RECORD's target field: an l2 target's view of the state's copy (`kept[3]`), a categorical target's
     # codes array the door made (`target[2]`: the array the old record held, no copy), else None.
@@ -811,6 +817,7 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     _ = init_pin^
     var graph = umap_graph_pack(g_stores, n, cap, b, context)
     var kept = (PythonObject(None), PythonObject(None), PythonObject(None), PythonObject(None))
+    plan.params = List[Float64]()  # read at NEW only (the call's own words were cleared above); see `_umap_public_fit`
     if has_x:
         kept = _umap_keep(model, settings, binding, context, plan, call, pins, n, nc, False)
     py_setitem(settings.fields, nk[].k_embedding_, embedding)
@@ -906,6 +913,7 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         _ = fitted^
         _ = training_pin^
         _ = fitted_pin^
+        plan.params = List[Float64]()  # read at NEW only: the kept plan holds none (see `_umap_public_fit`)
         # THE OBJECT KEY, case (b): the two fields the import read, kept as they are and pinned with the route's
         # images (they are not this owner's views: no cycle), so their identities and addresses stay theirs
         held.keeper = member_held_object_keep(model, binding, hold, Python.tuple(pins, training_field, fitted_field),
@@ -915,7 +923,9 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
         held.plan = plan^
         held.published = True
     var nq = x.source.rows
-    var nc = Int(held.plan.params[2])
+    # n_components from the validated settings, as the old door read it (`config[1]`): the refusal above made them
+    # the fitted ones, and the member checks the buffer against its own fitted count.
+    var nc = Int(py=config[1])
     var output = family_array(Python.tuple(nq, nc), "<f4", context)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(x.source.addr, nq, x.source.cols)
