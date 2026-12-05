@@ -45,7 +45,9 @@ sha256 a past compile read there), the core move's own record and map, dated
 notes under docs/ outside docs/build/ and docs-site/ (--docs-all includes them), and Mojo docstrings and string
 literals (a string literal can be a refusal text the public API raises; a docstring is told from a triple-quoted
 runtime string only by a reader). Everything left is counted and listed, never silently skipped. References this
-tool cannot see are listed for hand review: a directory named in code (`ROOT / "providers/python"`, a glob).
+tool cannot see are listed for hand review: a directory named in code (`ROOT / "providers/python"`, a glob), and a
+moved file's path built from parts or written as a regular expression (`ROOT / "bindings" / "x.mojo"`,
+`bindings/x\\.mojo`).
 
   python3 tools/ops/move_python_adapter_files.py                 the dry run (default): every rename, every rewrite,
                                                                  the checks; writes nothing
@@ -482,6 +484,13 @@ class Rewriter:
         self.path_re = re.compile(r"(?<![A-Za-z0-9_.\-])(%s)\.mojo(?![A-Za-z0-9_])" % alt)
         self.dotted_re = re.compile(r"(?<![A-Za-z0-9_./\-])(%s)(?![A-Za-z0-9_])" % dotted)
         self.hint = ("bindings", "providers")
+        # a moved file's path built from parts (`ROOT / "bindings" / "x.mojo"`, `os.path.join("bindings", "x.mojo")`)
+        # or written as a regular expression (`bindings/x\.mojo`): no text rewrite sees it; listed for hand review
+        stems = "|".join(sorted({re.escape(o.rsplit("/", 1)[1][:-len(".mojo")]) for o in olds}, key=len,
+                                reverse=True)) or r"(?!x)x"
+        self.built_re = re.compile(
+            r"[\"'](?:bindings|providers/python)[\"']\s*[/,]\s*[\"'](?:%s)\.mojo[\"']"
+            r"|(?:bindings|providers/python)/(?:%s)\\\.mojo" % (stems, stems))
         self.mojo_hunk_lines = set()  # line numbers of the Mojo hunk bodies of the last patch rewritten
 
     def _path_sub(self, m):
@@ -732,7 +741,8 @@ def _work(rels):
                     # soft: a Mojo docstring or string literal, in a source or in a Mojo hunk of a patch
                     left.append((n, line.strip()[:200], any(mk in line for mk in MARKERS),
                                  is_mojo or n in hunk_mojo))
-                if not is_mojo and "providers" in line and DIR_REF_RE.search(line):
+                if not is_mojo and (("providers" in line and DIR_REF_RE.search(line))
+                                    or (("bindings" in line or "providers" in line) and rw.built_re.search(line))):
                     dir_refs.append((n, line.strip()[:200]))
         changed = new != text
         if changed and _STATE["write"]:
