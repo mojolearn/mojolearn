@@ -1215,6 +1215,7 @@ _native_archive_bridge.register(
         ("array", "index", "_index"),
         ("i8", "meta", (("int", "n_features_in_"), ("int", "n_samples_fit_"))),
     ),
+    native="radius",  # `save` runs core/native_archive_writer.mojo `native_archive_radius_members`
 )
 
 

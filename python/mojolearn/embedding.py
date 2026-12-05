@@ -221,7 +221,7 @@ _native_archive_bridge.register(Embedding, _EMBEDDING_FORMAT, (
     ("array", "weight", "weight"),
     ("i8", "meta", (("int", "num_embeddings"), ("int", "embedding_dim"),
                     ("none", "padding_idx", _NO_PADDING))),
-))
+), native="embedding")  # `save` runs core/native_archive_writer.mojo `native_archive_embedding_members`
 
 
 # Package-import connection: the native forward/load owner and the native

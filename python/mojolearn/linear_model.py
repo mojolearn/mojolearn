@@ -1007,7 +1007,7 @@ _native_archive_bridge.register(LogisticRegression, _LOGISTIC_FORMAT, (
     ("array", "w", "_w"),
     ("class_table", "classes", "classes_", _numbers.Integral, _numbers.Real),
     ("i8", "meta", (("int", "n_features_in_"), ("bool", "fit_intercept"))),
-))
+), native="logistic")  # `save` runs core/native_archive_writer.mojo `native_archive_logistic_members`
 
 
 # Maintainer notes (moved from the docstring, 2026-10-12):

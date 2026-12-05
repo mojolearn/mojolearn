@@ -1293,6 +1293,7 @@ _native_archive_bridge.register(
             ("f8", "kernel_params", (("float", "_hp_degree"), ("float", "_hp_coef0"))),
         )),
     ),
+    native="svr",  # `save` runs core/native_archive_writer.mojo `native_archive_svr_members`
 )
 
 # The compiled SVM family owner (bindings/svc_native_unpack.mojo) reads these fixed

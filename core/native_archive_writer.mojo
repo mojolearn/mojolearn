@@ -222,6 +222,119 @@ def native_archive_gmm_members(var admitted: List[NativeArchiveMember], estimato
     return admitted^
 
 
+def native_archive_logistic_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                    meta: List[Int]) -> List[NativeArchiveMember]:
+    """LogisticRegression save (`mojolearn-logistic-1`; read by
+    native_archive_logistic_plan). `admitted`: classes (the class table), w.
+    Typed: head, meta <i8 [n_features_in_, fit_intercept]."""
+    archive_head_named(admitted, "mojolearn-logistic-1", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_spectral_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                    eigen_tol: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+    """SpectralClustering save (`mojolearn-spectral-1`; read by
+    native_archive_spectral_plan). `admitted` in name order: affinity (text),
+    centroids, diag, eigenvalues, eigenvectors, labels, x (affinity
+    'nearest_neighbors' only). Typed: head, eigen_tol <f8 [_eigen_tol], meta
+    <i8 [_n_clusters, n_components_, _n_neighbors, _n_init, _seed,
+    random_state is None, len(diag), n_features_in_ or 0]."""
+    archive_head_named(admitted, "mojolearn-spectral-1", estimator, fast)
+    var one: List[Float64] = [eigen_tol]
+    archive_add_named(admitted, archive_f64_words("eigen_tol", one))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_radius_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                  radius: Float64, p: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+    """RadiusNeighbors save (`mojolearn-radius-1`; read by
+    native_archive_radius_plan). `admitted` in name order: algorithm (text),
+    index, metric (text). Typed: head, radius <f8 [radius], p <f8 [p], meta
+    <i8 [n_features_in_, n_samples_fit_]."""
+    archive_head_named(admitted, "mojolearn-radius-1", estimator, fast)
+    var one: List[Float64] = [radius]
+    archive_add_named(admitted, archive_f64_words("radius", one))
+    var power: List[Float64] = [p]
+    archive_add_named(admitted, archive_f64_words("p", power))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_embedding_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                     meta: List[Int]) -> List[NativeArchiveMember]:
+    """Embedding save (`mojolearn-embedding-1`; read by the adapter's builder,
+    not yet by the reader). `admitted`: plan (text), weight. Typed: head, meta
+    <i8 [num_embeddings, embedding_dim, padding_idx or -1]."""
+    archive_head_named(admitted, "mojolearn-embedding-1", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
+def native_archive_holtwinters_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                       eps: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+    """ExponentialSmoothing save (`mojolearn-holtwinters-1`; read by the
+    adapter's builder, not yet by the reader). `admitted` in name order:
+    alpha, beta, components, criterion, gamma, initialization_method (text),
+    n_iter, seasonal (text), sse. Typed: head, eps <f8 [eps], meta <i8 [n,
+    ts_num, seasonal_periods, start_periods]."""
+    archive_head_named(admitted, "mojolearn-holtwinters-1", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    var one: List[Float64] = [eps]
+    archive_add_named(admitted, archive_f64_words("eps", one))
+    return admitted^
+
+
+def native_archive_svr_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               hyper: List[Float64], meta: List[Int],
+                               kernel_params: List[Float64]) -> List[NativeArchiveMember]:
+    """SVR save (`mojolearn-svr-1`; read by native_archive_svm_plan).
+    `admitted` in name order: dual_coef, gamma (text), intercept, kernel
+    (text), support, support_vectors. Typed: head, hyper <f8 [C, epsilon,
+    tol, cache_size, gamma], meta <i8 [n_features_in_, n_support_, n_iter_,
+    max_iter, nochange_steps], kernel_params <f8 [degree, coef0] (poly and
+    sigmoid kernels only: empty `kernel_params` writes no member)."""
+    archive_head_named(admitted, "mojolearn-svr-1", estimator, fast)
+    archive_add_named(admitted, archive_f64_words("hyper", hyper))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    if len(kernel_params):
+        archive_add_named(admitted, archive_f64_words("kernel_params", kernel_params))
+    return admitted^
+
+
+def native_archive_hdbscan_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                   ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
+    """HDBSCAN save (`mojolearn-hdbscan-2`; read by the adapter's builder, not
+    yet by the reader). `admitted` in name order: cluster_selection_method
+    (text), core_distances, deaths, exemplar_idx, exemplar_label_offsets,
+    index_into_children, labels, lambdas, metric (text), parents, raw_data,
+    selected_clusters. Typed: head, ints <i8 (eleven words: n_features_in_,
+    n_clusters_, n_outliers_, n_boruvka_rounds_, n_condensed_clusters_,
+    n_edges, min_cluster_size, min_samples or -1, max_cluster_size,
+    allow_single_cluster, n_exemplars), reals <f8 [alpha,
+    cluster_selection_epsilon]."""
+    archive_head_named(admitted, "mojolearn-hdbscan-2", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("ints", ints))
+    archive_add_named(admitted, archive_f64_words("reals", reals))
+    return admitted^
+
+
+def native_archive_gbdt_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                                meta: List[Int], bias: Float64) -> List[NativeArchiveMember]:
+    """GradientBoosting* save (`mojolearn-gbdt-1`; read by
+    native_archive_public_gbdt_plan / native_archive_gbdt_plan). `admitted`
+    in name order: category_map (when held), feature_importances (when held),
+    loss (text), model (the model text's UTF-8 bytes, `<u1`). Typed: head,
+    meta <i8 [n_features_in_, approx_dim_, n_classes_ or -1,
+    best_iteration_ or -1, stopped_early_], bias <f8 [bias_]."""
+    archive_head_named(admitted, "mojolearn-gbdt-1", estimator, fast)
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    var one: List[Float64] = [bias]
+    archive_add_named(admitted, archive_f64_words("bias", one))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"
