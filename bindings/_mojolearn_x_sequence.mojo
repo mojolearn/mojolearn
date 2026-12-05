@@ -10,6 +10,8 @@ from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_c_entry import c_entry_args
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 from std.python._cpython import PyObjectPtr
 from sequence.model_device_dispatch import NATIVE_MODEL_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -875,6 +877,6 @@ def build__mojolearn_x_sequence() -> PythonObject:
         m.def_function[moe_forward_dev_alloc_binding]("moe_forward_dev_alloc")
         # The native sequence optimizer door's table (core/byte_lm_entry_table.mojo).
         publish_seq_opt_entries()
-        return m.finalize()
+        return image_identity_register(m.finalize(), image_identity_gpu("x_sequence"))
     except e:
         abort(String("failed to create _mojolearn_x_sequence: ", e))

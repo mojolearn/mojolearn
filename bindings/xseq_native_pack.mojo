@@ -14,6 +14,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from std.python.bindings import raise_python_exception
 from bindings.native_error_class import error_without_class
+from bindings.image_identity_entry_unpack import image_identity_entry_words
 from bindings.py_error_raise import (
     native_error_raise, ERR_TYPE, ERR_NOT_IMPLEMENTED, ERR_RUNTIME, ERR_IMPORT, ERR_INDEX, ERR_ATTRIBUTE, ERR_OVERFLOW,
     ERR_ZERO_DIVISION,
@@ -198,7 +199,16 @@ def xseq_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
                 var word = PythonObject(device_mode_word(route.mode))
                 _ = route^
                 return word.steal_data()
-            var vendor = py_call(py_item(route.entries, PythonObject("x_sequence_vendor")))
+            # Lane AIDR (wave 6): the route holds the image's entry dict; the vendor text from the record of the
+            # module owning its `x_sequence_vendor` entry (core/image_identity.mojo), else the entry is called.
+            var probe = py_item(route.entries, PythonObject("x_sequence_vendor"))
+            var vendor_text = String()
+            var vendor_mode = 0
+            var vendor: PythonObject
+            if image_identity_entry_words(probe, "x_sequence", vendor_text, vendor_mode):
+                vendor = PythonObject(vendor_text)
+            else:
+                vendor = py_call(probe)
             _ = route^
             return vendor.steal_data()
         var owner = _xseq_owner(operation, name)
