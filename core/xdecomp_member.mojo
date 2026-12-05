@@ -431,7 +431,7 @@ comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
 #: copy beside the new fit's buffers, and a refit that fails leaves the model fitted, as before. A call still
 #: running on that state (another thread) keeps the copies until it ends, then they go (`_release_or_owe` /
 #: `_unpin`, lane FZ: the old record entry it held kept its buffer alive the same way).
-comptime XDECOMP_DEVICE_RELEASE = 576460752303423488   # 2^59
+comptime XDECOMP_DEVICE_RELEASE = 140737488355328   # 2^47 (family-local; was 2^59, a shared value: lane FZ)
 #: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
 #: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
 #: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
@@ -528,7 +528,7 @@ struct XDecompMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV2", 2]
+comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV3", 3]  # V3: slot users/release_owed (lane FZ)
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
