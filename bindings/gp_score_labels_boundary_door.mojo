@@ -6,7 +6,7 @@ from std.python._cpython import GILReleased
 from core.admitted_ids import admitted_ids_i64
 from core.gp_native_label_table import GP_LABEL_OBJECT, GP_LABEL_I64
 from core.gp_native_score_labels import GPScoreLabelCodes, gp_score_integer_labels, gp_score_key_labels, gp_score_pair
-from core.gp_native_accuracy import GPCAccuracyProgram
+from core.metrics_cls_entry import metrics_cls_accuracy_copy
 from bindings.gp_score_label_storage_unpack import GPDecodedScoreLabels
 from bindings.gp_label_input_boundary_unpack import gp_label_input
 from bindings.label_input_sources_unpack import LABELS_LIST_INT
@@ -169,8 +169,6 @@ def gpc_score_result(truth: PythonObject, prediction: GPDecodedScoreLabels, cpu_
     if true_labels.plan.rows > MC_INT32_MAX:
         raise Error("mojolearn accuracy_score: at most INT32_MAX rows")
     var pair = gp_score_pair(true_labels.plan, pred_labels.plan)
-    var program = GPCAccuracyProgram(pair.rows, pair.classes, Int(pair.truth.unsafe_ptr()), Int(pair.prediction.unsafe_ptr()))
-    _ = pair
     _ = true_labels
     _ = pred_labels
     var nk = gp_keys()
@@ -183,16 +181,23 @@ def gpc_score_result(truth: PythonObject, prediction: GPDecodedScoreLabels, cpu_
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
+    # RUN: the typed entry (core/metrics_cls_entry.mojo METRICS_CLS_ACCURACY_COPY) builds the same program
+    # (`GPCAccuracyProgram` over the pair's codes) and runs it with `run(entry, True)`'s words (ranges and
+    # output ranges asked); was built here before the image was connected and run here (lane SC, wave 6).
     var result = Float64(0.0)
+    var rows = pair.rows
+    var classes = pair.classes
+    var truth_at = Int(pair.truth.unsafe_ptr())
+    var prediction_at = Int(pair.prediction.unsafe_ptr())
     var py = Python()
     try:
         with GILReleased(py):
-            result = program.run(entry, True)
+            result = metrics_cls_accuracy_copy(entry, rows, classes, truth_at, prediction_at, True, True)
     finally:
+        _ = pair  # the codes are read by address inside the entry
         _ = provider
         _ = entries
         _ = factory
-        _ = program
         _ = truth
         _ = prediction
     return result
