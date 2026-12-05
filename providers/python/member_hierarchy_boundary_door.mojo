@@ -401,6 +401,17 @@ def hierarchy_member_state(model: PythonObject, fields: PythonObject, context: P
     children_ that has no C-order bytes is not imported and a scalar that is
     not a number imports as 0.0, instead of a refusal: the old predict read
     neither (wave 6 audit AN)."""
+    var lent = PythonObject(None)
+    return _hierarchy_state(model, fields, context, plan, query, False, lent)
+
+
+def _hierarchy_state(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
+    query: Bool, lend: Bool, mut lent: PythonObject) raises -> Int:
+    """`hierarchy_member_state`. `lend` (the public predict's hold miss, lane SAVE-F, w7b F4): the admitted
+    reference rows (`_fit_X` itself when it is C-order float32, else the admission's cast copy) are LENT to the
+    state (IMPORT with MEMBER_REFS_LENT: no copy, as the fit lends its cast X) and returned in `lent` for the
+    caller's held owner to pin for the state's life; the old predict read `_fit_X` by address on every call.
+    The META import (`lend` False) copies, as before."""
     classical_connect_numpy(context)
     var source = py_get(fields, PythonObject("_fit_X"), PythonObject(None))
     var label_source = py_get(fields, PythonObject("labels_"), PythonObject(None))
@@ -444,7 +455,12 @@ def hierarchy_member_state(model: PythonObject, fields: PythonObject, context: P
     try:
         call.block = MEMBER_BLOCK_FAMILY + 2
         call.x = MemberMatrix(Int(py=classical_address(refs)) if n * d > 0 else 0, n, d)
+        var lending = lend and n * d > 0
+        call.flags = MEMBER_REFS_LENT if lending else 0
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.flags = 0
+        if lending:
+            lent = refs
         call.block = MEMBER_BLOCK_FAMILY
         call.x = MemberMatrix(native_buffer_address(labels) if n > 0 else 0, 1 if n > 0 else 0, n, MEMBER_I32)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
@@ -556,7 +572,8 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     labels_ and _fit_X re-pointed to the new state's views. `x_lent`: the fit's
     cast X (the admission's own buffer) or None: its rows are the state's
     reference rows (MEMBER_REFS_LENT, no copy) and the owner pins it, as
-    `_fit_copy` reused it. Returns the owner."""
+    `_fit_copy` reused it; at the hold's import, the admitted `_fit_X` the
+    import lent (`_hierarchy_state`). Returns the owner."""
     var call = MemberCall(plan.route, state)
     var clusters = 0
     var rounds = 0
@@ -770,12 +787,15 @@ def _agglo_hold(model: PythonObject, fields: PythonObject, refs_source: PythonOb
     var words: List[Float64] = [Float64(_KIND_AGGLO), 0.0, 0.0, Float64(agglo_linkage_code("single")),
         Float64(metric), 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     plan.params = words^
-    var state = hierarchy_member_state(model, fields, context, PythonObject(None), plan, True)
+    # The reference rows are LENT to the state (lane SAVE-F, w7b F4: no copy of `_fit_X`, which the old predict
+    # read by address on every call), as the fit lends its cast X: `_agglo_pack_views` answers them as the
+    # re-pointed `_fit_X` view (MEMBER_REFS_LENT) and its owner pins `lent` for the state's life.
+    var lent = PythonObject(None)
+    var state = _hierarchy_state(model, fields, context, plan, True, True, lent)
     var options = _options(plan)
     var pins = Python.tuple(head[0], head[1], PythonObject(None), PythonObject(None), PythonObject(None),
         PythonObject(None))
-    var owner = _agglo_pack_views(model, fields, context, plan, state, estimators, pins, options, False,
-        PythonObject(None))
+    var owner = _agglo_pack_views(model, fields, context, plan, state, estimators, pins, options, False, lent)
     held.plan = plan^
     held.state = state
     held.keeper = owner
