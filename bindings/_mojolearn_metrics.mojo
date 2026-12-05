@@ -43,7 +43,7 @@ wrappers without a leg to point at.
 
 # DEVIATION 2486: shared byte-preserving host copies.
 from core.experiment_guards_base import BASE_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from metrics.metrics_loads_run import _f32_ptr, _i32_ptr, _load_i32, _load_f32
 from metrics.mojolearn_metrics_run import (
     confusion_matrix_run,
@@ -617,8 +617,7 @@ def build__mojolearn_metrics() -> PythonObject:
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/dead_export_metrics_store_v1.patch; record in docs/TOMBSTONES.md.
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("metrics_vendor")
         # `umap_numeric_mode` stays registered here as the tier read-back alias (the score doors read

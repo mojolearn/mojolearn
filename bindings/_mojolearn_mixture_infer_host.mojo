@@ -9,7 +9,7 @@ on a CPU-only install (the neighbors and density inference lane,
 This is the mixture binary a wheel ships. It registers the typed transport
 `mixture_native_api_v1` the mixture door scores through
 (mixture/host/gmm_native_infer_host.mojo, the reference binding's scoring
-body) and `gmm_sample` of `bindings/mixture_host_scoring.mojo`, and no
+body; sample is its MIXTURE_NATIVE_SAMPLE operation, the Python `gmm_sample` entry is deleted), and no
 fit: `gmmh_fit`, the EM loop, the k-means and random starts are not
 imported, so they are not compiled into this file. `mojolearn.host_model`
 loads a saved GaussianMixture into a host class that binds this file

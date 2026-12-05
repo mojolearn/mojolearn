@@ -15,8 +15,8 @@ address and params contract word for word (`bindings/_mojolearn_mixture.mojo`,
 mirrored in `python/mojolearn/mixture.py`), so `GaussianMixture` runs
 unchanged on a CPU-only install through `_backend._HOST_MODULES`
 (`"_mojolearn_mixture": "_mojolearn_mixture_host"`): the typed transport
-`mixture_native_api_v1` (fit and the four scores), `gmm_sample` (7
-addresses, 6 params, 3 sample params), `mixture_vendor` answering "cpu" and
+`mixture_native_api_v1` (fit, the four scores and sample: MIXTURE_NATIVE_SAMPLE;
+the Python `gmm_sample` entry is deleted), `mixture_vendor` answering "cpu" and
 `mixture_numeric_mode`. ABSENT, and so refused BY NAME through
 `_HostBinding`: `gmm_parallel_available`, the multi-GPU driver's probe.
 
@@ -45,9 +45,8 @@ from gemm.host.identical_gemm import GEMM_ORACLE_HOST_SABOTAGE
 def mixture_native_api_v1_binding() raises -> PythonObject:
     """The typed GaussianMixture transport (core/mixture_native_api.mojo)
     the mixture door (bindings/mixture_public_native_pack.mojo) calls for the fit and
-    every score. `gmm_sample` stays a Python entry: the sample door
-    (bindings/svm_mixture_native_door.mojo `_gmm_sample`) calls it and the typed
-    transport has no sample operation."""
+    every score, and the mixture member for sample (MIXTURE_NATIVE_SAMPLE; the
+    Python `gmm_sample` entry and its door are deleted)."""
     var api = GMM_NATIVE_HOST_API.get_or_create_ptr()
     return neural_descriptor_capsule(api[].name, api[].entries)
 

@@ -44,7 +44,8 @@ from bindings.kmeans_variants_boundary_door import variants_span
 from bindings.member_family_view_pack import member_family_view
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_NO_ARRAY,
+    MemberHeldView, member_held_route_plan, MEMBER_HELD_NO_ARRAY, member_held_key, member_held_object_keep,
+    member_held_view_identify, member_held_object_view,
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.native_loaded_module_door import NativeModules
@@ -214,12 +215,21 @@ def _bisect_pack_views(model: PythonObject, context: PythonObject, plan: MemberP
     # THE BLOCK LIST: cluster_centers_ -> FAMILY (transform and score read it), _tree_centers -> FAMILY + 2 and
     # tree_nodes_ -> FAMILY + 3 (predict reads them): views, compared. labels_ -> FAMILY + 1: a view no query
     # reads, not compared. inertia_ and n_features_in_ are copied attributes no query reads.
-    var views: List[Int] = [centers_address, tree_address, nodes_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the three compared arrays keyed
+    # on their data address AND the identity of the published view.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-    _set(model, "cluster_centers_", member_family_view(owner, centers_address, k, d, "<f4", frozen, context))
-    _set(model, "_tree_centers", member_family_view(owner, tree_address, m, d, "<f4", False, context))
-    _set(model, "tree_nodes_", member_family_view(owner, nodes_address, m, 3, "<i4", False, context))
+    var centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+    _set(model, "cluster_centers_", centers)
+    var tree = member_family_view(owner, tree_address, m, d, "<f4", False, context)
+    _set(model, "_tree_centers", tree)
+    var nodes = member_family_view(owner, nodes_address, m, 3, "<i4", False, context)
+    _set(model, "tree_nodes_", nodes)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, centers, centers_address)
+    member_held_key(keys, tree, tree_address)
+    member_held_key(keys, nodes, nodes_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         _set(model, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context))
         _set(model, "inertia_", PythonObject(inertia))
@@ -311,12 +321,19 @@ def _centers_hold(model: PythonObject, binding: PythonObject, context: PythonObj
     the tree, as the old door did not."""
     var fields = py_fields(model)
     var centers = py_get(fields, PythonObject("cluster_centers_"), PythonObject(None))
-    var views: List[Int] = [_xc_field_address(centers),
-        _xc_field_address(py_get(fields, PythonObject("_tree_centers"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("tree_nodes_"), PythonObject(None)))]
-    var has_tree = views[1] >= 0 and views[2] >= 0
+    var tree = py_get(fields, PythonObject("_tree_centers"), PythonObject(None))
+    var nodes = py_get(fields, PythonObject("tree_nodes_"), PythonObject(None))
+    var tree_address = _xc_field_address(tree)
+    var nodes_address = _xc_field_address(nodes)
+    var has_tree = tree_address >= 0 and nodes_address >= 0
     if has_tree or not tree_predict:
-        var hit = member_held_view(model, binding, context, views, List[Float64]())
+        # THE OBJECT KEY: (address, identity) of each field object; a MiniBatchKMeans state holds (-1, None) for
+        # the two tree fields it does not have, as a missing field reads here.
+        var keys = List[Int](capacity=6)
+        member_held_key(keys, centers, _xc_field_address(centers))
+        member_held_key(keys, tree, tree_address)
+        member_held_key(keys, nodes, nodes_address)
+        var hit = member_held_object_view(model, binding, context, keys, List[Float64]())
         if hit.published:
             return hit^
     var held = MemberHeldView()
@@ -445,10 +462,17 @@ def _minibatch_pack_views(model: PythonObject, context: PythonObject, plan: Memb
     # tree fields a MiniBatchKMeans does not have are compared as -1 (`_centers_hold`). counts_ -> FAMILY + 4 and
     # labels_ -> FAMILY + 1: views no query reads, not compared (partial_fit reads counts_ from the field, as the
     # old door did). The scalars and the step words: copied attributes no query reads.
-    var views: List[Int] = [centers_address, -1, -1]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view); the
+    # two absent tree fields as (-1, None), as `_centers_hold` reads them.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-    _set(model, "cluster_centers_", member_family_view(owner, centers_address, k, d, "<f4", frozen, context))
+    var centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+    _set(model, "cluster_centers_", centers)
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, centers, centers_address)
+    member_held_key(keys, PythonObject(None), -1)
+    member_held_key(keys, PythonObject(None), -1)
+    member_held_view_identify(owner, keys, List[Int]())
     if mode == _MB_PACK_IMPORT:
         return owner
     _set(model, "counts_", member_family_view(owner, counts_address, m, 0, "<f4", False, context))
@@ -717,10 +741,14 @@ def _meanshift_pack_views(model: PythonObject, context: PythonObject, plan: Memb
         raise error^
     # THE BLOCK LIST: cluster_centers_ -> FAMILY (predict reads it): a view, compared. labels_ -> FAMILY + 1: a
     # view no query reads, not compared. bandwidth_, n_iter_, n_features_in_: copied attributes.
-    var views: List[Int] = [centers_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view).
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-    _set(model, "cluster_centers_", member_family_view(owner, centers_address, k, d, "<f4", frozen, context))
+    var centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+    _set(model, "cluster_centers_", centers)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, centers, centers_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         _set(model, "labels_", member_family_view(owner, labels_address, n, 0, "<i4", False, context))
         _set(model, "bandwidth_", PythonObject(bandwidth))
@@ -798,8 +826,10 @@ def meanshift_public_predict(model: PythonObject, binding: PythonObject, source:
     var n = Int(py=x.shape[0])
     var d = Int(py=x.shape[1])
     var fields = py_fields(model)
-    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("cluster_centers_"), PythonObject(None)))]
-    var held = member_held_view(model, binding, context, views, List[Float64]())
+    var centers = py_get(fields, PythonObject("cluster_centers_"), PythonObject(None))
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, centers, _xc_field_address(centers))
+    var held = member_held_object_view(model, binding, context, keys, List[Float64]())
     if not held.published:
         var pins = PythonObject(None)
         var plan = _xc_public_plan(model, binding, context, _KIND_MEANSHIFT, True, pins)
@@ -871,8 +901,9 @@ def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: Membe
     # `_xc_field_address` answers for an absent or unreadable field, so no field can hit that state (a
     # predict after `affinity` was set back imports what the field holds, or refuses as the import does).
     # Every other array is a view no query reads, not compared; n_iter_, n_features_in_ copied.
-    var views: List[Int] = [MEMBER_HELD_NO_ARRAY if precomputed else centers_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4): cluster_centers_ on (address, identity of the published view),
+    # identified after its publication below; a precomputed fit keeps (MEMBER_HELD_NO_ARRAY, None).
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     if fit:
         _set(model, "cluster_centers_indices_", member_family_view(owner, exemplars_address, m, 0, "<i4", False,
             context))
@@ -882,9 +913,14 @@ def _affinity_pack_views(model: PythonObject, context: PythonObject, plan: Membe
             context))
         _set(model, "n_iter_", PythonObject(iterations))
         _set(model, "n_features_in_", PythonObject(n if precomputed else d))
+    var centers = PythonObject(None)
     if not precomputed:
         var frozen = (plan.route.flags & VARIANTS_CAP_RESIDENT) != 0
-        _set(model, "cluster_centers_", member_family_view(owner, centers_address, k, d, "<f4", frozen, context))
+        centers = member_family_view(owner, centers_address, k, d, "<f4", frozen, context)
+        _set(model, "cluster_centers_", centers)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, centers, MEMBER_HELD_NO_ARRAY if precomputed else centers_address)
+    member_held_view_identify(owner, keys, List[Int]())
     return owner
 
 
@@ -981,8 +1017,9 @@ def affinity_public_predict(model: PythonObject, binding: PythonObject, source: 
         admitted_fill[DType.int32](FAMILY_I32P(unsafe_from_address=Int(py=classical_address(destination))), n,
             Int32(-1))
         return destination
-    var views: List[Int] = [_xc_field_address(centers)]
-    var held = member_held_view(model, binding, context, views, List[Float64]())
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, centers, _xc_field_address(centers))
+    var held = member_held_object_view(model, binding, context, keys, List[Float64]())
     if not held.published:
         var pins = PythonObject(None)
         var plan = _xc_public_plan(model, binding, context, _KIND_AFFINITY, True, pins)
@@ -1059,12 +1096,19 @@ def _bgmm_pack_views(model: PythonObject, context: PythonObject, plan: MemberPla
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [means_address, pchol_address, consts_address, words_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the four compared arrays keyed
+    # on their data address AND the identity of the published view.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var means = member_family_view(owner, means_address, k, d, "<f4", False, context)
     var pchol = member_family_view_shape(owner, pchol_address, [k, d, d], "<f4", False, context)
     var consts = member_family_view(owner, consts_address, k, 0, "<f4", False, context)
     var words = member_family_view(owner, words_address, words_count, 0, "<f4", False, context)
+    var keys = List[Int](capacity=8)
+    member_held_key(keys, means, means_address)
+    member_held_key(keys, pchol, pchol_address)
+    member_held_key(keys, consts, consts_address)
+    member_held_key(keys, words, words_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         _set(model, "means_", means)
         _set(model, "_full_pchol", pchol)
@@ -1189,11 +1233,16 @@ def _bgmm_hold(model: PythonObject, binding: PythonObject, context: PythonObject
     kind 5: means_, _full_pchol, _log_consts and the six scalars, the score
     words laid out by the member as the fit laid them out) into a kept state
     and re-pointed to its views."""
-    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("means_"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("_full_pchol"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("_log_consts"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("_score_words"), PythonObject(None)))]
-    var hit = member_held_view(model, binding, context, views, List[Float64]())
+    var means = py_get(fields, PythonObject("means_"), PythonObject(None))
+    var pchol = py_get(fields, PythonObject("_full_pchol"), PythonObject(None))
+    var consts = py_get(fields, PythonObject("_log_consts"), PythonObject(None))
+    var words = py_get(fields, PythonObject("_score_words"), PythonObject(None))
+    var keys = List[Int](capacity=8)
+    member_held_key(keys, means, _xc_field_address(means))
+    member_held_key(keys, pchol, _xc_field_address(pchol))
+    member_held_key(keys, consts, _xc_field_address(consts))
+    member_held_key(keys, words, _xc_field_address(words))
+    var hit = member_held_object_view(model, binding, context, keys, List[Float64]())
     if hit.published:
         return hit^
     var held = MemberHeldView()
@@ -1310,12 +1359,19 @@ def _gmm_ext_pack_views(model: PythonObject, context: PythonObject, plan: Member
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [means_address, pchol_address, consts_address, words_address]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the four compared arrays keyed
+    # on their data address AND the identity of the published view.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var means = member_family_view(owner, means_address, k, d, "<f4", False, context)
     var pchol = member_family_view_shape(owner, pchol_address, [k, d, d], "<f4", False, context)
     var consts = member_family_view(owner, consts_address, k, 0, "<f4", False, context)
     var words = member_family_view(owner, words_address, words_count, 0, "<f4", False, context)
+    var keys = List[Int](capacity=8)
+    member_held_key(keys, means, means_address)
+    member_held_key(keys, pchol, pchol_address)
+    member_held_key(keys, consts, consts_address)
+    member_held_key(keys, words, words_address)
+    member_held_view_identify(owner, keys, List[Int]())
     var nk = svm_keys()
     if not fit:
         _set(model, "means_", means)
@@ -1379,11 +1435,16 @@ def _gmm_ext_hold(model: PythonObject, binding: PythonObject, context: PythonObj
     the three fitted scalars, the score words laid out by the member as the
     fit laid them out) into a kept state, and re-pointed to its views."""
     var nk = svm_keys()
-    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("means_"), PythonObject(None))),
-        _xc_field_address(py_get(ext, nk[].k_pchol, PythonObject(None))),
-        _xc_field_address(py_get(ext, nk[].k_consts, PythonObject(None))),
-        _xc_field_address(py_get(ext, nk[].k_score_words, PythonObject(None)))]
-    var hit = member_held_view(model, binding, context, views, List[Float64]())
+    var means = py_get(fields, PythonObject("means_"), PythonObject(None))
+    var pchol = py_get(ext, nk[].k_pchol, PythonObject(None))
+    var consts = py_get(ext, nk[].k_consts, PythonObject(None))
+    var words = py_get(ext, nk[].k_score_words, PythonObject(None))
+    var keys = List[Int](capacity=8)
+    member_held_key(keys, means, _xc_field_address(means))
+    member_held_key(keys, pchol, _xc_field_address(pchol))
+    member_held_key(keys, consts, _xc_field_address(consts))
+    member_held_key(keys, words, _xc_field_address(words))
+    var hit = member_held_object_view(model, binding, context, keys, List[Float64]())
     if hit.published:
         return hit^
     var held = MemberHeldView()
@@ -1536,12 +1597,21 @@ def _gmm_default_pack_views(model: PythonObject, context: PythonObject, plan: Me
     except error:
         member_free(plan, call)
         raise error^
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, addresses.copy(), List[Float64]())
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): the five arrays keyed on their
+    # data address AND the identity of the published view, in the block order.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
     var weights = member_family_view(owner, addresses[0], k, 0, "<f4", False, context)
     var means = member_family_view(owner, addresses[1], k, d, "<f4", False, context)
     var covariances = member_family_view_shape(owner, addresses[2], [k, d, d], "<f4", False, context)
     var precisions = member_family_view_shape(owner, addresses[3], [k, d, d], "<f4", False, context)
     var log_det = member_family_view(owner, addresses[4], k, 0, "<f4", False, context)
+    var keys = List[Int](capacity=10)
+    member_held_key(keys, weights, addresses[0])
+    member_held_key(keys, means, addresses[1])
+    member_held_key(keys, covariances, addresses[2])
+    member_held_key(keys, precisions, addresses[3])
+    member_held_key(keys, log_det, addresses[4])
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         _set(model, "weights_", weights)
         _set(model, "means_", means)
@@ -1652,21 +1722,27 @@ def _gmm_default_hold(model: PythonObject, binding: PythonObject, context: Pytho
     the five fitted arrays are still its views; else (load, unpickle, clone,
     an assigned array) the mode check and the five arrays and three scalars
     imported ONCE into a kept state, the arrays re-pointed to its views."""
-    var views: List[Int] = [_xc_field_address(py_get(fields, PythonObject("weights_"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("means_"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("covariances_"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("precisions_cholesky_"), PythonObject(None))),
-        _xc_field_address(py_get(fields, PythonObject("log_det_chol_"), PythonObject(None)))]
-    return _gmm_default_hold_of(model, binding, context, views, False)
+    var weights = py_get(fields, PythonObject("weights_"), PythonObject(None))
+    var means = py_get(fields, PythonObject("means_"), PythonObject(None))
+    var covariances = py_get(fields, PythonObject("covariances_"), PythonObject(None))
+    var precisions = py_get(fields, PythonObject("precisions_cholesky_"), PythonObject(None))
+    var log_det = py_get(fields, PythonObject("log_det_chol_"), PythonObject(None))
+    var keys = List[Int](capacity=10)
+    member_held_key(keys, weights, _xc_field_address(weights))
+    member_held_key(keys, means, _xc_field_address(means))
+    member_held_key(keys, covariances, _xc_field_address(covariances))
+    member_held_key(keys, precisions, _xc_field_address(precisions))
+    member_held_key(keys, log_det, _xc_field_address(log_det))
+    return _gmm_default_hold_of(model, binding, context, keys, False)
 
 
-def _gmm_default_hold_of(model: PythonObject, binding: PythonObject, context: PythonObject, views: List[Int],
+def _gmm_default_hold_of(model: PythonObject, binding: PythonObject, context: PythonObject, keys: List[Int],
     mode_checked: Bool) raises -> MemberHeldView:
     """`_gmm_default_hold` over the five arrays' addresses its caller read (split unchanged out of it, lane
     typed-core-L4 wave 5b, so `gmm_default_public_sample` reads each field once, as the old sample door did).
     `mode_checked`: the caller made the binding's mode check this call (the sample door's own), so a miss does
     not make it again."""
-    var hit = member_held_view(model, binding, context, views, List[Float64]())
+    var hit = member_held_object_view(model, binding, context, keys, List[Float64]())
     if hit.published:
         return hit^
     if not mode_checked:
@@ -1809,9 +1885,13 @@ def gmm_default_public_sample(model: PythonObject, binding: PythonObject, n_samp
     _ = py_call(bt[].t_bool, family_raw_get(model, "converged_"))
     _ = family_raw_get(model, "n_iter_")
     _ = family_raw_get(model, "lower_bound_")
-    var views: List[Int] = [_xc_field_address(weights), _xc_field_address(means), _xc_field_address(covariances),
-        _xc_field_address(precisions), _xc_field_address(log_det)]
-    var held = _gmm_default_hold_of(model, binding, context, views, True)
+    var keys = List[Int](capacity=10)
+    member_held_key(keys, weights, _xc_field_address(weights))
+    member_held_key(keys, means, _xc_field_address(means))
+    member_held_key(keys, covariances, _xc_field_address(covariances))
+    member_held_key(keys, precisions, _xc_field_address(precisions))
+    member_held_key(keys, log_det, _xc_field_address(log_det))
+    var held = _gmm_default_hold_of(model, binding, context, keys, True)
     var words: List[Float64] = [Float64(n), Float64(Int(py=family_call(operator.and_, seed, PythonObject(0xFFFFFFFF)))),
         Float64(Int(py=family_call(operator.rshift, seed, PythonObject(32))))]
     var call = MemberCall(held.plan.route, held.state)

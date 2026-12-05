@@ -44,7 +44,7 @@ from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.identity_trace import IdentityTrace
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from kernel_methods.estimator import (
     KernelRidgeModel,
     NystroemModel,
@@ -788,8 +788,7 @@ def build__mojolearn_kernel_methods() -> PythonObject:
         var m = PythonModuleBuilder("_mojolearn_kernel_methods")
         # TOMBSTONE: the *_parallel_available multi-GPU capability probes (dead native entries: constant 1, no driver or package code looks them up) deleted 2026-10-26 by b3cad1ef6; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_parallel_probes.patch
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_vendor]("kernel_methods_vendor")
         m.def_function[entry_numeric_mode](

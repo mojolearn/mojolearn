@@ -54,7 +54,6 @@ def fit_graph(estimator, X, *, devices=(0,)):
     estimator
         The same estimator, fitted, with the attributes a one-GPU ``fit`` sets.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('fit_graph', (X, devices)), _FAMILY_CONTEXT)
 
 
@@ -75,5 +74,4 @@ def transform_umap(estimator, X, *, devices=(0,)):
     Array of shape (n_samples, n_components)
         The same embedding as ``estimator.transform(X)``.
     """
-    # py-out-owed: bindings/classical_parallel_door.mojo:137 the plain public door runs under a device plan (family_call)
     return _FAMILY(estimator, 'family_par_public', ('transform_umap', (X, devices)), _FAMILY_CONTEXT)

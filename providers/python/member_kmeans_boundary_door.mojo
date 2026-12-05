@@ -37,7 +37,8 @@ from bindings.kmeans_native_unpack import (
     _HOLDER, _kmeans_admitted, _kmeans_host_x, _kmeans_metric, _kmeans_x,
 )
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_family_view_pack import member_family_view
 from bindings.native_loaded_module_door import native_loaded_module
@@ -325,11 +326,15 @@ def _kmeans_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     # fit makes the next query import once with the new code, as the old
     # door read it per query); inertia_, n_iter_, sum_scale_, weight_scale_
     # (SCALARS) and fit_loop_ (FAMILY + 2) are copied attributes no query reads.
-    var views: List[Int] = [centers_address]
+    # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): cluster_centers_ is keyed on
+    # its data address AND the identity of the published view (the view itself is the field: premise 1).
     var words: List[Float64] = [Float64(metric)]
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, words^)
-    py_setitem(fields, nk[].k_cluster_centers_, member_family_view(owner, centers_address, k, d, "<f4", True,
-        context))
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, words^)
+    var centers = member_family_view(owner, centers_address, k, d, "<f4", True, context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, centers, centers_address)
+    member_held_view_identify(owner, keys, List[Int]())
+    py_setitem(fields, nk[].k_cluster_centers_, centers)
     if fit:
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_address)
         py_setitem(fields, nk[].k_labels_, member_family_view(owner, labels_address, n, 0, "<i4", False, context))
@@ -467,9 +472,10 @@ def _kmeans_hold(model: PythonObject, fields: PythonObject, centers: PythonObjec
     assigned field, a set_params(metric=...)) the fields imported ONCE into a
     new state (the old door's admission of `cluster_centers_`: same refusals),
     kept, and `cluster_centers_` re-pointed to its frozen view."""
-    var views: List[Int] = [_field_address(centers)]
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, centers, _field_address(centers))
     var words: List[Float64] = [Float64(metric)]
-    var held = member_held_view(model, binding, context, views, words)
+    var held = member_held_object_view(model, binding, context, keys, words)
     if held.published:
         return held^
     var plan = _kmeans_public_plan(model, binding, connection, capabilities, context)

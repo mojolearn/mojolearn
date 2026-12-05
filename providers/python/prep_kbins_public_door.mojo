@@ -39,7 +39,10 @@ from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_field
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.scaler_door_unpack import _input as scaler_input
@@ -153,11 +156,15 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var edges = PythonObject(None)
     var counts = PythonObject(None)
     if member_held_type_ready():
-        var views: List[Int] = [edges_address, counts_address]
+        # THE OBJECT FORM (wave 6): keys `_edges` and `_ne` as (block address, the published view).
         var words: List[Float64] = [Float64(d), Float64(stride)]
-        var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+        var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
         edges = member_view_array(owner, edges_address, d * stride, 0, "<f4", output_context)
         counts = member_view_array(owner, counts_address, d, 0, "<f4", output_context)
+        var keys = List[Int](capacity=4)
+        member_held_key(keys, edges, edges_address)
+        member_held_key(keys, counts, counts_address)
+        member_held_view_identify(owner, keys, List[Int]())
     else:
         edges = _copy_words(edges_address, d * stride, run)
         counts = _copy_words(counts_address, d, run)
@@ -230,11 +237,17 @@ def kbins_public_transform(model: PythonObject, values: PythonObject, run: Pytho
     _kbins_finite(values)
     var entries = scaler_entries(model, fields["numeric_mode_"], run)
     var stride = Int(py=fields["_stride"])
-    var views: List[Int] = [held_field_address(fields["_edges"]), held_field_address(fields["_ne"])]
+    var edges_field = fields["_edges"]
+    var counts_field = fields["_ne"]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, edges_field, held_field_address(edges_field))
+    member_held_key(keys, counts_field, held_field_address(counts_field))
     var encode = fields["encode"]
     var onehot = not (enc_is_str(encode) and String(encode) == "ordinal")
     var words: List[Float64] = [Float64(x.cols), Float64(stride)]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_object_view(model, entries, run, keys, words)
+    _ = edges_field
+    _ = counts_field
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper
@@ -325,9 +338,15 @@ def kbins_public_inverse(model: PythonObject, values: PythonObject, run: PythonO
         if x.cols != total:
             raise Error("mojolearn: X has " + String(x.cols) + " columns, expected " + String(total))
     var stride = Int(py=fields["_stride"])
-    var views: List[Int] = [held_field_address(fields["_edges"]), held_field_address(fields["_ne"])]
+    var edges_field = fields["_edges"]
+    var counts_field = fields["_ne"]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, edges_field, held_field_address(edges_field))
+    member_held_key(keys, counts_field, held_field_address(counts_field))
     var words: List[Float64] = [Float64(features), Float64(stride)]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_object_view(model, entries, run, keys, words)
+    _ = edges_field
+    _ = counts_field
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper

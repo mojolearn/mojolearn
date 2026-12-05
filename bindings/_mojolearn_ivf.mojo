@@ -20,7 +20,7 @@ and mirrored in `_ivf_impl.py`.
 """
 
 from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from std.os import abort
 from std.sys.compile import is_defined
 from std.python import Python, PythonObject
@@ -230,8 +230,7 @@ def build__mojolearn_ivf() -> PythonObject:
     try:
         var m = PythonModuleBuilder("_mojolearn_ivf")
         m.def_function[entry_vendor]("ivf_vendor")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[entry_numeric_mode]("ivf_numeric_mode")
         # TOMBSTONE: MOJOLEARN_IVF_FAST_BALANCED_TASKS (never measured, deleted) deleted 2026-11-09 by 0c3399062b; code

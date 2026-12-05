@@ -57,7 +57,7 @@ wrapper reads it once.
 
 # DEVIATION 2486: shared byte-preserving host copies.
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
-from bindings.device_plan_binding_pack import device_plan_enter_binding, device_plan_exit_binding, device_plan_log_binding
+from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from core.hostptr import f32_ptr, f64_ptr, i8_ptr, i32_ptr, u16_ptr
 from std.os import abort, getenv
 from std.time import perf_counter_ns
@@ -548,8 +548,7 @@ def build__mojolearn_linalg() -> PythonObject:
         publish_causal_linalg_device()
         m.def_function[linalg_native_api_v1_binding]("linalg_native_api_v1")
         m.def_function[entry_vendor]("linalg_vendor")
-        m.def_function[device_plan_enter_binding]("device_plan_enter")
-        m.def_function[device_plan_exit_binding]("device_plan_exit")
+        m.def_function[device_plan_native_api_v1_binding]("device_plan_native_api_v1")
         m.def_function[device_plan_log_binding]("device_plan_log")
         m.def_function[gemm_binding]("gemm")
         m.def_function[entry_numeric_mode]("linalg_numeric_mode")

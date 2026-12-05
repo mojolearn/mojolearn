@@ -85,6 +85,9 @@ comptime _RNN_OPT = MEMBER_BLOCK_FAMILY + 3
 comptime _RNN_STREAM = MEMBER_BLOCK_FAMILY + 4
 comptime _RNN_LOOP = MEMBER_BLOCK_FAMILY + 4096
 comptime _XI64P = MutPointer[Int64, MutUntrackedOrigin]
+# The public predict's option words (sequence/sequence_member.mojo `_PREDICT_WORDS`, the count its
+# `_forward_options` / `_predict_options` require).
+comptime _RNN_PREDICT_WORDS = 11
 
 
 def _flag(value: Bool) -> Float64:
@@ -834,7 +837,10 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
     var state: Int
     var keeper: PythonObject
     if held.published:
-        plan = held.plan.copy()
+        # The hold's own copy of the plan, moved out (lane L10, wave 6): `step` is called once per time step
+        # by streaming users, so the second copy per call (`held.plan.copy()`, a heap list) is gone.
+        plan = MemberPlan()
+        swap(plan, held.plan)
         state = held.state
         keeper = held.keeper
     else:
@@ -843,10 +849,20 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
         state = _rnn_state_from(fields, context, owner.plan, fo.dirs)
         keeper = _rnn_publish(model, fields, owner.plan, owner.pins, state, words^, context)
         plan = owner.plan.copy()
-    var predict_words: List[Float64] = [
-        Float64(fo.dirs), _flag(seq_out), _flag(options), Float64(_rnn_lengths_address(lengths)), _address(h0),
-        _address(c0), _address(hn), _address(cn), _address(seq), _flag(want_seq), Float64(chunk),
-    ]
+    # The eleven option words on the stack (lane L10, wave 6; they were a heap list per call): the old door's
+    # `XseqRnnPredictOptions` was a stack record too. Same words, same order.
+    var predict_words = InlineArray[Float64, _RNN_PREDICT_WORDS](fill=0.0)
+    predict_words[0] = Float64(fo.dirs)
+    predict_words[1] = _flag(seq_out)
+    predict_words[2] = _flag(options)
+    predict_words[3] = Float64(_rnn_lengths_address(lengths))
+    predict_words[4] = _address(h0)
+    predict_words[5] = _address(c0)
+    predict_words[6] = _address(hn)
+    predict_words[7] = _address(cn)
+    predict_words[8] = _address(seq)
+    predict_words[9] = _flag(want_seq)
+    predict_words[10] = Float64(chunk)
     var call = MemberCall(plan.route, state)
     var xm = MemberMatrix(Int(py=xseq_addr(x)), n, steps_t * Int(py=x.shape[2]))
     xm.steps = steps_t
@@ -854,7 +870,7 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
     call.dst = MemberMatrix(Int(py=xseq_addr(out)), n * (steps_t if seq_out else 1), outputs)
     call.flags = MEMBER_FIT_OPTIONS
     call.params = Int(predict_words.unsafe_ptr())
-    call.param_count = len(predict_words)
+    call.param_count = _RNN_PREDICT_WORDS
     var asked = MEMBER_OP_PREDICT_PROBA if plan.kind == 1 else MEMBER_OP_PREDICT
     var py = Python()
     with GILReleased(py):
@@ -867,7 +883,7 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
     _ = c0
     _ = hn
     _ = cn
-    _ = len(predict_words)
+    _ = predict_words[0]  # the option words stay alive through the call above
     _ = keeper  # the owner keeps the state alive through the call above
     _ = route.owner  # the route's images stay loaded through the call above
     return Python.tuple(out, seq, Python.tuple(hn, cn))

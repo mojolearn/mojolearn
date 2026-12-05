@@ -13,8 +13,32 @@ here (bindings/mcls_classify_run.mojo `cls_request_run`). The Python adapter
 classes, the chosen labels, the codes in their order, on the host or mapped on
 the device) -> `entry_ref_call` -> PACK (warnings, the public values).
 
+Two more operations (lane SC, wave 6) run the accuracy programs the
+estimators' `score` ran in their doors, each moved whole (the same plan, the
+same runner, the same result words; no value change):
+  * METRICS_CLS_ACCURACY: accuracy_score's COUNT program
+    (core/labels_accuracy_plan.mojo `label_accuracy_plan`, run by
+    `metric_slots_run` on the route; was bindings/classical_labels_door.mojo
+    `_accuracy_codes` / `_accuracy_run`, which the classifiers' score and the
+    public accuracy reach). The head receives the program's 11 result words
+    (as CLS_COUNT's: word 0 the weighted zero-total flag, words 8 and 9 the
+    binary64 fraction); a weighted request whose weights total zero is
+    refused here ("ZeroDivisionError: float division by zero", the door's
+    words, after the run as before).
+  * METRICS_CLS_ACCURACY_COPY: the accuracy of GaussianProcessClassifier
+    and SVC `score` (core/gp_native_accuracy.mojo `GPCAccuracyProgram`: the
+    same unweighted plan over its own arena copy of both code vectors and its
+    own runner; was the run of bindings/gp_score_labels_boundary_door.mojo
+    `gpc_score_result` and bindings/svc_score_boundary_door.mojo). The flag
+    words METRICS_CLS_FLAG_RANGES / _OUTPUT_RANGES are its `run`'s
+    `ranges` / `output_ranges` arguments (the GP door asked both, the SVC
+    door its image's). Host codes only, no weights; head words 8 and 9: the
+    binary64 fraction.
+For both, `labels` = k = the label count; a code is in [-1, labels) (-1 or
+any code outside the labels never matches).
+
 THE OPERATION WORD: the program (`CLS_*` of bindings/mcls_classify_run.mojo,
-0 .. METRICS_CLS_OPERATION_COUNT - 1), plus `METRICS_CLS_OP_ADMITTED` when the
+or the two above; 0 .. METRICS_CLS_OPERATION_COUNT - 1), plus `METRICS_CLS_OP_ADMITTED` when the
 caller's UNPACK already refused the label counts; an outside caller leaves the
 bit clear and they are refused here, before the program is built.
 
@@ -50,21 +74,32 @@ parallel, before the program.
 THE RESULT: the result word is 0; the head and the arrays hold the answer.
 A refusal is the native error sink's text, the public words.
 """
+from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.entry_table import EntryRef, entry_ref_call
 from core.native_resolve import (
     native_resolve_word, native_resolve_check, NATIVE_FAMILY_METRICS_CLASSIFICATION, NATIVE_RESOLVE_UNKNOWN,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_weights_word, admitted_weights_refuse
-from bindings.arena_prog_run import MetricRoute
+from bindings.arena_prog_run import MetricRoute, metric_slots_run
 from bindings.mcls_classify_run import (
     cls_request_run, CLS_PROGRAMS, CLS_HEAD_WORDS, CLS_CLR, CLS_KAPPA,
 )
+from core.labels_accuracy_plan import label_accuracy_plan
+from core.gp_native_accuracy import GPCAccuracyProgram
 
 comptime METRICS_CLS_ABI = "mojolearn.metrics.classification.v1"
-comptime METRICS_CLS_OPERATION_COUNT = CLS_PROGRAMS
+#: accuracy_score's COUNT program (the classifiers' score; lane SC, wave 6).
+comptime METRICS_CLS_ACCURACY = CLS_PROGRAMS
+#: The accuracy over its own arena copy (GaussianProcessClassifier and SVC
+#: score; lane SC, wave 6).
+comptime METRICS_CLS_ACCURACY_COPY = CLS_PROGRAMS + 1
+comptime METRICS_CLS_OPERATION_COUNT = CLS_PROGRAMS + 2
+#: The accuracy head: the COUNT program's 11 result words.
+comptime METRICS_CLS_ACCURACY_WORDS = 11
 #: Bit 20 of the operation word: the caller admitted the label counts.
 comptime METRICS_CLS_OP_ADMITTED = 1048576
 comptime METRICS_CLS_ADDRESSES = 9
@@ -81,7 +116,40 @@ comptime METRICS_CLS_FLAG_VALUES_ADMITTED = 64
 
 #: The operation list a later tool reads to generate adapters (one row per
 #: operation: code, the public names it answers, the float word's parameter).
-comptime METRICS_CLS_OPERATIONS = "0 precision_recall_fscore_support,fbeta_score beta2;1 jaccard_score -;2 balanced_accuracy_score -;3 matthews_corrcoef -;4 multilabel_confusion_matrix -;5 hamming_loss,zero_one_loss -;6 cohen_kappa_score -;7 class_likelihood_ratios -;8 classification_report -"
+comptime METRICS_CLS_OPERATIONS = "0 precision_recall_fscore_support,fbeta_score beta2;1 jaccard_score -;2 balanced_accuracy_score -;3 matthews_corrcoef -;4 multilabel_confusion_matrix -;5 hamming_loss,zero_one_loss -;6 cohen_kappa_score -;7 class_likelihood_ratios -;8 classification_report -;9 accuracy_score -;10 accuracy_score_copy -"
+
+
+def _accuracy_request_run(route: MetricRoute, n: Int, labels: Int, t: Int, p: Int, w: Int, slots: List[Int],
+                          head: Int) raises:
+    """accuracy_score's COUNT program over two int32 code vectors (`n` words
+    each, `labels` labels; a code outside [0, labels) never matches) and the
+    optional float32 weights `w` (0: none; 1 stands in for a resident slot),
+    moved whole from bindings/classical_labels_door.mojo `_accuracy_codes`:
+    the same plan (`label_accuracy_plan`), the same inputs in the same order
+    (true, predicted, weights) run by `metric_slots_run` on `route` with the
+    same resident slots (`slots`, empty: host inputs), then the 11 result
+    words to `head` and the door's zero-total refusal (weighted only), read
+    from the same word."""
+    var weighted = w != 0
+    var plan = label_accuracy_plan(n, labels, weighted)
+    var inputs = 3 if weighted else 2
+    var addresses = List[Int](capacity=inputs)
+    var sizes = List[Int](capacity=inputs)
+    addresses.append(t)
+    addresses.append(p)
+    if weighted:
+        addresses.append(w)
+    for _ in range(inputs):  # driver-loop: over the program's buffer inputs
+        sizes.append(n)
+    var arena = metric_slots_run(route, plan.program, addresses, sizes, slots)
+    unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=head),
+                  src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * plan.result_offset),
+                  count=METRICS_CLS_ACCURACY_WORDS)
+    var zero_total = weighted and arena.i32(plan.result_offset) != 0
+    _ = arena^
+    _ = plan^
+    if zero_total:
+        raise Error("ZeroDivisionError: float division by zero")
 
 
 def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -117,7 +185,9 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # (the door's encoders guarantee the range and set the flag).
             if q[8] >= 0 or q[9] >= 0 or (n > 0 and (not a[0] or not a[1])):
                 raise Error("RuntimeError: metrics classification entry: unadmitted codes must be host buffers")
-            var lo = -1 if (program == CLS_KAPPA or program == CLS_CLR) else 0
+            var signed = (program == CLS_KAPPA or program == CLS_CLR or program == METRICS_CLS_ACCURACY
+                          or program == METRICS_CLS_ACCURACY_COPY)
+            var lo = -1 if signed else 0
             var hi = k if (program == CLS_KAPPA or program == CLS_CLR) else labels
             if not admitted_codes_in_range(a[0], n, lo, hi) or not admitted_codes_in_range(a[1], n, lo, hi):
                 raise Error("ValueError: metrics classification entry: a label code lies outside ["
@@ -130,6 +200,25 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if a[2] != 0:
                 admitted_weights_refuse(admitted_weights_word(a[2], n), "metrics classification entry")
         var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
+        if program == METRICS_CLS_ACCURACY_COPY:
+            # The GaussianProcessClassifier / SVC score run, moved whole from
+            # their doors: its own arena copy of both code vectors and its
+            # runner (`ranges` / `output_ranges` the caller's words; the
+            # image's capabilities decide as before), unweighted, host codes.
+            if a[2] != 0 or q[8] >= 0 or q[9] >= 0 or q[10] >= 0 or (n > 0 and (not a[0] or not a[1])):
+                raise Error("RuntimeError: metrics classification entry: the copied accuracy takes host codes and no weights")
+            var copied = GPCAccuracyProgram(n, labels, a[0], a[1])
+            var fraction = copied.run(call, (flags & METRICS_CLS_FLAG_RANGES) != 0,
+                                      (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0)
+            _ = copied^
+            # the binary64 as two 4-byte words, low first (the head is UInt32 words)
+            var bits = bitcast[DType.uint64](fraction)
+            var head = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=a[3])
+            head[8] = UInt32(bits & 0xFFFFFFFF)
+            head[9] = UInt32(bits >> 32)
+            _ = call
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            return 0
         var route = MetricRoute(call, (flags & METRICS_CLS_FLAG_RANGES) != 0,
                                 (flags & METRICS_CLS_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_CLS_FLAG_STORE) != 0)
         # Weights are present when given as a host buffer OR as a resident
@@ -144,14 +233,48 @@ def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             slots = List[Int](capacity=inputs)
             for i in range(inputs):  # driver-loop: over the program's buffer inputs
                 slots.append(q[8 + i])
-        cls_request_run(route, program, a[0], a[1], w, n, labels, k, q[3], q[4], q[5], f[0], q[6], slots,
-                        a[3], a[5], a[6], a[7], a[8])
+        if program == METRICS_CLS_ACCURACY:
+            _accuracy_request_run(route, n, labels, a[0], a[1], w, slots, a[3])
+        else:
+            cls_request_run(route, program, a[0], a[1], w, n, labels, k, q[3], q[4], q[5], f[0], q[6], slots,
+                            a[3], a[5], a[6], a[7], a[8])
         _ = call
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
+
+
+def metrics_cls_accuracy_copy(call: NativeDescriptorCall, n: Int, classes: Int, truth: Int, prediction: Int,
+                              ranges: Bool, output_ranges: Bool) raises -> Float64:
+    """One METRICS_CLS_ACCURACY_COPY request through this entry (the typed
+    call of the GaussianProcessClassifier and SVC score doors, made with the
+    GIL released): `n` int32 true and predicted codes at the host addresses
+    (the caller keeps them alive), `classes` labels, the image's program
+    entry `call`. The codes are the caller's encoder's (admitted). Answers
+    the fraction (head words 8 and 9)."""
+    var words = METRICS_CLS_FLAG_CODES_ADMITTED | METRICS_CLS_FLAG_VALUES_ADMITTED
+    if ranges:
+        words |= METRICS_CLS_FLAG_RANGES
+    if output_ranges:
+        words |= METRICS_CLS_FLAG_OUTPUT_RANGES
+    var head = Array[UInt32, METRICS_CLS_HEAD_WORDS](fill=UInt32(0))
+    var program = call
+    var a: Array[Int, METRICS_CLS_ADDRESSES] = [
+        truth, prediction, 0, Int(head.unsafe_ptr()), Int(MutPointer(to=program)), 0, 0, 0, 0,
+    ]
+    var q: Array[Int, METRICS_CLS_INTS] = [n, classes, classes, 0, 0, 0, 0, words, -1, -1, -1]
+    var f: Array[Float64, METRICS_CLS_FLOATS] = [0.0]
+    _ = entry_ref_call(EntryRef(metrics_cls_entry_v1, 0), METRICS_CLS_ACCURACY_COPY + METRICS_CLS_OP_ADMITTED,
+                       Int(a.unsafe_ptr()), METRICS_CLS_ADDRESSES, Int(q.unsafe_ptr()), METRICS_CLS_INTS,
+                       Int(f.unsafe_ptr()), METRICS_CLS_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = program
+    return bitcast[DType.float64](UInt64(head[8]) | (UInt64(head[9]) << 32))
 
 
 def metrics_cls_resolve(abi: Int, family: Int, mode: Int, vendor: Int, operations: Int, image_vendor: Int) -> Int:

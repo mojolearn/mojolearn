@@ -41,6 +41,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import (
     PREP_KIND_SC_POINTWISE, PREP_SC_POINTWISE_PARAM_COUNT, PREP_SC_ASINH, prep_sc_pointwise_dst_words,
+    prep_sc_pointwise_in_region,
 )
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_stateless_state
 from providers.python.prep_binarizer_public_door import prep_record_x, prep_stateless_member_call
@@ -134,11 +135,19 @@ def sc_pointwise_public_apply(model: PythonObject, op: Int, has_base: Bool, valu
             else:
                 output = classical_wrap_array(py_call(run["array_type"], "f"), Python.tuple(n, d), "<f4", "C", out)
         else:
-            var arena_words = max(prep_sc_pointwise_dst_words(n, d, csr, nnz, op, has_base, plan.route.flags), 1)
-            var storage = xprep_storage(arena_words, run)
             var call = member_call_of(plan, state)
-            call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
-            call.flags |= MEMBER_DST_ARENA
+            var storage = PythonObject(None)
+            var region = prep_sc_pointwise_in_region(n, d, csr, nnz, plan.route.flags)
+            if region:
+                # The door's separate output store of the image's output region (audit A6): the member runs its
+                # own host arena and writes the output there; taken at word 0, as the door's store.
+                storage = xprep_storage(count, run)
+                call.dst = MemberMatrix(Int(py=storage[1]), 1, count)
+            else:
+                var arena_words = max(prep_sc_pointwise_dst_words(n, d, csr, nnz, op, has_base, plan.route.flags), 1)
+                storage = xprep_storage(arena_words, run)
+                call.dst = MemberMatrix(Int(py=storage[1]), 1, arena_words)
+                call.flags |= MEMBER_DST_ARENA
             var operation = MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM
             if csr:
                 # X's CSR buffers as the four-word request block (the member reads them in place, owners 1..3).
@@ -148,12 +157,12 @@ def sc_pointwise_public_apply(model: PythonObject, op: Int, has_base: Bool, valu
                 prep_stateless_member_call(plan, call, operation, MemberMatrix(Int(block.unsafe_ptr()), n, d),
                                            MemberMatrix(), data, run)
                 _ = len(block)  # the request block lives past the RUN
-                var stored = xprep_take(storage[0], Int(call.value), nnz, 0, out)
+                var stored = xprep_take(storage[0], 0 if region else Int(call.value), nnz, 0, out)
                 output = _csr_matrix(cls, stored, _copy_i32(indices, nnz, run), _copy_i32(indptr, n + 1, run), n, d)
             else:
                 var x = prep_record_x(values)
                 prep_stateless_member_call(plan, call, operation, x.x, x.row_index, x.record[1], run)
-                output = xprep_take(storage[0], Int(call.value), n, d, out)
+                output = xprep_take(storage[0], 0 if region else Int(call.value), n, d, out)
                 _ = x^
             _ = storage
     finally:
