@@ -2528,6 +2528,14 @@ def _unit_state(model: PythonObject, fields: PythonObject, context: PythonObject
                         w.append(0.0)
                     else:
                         var m = Int(py=par[2])
+                        # THE KNOTS' BOUNDS (audit R3-MSE, wave 7; pre-existing): the count is the tuple's third
+                        # word and the knots are read through the two arrays' addresses, so each must be a float64
+                        # vector of at least that many words (a hand-edited pickle or a replaced
+                        # `calibrated_classifiers_` read past them). Once per calibrator per import.
+                        if (m < 0 or String(py=par[0].dtype) != "<f8" or String(py=par[1].dtype) != "<f8"
+                                or Int(py=par[0].shape[0]) < m or Int(py=par[1].shape[0]) < m):
+                            raise Error("ValueError: mojolearn: an isotonic calibrator's knots are not two float64 "
+                                        + "vectors of its knot count")
                         w.append(1.0)
                         w.append(0.0)
                         w.append(0.0)
@@ -2553,14 +2561,27 @@ def _unit_state(model: PythonObject, fields: PythonObject, context: PythonObject
             _ = len(one)  # read by the call above
         elif _bag(kind):
             var feats = py_get(fields, "estimators_features_")
+            # THE COLUMNS' BOUNDS (audit R3-MSE, wave 7; pre-existing): the predict gathers X's columns by these
+            # numbers (core `_predict_bag` -> `xt_gather_f32`), so each subset is an int32 vector of columns in
+            # [0, n_features_in_), as `X[:, features]` indexed them (its IndexError words); a hand-edited pickle or a
+            # replaced `estimators_features_` read past X. Once per member per import.
+            var n_features = Int(py=py_get(fields, "n_features_in_"))
             var w = List[Int32]()
             w.append(Int32(len(ests)))
             for i in range(len(ests)):  # driver-loop: over the member estimators (their feature subsets and classes)
                 var cols = feats[i]
+                if String(py=cols.dtype) != "<i4":
+                    raise Error("ValueError: mojolearn: a Bagging member's feature subset is not an int32 vector")
                 var c = Int(py=cols.shape[0])
                 w.append(Int32(c))
                 var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_addr(cols))
                 for j in range(c):  # small-loop(a member's feature subset)
+                    var column = Int(words[j])
+                    if column < -n_features or column >= n_features:
+                        raise Error("IndexError: index " + String(column) + " is out of bounds for axis 1 with size "
+                                    + String(n_features))
+                    if column < 0:
+                        raise Error("ValueError: mojolearn: a Bagging member's feature subset holds a negative column")
                     w.append(words[j])
                 _ = cols  # read through the copy above
                 w.append(Int32(len(helds[i])))
