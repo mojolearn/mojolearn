@@ -28,7 +28,13 @@ from bindings.family_common_pack import (
     family_call_kw,
 )
 from bindings.metrics_program_door import MetricDoorProg, metric_door_run
-from bindings.native_buffer_owner_pack import native_storage_allocate
+from bindings.arena_owner_door import ArenaOwnerView
+from bindings.arena_resident_rows_door import arena_resident_take
+from bindings.arena_resident_native_door import (
+    arena_resident_open, arena_resident_release_view, arena_resident_close_view, arena_resident_drop,
+    arena_rows_error_raise,
+)
+from core.entry_table import entry_ref_unresolved
 from bindings.arena_materialize_native_door import _prepared_info, _slot
 from providers.python.borrowed_buffer_pyapi_unpack import AdmittedBorrowedBuffer
 from bindings.msel_inputs_unpack import msel_admit, msel_input, msel_input_count
@@ -702,32 +708,98 @@ struct MselRng(Movable):
 # ---------------------------------------------------------------- resident rows
 
 
-def msel_resident_op(res: PythonObject, op: String, args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """One `_Resident` lifecycle operation through its compiled door
-    (bindings/arena_resident_native.mojo), as the Python methods call it."""
-    # call-table: member resident rows (arena_resident_native door over the Python _Resident) has no native entry yet
-    return family_call(context["family_msel_resident_call"], res, PythonObject(op), args,
-                       context["family_msel_resident_context"])
+# TOMBSTONE: `msel_resident_op` (each `_Resident` lifecycle operation as a Python call of the rows door's C function
+# with the Python `_Resident` instance, an operation string and an argument tuple; the door then read the
+# instance's owner slot per operation) deleted 2026-12-05 by audit AMS, wave 6: the model-selection doors hold the
+# resident state's view (`MselResident`) and call the resident door's typed lifecycle
+# (bindings/arena_resident_native_door.mojo `arena_resident_open` / `arena_resident_take` /
+# `arena_resident_release_view` / `arena_resident_close_view` / `arena_resident_drop`): the same state
+# (core/arena_state.mojo ARENA_RESIDENTS), the same fold store calls, the same order and the same error classes.
+# Code recoverable at 0980c74172.
 
 
-def msel_resident_new(context: PythonObject) raises -> PythonObject:
-    """`_Resident()`: the instance allocated and initialized by its door."""
-    var res = native_storage_allocate(context["family_msel_resident_class"])
-    _ = msel_resident_op(res, "msel_resident_init", Python.tuple(), context)
-    return res
+struct MselResident(Movable):
+    """The model-selection doors' resident rows (train_test_split's take, the cv fold rows' device set): the
+    resident store state's view (handle word and the fold store's entry, resolved once at `msel_resident_new`)
+    and the rows door's context its operations read. Each input is put once and every take gathers on the device
+    from it (no upload per fold). The state is released once, by `msel_resident_close` or, on a path that never
+    reached it, by the destructor (as the Python `_Resident`'s owner object was when CPython freed it)."""
+    var view: ArenaOwnerView
+    var rows_context: PythonObject
+    var live: Bool
+
+    def __init__(out self):
+        """No state (a fold set that keeps its rows on the host)."""
+        self.view = ArenaOwnerView(-1, entry_ref_unresolved())
+        self.rows_context = PythonObject(None)
+        self.live = False
+
+    def __init__(out self, view: ArenaOwnerView, rows_context: PythonObject):
+        self.view = view
+        self.rows_context = rows_context
+        self.live = True
+
+    def drop(mut self):
+        """Release the state once (the owner destructor's steps; nothing reported)."""
+        if self.live:
+            self.live = False
+            arena_resident_drop(self.view)
+
+    def __del__(deinit self):
+        if self.live:
+            arena_resident_drop(self.view)
 
 
-def msel_resident_take(res: PythonObject, values: PythonObject, indices: PythonObject,
+def _msel_resident_error(error: Error) -> Error:
+    """The error a resident operation's caller sees: the rows door's own Python exception for it
+    (`arena_rows_error_raise`, the classes its C function raised), held as the pending error the model-selection
+    door restores unchanged, as the Python call of that function left it."""
+    _ = arena_rows_error_raise(error)
+    return stash_python_error()
+
+
+def msel_resident_new(context: PythonObject) raises -> MselResident:
+    """`_Resident()`: a new resident store state (the rows door connects NumPy into its context first, as its C
+    function did for every resident operation)."""
+    var rows_context = context["family_msel_resident_context"]
+    try:
+        classical_connect_numpy(rows_context)
+        return MselResident(arena_resident_open(rows_context), rows_context)
+    except error:
+        raise _msel_resident_error(error)
+
+
+def msel_resident_take(mut res: MselResident, values: PythonObject, indices: PythonObject,
                        context: PythonObject) raises -> PythonObject:
-    return msel_resident_op(res, "msel_resident_take", Python.tuple(values, indices), context)
+    """`_Resident.take(values, indices)`: rows `indices` of `values` gathered on the device out of the store entry
+    `values` was put into once (put on its first take)."""
+    try:
+        classical_connect_numpy(res.rows_context)
+        return arena_resident_take(res.view, values, indices, res.rows_context)
+    except error:
+        raise _msel_resident_error(error)
 
 
-def msel_resident_release(res: PythonObject, values: PythonObject, context: PythonObject) raises:
-    _ = msel_resident_op(res, "msel_resident_release", Python.tuple(values), context)
+def msel_resident_release(mut res: MselResident, values: PythonObject, context: PythonObject) raises:
+    """`_Resident.release(values)`."""
+    try:
+        classical_connect_numpy(res.rows_context)
+        arena_resident_release_view(res.view, values)
+    except error:
+        raise _msel_resident_error(error)
 
 
-def msel_resident_close(res: PythonObject, context: PythonObject) raises:
-    _ = msel_resident_op(res, "msel_resident_close", Python.tuple(), context)
+def msel_resident_close(mut res: MselResident, context: PythonObject) raises:
+    """`_Resident.close()`, then the state released (what freeing the Python `_Resident` did right after its
+    close): a close failure is raised after the release, its Python exception held first."""
+    try:
+        classical_connect_numpy(res.rows_context)
+        arena_resident_close_view(res.view)
+    except error:
+        var pending = _msel_resident_error(error)
+        res.drop()
+        raise pending^
+    res.drop()
 
 
 def msel_take_labels(values: PythonObject, indices: PythonObject, context: PythonObject) raises -> PythonObject:

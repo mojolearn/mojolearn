@@ -2172,7 +2172,8 @@ _native_family_bridge.tables(
     family_msel_codes=dict(_MSEL_CODE),
     family_msel_native_code=dict(_ARRAY_CODE), family_msel_reduce_integral=_REDUCE_INTEGRAL,
     family_msel_native_encode=frozenset(_NATIVE_ENCODE),
-    family_msel_resident_class=_Resident, family_msel_resident_call=_RESIDENT_CALL,
+    # family_msel_resident_class / family_msel_resident_call: removed (audit AMS, wave 6): the doors' resident rows
+    # call the resident door's typed lifecycle (bindings/msel_common_door.mojo `MselResident`), no `_Resident`.
     family_msel_resident_context=_RESIDENT_CONTEXT, family_msel_door=_NATIVE,
     family_msel_splitters=(KFold, StratifiedKFold, GroupKFold, StratifiedGroupKFold, TimeSeriesSplit, LeaveOneOut,
                            LeavePOut, LeaveOneGroupOut, LeavePGroupsOut, RepeatedKFold, RepeatedStratifiedKFold,
