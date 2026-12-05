@@ -934,7 +934,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].block == MF_BLOCK_ROWS or call[].block == MF_BLOCK_EMBEDDING:
         _dense(call[].x, "a fitted block")
         var count = call[].x.rows * call[].x.cols
-        var words = List[Float32](length=count, fill=Float32(0.0))
+        # every word is written by the copy below: no zero fill first (lane SAVE-F, finding F1: one pass, not two)
+        var words = List[Float32](unsafe_uninit_length=count)
         if count > 0:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
