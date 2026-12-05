@@ -18,19 +18,15 @@ from x_ann.ops_entry_device_fit import (
     ann_ivf_pq_build_device_run, ann_ivf_pq_build_resident_device_run, ann_ivf_pq_register_built_device_run,
     ann_ivf_sq_build_device_run, ann_ivf_rabitq_build_device_run, ann_cagra_build_device_run,
 )
-from providers.python.x_ann_abi_pyapi_unpack import a_int, p_int, py_int_list
+from providers.python.x_ann_abi_pyapi_unpack import py_int_list
 from x_ann.switches import IVF_PQ_RESIDENT_FIT
 from providers.python.x_ann_resident_pyapi_pack import x_ann_index_release_binding
 from providers.python.x_ann_resident_pyapi_pack import x_ann_index_export_codes_binding
 from bindings.archive_x_ann_entry import publish_archive_x_ann
-from x_ann.ivf_pq_device import refine_device_ptr
-from x_ann.knn_graph_device import knn_graph_device_ptr
-from x_ann.knn_graph_plan import knn_graph_plan
-from core.hostptr import f32_ptr, i32_ptr
 from x_ann.ops_entry_device import (
     ANN_OPS_DEVICE_API, ann_ops_device_v1, ann_ivf_pq_search_device_run, ann_ivf_sq_search_device_run,
     ann_ivf_rabitq_search_device_run, ann_cagra_search_device_run, ann_filter_topk_device_run,
-    ann_tsne_fit_device_run,
+    ann_tsne_fit_device_run, ann_refine_device_run, ann_knn_graph_device_run,
 )
 from core.neighbors_entry_table import NeighborsEntryKey, neighbors_vendor_word
 from core.neighbors_entry_table_ann import ann_ops_publish
@@ -178,31 +174,16 @@ def refine_binding(addrs: PythonObject, params: PythonObject) raises -> PythonOb
     params: n, d, m, k0, k[, root[, status[, scope block]]] (root 1: the euclidean
     metric's square roots of the kept distances, lane apple-fast-py2mojo-cluster;
     status: the host address of the int32 word that receives the dataset's and
-    queries' finite status, 0 for none)."""
-    var n = p_int(params, 0)
-    var d = p_int(params, 1)
-    var m = p_int(params, 2)
-    var k0 = p_int(params, 3)
-    var k = p_int(params, 4)
-    var root = len(params) > 5 and p_int(params, 5) != 0
-    var status = p_int(params, 6) if len(params) > 6 else 0
-    # params[7]: the door's `resident()` scope block (lane gd-resident-2,
-    # bindings/function_scope_door.mojo `ScopeBlock`), 0 or absent: none.
-    var scope_block = p_int(params, 7) if len(params) > 7 else 0
-    if n <= 0 or d <= 0 or m <= 0 or k0 <= 0 or k <= 0 or k > k0:
-        raise Error("refine: need positive shapes and 1 <= k <= n_candidates")
-    # The caller's arrays themselves (lane fx-board-modelsel-metrics,
-    # 2026-11-19): uploaded from and downloaded to where they are. Gone: a
-    # list copy of the dataset, the queries and the candidates per call, and
-    # two result lists with a copy out of each. The door keeps all five
-    # arrays alive through this call.
-    var xp = f32_ptr(a_int(addrs, 0))
-    var qp = f32_ptr(a_int(addrs, 1))
-    var candp = i32_ptr(a_int(addrs, 2))
-    var odp = f32_ptr(a_int(addrs, 3))
-    var oip = i32_ptr(a_int(addrs, 4))
+    queries' finite status, 0 for none).
+    UNPACK and PACK only (lane typed-core-L8 wave 5): the body is
+    x_ann/ops_entry_device.mojo `ann_refine_device_run`, which the ANN
+    operations table (ANN_OP_REFINE, the public `refine` door) also calls. The
+    export remains for python/mojolearn/_surface_ann.py."""
+    var a = py_int_list(addrs)
+    var p = py_int_list(params)
+    var m = 0
     with GILReleased(Python()):
-        refine_device_ptr(xp, n, d, qp, m, candp, k0, k, odp, oip, root, status, scope_block)
+        m = ann_refine_device_run(a, p)
     return PythonObject(m)
 
 
@@ -210,19 +191,16 @@ def knn_graph_binding(addrs: PythonObject, params: PythonObject) raises -> Pytho
     """`mojolearn.knn_graph` (lane sc-ann-1). addrs: x (n x d float32), out_d,
     out_i (n x k float32 / int32). params: n, d, k, method (0 exact, 1 ivf),
     n_lists (-1 auto), n_probes (-1 auto), random_state (-1 None), root (1:
-    euclidean). Returns the method run. UNPACK and PACK only: the plan is
-    x_ann/knn_graph_plan.mojo, the body x_ann/knn_graph_device.mojo."""
-    var n = p_int(params, 0)
-    var d = p_int(params, 1)
-    var k = p_int(params, 2)
-    var plan = knn_graph_plan(n, d, k, p_int(params, 3), p_int(params, 4), p_int(params, 5), p_int(params, 6))
-    var root = p_int(params, 7) != 0
-    var xp = f32_ptr(a_int(addrs, 0))
-    var odp = f32_ptr(a_int(addrs, 1))
-    var oip = i32_ptr(a_int(addrs, 2))
+    euclidean). Returns the method run. UNPACK and PACK only: the body is
+    x_ann/ops_entry_device.mojo `ann_knn_graph_device_run` (lane typed-core-L8
+    wave 5; the plan x_ann/knn_graph_plan.mojo, the kernel
+    x_ann/knn_graph_device.mojo), which the ANN operations table
+    (ANN_OP_KNN_GRAPH, the public `knn_graph` door) also calls."""
+    var a = py_int_list(addrs)
+    var p = py_int_list(params)
     var used = 0
     with GILReleased(Python()):
-        used = knn_graph_device_ptr(xp, n, d, k, plan, odp, oip, root)
+        used = ann_knn_graph_device_run(a, p)
     return PythonObject(used)
 
 

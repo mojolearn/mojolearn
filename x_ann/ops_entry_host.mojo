@@ -21,8 +21,11 @@ from core.host_finite_scan import host_all_finite_f32, host_finite_status
 from core.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
     ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD,
-    ANN_OP_CAGRA_BUILD, ann_ops_check_spans, ann_span_list,
+    ANN_OP_CAGRA_BUILD, ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list,
 )
+from x_ann.host.ivf_pq_host import refine_host
+from x_ann.host.knn_graph_host import knn_graph_host
+from x_ann.knn_graph_plan import knn_graph_plan
 from x_ann.ops_entry_host_fit import (
     ann_ivf_pq_build_host_run, ann_ivf_sq_build_host_run, ann_ivf_rabitq_build_host_run,
     ann_cagra_build_host_run,
@@ -223,6 +226,51 @@ def ann_tsne_fit_host_run(a: List[Int], p: List[Int], f: List[Float64]) raises -
     return 0
 
 
+def ann_refine_host_run(a: List[Int], p: List[Int]) raises -> Int:
+    """`x_ann_refine` on the host (lane typed-core-L8 wave 5: the host export's body, moved here; the export and
+    ANN_OP_REFINE both call it): the device body's words; the caller's arrays read and written in place. The
+    optional status word p[6]: one parallel scan of the queries, then of the dataset, written to the word (0
+    finite, 1 not); a flagged refine writes no output and the owner refuses. The scope block p[7] is the device
+    column's (no resident store here). Returns m."""
+    if len(a) != 5 or len(p) < 5:
+        raise Error("refine: the request needs 5 addresses and at least 5 words")
+    var n = p[0]
+    var d = p[1]
+    var m = p[2]
+    var k0 = p[3]
+    var k = p[4]
+    var root = len(p) > 5 and p[5] != 0
+    if n <= 0 or d <= 0 or m <= 0 or k0 <= 0 or k <= 0 or k > k0:
+        raise Error("refine: need positive shapes and 1 <= k <= n_candidates")
+    if len(p) > 6 and p[6] != 0:
+        var address = p[6]
+        if address < 0 or address % 4 != 0:
+            raise Error("x_ann: the status address must be a positive int32-aligned address")
+        # parallel: host_finite_status splits the words across the host's cores
+        var word = host_finite_status(a[1], m * d)
+        if word == 0:
+            word = host_finite_status(a[0], n * d)
+        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address).unsafe_store(0, word)
+        if word != 0:
+            return m
+    refine_host(_pf(a[0]), n, d, _pf(a[1]), m, _pi(a[2]), k0, k, _pf(a[3]), _pi(a[4]), root)
+    return m
+
+
+def ann_knn_graph_host_run(a: List[Int], p: List[Int]) raises -> Int:
+    """`x_ann_knn_graph` on the CPU (lane typed-core-L8 wave 5: the host export's body, moved here; the export and
+    ANN_OP_KNN_GRAPH both call it): the device body's words, x_ann/host/knn_graph_host.mojo's body. Returns the
+    method run."""
+    if len(a) != 3 or len(p) != 8:
+        raise Error("knn_graph: the request needs 3 addresses and 8 words")
+    var n = p[0]
+    var d = p[1]
+    var k = p[2]
+    var plan = knn_graph_plan(n, d, k, p[3], p[4], p[5], p[6])
+    var root = p[7] != 0
+    return knn_graph_host(_pf(a[0]), n, d, k, plan, _pf(a[1]), _pi(a[2]), root)
+
+
 def ann_ops_host_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], na: Int,
                      pp: MutPointer[Int, MutUntrackedOrigin], np: Int,
                      pf: MutPointer[Float64, MutUntrackedOrigin], nf: Int) raises -> Int:
@@ -251,6 +299,10 @@ def ann_ops_host_run(operation: Int, pa: MutPointer[Int, MutUntrackedOrigin], na
         return ann_ivf_rabitq_build_host_run(a, p)
     if operation == ANN_OP_CAGRA_BUILD:
         return ann_cagra_build_host_run(a, p)
+    if operation == ANN_OP_REFINE:
+        return ann_refine_host_run(a, p)
+    if operation == ANN_OP_KNN_GRAPH:
+        return ann_knn_graph_host_run(a, p)
     # The resident operations, ANN_OP_IVF_PQ_BUILD_RESIDENT and
     # ANN_OP_IVF_PQ_REGISTER_BUILT among them.
     raise Error("ann ops: operation " + String(operation)
