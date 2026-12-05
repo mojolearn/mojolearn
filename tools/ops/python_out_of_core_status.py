@@ -1198,6 +1198,33 @@ FITTED_STATE_RE = re.compile(r'"[A-Za-z]\w*_"|\bk_\w+_\b|"_(?:index|y_cols|fp_in
 #: the public `graph_` of this fit, packed from the stores the member's FIT wrote, as `embedding_` is) is PACK of
 #: a published attribute, which no member operation reads back: not a record. Group 1: the stored name.
 PACKED_STORE_RE = re.compile(r"\bpy_setitem\([^,\n]+,\s*\w+\[\]\.k__\w*cache\s*,\s*(\w+)\s*\)\s*$")
+#: (wave 7 leftovers) Both halves span a wrapped statement: the store is read as the whole call (`_statement`: the
+#: line and the lines that close its parentheses), and the value may be declared first and packed by a later
+#: assignment (`var graph: PythonObject` then `graph = umap_graph_pack(...)` inside a try, the obligation-4 form,
+#: w7-round3-NEI-RESULT.md), so a lane that wraps a line no longer flips a class to MEMBER-PARTIAL.
+PACKED_VAR_RE = r"\bvar\s+%s\s*=\s*\w+_pack\("
+PACKED_DECLARED_RE = r"\bvar\s+%s\s*:\s*\w+"
+PACKED_ASSIGNED_RE = r"(?<![\w.])%s\s*=\s*\w+_pack\("
+
+
+def _statement(lines, i, limit=8):
+    """Line `i` and the following lines up to the one that closes the parentheses it opens (at most `limit`
+    lines), joined: the whole call a wrapped statement spells. A line that closes its own parentheses is itself."""
+    depth = 0
+    for j in range(i, min(len(lines), i + limit)):
+        depth += lines[j].count("(") - lines[j].count(")")
+        if depth <= 0:
+            return "\n".join(lines[i:j + 1])
+    return lines[i]
+
+
+def _packed_value(name, text):
+    """Whether `text` (the function body) builds `name` with a `*_pack(` call: `var name = x_pack(` (the
+    assignment may wrap), or `var name: T` declared and later assigned `name = x_pack(`."""
+    n = re.escape(name)
+    if re.search(PACKED_VAR_RE % n, text):
+        return True
+    return bool(re.search(PACKED_DECLARED_RE % n, text) and re.search(PACKED_ASSIGNED_RE % n, text))
 #: The sanctioned records (no record outside the member in the standard's sense): the shared view hold and the
 #: record slot it uses (the owner of a member handle between calls, pyout-w4.md "the ownership scheme"), and the
 #: one shared device-route owner (providers/python/device_route_boundary_door.mojo: the estimator's device and
@@ -1786,7 +1813,8 @@ def _model_record_once(text, name=""):
     puts = [(m.group(1), m.group(2)) for m in KEY_PUT_RE.finditer(text) if m.group(2) in keys]
     stamped = {s for s, _ in puts}
     stamp_keys = {k for _, k in puts}
-    for line in text.splitlines():
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
         # (lane TOOL3) THE MEMBER'S CONVERSION: a record keyed by the member estimator a composition drives
         # (`trees_side_put(_SUB_COLS_SLOT, member, (identity key of member.classes_, its int32 Array))`,
         # bindings/trees_public_boost_door.mojo `_sub_cols`) holds UNPACK of ANOTHER estimator's published
@@ -1799,8 +1827,8 @@ def _model_record_once(text, name=""):
             m = IDENTITY_KEY_RE.search(line)
             if m and (m.group(1) or m.group(2)) in stamp_keys:
                 continue  # building that stamp's key
-            p = PACKED_STORE_RE.search(line)
-            if p and re.search(r"\bvar\s+%s\s*=\s*\w+_pack\(" % re.escape(p.group(1)), text):
+            p = PACKED_STORE_RE.search(_statement(lines, i))
+            if p and _packed_value(p.group(1), text):
                 continue  # THE PACKED PUBLIC VALUE
             return True
     return False
