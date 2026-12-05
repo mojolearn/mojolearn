@@ -18,10 +18,7 @@ fit.mojolearn_standard_scaler <- function(model, X, ...) {
   X <- .check_x(X)
   p <- model$params
   model$state <- .Call(C_ml_scaler_fit, X, p$with_mean, p$with_std)
-  model$n_samples_fit <- nrow(X)
-  model$n_features_in <- ncol(X)
-  model$fitted_shape <- sprintf("transform: n x %d", ncol(X))
-  model
+  .fitted(model, X)
 }
 
 transform.mojolearn_standard_scaler <- function(`_data`, X, ...) {

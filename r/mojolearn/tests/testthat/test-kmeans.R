@@ -17,6 +17,14 @@ test_that("KMeans matches the smoke test (core_member_smoke.mojo kmeans_case)", 
   expect_true(all(abs(cen[second, ] - want_second) <= 1e-5))
 })
 
+test_that("a KMeans saved and restored keeps its centers and predictions", {
+  m <- kmeans_fit(smoke_kmeans_x(), n_clusters = 2, random_state = 7)
+  back <- mojolearn_restore_state(mojolearn_save_state(m))
+  q <- rbind(c(9.5, 10.25, 10.0), c(0.25, -0.5, 0.0))
+  expect_identical(predict(back, q), predict(m, q))
+  expect_identical(centers(back), centers(m))
+})
+
 test_that("KMeans wrong column count at predict gives the core's message", {
   m <- kmeans_fit(smoke_kmeans_x(), n_clusters = 2, random_state = 7)
   # core/kmeans_member.mojo: "mojolearn: X has 2 features, KMeans was fitted with 3"

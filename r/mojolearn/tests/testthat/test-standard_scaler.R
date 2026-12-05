@@ -53,6 +53,23 @@ test_that("the wrong column count at transform gives the core's message", {
   expect_error(transform(m, smoke_scaler_x()[, 1:2]), "feature count differs from fit")
 })
 
+test_that("a StandardScaler saved and restored transforms the same", {
+  x <- smoke_scaler_x()
+  m <- fit(standard_scaler(), x)
+  back <- mojolearn_restore_state(mojolearn_save_state(m))
+  expect_identical(transform(back, x), transform(m, x))
+  expect_output(print(mojolearn_save_state(m)), "saved StandardScaler state")
+})
+
+test_that("the scalers take NaN as data (the library's admission lets it through)", {
+  x <- smoke_scaler_x()
+  m <- fit(standard_scaler(), x)
+  x[2, 1] <- NaN
+  out <- transform(m, x)
+  expect_true(is.nan(out[2, 1]))
+  expect_false(anyNA(out[-2, ]))
+})
+
 test_that("print names the estimator and its fitted shape", {
   expect_output(print(standard_scaler()), "StandardScaler.*not fitted")
   expect_output(print(fit(standard_scaler(), smoke_scaler_x())), "fitted on 8 rows x 3 features")

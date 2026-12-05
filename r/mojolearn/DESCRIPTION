@@ -17,7 +17,8 @@ Imports: stats
 Suggests: testthat (>= 3.0.0)
 Config/testthat/edition: 3
 SystemRequirements: libmojolearn_core and its header mojolearn_core.h (built
-    from the mojolearn repository's capi/ directory); set MOJOLEARN_CAPI_DIR
-    and MOJOLEARN_LIB_DIR before R CMD INSTALL (see r/README.md).
+    from the mojolearn repository's capi/ directory); set MOJOLEARN_CAPI_DIR,
+    MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR before R CMD INSTALL
+    (see r/README.md).
 Encoding: UTF-8
 NeedsCompilation: yes

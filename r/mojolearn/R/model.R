@@ -47,13 +47,12 @@ centers <- function(model, ...) UseMethod("centers")
   X
 }
 
-.check_vector <- function(v, n, arg) {
+# A numeric vector (or one-column matrix): type only. Its length is not
+# compared with X here: the library refuses a mismatch in its own words.
+.check_vector <- function(v, arg) {
   one_column <- is.null(dim(v)) || (length(dim(v)) == 2L && ncol(v) == 1L)
   if (!is.numeric(v) || !one_column) {
     stop(sprintf("%s must be a numeric vector", arg), call. = FALSE)
-  }
-  if (length(v) != n) {
-    stop(sprintf("%s has length %d; X has %d rows", arg, length(v), n), call. = FALSE)
   }
   as.vector(v)
 }
@@ -140,14 +139,28 @@ print.mojolearn_model <- function(x, ...) {
   if (is.null(x$state)) {
     cat("  not fitted\n")
   } else if (!isTRUE(is_live(x))) {
-    cat(sprintf("  fitted on %d x %d, but its native state is gone (restored from saveRDS/load?): refit\n",
-                x$n_samples_fit, x$n_features_in))
+    cat(sprintf("  fitted on %d rows, but its native state is gone (restored from saveRDS/load?): ",
+                x$n_samples_fit),
+        "use mojolearn_save_state() / mojolearn_restore_state(), or refit\n", sep = "")
   } else {
-    cat(sprintf("  fitted on %d rows x %d features\n", x$n_samples_fit, x$n_features_in))
+    # the fitted shape is the library's (mojolearn_member_shape): features, outputs, classes
+    shape <- .Call(C_ml_shape, x$state)
+    cat(sprintf("  fitted on %d rows x %d features; %d output column%s%s\n", x$n_samples_fit,
+                shape[[1L]], shape[[2L]], if (shape[[2L]] == 1L) "" else "s",
+                if (shape[[3L]] > 0L) sprintf("; %d classes", shape[[3L]]) else ""))
     extra <- x$fitted_shape
     if (!is.null(extra)) cat(sprintf("  %s\n", extra))
   }
   invisible(x)
+}
+
+# The bookkeeping every fit method shares: rows seen, and the feature count
+# read back from the library (mojolearn_member_shape).
+.fitted <- function(model, X) {
+  model$n_samples_fit <- nrow(X)
+  model$n_features_in <- .Call(C_ml_shape, model$state)[[1L]]
+  model$feature_names <- colnames(X)
+  model
 }
 
 # Free the native state now instead of at garbage collection (tests use it;
@@ -155,4 +168,57 @@ print.mojolearn_model <- function(x, ...) {
 .free_state <- function(model) {
   if (!is.null(model$state)) .Call(C_ml_free, model$state)
   invisible(NULL)
+}
+
+# ---- load-time check ---------------------------------------------------------
+
+.onLoad <- function(libname, pkgname) {
+  # Refuses a libmojolearn_core of another C API version (its message names
+  # both versions) before any model is made.
+  .Call(C_ml_abi_check)
+  invisible(NULL)
+}
+
+# ---- explicit save / restore -------------------------------------------------
+
+#' Save a fitted model's native state as plain R data
+#'
+#' saveRDS() of a model writes its external pointer without the address, so
+#' the restored model is refused. This pair is the supported way: every fitted
+#' block of the core's state is exported (mojolearn_member_export by index)
+#' into raw vectors that saveRDS() writes like any R data.
+#'
+#' @return a `mojolearn_saved_state`: the model's R fields and the core's blocks.
+#'   The block bytes are in this machine's byte order and the core's C API
+#'   version is recorded: restore on a machine of the same byte order, with a
+#'   library of the same C API version.
+mojolearn_save_state <- function(model) {
+  if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
+  native <- .Call(C_ml_save, .state(model))
+  model$state <- NULL
+  structure(list(model = model, native = native), class = "mojolearn_saved_state")
+}
+
+#' Bring back a model saved by mojolearn_save_state()
+#'
+#' A new core state is made with the saved hyperparameter words and every saved
+#' block is imported into it (mojolearn_member_import; the last block completes it).
+mojolearn_restore_state <- function(saved) {
+  if (!inherits(saved, "mojolearn_saved_state")) {
+    stop("saved must come from mojolearn_save_state()", call. = FALSE)
+  }
+  n <- saved$native
+  if (!identical(as.integer(n$abi), as.integer(.Call(C_ml_abi_check)))) {
+    stop(sprintf("this state was saved with C API version %d; the loaded library has version %d",
+                 as.integer(n$abi), as.integer(.Call(C_ml_abi_check))), call. = FALSE)
+  }
+  model <- saved$model
+  model$state <- .Call(C_ml_restore, n$family, n$words, n$classes, n$blocks)
+  model
+}
+
+print.mojolearn_saved_state <- function(x, ...) {
+  cat(sprintf("<mojolearn saved %s state>: %d blocks, C API version %d; mojolearn_restore_state() brings it back\n",
+              x$model$estimator, length(x$native$blocks), as.integer(x$native$abi)))
+  invisible(x)
 }

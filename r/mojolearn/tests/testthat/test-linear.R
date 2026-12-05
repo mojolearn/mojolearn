@@ -21,16 +21,46 @@ test_that("Ridge with fit_intercept = FALSE matches the closed form", {
   expect_equal(unname(coef(m)), c(0, 1, 1.5), tolerance = 1e-5)
 })
 
-test_that("linear wrong column count at predict gives the core's message", {
-  X <- cbind(c(1, 2, 3, 4), c(2, 1, 5, 3), c(0, 1, 0, 1))
-  m <- fit(linear_regression(), X, c(1, 2, 3, 5))
-  # glm/linear_member.mojo: "X has 2 features, but LinearRegression is expecting 3 features as input."
-  expect_error(predict(m, X[, 1:2]), "X has 2 features, but LinearRegression is expecting 3 features")
+test_that("linear wrong column count at predict gives the library's message", {
+  X <- cbind(c(0, 1, 0, 1, 2, 1), c(0, 0, 1, 1, 1, 3))
+  m <- fit(linear_regression(), X, 1 + 2 * X[, 1] - 3 * X[, 2])
+  # the text capi/tests/capi_smoke.c sees for the same refusal
+  expect_error(predict(m, cbind(X, 1)),
+               "X has 3 features, but LinearRegression is expecting 2 features as input.", fixed = TRUE)
 })
 
-test_that("linear argument checks", {
+test_that("the library's admission refuses NaN in X with the Python door's words", {
+  X <- cbind(c(0, 1, 0, 1, 2, 1), c(0, 0, 1, 1, 1, 3))
+  m <- fit(linear_regression(), X, 1 + 2 * X[, 1] - 3 * X[, 2])
+  bad <- rbind(c(1, NaN), c(0, 1))
+  expect_error(predict(m, bad), "Input X contains NaN or infinity (LinearRegression).", fixed = TRUE)
+  # an R NA reaches the core as NaN: the same refusal, no R-side policy
+  expect_error(predict(m, rbind(c(1, NA), c(0, 1))), "Input X contains NaN or infinity (LinearRegression).",
+               fixed = TRUE)
+  expect_error(fit(linear_regression(), rbind(X, c(NaN, 1)), c(1, 2, 3, 4, 5, 6, 7)),
+               "Input X contains NaN or infinity (LinearRegression).", fixed = TRUE)
+})
+
+test_that("linear argument checks: R types here, lengths in the library's words", {
   expect_error(ridge(alpha = -1), "alpha must be one finite number >= 0")
   X <- cbind(1:4, c(2, 1, 5, 3))
-  expect_error(fit(linear_regression(), X, 1:3), "y has length 3; X has 4 rows")
+  expect_error(fit(linear_regression(), X, 1:3), "X and y have different numbers of rows")
   expect_error(fit(linear_regression(), X, letters[1:4]), "y must be a numeric vector")
+})
+
+test_that("a LinearRegression saved and restored predicts the same (also through saveRDS)", {
+  X <- cbind(c(0, 1, 0, 1, 2, 1), c(0, 0, 1, 1, 1, 3))
+  m <- fit(linear_regression(), X, 1 + 2 * X[, 1] - 3 * X[, 2])
+  q <- rbind(c(2, 2), c(3, 0))
+  before <- predict(m, q)
+  expect_equal(before, c(-1, 7), tolerance = 1e-4)
+  saved <- mojolearn_save_state(m)
+  expect_s3_class(saved, "mojolearn_saved_state")
+  f <- tempfile(fileext = ".rds")
+  saveRDS(saved, f)
+  back <- mojolearn_restore_state(readRDS(f))
+  unlink(f)
+  expect_true(is_live(back))
+  expect_identical(predict(back, q), before)
+  expect_identical(coef(back), coef(m))
 })

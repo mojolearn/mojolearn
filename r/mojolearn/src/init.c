@@ -16,6 +16,10 @@ SEXP ml_linear_coef(SEXP);
 SEXP ml_forest_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_is_live(SEXP);
 SEXP ml_free(SEXP);
+SEXP ml_shape(SEXP);
+SEXP ml_save(SEXP);
+SEXP ml_restore(SEXP, SEXP, SEXP, SEXP);
+SEXP ml_abi_check(void);
 
 static const R_CallMethodDef call_methods[] = {
     {"ml_scaler_fit", (DL_FUNC)&ml_scaler_fit, 3},
@@ -28,6 +32,10 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_forest_fit", (DL_FUNC)&ml_forest_fit, 14},
     {"ml_is_live", (DL_FUNC)&ml_is_live, 1},
     {"ml_free", (DL_FUNC)&ml_free, 1},
+    {"ml_shape", (DL_FUNC)&ml_shape, 1},
+    {"ml_save", (DL_FUNC)&ml_save, 1},
+    {"ml_restore", (DL_FUNC)&ml_restore, 4},
+    {"ml_abi_check", (DL_FUNC)&ml_abi_check, 0},
     {NULL, NULL, 0}};
 
 void R_init_mojolearn(DllInfo *dll) {

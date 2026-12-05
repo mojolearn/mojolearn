@@ -17,17 +17,13 @@ ridge <- function(alpha = 1.0, fit_intercept = TRUE) {
 
 fit.mojolearn_linear <- function(model, X, y, sample_weight = NULL, ...) {
   X <- .check_x(X)
-  y <- .check_vector(y, nrow(X), "y")
-  if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, nrow(X), "sample_weight")
+  y <- .check_vector(y, "y")
+  if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   kind <- if (inherits(model, "mojolearn_ridge")) 1L else 0L
   alpha <- if (kind == 1L) model$params$alpha else 0
   model$state <- .Call(C_ml_linear_fit, X, y, sample_weight, kind,
                        model$params$fit_intercept, alpha)
-  model$n_samples_fit <- nrow(X)
-  model$n_features_in <- ncol(X)
-  model$feature_names <- colnames(X)
-  model$fitted_shape <- sprintf("coef: %d, intercept: 1", ncol(X))
-  model
+  .fitted(model, X)
 }
 
 predict.mojolearn_linear <- function(object, newdata, ...) {

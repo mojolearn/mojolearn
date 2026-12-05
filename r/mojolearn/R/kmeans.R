@@ -37,12 +37,10 @@ kmeans_fit <- function(X, n_clusters = 8, init = "k-means++", n_init = 1, max_it
                params$n_init, params$max_iter, params$tol, params$random_state,
                .kmeans_metric_codes[[params$metric]], params$oversampling_factor)
   model$state <- res[[1L]]
+  # The training labels are written by the fit itself (fit_output PREDICT).
   # The core numbers clusters from 0; R numbers them from 1 (as stats::kmeans).
   model$cluster <- res[[2L]] + 1L
-  model$n_samples_fit <- nrow(X)
-  model$n_features_in <- ncol(X)
-  model$fitted_shape <- sprintf("centers: %d x %d", params$n_clusters, ncol(X))
-  model
+  .fitted(model, X)
 }
 
 predict.mojolearn_kmeans <- function(object, newdata, ...) {
