@@ -78,7 +78,8 @@ from transformer.causal_lm_public_impl import (
     causal_lm_rows_done, causal_lm_join_resident, causal_lm_join_continuation,
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_drop_eos,
     causal_lm_utf8_cut, causal_lm_store_ids, causal_lm_flags_as_ints,
-    causal_lm_restore_rows,
+    causal_lm_restore_rows, causal_lm_tokens_from_record, causal_lm_last_ids,
+    causal_lm_row_flags_put, causal_lm_row_flags_take,
 )
 
 
@@ -3053,9 +3054,9 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     var lens = generation_array([b], "i")
     var fin_p = i32_ptr(_addr(fin, keep))
     var lens_p = i32_ptr(_addr(lens, keep))
-    for r in range(b):  # driver-loop: over batch rows (row flags, no data)
-        fin_p[r] = Int32(1 if s.finished[r] else 0)
-        lens_p[r] = Int32(s.lengths[r])
+    # The row words into the program's row arrays (typed; `fin` / `lens` are
+    # held by `keep` to the end of the read).
+    causal_lm_row_flags_put(s.finished, s.lengths, fin_p, lens_p)
     var a: List[Int] = [_weight_addr(mf["_embed"], keep), pn,
                         0 if mw.head_packed else _weight_addr(mf["_head"], keep),
                         _addr(s.current, keep), _addr(tokens, keep), Int(fin_p), Int(lens_p)]
@@ -3259,21 +3260,16 @@ def _read_program(mut mods: NativeModules, mut s: GenerationHandle, capacity: In
     _writeback(copies)
     if forwards > 0:
         py_setattr(s.state, "positions", PythonObject(positions + length + forwards - 1))
-    for r in range(b):  # driver-loop: over batch rows (row flags, no data)
-        s.finished[r] = fin_p[r] != 0
-        s.lengths[r] = Int(lens_p[r])
+    causal_lm_row_flags_take(fin_p, lens_p, s.finished, s.lengths)
     s.produced += wrote
     var out = generation_array([b, wrote], "i")
     if wrote > 0:
-        var toks = List[Int32](capacity=wrote * b)
+        # The committed token record, read in place (before: copied into a
+        # List[Int32] first, then reordered from the list).
         var tp = i32_ptr(_addr(tokens, keep))
-        for k in range(wrote * b):  # driver-loop: over the committed token record (id words, no data)
-            toks.append(tp[k])
-        causal_lm_tokens_row_major(toks, i32_ptr(_addr(out, keep)), b, wrote)
+        causal_lm_tokens_from_record(tp, i32_ptr(_addr(out, keep)), b, wrote)
         var current = generation_array([b, 1], "i")
-        var cur = i32_ptr(_addr(current, keep))
-        for r in range(b):  # driver-loop: over batch rows (the last committed ids, no data)
-            cur[r] = tp[(wrote - 1) * b + r]
+        causal_lm_last_ids(tp, i32_ptr(_addr(current, keep)), b, wrote)
         s.current = current
     var failure = String("")
     if bad >= 0:
