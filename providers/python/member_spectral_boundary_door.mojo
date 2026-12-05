@@ -525,11 +525,14 @@ def _view(array: PythonObject, rows: Int, cols: Int) raises -> MemberMatrix:
 
 
 def spectral_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the prediction data of a fitted
     model (`_fit_X`, `_pd_eigenvalues`, `_pd_eigenvectors`, `_pd_diag`,
     `_pd_centroids`, n_components_, n_iter_assign_). The caller frees it
-    (`member_free`)."""
+    (`member_free`). `query` (the public predict's hold miss, wave 6 audit
+    AN): an n_iter_assign_ that is not a number imports as -1 instead of a
+    refusal, as the old predict (f2ed0dbf1e bindings/cfb_spectral_door.mojo
+    `_sc_predict` :1020-1113) never read it."""
     classical_connect_numpy(context)
     if Int(plan.params[0]) == _KIND_EMBEDDING:
         return _se_state(fields, context, plan)
@@ -555,7 +558,16 @@ def spectral_member_state(model: PythonObject, fields: PythonObject, context: Py
     var d = 0 if precomputed else Int(py=training.shape[1])
     var k = Int(py=eigenvalues.shape[0])
     var iterations = py_get(fields, PythonObject("n_iter_assign_"), PythonObject(None))
-    var scalars: List[Float64] = [Float64(k), -1.0 if iterations is None else Float64(py=iterations)]
+    var assigned = -1.0
+    if iterations is not None:
+        if query:
+            try:
+                assigned = Float64(py=iterations)
+            except:
+                assigned = -1.0
+        else:
+            assigned = Float64(py=iterations)
+    var scalars: List[Float64] = [Float64(k), assigned]
     var call = member_new(plan)
     try:
         _import(plan, call, MEMBER_BLOCK_FAMILY + 6, _view(training, n, d))
@@ -980,7 +992,7 @@ def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, k
     var params: List[Float64] = [Float64(_KIND_SPECTRAL), words[2], words[1], 1.0, words[3], 1.0, 0.0, -1.0,
         words[0], 1.0, 0.0, 1.0 if fit_dense else 0.0, 1.0]
     plan.params = params^
-    var state = spectral_member_state(model, fields, context, PythonObject(None), plan)
+    var state = spectral_member_state(model, fields, context, PythonObject(None), plan, True)
     held.keeper = _sc_pack_views(model, fields, context, plan, state, binding, Python.tuple(pins, PythonObject(None)),
         False, 0, PythonObject(None))
     held.plan = plan^
