@@ -102,7 +102,11 @@ def _accuracy_value(yt_addr: Int, yp_addr: Int, n: Int) raises -> Float32:
 
 def _accuracy_weighted_value(yt_addr: Int, yp_addr: Int, w_addr: Int, n: Int) raises -> Float32:
     """`accuracy_score_weighted`'s host body over plain addresses (both
-    entries; MR_ACCURACY_WEIGHTED): the same positive-n refusal first."""
+    entries; MR_ACCURACY_WEIGHTED): the three pointers (each refuses a null
+    address) and then the positive-n refusal, in the entry's order."""
+    var yt = i32_ptr(yt_addr)
+    var yp = i32_ptr(yp_addr)
+    var w = f32_ptr(w_addr)
     if n <= 0:
         raise Error("metrics: n must be positive, got " + String(n))
-    return host_weighted_accuracy_ptr(i32_ptr(yt_addr), i32_ptr(yp_addr), f32_ptr(w_addr), n)
+    return host_weighted_accuracy_ptr(yt, yp, w, n)
