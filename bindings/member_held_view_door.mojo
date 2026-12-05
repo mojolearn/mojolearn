@@ -79,6 +79,35 @@ struct MemberHeldView(Movable):
 # generation, so it never takes a view owner for its own (it misses and
 # replaces it); a generation owner has no views, so this hold misses on it.
 #
+# THE SAFETY RULES (wave 7 round 3, lane R3-SHR; what every family's door
+# and member must do for this hold to be memory- and thread-safe; the store
+# lock covers mint, free and lookup only, so nothing below is enforced by the
+# store: ~/mojolearn-evidence/briefs-20261204/w7-round3-SHR-RESULT.md
+# "Family-side obligations"):
+#   1. A run keeps the view (`held`, or its `keeper`) NAMED AFTER the
+#      `with GILReleased` block that runs on `held.state` (`_ = held.keeper`
+#      after the block, and in its `except` arm when the try wraps the
+#      block). The keeper is what stops a refit, set_params or death on
+#      another thread from freeing the state under the run; and a
+#      PythonObject whose last use is inside the block is released there,
+#      without the GIL.
+#   2. A refit, fit or import makes a NEW state (MEMBER_OP_NEW); FIT /
+#      IMPORT is never sent to a held state, and an in-place operation on a
+#      held state (partial_fit) never reallocates a block a public view
+#      points at.
+#   3. Every member operation on a held state is reentrant: two threads run
+#      the same state at once (two predicts on one model). A per-state cache
+#      or scratch written by a query is built once under the slot's own lock
+#      word, never written per call.
+#   4. Between MEMBER_OP_NEW and the keep, every raising path frees the
+#      state; a raise from the keep frees nothing more except its type
+#      refusal (`member_held_type_ready()` False).
+#   5. A miss that keeps the user's own arrays as they are pins each keyed
+#      object (`pins`); the case-(a) re-pointed views are keyed, never pinned.
+#   6. A META caller's PACK writes copies, never views, of a state it hands
+#      to `member_held_adopt` (that owner is replaced at any generation
+#      change).
+#
 # The hold owns FITTED state only: nothing here calls `member_own`. A kind
 # whose state reads its fit buffers after FIT (`MEMBER_BORROWS_FIT`) puts
 # those Python owners into `pins`, which the owner keeps; no copy is made.
