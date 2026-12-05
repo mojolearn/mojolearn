@@ -17,7 +17,7 @@ from providers.python.x_cluster_out_pyapi_pack import _py_array
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from causal.request import Words
-from causal.native_entry import CAUSAL_NATIVE_ABI, CAUSAL_NATIVE_COUNT, CAUSAL_OP_DEVICE_RUN
+from causal.native_abi import CAUSAL_NATIVE_ABI, CAUSAL_NATIVE_COUNT, CAUSAL_OP_DEVICE_RUN
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from core.host_finite_scan import host_all_finite_f64
 from causal.common import F64P, F32P, any_not_binary, count_treated

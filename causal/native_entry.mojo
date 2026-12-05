@@ -9,10 +9,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
 from causal.device import run_device
-
-comptime CAUSAL_NATIVE_ABI = "mojolearn.causal.v1"
-comptime CAUSAL_NATIVE_COUNT = 1
-comptime CAUSAL_OP_DEVICE_RUN = 0
+from causal.native_abi import CAUSAL_NATIVE_ABI, CAUSAL_NATIVE_COUNT, CAUSAL_OP_DEVICE_RUN
 
 
 def causal_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
