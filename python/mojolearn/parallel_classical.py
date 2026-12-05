@@ -570,5 +570,5 @@ def transform_rbf_sampler(estimator, X, *, devices=(0,), rows_per_shard=4096):
     Array of shape (n_samples, n_components)
         Equal to ``estimator.transform(X)``.
     """
-    # py-out-owed: bindings/parallel_public_native_door.mojo:473 the shard route: Python payloads through the process pool (family_call of the shard entry)
+    # py-out-owed: bindings/parallel_public_native_door.mojo:489 the shard route: Python payloads through the process pool (family_call of the shard entry)
     return _FAMILY(estimator, 'family_par_public', ('transform_rbf_sampler', (X, devices, rows_per_shard)), _FAMILY_CONTEXT)
