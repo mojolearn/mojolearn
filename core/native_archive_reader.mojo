@@ -879,6 +879,187 @@ def native_archive_kernel_plan(members: List[NativeArchiveDecoded], numpy: Bool,
     return plan^
 
 
+def archive_vector(members: List[NativeArchiveDecoded], name: String, count: Int) raises -> Int:
+    """`host_archive_vector`: a 1-D float32 member of `count` values, refused as
+    `{path!r} {name} holds {n} values, {count} are needed`."""
+    var index = archive_exact(members, name, "<f4")
+    if archive_rank(members[index]) != 1 or members[index].layout.count != count:
+        raise Error(archive_where() + " " + name + " holds " + String(members[index].layout.count) + " values, "
+                    + String(count) + " are needed")
+    return index
+
+
+def archive_shape_saved(members: List[NativeArchiveDecoded], name: String, dtype: String, want: List[Int]) raises -> Int:
+    """`host_archive_shape`: an exact member of shape `want`, refused as
+    `model {name} shape does not match saved metadata`."""
+    var index = archive_exact(members, name, dtype)
+    ref got = members[index].layout.shape
+    var same = len(got) == len(want)
+    if same:
+        for i in range(len(want)):  # small-loop(rank): one member's dimensions
+            same = same and got[i] == want[i]
+    if not same:
+        raise Error("model " + name + " shape does not match saved metadata")
+    return index
+
+
+# ---- Gaussian mixture (GaussianMixture load, `mojolearn-gmm-1`) ----
+# blocks: weights, means, covariances, precisions_cholesky, log_det_chol; ints / reals as saved (6 / 3).
+
+def native_archive_mixture_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                ancestry: List[String]) raises -> NativeArchivePlan:
+    """GaussianMixture.load (the old `host_archive_mixture`, in its order)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_exact(members, "ints", "<i8")
+    var reals = archive_exact(members, "reals", "<f8")
+    if members[meta].layout.count != 6 or members[reals].layout.count != 3:
+        raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " ints and "
+                    + String(members[reals].layout.count) + " reals, 6 and 3 are needed")
+    var k = archive_i64(members[meta], 0)
+    var d = archive_i64(members[meta], 1)
+    if k < 1 or d < 1:
+        raise Error(archive_where() + " holds an empty model")
+    _ = archive_text_points(members, "covariance_type", numpy, print_mode)
+    _ = archive_text_points(members, "init_params", numpy, print_mode)
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var weights = archive_vector(members, "weights", k)
+    var means = archive_vector(members, "means", k * d)
+    var covariances = archive_vector(members, "covariances", k * d * d)
+    var precisions = archive_vector(members, "precisions_cholesky", k * d * d)
+    var log_det = archive_vector(members, "log_det_chol", k)
+    plan.blocks = [weights, means, covariances, precisions, log_det]
+    plan.ints = _archive_words_i64(members[meta])
+    plan.reals = _archive_words_f64(members[reals])
+    return plan^
+
+
+# ---- kernel density (KernelDensity load, `mojolearn-kde-1`) ----
+# blocks: x, weights (-1 without); ints: meta as saved; reals: bandwidth.
+
+def native_archive_kde_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                            ancestry: List[String]) raises -> NativeArchivePlan:
+    """KernelDensity.load (the old `host_archive_density` kde arm, in its order)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_count(members, "meta", "<i8", 3, True)
+    var parameter = archive_count(members, "bandwidth", "<f8", 1, True)
+    var nf = archive_i64(members[meta], 0)
+    var n = archive_i64(members[meta], 1)
+    _ = archive_text_points(members, "metric", numpy, print_mode)
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var bandwidth = archive_f64(members[parameter], 0)
+    if not bandwidth > 0.0:
+        raise Error("mojolearn KernelDensity: bandwidth must be positive, got " + archive_repr_float(bandwidth))
+    _ = archive_text_points(members, "kernel", numpy, print_mode)
+    var x = archive_shape_saved(members, "x", "<f4", archive_dims(n, nf))
+    var weights = -1
+    if archive_i64(members[meta], 2) != 0:
+        weights = archive_shape_saved(members, "weights", "<f4", archive_dims(n))
+    elif archive_has(members, "weights"):
+        raise Error("KernelDensity archive carries weights its meta says it lacks")
+    plan.blocks = [x, weights]
+    plan.ints = _archive_words_i64(members[meta])
+    plan.reals = [bandwidth]
+    return plan^
+
+
+# ---- DBSCAN load (`mojolearn-dbscan-1`) ----
+# blocks: components, core_sample_indices, core_labels, labels; ints: meta as saved; reals: eps.
+
+def native_archive_dbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                               metrics: List[String], ancestry: List[String]) raises -> NativeArchivePlan:
+    """DBSCAN.load (the old `host_archive_dbscan`, in its order): meta, eps,
+    the metric / algorithm texts, the saving class, the mode, the metric
+    against the connected names, the four arrays and their counts."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 3)
+    var eps = archive_sized(members, "eps", "<f8", 1, archive_where() + " eps must hold one value")
+    var nf = archive_i64(members[meta], 0)
+    var n = archive_i64(members[meta], 1)
+    var metric = archive_text_points(members, "metric", numpy, print_mode)
+    _ = archive_text_points(members, "algorithm", numpy, print_mode)
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    if not _archive_listed(metric, metrics):
+        raise Error(archive_where() + " metric " + archive_repr_text("metric") + " is not one DBSCAN serves")
+    var components = archive_exact(members, "components", "<f4")
+    var indices = archive_exact(members, "core_sample_indices", "<i4")
+    var core_labels = archive_exact(members, "core_labels", "<i4")
+    var labels = archive_exact(members, "labels", "<i4")
+    var nc = members[indices].layout.count
+    ref shape = members[components].layout.shape
+    if len(shape) != 2 or shape[0] != nc or shape[1] != nf:
+        raise Error(archive_where() + " components shape " + archive_shape_text(shape)
+                    + " is not (" + String(nc) + ", " + String(nf) + ")")
+    if members[core_labels].layout.count != nc or members[labels].layout.count != n:
+        raise Error(archive_where() + " core labels or labels do not match the saved counts")
+    plan.blocks = [components, indices, core_labels, labels]
+    plan.ints = _archive_words_i64(members[meta])
+    plan.reals = [archive_f64(members[eps], 0)]
+    return plan^
+
+
+# ---- agglomerative clustering (AgglomerativeClustering load, `mojolearn-agglomerative-1`) ----
+# blocks: x, labels; ints: meta as saved (k, nf, n).
+
+def native_archive_agglomerative_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                      metrics: List[String], ancestry: List[String]) raises -> NativeArchivePlan:
+    """AgglomerativeClustering.load (the old `host_archive_agglomerative`, in
+    its order; the metric refusal is its constructor check's, table 0)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 3)
+    var nf = archive_i64(members[meta], 1)
+    var n = archive_i64(members[meta], 2)
+    var metric = archive_text_points(members, "metric", numpy, print_mode)
+    if not _archive_listed(metric, metrics):
+        raise Error("NotImplementedError: mojolearn AgglomerativeClustering: metric=" + archive_repr_text("metric")
+                    + " is refused by name; one of " + archive_sorted_table(0) + ". A callable metric would "
+                    + "compute the dissimilarities outside every identity column. See x_cluster/NOT_IMPLEMENTED.tsv")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var x = archive_exact(members, "x", "<f4")
+    var labels = archive_exact(members, "labels", "<i4")
+    ref shape = members[x].layout.shape
+    if len(shape) != 2 or shape[0] != n or shape[1] != nf:
+        raise Error(archive_where() + " x shape " + archive_shape_text(shape) + " is not (" + String(n) + ", "
+                    + String(nf) + ")")
+    if members[labels].layout.count != n:
+        raise Error(archive_where() + " labels do not match n_leaves_")
+    plan.blocks = [x, labels]
+    plan.ints = _archive_words_i64(members[meta])
+    return plan^
+
+
+# ---- logistic regression (LogisticRegression load, `mojolearn-logistic-1`) ----
+# blocks: classes, w; ints: n_features_in_, fit_intercept, class count, targets.
+
+def native_archive_logistic_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                 ancestry: List[String]) raises -> NativeArchivePlan:
+    """LogisticRegression.load (the old `host_archive_logistic`, in its order):
+    meta, the saving class, the mode, the classes (at least two), w against
+    n_features_in_, fit_intercept and the class count."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 2)
+    var nf = archive_i64(members[meta], 0)
+    var intercept = archive_i64(members[meta], 1) != 0
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var classes = native_archive_field_index(members, "classes")
+    if classes < 0:
+        raise Error(archive_where() + " has no classes member")
+    var count = archive_class_count(members, classes, numpy)
+    if count < 2:
+        raise Error(archive_where() + " must carry at least two classes")
+    var targets = 1 if count == 2 else count
+    var w = archive_exact(members, "w", "<f4")
+    if nf < 0 or archive_rank(members[w]) != 1 or members[w].layout.count != (nf + (1 if intercept else 0)) * targets:
+        raise Error(archive_where() + " w does not match n_features_in_, fit_intercept and the class count")
+    plan.blocks = [classes, w]
+    plan.ints = [nf, 1 if intercept else 0, count, targets]
+    return plan^
+
+
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
     var text = archive_text_string(points)
     for name in names:  # small-loop(names): a fixed name table
