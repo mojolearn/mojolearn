@@ -2,7 +2,7 @@
 """Public GP prediction pins or private native score storage at UNPACK/PACK."""
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from core.gp_native_score import GPRScoreValues, GPRScoreSnapshots
+from core.gp_native_score import GPRScoreValues, gpr_score_prepare
 from core.metrics_reg_entry import metrics_reg_gp_r2
 from bindings.arena_prog_native_door import _family_entries
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
@@ -51,10 +51,11 @@ def gpr_score_result(values: GPRScoreValues, target: PythonObject, cpu_metrics: 
     CPU metrics image."""
     var target_address = Int(py=classical_address(target))
     # Finite/copy refusal precedes the metrics-image selection, as in _Reg:
-    # the snapshots are taken here (UNPACK); the typed entry builds and runs
-    # the program over them (core/metrics_reg_entry.mojo METRICS_REG_GP_R2,
-    # lane SC wave 6; was `gpr_score_prepare` here and its run below).
-    var snapshots = GPRScoreSnapshots(values.prediction_address(), target_address, values.rows)
+    # the snapshots and the program (its Int32 arena bound) are built here,
+    # as before; the typed entry runs it (core/metrics_reg_entry.mojo
+    # METRICS_REG_GP_R2, address word 3; lane SC wave 6, audit ASC: the entry
+    # had built the program after the image was selected).
+    var program = gpr_score_prepare(values, target_address)
     var nk = gp_keys()
     var entries = PythonObject(None)
     var factory = cpu_metrics
@@ -67,19 +68,17 @@ def gpr_score_result(values: GPRScoreValues, target: PythonObject, cpu_metrics: 
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var result = Float64(0.0)
-    var truth_at = Int(snapshots.truth.unsafe_ptr())
-    var prediction_at = Int(snapshots.prediction.unsafe_ptr())
-    var scalar_at = values.scalar_address()
     var rows = values.rows
+    var built = Int(MutPointer(to=program))
     var py = Python()
     try:
         with GILReleased(py):
-            result = metrics_reg_gp_r2(entry, truth_at, prediction_at, scalar_at, rows)
+            result = metrics_reg_gp_r2(entry, 0, 0, 0, rows, built)
     finally:
         _ = provider
         _ = entries
         _ = factory
         _ = values
         _ = target
-        _ = snapshots  # read by address inside the entry
+        _ = program  # read by address inside the entry
     return result

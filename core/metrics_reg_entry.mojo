@@ -48,7 +48,7 @@ from core.native_resolve import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from bindings.arena_prog_run import MetricRoute
-from core.gp_native_score import GPRScoreSnapshots, gpr_score_program, gp_r2_value
+from core.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from core.linear_score_run import MetricR2Sums
 from bindings.metrics_reg_run import (
     reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM,
@@ -64,7 +64,10 @@ comptime METRICS_REG_ABI = "mojolearn.metrics.regression.v1"
 #: float32; this operation has no weights), 4 the value out, 5 the program
 #: entry; ints 0 n, 1 d = 1, 5 capacity. With METRICS_REG_OP_ADMITTED the two
 #: are the caller's snapshots (`GPRScoreSnapshots`, refused at its UNPACK
-#: before the image was selected); without it the entry takes them here.
+#: before the image was selected), or address 3 is the program the caller
+#: already built (`gpr_score_prepare`, at its UNPACK, so the program's Int32
+#: arena refusal also precedes the image; 0, 1 and 2 are then not read; audit
+#: ASC, wave 6); without it the entry takes the snapshots here.
 comptime METRICS_REG_GP_R2 = 18
 #: The metric codes REG_R2 (0) .. REG_REPORT (17), then METRICS_REG_GP_R2.
 comptime METRICS_REG_OPERATION_COUNT = 19
@@ -106,12 +109,16 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: metrics regression entry: the request layout differs")
         var program = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[5])[0]
         if metric == METRICS_REG_GP_R2:
-            if d != 1 or capacity < 1 or not a[2] or (n > 0 and (not a[0] or not a[1])):
+            var built = a[3] if admitted else 0
+            if d != 1 or capacity < 1 or (built == 0 and (not a[2] or (n > 0 and (not a[0] or not a[1])))):
                 raise Error("RuntimeError: metrics regression entry: the request layout differs")
             # The program copies the words into its arena (the snapshots are
             # not read after); the runner asks the ranges route, as the door did.
-            var sums: MetricR2Sums
-            if admitted:
+            var sums = MetricR2Sums(0.0, 0.0)
+            if built != 0:
+                # the caller's program (`gpr_score_prepare`), built where its door built it
+                sums = MutPointer[GPRScoreProgram, MutUntrackedOrigin](unsafe_from_address=built)[].run(program, True)
+            elif admitted:
                 var gp_program = gpr_score_program(a[0], a[1], a[2], n)
                 sums = gp_program.run(program, True)
                 _ = gp_program^
@@ -194,17 +201,20 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         return 1
 
 
-def metrics_reg_gp_r2(call: NativeDescriptorCall, truth: Int, prediction: Int, scalar: Int, rows: Int) raises -> Float64:
+def metrics_reg_gp_r2(call: NativeDescriptorCall, truth: Int, prediction: Int, scalar: Int, rows: Int,
+                      built: Int) raises -> Float64:
     """One admitted METRICS_REG_GP_R2 request through this entry (the typed
     call of GaussianProcessRegressor.score's door, made with the GIL
     released): `truth` and `prediction` the caller's snapshots (`rows`
     float32 words each, `GPRScoreSnapshots`, kept alive by the caller),
     `scalar` the stored prediction's one scalar word, `call` the image's
-    program entry. Answers the R^2."""
+    program entry; or `built`, the address of the `GPRScoreProgram` the
+    caller already built (`gpr_score_prepare`; the three words are then not
+    read), 0 for none. Answers the R^2."""
     var value: Array[Float64, 1] = [0.0]
     var program = call
     var a: Array[Int, METRICS_REG_ADDRESSES] = [
-        truth, prediction, scalar, 0, Int(value.unsafe_ptr()), Int(MutPointer(to=program)), 0,
+        truth, prediction, scalar, built, Int(value.unsafe_ptr()), Int(MutPointer(to=program)), 0,
     ]
     var q: Array[Int, METRICS_REG_INTS] = [rows, 1, 0, 0, 0, 1, -1, -1, -1]
     var f: Array[Float64, METRICS_REG_FLOATS] = [0.0]
