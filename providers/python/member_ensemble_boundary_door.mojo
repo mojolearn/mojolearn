@@ -107,7 +107,7 @@ from bindings.admitted_input_unpack import admitted_unfilled
 from bindings.native_unit_threads_unpack import native_unit_jobs
 from bindings.native_unit_os_threads_run import native_unit_cores
 from core.ensemble_member import (
-    meta_plan_mint_with, meta_state_plans, meta_state_notices, meta_state_search_failures,
+    meta_plan_mint_with, meta_state_plans, meta_state_notices, meta_state_search_failures, meta_state_search_targets,
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_NESTED,
     META_BLOCK_WIDTHS, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_KIND_LAST,
     META_BLOCK_CAL, META_BLOCK_DRAWS, META_BLOCK_OOB, META_BLOCK_BATCHED,
@@ -6030,6 +6030,22 @@ def _search_pack(model: PythonObject, fields: PythonObject, context: PythonObjec
         # mf-score5: the context its scorers' metric calls carry)
         _search_notices_raise(notices[i], score_failed, many, error_score, notice_context, context, b)
     _search_failure_warnings(fit_failed, m * folds, error_score, context, b)
+    if tool is not None:
+        # THE TARGETS (core/msel_search_run.mojo `msel_search_run_targets`; permutation_test_score's carrier, the
+        # only cv tool fitted with a targets descriptor): each permuted target's warnings, in target order, as
+        # the old door raised them per permutation (its splitter's least-populated notice first, then its units'
+        # notices and failed scores, then ONE FitFailedWarning over its own candidates x folds). Empty for every
+        # other search (audit A8 applied lane 8's wave-5 ask of this PACK).
+        var t_fits = List[Int]()
+        var t_fit_failed = List[List[String]]()
+        var t_score_failed = List[List[String]]()
+        var t_notices = List[List[List[Float64]]]()
+        meta_state_search_targets(state, t_fits, t_fit_failed, t_score_failed, t_notices)
+        for t in range(len(t_fits)):  # driver-loop: over the permuted targets (permutation_test_score), in order
+            for i in range(len(t_notices[t])):  # driver-loop: over this target's notices (a few warnings each)
+                _search_notices_raise(t_notices[t][i], t_score_failed[t], many, error_score, notice_context, context,
+                                      b)
+            _search_failure_warnings(t_fit_failed[t], t_fits[t], error_score, context, b)
     if tool is None:
         _nonfinite_warnings(shown_means, shown_train, context, b)
 

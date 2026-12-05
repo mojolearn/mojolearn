@@ -127,8 +127,11 @@ def discriminant_member_words(model: PythonObject, fields: PythonObject, kind: I
     if shr:
         words[2] = 1.0
         words[3] = shr.value()
-    words[4] = cls_float(py_item(fields, nk[].k_tol))
-    words[5] = 1.0 if Bool(py=py_item(fields, nk[].k_store_covariance)) else 0.0
+    # tol and store_covariance as the fit door read them: QDA always, LDA only for 'svd' (its 'lsqr' / 'eigen'
+    # program reads neither, and the door never converted them there: a value it accepted is not refused).
+    if not lda or svd:
+        words[4] = cls_float(py_item(fields, nk[].k_tol))
+        words[5] = 1.0 if Bool(py=py_item(fields, nk[].k_store_covariance)) else 0.0
     words[6] = sixth
     words[7] = 1.0 if da.stats_blocked else 0.0
     words[8] = 1.0 if da.class_onepass else 0.0

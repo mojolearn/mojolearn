@@ -39,7 +39,8 @@ from bindings.kernel_methods_boundary_unpack import (
 )
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_view_array_pack import member_view_array
@@ -324,13 +325,20 @@ def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         raise error^
     plan.params.append(Float64(targets))
     plan.params.append(1.0 if squeeze else 0.0)
-    var addresses = views.copy()
-    var owner = member_held_view_keep(model, binding, context, Python.tuple(route_pins, x_keep), plan, state, views^,
+    var addresses = views^
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then their keys (data
+    # address and identity of each published object: the X_FIT view, or the admission's own copy `x_keep`,
+    # which the owner pins; the dual_coef_ view).
+    var owner = member_held_object_keep(model, binding, context, Python.tuple(route_pins, x_keep), plan, state,
         List[Float64]())
     var x_fit = x_keep
     if x_keep is None:
         x_fit = member_view_array(owner, addresses[0], n, d, "<f4", context)
     var dual = member_view_array(owner, addresses[1], n, 0 if squeeze else targets, "<f4", context)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, x_fit, addresses[0])
+    member_held_key(keys, dual, addresses[1])
+    member_held_view_identify(owner, keys, List[Int]())
     if (plan.route.flags & _KRR_POINTER) != 0:
         # The member keeps a device copy at its first predict: an in-place
         # write then raises instead of leaving that copy stale (hazard class A).
@@ -430,10 +438,12 @@ def _krr_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, 
     fitted fields imported ONCE (`kernel_ridge_member_state`), kept, and the
     two fields re-pointed to the new state's views."""
     var nk = svm_keys()
-    var views = List[Int]()
-    views.append(_ka_field_address(py_get(fields, nk[].k_X_fit_)))
-    views.append(_ka_field_address(py_get(fields, nk[].k_dual_coef_)))
-    var held = member_held_view(model, binding, context, views, List[Float64]())
+    var x_fit = py_get(fields, nk[].k_X_fit_)
+    var dual = py_get(fields, nk[].k_dual_coef_)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, x_fit, _ka_field_address(x_fit))
+    member_held_key(keys, dual, _ka_field_address(dual))
+    var held = member_held_object_view(model, binding, context, keys, List[Float64]())
     if held.published:
         return held^
     var kp = _km_params(fields, True, context)

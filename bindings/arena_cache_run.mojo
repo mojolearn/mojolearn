@@ -607,6 +607,24 @@ def arena_scope_close(scope: Int) raises -> ArenaCacheReleased:
     return released^
 
 
+def arena_scope_release(scope: Int, address: Int, words: Int) raises -> ArenaCacheReleased:
+    """Free the entry of one host buffer (`address`, `words`) in EVERY cache of the scope (each family's into its
+    own store, as the close frees), the scope and its other entries left as they are; the returned pins are the
+    freed entries' (to the caller who lent them). Lane A8 (wave 5 audit): permutation_test_score's search RUN
+    (core/msel_search_run.mojo THE TARGETS) ends each permuted target's resident copy of its target buffer, which it
+    rewrites in place for the next target. A failed free links the entry again and reports it (`failure`)."""
+    var lease = ARENA_SCOPES.acquire(arena_handle(scope))
+    var caches = lease[].caches_copy()
+    var released = ArenaCacheReleased()
+    for i in range(len(caches)):  # driver-loop: over the scope's caches (one per family and mode: a few)
+        var family = _scope_cache_store(caches[i])
+        var cache = ARENA_CACHES.acquire(arena_handle(caches[i].cache))
+        var removed = cache[].remove(address, words)
+        if removed.store_id != -1:
+            _free_or_restore(cache, family.store, family.ops, removed, released)
+    return released^
+
+
 def arena_scope_finalize(scope: Int) -> List[Int]:
     """Best-effort end of a scope state (its owner's destructor): finalize
     each cache it lists, release the state, return every pin."""

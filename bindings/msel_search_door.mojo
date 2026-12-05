@@ -69,8 +69,10 @@ from bindings.msel_split_spec_run import (
 from core.msel_search_run import (
     MSEL_TARGETS_COUNT, MSEL_TARGETS_N, MSEL_TARGETS_SEED, MSEL_TARGETS_ROUTE, MSEL_TARGETS_MEANS,
     MSEL_TARGETS_GROUPS, MSEL_TARGETS_GROUP_KEY, MSEL_TARGETS_GROUP_ORDER, MSEL_TARGETS_GROUP_OFFSETS,
-    MSEL_TARGETS_GROUP_INVERSE, MSEL_TARGETS_SPEC, MSEL_TARGETS_SEEDS, MSEL_TARGETS_WORDS,
+    MSEL_TARGETS_GROUP_INVERSE, MSEL_TARGETS_SPEC, MSEL_TARGETS_SEEDS, MSEL_TARGETS_WORDS, MSEL_TARGETS_Y_PIN,
+    MSEL_TARGETS_Y_KEPT,
 )
+from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.msel_estimator_native_door import msel_native_clone
 
 from bindings.msel_estimator_native_door import msel_estimator_plan
@@ -759,19 +761,23 @@ struct _GroupOrder(Movable):
         var w_inv32 = prog.want(inv_slot, n)
         var arena = metric_door_run(prog, PythonObject(None), context)
         var base = arena.base()
-        self.order = msel_new(n, "<i4", context)
-        self.inverse = msel_new(n, "<i4", context)
-        self.offsets = msel_new(m + 1, "<i4", context)
-        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.order)),
+        # Locals first, the fields last (no field of `self` is read before every field is set).
+        var order = msel_new(n, "<i4", context)
+        var inverse = msel_new(n, "<i4", context)
+        var offsets = msel_new(m + 1, "<i4", context)
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(order)),
                       src=FAMILY_I32P(unsafe_from_address=base + 4 * w_ord32), count=n)
-        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.inverse)),
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(inverse)),
                       src=FAMILY_I32P(unsafe_from_address=base + 4 * w_inv32), count=n)
-        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(self.offsets)),
+        unsafe_memcpy(dest=FAMILY_I32P(unsafe_from_address=msel_addr(offsets)),
                       src=FAMILY_I32P(unsafe_from_address=base + 4 * off), count=m + 1)
         # The raw source addresses point into this arena: keep it through the copies above.
         _ = arena^
         _ = prog^
         self.codes = gc.codes
+        self.order = order
+        self.offsets = offsets
+        self.inverse = inverse
         self.m = m
 
 
@@ -874,8 +880,28 @@ def msel_permutation_test_score(args: PythonObject, context: PythonObject) raise
             words[MSEL_TARGETS_GROUP_ORDER] = msel_addr(order.order)
             words[MSEL_TARGETS_GROUP_OFFSETS] = msel_addr(order.offsets)
             words[MSEL_TARGETS_GROUP_INVERSE] = msel_addr(order.inverse)
-    var score = _mean_test(estimator, x, base.value(), folds0, sc, jobs,
+    # THE TARGETS' Y PIN (core/msel_search_run.mojo MSEL_TARGETS_Y_PIN; audit A8): one reference, lent to each
+    # permuted target's resident y copy for that target's folds (one upload per permutation, as each old
+    # per-permutation carrier pinned its own y) and back after it; returned here unless a failed free left it
+    # with a cache (Y_KEPT). Once per call.
+    var y_lender = Python.list()
+    var y_token = 0
+    if count > 0:
+        y_token = member_pin_take(y_lender, 1)
+        words[MSEL_TARGETS_Y_PIN] = y_token
+    var score: Float64 = 0.0
+    try:
+        score = _mean_test(estimator, x, base.value(), folds0, sc, jobs,
                            Int(words.unsafe_ptr()) if count > 0 else 0, context)
+    finally:
+        if y_token != 0:
+            member_pin_return(y_token, 1 - words[MSEL_TARGETS_Y_KEPT])
+    _ = y_lender
+    if count == 0 and groups is not None:
+        # The old door built the group order after the base search whatever n_permutations was, so a groups
+        # argument its codes refuse was refused with no permutation too (audit A8: nothing it refused is
+        # accepted). The admission alone, no program: nothing reads the order.
+        _ = MselGroups(groups, n, "groups", context)
     # keep-alive: the RUN read these through the descriptor's addresses
     _ = len(words)
     _ = len(seeds)

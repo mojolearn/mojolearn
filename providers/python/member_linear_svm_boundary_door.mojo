@@ -38,7 +38,8 @@ from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.linear_svc_boundary_unpack import LinearSvcPrediction
 from bindings.member_class_weight_unpack import member_cw_fill_plan
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array
 
@@ -350,9 +351,13 @@ def _linear_svm_pack_views(model: PythonObject, fields: PythonObject, context: P
         member_free(plan, call)
         raise error^
     var cols = width - Int(intercept)
-    var views: List[Int] = [w_address]
-    var owner = member_held_view_keep(model, provider, context, provider, plan, state, views^, List[Float64]())
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the `_w` view, then its key
+    # (address and identity of the published object, the root of its base chain).
+    var owner = member_held_object_keep(model, provider, context, provider, plan, state, List[Float64]())
     var w = member_view_array(owner, w_address, width * fits, 0, "<f4", context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, w, w_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         py_setitem(fields, nk[].k__w, w)
         return owner
@@ -479,8 +484,10 @@ def _linear_svm_hold(model: PythonObject, fields: PythonObject, provider: Python
     state's view. The import's NEW words are the kind and `fit_intercept`
     (the old door read `fit_intercept` on every query); no fit reads the rest."""
     var nk = svm_keys()
-    var views: List[Int] = [_field_address(py_get(fields, nk[].k__w))]
-    var held = member_held_view(model, provider, context, views, List[Float64]())
+    var w = py_get(fields, nk[].k__w)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, w, _field_address(w))
+    var held = member_held_object_view(model, provider, context, keys, List[Float64]())
     if held.published:
         return held^
     var words = List[Float64](length=LINEAR_SVM_MEMBER_PARAMS, fill=0.0)

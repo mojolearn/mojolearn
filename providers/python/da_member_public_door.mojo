@@ -36,7 +36,8 @@ from bindings.classical_arrays_door import classical_address, classical_typed, c
 from bindings.classical_labels_door import classical_decode_labels, classical_score_from_codes
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_view_array_pack import member_view_array
@@ -64,7 +65,7 @@ from core.discriminant_member import (
 from bindings.prep_classify_prog_run import CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN
 from providers.python.gnb_member_public_door import (
     GNB_PREDICT, GNB_PROBA, GNB_LOG_PROBA, GNB_JOINT, GNB_SCORE, _gnb_address, _mode_words, _gnb_x, _gnb_run,
-    _gnb_export,
+    _gnb_export, nb_field_key,
 )
 from providers.python.member_naive_bayes_boundary_door import naive_bayes_member_route
 from providers.python.member_discriminant_boundary_door import (
@@ -86,41 +87,30 @@ def da_kind(kind: String) -> Int:
     return DA_KIND_LDA if kind == "lda" else DA_KIND_QDA
 
 
-def _da_field_views(fields: PythonObject, kind: Int) raises -> List[Int]:
-    """THE VIEW HOLD's block words: the fields the scoring, decision and
-    transform programs read (the old door read them by address per call),
-    in `_da_held_blocks` order. LDA: `_coef`, `_inter`, coef_, intercept_
-    (the pair rows with two classes, else the same objects), xbar_,
-    `_scal_full` (absent: -1; a state without scalings, an 'lsqr' fit, is
-    kept with the field's own address, `_da_pack_views`). QDA: means_,
-    `_rot`, `_logc`."""
+def _da_field_keys(fields: PythonObject, kind: Int) raises -> List[Int]:
+    """THE VIEW HOLD's key (THE OBJECT FORM: each field's data address and
+    identity): the fields the scoring, decision and transform programs read
+    (the old door read them by address per call), in the state's block
+    order (`_da_held_blocks` until the object form). LDA: `_coef`, `_inter`, coef_, intercept_ (the pair rows with two
+    classes, else the same objects), xbar_, `_scal_full` (absent: -1 and
+    None; a state without scalings, an 'lsqr' fit, is kept with the field as
+    it is, which its owner pins, `_da_pack_views`). QDA: means_, `_rot`,
+    `_logc`. At PACK it is read from the fields as published (the views
+    themselves, each the root of its base chain)."""
     var nk = prep_keys()
-    var views = List[Int](capacity=6)
+    var keys = List[Int](capacity=12)
     if kind == DA_KIND_LDA:
-        views.append(_gnb_address(py_get(fields, nk[].k_da__coef)))
-        views.append(_gnb_address(py_get(fields, nk[].k_da__inter)))
-        views.append(_gnb_address(py_get(fields, nk[].k_da_coef_)))
-        views.append(_gnb_address(py_get(fields, nk[].k_da_intercept_)))
-        views.append(_gnb_address(py_get(fields, nk[].k_da_xbar_)))
-        views.append(_gnb_address(py_get(fields, nk[].k_da__scal_full)))
+        nb_field_key(keys, fields, nk[].k_da__coef)
+        nb_field_key(keys, fields, nk[].k_da__inter)
+        nb_field_key(keys, fields, nk[].k_da_coef_)
+        nb_field_key(keys, fields, nk[].k_da_intercept_)
+        nb_field_key(keys, fields, nk[].k_da_xbar_)
+        nb_field_key(keys, fields, nk[].k_da__scal_full)
     else:
-        views.append(_gnb_address(py_get(fields, nk[].k_da_means_)))
-        views.append(_gnb_address(py_get(fields, nk[].k_da__rot)))
-        views.append(_gnb_address(py_get(fields, nk[].k_da__logc)))
-    return views^
-
-
-def _da_held_blocks(kind: Int, K: Int) -> List[Int]:
-    """The state's blocks behind `_da_field_views`, in its order."""
-    if kind == DA_KIND_LDA:
-        var pair = K == 2
-        var blocks: List[Int] = [DA_BLOCK_COEF, DA_BLOCK_INTER,
-                                 DA_BLOCK_PAIR_COEF if pair else DA_BLOCK_COEF,
-                                 DA_BLOCK_PAIR_INTER if pair else DA_BLOCK_INTER,
-                                 DA_BLOCK_XBAR, DA_BLOCK_SCAL]
-        return blocks^
-    var blocks: List[Int] = [DA_BLOCK_MEANS, DA_BLOCK_ROT, DA_BLOCK_LOGC]
-    return blocks^
+        nb_field_key(keys, fields, nk[].k_da_means_)
+        nb_field_key(keys, fields, nk[].k_da__rot)
+        nb_field_key(keys, fields, nk[].k_da__logc)
+    return keys^
 
 
 def _da_plan(model: PythonObject, mode: PythonObject, context: PythonObject, var words: List[Float64],
@@ -252,24 +242,23 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     var kind = plan.kind
     var solver = Int(plan.params[1])
     var out = _DaOut()
-    var views = List[Int]()
+    # A state without scalings (an 'lsqr' fit, or an import of one) is not read for them; the key takes
+    # `_scal_full` as the fields hold it (absent: None; a stale one an earlier fit left: that object), so the
+    # next call hits instead of importing again. The owner pins that object (case (b) of THE OBJECT FORM: its
+    # identity is then never another's while held; it is no view of this owner, so no cycle).
+    var unscaled = PythonObject(None)
     try:
         out = _da_out(plan, state)
-        var held = _da_held_blocks(kind, out.K)
-        views = List[Int](capacity=len(held))
-        for i in range(len(held)):  # driver-loop: over the held blocks (three or six)
-            views.append(_da_address(out, held[i]))
-        if kind == DA_KIND_LDA and views[5] < 0:
-            # A state without scalings (an 'lsqr' fit, or an import of one) is not read for them;
-            # the key takes `_scal_full` as the fields hold it (absent: -1; a stale one an earlier
-            # fit left: its address), so the next call hits instead of importing again.
-            views[5] = _gnb_address(py_get(fields, nk[].k_da__scal_full))
+        if kind == DA_KIND_LDA and _da_address(out, DA_BLOCK_SCAL) < 0:
+            unscaled = py_get(fields, nk[].k_da__scal_full)
     except error:
         var free = MemberCall(plan.route, state)
         member_free(plan, free)
         raise error^
-    var owner = member_held_view_keep(model, context, context, Python.tuple(route_pins, mode), plan, state,
-        views^, _mode_words(mode))
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then their keys
+    # (`_da_field_keys` of the fields as published, `_da_keyed`).
+    var owner = member_held_object_keep(model, context, context, Python.tuple(route_pins, mode, unscaled), plan,
+        state, _mode_words(mode))
     # The array context the old door's ClsProg.get published through (mojolearn Arrays).
     var oc = py_item(context, nk[].k_output_context)
     var d = out.d
@@ -288,7 +277,7 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         if publish:
             py_setitem(fields, nk[].k_numeric_mode_, mode)
             py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
-        return owner
+        return _da_keyed(owner, fields, kind)
     if not publish:
         # an import: the held fields only (the state holds no other block)
         var coef = _da_view(owner, out, DA_BLOCK_COEF, K, d, oc)
@@ -304,7 +293,7 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         py_setitem(fields, nk[].k_da_xbar_, _da_view(owner, out, DA_BLOCK_XBAR, d, 0, oc))
         if solver != CLS_LDA_LSQR:
             py_setitem(fields, nk[].k_da__scal_full, _da_view(owner, out, DA_BLOCK_SCAL, d, d, oc))
-        return owner
+        return _da_keyed(owner, fields, kind)
     if solver == CLS_LDA_SVD:
         # the old `_lda_fit` order
         if _da_address(out, DA_BLOCK_COV) >= 0:
@@ -355,6 +344,13 @@ def _da_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
                    _da_view(owner, out, DA_BLOCK_EVR, out.components, 0, oc))
     py_setitem(fields, nk[].k_numeric_mode_, mode)
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
+    return _da_keyed(owner, fields, kind)
+
+
+def _da_keyed(owner: PythonObject, fields: PythonObject, kind: Int) raises -> PythonObject:
+    """STEP 2 of THE OBJECT FORM, once per fit or import: the owner's key of
+    the fields as `_da_pack_views` published them. Returns the owner."""
+    member_held_view_identify(owner, _da_field_keys(fields, kind), List[Int]())
     return owner
 
 
@@ -380,7 +376,7 @@ def _da_hold(model: PythonObject, fields: PythonObject, kind: Int, mode: PythonO
     fitted fields imported ONCE with the image of `mode`, kept, and
     re-pointed."""
     var key = _mode_words(mode)
-    var held = member_held_view(model, context, context, _da_field_views(fields, kind), key)
+    var held = member_held_object_view(model, context, context, _da_field_keys(fields, kind), key)
     if held.published:
         return held^
     var route_pins = PythonObject(None)

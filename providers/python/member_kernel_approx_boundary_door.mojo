@@ -31,7 +31,8 @@ from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array
 from bindings.svm_keys_unpack import svm_keys
@@ -399,14 +400,23 @@ def _ka_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
     except error:
         member_free(plan, call)
         raise error^
-    var addresses = views.copy()
-    var owner = member_held_view_keep(model, binding, context, pins, plan, state, views^, List[Float64]())
+    var addresses = views^
+    # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the views, then their keys (data
+    # address and identity of each published view, the root of its base chain), in `_ka_hold`'s order.
+    var owner = member_held_object_keep(model, binding, context, pins, plan, state, List[Float64]())
+    var keys = List[Int](capacity=10)
     if nystroem:
         var components = member_view_array(owner, addresses[0], q, d, "<f4", context)
         var indices = member_view_array(owner, addresses[1], q, 0, "<i4", context)
         var normalization = member_view_array(owner, addresses[2], q, q, "<f4", context)
         var eigenvalues = member_view_array(owner, addresses[3], q, 0, "<f4", context)
         var eigenvectors = member_view_array(owner, addresses[4], q, q, "<f4", context)
+        member_held_key(keys, components, addresses[0])
+        member_held_key(keys, indices, addresses[1])
+        member_held_key(keys, normalization, addresses[2])
+        member_held_key(keys, eigenvalues, addresses[3])
+        member_held_key(keys, eigenvectors, addresses[4])
+        member_held_view_identify(owner, keys, List[Int]())
         if not fit:
             py_setitem(fields, nk[].k_components_, components)
             py_setitem(fields, nk[].k_component_indices_, indices)
@@ -419,6 +429,9 @@ def _ka_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         return owner
     var weights = member_view_array(owner, addresses[0], d, q, "<f4", context)
     var offset = member_view_array(owner, addresses[1], q, 0, "<f4", context)
+    member_held_key(keys, weights, addresses[0])
+    member_held_key(keys, offset, addresses[1])
+    member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         py_setitem(fields, nk[].k_random_weights_, weights)
         py_setitem(fields, nk[].k_random_offset_, offset)
@@ -495,17 +508,24 @@ def _ka_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, v
     fitted fields imported ONCE (`kernel_approx_member_state`), kept, and the
     array fields re-pointed to the new state's views."""
     var nk = svm_keys()
-    var views = List[Int]()
+    var keys = List[Int](capacity=10)
     if kind == 0:
-        views.append(_ka_field_address(py_get(fields, nk[].k_components_)))
-        views.append(_ka_field_address(py_get(fields, nk[].k_component_indices_)))
-        views.append(_ka_field_address(py_get(fields, nk[].k_normalization_)))
-        views.append(_ka_field_address(py_get(fields, nk[].k_eigenvalues_)))
-        views.append(_ka_field_address(py_get(fields, nk[].k_eigenvectors_)))
+        var components = py_get(fields, nk[].k_components_)
+        member_held_key(keys, components, _ka_field_address(components))
+        var indices = py_get(fields, nk[].k_component_indices_)
+        member_held_key(keys, indices, _ka_field_address(indices))
+        var normalization = py_get(fields, nk[].k_normalization_)
+        member_held_key(keys, normalization, _ka_field_address(normalization))
+        var eigenvalues = py_get(fields, nk[].k_eigenvalues_)
+        member_held_key(keys, eigenvalues, _ka_field_address(eigenvalues))
+        var eigenvectors = py_get(fields, nk[].k_eigenvectors_)
+        member_held_key(keys, eigenvectors, _ka_field_address(eigenvectors))
     else:
-        views.append(_ka_field_address(py_get(fields, nk[].k_random_weights_)))
-        views.append(_ka_field_address(py_get(fields, nk[].k_random_offset_)))
-    var held = member_held_view(model, binding, context, views, List[Float64]())
+        var weights = py_get(fields, nk[].k_random_weights_)
+        member_held_key(keys, weights, _ka_field_address(weights))
+        var offset = py_get(fields, nk[].k_random_offset_)
+        member_held_key(keys, offset, _ka_field_address(offset))
+    var held = member_held_object_view(model, binding, context, keys, List[Float64]())
     if held.published:
         return held^
     # The import's NEW words: the kind, the fitted kernel words and the
