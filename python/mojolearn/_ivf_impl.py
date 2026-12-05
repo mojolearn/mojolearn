@@ -394,7 +394,7 @@ _native_archive_bridge.register(IVFIndex, _IVF_FORMAT, (
     ("device_array", "list_data", "list_data_", "_device_list_data", "ivf_flat_index_export",
      (("int", "n_rows_"), ("int", "n_features_in_")), "<f4", "RuntimeError",
      "mojolearn IVFIndex: the resident index was released before its list data was read"),
-))
+), native="ivf")  # `save` runs core/native_archive_writer.mojo `native_archive_ivf_members` over these steps
 # The device index is a neighbors member state whose owner sits in `_resident`
 # (bindings/ivf_held_door.mojo): it is released when the last holder of that
 # owner lets it go, with no finalizer of this class (lane IVF, wave 6; the
