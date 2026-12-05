@@ -95,7 +95,7 @@ from bindings.member_held_view_door import (
     member_held_object_view,
 )
 from bindings.member_view_array_pack import member_view_array, member_view_native_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any, fitted_is_freezable_any
 from bindings.native_loaded_module_door import NativeModules
 from providers.python.array_layout_boundary_unpack import native_shape_unpack
 from providers.python.array_layout_boundary_pack import native_shape_pack
@@ -1288,6 +1288,18 @@ def _tsvd_random_words(fields: PythonObject, context: PythonObject, mut words: L
     words[8] = Float64(Int(py=word))
 
 
+def _decomp_prior_readonly(fields: PythonObject, key: PythonObject, fit: Bool) raises -> Bool:
+    """The read-only flag a hold-miss re-point keeps (wave 7 leftovers; lane R2-SAVE's rule, c54203e38c /
+    337ed7f0cd): True when `fit` is False and the field `key` it replaces is an exact mojolearn Array marked
+    read-only (an unpickled model whose resident query froze components_ before the pickle holds a read-only Array,
+    which the old queries read as it was on every route). A fit publishes writable views. One field read per miss;
+    a hit reads nothing."""
+    if fit:
+        return False
+    var prior = py_get(fields, key)
+    return fitted_is_freezable_any(prior) and Bool(py=prior._readonly)
+
+
 def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
     member_state: Int, provider: PythonObject, pins: PythonObject, fit: Bool, stand_in: Int = 0) raises -> PythonObject:
     """PACK AS VIEWS: hand `member_state` to the estimator's held owner (one record write) and point the four
@@ -1318,19 +1330,24 @@ def _tsvd_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     # lane AMISC (wave 6): these were `member_view_array` over the TruncatedSVD context, which the door connects
     # to NumPy (bindings/tsvd_native_door.mojo `classical_connect_numpy`): ndarrays where the old door gave Arrays.
     var output = py_item(context, nk[].k_output_context)
-    var components = member_view_native_array(owner, blocks[0], keep, cols, "<f4", output)
+    # An import re-point keeps each replaced field's read-only flag (`_decomp_prior_readonly`; wave 7 leftovers).
+    var components = member_view_native_array(owner, blocks[0], keep, cols, "<f4", output,
+        _decomp_prior_readonly(fields, nk[].k_components_, fit))
     var keys = List[Int](capacity=2)
     member_held_key(keys, components, blocks[0])  # THE OBJECT KEY of the one compared view
     member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, nk[].k_components_, components)
     if (stand_in & _STAND_SINGULAR) == 0:
-        py_setitem(fields, nk[].k_singular_values_, member_view_native_array(owner, blocks[1], keep, 0, "<f4", output))
+        py_setitem(fields, nk[].k_singular_values_, member_view_native_array(owner, blocks[1], keep, 0, "<f4", output,
+            _decomp_prior_readonly(fields, nk[].k_singular_values_, fit)))
     if (stand_in & _STAND_VARIANCE) == 0:
         py_setitem(fields, nk[].k_explained_variance_,
-                   member_view_native_array(owner, blocks[2], keep, 0, "<f4", output))
+                   member_view_native_array(owner, blocks[2], keep, 0, "<f4", output,
+                       _decomp_prior_readonly(fields, nk[].k_explained_variance_, fit)))
     if (stand_in & _STAND_RATIO) == 0:
         py_setitem(fields, nk[].k_explained_variance_ratio_,
-                   member_view_native_array(owner, blocks[3], keep, 0, "<f4", output))
+                   member_view_native_array(owner, blocks[3], keep, 0, "<f4", output,
+                       _decomp_prior_readonly(fields, nk[].k_explained_variance_ratio_, fit)))
     if fit:
         py_setitem(fields, nk[].k_n_components_, PythonObject(keep))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(cols))

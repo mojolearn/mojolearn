@@ -138,7 +138,7 @@ from bindings.dict_learning_native_unpack import (
     _dict_words as dl_dict_words, _coder_dictionary as dl_coder_dictionary, _is_str as dl_is_str,
     DL_CALLBACK_WORDS, _check_fitted as dl_check_fitted, _is_a as dl_is_a, _coder_check as dl_coder_check,
 )
-from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_is_freezable_any
 from bindings.dict_keys_unpack import dict_keys
 from bindings.dict_learning_run import dl_fit_components, dl_fit_split, dl_coder_check_width
 from bindings.py_lists import py_list_f64
@@ -2382,6 +2382,19 @@ def _query_freeze(value: PythonObject) raises:
     _ = decomp_resident_freeze(value)
 
 
+def _prior_frozen_keep(view: PythonObject, fields: PythonObject, name: PythonObject, fit: Bool) raises:
+    """A hold-miss re-point keeps the replaced field's read-only flag (wave 7 leftovers; lane R2-SAVE's rule,
+    c54203e38c / 337ed7f0cd): when `fit` is False and the field `name` that `view` is about to replace is an exact
+    mojolearn Array marked read-only (an unpickled model whose resident query froze it before the pickle; the old
+    queries read it as it was on every route), `view` is frozen by the same rule (`decomp_resident_freeze`). A fit
+    publishes writable views. Call it before the field is replaced; one field read per miss, a hit reads nothing."""
+    if fit:
+        return
+    var prior = py_get(fields, name)
+    if fitted_is_freezable_any(prior) and Bool(py=prior._readonly):
+        _ = decomp_resident_freeze(view)
+
+
 def _refit_release_device(model: PythonObject, kind: Int) raises:
     """A REFIT'S FIRST STEP (audit lane AMISC, wave 6) for the kinds whose old door dropped the model's resident
     record before fitting (f2ed0dbf1e bindings/rp_native_door.mojo :53, bindings/als_native_door.mojo :90:
@@ -2500,8 +2513,10 @@ def _rp_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         if py_contains(fields, "_rp_lazy"):
             _ = py_call(fields.pop, "_rp_lazy")
     if (stood & _RP_STOOD_COMPONENTS) == 0:
+        _prior_frozen_keep(components, fields, PythonObject("_rp_components"), fit)
         py_setitem(fields, "_rp_components", components)
     if inverse and (stood & _RP_STOOD_INVERSE) == 0:
+        _prior_frozen_keep(inverse_view, fields, PythonObject("inverse_components_"), fit)
         py_setitem(fields, "inverse_components_", inverse_view)
     return owner
 
@@ -3458,7 +3473,9 @@ def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     if not fit:
         var previous = py_get(fields, nk[].k__precision)
         if not location_stood:
+            _prior_frozen_keep(location, fields, nk[].k_location_, fit)
             py_setitem(fields, nk[].k_location_, location)
+        _prior_frozen_keep(precision, fields, nk[].k__precision, fit)
         py_setitem(fields, nk[].k__precision, precision)
         if previous is not None and py_get(fields, nk[].k_precision_) is previous:
             py_setitem(fields, nk[].k_precision_, precision)
@@ -4036,6 +4053,18 @@ def _ipca_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
         py_setitem(fields, nk[].k_n_samples_seen_, PythonObject(seen))
         py_setitem(fields, nk[].k_n_components_, PythonObject(count))
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
+    else:
+        # the import's re-point keeps each replaced field's read-only flag (`_prior_frozen_keep`)
+        _prior_frozen_keep(components, fields, nk[].k_components_, fit)
+        if not stood[1]:
+            _prior_frozen_keep(singular, fields, nk[].k_singular_values_, fit)
+        _prior_frozen_keep(mean, fields, nk[].k_mean_, fit)
+        if not stood[3]:
+            _prior_frozen_keep(variance, fields, nk[].k_var_, fit)
+        if not stood[4]:
+            _prior_frozen_keep(explained, fields, nk[].k_explained_variance_, fit)
+        if not stood[5]:
+            _prior_frozen_keep(ratio, fields, nk[].k_explained_variance_ratio_, fit)
     py_setitem(fields, nk[].k_components_, components)
     if not stood[1]:
         py_setitem(fields, nk[].k_singular_values_, singular)
@@ -4376,8 +4405,11 @@ def _dl_pack_views(model: PythonObject, fields: PythonObject, context: PythonObj
         member_held_key(keys, mean, addresses[1])
     member_held_view_identify(owner, keys, List[Int]())
     if not fit:
+        # the re-point keeps each replaced field's read-only flag (`_prior_frozen_keep`)
+        _prior_frozen_keep(components, fields, nk[].k_components_, fit)
         py_setitem(fields, nk[].k_components_, components)
         if spca:
+            _prior_frozen_keep(mean, fields, nk[].k_mean_, fit)
             py_setitem(fields, nk[].k_mean_, mean)
         return owner
     if kind == XDECOMP_KIND_DL:
@@ -5649,8 +5681,11 @@ def _als_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     member_held_view_identify(owner, keys, extras)
     if not fit:
         var previous_items = py_get(fields, nk[].k_item_factors)
+        # the re-point keeps each replaced field's read-only flag (`_prior_frozen_keep`)
+        _prior_frozen_keep(item_view, fields, nk[].k_item_factors, fit)
         if users_held:
             var previous_users = py_get(fields, nk[].k_user_factors)
+            _prior_frozen_keep(user_view, fields, nk[].k_user_factors, fit)
             py_setitem(fields, nk[].k_user_factors, user_view)
             if previous_users is not None and py_get(fields, nk[].k_user_factors_) is previous_users:
                 py_setitem(fields, nk[].k_user_factors_, user_view)
