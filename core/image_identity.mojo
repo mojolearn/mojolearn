@@ -133,17 +133,52 @@ def image_identity_has(record: ImageIdentity, fact: Int) -> Bool:
     return record.module != 0 and (record.facts & fact) != 0
 
 
-def image_identity_provider_index(record: ImageIdentity, factory: String) -> Int:
-    """The index of the capsule factory `factory` in the record, -1 when the image does not register it."""
-    for i in range(len(record.providers)):  # small-loop(an image's capsule factories, at most a few)
-        if record.providers[i].factory == factory:
-            return i
-    return -1
+comptime IMAGE_PROVIDER_NO_RECORD = -1     # the module published no record
+comptime IMAGE_PROVIDER_ABSENT = 0         # its record names no such factory (the image does not register it)
+comptime IMAGE_PROVIDER_FOUND = 1          # found, under the ABI name the caller asked for
+comptime IMAGE_PROVIDER_ABI_DIFFERS = 2    # found, under another ABI name (the capsule check would refuse it)
 
 
-def image_identity_provider_entry(record: ImageIdentity, index: Int) -> NativeDescriptorCall:
-    """The table entry the provider `index`'s capsule points at (what `PyCapsule_GetPointer` returns, read)."""
-    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=record.providers[index].table)[0]
+@fieldwise_init
+struct ImageProviderWords(Copyable, Movable):
+    """A capsule factory of a published image, as the words a door needs: `status` (IMAGE_PROVIDER_*), and for a
+    found factory the two addresses its capsule carries."""
+
+    var status: Int
+    var table: Int
+    var name: Int
+
+
+def image_identity_provider_words(module: Int, factory: String, abi: String) -> ImageProviderWords:
+    """The capsule factory `factory` of the module at address `module`, read in place under the lock: no record
+    copy and no allocation, so a door may ask once per call where its old by-name lookup ran once per call."""
+    var words = ImageProviderWords(IMAGE_PROVIDER_NO_RECORD, 0, 0)
+    if module == 0:
+        return words^
+    try:
+        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
+            if slot[].records[i].module == module:
+                words.status = IMAGE_PROVIDER_ABSENT
+                for j in range(len(slot[].records[i].providers)):  # small-loop(an image's capsule factories, at most four)
+                    if slot[].records[i].providers[j].factory == factory:
+                        words.status = IMAGE_PROVIDER_FOUND if slot[].records[i].providers[j].abi == abi else IMAGE_PROVIDER_ABI_DIFFERS
+                        words.table = slot[].records[i].providers[j].table
+                        words.name = slot[].records[i].providers[j].name
+                        break
+                break
+        shared_slot_unlock(lock)
+    except:
+        pass
+    return words^
+
+
+@always_inline
+def image_identity_provider_entry(words: ImageProviderWords) -> NativeDescriptorCall:
+    """The table entry a found factory's capsule points at (what `PyCapsule_GetPointer` returns, read)."""
+    return MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=words.table)[0]
 
 
 struct ImageIdentityRegistry(Defaultable, Movable):

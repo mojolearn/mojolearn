@@ -17,7 +17,10 @@ from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_a
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.entry_table import entry_table_same_call
-from core.image_identity import ImageIdentity, image_identity_provider_index, image_identity_provider_entry
+from core.image_identity import (
+    ImageIdentity, image_identity_read, image_identity_answers,
+    image_identity_provider_words, image_identity_provider_entry, IMAGE_PROVIDER_FOUND, IMAGE_PROVIDER_ABI_DIFFERS,
+)
 from core.neural_descriptor_run import (
     NeuralDescriptorRecord, neural_descriptor_record_admit,
     neural_descriptor_record_call, neural_descriptor_reserved_begin, neural_descriptor_reserved_operation,
@@ -475,31 +478,32 @@ def neural_descriptor_reuse(previous: PythonObject, factory: PythonObject, name:
     return neural_descriptor_connect(factory, name, operation_count)
 
 
-def neural_descriptor_image_provider(previous: PythonObject, module: PythonObject, record: ImageIdentity,
-                                     factory: String, var name: String, operation_count: Int = 6) raises -> PythonObject:
-    """The provider of `module`'s capsule factory `factory` for ABI `name`, built from the image's identity record
-    (core/image_identity.mojo; `record` is what `module` published, read by the caller) without calling the
-    factory (lane IDR, wave 6): the same table entry and a capsule over the same two addresses the factory's
-    capsule carries. `previous` (the provider the caller kept, or None) is returned when it already holds that
-    entry of that module under the same ABI name and operation count, where `neural_descriptor_reuse` returned it.
-    None when the record has no such factory: the caller then takes its by-name path. Refusals are the old
-    connection's: a non-positive count, and an ABI name other than the table's ("invalid capsule or version").
+def neural_descriptor_image_provider(previous: PythonObject, module: PythonObject, factory: String, var name: String,
+                                     operation_count: Int = 6) raises -> PythonObject:
+    """The provider of `module`'s capsule factory `factory` for ABI `name`, built from the identity record the
+    module published (core/image_identity.mojo, found by the module object's address) without calling the factory
+    (lane IDR, wave 6): the same table entry and a capsule over the same two addresses the factory's capsule
+    carries. `previous` (the provider the caller kept, or None) is returned when it already holds that entry of
+    that module under the same ABI name and operation count, where `neural_descriptor_reuse` returned it. None when
+    the module published no record or its record names no such factory: the caller then takes its by-name path.
+    Refusals are the old connection's: a non-positive count, and an ABI name other than the table's ("invalid
+    capsule or version"). The lookup reads the registry in place (no allocation); a hit allocates nothing more.
     The provider's `factory` pin is the module itself (no factory object was read); a by-name door handed this
     provider reconnects once, as for a replaced factory."""
     if operation_count < 1:
         raise Error("native provider: operation_count must be positive")
-    var index = image_identity_provider_index(record, factory)
-    if index < 0:
+    var words = image_identity_provider_words(Int(module._obj_ptr), factory, name)
+    if words.status != IMAGE_PROVIDER_FOUND and words.status != IMAGE_PROVIDER_ABI_DIFFERS:
         return PythonObject(None)
-    var entry = image_identity_provider_entry(record, index)
+    var entry = image_identity_provider_entry(words)
     if previous is not None:
         var held = previous.downcast_value_ptr[NeuralDescriptorProvider]()
         if (held[].module is module and held[].record[0].name == name and len(held[].record[0].calls) == operation_count
                 and entry_table_same_call(held[].record[0].entry, entry)):
             return previous
-    if record.providers[index].abi != name:
+    if words.status != IMAGE_PROVIDER_FOUND:
         raise Error("neural native ABI: invalid capsule or version")
-    var capsule = _neural_descriptor_capsule_at(record.providers[index].table, record.providers[index].name)
+    var capsule = _neural_descriptor_capsule_at(words.table, words.name)
     return PythonObject(alloc=NeuralDescriptorProvider(module, capsule, module, name^, entry, operation_count))
 
 
@@ -519,7 +523,18 @@ def neural_descriptor_cached(
     # The `<slot>_enabled` field that captured MOJOLEARN_NEURAL_NATIVE_DISPATCH
     # per owner is gone, and so is the build switch that replaced it.
     var result = PythonObject(None)
-    if eligible:
+    # Lane IDR (wave 6): the image's identity record (core/image_identity.mojo) answers the mode word and the
+    # factory's table when `entries` (the module object) published one answering the stem; else by name.
+    var image = ImageIdentity()
+    var stem = String("training") if factory == "neural_primitives_api_v1" else String("mamba")
+    if eligible and image_identity_read(Int(entries._obj_ptr), image) and image_identity_answers(image, stem):
+        if image.mode == 1:
+            result = neural_descriptor_image_provider(PythonObject(None), entries, factory, name,
+                29 if factory == "neural_primitives_api_v1" else 6)
+            if result is None:
+                result = neural_descriptor_connect(py_get(entry_fields, factory), name,
+                    29 if factory == "neural_primitives_api_v1" else 6)
+    elif eligible:
         var mode_name = "training_numeric_mode" if factory == "neural_primitives_api_v1" else "mamba_numeric_mode"
         var mode_entry = py_get(entry_fields, mode_name)
         if py_type(mode_entry) is not py_type(bi.len):

@@ -31,7 +31,12 @@ from providers.python.operation_lock_pyapi_door import OperationLockLease, opera
 from bindings.py_model_records import bump_model_generation
 from bindings.torch_to_unpack import torch_to_device
 from providers.python.neural_descriptor_pyapi_door import (
-    neural_descriptor_reuse,
+    neural_descriptor_reuse, neural_descriptor_image_provider,
+)
+from bindings.image_identity_pack import image_identity_of
+from core.image_identity import (
+    ImageIdentity, image_identity_answers, image_identity_has, IMAGE_FACT_TRANSFORMER_PROFILE,
+    IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
 )
 from providers.python.transformer_block_session_pyapi_door import (
     transformer_block_session_open, transformer_block_session_handle, transformer_block_session_serves,
@@ -278,7 +283,23 @@ def _neural_block_owner_setup(mut mods: NativeModules, block: PythonObject, cont
     var route = fields["_native_route"]
     var mode = py_get(fields, "numeric_mode")
     bindings = _model_bindings(mods, route, kind, context, mode)
-    if kind == "transformer" and _native_has_entry(mods, bindings[kind], "transformer_arithmetic_profile"):
+    # Lane IDR (wave 6): the block image's identity record (core/image_identity.mojo) answers the profile pair
+    # when the module object published one; else the two exports are asked by name, as before.
+    var image = ImageIdentity()
+    var recorded = kind == "transformer" and image_identity_of(bindings[kind], image)
+    if recorded:
+        if image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE):
+            var next_profile = PythonObject(image.transformer_profile)
+            var want_mode = _neural_default_mode(mods, context) if mode is None else mode
+            var saved = py_get(fields, "_arithmetic_profile")
+            if saved is not None and Bool(py=py_get(fields, "_arithmetic_profile_mode") == want_mode) and not Bool(py=saved == next_profile):
+                raise Error("neural block: saved arithmetic profile differs from binding")
+            py_setitem(fields, "_arithmetic_profile", next_profile)
+            py_setitem(fields, "_arithmetic_profile_mode", want_mode)
+            if not image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED):
+                raise Error("TypeError: CausalLM transformer_arithmetic_profile_changed must be a compiled native extension entry")
+            py_setitem(fields, "_arithmetic_profile_changed", PythonObject(image.transformer_profile_changed))
+    elif kind == "transformer" and _native_has_entry(mods, bindings[kind], "transformer_arithmetic_profile"):
         var next_profile = _native_function(mods, bindings[kind], "transformer_arithmetic_profile")()
         mods.released()
         var want_mode = _neural_default_mode(mods, context) if mode is None else mode
@@ -581,7 +602,15 @@ def neural_block_execution(mut mods: NativeModules, block: PythonObject, context
                  String("_neural_original_w"), String("_w"), String("_neural_original_wopt"), String("_wopt"), String("_int15")]:
         if py_contains(snapshot, name):
             py_setitem(derived, name, snapshot[name])
-    var has_profile = kind == "transformer" and _native_has_entry(mods, context["bindings"][binding_key][kind], "transformer_arithmetic_profile")
+    var has_profile = False
+    if kind == "transformer":
+        # Lane IDR: the image's record says whether it registers the profile export; by name without a record.
+        var profile_image = context["bindings"][binding_key][kind]
+        var image = ImageIdentity()
+        if image_identity_of(profile_image, image):
+            has_profile = image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE)
+        else:
+            has_profile = _native_has_entry(mods, profile_image, "transformer_arithmetic_profile")
     var next_profile = snapshot["_arithmetic_profile"] if has_profile else PythonObject(None)
     var changed = snapshot["_arithmetic_profile_changed"] if has_profile else PythonObject(False)
     prepared_put(mods, _NEURAL_OWNER_SLOT, block, Python.list(key, plan, derived, PythonObject(has_profile), next_profile, changed, binding_key, PythonObject(uses_default)))
@@ -1360,11 +1389,25 @@ def neural_training_selection(mut mods: NativeModules, fields: PythonObject, con
         profile = verdict[2]
         profile_changed = verdict[3]
     else:
-        vendor = String(_native_function(mods, entries, family + "_vendor")())
-        mods.released()
-        code = Int(py=_native_function(mods, entries, family + "_numeric_mode")())
-        mods.released()
-        if family == "transformer" and _native_has_entry(mods, entries, "transformer_arithmetic_profile"):
+        # Lane IDR (wave 6): at a verdict miss, the training image's identity record (core/image_identity.mojo)
+        # answers when the entries object published one for `family`; else the exports are asked by name.
+        var image = ImageIdentity()
+        var image_found = image_identity_of(entries, image)
+        if image_found and image_identity_answers(image, family):
+            vendor = image.vendor.copy()
+            code = image.mode
+        else:
+            vendor = String(_native_function(mods, entries, family + "_vendor")())
+            mods.released()
+            code = Int(py=_native_function(mods, entries, family + "_numeric_mode")())
+            mods.released()
+        if family == "transformer" and image_found:
+            if image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE):
+                profile = PythonObject(image.transformer_profile)
+                if not image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED):
+                    raise Error("TypeError: CausalLM transformer_arithmetic_profile_changed must be a compiled native extension entry")
+                profile_changed = PythonObject(image.transformer_profile_changed)
+        elif family == "transformer" and _native_has_entry(mods, entries, "transformer_arithmetic_profile"):
             profile = _native_function(mods, entries, "transformer_arithmetic_profile")()
             mods.released()
             profile_changed = PythonObject(Bool(py=_native_function(mods, entries, "transformer_arithmetic_profile_changed")()))
@@ -1396,25 +1439,40 @@ def neural_training_selection(mut mods: NativeModules, fields: PythonObject, con
     # They remain for their unconverted readers: bindings/neural_prefill_native.mojo,
     # bindings/samba_inference_native.mojo, providers/python/samba_execution_pyapi.mojo
     # and bindings/mamba_public_native.mojo.
+    # Lane IDR: each provider from the image's record (`neural_descriptor_image_provider`: an in-place registry
+    # read, the kept provider returned when it holds the same entry) when the entries object published one;
+    # else the factory by name, as before. This runs per call: the record read replaces the per-call by-name
+    # factory lookup and adds no allocation.
     if family == "transformer":
         var native = PythonObject(None)
         if code == 1:
-            native = neural_descriptor_reuse(py_get(fields, "_native_block_provider_cache"),
-                _native_function(mods, entries, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
-            mods.released()
+            var kept = py_get(fields, "_native_block_provider_cache")
+            native = neural_descriptor_image_provider(kept, entries, "transformer_block_api_v1",
+                String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+            if native is None:
+                native = neural_descriptor_reuse(kept,
+                    _native_function(mods, entries, "transformer_block_api_v1"), String(TRANSFORMER_BLOCK_ABI_NAME), 36)
+                mods.released()
         py_setitem(fields, "_native_block_provider_cache", native)
     else:
         var native = PythonObject(None)
         if code == 1:
-            native = neural_descriptor_reuse(py_get(fields, "_native_mamba_block_provider_cache"),
-                _native_function(mods, entries, "mamba_block_api_v1"), String(MAMBA_BLOCK_ABI_NAME), 44)
-            mods.released()
+            var kept = py_get(fields, "_native_mamba_block_provider_cache")
+            native = neural_descriptor_image_provider(kept, entries, "mamba_block_api_v1", String(MAMBA_BLOCK_ABI_NAME), 44)
+            if native is None:
+                native = neural_descriptor_reuse(kept,
+                    _native_function(mods, entries, "mamba_block_api_v1"), String(MAMBA_BLOCK_ABI_NAME), 44)
+                mods.released()
         py_setitem(fields, "_native_mamba_block_provider_cache", native)
         var state_provider = PythonObject(None)
         if native is not None:
-            state_provider = neural_descriptor_reuse(py_get(fields, "_native_mamba_state"),
-                _native_function(mods, entries, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME), 6)
-            mods.released()
+            var kept_state = py_get(fields, "_native_mamba_state")
+            state_provider = neural_descriptor_image_provider(kept_state, entries, "mamba_state_api_v1",
+                String(MAMBA_STATE_ABI_NAME), 6)
+            if state_provider is None:
+                state_provider = neural_descriptor_reuse(kept_state,
+                    _native_function(mods, entries, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME), 6)
+                mods.released()
         py_setitem(fields, "_native_mamba_state", state_provider)
     return NeuralTrainingSelection(entries, entry_key)
 
@@ -1770,22 +1828,41 @@ def neural_block_getstate_binding(mut mods: NativeModules, block: PythonObject, 
     var entries = bindings["transformer"]
     var saved = py_get(fields, "_arithmetic_profile")
     var saved_mode = py_get(fields, "_arithmetic_profile_mode", PythonObject("identical") if saved is not None else PythonObject(None))
-    if _native_has_entry(mods, entries, "transformer_numeric_mode"):
-        var code = Int(py=_native_function(mods, entries, "transformer_numeric_mode")())
-        mods.released()
-        if code != (1 if word_runs_identical(String(mode), MODE_FAMILY_NEURAL) else 0):  # lane fx-fast-mask
-            raise Error("RuntimeError: transformer serialized model numeric mode differs from binding")
-    if _native_has_entry(mods, entries, "transformer_arithmetic_profile"):
-        var profile = _native_function(mods, entries, "transformer_arithmetic_profile")()
-        mods.released()
-        if saved is not None and Bool(py=saved_mode == mode) and not Bool(py=saved == profile):
-            raise Error("transformer serialized model arithmetic profile differs from binding")
-        py_setitem(fields, "_arithmetic_profile", profile)
-        py_setitem(fields, "_arithmetic_profile_mode", mode)
-        py_setitem(fields, "_arithmetic_profile_changed", PythonObject(Bool(py=_native_function(mods, entries, "transformer_arithmetic_profile_changed")())))
-        mods.released()
-    elif saved is not None:
-        raise Error("transformer: a tagged model requires a binding that reports its arithmetic profile")
+    # Lane IDR (wave 6): the block image's identity record (core/image_identity.mojo) answers the mode and the
+    # profile pair, with the same presence tests, when the module object published one; else by name, as before.
+    var image = ImageIdentity()
+    if image_identity_of(entries, image):
+        if image_identity_answers(image, "transformer"):
+            if image.mode != (1 if word_runs_identical(String(mode), MODE_FAMILY_NEURAL) else 0):  # lane fx-fast-mask
+                raise Error("RuntimeError: transformer serialized model numeric mode differs from binding")
+        if image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE):
+            var profile = PythonObject(image.transformer_profile)
+            if saved is not None and Bool(py=saved_mode == mode) and not Bool(py=saved == profile):
+                raise Error("transformer serialized model arithmetic profile differs from binding")
+            py_setitem(fields, "_arithmetic_profile", profile)
+            py_setitem(fields, "_arithmetic_profile_mode", mode)
+            if not image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED):
+                raise Error("TypeError: CausalLM transformer_arithmetic_profile_changed must be a compiled native extension entry")
+            py_setitem(fields, "_arithmetic_profile_changed", PythonObject(image.transformer_profile_changed))
+        elif saved is not None:
+            raise Error("transformer: a tagged model requires a binding that reports its arithmetic profile")
+    else:
+        if _native_has_entry(mods, entries, "transformer_numeric_mode"):
+            var code = Int(py=_native_function(mods, entries, "transformer_numeric_mode")())
+            mods.released()
+            if code != (1 if word_runs_identical(String(mode), MODE_FAMILY_NEURAL) else 0):  # lane fx-fast-mask
+                raise Error("RuntimeError: transformer serialized model numeric mode differs from binding")
+        if _native_has_entry(mods, entries, "transformer_arithmetic_profile"):
+            var profile = _native_function(mods, entries, "transformer_arithmetic_profile")()
+            mods.released()
+            if saved is not None and Bool(py=saved_mode == mode) and not Bool(py=saved == profile):
+                raise Error("transformer serialized model arithmetic profile differs from binding")
+            py_setitem(fields, "_arithmetic_profile", profile)
+            py_setitem(fields, "_arithmetic_profile_mode", mode)
+            py_setitem(fields, "_arithmetic_profile_changed", PythonObject(Bool(py=_native_function(mods, entries, "transformer_arithmetic_profile_changed")())))
+            mods.released()
+        elif saved is not None:
+            raise Error("transformer: a tagged model requires a binding that reports its arithmetic profile")
     var result = py_call(bi.dict, fields)
     var transient_names = [String("_runtime_lock"), String("_native_session"), String("_native_block_provider_cache"),
         String("_native_primitives_provider_cache")]
@@ -1836,6 +1913,12 @@ def _mamba3_block_used(mut mods: NativeModules, live: PythonObject, vendor: Bool
     var bindings = _model_bindings(mods, route, String("mamba3"), context, py_get(live, "numeric_mode"))
     var image = bindings["mamba3"]
     var prefix = String("mamba") if String(route) == "gpu" else String("neural_host")
+    # Lane IDR (wave 6): the image's identity record answers both words when it answers the prefix.
+    var record = ImageIdentity()
+    if image_identity_of(image, record) and image_identity_answers(record, prefix):
+        if vendor:
+            return PythonObject(record.vendor)
+        return PythonObject("identical" if record.mode == 1 else "fast")
     if vendor:
         var word = String(_native_function(mods, image, prefix + "_vendor")())
         mods.released()

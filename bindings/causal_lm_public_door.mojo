@@ -514,7 +514,7 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
         var kept_primitives = py_get(owner_fields, "_native_primitives_provider_cache")
         var primitive_provider = PythonObject(None)
         if primitive_found:
-            primitive_provider = neural_descriptor_image_provider(kept_primitives, primitives, primitive_image,
+            primitive_provider = neural_descriptor_image_provider(kept_primitives, primitives,
                 "neural_primitives_api_v1", String(PRIMITIVE_ABI_NAME), 29)
         if primitive_provider is None:
             primitive_provider = neural_descriptor_reuse(kept_primitives,
@@ -526,7 +526,7 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
             var kept_block = py_get(owner_fields, "_native_block_provider_cache")
             var block_provider = PythonObject(None)
             if block_found:
-                block_provider = neural_descriptor_image_provider(kept_block, block_binding, block_image,
+                block_provider = neural_descriptor_image_provider(kept_block, block_binding,
                     "transformer_block_api_v1", String(TRANSFORMER_BLOCK_ABI_NAME), 36)
             if block_provider is None:
                 block_provider = neural_descriptor_reuse(kept_block,
@@ -538,7 +538,7 @@ def causal_lm_admit(mut mods: NativeModules, mut admission: CausalAdmission,
             var kept_mamba = py_get(owner_fields, "_native_mamba_provider_cache")
             var mamba_provider = PythonObject(None)
             if block_found:
-                mamba_provider = neural_descriptor_image_provider(kept_mamba, block_binding, block_image,
+                mamba_provider = neural_descriptor_image_provider(kept_mamba, block_binding,
                     "mamba_state_api_v1", String(MAMBA_STATE_ABI_NAME))
             if mamba_provider is None:
                 mamba_provider = neural_descriptor_reuse(kept_mamba,
