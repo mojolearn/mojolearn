@@ -68,6 +68,9 @@ it; the `break_ties_high` flag in `dims` is the Python door's environment
 spelling of the same arm.
 """
 from bindings.native_owner_registry_unpack import register_native_owner_type
+from bindings.native_owner_registry_run import native_owner_no_pins
+# lane LMS, wave 6: the native owner of each CausalLM state buffer (registered once, here, beside CausalStateOwner).
+from bindings.causal_state_storage_pack import CausalStateBuffer
 from core.experiment_guards_neural import NEURAL_GUARDS_OK
 from std.memory import unsafe_memcpy
 from std.os import abort
@@ -1235,6 +1238,9 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         # causal_model_owner_build stores PythonObject(alloc=CausalModelOwner(...)).
         _ = module.add_type[CausalModelOwner]("_CausalModelOwner")
         _ = module.add_type[CausalStateOwner]("_CausalStateOwner")
+        # causal_state_buffer stores PythonObject(alloc=CausalStateBuffer(...)): the
+        # `_pin` of every CausalLM state buffer view (bindings/causal_state_storage_pack.mojo).
+        _ = module.add_type[CausalStateBuffer]("_CausalStateBuffer")
         # _causal_lease_of stores PythonObject(alloc=CausalLease()).
         _ = module.add_type[CausalLease]("_CausalLease")
         native_identity_type(module)
@@ -1272,6 +1278,8 @@ def build__mojolearn_tokenizer_host() -> PythonObject:
         var published = module.finalize()
         register_native_owner_type[NeuralDescriptorProvider](published, neural_descriptor_provider_pins)
         register_native_owner_type[NativeDescriptorResource](published, native_descriptor_resource_pins)
+        # A state buffer view's `_pin` must be a registered owner for the snapshot, NumPy and release readers.
+        register_native_owner_type[CausalStateBuffer](published, native_owner_no_pins)
         return published
     except error:
         abort(String("failed to create _mojolearn_tokenizer_host: ", error))

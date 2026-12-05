@@ -63,6 +63,7 @@ from bindings.generation_buffers_door import (
     generation_ids, generation_initialize_binding, generation_array_context, generation_array_snapshot, generation_buffer_view, py_ints,
 )
 from bindings.native_array_snapshot_door import native_array_slots, NativeArrayAdmission
+from bindings.causal_state_storage_pack import causal_state_buffer
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.generation_kv_policy import GenerationReadControl, GENERATION_NATIVE_ENGINE_FORCE
 from core.hostptr import f32_ptr, i32_ptr
@@ -719,10 +720,24 @@ def causal_lm_blocks_binding(model: PythonObject) raises -> PythonObject:
 
 
 def causal_layer_allocate(mut mods: NativeModules, model: PythonObject, i: Int, b: Int, cap: Int) raises -> PythonObject:
-    return causal_layer_allocate_fields(mods, String(model.kind), _block(mods, model, i), model._native_entries, model.numeric_profile, b, cap)
+    # A CausalLM state's layer (lane LMS, wave 6): its buffers are natively
+    # owned views (`owned` True).
+    return causal_layer_allocate_fields(mods, String(model.kind), _block(mods, model, i), model._native_entries, model.numeric_profile, b, cap, True)
 
 
-def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: PythonObject, entries: PythonObject, numeric_profile: PythonObject, b: Int, cap: Int) raises -> PythonObject:
+def _layer_buffer(dims: List[Int], owned: Bool) raises -> PythonObject:
+    # One zero-filled float32 state buffer of `dims`. `owned` (a CausalLM
+    # state, `causal_layer_allocate`): one native block owned by its
+    # `CausalStateBuffer`, published as a view (bindings/causal_state_storage_pack.mojo);
+    # else (a block's own `allocate_state`, bindings/neural_block_public_door.mojo
+    # `_neural_allocate`): the Array over a zero-filled store, as before.
+    # Same sizes, zero bytes, shape, strides, dtype and writability either way.
+    if owned:
+        return causal_state_buffer(dims)
+    return generation_array(dims)
+
+
+def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: PythonObject, entries: PythonObject, numeric_profile: PythonObject, b: Int, cap: Int, owned: Bool = False) raises -> PythonObject:
     var g = GENERATION_BOUNDARY.get_or_create_ptr()
     var st = py_call(g[].bi.object.__new__, g[].layer_classes[kind])
     _ = model_record_fields(mods, st, g[].layer_classes[kind], Python.tuple("batch_size", "n_kv_heads", "head_dim", "max_tokens", "window", "k_cache", "v_cache", "cached_tokens", "_resident_session", "_numeric_profile", "conv_window", "h", "profile_id", "absolute_position", "_nn34_usable", "affine_boundary", "affine_a", "affine_b", "buffer_xbc", "buffer_dtraw", "buffered_tokens"))
@@ -736,16 +751,16 @@ def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: Pyt
         py_setattr(st, "head_dim", PythonObject(hd))
         py_setattr(st, "max_tokens", PythonObject(cap))
         py_setattr(st, "window", PythonObject(window))
-        py_setattr(st, "k_cache", generation_array([n]))
-        py_setattr(st, "v_cache", generation_array([n]))
+        py_setattr(st, "k_cache", _layer_buffer([n], owned))
+        py_setattr(st, "v_cache", _layer_buffer([n], owned))
         py_setattr(st, "cached_tokens", PythonObject(0))
         py_setattr(st, "_resident_session", PythonObject(None))
         py_setattr(st, "_numeric_profile", numeric_profile)
     elif kind == "mamba1":
         var di = Int(py=blk["d_inner"])
         var profile = Int(py=entries["mamba1_profile"])
-        py_setattr(st, "conv_window", generation_array([b, di, 4]))
-        py_setattr(st, "h", generation_array([b, di, 16]))
+        py_setattr(st, "conv_window", _layer_buffer([b, di, 4], owned))
+        py_setattr(st, "h", _layer_buffer([b, di, 16], owned))
         py_setattr(st, "profile_id", PythonObject(profile))
         py_setattr(st, "absolute_position", PythonObject(0))
         py_setattr(st, "_nn34_usable", PythonObject(True))
@@ -753,16 +768,16 @@ def causal_layer_allocate_fields(mut mods: NativeModules, kind: String, blk: Pyt
         py_setattr(st, "affine_a", PythonObject(None))
         py_setattr(st, "affine_b", PythonObject(None))
         if profile == 2:
-            py_setattr(st, "affine_boundary", generation_array([b, di, 16]))
-            py_setattr(st, "affine_a", generation_array([b, di, 16, 6]))
-            py_setattr(st, "affine_b", generation_array([b, di, 16, 6]))
+            py_setattr(st, "affine_boundary", _layer_buffer([b, di, 16], owned))
+            py_setattr(st, "affine_a", _layer_buffer([b, di, 16, 6], owned))
+            py_setattr(st, "affine_b", _layer_buffer([b, di, 16, 6], owned))
     else:
         var cd = Int(py=blk["conv_dim"])
         var nh = Int(py=blk["nheads"])
-        py_setattr(st, "conv_window", generation_array([b, cd, 4]))
-        py_setattr(st, "h", generation_array([b, nh, 64, 128]))
-        py_setattr(st, "buffer_xbc", generation_array([b, 256, cd]))
-        py_setattr(st, "buffer_dtraw", generation_array([b, 256, nh]))
+        py_setattr(st, "conv_window", _layer_buffer([b, cd, 4], owned))
+        py_setattr(st, "h", _layer_buffer([b, nh, 64, 128], owned))
+        py_setattr(st, "buffer_xbc", _layer_buffer([b, 256, cd], owned))
+        py_setattr(st, "buffer_dtraw", _layer_buffer([b, 256, nh], owned))
         py_setattr(st, "buffered_tokens", PythonObject(0))
     return st
 
