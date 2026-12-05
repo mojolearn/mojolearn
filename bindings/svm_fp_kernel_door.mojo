@@ -181,11 +181,17 @@ def _svm_fp_support_vectors(fields: PythonObject, fp: SvmFpFit, context: PythonO
         for r in range(lo, hi):
             var at = Int(sp.unsafe_load(r))
             unsafe_memcpy(dest=dst + r * row_bytes, src=src + at * row_bytes, count=row_bytes)
-    with GILReleased(Python()):
-        if tasks == 1:
-            rows(0)
-        else:
-            host_parallelize(rows, tasks)
+    try:
+        with GILReleased(Python()):
+            if tasks == 1:
+                rows(0)
+            else:
+                host_parallelize(rows, tasks)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = support
+        _ = out
+        raise released_error^
     _ = support
     return out
 

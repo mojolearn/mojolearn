@@ -131,8 +131,14 @@ def _xl_default_folds(n: Int, k: Int, context: PythonObject) raises -> PythonObj
     var pin = msel_split_route(native, False)
     var route = pin.route
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_kfold(route, n, k, False, MselSeed(0, False), False)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_kfold(route, n, k, False, MselSeed(0, False), False)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = native
+        _ = pin
+        raise released_error^
     return msel_split_finish(pin, plan, native)
 
 
