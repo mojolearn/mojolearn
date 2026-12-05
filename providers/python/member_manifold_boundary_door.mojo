@@ -95,6 +95,14 @@ from core.neighbors_entry_table_umap import (
 )
 from providers.python.estimator_binding_pyapi_door import estimator_binding_host, estimator_binding_routed
 from x_ann.mani_umap_run import umap_mode_code, umap_check_target_weight, umap_target_neighbors
+# The old door's fit checks before its target (wave 7 round 2, lane R2-NEI: `_umap_fit_start_checks`)
+from x_ann.mani_umap_run import (
+    umap_check_input, umap_check_neighbors, umap_check_spectral_samples, umap_check_pca_components,
+    umap_init_shape_matches, umap_init_shape_refusal, umap_check_init_finite,
+)
+from core.manifold_member import MANIFOLD_FIT_CHECKED
+from bindings.family_common_unpack import family_repr, family_is_str
+from providers.python.array_metadata_pyapi_door import array_python_shape
 
 comptime _EXACT = 9007199254740992   # 2**53: the integers a Float64 word holds exactly
 
@@ -524,11 +532,12 @@ def _umap_public_plan(model: PythonObject, settings: ManifoldSettings, config: P
         var init = mani_field(settings.values, nk[].k_init, "init")
         init_words[0] = Float64(_umap_init_code(init, route))
         if init_words[0] == Float64(MANIFOLD_INIT_ARRAY):
-            var a = admit_family_meta(init, 2, "init", context, init_pin)
-            init_words[1] = Float64(a.source.addr)
-            init_words[2] = Float64(a.source.rows)
-            init_words[3] = Float64(a.source.cols)
-            init_meta = Optional(a^)
+            if not init_meta:  # the public fits admitted it already (`_umap_fit_start_checks`): never twice
+                var a = admit_family_meta(init, 2, "init", context, init_pin)
+                init_meta = Optional(a^)
+            init_words[1] = Float64(init_meta.value().source.addr)
+            init_words[2] = Float64(init_meta.value().source.rows)
+            init_words[3] = Float64(init_meta.value().source.cols)
         elif init_words[0] > Float64(MANIFOLD_INIT_SPECTRAL):
             images = _umap_init_images(model, settings.default_mode, context, b, route, init_words)
     var plan = MemberPlan()
@@ -636,6 +645,32 @@ def _umap_keep(model: PythonObject, settings: ManifoldSettings, binding: PythonO
     return (training, embedding, words_view, target_view)
 
 
+def _umap_fit_start_checks(settings: ManifoldSettings, n: Int, d: Int, nc: Int, context: PythonObject,
+    mut init_pin: ArrayPin, mut init_meta: Optional[ArrayMetadata]) raises:
+    """The old door's start checks, which stood BEFORE its target's (f2ed0dbf1e bindings/mani_umap_native_door.mojo
+    `_umap_fit` / `_umap_fit_supplied`: `_umap_initial` (an array start's admission, shape refusal in its words and
+    finite test; init='pca''s n_components test, the first test of its start run), then `umap_check_spectral_samples`),
+    made here in that order (wave 7 round 2, lane R2-NEI: 1a164acbf2 left them to the member's FIT, after the
+    target's refusals, so a fit with a bad start and a bad y raised the y's). The admitted start is the one the
+    plan then uses (`init_meta`: admitted once); the member skips the finite scan (MANIFOLD_FIT_CHECKED) and
+    repeats only compares. The 'random' / 'pca' start itself still runs in the member's FIT."""
+    var nk = mani_keys()
+    var init = mani_field(settings.values, nk[].k_init, "init")
+    var scratch = DeviceRoute(DEVICE_CPU)  # `_umap_init_code` marks a route; this one is dropped
+    var code = _umap_init_code(init, scratch)
+    if code == MANIFOLD_INIT_ARRAY:
+        var a = admit_family_meta(init, 2, "init", context, init_pin)
+        if not umap_init_shape_matches(a.source.rows, a.source.cols, n, nc):
+            var refusal = umap_init_shape_refusal(family_repr(array_python_shape(a)), n, nc)
+            raise refusal^
+        umap_check_init_finite(a.source.addr, a.source.rows * a.source.cols)
+        init_meta = Optional(a^)
+    elif code == MANIFOLD_INIT_PCA:
+        umap_check_pca_components(nc, n, d)
+    umap_check_spectral_samples(code == MANIFOLD_INIT_ARRAY or code == MANIFOLD_INIT_RANDOM
+                                or code == MANIFOLD_INIT_PCA, n, nc)
+
+
 def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
     """`UMAP.fit(X, y, graph=None)` / fit_transform; returns the embedding (the caller returns the model for fit)."""
@@ -657,9 +692,16 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     var x_pin = ArrayPin()
     var x = admit_family_meta(source, 2, "X", context, x_pin)
     var copied = _umap_copied(source, x, context, b)
+    # The old door's checks before its target, in its order (lane R2-NEI): X's finite scan (with the GIL held, as
+    # the old door made it; the member skips it under MANIFOLD_FIT_CHECKED), n_neighbors, the start's checks.
+    umap_check_input(x.source.addr, x.count)
     var n = x.source.rows
     var d = x.source.cols
     var nc = Int(py=config[1])
+    umap_check_neighbors(Int(py=config[0]), n)
+    var init_pin = ArrayPin()
+    var init_meta = Optional[ArrayMetadata]()
+    _umap_fit_start_checks(settings, n, d, nc, context, init_pin, init_meta)
     var target = PythonObject(None)
     if not (y is None):
         target = _umap_target(settings, y, n, context)
@@ -669,14 +711,12 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
     # (lane LEFT, wave 6: `_umap_graph_record` was built here, a Python tuple of the settings, the neighbor search,
     # the target words and a copy of an l2 y, kept on the model for `graph_`; THE GRAPH RECORD is the state's now,
     # asked by MANIFOLD_FIT_GRAPH_KEEP below and published as two views by `_umap_keep`)
-    var init_pin = ArrayPin()
-    var init_meta = Optional[ArrayMetadata]()
     var pins = PythonObject(None)
     var plan = _umap_public_plan(model, settings, config, extras, key, mode, binding, _umap_target_words(target),
         True, context, b, init_pin, init_meta, pins)
     var call = member_new(plan)
     call.x = MemberMatrix(x.source.addr, n, d)
-    var flags = MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP
+    var flags = MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP | MANIFOLD_FIT_CHECKED
     if neighbors != 0:
         flags |= MANIFOLD_FIT_IVF
     if not (target is None):
@@ -748,6 +788,10 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     var g = umap_graph_input(supplied, context)
     var n = g.n
     var nc = Int(py=config[1])
+    # The old door's checks before its target, in its order (lane R2-NEI; the member repeats only the compares and
+    # skips X's finite scan under MANIFOLD_FIT_CHECKED): n_neighbors for the graph's n, X's admission, finite scan
+    # (with the GIL held, as the old door) and rows, or init='pca' without X, then the start's checks.
+    umap_check_neighbors(Int(py=config[0]), n)
     var x_pin = ArrayPin()
     var x_meta = Optional[ArrayMetadata]()
     var x_view = MemberMatrix()
@@ -756,9 +800,19 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
     if has_x:
         var x = admit_family_meta(source, 2, "X", context, x_pin)
         copied = _umap_copied(source, x, context, b)
+        umap_check_input(x.source.addr, x.count)
+        if x.source.rows != n:
+            raise Error("ValueError: UMAP X has " + String(x.source.rows) + " rows but the graph has " + String(n))
         x_view = MemberMatrix(x.source.addr, x.source.rows, x.source.cols)
         d = x.source.cols
         x_meta = Optional(x^)
+    else:
+        var init_field = mani_field(settings.values, nk[].k_init, "init")
+        if family_is_str(init_field) and String(py=init_field) == "pca":
+            raise Error("ValueError: UMAP init='pca' needs the rows X; pass fit(X, graph=...) or another init")
+    var init_pin = ArrayPin()
+    var init_meta = Optional[ArrayMetadata]()
+    _umap_fit_start_checks(settings, n, d, nc, context, init_pin, init_meta)
     var target = PythonObject(None)
     if not (y is None):
         target = _umap_target(settings, y, n, context)
@@ -777,8 +831,6 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
         var tkp = target_k if target_k > 0 else cfg.n_neighbors
         cap = umap_graph_capacity(n, cfg.n_neighbors, target_kind, tkp)
     var g_stores = umap_graph_stores(n, cap)
-    var init_pin = ArrayPin()
-    var init_meta = Optional[ArrayMetadata]()
     var pins = PythonObject(None)
     var plan = _umap_public_plan(model, settings, config, extras, key, mode, binding, _umap_target_words(target),
         True, context, b, init_pin, init_meta, pins)
@@ -787,7 +839,7 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
         umap_store_address(g_stores[2]), 1 if has_x else 0]
     var call = member_new(plan)
     call.x = x_view
-    var flags = MANIFOLD_FIT_GRAPH
+    var flags = MANIFOLD_FIT_GRAPH | MANIFOLD_FIT_CHECKED
     if not (target is None):
         call.y = _umap_target_view(target, n)
         if target_kind == 1:
