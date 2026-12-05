@@ -308,7 +308,7 @@ MultiLabelBinarizer	NONE	-
 IterativeImputer	NATIVE-DOOR	-
 VarianceThreshold	MEMBER-FULL	-
 SelectKBest	MEMBER-FULL	-
-RFE	MEMBER-PARTIAL	fit,score
+RFE	MEMBER-PARTIAL	fit
 ComplementNB	MEMBER-FULL	-
 CategoricalNB	MEMBER-FULL	-
 LSTMRegressor	MEMBER-FULL	-
@@ -713,8 +713,8 @@ model_selection.cross_validate	NATIVE-DOOR	-
 model_selection.cross_val_predict	NATIVE-DOOR	-
 model_selection.ParameterGrid	NATIVE-DOOR	-
 model_selection.ParameterSampler	NATIVE-DOOR	-
-model_selection.GridSearchCV	MEMBER-PARTIAL	decision_function,predict,predict_proba,score,transform
-model_selection.RandomizedSearchCV	MEMBER-PARTIAL	decision_function,predict,predict_proba,score,transform
+model_selection.GridSearchCV	MEMBER-FULL	-
+model_selection.RandomizedSearchCV	MEMBER-FULL	-
 model_selection.validation_curve	NATIVE-DOOR	-
 model_selection.learning_curve	NATIVE-DOOR	-
 model_selection.permutation_test_score	NATIVE-DOOR	-

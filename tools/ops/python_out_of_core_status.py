@@ -2088,7 +2088,55 @@ def _format_verdict(repo, path, body):
 #: Python.list()), "copy"), value)`: a list copy) is PACK.
 UNTYPED_WORK_RE = re.compile(r"\bFloat(?:64|32)\(\s*py\s*=\s*[\w.]+\[|\bpy_call\(\s*py_attr\((?!\s*(?:py_type\(|b\.|b\[\]))"
                              r"|(?<![\w.])(?<!def )\w*estimator_call\(|\bentry_ref_call\("
-                             r"|\bpy_call(?:_typed)?\(\s*\w*entry\b|\bpy_call(?:_typed)?\(\s*py_item\(\s*metrics\s*,")
+                             # (a mode or vendor read-back, `py_call_typed(mode_entry)`, is no crossing: BYNAME_RES)
+                             r"|\bpy_call(?:_typed)?\(\s*(?!(?:mode|vendor)_entry\b)\w*entry\b"
+                             r"|\bpy_call(?:_typed)?\(\s*py_item\(\s*metrics\s*,")
+
+
+#: (lane TOOL3) a call of ANOTHER estimator's public operation through its connected plan (`msel_estimator_call(best,
+#: method, (X,))`, bindings/msel_estimator_native_door.mojo; `prep_estimator_call(est, "fit", ...)`,
+#: bindings/prep_native_estimator_door.mojo): that estimator's own door, counted on its own row
+ESTIMATOR_CALL_RE = re.compile(r"(?<![\w.])(?<!def )(\w*estimator_call)\(")
+
+
+def _composition(repo, path, body):
+    """ADAPTER COMPOSITION (orchestrator standard, wave 6, lane TOOL3: "a class whose door only sequences calls to
+    OTHER estimators' public operations and makes typed calls for its own arithmetic is CONVERTED"; Bagging /
+    AdaBoost settled so, pyout-w6-FW-TB-RESULT.md; the searches and RFE read so by lane MSL,
+    pyout-w6-MSL-RESULT.md:165-183). Both halves, read from the source: (1) the branch, within MEMBER_DEPTH calls,
+    calls another estimator's public operation (ESTIMATOR_CALL_RE), whose own door is not entered (it is that
+    estimator's row); (2) everything else it reaches does no untyped work (UNTYPED_WORK_RE without the estimator
+    call). 'composition (n typed calls)' or None."""
+    seen, frontier, texts, driven, called = set(), [(path, body)], [body], False, set()
+    for _ in range(MEMBER_DEPTH):  # glue: a fixed call depth from one door branch
+        nxt = []
+        for p, t in frontier:
+            if ESTIMATOR_CALL_RE.search(t):
+                driven = True
+            stop = set(ESTIMATOR_CALL_RE.findall(t))
+            for c in _calls(t):
+                if c in stop:
+                    continue
+                r = _resolve(repo, p, c)
+                if r is None:
+                    continue
+                if r[0] == "core":
+                    called.add(r[1:])
+                    continue
+                if r[1:] in seen or r[1] in SANCTIONED_FILES:
+                    continue
+                seen.add(r[1:])
+                b = _strip_caller_arms(_body(repo, r[1], r[2]))
+                texts.append(b)
+                nxt.append((r[1], b))
+        frontier = nxt
+    if not driven:
+        return None
+    for t in texts:
+        for line in t.splitlines():
+            if UNTYPED_WORK_RE.search(ESTIMATOR_CALL_RE.sub("", line)):
+                return None
+    return "composition (%d typed calls)" % len(called)
 
 
 def _typed_calls(repo, path, body, far):
@@ -2100,7 +2148,7 @@ def _typed_calls(repo, path, body, far):
     otherwise. Python objects handled around the calls are UNPACK / PACK. Limit (stated, never hidden): computation
     on Python objects with no float read is not seen here either."""
     if UNTYPED_WORK_RE.search(body) or any(UNTYPED_WORK_RE.search(b) for _, _, b in far):
-        return None
+        return _composition(repo, path, body)
     called = set()
     for p, t in [(path, body)] + [(f, b) for f, _, b in far]:
         for c in _calls(t):
