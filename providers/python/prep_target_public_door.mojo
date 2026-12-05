@@ -310,6 +310,17 @@ def target_public_fit(model: PythonObject, values: PythonObject, y: PythonObject
             call.y = MemberMatrix(Int(py=classical_address(target.view)), target.size, 1,
                                   MEMBER_F64 if f64 else MEMBER_F32)
             y_pin = target.view
+            if f64:
+                # Audit lane A6g (class B, the GIL rule): the door's `_all_integral` (f2ed0dbf1e :2259-2263) copied a
+                # float64 target's n x 2 words into a fresh float32-word Array WITH THE GIL HELD and its GIL-released
+                # run read that copy, never the caller's words (a float32 one it read in place, as here). The copy
+                # is made here again, as the door made it (one O(n) copy per such fit, the door's), and is the record
+                # the run reads and pins.
+                var words = classical_typed(Python.tuple(target.size * 2), "<f4", run["output_context"])
+                unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(words))),
+                              src=f32_ptr(Int(py=classical_address(target.view))), count=target.size * 2)
+                call.y = MemberMatrix(Int(py=classical_address(words)), target.size, 1, MEMBER_F64)
+                y_pin = words
         prep_member_call_pinned(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], y_pin, PythonObject(None),
                                 run)
         var codes = Int(py=fit_arena[1]) + 4 * Int(call.value) if capture else 0
