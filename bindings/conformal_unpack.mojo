@@ -15,6 +15,7 @@ from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
 from core.host_finite_scan import host_all_finite_f64
 from conformal.common import F64P, U8P, I32P, CONFORMAL_MAX_ROWS, first_bad_code, first_not_positive
+from conformal.door_run import conf_level_outside
 from bindings.py_scalars import builtin_types
 
 #: The conformal family runs on the host cores and on the device from one set of bodies (conformal/words.mojo; lane
@@ -107,10 +108,11 @@ def conf_levels(value: PythonObject, who: String, context: PythonObject) raises 
     if levels.n < 1:
         raise Error("ValueError: " + who + ": confidence_level must hold at least one level")
     var p = levels.ptr()
-    for l in range(levels.n):  # small-loop(confidence levels: a handful)
-        if not (p[l] > 0.0 and p[l] < 1.0):
-            raise Error("ValueError: " + who + ": confidence_level must be strictly between 0 and 1, got "
-                        + String(p[l]))
+    # RUN: conformal/door_run.mojo `conf_level_outside` (this check, moved there unchanged, lane L9m wave 6)
+    var bad = conf_level_outside(p, levels.n)
+    if bad >= 0:
+        raise Error("ValueError: " + who + ": confidence_level must be strictly between 0 and 1, got "
+                    + String(p[bad]))
     return levels^
 
 

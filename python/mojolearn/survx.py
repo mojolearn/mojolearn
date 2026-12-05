@@ -344,7 +344,6 @@ class CauseSpecificCoxFitter(_CheckMixin):
     # fault-verify, 2026-12-02: without it `check` looked for a save and compared nothing)
     _mojolearn_device = True
 
-    # py-out-owed: bindings/survx_cr_door.mojo:271 per-cause Cox fits composed through Python objects in the door
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties="efron", device=None):
         self.penalizer = penalizer
         self.l1_ratio = l1_ratio

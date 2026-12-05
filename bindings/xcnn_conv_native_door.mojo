@@ -35,6 +35,9 @@ from x_cnn.conv_run import (
     conv_run_forward_m, conv_run_backward, conv_run_backward_m, conv_run_chan_copy_m, conv_run_map2_m,
     conv_run_relu_forward, conv_run_relu_backward, conv_run_add,
 )
+from x_cnn.conv_groups_run import (
+    conv_groups_forward_host, conv_groups_backward_host, conv_groups_forward_dev, conv_groups_backward_dev,
+)
 from bindings.py_optional import py_present
 from bindings.xcnn_keys_unpack import (
     xcnn_keys, XCNN_OPN_BN_INIT, XCNN_OPN_BN_TRAIN, XCNN_OPN_BLOCK_BACKWARD, XCNN_OPN_BLOCK_FIT, XCNN_OPN_BLOCK_FORWARD, XCNN_OPN_BLOCK_INIT,
@@ -131,34 +134,9 @@ def _zeros(shape: List[Int], context: PythonObject) raises -> PythonObject:
     return xcnn_host_f32(shape, context)
 
 
-def _channels(source: PythonObject, start: Int, count: Int, context: PythonObject) raises -> PythonObject:
-    # Copy one NCHW channel group without ndarray slicing or assignment hooks.
-    var shape = xcnn_shape(source)
-    var out = xcnn_host_f32([shape[0], count, shape[2], shape[3]], context)
-    var src = Int(py=xcnn_addr(source))
-    var dst = Int(py=xcnn_addr(out))
-    conv_run_take_channels(dst, src, shape, start, count)
-    _ = source
-    _ = out
-    return out
-
-
-def _put_channels(dest: PythonObject, start: Int, count: Int, source: PythonObject) raises:
-    var shape = xcnn_shape(dest)
-    var src = Int(py=xcnn_addr(source))
-    var dst = Int(py=xcnn_addr(dest))
-    conv_run_put_channels(dst, src, shape, start, count)
-    _ = source
-    _ = dest
-
-
-def _copy_words(dest: PythonObject, offset: Int, source: PythonObject, count: Int) raises:
-    if count:
-        var dst = Int(py=xcnn_addr(dest))
-        var src = Int(py=xcnn_addr(source))
-        conv_run_copy_words(dst, offset, src, count)
-    _ = source
-    _ = dest
+# Lane typed-core-L9 (wave 6): `_channels`, `_put_channels` and `_copy_words` (a new Python Array per channel group,
+# its placement and the gradient pieces' copies) are deleted with the door's group loops; the grouped conv runs in
+# x_cnn/conv_groups_run.mojo over whole buffers (rg: no other caller).
 
 
 def _conv_init(layer: PythonObject, args: PythonObject, one: Bool, context: PythonObject) raises -> PythonObject:
@@ -328,26 +306,14 @@ def _conv_backward_host(layer: PythonObject, fields: PythonObject, entries: Pyth
     var db = xcnn_host_f32([og * groups], context)
     var per = xcnn_size(ws) // groups
     var key = xcnn_ref(entries)
-    for group in range(groups):  # driver-loop: one numerical engine call per convolution group
-        var xg = xp if groups == 1 else _channels(xp, group * cg, cg, context)
-        var gg = g if groups == 1 else _channels(g, group * og, og, context)
-        var wg = xcnn_slice_f32(w, group * per, per, context)
-        var dxg = dxp if groups == 1 else xcnn_host_f32([ps[0], cg, ps[2], ps[3]], context)
-        var dwg = xcnn_host_f32([per], context)
-        var dbg = xcnn_host_f32([og], context)
-        var addrs: List[Int] = [xcnn_ptr(xg), xcnn_ptr(wg), xcnn_ptr(gg), xcnn_ptr(dxg), xcnn_ptr(dwg), xcnn_ptr(dbg)]
-        with GILReleased(py):
-            conv_run_backward(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], prm)
-        _ = dwg
-        _ = dbg
-        if groups > 1:
-            _put_channels(dxp, group * cg, cg, dxg)
-        _copy_words(dw, group * per, dwg, per)
-        _copy_words(db, group * og, dbg, og)
-        _ = xg
-        _ = gg
-        _ = wg
-        _ = dxg
+    # RUN: every group in one typed call over whole buffers (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6:
+    # was a door loop allocating Python Arrays per group for the channels, weight slice and gradient pieces)
+    var addrs: List[Int] = [xcnn_ptr(xp), xcnn_ptr(w), xcnn_ptr(g), xcnn_ptr(dxp), xcnn_ptr(dw), xcnn_ptr(db)]
+    var gs = xcnn_shape(g)
+    with GILReleased(py):
+        conv_groups_backward_host(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], ps, gs, groups, cg,
+                                  og, per, prm)
+    _ = xp  # keep the Python objects alive through the native call above
     var dx = dxp
     if _explicit(fields):
         dx = xcnn_host_f32(xs, context)
@@ -433,22 +399,16 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
         var dxgw = xcnn_word(dxg)
         var dxw = xcnn_word(dxp.h)
         var key = xcnn_ref(entries)
-        for group in range(groups):  # driver-loop: one launch sequence per convolution group
-            var wg = xcnn_slice_f32(w, group * per, per, context)
-            var dwg = xcnn_host_f32([per], context)
-            var dbg = xcnn_host_f32([og], context)
-            var hosts: List[Int] = [xcnn_ptr(wg), xcnn_ptr(dwg), xcnn_ptr(dbg)]
-            with GILReleased(py):
-                conv_run_chan_copy_m(key, xw, xgw, ps, inc, groups, group, 0)
-            with GILReleased(py):
-                conv_run_chan_copy_m(key, gw, ggw, shape, outc, groups, group, 0)
-            with GILReleased(py):
-                conv_run_backward_m(key, xgw, hosts[0], ggw, dxgw, hosts[1], hosts[2], 13, prm)
-            with GILReleased(py):
-                conv_run_chan_copy_m(key, dxgw, dxw, ps, inc, groups, group, 1)
-            _copy_words(dw, group * per, dwg, per)
-            _copy_words(db, group * og, dbg, og)
-            _ = wg
+        # RUN: every group in one typed call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
+        # copying each group's weight slice into a new host Array and its gradients through fresh pieces), the weight
+        # read and the gradients written in place in their rows
+        var hosts: List[Int] = [xcnn_ptr(w), xcnn_ptr(dw), xcnn_ptr(db)]
+        with GILReleased(py):
+            conv_groups_backward_dev(key, xw, xgw, gw, ggw, dxgw, dxw, hosts[0], hosts[1], hosts[2], ps, shape, inc,
+                                     outc, groups, og, per, prm)
+        # the weight snapshot (a converted copy when weight_ was not float32 C order) is read by address inside the
+        # call above: named again here (the old per-group loop named it in every iteration)
+        _ = w
         _save_gradients(fields, dw, db, context)
     var dx = dxp
     if _explicit(fields):
@@ -577,14 +537,8 @@ def _check_x(fields: PythonObject, shape: List[Int]) raises:
     conv_run_check_channels(shape[1], Int(py=py_item(fields, nk[].k_in_channels)))
 
 
-def _host_rows(source: PythonObject, start: Int, stop: Int, context: PythonObject) raises -> PythonObject:
-    """`np.ascontiguousarray(source[start:stop], np.float32)`."""
-    var a = source
-    var shape = xcnn_shape(a)
-    var width = conv_run_row_width(shape)
-    var out = xcnn_slice_f32(a, start * width, (stop - start) * width, context)
-    shape[0] = stop - start
-    return xcnn_reshape(out, shape, context)
+# Lane typed-core-L9 (wave 6): `_host_rows` (a copy of a group's weight rows into a new Array) is deleted; the grouped
+# conv reads the rows in place (x_cnn/conv_groups_run.mojo; rg: no other caller).
 
 
 # ---------------------------------------------------------------- pinned weights (G3)
@@ -769,18 +723,17 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
         var ygw = xcnn_word(yg)
         var ow = xcnn_word(out.h)
         var key = xcnn_ref(entries)
-        for g in range(groups):  # driver-loop: over convolution groups
-            var wg = _host_rows(values[0], g * og, (g + 1) * og, context)
-            var bg = _host_rows(values[1], g * og, (g + 1) * og, context)
-            var hosts: List[Int] = [xcnn_ptr(wg), xcnn_ptr(bg)]
-            with GILReleased(py):
-                conv_run_chan_copy_m(key, xw, xgw, ps, inc, groups, g, 0)
-            with GILReleased(py):
-                conv_run_forward_m(key, xgw, hosts[0], hosts[1], ygw, 9, prm)
-            _ = bg  # keep the Python object alive through the native call above
-            _ = wg  # keep the Python object alive through the native call above
-            with GILReleased(py):
-                conv_run_chan_copy_m(key, ygw, ow, oshape, outc, groups, g, 1)
+        # RUN: every group in one typed call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
+        # copying each group's weight rows and bias into new host Arrays), the weight rows read in place
+        var w = values[0]
+        var bias = values[1]
+        var hosts: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias)]
+        var wrow = conv_run_row_width(xcnn_shape(w))
+        with GILReleased(py):
+            conv_groups_forward_dev(key, xw, xgw, ygw, ow, hosts[0], hosts[1], ps, oshape, inc, outc, groups, og, wrow,
+                                    prm)
+        _ = bias  # keep the Python objects alive through the native call above
+        _ = w
     _set(fields, "_x", x)
     _set(fields, "_xp", xp)
     return out
@@ -837,22 +790,18 @@ def xcnn_conv2d_forward_fields(layer: PythonObject, fields: PythonObject, x: Pyt
     var cg = Int(py=py_item(fields, nk[].k_in_channels)) // groups
     var og = Int(py=py_item(fields, nk[].k_out_channels)) // groups
     var key = xcnn_ref(entries)
-    for g in range(groups):  # driver-loop: over convolution groups
-        var xg = xp
-        if groups > 1:
-            xg = _channels(xp, g * cg, cg, context)
-        var wg = _host_rows(values[0], g * og, (g + 1) * og, context)
-        var bg = _host_rows(values[1], g * og, (g + 1) * og, context)
-        var yg = out if groups == 1 else xcnn_host_f32([xs[0], og, oshape[2], oshape[3]], context)
-        var addrs: List[Int] = [xcnn_ptr(xg), xcnn_ptr(wg), xcnn_ptr(bg), xcnn_ptr(yg)]
-        with GILReleased(py):
-            conv_run_forward(key, addrs[0], addrs[1], addrs[2], addrs[3], prm)
-        _ = yg  # keep the Python object alive through the native call above
-        _ = bg  # keep the Python object alive through the native call above
-        _ = wg  # keep the Python object alive through the native call above
-        _ = xg  # keep the Python object alive through the native call above
-        if groups > 1:
-            _put_channels(out, g * og, og, yg)
+    # RUN: every group in one typed call over whole buffers (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6:
+    # was a door loop allocating a Python Array per group for the channels, weight rows, bias and output)
+    var w = values[0]
+    var bias = values[1]
+    var addrs: List[Int] = [xcnn_ptr(xp), xcnn_ptr(w), xcnn_ptr(bias), xcnn_ptr(out)]
+    var wrow = conv_run_row_width(xcnn_shape(w))
+    with GILReleased(py):
+        conv_groups_forward_host(key, addrs[0], addrs[1], addrs[2], addrs[3], ps, oshape, groups, cg, og, wrow, prm)
+    _ = bias  # keep the Python objects alive through the native call above
+    _ = w
+    _ = xp
+    _ = out
     _set(fields, "_x", a)
     _set(fields, "_xp", xp)
     return out

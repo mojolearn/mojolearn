@@ -14,7 +14,6 @@ request on the chosen column (`surv_run`): every n-sized step on the host cores 
 same words. PACK: the fitted attributes as float64 Arrays on the estimator; a prediction as an Array.
 No module state.
 """
-from std.math import inf, sqrt
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_setattr, py_get, py_contains, py_setitem
@@ -27,8 +26,11 @@ from core.host_finite_scan import host_all_finite_f64
 from bindings.survival_unpack import (
     _Vec, _vec, _ones, _f64_out, _f64_out_n, _alpha, _events, _weights, surv_device, surv_image, surv_run,
 )
-from survival.common import F64P, I32P, WP, mul, expd, logd, tasks_for
-from survival.common import normal_quantile, normal_two_sided, chi2_sf, any_not_binary, any_at_or_after
+from survival.common import F64P, WP
+from survival.common import any_not_binary, any_at_or_after
+from survival.cox_door_run import (
+    CoxSummary, cox_fit_summary, cox_naive_variance_units, cox_aic_partial, cox_lr_test, cox_remap_strata,
+)
 from survival.km import km_sorted
 from survival.cox import (
     COX_EFRON, COX_BRESLOW, COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD, COX_CUMULATIVE_HAZARD, COX_SURVIVAL_FUNCTION,
@@ -36,10 +38,8 @@ from survival.cox import (
 )
 from survival.run import (
     CoxFitRequest, CoxPredictRequest, COX_OUT_LOGLIK, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS,
-    COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS, naive_variance,
+    COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS,
 )
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk
 
 #: the Cox model runs on the host cores and on the device (lane survival-3)
 comptime _COX_HAS_GPU = True
@@ -135,10 +135,73 @@ def _addr(values: List[Float64]) -> Int:
     return Int(values.unsafe_ptr())
 
 
-def survival_cox_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
-    """CoxPHFitter.fit: args = (model, X, durations, event_observed, strata, weights, cluster, robust,
-    initial_point, timeline, entry, fit_options, show_progress, batch_mode)."""
-    # UNPACK: every constructor field and argument, once, before any work
+struct CoxFitJob(Movable):
+    """An admitted CoxPHFitter fit (UNPACK done): the request's inputs and everything they point into, kept alive
+    until the job is dropped; the image of the call; the values PACK reads."""
+    var mods: NativeModules
+    var model: PythonObject
+    var alpha: Float64
+    var robust: Bool
+    var has_cluster: Bool
+    var has_strata: Bool
+    var k: Int
+    var n: Int
+    var p: Int
+    var strata_classes: PythonObject
+    var codes_array: PythonObject
+    var cluster_array: PythonObject
+    var timeline: PythonObject
+    var image: PythonObject
+    var xm: _Mat
+    var dur: _Vec
+    var ev: _Vec
+    var wt: _Vec
+    var ent: _Vec
+    var ones: List[Float64]
+    var dummy_codes: List[Int32]
+    var dummy_entry: List[Float64]
+    var beta0: List[Float64]
+    var pen: List[Float64]
+    var req: CoxFitRequest
+
+    def __init__(out self, var mods: NativeModules, model: PythonObject, alpha: Float64, robust: Bool,
+                 has_cluster: Bool, has_strata: Bool, k: Int, n: Int, p: Int, strata_classes: PythonObject,
+                 codes_array: PythonObject, cluster_array: PythonObject, timeline: PythonObject, image: PythonObject,
+                 var xm: _Mat, var dur: _Vec, var ev: _Vec, var wt: _Vec, var ent: _Vec, var ones: List[Float64],
+                 var dummy_codes: List[Int32], var dummy_entry: List[Float64], var beta0: List[Float64],
+                 var pen: List[Float64], req: CoxFitRequest):
+        self.mods = mods^
+        self.model = model
+        self.alpha = alpha
+        self.robust = robust
+        self.has_cluster = has_cluster
+        self.has_strata = has_strata
+        self.k = k
+        self.n = n
+        self.p = p
+        self.strata_classes = strata_classes
+        self.codes_array = codes_array
+        self.cluster_array = cluster_array
+        self.timeline = timeline
+        self.image = image
+        self.xm = xm^
+        self.dur = dur^
+        self.ev = ev^
+        self.wt = wt^
+        self.ent = ent^
+        self.ones = ones^
+        self.dummy_codes = dummy_codes^
+        self.dummy_entry = dummy_entry^
+        self.beta0 = beta0^
+        self.pen = pen^
+        self.req = req.copy()
+
+
+def cox_fit_admit(args: PythonObject, context: PythonObject) raises -> CoxFitJob:
+    """UNPACK of CoxPHFitter.fit: args = (model, X, durations, event_observed, strata, weights, cluster, robust,
+    initial_point, timeline, entry, fit_options, show_progress, batch_mode); every constructor field and argument,
+    once, before any work, and the request's inputs. The addresses in the request point into the job's own fields
+    (List heap buffers and admitted arrays, which a move does not relocate)."""
     var mods = NativeModules()
     var b = mods.module("builtins")
     var who = String("CoxPHFitter")
@@ -266,18 +329,7 @@ def survival_cox_fit(args: PythonObject, context: PythonObject) raises -> Python
     var pen = _penalties(family_raw_get(model, "penalizer"), p, b, context)
     var image = surv_image(device, context, "mojolearn.CoxPHFitter", b)
     var ones = _ones(n if (ev.address == 0 or wt.address == 0) else 0)
-    # the request and the buffers RUN writes (the baseline's at most n unique durations x k strata)
-    var out_mean = List[Float64](length=p, fill=0.0)
-    var out_std = List[Float64](length=p, fill=0.0)
-    var out_beta = List[Float64](length=p, fill=0.0)
-    var out_grad = List[Float64](length=p, fill=0.0)
-    var out_hess = List[Float64](length=p * p, fill=0.0)
-    var out_variance = List[Float64](length=p * p, fill=0.0)
-    var out_times = List[Float64](unsafe_uninit_length=n)
-    var out_hazard = List[Float64](unsafe_uninit_length=n * k)
-    var out_cumulative = List[Float64](unsafe_uninit_length=n * k)
-    var out_survival = List[Float64](unsafe_uninit_length=n * k)
-    var out_scalars = List[Float64](length=COX_OUT_WORDS, fill=0.0)
+    # the request's inputs (its output addresses are set per RUN, `cox_fit_run`)
     var req = CoxFitRequest()
     req.n = n
     req.p = p
@@ -302,90 +354,126 @@ def survival_cox_fit(args: PythonObject, context: PythonObject) raises -> Python
     req.precision = precision
     req.r_precision = r_precision
     req.max_steps = max_steps
-    req.out_mean = _addr(out_mean)
-    req.out_std = _addr(out_std)
-    req.out_beta = _addr(out_beta)
-    req.out_grad = _addr(out_grad)
-    req.out_hess = _addr(out_hess)
-    req.out_variance = _addr(out_variance)
-    req.out_times = _addr(out_times)
-    req.out_hazard = _addr(out_hazard)
-    req.out_cumulative = _addr(out_cumulative)
-    req.out_survival = _addr(out_survival)
-    req.out_scalars = _addr(out_scalars)
-    var words = req.write()
+    return CoxFitJob(mods^, model, alpha, robust, has_cluster, has_strata, k, n, p, strata_classes, codes_array,
+                     cluster_array, timeline, image, xm^, dur^, ev^, wt^, ent^, ones^, dummy_codes^, dummy_entry^,
+                     beta0^, pen^, req)
+
+
+struct CoxFitOut(Movable):
+    """The buffers one RUN writes (the baseline's at most n unique durations x k strata); fresh per RUN, as the
+    single-call door allocated them."""
+    var out_mean: List[Float64]
+    var out_std: List[Float64]
+    var out_beta: List[Float64]
+    var out_grad: List[Float64]
+    var out_hess: List[Float64]
+    var out_variance: List[Float64]
+    var out_times: List[Float64]
+    var out_hazard: List[Float64]
+    var out_cumulative: List[Float64]
+    var out_survival: List[Float64]
+    var out_scalars: List[Float64]
+
+    def __init__(out self, n: Int, p: Int, k: Int):
+        self.out_mean = List[Float64](length=p, fill=0.0)
+        self.out_std = List[Float64](length=p, fill=0.0)
+        self.out_beta = List[Float64](length=p, fill=0.0)
+        self.out_grad = List[Float64](length=p, fill=0.0)
+        self.out_hess = List[Float64](length=p * p, fill=0.0)
+        self.out_variance = List[Float64](length=p * p, fill=0.0)
+        self.out_times = List[Float64](unsafe_uninit_length=n)
+        self.out_hazard = List[Float64](unsafe_uninit_length=n * k)
+        self.out_cumulative = List[Float64](unsafe_uninit_length=n * k)
+        self.out_survival = List[Float64](unsafe_uninit_length=n * k)
+        self.out_scalars = List[Float64](length=COX_OUT_WORDS, fill=0.0)
+
+
+def cox_fit_run(mut job: CoxFitJob, events: Int) raises -> CoxFitOut:
+    """RUN of the admitted fit (survival/run.mojo through `surv_run`, on the admitted column) into fresh output
+    buffers. `events` 0: the admitted events (or ones); else the address of n float64 0/1 words the caller keeps alive
+    through the call (CauseSpecificCoxFitter's indicator of one cause, lane typed-core-L9 wave 6)."""
+    var o = CoxFitOut(job.n, job.p, job.k)
+    if events != 0:
+        job.req.e = events
+    job.req.out_mean = _addr(o.out_mean)
+    job.req.out_std = _addr(o.out_std)
+    job.req.out_beta = _addr(o.out_beta)
+    job.req.out_grad = _addr(o.out_grad)
+    job.req.out_hess = _addr(o.out_hess)
+    job.req.out_variance = _addr(o.out_variance)
+    job.req.out_times = _addr(o.out_times)
+    job.req.out_hazard = _addr(o.out_hazard)
+    job.req.out_cumulative = _addr(o.out_cumulative)
+    job.req.out_survival = _addr(o.out_survival)
+    job.req.out_scalars = _addr(o.out_scalars)
+    var words = job.req.write()
     # RUN
-    surv_run(image, words)
+    surv_run(job.image, words)
     _ = words^
-    _ = xm^
-    _ = ev^
-    _ = wt^
-    _ = ent^
-    _ = len(ones)
-    _ = len(dummy_codes)
-    _ = len(dummy_entry)
-    _ = len(beta0)
-    _ = len(pen)
-    _ = codes_array
-    _ = cluster_array
-    mods.released()
+    job.mods.released()
+    return o^
+
+
+def survival_cox_fit(args: PythonObject, context: PythonObject) raises -> PythonObject:
+    """CoxPHFitter.fit: args = (model, X, durations, event_observed, strata, weights, cluster, robust,
+    initial_point, timeline, entry, fit_options, show_progress, batch_mode). UNPACK (`cox_fit_admit`), RUN
+    (`cox_fit_run`), PACK (`cox_fit_pack`), in that order, as one function did before (lane typed-core-L9 wave 6
+    split it so CauseSpecificCoxFitter admits once and runs per cause)."""
+    var job = cox_fit_admit(args, context)
+    var model = job.model
+    var o = cox_fit_run(job, 0)
+    _ = cox_fit_pack(job, model, o.out_mean, o.out_std, o.out_beta, o.out_grad, o.out_hess, o.out_variance,
+                     o.out_times, o.out_hazard, o.out_cumulative, o.out_survival, o.out_scalars, context)
+    _ = job^
+    _ = o^
+    return model
+
+
+def cox_fit_pack(mut job: CoxFitJob, model: PythonObject, out_mean: List[Float64], out_std: List[Float64],
+                 out_beta: List[Float64], out_grad: List[Float64], out_hess: List[Float64],
+                 out_variance: List[Float64], out_times: List[Float64], out_hazard: List[Float64],
+                 out_cumulative: List[Float64], out_survival: List[Float64], out_scalars: List[Float64],
+                 context: PythonObject) raises -> CoxSummary:
+    """PACK of one RUN onto `model` (CoxPHFitter's fitted attributes, the old door's order); returns the summary
+    (params_ and standard_errors_ among it) for a caller that composes fits."""
+    var p = job.p
+    var k = job.k
+    var n = job.n
+    var alpha = job.alpha
+    var robust = job.robust
+    var has_cluster = job.has_cluster
+    var has_strata = job.has_strata
+    var timeline = job.timeline
+    var strata_classes = job.strata_classes
     # PACK
-    var am = mods.module("array")
-    var params = List[Float64](length=p, fill=0.0)
-    var hr = List[Float64](length=p, fill=0.0)
-    var se = List[Float64](length=p, fill=0.0)
-    var z = List[Float64](length=p, fill=0.0)
-    var pv = List[Float64](length=p, fill=0.0)
-    var ci = List[Float64](length=2 * p, fill=0.0)
-    var q = normal_quantile(1.0 - alpha / 2.0)
-    var lo = List[Float64](length=p, fill=0.0)
-    var hi = List[Float64](length=p, fill=0.0)
-    var elo = List[Float64](length=p, fill=0.0)
-    var ehi = List[Float64](length=p, fill=0.0)
-    var nlp = List[Float64](length=p, fill=0.0)
-    var zero = List[Float64](length=p, fill=0.0)
-    for j in range(p):  # small-loop(p: coefficients)
-        params[j] = out_beta[j] / out_std[j]
-        hr[j] = expd(params[j])
-        se[j] = sqrt(out_variance[j * p + j])
-        z[j] = params[j] / se[j]
-        pv[j] = normal_two_sided(z[j])
-        lo[j] = params[j] - mul(q, se[j])
-        hi[j] = params[j] + mul(q, se[j])
-        ci[2 * j] = lo[j]
-        ci[2 * j + 1] = hi[j]
-        elo[j] = expd(lo[j])
-        ehi[j] = expd(hi[j])
-        nlp[j] = -logd(pv[j]) / logd(2.0) if pv[j] > 0.0 else inf[DType.float64]()
+    var am = job.mods.module("array")
+    # the per-coefficient statistics: survival/cox_door_run.mojo `cox_fit_summary` (moved there unchanged, lane
+    # typed-core-L9 wave 6)
+    var s = cox_fit_summary(out_beta, out_std, out_variance, p, alpha)
     var shape_p = Python.tuple(p)
-    py_setattr(model, "params_", _f64_out(params, shape_p, am, context))
-    py_setattr(model, "hazard_ratios_", _f64_out(hr, shape_p, am, context))
-    py_setattr(model, "standard_errors_", _f64_out(se, shape_p, am, context))
+    py_setattr(model, "params_", _f64_out(s.params, shape_p, am, context))
+    py_setattr(model, "hazard_ratios_", _f64_out(s.hr, shape_p, am, context))
+    py_setattr(model, "standard_errors_", _f64_out(s.se, shape_p, am, context))
     if robust or has_cluster:
-        # lifelines 0.30.3 coxph_fitter.py:1265, 2148-2153: the sandwich feeds only the standard errors (and from
-        # them the intervals, z and p); variance_matrix_ stays the naive -H^-1 / (std std^T). Robust fits only: the
-        # p x p inverse of the last (penalized) Hessian, once per fit.
-        var naive = naive_variance(out_hess, p)
-        for a in range(p):  # small-loop(p x p: back to the covariates' units)
-            for c in range(p):
-                naive[a * p + c] = naive[a * p + c] / mul(out_std[a], out_std[c])
+        # the naive variance in the covariates' units: survival/cox_door_run.mojo `cox_naive_variance_units`
+        var naive = cox_naive_variance_units(out_hess, out_std, p)
         py_setattr(model, "variance_matrix_", _f64_out(naive, Python.tuple(p, p), am, context))
     else:
         py_setattr(model, "variance_matrix_", _f64_out(out_variance, Python.tuple(p, p), am, context))
-    py_setattr(model, "confidence_intervals_", _f64_out(ci, Python.tuple(p, 2), am, context))
+    py_setattr(model, "confidence_intervals_", _f64_out(s.ci, Python.tuple(p, 2), am, context))
     var summary = Python.dict()
     var pct = _percent(alpha)
-    py_setitem(summary, PythonObject("coef"), _f64_out(params, shape_p, am, context))
-    py_setitem(summary, PythonObject("exp(coef)"), _f64_out(hr, shape_p, am, context))
-    py_setitem(summary, PythonObject("se(coef)"), _f64_out(se, shape_p, am, context))
-    py_setitem(summary, PythonObject("coef lower " + pct), _f64_out(lo, shape_p, am, context))
-    py_setitem(summary, PythonObject("coef upper " + pct), _f64_out(hi, shape_p, am, context))
-    py_setitem(summary, PythonObject("exp(coef) lower " + pct), _f64_out(elo, shape_p, am, context))
-    py_setitem(summary, PythonObject("exp(coef) upper " + pct), _f64_out(ehi, shape_p, am, context))
-    py_setitem(summary, PythonObject("cmp to"), _f64_out(zero, shape_p, am, context))
-    py_setitem(summary, PythonObject("z"), _f64_out(z, shape_p, am, context))
-    py_setitem(summary, PythonObject("p"), _f64_out(pv, shape_p, am, context))
-    py_setitem(summary, PythonObject("-log2(p)"), _f64_out(nlp, shape_p, am, context))
+    py_setitem(summary, PythonObject("coef"), _f64_out(s.params, shape_p, am, context))
+    py_setitem(summary, PythonObject("exp(coef)"), _f64_out(s.hr, shape_p, am, context))
+    py_setitem(summary, PythonObject("se(coef)"), _f64_out(s.se, shape_p, am, context))
+    py_setitem(summary, PythonObject("coef lower " + pct), _f64_out(s.lo, shape_p, am, context))
+    py_setitem(summary, PythonObject("coef upper " + pct), _f64_out(s.hi, shape_p, am, context))
+    py_setitem(summary, PythonObject("exp(coef) lower " + pct), _f64_out(s.elo, shape_p, am, context))
+    py_setitem(summary, PythonObject("exp(coef) upper " + pct), _f64_out(s.ehi, shape_p, am, context))
+    py_setitem(summary, PythonObject("cmp to"), _f64_out(s.zero, shape_p, am, context))
+    py_setitem(summary, PythonObject("z"), _f64_out(s.z, shape_p, am, context))
+    py_setitem(summary, PythonObject("p"), _f64_out(s.pv, shape_p, am, context))
+    py_setitem(summary, PythonObject("-log2(p)"), _f64_out(s.nlp, shape_p, am, context))
     py_setattr(model, "summary", summary)
     var u_count = Int(out_scalars[COX_OUT_TIMES])
     var shape_b = Python.tuple(u_count, k) if has_strata else Python.tuple(u_count)
@@ -404,7 +492,7 @@ def survival_cox_fit(args: PythonObject, context: PythonObject) raises -> Python
     var ll = out_scalars[COX_OUT_LOGLIK]
     py_setattr(model, "log_likelihood_", PythonObject(ll))
     py_setattr(model, "log_likelihood_null_", PythonObject(out_scalars[COX_OUT_LL_NULL]))
-    py_setattr(model, "AIC_partial_", PythonObject(-2.0 * ll + 2.0 * Float64(p)))
+    py_setattr(model, "AIC_partial_", PythonObject(cox_aic_partial(ll, p)))
     py_setattr(model, "concordance_index_", PythonObject(out_scalars[COX_OUT_CINDEX]))
     py_setattr(model, "iterations_", PythonObject(Int(out_scalars[COX_OUT_ITERATIONS])))
     py_setattr(model, "converged_", PythonObject(out_scalars[COX_OUT_CONVERGED] != 0.0))
@@ -413,12 +501,11 @@ def survival_cox_fit(args: PythonObject, context: PythonObject) raises -> Python
     py_setattr(model, "n_samples_", PythonObject(n))
     py_setattr(model, "n_features_in_", PythonObject(p))
     py_setattr(model, "n_events_", PythonObject(Int(out_scalars[COX_OUT_EVENTS] + 0.5)))
-    _ = dur^
     _ = len(out_times)
     _ = len(out_hazard)
     _ = len(out_cumulative)
     _ = len(out_survival)
-    return model
+    return s^
 
 
 def _strata_codes(model: PythonObject, word: PythonObject, m: Int, context: PythonObject,
@@ -444,17 +531,9 @@ def _strata_codes(model: PythonObject, word: PythonObject, m: Int, context: Pyth
             raise Error("ValueError: CoxPHFitter: stratum " + String(py_call(b.repr, classes[c]))
                         + " was not seen in fit")
         mapped[c] = Int32(Int(py=py_call(fitted_index, classes[c])))
-    var cp = I32P(unsafe_from_address=Int(py=classical_address(labels.codes)))
-    var mp = I32P(unsafe_from_address=Int(mapped.unsafe_ptr()))
-    var dst = I32P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var units = tasks_for(m, m)
-    var chunk = host_predict_chunk(m, units)
-
-    def remap(unit: Int) {imm m, imm chunk, imm cp, imm mp, imm dst}:
-        for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            dst[i] = mp[Int(cp[i])]
-
-    host_parallelize(remap, units)
+    # every row's code to the fitted stratum: survival/cox_door_run.mojo `cox_remap_strata` (moved there unchanged,
+    # lane typed-core-L9 wave 6)
+    cox_remap_strata(Int(py=classical_address(labels.codes)), Int(mapped.unsafe_ptr()), Int(out.unsafe_ptr()), m)
     _ = len(mapped)
     _ = labels^
     return out^
@@ -476,9 +555,9 @@ def survival_cox_predict(args: PythonObject, context: PythonObject) raises -> Py
         var ll = Float64(py=family_raw_get(model, "log_likelihood_"))
         var ll0 = Float64(py=family_raw_get(model, "log_likelihood_null_"))
         var dof = Int(py=family_raw_get(model, "n_features_in_"))
-        var stat = 2.0 * (ll - ll0)
-        py_setattr(result, "test_statistic", PythonObject(stat))
-        py_setattr(result, "p_value", PythonObject(chi2_sf(stat, dof)))
+        var lr = cox_lr_test(ll, ll0, dof)  # survival/cox_door_run.mojo (moved unchanged, lane typed-core-L9 wave 6)
+        py_setattr(result, "test_statistic", PythonObject(lr[0]))
+        py_setattr(result, "p_value", PythonObject(lr[1]))
         py_setattr(result, "degrees_of_freedom", PythonObject(dof))
         py_setattr(result, "test_name", PythonObject("log-likelihood ratio test"))
         py_setattr(result, "null_distribution", PythonObject("chi squared"))

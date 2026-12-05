@@ -2,8 +2,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """CPU binding for `_mojolearn_x_statespace` (`mojolearn.statespace`, lane nf-kalman, 2026-12-01; release family
 statespace). HOST ONLY: no DeviceContext, no kernel launch. The GPU binding's export names and contract:
-`x_statespace_call` is the same door (bindings/statespace_door.mojo), `x_statespace_run` runs the host column
-(statespace/host.mojo: the same bodies, the filters split across the host's cores). It routes
+`x_statespace_call` is the same door (bindings/statespace_door.mojo), `statespace_native_api_v1`
+(statespace/host_native_entry.mojo, operation 0) runs the host column for a GPU image's door (statespace/host.mojo:
+the same bodies, the filters split across the host's cores), and `x_statespace_run` runs the same body by name for
+the build gate only. It routes
 `_mojolearn_x_statespace` on a CPU-only install and serves device="cpu" beside a GPU set. The sabotage arm
 (-D MOJOLEARN_HOST_SABOTAGE=1) is statespace/host.mojo `SS_HOST_SABOTAGE`. Module state: none.
 """
@@ -19,10 +21,13 @@ from bindings.admitted_buffer_pin_owner_unpack import admitted_buffer_pin_pins
 from bindings.native_owner_registry_unpack import register_native_owner_type
 from statespace.request import ss_request_read
 from statespace.host import ss_run_host, SS_HOST_SABOTAGE
+from statespace.host_native_entry import STATESPACE_HOST_NATIVE_API
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 
 def x_statespace_run_binding(words: PythonObject, count: PythonObject) raises -> PythonObject:
-    """RUN on the host column: the request of `count` Int64 words at address `words`; None or the error's text."""
+    """RUN on the host column: the request of `count` Int64 words at address `words`; None or the error's text. The
+    build gate's probe; a door reaches this image through its `statespace_native_api_v1` table instead."""
     var address = Int(py=words)
     var n = Int(py=count)
     var failure = String("")
@@ -34,6 +39,12 @@ def x_statespace_run_binding(words: PythonObject, count: PythonObject) raises ->
     if failure != "":
         return PythonObject(failure)
     return PythonObject(None)
+
+
+def statespace_native_api_v1_binding() raises -> PythonObject:
+    """The image's typed table (statespace/host_native_entry.mojo) as a descriptor capsule."""
+    var api = STATESPACE_HOST_NATIVE_API.get_or_create_ptr()
+    return neural_descriptor_capsule(api[].name, api[].entries)
 
 
 def x_statespace_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:
@@ -71,6 +82,7 @@ def build__mojolearn_x_statespace_host() -> PythonObject:
         register_admitted_buffer_pin(m)
         m.def_py_c_function(x_statespace_c, "x_statespace_call")
         m.def_function[x_statespace_run_binding]("x_statespace_run")
+        m.def_function[statespace_native_api_v1_binding]("statespace_native_api_v1")
         m.def_function[entry_numeric_mode]("x_statespace_numeric_mode")
         m.def_function[entry_host_vendor]("x_statespace_vendor")
         var published = m.finalize()

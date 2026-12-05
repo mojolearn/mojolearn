@@ -35,8 +35,6 @@ from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
 from std.python._cpython import PyObjectPtr, GILReleased
 from bindings.py_error_raise import native_error_raise_ctx, ERR_NOT_FITTED_CTX, ERR_TYPE, ERR_RUNTIME
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work
 from bindings.py_balanced import py_call, py_setattr, py_item, py_type, py_contains
 from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
@@ -60,7 +58,10 @@ from core.device_route import DEVICE_INSTALL, device_code, device_refusal
 from core.function_device import function_device_decide
 from nlme.saem_types import SaemFitResult
 from bindings.nlme_saem_unpack import SAEM_PARAMETERS, saem_parameter_names, saem_settings, saem_pack
-from checks.numerics import identical_mul64, identical_log64
+from nlme.pack_run import (
+    nlme_scatter_word, nlme_rows_words, nlme_scatter_replicates, nlme_fitted_etas, nlme_omega_se_words,
+    nlme_fit_criteria,
+)
 from bindings.nlme_nmtran_door import nmtran_read, nmtran_from, nmtran_to, nmtran_pack_fit
 
 comptime NLME_OP_INITIALIZE = 0
@@ -72,9 +73,7 @@ comptime NLME_OP_READ_NMTRAN = 4
 comptime NLME_OP_FROM_NMTRAN = 5
 comptime NLME_OP_TO_NMTRAN = 6
 
-comptime _NLME_PI = Float64(3.141592653589793)   # nlme/saem_driver.mojo `_PI` (the log-likelihood constant)
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 #: The constructor's parameters, in its order (python/mojolearn/_pmx_estimator.py): the
 #: family's 15 (lane nlme-2's covariance_matrix and device included), then
@@ -557,43 +556,28 @@ def _vec64(values: List[Float64], lo: Int, n: Int, context: PythonObject) raises
 
 
 def _scatter(dg: List[Float32], stride: Int, order: List[Int], word: Int, context: PythonObject) raises -> PythonObject:
-    """Word `word` of every sorted record (`stride` words each), back in
-    input order (parallel over chunks)."""
+    """PACK: a new float32 Array of word `word` of every sorted record (`stride` words each), back in input order;
+    RUN is nlme/pack_run.mojo `nlme_scatter_word` (moved there unchanged, lane typed-core-L9 wave 6), the GIL
+    released as before."""
     var n = len(order)
     var arr = admitted_storage(Python.tuple(n), "<f4", context)
-    var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
-    var src = _F32P(unsafe_from_address=Int(dg.unsafe_ptr()))
-    var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
-    # the host's task count with its grain floor (perf-audit-12: was capped at 64 tasks whatever the host's cores)
-    var tasks = max(1, host_predict_task_count_work(n, n))
-    var chunk = (n + tasks - 1) // tasks
-
-    def task(t: Int) {imm dst, imm src, imm op, imm chunk, imm n, imm word, imm stride}:
-        for p in range(t * chunk, min(n, t * chunk + chunk)):  # driver-loop: over one chunk's records (parallel chunks)
-            dst[op[p]] = src[p * stride + word]
-
+    var dst = Int(py=classical_address(arr))
     with GILReleased(Python()):
-        host_parallelize(task, tasks)
+        nlme_scatter_word(dst, Int(dg.unsafe_ptr()), stride, Int(order.unsafe_ptr()), n, word)
+    _ = len(dg)
+    _ = len(order)
     return arr
 
 
 def _rows32(src: List[Float32], src_stride: Int, rows: Int, width: Int, context: PythonObject) raises -> PythonObject:
-    """A (rows, width) float32 array (a vector when width is 0) of the first
-    `width` words of each `src_stride`-word row (parallel over chunks of rows)."""
-    var w = max(width, 1)
+    """PACK: a new (rows, width) float32 Array (a vector when width is 0) of the first `width` words of each
+    `src_stride`-word row; RUN is nlme/pack_run.mojo `nlme_rows_words` (moved there unchanged, lane typed-core-L9
+    wave 6), the GIL released as before."""
     var arr = admitted_storage(Python.tuple(rows, width) if width > 0 else Python.tuple(rows), "<f4", context)
-    var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
-    var sp = _F32P(unsafe_from_address=Int(src.unsafe_ptr()))
-    var tasks = max(1, host_predict_task_count_work(rows, rows * w))  # the host's task count (was capped at 64)
-    var chunk = (rows + tasks - 1) // tasks
-
-    def task(t: Int) {imm dst, imm sp, imm chunk, imm rows, imm w, imm src_stride}:
-        for s in range(t * chunk, min(rows, t * chunk + chunk)):  # driver-loop: over one chunk's rows (parallel chunks)
-            for a in range(w):  # driver-loop: over a row's words (model size)
-                dst[s * w + a] = sp[s * src_stride + a]
-
+    var dst = Int(py=classical_address(arr))
     with GILReleased(Python()):
-        host_parallelize(task, tasks)
+        nlme_rows_words(dst, Int(src.unsafe_ptr()), src_stride, rows, width)
+    _ = len(src)
     return arr
 
 
@@ -698,14 +682,13 @@ def _nlme_pack_fit(model: PythonObject, res: NlmeFitResult, sh: NlmeShape, order
     py_setattr(model, "covariance_message_", PythonObject(res.cov_message))
     py_setattr(model, "ofv_", PythonObject(res.ofv))
     # lane pmx-e2e-1: the log-likelihood with its constant and the criteria nlmixr2 prints beside its OBJF (logLik,
-    # AIC, BIC): -2 LL = OFV + N log(2 pi) with N the observations, AIC = -2 LL + 2 p, BIC = -2 LL + p log N, p the
-    # estimated parameters. Once per fit; with SAEM the OFV is the importance-sampling one, so loglik_ = loglik_is_.
-    var m2ll = res.ofv + identical_mul64(Float64(n_obs), identical_log64(identical_mul64(Float64(2.0), _NLME_PI)))
-    py_setattr(model, "loglik_", PythonObject(identical_mul64(Float64(-0.5), m2ll)))
+    # AIC, BIC), computed by nlme/pack_run.mojo `nlme_fit_criteria` (moved there unchanged, lane typed-core-L9 wave 6).
     # lane pmx-gaps-2: p counts the estimated parameters only (a fixed one is not estimated)
     var p_est = sh.p if res.n_est < 0 else res.n_est
-    py_setattr(model, "aic_", PythonObject(m2ll + Float64(2 * p_est)))
-    py_setattr(model, "bic_", PythonObject(m2ll + identical_mul64(Float64(p_est), identical_log64(Float64(n_obs)))))
+    var crit = nlme_fit_criteria(res.ofv, n_obs, p_est)
+    py_setattr(model, "loglik_", PythonObject(crit.loglik))
+    py_setattr(model, "aic_", PythonObject(crit.aic))
+    py_setattr(model, "bic_", PythonObject(crit.bic))
     py_setattr(model, "gradient_", _vec64(res.grad, 0, sh.p, context))
     py_setattr(model, "n_iter_", PythonObject(res.n_iter))
     py_setattr(model, "n_evaluations_", PythonObject(res.n_eval))
@@ -744,24 +727,11 @@ def _mat64(values: List[Float64], n: Int, context: PythonObject) raises -> Pytho
 
 
 def _omega_se(sh: NlmeShape, se: List[Float64], context: PythonObject) raises -> PythonObject:
-    """OMEGA's standard errors as a q x q matrix (NaN where OMEGA has no
-    parameter: the off-diagonal of a diagonal OMEGA)."""
+    """PACK: OMEGA's standard errors as a new q x q float64 Array, filled by nlme/pack_run.mojo
+    `nlme_omega_se_words` (moved there unchanged, lane typed-core-L9 wave 6)."""
     var q = sh.q
     var arr = admitted_storage(Python.tuple(q, q), "<f8", context)
-    var p = _F64P(unsafe_from_address=Int(py=classical_address(arr)))
-    var nan = Float64(0.0) / Float64(0.0)
-    for i in range(q * q):  # driver-loop: over OMEGA's entries
-        p[i] = nan
-    var base = sh.k + sh.c
-    for a in range(q):  # driver-loop: over the etas
-        p[a * q + a] = se[base + a]
-    if sh.full:
-        var idx = base + q
-        for a in range(1, q):  # driver-loop: over OMEGA's rows
-            for b in range(a):  # driver-loop: over OMEGA's columns
-                p[a * q + b] = se[idx]
-                p[b * q + a] = se[idx]
-                idx += 1
+    nlme_omega_se_words(Int(py=classical_address(arr)), sh, se)
     return arr
 
 
@@ -793,38 +763,15 @@ def _nlme_predict[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObje
     var feta = admit_f32(py_attr(model, "eta_"), -1, "eta_", context, finite=False)
     var nf = fids.rows * fids.cols
     var q = parsed.q
-    var fip = _F32P(unsafe_from_address=fids.address)
-    var fep = _F32P(unsafe_from_address=feta.address)
+    var fip = fids.address
+    var fep = feta.address
     var dg = List[Float32]()
     var order = List[Int]()
     with GILReleased(Python()):
         var rec = nlme_records(cols.input)
-        var n_sub = rec.n_sub
-        req.eta = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
-        var etp = _F32P(unsafe_from_address=Int(req.eta.unsafe_ptr()))
-        var sip = _F32P(unsafe_from_address=Int(rec.sub_id.unsafe_ptr()))
-
-        # perf-audit-12: chunks of subjects per task (the host's task count), not one task per subject for a single
-        # binary search each
-        var l_tasks = max(1, host_predict_task_count_work(n_sub, n_sub * 16))
-        var l_chunk = (n_sub + l_tasks - 1) // l_tasks
-
-        def look(t: Int) {imm etp, imm sip, imm fip, imm fep, imm nf, imm q, imm l_chunk, imm n_sub}:
-            for s in range(t * l_chunk, min(n_sub, t * l_chunk + l_chunk)):  # this task's subjects
-                var lo = 0
-                var hi = nf
-                var want = sip[s]
-                while lo < hi:  # driver-loop: one binary search over the fitted ids
-                    var mid = (lo + hi) // 2
-                    if fip[mid] < want:
-                        lo = mid + 1
-                    else:
-                        hi = mid
-                if lo < nf and fip[lo] == want:
-                    for a in range(q):  # driver-loop: over the etas
-                        etp[s * MQ + a] = fep[lo * q + a]
-
-        host_parallelize(look, l_tasks)
+        # the fitted subjects' etas by id: nlme/pack_run.mojo `nlme_fitted_etas` (this loop, moved there unchanged,
+        # lane typed-core-L9 wave 6)
+        req.eta = nlme_fitted_etas(Int(rec.sub_id.unsafe_ptr()), rec.n_sub, fip, nf, fep, q)
         req.pred_only = True
         order = rec.order.copy()
         if host:
@@ -878,26 +825,16 @@ def _nlme_simulate[C: NlmeColumn, H: NlmeColumn, HAS_GPU: Bool](model: PythonObj
 
 
 def _scatter_replicates(sim: List[Float32], n_rep: Int, order: List[Int], context: PythonObject) raises -> PythonObject:
-    """A (n_rep, n) float32 array: replicate r's sorted records (sim[r n ..]) back in input order, parallel over
-    (replicate, chunk) units (lane nlme-sim-1; `_scatter` per replicate)."""
+    """PACK: a new (n_rep, n) float32 Array: replicate r's sorted records (sim[r n ..]) back in input order (lane
+    nlme-sim-1); RUN is nlme/pack_run.mojo `nlme_scatter_replicates` (moved there unchanged, lane typed-core-L9
+    wave 6), the GIL released as before."""
     var n = len(order)
     var arr = admitted_storage(Python.tuple(n_rep, n), "<f4", context)
-    var dst = _F32P(unsafe_from_address=Int(py=classical_address(arr)))
-    var src = _F32P(unsafe_from_address=Int(sim.unsafe_ptr()))
-    var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(order.unsafe_ptr()))
-    # the host's task count over every replicate's records, split per replicate (was capped at 64 chunks)
-    var units = max(1, host_predict_task_count_work(n * n_rep, n * n_rep))
-    var chunks = max(1, (units + max(n_rep, 1) - 1) // max(n_rep, 1))
-    var chunk = (n + chunks - 1) // chunks
-
-    def task(t: Int) {imm dst, imm src, imm op, imm chunk, imm chunks, imm n}:
-        var r = t // chunks
-        var c = t % chunks
-        for p in range(c * chunk, min(n, c * chunk + chunk)):  # driver-loop: over one chunk's records (parallel units)
-            dst[r * n + op[p]] = src[r * n + p]
-
+    var dst = Int(py=classical_address(arr))
     with GILReleased(Python()):
-        host_parallelize(task, n_rep * chunks)
+        nlme_scatter_replicates(dst, Int(sim.unsafe_ptr()), n_rep, Int(order.unsafe_ptr()), n)
+    _ = len(sim)
+    _ = len(order)
     return arr
 
 

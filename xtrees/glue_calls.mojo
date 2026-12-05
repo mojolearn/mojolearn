@@ -29,6 +29,7 @@ from xtrees.glue_abi import (
     XT_AGN_MODEL_RELEASE, XT_KSHAP_SOLVE_MODEL, XT_PSHAP_VALUES_MODEL, XT_AGN_POOL_RELEASE, XT_BLOCK_MEAN, XT_LOGIT,
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
+    XT_IMPORT_TEXTS, XT_IMPORT_PREDICT,
 )
 
 
@@ -521,6 +522,35 @@ def xt_import_shap_release(glue: EntryRef, handle: Int) raises:
     """The release of an imported model's explainer handle."""
     var params: List[Int] = [handle]
     _ = _xt_ints(glue, XT_IMPORT_SHAP_RELEASE, List[Int](), params)
+
+
+def xt_import_load_utf8(glue: EntryRef, text: Int, nbytes: Int, is_path: Bool, format: Int, meta: Int) raises -> Int:
+    """XT_IMPORT_LOAD over borrowed bytes (ImportedTreeModel's construction, lane typed-core-L9 wave 6): the model
+    text (or its path) as `nbytes` UTF-8 bytes at `text` (a str's own buffer, no copy in the door), its meta words
+    into `meta` (Int32 IMP_META_WORDS); returns the model's handle. `xt_import_load` below is the same operation over
+    a String."""
+    var addrs: List[Int] = [text, meta]
+    var params: List[Int] = [nbytes, 1 if is_path else 0, format]
+    return _xt_ints(glue, XT_IMPORT_LOAD, addrs, params)
+
+
+def xt_import_texts(glue: EntryRef, handle: Int, sizes: Int, objective: Int, objective_cap: Int, names: Int,
+                    lens: Int, names_cap: Int, count_cap: Int) raises:
+    """An imported model's objective name and stored feature names: sizes (Int 3) always written (objective bytes,
+    names count, names bytes); each text copied when its destination is given and holds it."""
+    var addrs: List[Int] = [sizes, objective, names, lens]
+    var params: List[Int] = [handle, objective_cap, names_cap, count_cap]
+    _ = _xt_ints(glue, XT_IMPORT_TEXTS, addrs, params)
+
+
+def xt_import_predict(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
+                      missing_set: Bool, missing: Float64) raises -> Int:
+    """ImportedTreeModel.predict into `dst` (Float32 outputs, or Int32 leaf ids): returns n."""
+    var addrs: List[Int] = [x, dst]
+    var ints: List[Int] = [handle, n, d, kind, t0, t1, 1 if missing_set else 0, 0]
+    var floats: List[Float64] = [Float64(handle), Float64(n), Float64(d), Float64(kind), Float64(t0), Float64(t1),
+                                 Float64(1 if missing_set else 0), missing]
+    return xt_glue(glue, XT_IMPORT_PREDICT, addrs, ints, floats)
 
 
 # ---- TreeExplainer (wave 6 lane L3e; xtrees/glue_runs.mojo, the former by-name explainer exports).
