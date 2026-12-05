@@ -75,9 +75,14 @@ def training_rms_operation(operation: Int, where: PythonObject, values: PythonOb
         var keep = List[List[Float32]]()
         var xa = 0
         var wa = 0
-        with GILReleased(Python()):
-            xa = optimizer_contiguous_address(xv, keep)
-            wa = optimizer_contiguous_address(wv, keep)
+        try:
+            with GILReleased(Python()):
+                xa = optimizer_contiguous_address(xv, keep)
+                wa = optimizer_contiguous_address(wv, keep)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = epsilon
+            raise released_error^
         var dims: List[Int] = [rows, width]
         var eps: List[Float64] = [Float64(py=epsilon)]
         if not backward:

@@ -162,8 +162,15 @@ def conv_block_backward_binding(
     _ = db_addr  # keep the Python object alive through the native call above
     var py_ = FP(unsafe_from_address=ky) if keep else pdb
     _ = db_addr  # keep the Python object alive through the native call above
-    with GILReleased(Python()):
-        conv_block_backward_run(px, pw, pb, pg, pi, pdx, pdw, pdb, cprm, pprm, pool, need_dx, keep, pk, py_, nx, OC, ckk)
+    try:
+        with GILReleased(Python()):
+            conv_block_backward_run(px, pw, pb, pg, pi, pdx, pdw, pdb, cprm, pprm, pool, need_dx, keep, pk, py_, nx, OC, ckk)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = db_addr
+        _ = dw_addr
+        _ = dx_addr
+        raise released_error^
     # Lane meta-gil (2026-11-23): the keep-alives of these PythonObjects were inside the released region: `_ = obj`
     # copies and drops a PythonObject, two refcount changes with no GIL (tools/gil_region_check.py). Named here,
     # GIL held again, they still outlive the call.

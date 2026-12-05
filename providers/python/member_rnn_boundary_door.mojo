@@ -381,6 +381,21 @@ def _rnn_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
         with GILReleased(py):
             _ = member_call(owner.plan.member, MEMBER_OP_PARTIAL_FIT if partial else MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = lengths
+        _ = vlengths
+        _ = target
+        _ = owner
+        _ = c0
+        _ = old
+        _ = x
+        _ = h0
+        _ = vx
+        _ = vy
+        _ = sw
+        _ = kept
+        _ = cw
+        _ = x_full
         member_free(owner.plan, call)
         raise error^
     _ = lengths  # keep the Python objects alive through the native calls above
@@ -654,6 +669,21 @@ def _rnn_public_fit_source(model: PythonObject, fields: PythonObject, args: Pyth
         with GILReleased(py):
             _ = member_call(owner.plan.member, MEMBER_OP_PARTIAL_FIT if partial else MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = hold
+        _ = vlengths
+        _ = monitor_in
+        _ = owner
+        _ = c0
+        _ = source
+        _ = old
+        _ = h0
+        _ = vx
+        _ = vy
+        _ = route
+        _ = sw
+        _ = kept
+        _ = cw
         member_free(owner.plan, call)
         raise error^
     _ = hold^  # keep the source's owner and every buffer alive through the native call above
@@ -886,8 +916,21 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
     call.param_count = _RNN_PREDICT_WORDS
     var asked = MEMBER_OP_PREDICT_PROBA if plan.kind == 1 else MEMBER_OP_PREDICT
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(plan.member, asked, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, asked, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = seq
+        _ = out
+        _ = c0
+        _ = x
+        _ = h0
+        _ = cn
+        _ = hn
+        _ = lengths
+        _ = keeper
+        raise released_error^
     _ = lengths  # keep the Python objects alive through the native call above
     _ = x
     _ = out

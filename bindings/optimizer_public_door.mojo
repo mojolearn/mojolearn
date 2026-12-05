@@ -687,8 +687,17 @@ def door_step(
             # lane typed-core-L11 wave 6 (FW-OPT): the per-buffer gather / read-only refusal loop is RUN
             # (training/optimizer_input_plan.mojo `optimizer_microbatch_addresses`), unchanged, GIL released as before.
             var accumulated = req.a_count > 1
-            with GILReleased(Python()):
-                optimizer_microbatch_addresses(views, accumulated, keep, req.g_addr, req.g_bytes)
+            try:
+                with GILReleased(Python()):
+                    optimizer_microbatch_addresses(views, accumulated, keep, req.g_addr, req.g_bytes)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = fields
+                _ = gs
+                _ = buffer_pins
+                _ = params
+                _ = lease
+                raise released_error^
     elif p_dev and not (grads is None) and (
         (py_type(grads) is d[].dev_cls) or (
             (py_type(grads) is py_item(d[].context, nk[].k_container_types)[0] or py_type(grads) is py_item(d[].context, nk[].k_container_types)[1]) and len(grads) > 0
@@ -766,8 +775,14 @@ def door_step(
     var out = PublicStepOut(0, -1, False, False, Float32(0), Float32(0), Float32(0), -1, False)
     var driver = optimizer_driver(provider)
     var has_sched = req.has_sched
-    with GILReleased(Python()):
-        out = driver.step(req^)
+    try:
+        with GILReleased(Python()):
+            out = driver.step(req^)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = buffer_pins
+        _ = lease
+        raise released_error^
     _ = provider
     _ = buffer_pins
     _ = keep^
@@ -834,8 +849,13 @@ def _optimizer_io_admitted(module: PythonObject, provider: PythonObject, opt: Py
     if driver.host:
         r = driver.io(req^, op_code, tensor)
     else:
-        with GILReleased(Python()):
-            r = driver.io(req^, op_code, tensor)
+        try:
+            with GILReleased(Python()):
+                r = driver.io(req^, op_code, tensor)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = buffer_pins
+            raise released_error^
     _ = provider
     _ = buffer_pins
     try:
@@ -911,8 +931,13 @@ def _sync_host(opt: PythonObject, mut record: OptimizerOwner) raises:
     if record.control.on_host():
         record.control.refresh_host_mirrors(m, v, n)
     else:
-        with GILReleased(Python()):
-            record.control.refresh_host_mirrors(m, v, n)
+        try:
+            with GILReleased(Python()):
+                record.control.refresh_host_mirrors(m, v, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = buffer_pins
+            raise released_error^
     _ = buffer_pins
 
 
@@ -1126,8 +1151,13 @@ def door_clip(
     var r = (Float32(0), Float32(0))
     var driver = optimizer_driver(provider)
     var maximum = Float32(mn)
-    with GILReleased(Python()):
-        r = driver.clip(addrs^, nbytes^, maximum)
+    try:
+        with GILReleased(Python()):
+            r = driver.clip(addrs^, nbytes^, maximum)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = buffer_pins
+        raise released_error^
     _ = provider
     _ = buffer_pins
     return PythonObject(Float64(r[0]))
@@ -1172,10 +1202,16 @@ def door_accumulate(provider: PythonObject, microbatch_grads: PythonObject, toke
     var t_tokens = door_accumulate_tokens(tokens)
     var keep = List[List[Float32]]()
     var in_addrs = List[Int]()
-    with GILReleased(Python()):
-        for i in range(len(probes)):  # driver-loop: admitted native microbatch plans
-            for k in range(j0):  # driver-loop: parameter buffers
-                in_addrs.append(optimizer_contiguous_address(probes[i][k], keep))
+    try:
+        with GILReleased(Python()):
+            for i in range(len(probes)):  # driver-loop: admitted native microbatch plans
+                for k in range(j0):  # driver-loop: parameter buffers
+                    in_addrs.append(optimizer_contiguous_address(probes[i][k], keep))
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = buffer_pins
+        _ = parts
+        raise released_error^
     var nbytes = List[Int]()
     var out_addrs = List[Int]()
     var result = List[PythonObject]()
@@ -1186,8 +1222,13 @@ def door_accumulate(provider: PythonObject, microbatch_grads: PythonObject, toke
         nbytes.append(probes[0][k].nbytes)
     var a_count = len(parts)
     var driver = optimizer_driver(provider)
-    with GILReleased(Python()):
-        _ = driver.accumulate(in_addrs^, nbytes^, out_addrs^, a_count, t_tokens)
+    try:
+        with GILReleased(Python()):
+            _ = driver.accumulate(in_addrs^, nbytes^, out_addrs^, a_count, t_tokens)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = buffer_pins
+        raise released_error^
     _ = provider
     _ = buffer_pins
     _ = keep^

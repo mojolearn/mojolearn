@@ -305,8 +305,13 @@ def schedule_run(operation: Int, owner: PythonObject, values: PythonObject, cont
         # Fresh unpublished native storage has no foreign resize owner; pin
         # the array locally until the unchanged native fill returns.
         var address = native_buffer_address(result)
-        with GILReleased(Python()):
-            plan.fill(F32P(unsafe_from_address=address))
+        try:
+            with GILReleased(Python()):
+                plan.fill(F32P(unsafe_from_address=address))
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = result
+            raise released_error^
         _ = result
         return result
     var stored = List[Float32](length=1, fill=0)

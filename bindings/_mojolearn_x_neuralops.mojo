@@ -64,8 +64,13 @@ def x_neuralops_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObj
         var job = x_neuralops_prepare(PythonObject(from_borrowed=args_ptr))
         if job.run_here:
             var program = no_program_read(job.words_addr(), len(job.words))
-            with GILReleased(Python()):
-                no_run_device(program)
+            try:
+                with GILReleased(Python()):
+                    no_run_device(program)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = job
+                raise released_error^
         else:
             x_neuralops_run_elsewhere(job)
         return x_neuralops_finish(job^).steal_data()

@@ -170,8 +170,16 @@ def xcnn_maxpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out), xcnn_word(h)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_max_forward_m(key, 4, addrs[0], addrs[1], addrs[2], prm)
+        try:
+            with GILReleased(py):
+                pool_run_max_forward_m(key, 4, addrs[0], addrs[1], addrs[2], prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = out
+            _ = entries
+            _ = a
+            raise released_error^
         _ = out  # keep the Python object alive through the native call above
         _ = a  # keep the Python object alive through the native call above
         _set(fields, "_xshape", xcnn_tuple(xs))
@@ -183,8 +191,16 @@ def xcnn_maxpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out), xcnn_ptr(idx)]
     var py = Python()
-    with GILReleased(py):
-        pool_run_max_forward(key, addrs[0], addrs[1], addrs[2], prm)
+    try:
+        with GILReleased(py):
+            pool_run_max_forward(key, addrs[0], addrs[1], addrs[2], prm)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = out
+        _ = idx
+        _ = a
+        raise released_error^
     _ = idx  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
     _ = a  # keep the Python object alive through the native call above
@@ -235,10 +251,15 @@ def _max_forward_res(mut mods: NativeModules, fields: PythonObject, entries: Pyt
     var count = max(xcnn_size(dims), 1)
     var out_word = 0
     var py = Python()
-    with GILReleased(py):
-        # RUN (lane FW-CNN, wave 6): the output's allocation, the entry and the
-        # free on a raise, one typed call (x_cnn/pool_run.mojo)
-        out_word = pool_run_max_forward_new(key, nofill, count, x_word, h_word, prm)   # the pool stores every word
+    try:
+        with GILReleased(py):
+            # RUN (lane FW-CNN, wave 6): the output's allocation, the entry and the
+            # free on a raise, one typed call (x_cnn/pool_run.mojo)
+            out_word = pool_run_max_forward_new(key, nofill, count, x_word, h_word, prm)   # the pool stores every word
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = h
+        raise released_error^
     var out = xcnn_adopt(entries, dims, out_word, context)
     xcnn_put(fields, XK_XSHAPE, xshape)
     xcnn_put(fields, XK_IDX_HOST, PythonObject(None))
@@ -285,8 +306,15 @@ def xcnn_avgpool_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out)]
     var py = Python()
-    with GILReleased(py):
-        pool_run_avg_forward(key, addrs[0], addrs[1], prm)
+    try:
+        with GILReleased(py):
+            pool_run_avg_forward(key, addrs[0], addrs[1], prm)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = out
+        _ = a
+        raise released_error^
     _ = out  # keep the Python object alive through the native call above
     _ = a  # keep the Python object alive through the native call above
     _set(fields, "_xshape", xcnn_tuple(xs))
@@ -502,9 +530,16 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
             var count = max(xcnn_size(shape), 1)
             var out_word = 0
             var py = Python()
-            with GILReleased(py):
-                # the gather stores every word
-                out_word = pool_run_backward_new(key, nofill, count, maxed, g_word, h_word, prm)
+            try:
+                with GILReleased(py):
+                    # the gather stores every word
+                    out_word = pool_run_backward_new(key, nofill, count, maxed, g_word, h_word, prm)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = h
+                _ = saved
+                _ = entries
+                raise released_error^
             return xcnn_adopt(entries, shape, out_word, context)
         return xcnn_wrap(entries, _pool_backward2d(model, xcnn_host_of(source, context), context), context)
     var g = xcnn_f32(source, "grad_out", context)
@@ -514,14 +549,31 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_ptr(out)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_avg_backward(key, addrs[0], addrs[1], prm)
+        try:
+            with GILReleased(py):
+                pool_run_avg_backward(key, addrs[0], addrs[1], prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = g
+            _ = h
+            _ = out
+            _ = saved
+            _ = entries
+            raise released_error^
     elif resident_idx:
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_word(h), xcnn_ptr(out)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_max_backward_m(key, 2, addrs[0], addrs[1], addrs[2], prm)
+        try:
+            with GILReleased(py):
+                pool_run_max_backward_m(key, 2, addrs[0], addrs[1], addrs[2], prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = g
+            _ = out
+            _ = saved
+            _ = entries
+            raise released_error^
     else:
         var held = _layer_indices(model, context)
         if held is None:
@@ -534,8 +586,15 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_ptr(idx), xcnn_ptr(out)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_max_backward(key, addrs[0], addrs[1], addrs[2], prm)
+        try:
+            with GILReleased(py):
+                pool_run_max_backward(key, addrs[0], addrs[1], addrs[2], prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = g
+            _ = out
+            _ = idx
+            raise released_error^
         _ = idx
     _ = g
     return out
@@ -634,8 +693,14 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
             var key = xcnn_ref(bt)
             var addrs: List[Int] = [x_word, xcnn_word(y.h), xcnn_word(h)]
             var py = Python()
-            with GILReleased(py):
-                pool_run_dropout_m(key, 7, addrs[0], addrs[1], addrs[2], prm, probability)
+            try:
+                with GILReleased(py):
+                    pool_run_dropout_m(key, 7, addrs[0], addrs[1], addrs[2], prm, probability)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = fields
+                _ = h
+                raise released_error^
             _set(fields, "_mask_host", PythonObject(None))
             xcnn_res_mark(xcnn_res_peek(fields), XR_MASK_LIVE, True)   # was `_mask_dev = h`
             _set(fields, "_mask_shape", xcnn_tuple(xs))
@@ -656,8 +721,16 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(x4), xcnn_ptr(y), xcnn_word(h)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_dropout_m(key, 4, addrs[0], addrs[1], addrs[2], prm, probability)
+        try:
+            with GILReleased(py):
+                pool_run_dropout_m(key, 4, addrs[0], addrs[1], addrs[2], prm, probability)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = y
+            _ = x4
+            _ = entries
+            raise released_error^
         _ = y  # keep the Python object alive through the native call above
         _ = x4  # keep the Python object alive through the native call above
         _set(fields, "_mask_host", PythonObject(None))
@@ -668,8 +741,16 @@ def xcnn_dropout_forward(model: PythonObject, x: PythonObject, context: PythonOb
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_ptr(x4), xcnn_ptr(y), xcnn_ptr(mask)]
     var py = Python()
-    with GILReleased(py):
-        pool_run_dropout(key, addrs[0], addrs[1], addrs[2], prm, probability)
+    try:
+        with GILReleased(py):
+            pool_run_dropout(key, addrs[0], addrs[1], addrs[2], prm, probability)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = mask
+        _ = y
+        _ = x4
+        raise released_error^
     _ = mask  # keep the Python object alive through the native call above
     _ = y  # keep the Python object alive through the native call above
     _ = x4  # keep the Python object alive through the native call above
@@ -742,8 +823,16 @@ def _layer_indices(layer: PythonObject, context: PythonObject) raises -> PythonO
         var dst = xcnn_ptr(idx)
         var key = res.unchecked_downcast_value_ptr[XcnnResidentOwner]()[].table.entry
         var py = Python()
-        with GILReleased(py):
-            pool_run_download(key, handle, dst, xcnn_size(shape))
+        try:
+            with GILReleased(py):
+                pool_run_download(key, handle, dst, xcnn_size(shape))
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = res
+            _ = d
+            _ = held
+            _ = idx
+            raise released_error^
         _ = res
         _ = idx  # keep the Python object alive through the native call above
         py_setitem(d, nk[].k__idx_host, idx)
@@ -831,8 +920,17 @@ def xcnn_adaptive_forward(model: PythonObject, x: PythonObject, context: PythonO
         var addrs: List[Int] = [xcnn_word(value.h) if xt else xcnn_ptr(value), xcnn_word(out.h) if xt else xcnn_ptr(out),
                                 xcnn_word(h)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_adaptive_m(key, bits, addrs[0], addrs[1], addrs[2], prm)
+        try:
+            with GILReleased(py):
+                pool_run_adaptive_m(key, bits, addrs[0], addrs[1], addrs[2], prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = h
+            _ = out
+            _ = value
+            _ = entries
+            raise released_error^
         _ = out  # keep the Python object alive through the native call above
         _ = value  # keep the Python object alive through the native call above
         if maxed:
@@ -844,8 +942,16 @@ def xcnn_adaptive_forward(model: PythonObject, x: PythonObject, context: PythonO
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_ptr(value), xcnn_ptr(out), xcnn_ptr(idx)]
     var py = Python()
-    with GILReleased(py):
-        pool_run_adaptive(key, addrs[0], addrs[1], addrs[2], prm)
+    try:
+        with GILReleased(py):
+            pool_run_adaptive(key, addrs[0], addrs[1], addrs[2], prm)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = out
+        _ = value
+        _ = idx
+        raise released_error^
     _ = idx  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
     _ = value  # keep the Python object alive through the native call above
@@ -908,8 +1014,15 @@ def xcnn_dropout_mask(model: PythonObject, context: PythonObject) raises -> Pyth
         var handle_word = xcnn_res_handle(res, "mask")
         var dst = xcnn_ptr(mask)
         var py = Python()
-        with GILReleased(py):
-            pool_run_download(key, handle_word, dst, xcnn_size(shape))
+        try:
+            with GILReleased(py):
+                pool_run_download(key, handle_word, dst, xcnn_size(shape))
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = res
+            _ = fields
+            _ = mask
+            raise released_error^
         _ = res
         _ = mask  # keep the Python object alive through the native call above
         _set(fields, "_mask_host", mask)
@@ -937,8 +1050,17 @@ def xcnn_dropout_backward(model: PythonObject, source: PythonObject, context: Py
                 var key = xcnn_ref(entries)
                 var addrs: List[Int] = [xcnn_word(source.h), xcnn_res_handle(res, "mask"), xcnn_word(out.h)]
                 var py = Python()
-                with GILReleased(py):
-                    pool_run_mask_m(key, 7, addrs[0], addrs[1], addrs[2], xcnn_size(shape))
+                try:
+                    with GILReleased(py):
+                        pool_run_mask_m(key, 7, addrs[0], addrs[1], addrs[2], xcnn_size(shape))
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = res
+                    _ = fields
+                    _ = out
+                    _ = host
+                    _ = entries
+                    raise released_error^
                 return out
     var g = xcnn_f32(source, "grad_out", context)
     if host is None and not live:
@@ -952,16 +1074,30 @@ def xcnn_dropout_backward(model: PythonObject, source: PythonObject, context: Py
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_res_handle(res, "mask"), xcnn_ptr(out)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_mask_m(key, 2, addrs[0], addrs[1], addrs[2], count)
+        try:
+            with GILReleased(py):
+                pool_run_mask_m(key, 2, addrs[0], addrs[1], addrs[2], count)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = g
+            _ = out
+            _ = entries
+            raise released_error^
     else:
         var mask = xcnn_f32(xcnn_dropout_mask(model, context), "mask_", context)
         pool_run_check_count(xcnn_size(xcnn_shape(mask)), count)
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_ptr(g), xcnn_ptr(mask), xcnn_ptr(out)]
         var py = Python()
-        with GILReleased(py):
-            pool_run_mul(key, addrs[0], addrs[1], addrs[2], count)
+        try:
+            with GILReleased(py):
+                pool_run_mul(key, addrs[0], addrs[1], addrs[2], count)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = g
+            _ = mask
+            _ = out
+            raise released_error^
         _ = mask
     _ = g
     return out
@@ -1106,11 +1242,18 @@ def xcnn_adaptive_backward(model: PythonObject, source: PythonObject, context: P
     var addrs: List[Int] = [xcnn_word(g.h) if tensor else xcnn_ptr(g), xcnn_word(out.h) if tensor else xcnn_ptr(out),
                             xcnn_word(handle)]
     var py = Python()
-    with GILReleased(py):
-        if mixed:
-            pool_run_adaptive_m(key, (3 if tensor else 0) | hbit, addrs[0], addrs[1], addrs[2], prm)
-        else:
-            pool_run_adaptive(key, addrs[0], addrs[1], addrs[2], prm)
+    try:
+        with GILReleased(py):
+            if mixed:
+                pool_run_adaptive_m(key, (3 if tensor else 0) | hbit, addrs[0], addrs[1], addrs[2], prm)
+            else:
+                pool_run_adaptive(key, addrs[0], addrs[1], addrs[2], prm)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = idx
+        _ = g
+        raise released_error^
     _ = out
     _ = idx
     _ = g

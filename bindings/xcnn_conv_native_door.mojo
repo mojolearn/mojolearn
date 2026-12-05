@@ -363,10 +363,25 @@ def _conv_backward_host(layer: PythonObject, fields: PythonObject, entries: Pyth
     var dx_addr = xcnn_ptr(dx) if explicit else dxp_addr
     var addrs: List[Int] = [xcnn_ptr(w_held), xcnn_ptr(g_held), xcnn_ptr(dw), xcnn_ptr(db)]
     var gs = xcnn_shape(g)
-    with GILReleased(py):
-        conv_layer_backward_host_run(key, x_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], dxp_addr,
-                                     addrs[2], addrs[3], dx_addr, ps, gs, groups, cg, og, per, prm, x_grouped,
-                                     g_grouped)
+    try:
+        with GILReleased(py):
+            conv_layer_backward_host_run(key, x_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], dxp_addr,
+                                         addrs[2], addrs[3], dx_addr, ps, gs, groups, cg, og, per, prm, x_grouped,
+                                         g_grouped)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = g
+        _ = dw
+        _ = w
+        _ = dx
+        _ = x
+        _ = g_held
+        _ = dxp
+        _ = xp
+        _ = w_held
+        _ = x_held
+        _ = db
+        raise released_error^
     # The raw addresses do not retain their buffers: their owners are named
     # again after the call (the padded input, the padded gradient).
     _ = xp
@@ -433,9 +448,20 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
                                 xcnn_word(grad.h), xcnn_word(gwh), xcnn_word(gbh)]
         var dev_word = 63 if pw is not None else 61
         var key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_layer_backward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], dxp_word,
-                                        addrs[2], addrs[3], dev_word, prm, dx_word, pad_back)
+        try:
+            with GILReleased(py):
+                conv_layer_backward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], dxp_word,
+                                            addrs[2], addrs[3], dev_word, prm, dx_word, pad_back)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = dw
+            _ = dx
+            _ = gbh
+            _ = gwh
+            _ = dxp
+            _ = xp
+            _ = db
+            raise released_error^
         var dev = xcnn_res(fields, entries, context)
         xcnn_res_mark(dev, XR_GW_PENDING, True)   # was `_gw_dev = (dev, gwh)`
         _set(fields, "_gw_1d", PythonObject(False))
@@ -448,9 +474,18 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
                                 xcnn_word(grad.h), xcnn_ptr(dw), xcnn_ptr(db)]
         var dev_word = 15 if pw is not None else 13
         var key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_layer_backward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], dxp_word,
-                                        addrs[2], addrs[3], dev_word, prm, dx_word, pad_back)
+        try:
+            with GILReleased(py):
+                conv_layer_backward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], dxp_word,
+                                            addrs[2], addrs[3], dev_word, prm, dx_word, pad_back)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = dw
+            _ = dx
+            _ = dxp
+            _ = xp
+            _ = db
+            raise released_error^
         _save_gradients(fields, dw, db, context)
     else:
         var og = outc // groups
@@ -471,10 +506,20 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
         # second run)
         var w_held = _held_copy(w, context)
         var hosts: List[Int] = [xcnn_ptr(w_held), xcnn_ptr(dw), xcnn_ptr(db)]
-        with GILReleased(py):
-            conv_layer_groups_backward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, gw, ggw, dxgw,
-                                               dxp_word, hosts[0], hosts[1], hosts[2], ps, shape, inc, outc, groups,
-                                               og, per, prm, dx_word, pad_back)
+        try:
+            with GILReleased(py):
+                conv_layer_groups_backward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, gw, ggw, dxgw,
+                                                   dxp_word, hosts[0], hosts[1], hosts[2], ps, shape, inc, outc, groups,
+                                                   og, per, prm, dx_word, pad_back)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = dw
+            _ = dx
+            _ = dxp
+            _ = xp
+            _ = w_held
+            _ = db
+            raise released_error^
         # the weight copy is read by address inside the call above: named again here (the old per-group loop named
         # its slice in every iteration)
         _ = w_held
@@ -763,17 +808,31 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
             # the pinned weights are read where they live
             var addrs: List[Int] = [xcnn_word(pw), xcnn_word(pb), xcnn_word(out.h)]
             var key = xcnn_ref(entries)
-            with GILReleased(py):
-                conv_layer_forward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], addrs[2],
-                                           15, prm)
+            try:
+                with GILReleased(py):
+                    conv_layer_forward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], addrs[2],
+                                               15, prm)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = out
+                _ = values
+                _ = xp
+                raise released_error^
         else:
             var w = values[0]
             var bias = values[1]
             var addrs: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias), xcnn_word(out.h)]
             var key = xcnn_ref(entries)
-            with GILReleased(py):
-                conv_layer_forward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], addrs[2],
-                                           9, prm)
+            try:
+                with GILReleased(py):
+                    conv_layer_forward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], addrs[2],
+                                               9, prm)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = out
+                _ = values
+                _ = xp
+                raise released_error^
             _ = bias  # keep the Python object alive through the native call above
             _ = w  # keep the Python object alive through the native call above
     else:
@@ -795,9 +854,17 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
         var bias = _held_copy(values[1], context)
         var hosts: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias)]
         var wrow = conv_run_row_width(xcnn_shape(values[0]))   # the copy is flat
-        with GILReleased(py):
-            conv_layer_groups_forward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, ygw, ow, hosts[0],
-                                              hosts[1], ps, oshape, inc, outc, groups, og, wrow, prm)
+        try:
+            with GILReleased(py):
+                conv_layer_groups_forward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, ygw, ow, hosts[0],
+                                                  hosts[1], ps, oshape, inc, outc, groups, og, wrow, prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = out
+            _ = w
+            _ = xp
+            _ = bias
+            raise released_error^
         _ = bias  # keep the Python objects alive through the native call above
         _ = w
     _set(fields, "_x", x)
@@ -868,9 +935,19 @@ def xcnn_conv2d_forward_fields(layer: PythonObject, fields: PythonObject, x: Pyt
     var xp_addr = xcnn_ptr(xp) if explicit else a_addr   # xp is a without explicit padding: one admission, as before
     var addrs: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias), xcnn_ptr(out)]
     var wrow = conv_run_row_width(xcnn_shape(values[0]))   # the copy is flat: the row width of the weight's shape
-    with GILReleased(py):
-        conv_layer_forward_host_run(key, a_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], addrs[2], ps,
-                                    oshape, groups, cg, og, wrow, prm, x_grouped)
+    try:
+        with GILReleased(py):
+            conv_layer_forward_host_run(key, a_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], addrs[2], ps,
+                                        oshape, groups, cg, og, wrow, prm, x_grouped)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = a_held
+        _ = w
+        _ = xp
+        _ = bias
+        _ = a
+        raise released_error^
     _ = a
     _ = a_held
     _ = bias  # keep the Python objects alive through the native call above
@@ -920,8 +997,14 @@ def xcnn_relu_forward(layer: PythonObject, x: PythonObject, context: PythonObjec
             var xw = xcnn_word(x.h)
             var ow = xcnn_word(out.h)
             var key = xcnn_ref(b)
-            with GILReleased(py):
-                conv_run_map2_m(key, xw, xw, ow, 7, 0, xcnn_size(xs))
+            try:
+                with GILReleased(py):
+                    conv_run_map2_m(key, xw, xw, ow, 7, 0, xcnn_size(xs))
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = fields
+                _ = out
+                raise released_error^
             _set(fields, "_x", x)
             return out
     var a = xcnn_f32(x, "x", context)
@@ -931,8 +1014,15 @@ def xcnn_relu_forward(layer: PythonObject, x: PythonObject, context: PythonObjec
         entries = py_present(xcnn_entries(layer, fields, context))
     var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(out)]
     var key = xcnn_ref(entries.value())
-    with GILReleased(py):
-        conv_run_relu_forward(key, addrs[0], addrs[1], xcnn_size(xs))
+    try:
+        with GILReleased(py):
+            conv_run_relu_forward(key, addrs[0], addrs[1], xcnn_size(xs))
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = out
+        _ = a
+        raise released_error^
     _ = out  # keep the Python object alive through the native call above
     _ = a  # keep the Python object alive through the native call above
     _set(fields, "_x", a)
@@ -948,8 +1038,15 @@ def _add(entries: PythonObject, left: PythonObject, right: PythonObject, context
     var addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(c), xcnn_ptr(out)]
     var key = xcnn_ref(entries)
     var py = Python()
-    with GILReleased(py):
-        conv_run_add(key, addrs[0], addrs[1], addrs[2], xcnn_size(s))
+    try:
+        with GILReleased(py):
+            conv_run_add(key, addrs[0], addrs[1], addrs[2], xcnn_size(s))
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = a
+        _ = c
+        raise released_error^
     _ = out  # keep the Python object alive through the native call above
     _ = c  # keep the Python object alive through the native call above
     _ = a  # keep the Python object alive through the native call above
@@ -1075,8 +1172,16 @@ def _relu_backward(layer: PythonObject, gradient: PythonObject, context: PythonO
         var dx = xcnn_out_new(entries, shape, context)
         var addrs: List[Int] = [xcnn_word(stored.h), xcnn_word(gradient.h), xcnn_word(dx.h)]
         var key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_run_map2_m(key, addrs[0], addrs[1], addrs[2], 7, 1, xcnn_size(shape))
+        try:
+            with GILReleased(py):
+                conv_run_map2_m(key, addrs[0], addrs[1], addrs[2], 7, 1, xcnn_size(shape))
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = dx
+            _ = entries
+            _ = stored
+            raise released_error^
         return dx
     var x = _snapshot(stored, "x", context)
     var g = _snapshot(gradient, "grad_out", context)
@@ -1085,8 +1190,16 @@ def _relu_backward(layer: PythonObject, gradient: PythonObject, context: PythonO
     var dx = xcnn_host_f32(shape, context)
     var addrs: List[Int] = [xcnn_ptr(x), xcnn_ptr(g), xcnn_ptr(dx)]
     var key = xcnn_ref(entries)
-    with GILReleased(py):
-        conv_run_relu_backward(key, addrs[0], addrs[1], addrs[2], xcnn_size(shape))
+    try:
+        with GILReleased(py):
+            conv_run_relu_backward(key, addrs[0], addrs[1], addrs[2], xcnn_size(shape))
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = g
+        _ = dx
+        _ = x
+        raise released_error^
     _ = dx  # keep the Python object alive through the native call above
     _set(fields, "_x", x)
     _ = g
@@ -1114,8 +1227,16 @@ def _block_conv_backward(block: PythonObject, conv: PythonObject, entries: Pytho
         var dev_word = 63 if pin is not None else 61
         var prm = _conv_params(fields, shape)
         var key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_run_backward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], dev_word, prm)
+        try:
+            with GILReleased(py):
+                conv_run_backward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], dev_word, prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = dxh
+            _ = gbh
+            _ = gwh
+            raise released_error^
         var dev = xcnn_res(fields, entries, context)
         xcnn_res_mark(dev, XR_GW_PENDING, True)   # was `_gw_dev = (dev, gwh)`
         _set(fields, "_gw_1d", PythonObject(False))
@@ -1128,8 +1249,16 @@ def _block_conv_backward(block: PythonObject, conv: PythonObject, entries: Pytho
         var addrs: List[Int] = [xcnn_word(xh), xcnn_ptr(w), xcnn_word(gh), xcnn_word(dxh), xcnn_ptr(dw), xcnn_ptr(db)]
         var prm = _conv_params(fields, shape)
         var key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_run_backward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], 13, prm)
+        try:
+            with GILReleased(py):
+                conv_run_backward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], 13, prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = dw
+            _ = dxh
+            _ = db
+            raise released_error^
         _save_gradients(fields, dw, db, context)
     _ = w
     return dxh
@@ -1169,16 +1298,32 @@ def _block_backward_chain(block: PythonObject, fields: PythonObject, entries: Py
     var py = Python()
     var s_words: List[Int] = [xcnn_word(py_item(chain, nk[].k_s)), xcnn_word(gh), xcnn_word(gs)]
     var key = xcnn_ref(entries)
-    with GILReleased(py):
-        conv_layer_block_relu_grad_run(key, g_src, g_count, s_words[0], s_words[1], s_words[2], n2)
+    try:
+        with GILReleased(py):
+            conv_layer_block_relu_grad_run(key, g_src, g_count, s_words[0], s_words[1], s_words[2], n2)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = gs
+        _ = chain
+        _ = g
+        raise released_error^
     var gb2 = xcnn_res_get(fields, entries, "gb2", n2, context)
     xcnn_bn_backward_dev(py_item(fields, nk[].k_bn2), entries, py_item(chain, nk[].k_c2), gs, gb2, True, context)
     var gr1 = _block_conv_backward(block, py_item(fields, nk[].k_conv2), entries, py_item(chain, nk[].k_r1), s1, gb2, "gr1", context)
     var gc1 = xcnn_res_get(fields, entries, "gc1", n1, context)
     var gb1 = xcnn_res_get(fields, entries, "gb1", n1, context)
     var r_words: List[Int] = [xcnn_word(py_item(chain, nk[].k_b1)), xcnn_word(gr1), xcnn_word(gb1)]
-    with GILReleased(py):
-        conv_run_map2_m(key, r_words[0], r_words[1], r_words[2], 7, 1, n1)
+    try:
+        with GILReleased(py):
+            conv_run_map2_m(key, r_words[0], r_words[1], r_words[2], 7, 1, n1)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = gc1
+        _ = gs
+        _ = gb1
+        _ = chain
+        _ = g
+        raise released_error^
     xcnn_bn_backward_dev(py_item(fields, nk[].k_bn1), entries, py_item(chain, nk[].k_c1), gb1, gc1, True, context)
     var gx1 = _block_conv_backward(block, py_item(fields, nk[].k_conv1), entries, py_item(chain, nk[].k_xh), shape, gc1, "gx1", context)
     var gi = gs
@@ -1189,8 +1334,14 @@ def _block_backward_chain(block: PythonObject, fields: PythonObject, entries: Py
         gi = _block_conv_backward(block, ds[0], entries, py_item(chain, nk[].k_xh), shape, gd, "gdx", context)
     var dx = xcnn_out_new(entries, shape, context) if gt else xcnn_host_f32(shape, context)
     var d_words: List[Int] = [xcnn_word(gx1), xcnn_word(gi), xcnn_word(dx.h) if gt else xcnn_ptr(dx)]
-    with GILReleased(py):
-        conv_run_map2_m(key, d_words[0], d_words[1], d_words[2], 7 if gt else 3, 2, xcnn_size(shape))
+    try:
+        with GILReleased(py):
+            conv_run_map2_m(key, d_words[0], d_words[1], d_words[2], 7 if gt else 3, 2, xcnn_size(shape))
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = dx
+        _ = g
+        raise released_error^
     _ = dx  # keep the Python object alive through the native call above
     _ = g
     return dx
@@ -1290,16 +1441,27 @@ def _conv_dev(block: PythonObject, entries: PythonObject, conv: PythonObject, cf
         var addrs: List[Int] = [xcnn_word(xh), xcnn_word(pins[0]), xcnn_word(pins[1]), xcnn_word(yh)]
         var prm = _conv_params(cf, xshape)
         var key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_layer_block_conv_run(key, x_src, x_count, addrs[0], addrs[1], addrs[2], addrs[3], 15, prm)
+        try:
+            with GILReleased(py):
+                conv_layer_block_conv_run(key, x_src, x_count, addrs[0], addrs[1], addrs[2], addrs[3], 15, prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yh
+            _ = values
+            raise released_error^
     else:
         var w = values[0]
         var bias = values[1]
         var addrs: List[Int] = [xcnn_word(xh), xcnn_ptr(w), xcnn_ptr(bias), xcnn_word(yh)]
         var prm = _conv_params(cf, xshape)
         var key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_layer_block_conv_run(key, x_src, x_count, addrs[0], addrs[1], addrs[2], addrs[3], 9, prm)
+        try:
+            with GILReleased(py):
+                conv_layer_block_conv_run(key, x_src, x_count, addrs[0], addrs[1], addrs[2], addrs[3], 9, prm)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yh
+            raise released_error^
         _ = bias  # keep the Python object alive through the native call above
         _ = w  # keep the Python object alive through the native call above
     return Python.tuple(yh, xcnn_tuple(oshape))
@@ -1363,8 +1525,17 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
     var b1w = xcnn_word(b1)
     var r1w = xcnn_word(r1)
     var key = xcnn_ref(entries)
-    with GILReleased(py):
-        conv_run_map2_m(key, b1w, b1w, r1w, 7, 0, n1)
+    try:
+        with GILReleased(py):
+            conv_run_map2_m(key, b1w, b1w, r1w, 7, 0, n1)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = c1
+        _ = xh
+        _ = r1
+        _ = b1
+        _ = conv1
+        raise released_error^
     var c2 = _conv_dev(block, entries, py_item(fields, nk[].k_conv2), convf[1], r1, s1, "c2", 0, 0, context)
     var s2 = _as_list(c2[1])
     var n2 = xcnn_size(s2)
@@ -1386,9 +1557,23 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
     # the output is allocated before the tail's one call (it was allocated between the sum and the ReLU)
     var y = xcnn_out_new(entries, s2, context) if xt else xcnn_host_f32(s2, context)   # the ReLU stores every word
     var y_word = xcnn_word(y.h) if xt else xcnn_ptr(y)
-    with GILReleased(py):
-        # RUN (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6): the residual sum, then the ReLU into y
-        conv_layer_sum_relu_run(key, sum_words[0], sum_words[1], sum_words[2], y_word, 7 if xt else 3, n2)
+    try:
+        with GILReleased(py):
+            # RUN (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6): the residual sum, then the ReLU into y
+            conv_layer_sum_relu_run(key, sum_words[0], sum_words[1], sum_words[2], y_word, 7 if xt else 3, n2)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = sd
+        _ = ds
+        _ = c1
+        _ = sh
+        _ = c2
+        _ = y
+        _ = xh
+        _ = r1
+        _ = b1
+        _ = d1
+        raise released_error^
     _ = y  # keep the Python object alive through the native call above
     var chain = Python.dict()
     py_setitem(chain, nk[].k_x, xcnn_tuple(xs))

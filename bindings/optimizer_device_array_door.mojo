@@ -253,8 +253,15 @@ def _device_allocate(entries: PythonObject, dims: List[Int], context: PythonObje
     var binding = py_item(entries, nk[].k_module)
     var count = shape_count(dims)
     var handle = -1
-    with GILReleased(Python()):
-        handle = driver.allocate_device(count)
+    try:
+        with GILReleased(Python()):
+            handle = driver.allocate_device(count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = binding
+        _ = result
+        _ = provider
+        raise released_error^
     var published = device_adopt(result, binding, handle, driver)
     _ = provider
     return DeviceAllocation(published, handle, driver.copy())

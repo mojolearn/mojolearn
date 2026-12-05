@@ -536,8 +536,14 @@ def _run_resident(mut mods: NativeModules, mut s: ByteLmTrainerState, tokens: Py
     var expected = 0
     # RUN: the state's flags, buffers, step counter and optimizer scalars are
     # read from the leased native state; no Python object is read.
-    with GILReleased(Python()):
-        expected = byte_trainer_step(s, token_address, n_steps, train, loss_address, flat, named)
+    try:
+        with GILReleased(Python()):
+            expected = byte_trainer_step(s, token_address, n_steps, train, loss_address, flat, named)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = grads
+        _ = out_loss
+        raise released_error^
     mods.released()
     _ = tokens  # keep the Python objects alive through the native call above
     _ = out_loss
@@ -1439,16 +1445,38 @@ def byte_lm_logits(mut mods: NativeModules, trainer: PythonObject, args: PythonO
         # RUN: the state's buffers and plan words come from the leased native
         # state; the session lifecycle (admit, adopt, failure verdict) is typed.
         if resident:
-            with GILReleased(Python()):
-                written = byte_trainer_logits(s[], token_address, output_address, lengths_address, direct_next,
-                                              batch, length)
+            try:
+                with GILReleased(Python()):
+                    written = byte_trainer_logits(s[], token_address, output_address, lengths_address, direct_next,
+                                                  batch, length)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = result
+                _ = admitted
+                _ = out
+                _ = tokens
+                _ = length
+                _ = lock
+                _ = batch
+                raise released_error^
             mods.released()
         else:
             # Operation 7 (stateless logits) takes no session: the image's
             # table entry runs it with plain words, no provider object.
             var entry = byte_lm_trainer_ref(s[].key())
-            with GILReleased(Python()):
-                written = byte_trainer_logits_stateless(s[], entry, token_address, output_address, batch, length)
+            try:
+                with GILReleased(Python()):
+                    written = byte_trainer_logits_stateless(s[], entry, token_address, output_address, batch, length)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = result
+                _ = admitted
+                _ = out
+                _ = tokens
+                _ = length
+                _ = lock
+                _ = batch
+                raise released_error^
             mods.released()
         _ = tokens
         _ = row_lengths  # keep the Python object alive through the native call above
@@ -1585,8 +1613,16 @@ def _export_snapshot(mut mods: NativeModules, mut s: ByteLmTrainerState, shape: 
         var av = Int(py=classical_address(out_v))
         var af = Int(py=classical_address(out_flags))
         mods.released()
-        with GILReleased(Python()):
-            byte_trainer_export(s, ap, am, av, af, False)
+        try:
+            with GILReleased(Python()):
+                byte_trainer_export(s, ap, am, av, af, False)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = out_m
+            _ = out_p
+            _ = out_v
+            _ = out_flags
+            raise released_error^
         mods.released()
         return _state_dict(mods, s.data, shape, out_p, out_m, out_v, out_flags)
     var parameters = _host_copy(Int(s.data.parameters.unsafe_ptr()), n, "parameters", context)
@@ -1935,8 +1971,15 @@ def byte_lm_consume(mut mods: NativeModules, trainer: PythonObject, operation: S
                 sizes = _tensor_sizes(shape)
             var flat = Int(py=classical_address(grads[0]))
             mods.released()
-            with GILReleased(Python()):
-                byte_trainer_export_gradients(s[], flat, addresses, sizes)
+            try:
+                with GILReleased(Python()):
+                    byte_trainer_export_gradients(s[], flat, addresses, sizes)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = result
+                _ = grads
+                _ = lock
+                raise released_error^
             mods.released()
             result = _b(mods).dict()
             py_setitem(result, "flat_gradients", grads[0])

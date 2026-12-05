@@ -61,8 +61,15 @@ def xcnn_tensor_operation(owner: PythonObject, operation: Int, args: PythonObjec
                 var key = xcnn_ref(entries)
                 var word = Int(py=handle)
                 var py = Python()
-                with GILReleased(py):
-                    xcnn_tensor_run_free(key, word)
+                try:
+                    with GILReleased(py):
+                        xcnn_tensor_run_free(key, word)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = handle
+                    _ = base
+                    _ = entries
+                    raise released_error^
         except:
             pass
         return PythonObject(None)

@@ -405,8 +405,15 @@ def embedding_indices(value: PythonObject, context: PythonObject, mut buffer_pin
         raise Error("TypeError: embedding requires its connected compiled index cast")
     var result_addr = Int(py=result._addr)
     var status = 0
-    with GILReleased(Python()):
-        status = cast_elements(source_addr, source_code, result_addr, 2, count)
+    try:
+        with GILReleased(Python()):
+            status = cast_elements(source_addr, source_code, result_addr, 2, count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        _ = value_owner
+        _ = storage
+        raise released_error^
     if status != 0:
         embedding_cast_refusal(source_addr, source_code, count)
     _ = bytes^
@@ -458,8 +465,14 @@ def training_embedding_operation(operation: Int, where: PythonObject, values: Py
         var result = new_array([vocab if backward else count, view.shape[1]], "<f4")
         var keep = List[List[Float32]]()
         var address = 0
-        with GILReleased(Python()):
-            address = optimizer_contiguous_address(view, keep)
+        try:
+            with GILReleased(Python()):
+                address = optimizer_contiguous_address(view, keep)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = result
+            _ = ids
+            raise released_error^
         if backward:
             # The public contract converted vocab for allocation and again for
             # launch metadata; preserve native scalar warnings from both calls.
