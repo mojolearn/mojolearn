@@ -31,6 +31,9 @@
 #             file outside those imports a bindings/ module: the core never imports the adapter, lane SPLIT)
 #   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
 #             test's closure stages with no adapter module and no Python import; no compile)
+#   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
+#             adapter's, lane RELSPLIT: no file outside bindings/, docs/, docs-site/ names the package-index
+#             publication unless it is on the check's explicit reasoned list; tools/release.py capped)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -42,7 +45,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports status names hand adapter core)
+names=(admitted pyfree keys imports status names hand adapter core pypi)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -55,6 +58,7 @@ script_of() {
         hand) echo tools/ops/check_hand_numbers.py ;;
         adapter) echo tools/ops/check_python_only_in_adapter.py ;;
         core) echo tools/ops/core_only_build.sh ;;
+        pypi) echo tools/ops/check_pypi_in_adapter.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -73,6 +77,7 @@ run_one() {
         hand) python3 tools/ops/check_hand_numbers.py ;;
         adapter) python3 tools/ops/check_python_only_in_adapter.py --adapter-imports ;;
         core) bash tools/ops/core_only_build.sh --stage-only ;;
+        pypi) python3 tools/ops/check_pypi_in_adapter.py ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -115,6 +120,7 @@ for name in "${names[@]}"; do
         names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         adapter) count=$(grep -c '^  ' "$log") ;;
+        pypi) count=$(grep -c '^  ' "$log") ;;
     esac
     [ -z "$count" ] && count=-
     printf '%-9s rc=%s count=%s%s %s\n' "$name" "$rc" "$count" "$extra" "$log"

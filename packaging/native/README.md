@@ -1,7 +1,7 @@
 # Native Mojo distribution
 
 This directory builds `mojolearn.mojoc` for direct use from Mojo on Apple silicon
-and Linux. It is an additional distribution alongside the PyPI wheels. Python
+and Linux. It is an additional distribution alongside the Python adapter's packages (bindings/). Python
 is used only by the package builder and packaging tests; native callers import
 Mojo modules and execute the compiled code directly.
 
