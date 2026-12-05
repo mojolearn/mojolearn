@@ -3,10 +3,10 @@
 # -> RUN -> PACK) and its PACK half: public output allocation, the per-model
 # query record, and the returned objects. UNPACK is
 # providers/python/hdbscan_public_lifecycle_pyapi_unpack.mojo; RUN is
-# providers/python/hdbscan_public_lifecycle_run.mojo with the typed provider
-# call of core/hdbscan_query_api.mojo (entered with the GIL released by
-# bindings/hdbscan_query_boundary_unpack.mojo `hdbscan_query_run`); the fit is
-# bindings/hdbscan_fit_boundary_pack.mojo `hdbscan_fit`.
+# providers/python/hdbscan_public_lifecycle_run.mojo and the HDBSCAN member
+# (hdbscan/hdbscan_member.mojo, lane L4d: the typed provider calls of
+# core/hdbscan_query_api.mojo, entered with the GIL released by `_query`
+# below); the fit is bindings/hdbscan_fit_boundary_pack.mojo `hdbscan_fit`.
 from std.python import Python, PythonObject
 from bindings.py_balanced import py_type, py_get, py_fields, py_item
 from bindings.native_loaded_module_door import native_loaded_module
@@ -17,11 +17,18 @@ from bindings.native_array_view_pack import native_array_ndarray_view
 from bindings.family_common_pack import family_array
 from bindings.hdbscan_fit_boundary_unpack import _hdbscan_mode
 from bindings.hdbscan_fit_boundary_pack import hdbscan_fit
-from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord, hdbscan_query_run, hdbscan_query_prepare
+from bindings.hdbscan_query_boundary_unpack import HdbscanQueryRecord
+from std.python._cpython import GILReleased
+from core.hdbscan_query_api import HdbscanQueryRequest
+from core.kmeans_variants_api import VariantsSpan
+from core.member_abi import (
+    MemberCall, member_call, member_new, member_free, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
+)
+from hdbscan.hdbscan_member import HDBSCAN_MEMBER_WORDS, HDB_QUERY_WORDS, HDB_QUERY_MEMBERSHIP, HDB_QUERY_ALL_POINTS
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_outside, estimator_fit_begin, estimator_fit_end, estimator_fit_complete
 from providers.python.estimator_tabular_boundary_pyapi_unpack import _target, _refusal
-from providers.python.hdbscan_public_lifecycle_run import _query_slot, hdbscan_query_kind, hdbscan_query_request
+from providers.python.hdbscan_public_lifecycle_run import _query_slot, hdbscan_query_request
 from providers.python.hdbscan_public_lifecycle_pyapi_unpack import (
     HdbscanQueryCall, hdbscan_initialize, hdbscan_query_unpack, hdbscan_query_unpack_storage,
     hdbscan_query_buffers, _admit, _record_key, _ADMIT_SLOT,
@@ -37,23 +44,59 @@ from core.function_device_fitted import function_device_fitted
 
 
 def _record(model: PythonObject, slot: String, key: PythonObject, binding: PythonObject,
-            call: HdbscanQueryCall, handle: Int) raises:
-    """Same weak-key/provider cache with typed counts, driver and named pins,
-    and (lane vdf-misc4) the fitted snapshot `handle` the record now owns."""
-    var record = HdbscanQueryRecord(binding, call.connection.value().provider,
-        call.connection.value().driver.copy(), call.connection.value().host, call.dimensions(),
+            call: HdbscanQueryCall) raises:
+    """Same weak-key/provider cache with typed counts and named pins, and
+    (lane L4d) the member query state the record now owns (with the device
+    image's fitted snapshot its first query took, lane vdf-misc4)."""
+    var record = HdbscanQueryRecord(binding, call.provider, call.plan.copy(), call.dimensions(),
         call.raw, call.core, call.labels, call.parents, call.lambdas, call.deaths, call.clusters,
-        call.children, call.indices, call.offsets, handle)
+        call.children, call.indices, call.offsets, call.state)
     cluster_record_put(slot, model, key, PythonObject(alloc=record^))
+
+
+def _span_words(mut words: InlineArray[Float64, HDB_QUERY_WORDS], at: Int, span: VariantsSpan):
+    words[at] = Float64(span.address)
+    words[at + 1] = Float64(span.count)
+
+
+def _query_words(mut words: InlineArray[Float64, HDB_QUERY_WORDS], request: HdbscanQueryRequest):
+    """The member query's words (hdbscan/hdbscan_member.mojo HDB_QUERY_WORDS), in the caller's frame (no heap
+    allocation per query): the request's dimensions, its thirteen spans (address, count) in
+    `HdbscanQueryBuffers` order, query rows and batch."""
+    var d = request.dimensions.copy()
+    var b = request.buffers.copy()
+    words[0] = Float64(d.rows)
+    words[1] = Float64(d.features)
+    words[2] = Float64(d.edges)
+    words[3] = Float64(d.condensed)
+    words[4] = Float64(d.exemplars)
+    words[5] = Float64(d.clusters)
+    words[6] = Float64(d.neighbors)
+    _span_words(words, 7, b.training)
+    _span_words(words, 9, b.core_distances)
+    _span_words(words, 11, b.labels)
+    _span_words(words, 13, b.parents)
+    _span_words(words, 15, b.lambdas)
+    _span_words(words, 17, b.deaths)
+    _span_words(words, 19, b.selected)
+    _span_words(words, 21, b.index_into)
+    _span_words(words, 23, b.exemplars)
+    _span_words(words, 25, b.offsets)
+    _span_words(words, 27, b.query)
+    _span_words(words, 29, b.output)
+    _span_words(words, 31, b.probabilities)
+    words[33] = Float64(request.query_rows)
+    words[34] = Float64(request.batch)
 
 
 def _query(model: PythonObject, operation: Int, args: PythonObject, fields: PythonObject,
            binding: PythonObject, context: PythonObject, key: PythonObject) raises -> PythonObject:
     """approximate_predict, membership_vector or all_points_membership_vectors:
     UNPACK into `HdbscanQueryCall`, allocate the public output, build the
-    typed request, one provider call, publish. Same refusals in the same
-    order and the same allocations at the same stages as the single body
-    this replaced (`_inference`)."""
+    typed request, one member call (the door's snapshot and provider calls,
+    moved into hdbscan/hdbscan_member.mojo `_query`), publish. Same refusals
+    in the same order and the same allocations at the same stages as the
+    single body this replaced (`_inference`)."""
     var approximate = operation == HDBSCAN_OPN_FAMILY_HDBSCAN_PUBLIC_APPROXIMATE_PREDICT
     var call = HdbscanQueryCall()
     hdbscan_query_unpack(call, model, operation, args, fields, binding, context, key)
@@ -65,27 +108,47 @@ def _query(model: PythonObject, operation: Int, args: PythonObject, fields: Pyth
     if approximate:
         probabilities = family_array(Python.tuple(call.nq), "<f4", context)
     var buffers = hdbscan_query_buffers(call, operation, output, probabilities)
-    # RUN: typed request, typed provider call.
+    # RUN: typed request, one member call. Lane vdf-misc4: on the device image
+    # the first query of a record's state takes the fitted arrays ONCE onto
+    # the device (a snapshot the state owns, released with the record); later
+    # queries read it in place.
     var request = hdbscan_query_request(call.dimensions(), buffers, call.nq, call.batch)
-    # Lane vdf-misc4: on the device image the first query of a fitted model
-    # takes its fitted arrays ONCE onto the device (a snapshot the model's
-    # query record owns and releases); later queries read it in place.
-    var handle = call.handle
-    var minted = False
-    if handle == 0 and not call.held:
-        handle = hdbscan_query_prepare(call.connection.value(), request, hdbscan_query_kind(operation))
-        minted = handle != 0
-    try:
-        hdbscan_query_run(call.connection.value(), request, hdbscan_query_kind(operation), handle)
-    except problem:
-        if minted:
-            try:
-                call.connection.value().driver.release(handle)
-            except:
-                pass
-        raise problem^
+    var words = InlineArray[Float64, HDB_QUERY_WORDS](fill=0.0)
+    _query_words(words, request)
     if not call.held:
-        _record(model, _query_slot(operation), key, binding, call, handle)
+        # A new query state for this record (NEW words of a query state are not read: zeros, kind 0).
+        call.plan.params = List[Float64](length=HDBSCAN_MEMBER_WORDS, fill=0.0)
+        var minted = member_new(call.plan)
+        call.state = minted.state
+        # The record keeps the plan without words: a held call copies it with no list to allocate.
+        call.plan.params = List[Float64]()
+    var member = MemberCall(call.plan.route, call.state)
+    member.params = Int(words.unsafe_ptr())
+    member.param_count = HDB_QUERY_WORDS
+    var which = MEMBER_OP_PREDICT
+    if operation == HDBSCAN_OPN_FAMILY_HDBSCAN_PUBLIC_MEMBERSHIP_VECTOR:
+        which = MEMBER_OP_TRANSFORM
+        member.block = HDB_QUERY_MEMBERSHIP
+    elif not approximate:
+        which = MEMBER_OP_TRANSFORM
+        member.block = HDB_QUERY_ALL_POINTS
+    try:
+        with GILReleased(Python()):
+            _ = member_call(call.plan.member, which, member)
+    except problem:
+        if not call.held:
+            # A state no record owns yet (the door's minted snapshot, released on failure).
+            member_free(call.plan, member)
+            call.state = 0
+        raise problem^
+    _ = words
+    if not call.held:
+        try:
+            _record(model, _query_slot(operation), key, binding, call)
+        except problem:
+            # No record took the state: free it here (the door's record never held its snapshot then).
+            member_free(call.plan, member)
+            raise problem^
     # Retain every input and output buffer owner through the final launch.
     _ = call^
     if approximate:

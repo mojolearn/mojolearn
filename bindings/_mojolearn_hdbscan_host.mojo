@@ -34,6 +34,8 @@ from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
 from hdbscan.native_query_host import HDBSCAN_QUERY_HOST_API
 from hdbscan.native_fit_host import HDBSCAN_FIT_HOST_API
+from hdbscan.hdbscan_member import hdbscan_member_publish
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
@@ -200,6 +202,9 @@ def build__mojolearn_hdbscan_host() -> PythonObject:
         # Restore: git apply experiments/removed/dead_entries_host_aliases.patch
         module.def_function[hdbscan_membership_vector_binding]("hdbscan_membership_vector")
         module.def_function[hdbscan_all_points_membership_vectors_binding]("hdbscan_all_points_membership_vectors")
-        return module.finalize()
+        var published = module.finalize()
+        # HDBSCAN's member entry (hdbscan/hdbscan_member.mojo) beside its host fit kernel table (lane L4d).
+        hdbscan_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(HDBSCAN_FIT_HOST_API.get_or_create_ptr()[].entries.unsafe_ptr()))
+        return published
     except e:
         abort(String("failed to create _mojolearn_hdbscan_host: ", e))

@@ -40,6 +40,16 @@ embedding (`MEMBER_BLOCK_FAMILY + 1`), the built 'rbf' affinity
 (`+ 7`), SCALARS [n_components_, n_neighbors_ (-1: none published),
 n_features_in_ (-1: none published), gamma_ (-1: none)].
 
+Kind 2 (lane L4d, wave 6): DiffusionMap, fit only, the old door's RUN moved
+(bindings/cfb_spectral_door.mojo `cfb_diffmap_operation`): the fit entry's
+EMBED on route SPECTRAL_DIFFMAP over the caller's COO triples
+(MEMBER_X_COO; the caller admitted and checked them as its door did), into
+the caller's fresh embedding (`call.dst`, float32 n x n_comps) and
+eigenvalues (`call.y`, float32 1 x n_comps, an OUTPUT for this kind), then
+the kernel's column count checked in the door's words. NEW words: kind 0's
+twelve-word layout, [0] 2, [2] n_comps, [6] the seed's int64 bits, the rest
+0. Nothing is kept after FIT (the class has no query); no export.
+
 Kind (MEMBER_OP_NEW word [0]): 0 SpectralClustering, every affinity its
 fit admits, with or without prediction data (lane mf-clu6; the class's own
 checks decide the rest at the caller's UNPACK). 'nearest_neighbors' runs the
@@ -151,7 +161,8 @@ from core.spectral_native_api import (
 )
 from spectral.cfb_spectral_run import _sc_check_shape, _se_check_shape, spectral_eigenpairs_fit, _sc_refusal
 from core.spectral_native_api import SpectralEmbeddingRequest, SpectralEmbeddingOptions
-from core.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH
+from core.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH, SPECTRAL_DIFFMAP
+from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
 from core.spectral_native_api import (
     SPECTRAL_RBF, SPECTRAL_KNN, SPECTRAL_KNN_REFUSED, SPECTRAL_CAP_AFFINITY, SPECTRAL_CAPABILITIES,
 )
@@ -180,6 +191,10 @@ comptime _WORDS = 12
 comptime _KIND_EMBEDDING = 1   # lane mf-member8: SpectralEmbedding
 comptime _SE_WORDS = 15
 comptime _SE_EST = "SpectralEmbedding"
+# Kind 2 (lane L4d, wave 6): DiffusionMap, fit only (the door's RUN moved: bindings/cfb_spectral_door.mojo
+# `cfb_diffmap_operation`, recoverable at 742af83e5c); its word SPECTRAL_KIND_DIFFMAP is in the leaf
+# spectral/spectral_member_kinds.mojo. See "Kind 2" in the module docstring.
+comptime _DM_EST = "DiffusionMap"
 #: Kind 1's NEW word [16] bits (lane typed-core-L4 wave 5b; 0 for every caller giving 15 words): keep the built
 #: 'precomputed_nearest_neighbors' affinity as block 8 (the class's public affinity_matrix_), and build no
 #: affinity block at all (the function form `spectral_embedding`: the fused route downloads none, as the old
@@ -1419,6 +1434,32 @@ def _import(slot: _Slot, call: _Call) raises:
     slot[].fitted = True
 
 
+def _fit_dm(slot: _Slot, call: _Call) raises:
+    """Kind 2, DiffusionMap.fit (the old door's RUN, bindings/cfb_spectral_door.mojo `cfb_diffmap_operation`,
+    moved): the fit entry's EMBED on route SPECTRAL_DIFFMAP over the caller's COO triples (MEMBER_X_COO, the
+    door's admitted and checked triples), into the caller's embedding (`call.dst`, float32 n x n_comps) and
+    eigenvalues (`call.y`, float32 1 x n_comps: an OUTPUT for this kind), with the door's options; then the
+    door's check of the kernel's column count, in its words. Nothing is kept: the state is unfitted after."""
+    if (call[].flags & MEMBER_X_COO) == 0 or call[].x.data == 0 or call[].x.rows != call[].x.cols:
+        raise Error("TypeError: a DiffusionMap member reads the connectivities as COO triples of a square matrix"
+            + " (MEMBER_X_COO)")
+    var k = slot[].components
+    var n = call[].x.rows
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != n or call[].dst.cols != k:
+        raise Error("TypeError: a DiffusionMap member writes the embedding into a dense host float32 n x n_comps view")
+    if not call[].y.dense_host(MEMBER_F32) or call[].y.rows * call[].y.cols != k:
+        raise Error("TypeError: a DiffusionMap member writes the eigenvalues into a dense host float32 1 x n_comps"
+            + " view")
+    var triples = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+    var request = SpectralEmbeddingRequest(
+        SpectralInput(call[].y.data, triples[0], triples[1], triples[2], SPECTRAL_DIFFMAP, n, 0, triples[3]),
+        call[].dst.data, SpectralEmbeddingOptions(k, k, 0, True, False, slot[].seed, 1e-5))
+    var n_out = SpectralDriver(call[].route.entry.call).embed(request)
+    if n_out != k:
+        raise Error("RuntimeError: mojolearn DiffusionMap: the kernel returned " + String(n_out)
+                    + " components where " + String(k) + " were expected")
+
+
 def _spectral_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1431,6 +1472,9 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         # owns its embedding; it reads no fit buffer after FIT).
         if call[].state != 0:
             var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+            if held[].kind == SPECTRAL_KIND_DIFFMAP:
+                # Kind 2: fit only; it keeps nothing after FIT.
+                return MEMBER_CAN_FIT | MEMBER_IGNORES_Y
             if held[].kind == _KIND_EMBEDDING:
                 # MEMBER_CAN_ROW_INDEX (lane vdf-scope-cluster6): a fold's rows (gathered, or taken on the device
                 # from the metrics store: MEMBER_CAN_SCOPE, as SpectralClustering below).
@@ -1464,6 +1508,11 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a SpectralEmbedding member's first word is kind 1")
         call[].state = _mint(se_words, call[].param_count)
         return 0
+    if (operation == MEMBER_OP_NEW and call[].params != 0 and call[].param_count == _WORDS
+            and Int(_Words(unsafe_from_address=call[].params)[0]) == SPECTRAL_KIND_DIFFMAP):
+        # Kind 2 (DiffusionMap): the twelve words of kind 0's layout, [2] n_comps and [6] the seed bits read.
+        call[].state = _mint(_Words(unsafe_from_address=call[].params), call[].param_count)
+        return 0
     if operation == MEMBER_OP_NEW:
         if not call[].params or (call[].param_count != _WORDS and call[].param_count != _WORDS + 1):
             raise Error("member ABI: a SpectralClustering member takes twelve parameter words (kind, n_clusters,"
@@ -1491,6 +1540,11 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             call[].out_dtype = MEMBER_I32  # int32 labels, with or without a state
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind == SPECTRAL_KIND_DIFFMAP:
+        if operation != MEMBER_OP_FIT:
+            member_unsupported(_DM_EST, operation)
+        _fit_dm(slot, call)
+        return 0
     if slot[].kind == _KIND_EMBEDDING and operation == MEMBER_OP_FIT:
         _fit_se(slot, call)
     elif slot[].kind == _KIND_EMBEDDING and operation == MEMBER_OP_IMPORT:

@@ -11,8 +11,11 @@ from core.function_device import function_device_default
 from core.spectral_native_api import (
     SPECTRAL_CAP_AFFINITY, SPECTRAL_RBF,
     SPECTRAL_KNN,
-    SPECTRAL_DIFFMAP, SPECTRAL_DPT, SpectralInput, SpectralEmbeddingOptions, SpectralEmbeddingRequest,
+    SPECTRAL_DPT, SpectralInput, SpectralEmbeddingOptions, SpectralEmbeddingRequest,
 )
+from std.memory import bitcast
+from core.member_abi import MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_X_COO
+from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
 from bindings.spectral_native_boundary_unpack import (
     SpectralConnection, SpectralRoutePins, spectral_embedding_run,
 )
@@ -71,6 +74,7 @@ from spectral.cfb_spectral_run import (
 from bindings.cluster_keys_unpack import cluster_keys
 from providers.python.member_spectral_boundary_door import (
     spectral_public_fit, spectral_public_predict, spectral_public_binding, se_public_fit, se_public_function,
+    diffmap_member_plan,
 )
 from bindings.py_balanced import py_item
 from bindings.cfb_spectral_admit_unpack import (
@@ -532,16 +536,31 @@ def cfb_diffmap_operation(model: PythonObject, operation: Int, args: PythonObjec
         embedding = family_array(Python.tuple(n, k), "<f4", context)
         var eigenvalues = family_array(Python.tuple(k), "<f4", context)
         var connection = SpectralConnection(routes.metrics, context)
-        var request = SpectralEmbeddingRequest(
-            SpectralInput(Int(py=classical_address(eigenvalues)), coo.row_address(), coo.column_address(),
-                coo.value_address(), SPECTRAL_DIFFMAP, n, 0, nnz),
-            Int(py=classical_address(embedding)), SpectralEmbeddingOptions(k, k, 0, True, False, seed, 1e-5))
-        # RUN
-        var n_out = spectral_embedding_run(connection, request)
+        # RUN (lane L4d, wave 6): the Spectral member, kind 2 (spectral/spectral_member.mojo `_fit_dm`: this
+        # door's request and its column-count refusal, moved), one fit state for the call, the GIL released; the
+        # outputs are the two arrays above, written in place.
+        var plan = diffmap_member_plan(model, routes.metrics, connection, context)
+        var words: List[Float64] = [Float64(SPECTRAL_KIND_DIFFMAP), 0.0, Float64(k), 0.0, 0.0, 0.0,
+            bitcast[DType.float64](Int64(seed)), 0.0, 0.0, 0.0, 0.0, 0.0]
+        plan.params = words^
+        var triples = InlineArray[Int, 4](fill=0)
+        triples[0] = coo.row_address()
+        triples[1] = coo.column_address()
+        triples[2] = coo.value_address()
+        triples[3] = nnz
+        var call = member_new(plan)
+        try:
+            call.x = MemberMatrix(Int(triples.unsafe_ptr()), n, n)
+            call.flags = MEMBER_X_COO
+            call.dst = MemberMatrix(Int(py=classical_address(embedding)), n, k)
+            call.y = MemberMatrix(Int(py=classical_address(eigenvalues)), 1, k)
+            with GILReleased(Python()):
+                _ = member_call(plan.member, MEMBER_OP_FIT, call)
+        finally:
+            member_free(plan, call)
+            _ = connection.provider
+        _ = triples
         _ = coo  # keep the admitted triples alive through the native call above
-        if n_out != k:
-            raise Error("RuntimeError: mojolearn DiffusionMap: the kernel returned " + String(n_out)
-                        + " components where " + String(k) + " were expected")
         # PACK
         py_setitem(fields, "embedding_", embedding)
         py_setitem(fields, "eigenvalues_", eigenvalues)

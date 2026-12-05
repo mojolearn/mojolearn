@@ -1,0 +1,449 @@
+# SPDX-License-Identifier: Apache-2.0
+"""HDBSCAN as a MEMBER (core/member_abi.mojo, family MEMBER_FAMILY_HDBSCAN, kind 0; lane L4d, wave 6).
+
+The public HDBSCAN door's RUN, MOVED in body for body (no kernel, request or order changed): the fit's typed driver
+call and its prediction-data driver call (were bindings/hdbscan_fit_boundary_pack.mojo `hdbscan_fit` /
+`_hdbscan_prediction_data`), and the three queries' snapshot and run calls (were
+bindings/hdbscan_query_boundary_unpack.mojo `hdbscan_query_prepare` / `hdbscan_query_run` with the record's
+`__del__` release). One entry, `hdbscan_member_v2`, published by the device image `_mojolearn_hdbscan` and the host
+image `_mojolearn_hdbscan_host` (`hdbscan_member_publish`), as the Density family is.
+
+The public arrays stay what the door made them: fresh arrays the caller allocated, written in place by the RUN
+(no view of a member block is published, no copy is added): the member BORROWS them by address for the call.
+
+ROUTE: `route.entry` = the image's `hdbscan_fit_native_api_v1` entry for a fit state, the image's
+`hdbscan_query_native_api_v1` entry for a query state; `route.flags` bit HDB_ROUTE_HOST = that provider's host
+snapshot capability (`HDBSCAN_FIT_HOST` / `HDBSCAN_QUERY_HOST`, read once by the caller's UNPACK).
+
+MEMBER_OP_NEW parameters (Float64 words, 10): [0] kind 0, [1] min_samples, [2] min_cluster_size, [3]
+max_cluster_size, [4] allow_single_cluster (0 / 1), [5] cluster_selection_method code, [6] metric code, [7]
+prediction_data (0 / 1), [8] alpha, [9] cluster_selection_epsilon: the door's `HdbscanFitOptions` words. A query
+state reads none of them.
+
+FIT (a fit state): X dense host float32 rows x features (`call.x`, borrowed for the call, admitted finite by the
+caller); `call.params` = HDB_FIT_WORDS output addresses [labels int32 rows, core distances float32 rows,
+probabilities float32 rows] (the caller's fresh public arrays, written in place). `call.value` = n_clusters. The
+fit's tree scratch stays in the state for the caller's PACK (EXPORT) and the prediction data.
+TRANSFORM, `call.block` HDB_PREDICTION (a fit state with prediction_data): `call.params` = HDB_PREDICTION_WORDS
+addresses [labels, parents, children, lambdas, sizes, inverse_label_map, deaths, selected_clusters,
+exemplar_label_offsets, index_into_children] (the caller's arrays: the five heads it copied from the EXPORT views,
+four fresh outputs); `call.value` = n_exemplars, whose head EXPORT HDB_BLOCK_EXEMPLARS then views.
+EXPORT (a fit state; views of the state's scratch, the counts the door's PACK copied): HDB_BLOCK_PARENTS /
+CHILDREN / LAMBDAS / SIZES 1 x n_edges, HDB_BLOCK_INVERSE int32 1 x max(n_clusters, 1), HDB_BLOCK_EXEMPLARS int32
+1 x max(n_exemplars, 1), MEMBER_BLOCK_SCALARS float64 [n_clusters, info[0..4]] (info[4] 0 without prediction data).
+QUERIES (a query state; one per public query record, as the door's): PREDICT (approximate_predict) and TRANSFORM
+with `call.block` HDB_QUERY_MEMBERSHIP / HDB_QUERY_ALL_POINTS. `call.params` = HDB_QUERY_WORDS words: the door's
+`HdbscanQueryRequest` (7 dimension words, 13 spans as address and count, query rows, batch), the caller's address
+reads in the door's order. On a device image the state's FIRST query takes the fitted arrays once onto the device
+(HDBSCAN_QUERY_PREPARE, the door's record snapshot); later queries of the state read the snapshot; a run that
+fails releases a snapshot it minted and the next query tries again; FREE releases it (the door's record
+`__del__`).
+
+The state is OWNED here, in a process-wide store of fixed chunks (the Density member's form): a slot never moves
+once minted; the store's lock covers mint, free and the handle lookup.
+SERIAL BY NATURE: the store's bookkeeping; the kernels run inside the drivers.
+"""
+from std.sys.info import size_of
+from core.hdbscan_fit_api import (
+    HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan, HdbscanPredictionRequest,
+    HdbscanPredictionPlan,
+)
+from core.hdbscan_query_api import (
+    HdbscanQueryDriver, HdbscanQueryDimensions, HdbscanQueryBuffers, HdbscanQueryRequest, HdbscanQueryPlan,
+    HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_MEMBERSHIP, HDBSCAN_QUERY_ALL_POINTS, HDBSCAN_QUERY_PREPARE,
+)
+from core.kmeans_variants_api import VariantsSpan
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    member_publish, member_call_from_spans, member_unsupported,
+)
+from core.member_families import MEMBER_FAMILY_HDBSCAN
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+
+comptime HDBSCAN_MEMBER_KIND = 0
+comptime HDBSCAN_MEMBER_WORDS = 10
+#: `route.flags` bit: the route's provider is a host image (its snapshot capability word).
+comptime HDB_ROUTE_HOST = 1
+#: FIT's `call.params` count: the three output addresses.
+comptime HDB_FIT_WORDS = 3
+#: The prediction step's `call.params` count: ten buffer addresses.
+comptime HDB_PREDICTION_WORDS = 10
+#: A query's `call.params` count: 7 dimensions, 13 spans (address, count), query rows, batch.
+comptime HDB_QUERY_WORDS = 35
+#: TRANSFORM `call.block` words (family-local, values no export block takes).
+comptime HDB_PREDICTION = MEMBER_BLOCK_FAMILY + 40
+comptime HDB_QUERY_MEMBERSHIP = MEMBER_BLOCK_FAMILY + 41
+comptime HDB_QUERY_ALL_POINTS = MEMBER_BLOCK_FAMILY + 42
+#: EXPORT blocks of a fit state.
+comptime HDB_BLOCK_PARENTS = MEMBER_BLOCK_FAMILY
+comptime HDB_BLOCK_CHILDREN = MEMBER_BLOCK_FAMILY + 1
+comptime HDB_BLOCK_LAMBDAS = MEMBER_BLOCK_FAMILY + 2
+comptime HDB_BLOCK_SIZES = MEMBER_BLOCK_FAMILY + 3
+comptime HDB_BLOCK_INVERSE = MEMBER_BLOCK_FAMILY + 4
+comptime HDB_BLOCK_EXEMPLARS = MEMBER_BLOCK_FAMILY + 5
+comptime _EST = "HDBSCAN"
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
+comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
+
+
+struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
+    var generation: Int
+    var live: Bool
+    var options: List[Float64]
+    var rows: Int
+    var clusters: Int
+    var fitted: Bool
+    # The fit's typed scratch (info, tree, inverse) and the prediction step's (exemplars), for the caller's PACK.
+    var fit_plan: List[HdbscanFitPlan]
+    var prediction_plan: List[HdbscanPredictionPlan]
+    var exemplars: Int
+    # The scalars block's words (EXPORT MEMBER_BLOCK_SCALARS).
+    var scalars: List[Float64]
+    # A query state's device snapshot (0: none) and whether its first query took it.
+    var handle: Int
+    var prepared: Bool
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.options = List[Float64]()
+        self.rows = 0
+        self.clusters = 0
+        self.fitted = False
+        self.fit_plan = List[HdbscanFitPlan]()
+        self.prediction_plan = List[HdbscanPredictionPlan]()
+        self.exemplars = 0
+        self.scalars = List[Float64]()
+        self.handle = 0
+        self.prepared = False
+
+    def __init__(out self, *, copy: Self):
+        # Only empty slots are copied (the store's chunk fill): the scratch is never duplicated.
+        self.generation = copy.generation
+        self.live = copy.live
+        self.options = copy.options.copy()
+        self.rows = copy.rows
+        self.clusters = copy.clusters
+        self.fitted = copy.fitted
+        self.fit_plan = List[HdbscanFitPlan]()
+        self.prediction_plan = List[HdbscanPredictionPlan]()
+        self.exemplars = copy.exemplars
+        self.scalars = copy.scalars.copy()
+        self.handle = copy.handle
+        self.prepared = copy.prepared
+
+    def clear(mut self):
+        self.rows = 0
+        self.clusters = 0
+        self.fitted = False
+        self.fit_plan = List[HdbscanFitPlan]()
+        self.prediction_plan = List[HdbscanPredictionPlan]()
+        self.exemplars = 0
+        self.scalars = List[Float64]()
+        self.handle = 0
+        self.prepared = False
+
+
+struct HdbscanMemberStore(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var chunks: List[List[HdbscanMemberSlot]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[HdbscanMemberSlot]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+comptime _STORE = SharedSlot[HdbscanMemberStore, "MojolearnHdbscanMemberStoreV2", 2]
+comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
+comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
+
+
+def _slot_address(index: Int) raises -> Int:
+    # Under the store's lock. A chunk's buffer is allocated once and never grows.
+    var store = _STORE.get_or_create_ptr()
+    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[HdbscanMemberSlot]()
+
+
+def _mint(words: _Words, count: Int) raises -> Int:
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = -1
+        if len(store[].free) > 0:
+            index = store[].free.pop()
+        else:
+            if store[].count >= _INDEX_SPAN - 1:
+                raise Error("RuntimeError: mojolearn: too many live HDBSCAN member states")
+            if store[].count == len(store[].chunks) * _CHUNK:
+                store[].chunks.append(List[HdbscanMemberSlot](length=_CHUNK, fill=HdbscanMemberSlot()))
+            index = store[].count
+            store[].count += 1
+        var slot = _Slot(unsafe_from_address=_slot_address(index))
+        slot[].generation += 1
+        slot[].live = True
+        slot[].options = List[Float64](capacity=count)
+        for i in range(count):  # small-loop(the ten NEW words)
+            slot[].options.append(words[i])
+        slot[].clear()
+        return slot[].generation * _INDEX_SPAN + index + 1
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _lookup(handle: Int, release: Bool) raises -> Int:
+    """The slot address of a live handle; a released, foreign or made-up handle is refused."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        var address = _slot_address(index)
+        var slot = _Slot(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        if release:
+            slot[].live = False
+            slot[].clear()
+            store[].free.append(index)
+        return address
+    finally:
+        shared_slot_unlock(lock)
+
+
+def _host(call: _Call) -> Bool:
+    return (call[].route.flags & HDB_ROUTE_HOST) != 0
+
+
+def _words(call: _Call, count: Int, what: String) raises -> _Words:
+    if call[].param_count != count or not call[].params:
+        raise Error("member ABI: an HDBSCAN " + what + " takes " + String(count) + " parameter words")
+    return _Words(unsafe_from_address=call[].params)
+
+
+def _fit(slot: _Slot, call: _Call) raises:
+    """The door's fit RUN (`hdbscan_fit`, after its UNPACK): the typed plan (tree scratch for the prediction
+    data), the request over X and the caller's three outputs, the host snapshot of X on a host image, the driver
+    call; then the host snapshot dropped, as the door dropped it."""
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: an HDBSCAN member reads X as a dense host float32 view")
+    var outputs = _words(call, HDB_FIT_WORDS, "fit")
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var o = slot[].options.copy()
+    var want_pd = o[7] != 0.0
+    var plan = HdbscanFitPlan(want_pd)
+    if want_pd:
+        plan.storage[0].prepare_tree(n)
+    var options = HdbscanFitOptions(n, d, Int(o[1]), Int(o[2]), Int(o[3]), o[4] != 0.0, Int(o[5]), Int(o[6]),
+        want_pd, o[8], o[9])
+    var request = HdbscanFitRequest(VariantsSpan(call[].x.data, n * d), VariantsSpan(Int(outputs[0]), n),
+        VariantsSpan(Int(outputs[1]), n), VariantsSpan(Int(outputs[2]), n), options^)
+    if _host(call):
+        plan.capture_host_source(request)
+    slot[].fitted = False
+    slot[].fit_plan = List[HdbscanFitPlan]()
+    slot[].prediction_plan = List[HdbscanPredictionPlan]()
+    var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
+    plan.storage[0].host_source = List[Float32]()
+    slot[].fit_plan.append(plan^)
+    slot[].rows = n
+    slot[].clusters = n_clusters
+    slot[].exemplars = 0
+    slot[].fitted = True
+    call[].value = Float64(n_clusters)
+
+
+def _info(slot: _Slot, at: Int) -> Int:
+    """The fit's info word `at` (the door read `plan.storage[0].info[at]`); 0 past its end (no prediction data)."""
+    if at >= len(slot[].fit_plan[0].storage[0].info):
+        return 0
+    return Int(slot[].fit_plan[0].storage[0].info[at])
+
+
+def _prediction(slot: _Slot, call: _Call) raises:
+    """The door's prediction-data RUN (`_hdbscan_prediction_data`, after its allocations and head copies): the
+    request over the caller's buffers, the native snapshot of its six inputs, the driver call, the inputs
+    released; the exemplars stay for the caller's head copy."""
+    if not slot[].fitted or len(slot[].fit_plan) == 0:
+        raise Error("NotFittedError: this HDBSCAN member is not fitted yet")
+    var a = _words(call, HDB_PREDICTION_WORDS, "prediction data step")
+    var n = slot[].rows
+    var n_edges = _info(slot, 4)
+    var n_cond = _info(slot, 3)
+    var n_sel = slot[].clusters
+    var plan = HdbscanPredictionPlan(n)
+    var request = HdbscanPredictionRequest(VariantsSpan(Int(a[0]), n), VariantsSpan(Int(a[1]), n_edges),
+        VariantsSpan(Int(a[2]), n_edges), VariantsSpan(Int(a[3]), n_edges), VariantsSpan(Int(a[4]), n_edges),
+        VariantsSpan(Int(a[5]), n_sel), VariantsSpan(Int(a[6]), n_cond), VariantsSpan(Int(a[7]), n_sel),
+        VariantsSpan(Int(a[8]), n_sel + 1), VariantsSpan(Int(a[9]), n_edges + 1), n, n_edges, n_cond, n_sel)
+    plan.storage[0].capture(request)
+    var n_exemplars = HdbscanFitDriver(call[].route.entry.call).prediction(request, plan)
+    plan.storage[0].release_inputs()
+    slot[].prediction_plan = List[HdbscanPredictionPlan]()
+    slot[].prediction_plan.append(plan^)
+    slot[].exemplars = n_exemplars
+    call[].value = Float64(n_exemplars)
+
+
+def _export(slot: _Slot, call: _Call) raises:
+    """A view of the fit's scratch over the count the door's PACK copied (`hdbscan_pack_head`)."""
+    if not slot[].fitted or len(slot[].fit_plan) == 0:
+        raise Error("NotFittedError: this HDBSCAN member is not fitted yet")
+    var block = call[].block
+    var n_edges = _info(slot, 4)
+    if block == MEMBER_BLOCK_SCALARS:
+        # [n_clusters, info[0..4]] as float64 words, in the state's own word list.
+        slot[].scalars = List[Float64](length=6, fill=0.0)
+        slot[].scalars[0] = Float64(slot[].clusters)
+        for i in range(5):  # small-loop(the fit's five info words)
+            slot[].scalars[1 + i] = Float64(_info(slot, i))
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 6, MEMBER_F64)
+    elif block == HDB_BLOCK_PARENTS:
+        call[].dst = MemberMatrix(Int(slot[].fit_plan[0].storage[0].tree_parents.unsafe_ptr()), 1, n_edges, MEMBER_I32)
+    elif block == HDB_BLOCK_CHILDREN:
+        call[].dst = MemberMatrix(Int(slot[].fit_plan[0].storage[0].tree_children.unsafe_ptr()), 1, n_edges,
+            MEMBER_I32)
+    elif block == HDB_BLOCK_LAMBDAS:
+        call[].dst = MemberMatrix(Int(slot[].fit_plan[0].storage[0].tree_lambdas.unsafe_ptr()), 1, n_edges)
+    elif block == HDB_BLOCK_SIZES:
+        call[].dst = MemberMatrix(Int(slot[].fit_plan[0].storage[0].tree_sizes.unsafe_ptr()), 1, n_edges, MEMBER_I32)
+    elif block == HDB_BLOCK_INVERSE:
+        call[].dst = MemberMatrix(Int(slot[].fit_plan[0].storage[0].inverse.unsafe_ptr()), 1, max(slot[].clusters, 1),
+            MEMBER_I32)
+    elif block == HDB_BLOCK_EXEMPLARS:
+        if len(slot[].prediction_plan) == 0:
+            raise Error("member ABI: an HDBSCAN state has no exemplars before its prediction data step")
+        call[].dst = MemberMatrix(Int(slot[].prediction_plan[0].storage[0].exemplars.unsafe_ptr()), 1,
+            max(slot[].exemplars, 1), MEMBER_I32)
+    else:
+        raise Error("member ABI: an HDBSCAN member has no fitted block " + String(block))
+    call[].block = block
+
+
+def _query_request(call: _Call) raises -> HdbscanQueryRequest:
+    """The door's `HdbscanQueryRequest` from the caller's words (its spans as the door read them)."""
+    var w = _words(call, HDB_QUERY_WORDS, "query")
+    var dims = HdbscanQueryDimensions(Int(w[0]), Int(w[1]), Int(w[2]), Int(w[3]), Int(w[4]), Int(w[5]), Int(w[6]))
+    var buffers = HdbscanQueryBuffers(VariantsSpan(Int(w[7]), Int(w[8])), VariantsSpan(Int(w[9]), Int(w[10])),
+        VariantsSpan(Int(w[11]), Int(w[12])), VariantsSpan(Int(w[13]), Int(w[14])),
+        VariantsSpan(Int(w[15]), Int(w[16])), VariantsSpan(Int(w[17]), Int(w[18])),
+        VariantsSpan(Int(w[19]), Int(w[20])), VariantsSpan(Int(w[21]), Int(w[22])),
+        VariantsSpan(Int(w[23]), Int(w[24])), VariantsSpan(Int(w[25]), Int(w[26])),
+        VariantsSpan(Int(w[27]), Int(w[28])), VariantsSpan(Int(w[29]), Int(w[30])),
+        VariantsSpan(Int(w[31]), Int(w[32])))
+    return HdbscanQueryRequest(dims^, buffers^, Int(w[33]), 0, Int(w[34]))
+
+
+def _query(slot: _Slot, call: _Call, kind: Int) raises:
+    """The door's query RUN (`_query` after its UNPACK and buffers): on the state's first query of a device
+    image the fitted snapshot (`hdbscan_query_prepare`), then the run (`hdbscan_query_run`) on it; a run that
+    fails releases a snapshot this call minted."""
+    var request = _query_request(call)
+    var driver = HdbscanQueryDriver(call[].route.entry.call)
+    var host = _host(call)
+    var minted = False
+    if slot[].handle == 0 and not slot[].prepared:
+        slot[].prepared = True
+        if not host:
+            var prepare = HdbscanQueryPlan(request, HDBSCAN_QUERY_PREPARE, False, 0, kind)
+            slot[].handle = driver.run(prepare)
+            _ = prepare^
+            minted = slot[].handle != 0
+    try:
+        var plan = HdbscanQueryPlan(request, kind, host, slot[].handle)
+        _ = driver.run(plan)
+        _ = plan^
+    except problem:
+        if minted:
+            try:
+                driver.release(slot[].handle)
+            except:
+                pass
+            slot[].handle = 0
+            slot[].prepared = False
+        raise problem^
+
+
+def _release(slot: _Slot, call: _Call):
+    """A query state's snapshot, released at FREE (the door's record `__del__`; quiet)."""
+    if slot[].handle != 0:
+        try:
+            HdbscanQueryDriver(call[].route.entry.call).release(slot[].handle)
+        except:
+            pass
+        slot[].handle = 0
+
+
+def _hdbscan_member(operation: Int, address: Int) raises -> Int:
+    var call = _Call(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT
+    if operation == MEMBER_OP_NEW:
+        var words = _words(call, HDBSCAN_MEMBER_WORDS, "member")
+        if Int(words[0]) != HDBSCAN_MEMBER_KIND:
+            raise Error("member ABI: HDBSCAN member kind " + String(Int(words[0])) + " is not published")
+        call[].state = _mint(words, HDBSCAN_MEMBER_WORDS)
+        return 0
+    if operation == MEMBER_OP_FREE:
+        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        _release(held, call)
+        _ = _lookup(call[].state, True)
+        call[].state = 0
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        call[].classes = 0
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_I32 if call[].flags == MEMBER_OP_PREDICT else MEMBER_F32
+        return 0
+    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_FIT:
+        _fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT:
+        _query(slot, call, HDBSCAN_QUERY_APPROXIMATE)
+    elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_PREDICTION:
+        _prediction(slot, call)
+    elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_QUERY_MEMBERSHIP:
+        _query(slot, call, HDBSCAN_QUERY_MEMBERSHIP)
+    elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_QUERY_ALL_POINTS:
+        _query(slot, call, HDBSCAN_QUERY_ALL_POINTS)
+    elif operation == MEMBER_OP_EXPORT:
+        _export(slot, call)
+    else:
+        member_unsupported(_EST, operation)
+    return 0
+
+
+def hdbscan_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the Hdbscan family (schema `MEMBER_ABI`)."""
+    try:
+        var word = _hdbscan_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
+
+
+def hdbscan_member_publish(mode: Int, vendor: Int, publisher: Int) raises:
+    """Publish this image's Hdbscan member entry. One line in the image's module initialization; a build with no
+    vendor (`vendor` < 0) publishes nothing."""
+    if vendor < 0:
+        return
+    member_publish[MEMBER_FAMILY_HDBSCAN](mode, vendor, publisher, hdbscan_member_v2)

@@ -39,6 +39,10 @@ from hdbscan.mojolearn_hdbscan_run import (
     hdbscan_all_points_batches_run,
 )
 from hdbscan.native_fit_device import HDBSCAN_FIT_DEVICE_API
+from hdbscan.hdbscan_member import hdbscan_member_publish
+from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.vendor import COMPILED_VENDOR
+from core.device_route import device_vendor_code
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from hdbscan.impl.hdbscan_door_impl import hdbscan_fit_door_run, prediction_data_door_run
 
@@ -447,6 +451,10 @@ def build__mojolearn_hdbscan() -> PythonObject:
         m.def_function[hdbscan_query_native_api_v1_binding]("hdbscan_query_native_api_v1")
         m.def_function[hdbscan_membership_vector_binding]("hdbscan_membership_vector")
         m.def_function[hdbscan_all_points_membership_vectors_binding]("hdbscan_all_points_membership_vectors")
-        return m.finalize()
+        var published_module = m.finalize()
+        # HDBSCAN's member entry (hdbscan/hdbscan_member.mojo) beside its fit kernel table (lane L4d).
+        hdbscan_member_publish(Int(GLOBAL_NUMERIC_MODE), device_vendor_code(String(COMPILED_VENDOR)),
+            Int(HDBSCAN_FIT_DEVICE_API.get_or_create_ptr()[].entries.unsafe_ptr()))
+        return published_module
     except e:
         abort(String("failed to create _mojolearn_hdbscan: ", e))

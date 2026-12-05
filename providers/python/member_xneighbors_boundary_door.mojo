@@ -107,16 +107,13 @@ from bindings.neighbors_graph_native_door import _svgp_gamma, _float_of as _grap
 from core.pcs_native_api import pcs_options
 from bindings.kpca_native_door import (
     _kpca_route, _kpca_decomp_refused, _field as _kp_field, _int as _kp_int, _float as _kp_float,
-    _name as _kp_name, _kind as _kp_kind, _f32 as _kp_f32, kpca_kernel_unpack,
+    _name as _kp_name, _kind as _kp_kind, _f32 as _kp_f32, kpca_kernel_unpack, kpca_member_route,
 )
 from bindings.kpca_keys_unpack import kpca_keys
-from bindings.decomp_device_route_door import decomp_route_expected_vendor
 from bindings.decomp_scalar_admission_unpack import decomp_scalar_repr
 from bindings.decomp_truth_boundary_unpack import decomp_truth
-from core.kpca_native_api import KPCA_NATIVE_COUNT
 from core.kpca_native_plan import KPCA_PRECOMPUTED
-from x_decomp.descriptor_schema import XD_OPERATION_COUNT
-from x_decomp.kpca_descriptor_boundary_run import kpca_near_driver, kpca_decomp_driver, kpca_decomp_reduction, kpca_resident
+from x_decomp.kpca_descriptor_boundary_run import kpca_resident
 from core.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
 from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
@@ -366,19 +363,8 @@ def _kpca_admit(model: PythonObject, fields: PythonObject, b: PythonObject, mut 
     var degree = 0 if precomputed else _kp_int(_kp_field(fields, kk[].k_degree), kcontext)
     var coef0 = 0.0 if precomputed else _kp_float(_kp_field(fields, kk[].k_coef0), kcontext)
     var remove_zero = decomp_truth(_kp_field(fields, kk[].k_remove_zero_eig), kcontext)
-    var vendor_word = decomp_route_expected_vendor(decomp_route.device, kcontext)
-    var vendor = device_vendor_code(vendor_word)
-    if vendor < 0:
-        _no_accelerator("the KernelPCA decomposition image", vendor_word)
-    var route = DeviceRoute(decomp_route.device)
-    route.mode = decomp_route.mode
-    route.vendor = vendor
-    route.entry = EntryRef(kpca_near_driver(near).native.entry, entry_ref_word(route.mode, vendor, XN_OPERATION_COUNT))
-    route.second = EntryRef(kpca_decomp_driver(decomp).entry, entry_ref_word(route.mode, vendor, KPCA_NATIVE_COUNT))
-    route.third = EntryRef(kpca_decomp_reduction(decomp), entry_ref_word(route.mode, vendor, XD_OPERATION_COUNT))
-    route.has_second = True
-    route.has_third = True
-    owner.plan.route = route
+    # The route, with the vendor refusal in the loader's words: the public adapter's one builder (lane L4d).
+    owner.plan.route = kpca_member_route(decomp_route, decomp, kcontext)
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_KERNEL_PCA), Float64(code), Float64(requested),
         1.0 if auto else 0.0, 1.0 if kpca_resident(near) else 0.0, 1.0 if gamma_given else 0.0, gamma,
         Float64(degree), coef0, 1.0 if remove_zero else 0.0, 0.0]
