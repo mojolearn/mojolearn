@@ -408,6 +408,30 @@ def native_archive_umap_members(var admitted: List[NativeArchiveMember], estimat
     return admitted^
 
 
+def native_archive_svc_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               labels: List[Float64], hyper: List[Float64], meta: List[Int],
+                               coef0: List[Float64], break_ties: List[Int]) -> List[NativeArchiveMember]:
+    """SVC save (`mojolearn-svc-1`; read by native_archive_svm_plan /
+    native_archive_svm_class / native_archive_svm_tail). `admitted` in name
+    order: classes (when held), dual_coef, gamma (text), intercept, kernel
+    (text), then for a one-vs-one model pair_b <f4, pair_dual <f4, pair_meta
+    <i8, pair_support <i4, pair_sv <f4, then prob_ab <f8 (probability=True),
+    shape (text, one-vs-one), support, support_vectors. Typed: head, labels
+    <f8 [2] ([_label0, _label1] binary, [0, 1] one-vs-one), hyper <f8 [C,
+    tol, cache_size, gamma], meta <i8 (six words), coef0 <f8 [coef0] (poly
+    and sigmoid only: empty writes none), break_ties <i8 (one-vs-one only:
+    empty writes none)."""
+    archive_head_named(admitted, "mojolearn-svc-1", estimator, fast)
+    archive_add_named(admitted, archive_f64_words("labels", labels))
+    archive_add_named(admitted, archive_f64_words("hyper", hyper))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    if len(coef0):
+        archive_add_named(admitted, archive_f64_words("coef0", coef0))
+    if len(break_ties):
+        archive_add_named(admitted, archive_i64_words("break_ties", break_ties))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"

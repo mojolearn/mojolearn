@@ -194,6 +194,7 @@ from core.native_archive_writer import native_archive_holtwinters_members, nativ
 from core.native_archive_writer import native_archive_hdbscan_members, native_archive_gbdt_members
 from core.native_archive_writer import native_archive_kmeans_members, native_archive_agglomerative_members
 from core.native_archive_writer import native_archive_knn_members, native_archive_arima_members, native_archive_umap_members
+from core.native_archive_writer import native_archive_svc_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1566,6 +1567,26 @@ def _typed_write(word: String, path: PythonObject, names: List[String], values: 
                 else:
                     controls.append(reals[i])
             members = native_archive_umap_members(admitted^, name, extras, ints, controls)
+        elif word == "svc":
+            # reals: labels (2), hyper (4), then coef0 (0 or 1); ints: meta (6), then break_ties (0 or 1)
+            var labels = List[Float64]()
+            var hyper = List[Float64]()
+            var coef0 = List[Float64]()
+            for i in range(len(reals)):  # small-loop(reals): the format's fixed float words
+                if i < 2:
+                    labels.append(reals[i])
+                elif i < 6:
+                    hyper.append(reals[i])
+                else:
+                    coef0.append(reals[i])
+            var meta = List[Int]()
+            var ties = List[Int]()
+            for i in range(len(ints)):  # small-loop(ints): the format's fixed int words
+                if i < 6:
+                    meta.append(ints[i])
+                else:
+                    ties.append(ints[i])
+            members = native_archive_svc_members(admitted^, name, fast, labels, hyper, meta, coef0, ties)
         elif word == "empty":
             # An ARIMA instance holding no n_exog_: neither of its schema's branches wrote a member.
             members = admitted^
@@ -2266,9 +2287,111 @@ def _typed_save_umap(fields: PythonObject, path: PythonObject, name: String, con
     return _typed_write("umap", path, names, values, name, False, ints, reals, context)
 
 
+def _typed_save_svc(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """SVC (python/mojolearn/_svm_impl.py), in the schema's order:
+    fitted(dual_coef_), refuse_set _fp_kernel_rows, head, kernel, gamma, the
+    four arrays, classes when held, labels, hyper, the binary meta (no
+    _pairs), coef0 (poly / sigmoid), prob_ab (probability=True), then the
+    one-vs-one block (meta, labels [0, 1], shape, break_ties, and the pair
+    rows / blocks packed by the interpreter's `_schema_rows` /
+    `_schema_concat`, unchanged: their element reads and refusals)."""
+    _typed_fitted(fields, "dual_coef_", name)
+    _typed_refuse_set(fields, "_fp_kernel_rows", "RuntimeError",
+                      "mojolearn: save does not store a model fitted with kernel='tanimoto' or 'minmax'; keep the "
+                      + "fingerprints and call fit again", name)
+    var fast = _typed_mode(fields, context)
+    var kernel = _typed_text(fields, "_hp_kernel", name, False)
+    var gamma = _typed_text(fields, "_hp_gamma", name, False)
+    var dual = _typed_field(fields, "dual_coef_", name)
+    var vectors = _typed_field(fields, "support_vectors_", name)
+    var support = _typed_field(fields, "support_", name)
+    var intercept = _typed_field(fields, "intercept_", name)
+    var classes = Optional[PythonObject]()
+    if _schema_has(fields, PythonObject("classes_")):
+        classes = Optional[PythonObject](_schema_classes(_typed_field(fields, "classes_", name), name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_label0", name, context))
+    reals.append(_typed_float(fields, "_label1", name, context))
+    reals.append(_typed_float(fields, "_hp_C", name, context))
+    reals.append(_typed_float(fields, "_hp_tol", name, context))
+    reals.append(_typed_float(fields, "_hp_cache_size", name, context))
+    reals.append(_typed_float(fields, "_gamma", name, context))
+    var pairs_key = PythonObject("_pairs")
+    var ints = List[Int]()
+    if not _schema_has(fields, pairs_key) or _schema_value(fields, pairs_key, name) is None:
+        ints.append(_typed_int(fields, "n_features_in_", name, context))
+        ints.append(_typed_int(fields, "n_support_", name, context))
+        ints.append(_typed_int(fields, "n_iter_", name, context))
+        ints.append(_typed_int(fields, "_hp_max_iter", name, context))
+        ints.append(_typed_int(fields, "_hp_nochange_steps", name, context))
+        ints.append(_typed_int(fields, "_hp_degree", name, context))
+    var kernel_key = PythonObject("_hp_kernel")
+    if _schema_has(fields, kernel_key) and py_contains(Python.tuple("poly", "sigmoid"),
+                                                       _schema_hash_scalar(_schema_value(fields, kernel_key, name), context)):
+        reals.append(_typed_float(fields, "_hp_coef0", name, context))
+    var prob = Optional[PythonObject]()
+    var prob_key = PythonObject("_prob_ab")
+    if _schema_has(fields, prob_key) and _schema_value(fields, prob_key, name) is not None:
+        var items = Python.tuple(Python.tuple("float", Python.tuple("_", 0)), Python.tuple("float", Python.tuple("_", 1)))
+        prob = Optional[PythonObject](_schema_rows(fields, "<f8", prob_key, items, name, context))
+    var multi = _schema_has(fields, pairs_key) and _schema_value(fields, pairs_key, name) is not None
+    var names = List[String]()
+    var values = List[PythonObject]()
+    if classes:
+        names.append("classes")
+        values.append(classes.value())
+    names.append("dual_coef")
+    values.append(dual)
+    names.append("gamma")
+    values.append(gamma)
+    names.append("intercept")
+    values.append(intercept)
+    names.append("kernel")
+    values.append(kernel)
+    var shape = PythonObject(None)
+    if multi:
+        ints.append(_typed_int(fields, "n_features_in_", name, context))
+        ints.append(_typed_dim(fields, "support_", 0, name, context))
+        ints.append(_schema_whole(fields, Python.tuple("sum", pairs_key, "n_iter"), name, context))
+        ints.append(_typed_int(fields, "_hp_max_iter", name, context))
+        ints.append(_typed_int(fields, "_hp_nochange_steps", name, context))
+        ints.append(_typed_int(fields, "_hp_degree", name, context))
+        reals[0] = _schema_real(fields, Python.tuple("const", 0.0), name, context)
+        reals[1] = _schema_real(fields, Python.tuple("const", 1.0), name, context)
+        shape = _typed_text(fields, "decision_function_shape", name, False)
+        ints.append(1 if _typed_bool(fields, "_hp_break_ties", name, context) else 0)
+        var meta_items = Python.tuple(Python.tuple("int", Python.tuple("_", "i")), Python.tuple("int", Python.tuple("_", "j")),
+                                      Python.tuple("dim", Python.tuple("_", "dual"), 1),
+                                      Python.tuple("int", Python.tuple("_", "n_iter")))
+        var pair_meta = _schema_rows(fields, "<i8", pairs_key, meta_items, name, context)
+        var pair_b = _schema_rows(fields, "<f4", pairs_key, Python.tuple(Python.tuple("float", Python.tuple("_", "b"))),
+                                  name, context)
+        var pair_support = _schema_concat(fields, "<i4", pairs_key, PythonObject("support"), name, context)
+        var pair_dual = _schema_concat(fields, "<f4", pairs_key, PythonObject("dual"), name, context)
+        var pair_sv = _schema_concat(fields, "<f4", pairs_key, PythonObject("sv"), name, context)
+        var block_names: List[String] = ["pair_b", "pair_dual", "pair_meta", "pair_support", "pair_sv"]
+        var blocks: List[PythonObject] = [pair_b, pair_dual, pair_meta, pair_support, pair_sv]
+        for i in range(len(block_names)):  # driver-loop: over the format's fixed one-vs-one members
+            names.append(block_names[i])
+            values.append(blocks[i])
+    if prob:
+        names.append("prob_ab")
+        values.append(prob.value())
+    if multi:
+        names.append("shape")
+        values.append(shape)
+    names.append("support")
+    values.append(support)
+    names.append("support_vectors")
+    values.append(vectors)
+    return _typed_write("svc", path, names, values, name, fast, ints, reals, context)
+
+
 def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
                 name: String, context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "svc":
+        return _typed_save_svc(fields, path, name, context)
     if word == "arima":
         return _typed_save_arima(fields, path, name, context)
     if word == "umap":

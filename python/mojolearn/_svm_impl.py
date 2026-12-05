@@ -1269,6 +1269,7 @@ _native_archive_bridge.register(
     host_archive_svm_kernels=dict(_SVC_KERNELS),
     host_archive_svm_refused=dict(_SVC_REFUSED_KERNELS),
     host_archive_svr_refused=dict(_SVR_REFUSED_KERNELS),
+    native="svc",  # `save` runs core/native_archive_writer.mojo `native_archive_svc_members`
 )
 _native_archive_bridge.register(
     SVR, _SVR_FORMAT, (
