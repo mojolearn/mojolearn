@@ -42,7 +42,7 @@ from xtrees.tree_import import (
 from bindings.py_cpython_table import cpython_table
 from bindings.cpython_utf8_unpack import cpython_utf8
 # THE GLUE (wave 6 lane L3e): the explainer's stages as typed x_trees glue operations (xtrees/glue_runs.mojo).
-from core.entry_table import EntryRef, entry_ref_word, entry_ref_vendor, entry_ref_unresolved
+from core.entry_table import EntryRef, entry_ref_word, entry_ref_vendor
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.trees_entry_table import TreesEntryKey
 from xtrees.glue_abi import (
@@ -382,28 +382,18 @@ def trees_glue_ref(key: PythonObject) raises -> EntryRef:
 
 
 struct TreeShapOwner(Movable, Writable):
-    """A native handle's owner. `release_op` 0: the handle is released by the compiled callable `release` (the
-    imported model's own load handle, bindings/trees_import_door.mojo); else by that x_trees glue operation through
-    `glue` (TreeExplainer's handles, wave 6 lane L3e: XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_RELEASE,
-    XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE), with no Python call."""
+    """A native handle's owner: the handle is released by the x_trees glue operation `release_op` through `glue`
+    (XT_TREE_SHAP_CACHE_RELEASE, XT_IMPORT_SHAP_RELEASE, XT_IMPORT_SHAP_RELEASE_MODEL, XT_IMPORT_RELEASE), with no
+    Python call. (Audit lane A3e: the former Python-callable release form had no user once ImportedTreeModel
+    released through XT_IMPORT_RELEASE; deleted.)"""
     var state: PythonObject
-    var release: PythonObject
     var glue: EntryRef
     var release_op: Int
     var handle: Int
     var closed: Bool
 
-    def __init__(out self, state: PythonObject, release: PythonObject, handle: Int):
-        self.state = state
-        self.release = release
-        self.glue = EntryRef(entry_ref_unresolved().call, 0)
-        self.release_op = 0
-        self.handle = handle
-        self.closed = False
-
     def __init__(out self, state: PythonObject, glue: EntryRef, release_op: Int, handle: Int):
         self.state = state
-        self.release = PythonObject(None)
         self.glue = glue
         self.release_op = release_op
         self.handle = handle
@@ -415,26 +405,17 @@ struct TreeShapOwner(Movable, Writable):
     def write_repr_to(self, mut writer: Some[Writer]):
         self.write_to(writer)
 
-    def _release(self, handle: Int) raises:
-        if self.release_op != 0:
-            xt_handle_release(self.glue, self.release_op, handle)
-        else:
-            _ = py_call(self.release, handle)
-
     def close(mut self) raises:
         var handle = self.handle
         self.handle = 0
         self.closed = True
         if handle > 0:
-            self._release(handle)
+            xt_handle_release(self.glue, self.release_op, handle)
 
     def __deinit__(deinit self):
         if self.handle > 0:
             try:
-                if self.release_op != 0:
-                    xt_handle_release(self.glue, self.release_op, self.handle)
-                else:
-                    _ = py_call(self.release, self.handle)
+                xt_handle_release(self.glue, self.release_op, self.handle)
             except:
                 pass
 
