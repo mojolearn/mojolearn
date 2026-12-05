@@ -278,7 +278,7 @@ def _kmeans_public_plan(model: PythonObject, binding: PythonObject, connection: 
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
     else:
         plan.family = MEMBER_FAMILY_KMEANS
         plan.kind = 0
