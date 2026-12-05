@@ -73,8 +73,17 @@ def _fp_pairs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var connection = LofConnection(args[0])
     var res_addr = _addr(res)  # read while the GIL is held; the released region below touches no Python object
     # RUN
-    with GILReleased(Python()):
-        fp_pairs_run(connection.driver, rows, res_addr, dist, caller)
+    try:
+        with GILReleased(Python()):
+            fp_pairs_run(connection.driver, rows, res_addr, dist, caller)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = res
+        _ = x
+        _ = y
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
     # PACK
@@ -108,9 +117,20 @@ def _fp_kneighbors(args: PythonObject, context: PythonObject) raises -> PythonOb
     var idx_addr = _addr(idx)
     var wide_addr = _addr(wide)
     # RUN
-    with GILReleased(Python()):
-        fp_knn_run(connection.driver, rows, dist_addr, idx_addr, k, not has_y, caller)
-        radius_widen_run(idx_addr, wide_addr, rows.n * k)
+    try:
+        with GILReleased(Python()):
+            fp_knn_run(connection.driver, rows, dist_addr, idx_addr, k, not has_y, caller)
+            radius_widen_run(idx_addr, wide_addr, rows.n * k)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = y
+        _ = idx
+        _ = wide
+        _ = dist
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
     _ = idx
@@ -137,8 +157,19 @@ def _fp_radius(args: PythonObject, context: PythonObject) raises -> PythonObject
     var outcome = FpRadiusOutcome()
     var indptr_addr = _addr(indptr)  # read while the GIL is held
     # RUN
-    with GILReleased(Python()):
-        outcome = fp_radius_run(connection.driver, rows, indptr_addr, radius, not has_y, caller)
+    try:
+        with GILReleased(Python()):
+            outcome = fp_radius_run(connection.driver, rows, indptr_addr, radius, not has_y, caller)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = indptr
+        _ = x
+        _ = y
+        _ = connection
+        _ = radius
+        raise released_error^
+    _ = connection
+    _ = radius
     _ = x^  # keep the admitted rows alive through the native call above
     _ = y^
     # PACK

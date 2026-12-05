@@ -346,8 +346,15 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     call.x = MemberMatrix(Int(py=classical_address(q)), nq, features)
     call.y = MemberMatrix(Int(py=classical_address(ptr)), 1, nq + 1, MEMBER_I32)
     call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY | (MEMBER_X_UNTESTED if device_status else 0)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = q
+        _ = index
+        _ = ptr
+        raise released_error^
     var nnz = Int(call.value)
     var dist = family_array(Python.tuple(nnz), "<f4", context)
     var wide = family_array(Python.tuple(nnz), "<i8", context)
@@ -361,12 +368,31 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
         call.route.second = EntryRef(sorter.driver.entry,
                                      entry_ref_word(call.route.mode, call.route.vendor, XN_OPERATION_COUNT))
         call.route.has_second = True
-        with GILReleased(Python()):
-            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        try:
+            with GILReleased(Python()):
+                _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = q
+            _ = index
+            _ = wide
+            _ = dist
+            _ = sorter
+            _ = ptr
+            raise released_error^
         _ = sorter^
     else:
-        with GILReleased(Python()):
-            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        try:
+            with GILReleased(Python()):
+                _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = q
+            _ = index
+            _ = wide
+            _ = dist
+            _ = ptr
+            raise released_error^
     _ = option  # the member read the words by address
     _ = held.keeper
     _ = index
@@ -438,9 +464,16 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
     if neighbor_vote_route(regressor, classifier, method) == NEIGHBOR_VOTE_REGRESS:
         var out = family_array(Python.tuple(nq, outputs), "<f4", context)
         var out_address = Int(py=classical_address(out))
-        with GILReleased(Python()):
-            knn_vote_regress_run(entry, distances_address, indices_address, targets_address, out_address,
-                                 n_fit, nq, k, outputs, weights)
+        try:
+            with GILReleased(Python()):
+                knn_vote_regress_run(entry, distances_address, indices_address, targets_address, out_address,
+                                     n_fit, nq, k, outputs, weights)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = out
+            _ = targets
+            raise released_error^
         _ = targets
         _ = distances
         _ = indices
@@ -458,9 +491,19 @@ def _vote(model: PythonObject, distances: PythonObject, indices: PythonObject, m
     var proba_address = Int(py=classical_address(proba))
     var unique_address = Int(py=classical_address(unique))
     var want_proba = method == "predict_proba"
-    with GILReleased(Python()):
-        knn_vote_classify_run(entry, distances_address, indices_address, targets_address, labels_address,
-                              proba_address, unique_address, n_fit, nq, k, want_proba, class_counts, weights)
+    try:
+        with GILReleased(Python()):
+            knn_vote_classify_run(entry, distances_address, indices_address, targets_address, labels_address,
+                                  proba_address, unique_address, n_fit, nq, k, want_proba, class_counts, weights)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = unique
+        _ = classes
+        _ = targets
+        _ = proba
+        _ = labels
+        raise released_error^
     _ = class_counts^
     var fitted = List[Int](capacity=total)
     for i in range(len(classes)):  # driver-loop: fitted class ids per output

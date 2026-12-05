@@ -307,8 +307,16 @@ def xl_bayes_sigma(model: PythonObject, context: PythonObject) raises -> PythonO
     var ev_address = ev.address
     var dst = labels_address(sigma)
     var py = Python()
-    with GILReleased(py):
-        xl_bayes_sigma_run(v_address, ev_address, d, alpha, lam, dst)
+    try:
+        with GILReleased(py):
+            xl_bayes_sigma_run(v_address, ev_address, d, alpha, lam, dst)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = v
+        _ = ev
+        _ = sigma
+        raise released_error^
     _ = v^  # the factor's words stay alive past the RUN
     _ = ev^
     py_setitem(fields, nk[].k__bayes_sigma, sigma)

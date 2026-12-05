@@ -132,8 +132,16 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
         var data = _Storage(py_item(fields, nk[].k_data), 3 if format == "bsr" else 1, False, context)
         var indices = _Storage(py_item(fields, nk[].k_indices), 1, True, context)
         var pointers = _Storage(py_item(fields, nk[].k_indptr), 1, True, context)
-        with GILReleased(Python()):
-            plan = connectivity_compressed(data.view, indices.view, pointers.view, n, format == "csc", format == "bsr")
+        try:
+            with GILReleased(Python()):
+                plan = connectivity_compressed(data.view, indices.view, pointers.view, n, format == "csc", format == "bsr")
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = data
+            _ = pointers
+            _ = indices
+            raise released_error^
         _ = data^
         _ = indices^
         _ = pointers^
@@ -144,16 +152,31 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
         var row = _Storage(coords[0], 1, True, context)
         var col = _Storage(coords[1], 1, True, context)
         var data = _Storage(py_item(fields, nk[].k_data), 1, False, context)
-        with GILReleased(Python()):
-            plan = connectivity_coo(row.view, col.view, data.view, n)
+        try:
+            with GILReleased(Python()):
+                plan = connectivity_coo(row.view, col.view, data.view, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = data
+            _ = row
+            _ = col
+            raise released_error^
         _ = row^
         _ = col^
         _ = data^
     elif format == "dia":
         var offsets = _Storage(py_item(fields, nk[].k_offsets), 1, True, context)
         var data = _Storage(py_item(fields, nk[].k_data), 2, False, context)
-        with GILReleased(Python()):
-            plan = connectivity_dia(offsets.view, data.view, n)
+        try:
+            with GILReleased(Python()):
+                plan = connectivity_dia(offsets.view, data.view, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = data
+            _ = offsets
+            raise released_error^
         _ = offsets^
         _ = data^
     elif format == "dok":
@@ -179,8 +202,15 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
             var col = _sparse_coordinate_k(PythonObject(from_borrowed=api[].PyTuple_GetItem(key._obj_ptr, 1)), n, kinds)
             var word = _sparse_scalar_word_k(PythonObject(from_borrowed=pair[1]), kind, width, kinds)
             records.append(connectivity_edge(row, col, word, kind, width, n))
-        with GILReleased(Python()):
-            plan = connectivity_pack(records)
+        try:
+            with GILReleased(Python()):
+                plan = connectivity_pack(records)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = dtype
+            _ = dictionary
+            raise released_error^
         _ = records^
         _ = dictionary
     elif format == "lil":
@@ -212,8 +242,14 @@ def hierarchy_connectivity(source: PythonObject, n: Int, context: PythonObject) 
                 var col = _sparse_coordinate_k(PythonObject(from_borrowed=api[].PyList_GetItem(row_indices._obj_ptr, at)), n, kinds)
                 var word = _sparse_scalar_word_k(PythonObject(from_borrowed=api[].PyList_GetItem(row_data._obj_ptr, at)), kind, width, kinds)
                 records.append(connectivity_edge(row, col, word, kind, width, n))
-        with GILReleased(Python()):
-            plan = connectivity_pack(records)
+        try:
+            with GILReleased(Python()):
+                plan = connectivity_pack(records)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = data
+            _ = indices
+            raise released_error^
         _ = records^
         _ = indices
         _ = data

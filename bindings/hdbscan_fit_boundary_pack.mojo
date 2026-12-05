@@ -118,6 +118,11 @@ def hdbscan_fit(model: PythonObject, binding: PythonObject, source: PythonObject
         for i in range(6):  # small-loop(the fit's six scalar words)
             info[i] = Int(scalars[i])
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = labels
+        _ = core
+        _ = probs
+        _ = x
         member_free(plan, call)
         _ = connection.provider
         raise error^
@@ -215,8 +220,13 @@ def _hdbscan_prediction_data(labels: PythonObject, n: Int, n_edges: Int, n_cond:
         call.block = HDB_PREDICTION_CAPTURE
         _ = member_call(plan.member, MEMBER_OP_TRANSFORM, call)
         call.block = HDB_PREDICTION
-        with GILReleased(Python()):
-            _ = member_call(plan.member, MEMBER_OP_TRANSFORM, call)
+        try:
+            with GILReleased(Python()):
+                _ = member_call(plan.member, MEMBER_OP_TRANSFORM, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = pd
+            raise released_error^
         n_exemplars = Int(call.value)
     finally:
         _ = spans

@@ -788,8 +788,15 @@ def _rebase_offsets(arrays: PythonObject, key: EntryRef, context: PythonObject) 
     var lens_addr = Int(py=classical_address(lens))
     var out_addr = Int(py=classical_address(out))
     var n_parts = len(parts)
-    with GILReleased(Python()):
-        _ = parallel_rebase_offsets_i32(key, raw_addr, n_raw, lens_addr, n_parts, n_out, out_addr)
+    try:
+        with GILReleased(Python()):
+            _ = parallel_rebase_offsets_i32(key, raw_addr, n_raw, lens_addr, n_parts, n_out, out_addr)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = lens
+        _ = raw
+        raise released_error^
     _ = raw  # keep the Python object alive through the native call above
     _ = lens  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
@@ -1174,8 +1181,15 @@ def _merge_candidates(parts: PythonObject, ranges: List[Int], n_queries: Int, k:
     var dist_addr = Int(py=classical_address(distances))
     var idx_addr = Int(py=classical_address(indices))
     var rc = 0
-    with GILReleased(Python()):
-        rc = parallel_topk_merge_f32(key, table_addr, count, n_queries, k, dist_addr, idx_addr)
+    try:
+        with GILReleased(Python()):
+            rc = parallel_topk_merge_f32(key, table_addr, count, n_queries, k, dist_addr, idx_addr)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = distances
+        _ = table
+        _ = indices
+        raise released_error^
     _ = distances  # keep the Python object alive through the native call above
     _ = indices  # keep the Python object alive through the native call above
     _ = keep  # keep the Python objects alive through the native call above
@@ -1444,9 +1458,22 @@ def _ivf_from_index(args: PythonObject) raises -> PythonObject:
     var local_addr = Int(py=classical_address(local_all))
     var map_addr = ivf_maps_address(maps_state)
     var status = 0
-    with GILReleased(Python()):
-        status = parallel_ivf_shard_plan(ivf_key, ind_addr, offs_addr, soff_addr, local_addr, map_addr,
-                                         n, n_lists, parts_count)
+    try:
+        with GILReleased(Python()):
+            status = parallel_ivf_shard_plan(ivf_key, ind_addr, offs_addr, soff_addr, local_addr, map_addr,
+                                             n, n_lists, parts_count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = soff
+        _ = offs
+        _ = fields
+        _ = admitted
+        _ = local_all
+        _ = ind
+        _ = context
+        _ = b
+        _ = all_devices
+        raise released_error^
     _ = soff  # keep the Python object alive through the native call above
     _ = local_all  # keep the Python object alive through the native call above
     # `ind` and `offs` are fresh int32 copies owned only by these locals (and
@@ -1551,8 +1578,17 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
             addrs.append(ivf_map_address(rec[].state.map_rows[i], ivf_maps_shard_address(rec[].state, i), counts_addr))
             sizes.append(rec[].state.map_rows[i])
         var status = 0
-        with GILReleased(Python()):
-            status = parallel_ivf_merge_shards(ivf_key, addrs, sizes)
+        try:
+            with GILReleased(Python()):
+                status = parallel_ivf_merge_shards(ivf_key, addrs, sizes)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = result
+            _ = ids
+            _ = parts
+            _ = counts
+            _ = record
+            raise released_error^
         _ = parts  # keep the Python objects alive through the native call above
         _ = result  # keep the Python object alive through the native call above
         _ = ids  # keep the Python object alive through the native call above
@@ -1561,8 +1597,16 @@ def _ivf_search(args: PythonObject) raises -> PythonObject:
         if ivf_cosine_finalize(rec[].state.metric):
             var result_addr = Int(py=classical_address(result))
             var metric = rec[].state.metric
-            with GILReleased(Python()):
-                _ = parallel_ivf_finalize(ivf_key, result_addr, m * k, metric)
+            try:
+                with GILReleased(Python()):
+                    _ = parallel_ivf_finalize(ivf_key, result_addr, m * k, metric)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = result
+                _ = ids
+                _ = counts
+                _ = record
+                raise released_error^
             _ = result  # keep the Python object alive through the native call above
         # PACK: the candidate counts mirror on the instance.
         py_setitem(py_fields(args[0]), nk[].k_n_candidates_, counts)

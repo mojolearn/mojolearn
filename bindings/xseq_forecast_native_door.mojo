@@ -299,8 +299,17 @@ def _theta_predict(model: PythonObject, fields: PythonObject, args: PythonObject
     call.y = MemberMatrix(Int(py=xseq_addr(info)), batch, 8)
     call.flags = MEMBER_SERIES_MAJOR
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = forecast
+        _ = models
+        _ = info
+        _ = captured
+        _ = keeper
+        raise released_error^
     _ = forecast  # keep the Python object alive through the native call above
     _ = info
     _ = captured  # `_y` stays readable through the member's run above
@@ -364,8 +373,15 @@ def _croston_fit(model: PythonObject, fields: PythonObject, args: PythonObject, 
     var mean_addr = Int(py=xseq_addr(mean))
     var variant = Int(py=_croston_variant(model, context))
     var py = Python()
-    with GILReleased(py):
-        forecast_run_croston(key, y_addr, mean_addr, batch, n, variant)
+    try:
+        with GILReleased(py):
+            forecast_run_croston(key, y_addr, mean_addr, batch, n, variant)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mean
+        _ = key
+        raise released_error^
+    _ = key
     _ = mean  # keep the Python object alive through the native call above
     _ = y  # keep the Python object alive through the native call above
     return model
@@ -389,8 +405,16 @@ def _croston_predict(model: PythonObject, fields: PythonObject, args: PythonObje
         var mean_addr = captured.address
         var forecast_addr = Int(py=xseq_addr(forecast))
         var py = Python()
-        with GILReleased(py):
-            forecast_run_croston_forecast(key, mean_addr, forecast_addr, batch, h)
+        try:
+            with GILReleased(py):
+                forecast_run_croston_forecast(key, mean_addr, forecast_addr, batch, h)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = forecast
+            _ = mean
+            _ = key
+            raise released_error^
+        _ = key
         _ = forecast  # keep the Python object alive through the native call above
         _ = mean  # keep the Python object alive through the native call above
     return xseq_mean_dict(xseq_first(forecast, xseq_truth(py_item(fields, nk[].k__one))))
@@ -570,8 +594,17 @@ def _ets_predict(model: PythonObject, fields: PythonObject, args: PythonObject, 
         call.weights = MemberMatrix(Int(py=xseq_addr(states)), batch, m)
     call.flags = MEMBER_SERIES_MAJOR
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = states
+        _ = forecast
+        _ = info
+        _ = captured
+        _ = keeper
+        raise released_error^
     _ = forecast  # keep the Python object alive through the native call above
     _ = info
     _ = states
@@ -625,8 +658,16 @@ def _garch_fit(model: PythonObject, fields: PythonObject, args: PythonObject, co
     var forecast_addr = Int(py=xseq_addr(forecast))
     var entry_key = route.glue
     var py = Python()
-    with GILReleased(py):
-        forecast_run_garch(entry_key, y_addr, params_addr, info_addr, sigma_addr, forecast_addr, words)
+    try:
+        with GILReleased(py):
+            forecast_run_garch(entry_key, y_addr, params_addr, info_addr, sigma_addr, forecast_addr, words)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = forecast
+        _ = sigma
+        _ = params
+        _ = info
+        raise released_error^
     _ = sigma  # keep the Python object alive through the native call above
     _ = info  # keep the Python object alive through the native call above
     _ = params  # keep the Python object alive through the native call above

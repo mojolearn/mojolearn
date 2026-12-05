@@ -417,6 +417,8 @@ def _kpca_public_fit(model: PythonObject, source: PythonObject, context: PythonO
         with GILReleased(Python()):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
         member_free(plan, call)
         raise error^
     var held = MemberHeldView()
@@ -453,8 +455,16 @@ def kpca_fit_transform(model: PythonObject, source: PythonObject, context: Pytho
     var call = MemberCall(held.plan.route, held.state)
     call.dst = MemberMatrix(_address(dst), vectors.rows, vectors.cols)
     call.block = KPCA_FIT_ALPHAS
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = vectors
+        _ = values
+        _ = held
+        _ = dst
+        raise released_error^
     _ = held.keeper  # the held owner (its state) through the member call above
     _ = vectors
     _ = values
@@ -569,8 +579,20 @@ def kpca_transform(model: PythonObject, source: PythonObject, context: PythonObj
     call.block = KPCA_QUERY_CURRENT
     call.params = Int(current.unsafe_ptr())
     call.param_count = KPCA_QUERY_WORDS
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = columns
+        _ = q
+        _ = vectors
+        _ = values
+        _ = fitted
+        _ = held
+        _ = total
+        _ = dst
+        raise released_error^
     _ = current^
     _ = held.keeper  # the held owner (its state, blocks and pinned rows) through the member call above
     _ = q

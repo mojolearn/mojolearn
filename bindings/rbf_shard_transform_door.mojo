@@ -80,8 +80,15 @@ def rbf_shard_transform(model: PythonObject, args: PythonObject, context: Python
     var call = km_rbf_transform_call(weights_meta.source.addr, offset_meta.source.addr, x_meta.source.addr,
                                      dst.address, d, q, gamma, seed, sigma, scale, m)
     km_call_admit(provider_id, call)
-    with GILReleased(Python()):
-        _ = km_call_run(provider_id, call)
+    try:
+        with GILReleased(Python()):
+            _ = km_call_run(provider_id, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = weights_pin
+        _ = offset_pin
+        _ = dst
+        raise released_error^
     # The fitted arrays, X and the table outlive RUN.
     _ = weights_pin^
     _ = offset_pin^

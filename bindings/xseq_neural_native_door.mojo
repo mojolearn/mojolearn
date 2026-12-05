@@ -135,8 +135,14 @@ def xseq_argmax(scores: PythonObject, rows: Int, cols: Int, output: PythonObject
         var provider = xseq_neural_provider(output)
         var entry = _entry(provider)
         var py = Python()
-        with GILReleased(py):
-            xseq_run_argmax(entry, scores_address, codes_address, rows, cols)
+        try:
+            with GILReleased(py):
+                xseq_run_argmax(entry, scores_address, codes_address, rows, cols)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = provider
+            _ = codes
+            raise released_error^
         _ = provider
         _ = scores
         _ = codes  # keep the Python object alive through the native call above

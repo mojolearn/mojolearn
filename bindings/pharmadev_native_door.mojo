@@ -244,8 +244,17 @@ def _pd_nca(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var connection = _connection(args[11], args[12], where, context, b)
     # RUN
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.nca(request)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.nca(request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = conc
+        _ = time
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = conc^
     _ = time^
     _ = dose^
@@ -341,8 +350,18 @@ def _pd_bioequivalence(args: PythonObject, context: PythonObject) raises -> Pyth
     # numeric mode is the installation's default: bioequivalence takes no numeric_mode)
     var connection = _connection(PythonObject(None), args[7], where, context, b)
     # RUN
-    with GILReleased(Python()):
-        _ = connection.driver.be(request)
+    try:
+        with GILReleased(Python()):
+            _ = connection.driver.be(request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = seq
+        _ = reference
+        _ = test
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = test^
     _ = reference^
     _ = seq^
@@ -456,8 +475,18 @@ def _pd_drm(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var connection = _connection(args[8], args[9], where, context, b)
     # RUN
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.drc(request)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.drc(request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = resp
+        _ = w
+        _ = dose
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = dose^
     _ = resp^
     _ = w^
@@ -714,8 +743,18 @@ def _pd_pbpk(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var connection = _connection(args[32], args[33], where, context, b)
     # RUN
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.pbpk(request)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.pbpk(request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = conc
+        _ = time
+        _ = amounts
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = time^
     _ = records^
     _ = phys^

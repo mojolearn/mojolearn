@@ -248,13 +248,20 @@ def _entropy(args: PythonObject, context: PythonObject) raises -> PythonObject:
         # and computes released on the copy; the host image copies nothing (handle 0): the one-call body released.
         var handle = cluster_load_run(entry, CLUSTER_OP_ENTROPY, la, 0, n, lo, hi, 0, 0)
         if handle == 0:
-            with GILReleased(Python()):
-                value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, la, 0, n, lo, hi)
+            try:
+                with GILReleased(Python()):
+                    value = cluster_scalar_run(entry, CLUSTER_OP_ENTROPY, la, 0, n, lo, hi)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = lab
+                raise released_error^
         else:
             try:
                 with GILReleased(Python()):
                     value = cluster_value_loaded_run(entry, handle)
             except error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = lab
                 cluster_free_run(entry, handle)
                 raise error^
             cluster_free_run(entry, handle)
@@ -370,6 +377,11 @@ def _silhouette(args: PythonObject, caller: String, context: PythonObject) raise
             with GILReleased(Python()):
                 value = cluster_silhouette_loaded_run(entry, handle, sa)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = x
+            _ = lab
+            _ = mapped
+            _ = scores
             cluster_free_run(entry, handle)
             raise error^
         cluster_free_run(entry, handle)
@@ -451,6 +463,9 @@ def _trustworthiness(args: PythonObject, context: PythonObject) raises -> Python
             with GILReleased(Python()):
                 value = cluster_value_loaded_run(entry, handle)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = x
+            _ = emb
             cluster_free_run(entry, handle)
             raise error^
         cluster_free_run(entry, handle)
@@ -495,6 +510,9 @@ def _kl_divergence(args: PythonObject, context: PythonObject) raises -> PythonOb
             with GILReleased(Python()):
                 value = cluster_value_loaded_run(entry, handle)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = p
+            _ = q
             cluster_free_run(entry, handle)
             raise error^
         cluster_free_run(entry, handle)
@@ -555,6 +573,8 @@ def _r2_slots(binding: PythonObject, operation: Int, values: List[PythonObject],
                 var p3: Array[Int, 3] = [n, slots[0], slots[1]]
                 _ = entry_ref_call(entry, operation, a3, p3, f)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = state
         _ = state.close()
         raise error^
     var failures = state.close()
@@ -606,6 +626,9 @@ def _regression_error(args: PythonObject, context: PythonObject) raises -> Pytho
             with GILReleased(Python()):
                 value = metrics_regression_loaded_run(entry, handle, table_op, ya, pa, count)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yt
+            _ = yp
             if handle != 0:
                 metrics_regression_free_run(entry, handle)
             raise error^
@@ -657,8 +680,15 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
             var ha = Int(py=classical_address(yh))
             var wa = Int(py=classical_address(w))
             var value = 0.0
-            with GILReleased(Python()):
-                value = _reg_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+            try:
+                with GILReleased(Python()):
+                    value = _reg_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = y
+                _ = yh
+                _ = w
+                raise released_error^
             result = PythonObject(value)
         _ = y  # keep the Python object alive through the native call above
         _ = w  # keep the Python object alive through the native call above
@@ -677,8 +707,14 @@ def _r2(args: PythonObject, context: PythonObject) raises -> PythonObject:
             var ya = Int(py=classical_address(y))
             var ha = Int(py=classical_address(yh))
             var value = 0.0
-            with GILReleased(Python()):
-                value = _reg_default_run(entry, MR_R2, ya, ha, 0, n)
+            try:
+                with GILReleased(Python()):
+                    value = _reg_default_run(entry, MR_R2, ya, ha, 0, n)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = y
+                _ = yh
+                raise released_error^
             result = PythonObject(value)
         _ = yh  # keep the Python object alive through the native call above
         _ = y  # keep the Python object alive through the native call above

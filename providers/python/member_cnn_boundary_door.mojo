@@ -407,6 +407,11 @@ def cnn_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
         with GILReleased(py):
             _ = member_call(owner.plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = yi
+        _ = owner
+        _ = x
         member_free(owner.plan, call)
         raise error^
     _ = x  # keep the Python object alive through the native call above
@@ -475,8 +480,16 @@ def cnn_public_predict(model: PythonObject, source: PythonObject, codes: Bool, c
     else:
         call.dst = MemberMatrix(Int(py=xcnn_addr(out)), n, k)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(plan.member, MEMBER_OP_PREDICT if codes else MEMBER_OP_PREDICT_PROBA, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_PREDICT if codes else MEMBER_OP_PREDICT_PROBA, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = x
+        _ = route
+        _ = keeper
+        raise released_error^
     _ = x  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
     _ = keeper  # the owner keeps the state alive through the call above

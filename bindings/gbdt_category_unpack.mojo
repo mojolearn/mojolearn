@@ -592,9 +592,14 @@ def _fixed_text_array(X: PythonObject, wide: Bool, name: String, columns: List[I
     var kp = CategoryKeyPtr(unsafe_from_address=Int(keys.unsafe_ptr()))
     var slots = Int(slot_of.unsafe_ptr())
     var failed: Tuple[Int, Int, Int] = (Int(-1), Int(-1), Int(0))
-    with GILReleased(Python()):
-        failed = category_fixed_text(address, itemsize, wide, row_stride, col_stride, n_rows, n_features,
-                                     slots, kp, mp)
+    try:
+        with GILReleased(Python()):
+            failed = category_fixed_text(address, itemsize, wide, row_stride, col_stride, n_rows, n_features,
+                                         slots, kp, mp)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = matrix
+        raise released_error^
     _ = X  # keep the array alive through the native reads above
     _ = slot_of^
     if failed[2] == CATEGORY_TEXT_INVALID:
@@ -897,12 +902,17 @@ def _pandas_frame(X: PythonObject, name: String, columns: List[Int], mut keys: L
                 for col in range(s.cols):  # driver-loop: over one block's columns; each cast spans parallel row tasks
                     var dest = part.positions[col]
                     var column = mp + dest * n_rows
-                    with GILReleased(Python()):
-                        pd_scatter_numeric(s.address, s.itemsize, s.native, kind, s.row_stride, s.col_stride,
-                                           col, 0, n_rows, 1, double_round, column, True)
-                        if slot_of[dest] >= 0:
-                            # the same keys a numeric X's categorical column gets
-                            category_keys_from_f32(column, n_rows, kp + slot_of[dest] * n_rows)
+                    try:
+                        with GILReleased(Python()):
+                            pd_scatter_numeric(s.address, s.itemsize, s.native, kind, s.row_stride, s.col_stride,
+                                               col, 0, n_rows, 1, double_round, column, True)
+                            if slot_of[dest] >= 0:
+                                # the same keys a numeric X's categorical column gets
+                                category_keys_from_f32(column, n_rows, kp + slot_of[dest] * n_rows)
+                    except released_error:
+                        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                        _ = matrix
+                        raise released_error^
             elif part.form == _PD_ARROW:
                 # admitted only at a categorical column (checked at the walk)
                 var dest = part.positions[0]
@@ -939,13 +949,18 @@ def _pandas_frame(X: PythonObject, name: String, columns: List[Int], mut keys: L
                                        0, 0, k, 1, True, cv, True)
                     if slot >= 0:
                         category_keys_from_f32(cv, k, ck)
-                with GILReleased(Python()):
-                    if slot >= 0:
-                        category_keys_from_codes(s.address, s.itemsize, s.row_stride, n_rows, ck, k,
-                                                 kp + slot * n_rows)
-                    else:
-                        category_values_from_codes(s.address, s.itemsize, s.row_stride, n_rows, cv, k,
-                                                   mp + dest * n_rows)
+                try:
+                    with GILReleased(Python()):
+                        if slot >= 0:
+                            category_keys_from_codes(s.address, s.itemsize, s.row_stride, n_rows, ck, k,
+                                                     kp + slot * n_rows)
+                        else:
+                            category_values_from_codes(s.address, s.itemsize, s.row_stride, n_rows, cv, k,
+                                                       mp + dest * n_rows)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = matrix
+                    raise released_error^
                 _ = cat_keys^
                 _ = cat_values^
     finally:

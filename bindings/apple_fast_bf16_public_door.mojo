@@ -157,9 +157,15 @@ def fast_to_bf16_binding(value: PythonObject) raises -> PythonObject:
     var source = _Input(value, True, False)
     var result = _new_array(source.shape, True)
     var dst_address = Int(py=result._addr)
-    with GILReleased(Python()):
-        # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_narrow, download, wait)
-        afn_to_bf16_run(source.address, dst_address, source.count)
+    try:
+        with GILReleased(Python()):
+            # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_narrow, download, wait)
+            afn_to_bf16_run(source.address, dst_address, source.count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        _ = source
+        raise released_error^
     # Host copies enqueue asynchronously. Mojo's last-use destruction must
     # not free the packed array immediately after its address is consumed.
     # Keep its owner through the final wait, on every shape.
@@ -172,9 +178,15 @@ def fast_from_bf16_binding(value: PythonObject) raises -> PythonObject:
     var source = _Input(value, False, True)
     var result = _new_array(source.shape, False)
     var dst_address = Int(py=result._addr)
-    with GILReleased(Python()):
-        # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_widen, download, wait)
-        afn_from_bf16_run(source.address, dst_address, source.count)
+    try:
+        with GILReleased(Python()):
+            # RUN: gemm/apple_fast_bf16_public_run.mojo (upload, bf16_widen, download, wait)
+            afn_from_bf16_run(source.address, dst_address, source.count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        _ = source
+        raise released_error^
     _ = source^
     return result
 
@@ -308,10 +320,19 @@ def fast_matmul_bf16_binding(
                 raise Error("fast matmul_bf16: out must be writable C-contiguous float32 with the output shape")
     var result = out if direct else _new_array(shape, False)
     var dst_address = Int(py=result._addr)
-    with GILReleased(Python()):
-        # RUN: gemm/apple_fast_bf16_public_run.mojo (uploads, the BF16 GEMM, download, waits; the refusal when the
-        # native route does not serve the operation, raised there in the same words)
-        afn_matmul_bf16_run(left.address, left.count, left.bf16, right.address, right.count, dst_address, m, n, k, op)
+    try:
+        with GILReleased(Python()):
+            # RUN: gemm/apple_fast_bf16_public_run.mojo (uploads, the BF16 GEMM, download, waits; the refusal when the
+            # native route does not serve the operation, raised there in the same words)
+            afn_matmul_bf16_run(left.address, left.count, left.bf16, right.address, right.count, dst_address, m, n, k, op)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = left
+        _ = right
+        _ = out_view
+        _ = result
+        raise released_error^
     # These own the host-pointer upload bytes. Explicit destruction after
     # the wait prevents last-use release at enqueue_copy (a particularly
     # visible use-after-free for small allocator bins, not a shape rule).

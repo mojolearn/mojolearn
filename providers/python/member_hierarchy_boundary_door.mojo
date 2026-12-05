@@ -878,6 +878,9 @@ def agglo_public_fit(model: PythonObject, fields: PythonObject, settings: AggloS
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pins
+        _ = aux
         member_free(plan, call)
         if deferred.flag != 0:
             if String(error) == _AGGLO_DEFERRED_MARKER:
@@ -993,8 +996,14 @@ def agglo_public_predict(model: PythonObject, refs_source: PythonObject, estimat
     call.x = MemberMatrix(query_address, queries, query_cols)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), queries, 1, MEMBER_I32)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = dst
+        raise released_error^
     # In-flight queries pin the held owner (its state and resident rows).
     _ = held.keeper
     return dst

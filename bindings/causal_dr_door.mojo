@@ -201,6 +201,15 @@ def causal_dr_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
         _finish(release, res, n, xp, dx, final)
         _ = len(coefs)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = t
+        _ = w
+        _ = x
+        _ = y
+        _ = model
+        _ = hold
+        _ = image
         failure = String(error)
     _ = len(both)
     _ = hold.pins
@@ -278,10 +287,19 @@ def causal_dr_effect(args: PythonObject, context: PythonObject) raises -> Python
     var eff = List[Float64](length=n, fill=0.0)
     var mean = Float64(0.0)
     if image is None:
-        with GILReleased(Python()):
-            effect_rows(xp, ptr32(coef), n, d, ptr64(eff))
-            if want_mean:
-                mean = mean_of(ptr64(eff), n)
+        try:
+            with GILReleased(Python()):
+                effect_rows(xp, ptr32(coef), n, d, ptr64(eff))
+                if want_mean:
+                    mean = mean_of(ptr64(eff), n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = c64
+            _ = x
+            _ = model
+            _ = image
+            raise released_error^
     else:
         var mw = List[Float64](length=1, fill=0.0)
         var rq = Words(DOP_EFFECT)

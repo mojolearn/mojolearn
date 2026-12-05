@@ -102,8 +102,13 @@ def svc_decode_score(owner: PythonObject, var classes: PythonObject, codes: List
     # released around it like the gathers below (lane perf-audit-2-a).
     var n_classes = len(classes)
     var used = SvcUsedClasses(0)
-    with GILReleased(Python()):
-        used = svc_used_classes(codes, n_classes)
+    try:
+        with GILReleased(Python()):
+            used = svc_used_classes(codes, n_classes)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = classes
+        raise released_error^
     var result = SvcDecodedScore(count, GP_LABEL_OBJECT)
     var tuple_input = py_type(classes) is svc_builtins().tuple
     for i in range(len(used.order)):  # UNPACK one borrowed reference per used class (C slot, no protocol)
@@ -145,8 +150,13 @@ def svc_decode_score(owner: PythonObject, var classes: PythonObject, codes: List
         return result^
     _ = overflow
     var words = List[UInt64]()
-    with GILReleased(Python()):
-        words = svc_gather_words(class_words, result.slots)
+    try:
+        with GILReleased(Python()):
+            words = svc_gather_words(class_words, result.slots)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        raise released_error^
     _ = class_words
     swap(result.words, words)
     result.kind = GP_LABEL_I64 if kind == 0 else GP_LABEL_F64
@@ -160,8 +170,13 @@ def _svc_integer_score(source: Int, code: Int, rows: Int, context: PythonObject)
     var classes = List[Int64](unsafe_uninit_length=rows)
     var count = labels_prepare_targets(context, source, code, rows, Int(classes.unsafe_ptr()),
         Int(result.codes.unsafe_ptr()), 0, 0, 0)
-    with GILReleased(Python()):
-        result.owner.keys = score_integer_keys(Int(classes.unsafe_ptr()), count)
+    try:
+        with GILReleased(Python()):
+            result.owner.keys = score_integer_keys(Int(classes.unsafe_ptr()), count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        raise released_error^
     _ = classes
     return result^
 

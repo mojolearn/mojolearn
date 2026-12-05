@@ -192,8 +192,15 @@ def training_cross_entropy(values: PythonObject, entries: PythonObject, context:
                                         ints, floats)
         else:
             var address = 0
-            with GILReleased(Python()):
-                address = optimizer_contiguous_address(view, keep)
+            try:
+                with GILReleased(Python()):
+                    address = optimizer_contiguous_address(view, keep)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = row_loss
+                _ = targets
+                _ = loss
+                raise released_error^
             _ = training_primitive_call(entries, PRIM_CE_LOSS,
                                         [loss_address, rows_address, Int(py=gradient.value()._addr), address,
                                          targets_address], ints, floats)

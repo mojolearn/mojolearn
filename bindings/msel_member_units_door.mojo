@@ -1067,8 +1067,18 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
     var py = Python()
     try:
         if gil_free or gil_door:
-            with GILReleased(py):
-                _fit_one(address)
+            try:
+                with GILReleased(py):
+                    _fit_one(address)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = fields
+                _ = y_owner
+                _ = labels
+                _ = est
+                _ = plan
+                _ = owner
+                raise released_error^
         else:
             # THE GIL RULE: a kind without either bit fits with the GIL held.
             _fit_one(address)

@@ -63,8 +63,13 @@ def decomp_dev_out(mut kit: DKit, a: Int, dims: List[Int], tentries: PythonObjec
     var out = lin_dev_new(tentries, held, dims, TRAIN_DEV_F32)
     var handle = lin_dev_handle(out)
     var py = Python()
-    with GILReleased(py):
-        kit.to_train(a, handle)
+    try:
+        with GILReleased(py):
+            kit.to_train(a, handle)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        raise released_error^
     return out
 
 
@@ -122,8 +127,13 @@ def solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonObjec
         # gesv / resident pair / kit solve sequence), one typed call with the GIL released.
         var solved: Tuple[Int, Int, Int] = (-1, 0, 2)
         var py = Python()
-        with GILReleased(py):
-            solved = ld_dev_solve_run(kit, a.handle, b.handle, n, nrhs)
+        try:
+            with GILReleased(py):
+                solved = ld_dev_solve_run(kit, a.handle, b.handle, n, nrhs)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = tentries
+            raise released_error^
         if solved[1] != 0:
             _singular_warning(solved[1], solved[2])
         return decomp_dev_out(kit, solved[0], _x_dims(b, n), tentries, held)
@@ -150,8 +160,13 @@ def lstsq_dev_call(args: PythonObject, device: FunctionDevice, held: PythonObjec
     try:
         var out = LstsqOut(-1, -1, 0, -1)
         var py = Python()
-        with GILReleased(py):
-            out = ld_dev_lstsq_run(kit, a.handle, b.handle, m, nn, nrhs, rcond)
+        try:
+            with GILReleased(py):
+                out = ld_dev_lstsq_run(kit, a.handle, b.handle, m, nn, nrhs, rcond)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = tentries
+            raise released_error^
         var resid = PythonObject(None)
         if out.resid >= 0:
             resid = decomp_dev_out(kit, out.resid, List[Int](length=1, fill=nrhs), tentries, held)
@@ -212,8 +227,13 @@ def randomized_svd_dev_call(args: PythonObject, device: FunctionDevice, held: Py
         # RUN (bindings/linalg_decomp_run.mojo `ld_dev_rsvd_run`: M adopted, the three device outputs, the driver)
         var usv: Tuple[Int, Int, Int] = (-1, -1, -1)
         var py = Python()
-        with GILReleased(py):
-            usv = ld_dev_rsvd_run(kit, source.handle, rows, cols, params)
+        try:
+            with GILReleased(py):
+                usv = ld_dev_rsvd_run(kit, source.handle, rows, cols, params)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = tentries
+            raise released_error^
         return Python.tuple(decomp_dev_out(kit, usv[0], [rows, kc], tentries, held),
                             decomp_dev_out(kit, usv[1], List[Int](length=1, fill=kc), tentries, held),
                             decomp_dev_out(kit, usv[2], [kc, cols], tentries, held))
@@ -312,8 +332,18 @@ def lu_factor_dev_call(args: PythonObject, device: FunctionDevice, held: PythonO
             var dp = _device_buffer(kit, module, n, context)
             var ids: List[Int] = [Int(py=da.id), Int(py=dlu.id), Int(py=dp.id)]
             var singular = 0
-            with GILReleased(py):
-                singular = ld_dev_lu_factor_pair_run(kit, a.handle, ids[0], ids[1], ids[2], n, lh, ph)
+            try:
+                with GILReleased(py):
+                    singular = ld_dev_lu_factor_pair_run(kit, a.handle, ids[0], ids[1], ids[2], n, lh, ph)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = piv_out
+                _ = dp
+                _ = dlu
+                _ = lu_out
+                _ = tentries
+                _ = da
+                raise released_error^
             if singular != 0:
                 # the device buffers return to the pool with their holders
                 _singular_warning(singular, 2)
@@ -321,8 +351,15 @@ def lu_factor_dev_call(args: PythonObject, device: FunctionDevice, held: PythonO
             return _lu_pair(lu_out, piv_out, PythonObject(None), Python.tuple(da, dlu, dp, lu_out, piv_out), context)
         # the kit's own factor (an image without the resident pair): its host step on the adopted A
         var factored: Tuple[Int, Int] = (0, -1)
-        with GILReleased(py):
-            factored = ld_dev_lu_factor_kit_run(kit, a.handle, n, lh, ph)
+        try:
+            with GILReleased(py):
+                factored = ld_dev_lu_factor_kit_run(kit, a.handle, n, lh, ph)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = piv_out
+            _ = lu_out
+            _ = tentries
+            raise released_error^
         var info = factored[0]
         var qfix = factored[1]
         if info != 0:
@@ -373,8 +410,17 @@ def lu_solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonOb
             # lu_factor's pair: LU, piv and A where the factor left them (the pair's holders own them; `dev` is
             # named below past the solve)
             var ids: List[Int] = [Int(py=dev[0].id), Int(py=dev[1].id), Int(py=dev[2].id)]
-            with GILReleased(py):
-                x = ld_dev_lu_solve_on_pair_run(kit, b.handle, n, nrhs, ids[0], ids[1], ids[2])
+            try:
+                with GILReleased(py):
+                    x = ld_dev_lu_solve_on_pair_run(kit, b.handle, n, nrhs, ids[0], ids[1], ids[2])
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = piv
+                _ = pair
+                _ = tentries
+                _ = bi
+                _ = dev
+                raise released_error^
             _ = dev  # keep the pair's device holders alive through the solve above
             return decomp_dev_out(kit, x, _x_dims(b, n), tentries, held)
         # the kit's own solve (the host operand's route for any other pair): the pivots come down (n words)
@@ -386,9 +432,15 @@ def lu_solve_dev_call(args: PythonObject, device: FunctionDevice, held: PythonOb
             qa = decomp_dev_matrix(a0, "a", "lu_solve", tentries, held)
             refine = qa.dim(0) == n and qa.dim(1) == n
         var qfix_handle = qa.handle if refine else -1
-        with GILReleased(py):
-            x = ld_dev_lu_solve_kit_run(kit, l.handle, l.dim(1), p.handle, b.handle, n, nrhs,
-                                        1 if transposed else 0, qfix_handle)
+        try:
+            with GILReleased(py):
+                x = ld_dev_lu_solve_kit_run(kit, l.handle, l.dim(1), p.handle, b.handle, n, nrhs,
+                                            1 if transposed else 0, qfix_handle)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = piv
+            _ = tentries
+            raise released_error^
         if x < 0:
             raise Error("piv must hold one row index in [0, n) per row")
         return decomp_dev_out(kit, x, _x_dims(b, n), tentries, held)

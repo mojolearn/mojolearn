@@ -125,12 +125,17 @@ def _scope_take(rows: MselScopeRows, base_id: Int, row_words: Int, info: PythonO
     var index_address = Int(py=meta["address"])
     var store = rows.store
     var words = count * row_words
-    with GILReleased(Python()):
-        var slot = arena_store_take_rows(store, base_id, row_words, index_address, count)
-        try:
-            arena_store_read(store, slot, dst, words)
-        finally:
-            arena_cache_free(store, slot)  # the read waited for the store's context
+    try:
+        with GILReleased(Python()):
+            var slot = arena_store_take_rows(store, base_id, row_words, index_address, count)
+            try:
+                arena_store_read(store, slot, dst, words)
+            finally:
+                arena_cache_free(store, slot)  # the read waited for the store's context
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = output
+        raise released_error^
     _ = indices  # its int64 words were read through index_address above
     return output
 
@@ -172,6 +177,10 @@ def msel_scope_take_pair(rows: MselScopeRows, source: PythonObject, prepared: Py
         with GILReleased(Python()):
             put = arena_scope_store_put(scope, store, String(ARENA_PREFIX_X_PREP), address, words, pin)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = owner
+        _ = rc
+        _ = info
         arena_unpin(pin)
         raise error^
     if not put.pinned:

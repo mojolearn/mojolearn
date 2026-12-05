@@ -275,9 +275,14 @@ def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObjec
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(yh), xcnn_word(rh), xcnn_word(ah), xcnn_ptr(aux)]
     var py = Python()
-    with GILReleased(py):
-        bn_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 15 if dev_y else 13, n, c, hw, batch_stats,
-                         addrs[4])
+    try:
+        with GILReleased(py):
+            bn_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 15 if dev_y else 13, n, c, hw, batch_stats,
+                             addrs[4])
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = dev
+        raise released_error^
     _ = aux  # keep the host block alive through the native call above (its copy is enqueued there)
     if _truth(py_item(fields, nk[].k_training)):
         _set(fields, "_run_stale", PythonObject(True))
@@ -378,8 +383,15 @@ def _bn_forward_admitted(layer: PythonObject, fields: PythonObject, x: PythonObj
     var key = xcnn_ref(b)
     var addrs: List[Int] = [xcnn_ptr(x3), xcnn_ptr(y), xcnn_ptr(running), xcnn_ptr(aux)]
     var py = Python()
-    with GILReleased(py):
-        bn_run_forward(key, addrs[0], addrs[1], addrs[2], addrs[3], n, c, hw, batch_stats)
+    try:
+        with GILReleased(py):
+            bn_run_forward(key, addrs[0], addrs[1], addrs[2], addrs[3], n, c, hw, batch_stats)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = y
+        _ = x3
+        _ = aux
+        raise released_error^
     _ = running  # keep the Python object alive through the native call above
     _ = aux  # keep the Python object alive through the native call above
     _ = y  # keep the Python object alive through the native call above
@@ -449,9 +461,14 @@ def _backward_execute(layer: PythonObject, fields: PythonObject, entries: Python
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_res_handle(dev, "aux" + String(k))]
         var py = Python()
-        with GILReleased(py):
-            bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], True, True, dev_g, dev_dx, shape, c,
-                                   stats)
+        try:
+            with GILReleased(py):
+                bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], True, True, dev_g, dev_dx, shape, c,
+                                       stats)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = dev
+            raise released_error^
         xcnn_res_mark(dev, slot_bit, True)   # was `_g_dev = _aux_dev`
         return
     var original = xcnn_f32(py_item(fields, nk[].k__aux), "saved batch normalization aux", context)
@@ -461,9 +478,14 @@ def _backward_execute(layer: PythonObject, fields: PythonObject, entries: Python
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_ptr(aux)]
     var py = Python()
-    with GILReleased(py):
-        bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], False, dev_x, dev_g, dev_dx, shape, c,
-                               stats)
+    try:
+        with GILReleased(py):
+            bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], False, dev_x, dev_g, dev_dx, shape, c,
+                                   stats)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = aux
+        raise released_error^
     _ = aux  # keep the Python object alive through the native call above
     _backward_grads(fields, aux, c, context)
 

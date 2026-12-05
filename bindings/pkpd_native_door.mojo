@@ -130,8 +130,17 @@ def _pk_expm(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var connection = _connection(args[1], args[2], "expm", context, b)
     # RUN
     var failed = -1  # lane final-pmx: initialised (the tree has no precedent of a var first set inside `with`)
-    with GILReleased(Python()):
-        failed = connection.driver.expm(a.addr, dst.addr, Int(status.unsafe_ptr()), batch, n)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.expm(a.addr, dst.addr, Int(status.unsafe_ptr()), batch, n)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = dst
+        _ = a
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = a^
     # PACK
     mods.released()
@@ -224,9 +233,20 @@ def _pk_expm_multiply(args: PythonObject, context: PythonObject) raises -> Pytho
     var connection = _connection(args[9], args[10], where, context, b)
     # RUN
     var failed = -1  # lane final-pmx: initialised (no precedent of a var first set inside `with`)
-    with GILReleased(Python()):
-        failed = connection.driver.expm_affine(a.addr, bv.addr, ub.addr, Int(times.unsafe_ptr()), dst.addr,
-                                               Int(status.unsafe_ptr()), batch, n, m)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.expm_affine(a.addr, bv.addr, ub.addr, Int(times.unsafe_ptr()), dst.addr,
+                                                   Int(status.unsafe_ptr()), batch, n, m)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = bv
+        _ = dst
+        _ = a
+        _ = connection
+        _ = ub
+        raise released_error^
+    _ = connection
     _ = a^
     _ = bv^
     _ = ub^
@@ -647,8 +667,16 @@ def _pk_simulate(args: PythonObject, context: PythonObject) raises -> PythonObje
     var connection = _connection(args[30], args[31], where, context, b)
     # RUN
     var failed = -1  # lane final-pmx: initialised (no precedent of a var first set inside `with`)
-    with GILReleased(Python()):
-        failed = connection.driver.sim(request)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.sim(request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = out
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = rf^
     _ = ri^
     _ = prm^

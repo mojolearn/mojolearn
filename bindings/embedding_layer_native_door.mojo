@@ -337,8 +337,14 @@ def _ids(value: PythonObject, context: PythonObject) raises -> PythonObject:
     var out_addr = Int(py=out._addr)
     var count = layout.count
     var status = 0
-    with GILReleased(Python()):
-        status = cast_elements(address, code, out_addr, 2, count)
+    try:
+        with GILReleased(Python()):
+            status = cast_elements(address, code, out_addr, 2, count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = pin
+        raise released_error^
     if status != 0:
         embedding_cast_refusal(address, code, layout.count)
     _ = packed^

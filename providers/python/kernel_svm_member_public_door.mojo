@@ -73,7 +73,7 @@ from bindings.member_held_view_door import (
     member_held_object_view, member_held_object_extra,
 )
 from bindings.member_view_array_pack import member_view_native_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_any
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze_any, fitted_is_freezable_any
 from bindings.classical_pandas_door import classical_admit_value
 from core.admitted_input import admitted_f64_overflow_refuse
 from core.neighbors_native_driver import XnDriver
@@ -438,11 +438,14 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
     # Every public array is built before the first field is written (the old PACK's rule).
     var support_a = PythonObject(None)
     if support_held:
-        support_a = _view(owner, support.data, total, 0, "<i4", False, context)
+        support_a = _view(owner, support.data, total, 0, "<i4",
+            _ksvm_prior_readonly(fields, nk[].k_support_, fit), context)
     var vectors_a = PythonObject(None)
     if not finger:
-        vectors_a = _view2(owner, vectors.data, total, cols, "<f4", False, context)
-    var dual_a = _view2(owner, dual.data, (k - 1) if multi else 1, total, "<f4", False, context)
+        vectors_a = _view2(owner, vectors.data, total, cols, "<f4",
+            _ksvm_prior_readonly(fields, nk[].k_support_vectors_, fit), context)
+    var dual_a = _view2(owner, dual.data, (k - 1) if multi else 1, total, "<f4",
+        _ksvm_prior_readonly(fields, nk[].k_dual_coef_, fit), context)
     # wave 6 lane ANC (audit of af5be90bee): a multiclass import that holds none of the six top-level blocks has
     # an EMPTY intercept block (its words pointer 0): a view of `machines` words over it raised "a fitted block has
     # no words" (member_view_array_pack.mojo `member_view_native_array`) before the re-point could skip it, so
@@ -450,21 +453,29 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
     var intercept_held = intercept.cols == machines
     var intercept_a = PythonObject(None)
     if intercept_held:
-        intercept_a = _view(owner, intercept.data, machines, 0, "<f4", False, context)
+        intercept_a = _view(owner, intercept.data, machines, 0, "<f4",
+            _ksvm_prior_readonly(fields, nk[].k_intercept_, fit), context)
     var pair_arrays = Python.list()
     if multi:
+        # An import re-point keeps each replaced field's read-only flag (`_ksvm_prior_readonly`; lane LEFTOVERS'
+        # rule, 32bd64b0c6): one read of `_pairs` per miss, none at a fit.
+        var prior_pairs = PythonObject(None) if fit else py_get(fields, nk[].k__pairs)
         for q in range(machines):  # driver-loop: over the class pairs (their three public views)
             var n_sv = Int(table[4 * q + 3])
+            var prior_pair = PythonObject(None)
+            if not fit:
+                prior_pair = prior_pairs[q]
             var d = parts[3 * q]
             var v = parts[3 * q + 1]
             var u = parts[3 * q + 2]
             # (wave 6 lane ANC: a pair support the import could not hold exports empty: None, not re-pointed)
             var u_view = PythonObject(None)
             if u.rows > 0 or n_sv == 0:
-                u_view = _view(owner, u.data, n_sv, 0, "<i4", False, context)
+                u_view = _view(owner, u.data, n_sv, 0, "<i4",
+                    _ksvm_prior_readonly(prior_pair, nk[].k_support, fit), context)
             _ = py_call(pair_arrays.append, Python.tuple(
-                _view2(owner, d.data, 1, n_sv, "<f4", False, context),
-                _view2(owner, v.data, n_sv, v.cols, "<f4", False, context),
+                _view2(owner, d.data, 1, n_sv, "<f4", _ksvm_prior_readonly(prior_pair, nk[].k_dual, fit), context),
+                _view2(owner, v.data, n_sv, v.cols, "<f4", _ksvm_prior_readonly(prior_pair, nk[].k_sv, fit), context),
                 u_view))
     if not fit:
         # THE IMPORT: re-point the array fields to the new state's views (the L1 recipe).
@@ -484,8 +495,10 @@ def _ksvm_pack(model: PythonObject, fields: PythonObject, context: PythonObject,
                                                                                     py_get(fields, nk[].k__prob_ab)),
                                probability, context)
                 return owner
-            py_setitem(fields, nk[].k_n_support_, _view(owner, n_support.data, k, 0, "<i4", False, context))
-            py_setitem(fields, nk[].k_n_iter_, _view(owner, n_iter.data, machines, 0, "<i4", False, context))
+            py_setitem(fields, nk[].k_n_support_, _view(owner, n_support.data, k, 0, "<i4",
+                _ksvm_prior_readonly(fields, nk[].k_n_support_, fit), context))
+            py_setitem(fields, nk[].k_n_iter_, _view(owner, n_iter.data, machines, 0, "<i4",
+                _ksvm_prior_readonly(fields, nk[].k_n_iter_, fit), context))
         py_setitem(fields, nk[].k_intercept_, intercept_a)
         if support_held:
             py_setitem(fields, nk[].k_support_, support_a)
@@ -625,6 +638,18 @@ def _ksvm_import(model: PythonObject, fields: PythonObject, binding: PythonObjec
     held.state = state
     held.keeper = owner
     held.published = True
+
+
+def _ksvm_prior_readonly(container: PythonObject, key: PythonObject, fit: Bool) raises -> Bool:
+    """The read-only flag an import re-point keeps (lane LEFTOVERS' rule, 32bd64b0c6; lane R2-SAVE c54203e38c):
+    True when `fit` is False and the field `key` of `container` (the fields, or one `_pairs` entry) it replaces is
+    an exact mojolearn Array marked read-only (an unpickled model whose query froze it before the pickle,
+    `_ksvm_freeze`, holds a read-only Array, which the old queries read as it was). A fit publishes writable views.
+    One field read per re-pointed array at a miss; a hit reads nothing."""
+    if fit:
+        return False
+    var prior = py_get(container, key)
+    return fitted_is_freezable_any(prior) and Bool(py=prior._readonly)
 
 
 def _ksvm_freeze(fields: PythonObject, classifier: Bool) raises:

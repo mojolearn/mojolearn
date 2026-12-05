@@ -110,8 +110,13 @@ def gp_integer_classes[S: _TextCodeStorage](labels: List[PythonObject],
     var destination = codes.address()
     var py = Python()
     try:
-        with GILReleased(py):
-            score_key_codes(index, captured.keys, destination)
+        try:
+            with GILReleased(py):
+                score_key_codes(index, captured.keys, destination)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = classes
+            raise released_error^
     finally:
         _ = captured
         _ = index

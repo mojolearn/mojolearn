@@ -142,8 +142,22 @@ def _mc_bs(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var a: Array[Int, 8] = [s.addr, k.addr, t.addr, r.addr, sig.addr, q.addr, Int(cp.unsafe_ptr()), dst.addr]
     var p: Array[Int, 9] = [n, what, ss, sk, st, sr, ssig, sq, scp]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.bs(a, p)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.bs(a, p)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = k
+        _ = q
+        _ = r
+        _ = s
+        _ = t
+        _ = sig
+        _ = dst
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = s^
     _ = k^
     _ = t^
@@ -195,8 +209,22 @@ def _mc_iv(args: PythonObject, context: PythonObject) raises -> PythonObject:
                             Int(status.unsafe_ptr())]
     var p: Array[Int, 9] = [n, maxiter, sp, ss, sk, st, sr, sq, scp]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.iv(a, p, tol)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.iv(a, p, tol)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = price
+        _ = mods
+        _ = k
+        _ = q
+        _ = r
+        _ = s
+        _ = t
+        _ = dst
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = price^
     _ = s^
     _ = k^
@@ -258,8 +286,16 @@ def _mc_sde(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var p: Array[Int, 6] = [model, method, n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF]
     var f: Array[Float64, 9] = [x0, v0, mu, sigma, kappa, theta, xi, rho, t / Float64(n_steps)]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.sde(a, p, f)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.sde(a, p, f)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = dst
+        _ = connection
+        raise released_error^
+    _ = connection
     # PACK
     mods.released()
     _ = failed
@@ -324,8 +360,15 @@ def _mc_price(args: PythonObject, context: PythonObject) raises -> PythonObject:
                             1 if antithetic else 0, barrier_kind]
     var f: Array[Float64, 9] = [o[0], o[1], o[2], o[3], o[4], o[5], o[6], barrier, rebate]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.price(a, p, f)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.price(a, p, f)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = connection
+        raise released_error^
+    _ = connection
     # PACK
     mods.released()
     _ = failed
@@ -353,8 +396,15 @@ def _mc_american(args: PythonObject, context: PythonObject) raises -> PythonObje
     var p: Array[Int, 5] = [n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, 1 if antithetic else 0]
     var f: Array[Float64, 7] = [o[0], o[1], o[2], o[3], o[4], o[5], o[6]]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.american(a, p, f)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.american(a, p, f)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = connection
+        raise released_error^
+    _ = connection
     # PACK
     mods.released()
     _ = failed
@@ -393,8 +443,18 @@ def _mc_var(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var a: Array[Int, 3] = [x.addr, var_buf.addr, es_buf.addr]
     var p: Array[Int, 3] = [n, m, k]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.value_at_risk(a, p)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.value_at_risk(a, p)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = var_buf
+        _ = mods
+        _ = es_buf
+        _ = x
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = x^
     # PACK: a 1-D pnl answers floats
     mods.released()
@@ -444,8 +504,19 @@ def _mc_mcvar(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var a: Array[Int, 6] = [w.addr, mu.addr, cov.addr, res_addr, res_addr + 4, pnl.addr if want_pnl else 0]
     var p: Array[Int, 6] = [n, m, k, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, dist]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.mcvar(a, p, df)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.mcvar(a, p, df)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pnl
+        _ = mods
+        _ = w
+        _ = mu
+        _ = cov
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = w^
     _ = mu^
     _ = cov^
@@ -476,8 +547,18 @@ def _mc_stress(args: PythonObject, context: PythonObject) raises -> PythonObject
     var a: Array[Int, 3] = [pos.addr, sh.addr, dst.addr]
     var p: Array[Int, 2] = [s, m]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.stress(a, p)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.stress(a, p)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = sh
+        _ = dst
+        _ = pos
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = pos^
     _ = sh^
     # PACK
@@ -565,8 +646,17 @@ def _mc_copula(args: PythonObject, context: PythonObject) raises -> PythonObject
     var a: Array[Int, 4] = [Int(raw.unsafe_ptr()), data_addr, dst.addr, Int(status.unsafe_ptr())]
     var p: Array[Int, 7] = [family, task, n, d, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, len(raw)]
     var failed = -1
-    with GILReleased(Python()):
-        failed = connection.driver.copula(a, p)
+    try:
+        with GILReleased(Python()):
+            failed = connection.driver.copula(a, p)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = data
+        _ = dst
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = data^
     _ = raw^
     _ = status^

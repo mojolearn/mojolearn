@@ -48,8 +48,13 @@ def x_signal_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObject
             if job.run_here:
                 var addr = job.words_addr()
                 var length = len(job.words)
-                with GILReleased(Python()):
-                    sig_run_host_words(addr, length)
+                try:
+                    with GILReleased(Python()):
+                        sig_run_host_words(addr, length)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = job
+                    raise released_error^
             else:
                 x_signal_run_elsewhere(job)
         return x_signal_finish(job^).steal_data()

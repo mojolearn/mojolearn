@@ -12,6 +12,7 @@ members: see the section below.
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains, py_type
+from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any
 from bindings.trees_keys_unpack import trees_keys
 from bindings.trees_public_inputs_door import (
     trees_table, trees_address, trees_encode_labels, trees_decode_labels,
@@ -223,9 +224,20 @@ def _tree_keep(model: PythonObject, native: PythonObject, context: PythonObject,
         raise error^
 
 
+def _tree_prior_readonly(fields: PythonObject, name: PythonObject, fit: Bool) raises -> Bool:
+    """The read-only flag of a model array view: True at a fit (the door's `_store_model` froze the five arrays);
+    at the hold's re-point the replaced field's own flag (lane LEFTOVERS' rule, 32bd64b0c6; lane R2-SAVE
+    c54203e38c): an exact mojolearn Array marked read-only (a fitted or unpickled model's arrays) stays read-only, a
+    field the user assigned writable stays writable, as the old door read it as it was."""
+    if fit:
+        return True
+    var prior = py_get(fields, name)
+    return fitted_is_freezable_any(prior) and Bool(py=prior._readonly)
+
+
 def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, native: PythonObject,
     plan: MemberPlan, state: Int, groves: Bool, importance: PythonObject, et_fields: Bool, oob: Int,
-    oob_array: PythonObject, lent_pins: PythonObject) raises -> PythonObject:
+    oob_array: PythonObject, lent_pins: PythonObject, fit: Bool) raises -> PythonObject:
     """PACK AS VIEWS (fit and the hold's re-point): hand `state` to the model's held owner (one record write)
     and point the five model arrays at views of its blocks; the dimensions and the empty resident holder as
     the door's `_store_model`. A fit also writes, as the door: `et_fields`, ExtraTrees' four fields from the
@@ -234,7 +246,9 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     `importance` (None: not asked), the fresh `feature_importances_` Array the fit wrote. The hold's re-point
     passes neither: those fields are the model's own Arrays, never views of the state. `lent_pins`: the arrays a
     borrowing state reads (the hold's miss, THE BORROWED BLOCKS), pinned by the owner; None at a fit. Frees `state`
-    when no owner could be made. Returns the owner."""
+    when no owner could be made. Returns the owner. `fit`: the five views are read-only, as the door's
+    `_store_model` froze them; at the hold's re-point each keeps the replaced field's read-only flag (lane LEFTOVERS'
+    rule, 32bd64b0c6: a field the user assigned writable stays writable; one field read per miss)."""
     var call = MemberCall(plan.route, state)
     var addresses = List[Int](capacity=_TREE_NAMES)
     var counts = List[Int](capacity=_TREE_NAMES)
@@ -275,7 +289,8 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     # itself, `_base` None) keyed by its data address and its identity, in the hold's field order.
     var keys = List[Int](capacity=2 * _TREE_NAMES)
     for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
-        var view = _tree_view(owner, addresses[i], counts[i], 0, _tree_dtype(i), True, context)
+        var view = _tree_view(owner, addresses[i], counts[i], 0, _tree_dtype(i),
+                               _tree_prior_readonly(fields, names[i], fit), context)
         py_setitem(fields, names[i], view)
         member_held_key(keys, view, addresses[i])
     member_held_view_identify(owner, keys, List[Int]())
@@ -503,6 +518,13 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
         var loop = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
         forest_fit_loop_store(fields, Int(loop[0]), Int(loop[1]))
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = native
+        _ = x
+        _ = labels_codes
+        _ = oob_array
+        _ = importance
         member_free(plan, call)
         raise error^
     _ = x  # the borrowed training words stay alive through the fit above
@@ -511,7 +533,7 @@ def _forest_member_fit(model: PythonObject, kind: String, X: PythonObject, y: Py
     _ = weights^  # the row weights the fit read
     _ = len(destinations)  # the fit read the destination words through their address
     _ = _tree_pack_views(model, fields, context, native, plan, call.state, engine == "parallel_groves", importance,
-                         et, oob, oob_array, PythonObject(None))
+                         et, oob, oob_array, PythonObject(None), True)
 
 
 def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context: PythonObject,
@@ -581,7 +603,7 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     # `feature_importances_` and the out-of-bag outputs are the model's own Arrays: never re-pointed (nor
     # imported: `query`, wave 6 lane ANB).
     held.keeper = _tree_pack_views(model, fields, context, native, plan, state, groves, PythonObject(None), False,
-                                   0, PythonObject(None), lent_pins)
+                                   0, PythonObject(None), lent_pins, False)
     held.plan = plan^
     held.state = state
     held.published = True
@@ -704,6 +726,9 @@ def tree_public_predict(model: PythonObject, kind: String, x: AdmittedX, proba: 
         else:
             _ = member_call(held.plan.member, op, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = result
         _ = held.keeper  # OBLIGATION 1: named on the refusal path too, past the released window
         if public and not x.finite:
             admitted_finite_entry_refuse(error, est)

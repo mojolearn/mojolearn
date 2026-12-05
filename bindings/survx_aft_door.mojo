@@ -115,12 +115,24 @@ def survx_aft_fit(args: PythonObject, context: PythonObject) raises -> PythonObj
     var fit = AftFit()
     var failure = String("")
     if image is None:
-        with GILReleased(Python()):
-            try:
-                fit = aft_fit(kind, x_ptr, n, p, dur_ptr, ev_ptr, wt_ptr, penalizer, precision, r_precision, max_steps,
-                              who)
-            except error:
-                failure = String(error)
+        try:
+            with GILReleased(Python()):
+                try:
+                    fit = aft_fit(kind, x_ptr, n, p, dur_ptr, ev_ptr, wt_ptr, penalizer, precision, r_precision, max_steps,
+                                  who)
+                except error:
+                    failure = String(error)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = wt
+            _ = mods
+            _ = xm
+            _ = model
+            _ = image
+            _ = dur
+            _ = b
+            _ = ev
+            raise released_error^
     else:
         var big_p_run = aft_param_count(kind, p)
         var o_params = List[Float64](length=big_p_run, fill=0.0)

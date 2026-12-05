@@ -324,8 +324,23 @@ def prophet_predict(model: PythonObject, args: PythonObject, context: PythonObje
     var request = ProphetPredictInput(times.copy(), Int(py=xseq_addr(H)) if nh else 0, holiday_cols,
                                       Int(py=xseq_addr(yhat)), Int(py=xseq_addr(trend)))
     var py = Python()
-    with GILReleased(py):
-        prophet_run_predict_setup(key, plan, request)
+    try:
+        with GILReleased(py):
+            prophet_run_predict_setup(key, plan, request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = cpts
+        _ = t_owner
+        _ = H
+        _ = yhat
+        _ = trend
+        _ = params
+        _ = info
+        _ = original
+        _ = key
+        raise released_error^
+    _ = key
     _ = t_owner  # keep the Python objects alive through the native call above
     _ = H
     _ = params

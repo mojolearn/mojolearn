@@ -221,6 +221,10 @@ def _tsne_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObjec
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = max_iter
+        _ = init_pin
+        _ = x
         member_free(plan, call)
         raise error^
     _ = x  # keep the Python object alive through the native call above

@@ -2551,6 +2551,10 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = x
+        _ = entries
         member_free(plan, call)
         _rp_refuse(error, est, kind)
         raise _rp_fit_words(error, fields)
@@ -2572,6 +2576,8 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_TRANSFORM, query)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
         # KEEPER AFTER THE WINDOW on the raise edge too (obligation 1, round 3 safety): the owner, X and the output
         # stay named until the GIL is back
         _ = x
@@ -2657,6 +2663,8 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
         # KEEPER AFTER THE WINDOW on the raise edge too (obligation 1, round 3 safety)
         _ = admitted
         _ = held.keeper
@@ -2854,6 +2862,12 @@ def ica_public_fit(model: PythonObject, source: PythonObject, project: Bool, con
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = x
+        _ = entries
+        _ = sources
+        _ = start
         member_free(plan, call)
         raise error^
     _ = x
@@ -2915,8 +2929,15 @@ def ica_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
     call.x = MemberMatrix(Int(py=classical_address(x)), n, width)
     call.dst = MemberMatrix(Int(py=classical_address(out)), n, rows)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = x
+        _ = held.keeper
+        raise released_error^
     _ = x
     _ = held.keeper
     return out
@@ -3015,6 +3036,10 @@ def fa_public_fit(model: PythonObject, source: PythonObject, transform: Bool, co
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = x
+        _ = entries
         member_free(plan, call)
         raise error^
     var state = call.state
@@ -3028,8 +3053,15 @@ def fa_public_fit(model: PythonObject, source: PythonObject, transform: Bool, co
     var query = MemberCall(plan.route, state)
     query.x = MemberMatrix(Int(py=classical_address(x)), n, d)
     query.dst = MemberMatrix(Int(py=classical_address(out)), n, count)
-    with GILReleased(py):
-        _ = member_call(plan.member, MEMBER_OP_TRANSFORM, query)
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_TRANSFORM, query)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = owner
+        _ = x
+        raise released_error^
     _ = x
     _ = owner
     return out
@@ -3093,8 +3125,15 @@ def fa_public_query(model: PythonObject, source: PythonObject, op: Int, context:
     else:
         call.x = MemberMatrix(Int(py=classical_address(x)), n, width)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, operation, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = x
+        _ = held.keeper
+        raise released_error^
     _ = x
     _ = held.keeper
     if plan.out == FA_OUT_NONE:
@@ -3284,6 +3323,12 @@ def nmf_public_fit_transform(model: PythonObject, source: PythonObject, w_given:
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = admitted
+        _ = w
+        _ = h_pin
+        _ = w_pin
         member_free(plan, call)
         raise error^
     # Re-admit model namespace keys after the GIL release, before publishing fit attributes (the old door's).
@@ -3372,8 +3417,16 @@ def nmf_public_transform(model: PythonObject, source: PythonObject, context: Pyt
     call.param_count = XDECOMP_NMF_PARAM_COUNT
     call.flags = MEMBER_X_FINITE if admitted.finite else 0
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = admitted
+        _ = w
+        _ = held.keeper
+        raise released_error^
     lifecycle_admit_fields(fields)
     _ = words[0]
     _ = admitted^
@@ -3396,8 +3449,15 @@ def nmf_public_inverse(model: PythonObject, source: PythonObject, context: Pytho
     call.x = MemberMatrix(w.address, w.rows, w.cols)
     call.dst = MemberMatrix(nmf_address(dst, context), w.rows, features)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = w
+        _ = held.keeper
+        _ = dst
+        raise released_error^
     _ = w^
     _ = held.keeper
     return dst
@@ -3551,6 +3611,11 @@ def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, pr
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = x
+        _ = entries
+        _ = labels
         member_free(plan, call)
         raise error^
     var owner = _mcd_pack_views(model, fields, context, plan, call.state, entries, envelope, True, False)
@@ -3611,8 +3676,17 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
         call.flags = MEMBER_DERIVED | MEMBER_STATE_UNTESTED
         call.block = 1
         call.dst = MemberMatrix(Int(py=classical_address(out)), p, p)
-        with GILReleased(py):
-            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+        try:
+            with GILReleased(py):
+                _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fields
+            _ = out
+            _ = held.keeper
+            _ = entries
+            _ = mode
+            raise released_error^
         _ = held.keeper
         return out
     var x = kit_input(source, "X", context)
@@ -3652,8 +3726,15 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
             raise Error("unknown native MinCovDet operation")
         out = _mcd_unfilled(Python.tuple(n), n, context)
         call.dst = MemberMatrix(Int(py=classical_address(out)), n, 1)
-    with GILReleased(py):
-        _ = member_call(held.plan.member, op, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, op, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = x
+        _ = held.keeper
+        raise released_error^
     var value = call.value
     _ = offset[0]
     _ = x
@@ -3806,8 +3887,14 @@ def _lda_project(model: PythonObject, fields: PythonObject, x: PythonObject, op:
     elif op == 4:
         call.flags |= XDECOMP_LDA_PERPLEXITY
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM if transform else MEMBER_OP_SCORE, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM if transform else MEMBER_OP_SCORE, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = held.keeper
+        raise released_error^
     var value = call.value
     _ = words[0]
     _ = x
@@ -3848,6 +3935,10 @@ def lda_public_fit(model: PythonObject, source: PythonObject, project: Bool, nor
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = x
+        _ = entries
         member_free(plan, call)
         raise error^
     var owner = _lda_pack_views(model, fields, context, plan, call.state, entries, _LDA_READS_FIT, True)
@@ -3907,6 +3998,9 @@ def lda_public_partial_fit(model: PythonObject, source: PythonObject, context: P
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_PARTIAL_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = entries
         # the previous state the run read stays named until the GIL is back (obligation 1, round 3 safety)
         _ = prior
         _ = x
@@ -4179,6 +4273,10 @@ def ipca_public_fit(model: PythonObject, source: PythonObject, context: PythonOb
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = provider
+        _ = x
         member_free(plan, call)
         raise error^
     _ = _ipca_pack_views(model, fields, context, plan, call.state, provider, True, List[Int](), List[Float64]())
@@ -4226,6 +4324,10 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_PARTIAL_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = provider
+        _ = x
         # the previous state the run read stays named until the GIL is back (obligation 1, round 3 safety)
         _ = prior
         member_free(plan, call)
@@ -4259,8 +4361,14 @@ def ipca_public_query(model: PythonObject, x: AdmittedX, inverse: Bool, context:
     call.params = Int(words.unsafe_ptr())
     call.param_count = XDECOMP_IPCA_PARAM_COUNT
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = dst
+        raise released_error^
     _ = words[0]
     _ = x
     _ = held.keeper
@@ -4562,6 +4670,12 @@ def dl_public_fit(model: PythonObject, source: PythonObject, family: Int, projec
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = out
+        _ = x
+        _ = inits
+        _ = entries
         member_free(plan, call)
         raise error^
     var owner = _dl_pack_views(model, fields, context, plan, call.state, entries, True)
@@ -4645,8 +4759,15 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
     call.params = Int(words.unsafe_ptr())
     call.param_count = _dl_count(kind)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = x
+        _ = held.keeper
+        raise released_error^
     _ = words[0]
     _ = x
     _ = held.keeper
@@ -4791,8 +4912,16 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
         call.flags = XDECOMP_CODER_LENT
         call.y = MemberMatrix(Int(py=classical_address(dictionary)), atoms, features)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = x
+        _ = held.keeper
+        _ = dictionary
+        raise released_error^
     _ = words[0]
     _ = x
     _ = dictionary
@@ -5046,6 +5175,9 @@ def lle_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = binding
+        _ = pins
         member_free(plan, call)
         raise _lle_refusal(error)
     _ = x
@@ -5108,8 +5240,14 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     call.params = Int(words.unsafe_ptr())
     call.param_count = XDECOMP_LLE_PARAM_COUNT
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = held.keeper
+        raise released_error^
     _ = words[0]
     _ = x
     _ = held.keeper
@@ -5237,6 +5375,9 @@ def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = binding
+        _ = pins
         member_free(plan, call)
         raise error^
     _ = x
@@ -5407,8 +5548,14 @@ def iso_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
     call.params = Int(words.unsafe_ptr())
     call.param_count = len(words)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = held.keeper
+        raise released_error^
     _ = len(words)
     _ = x
     _ = held.keeper
@@ -5425,8 +5572,13 @@ def iso_public_reconstruction_error(model: PythonObject, settings: ManifoldSetti
     call.flags = XDECOMP_ISO_RECON
     call.dst = MemberMatrix(Int(error.unsafe_ptr()), 1, 1, MEMBER_F64)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        raise released_error^
     var value = error[0]
     _ = held.keeper
     return PythonObject(value)
@@ -5466,6 +5618,9 @@ def cmds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pytho
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = binding
+        _ = pins
         member_free(plan, call)
         raise error^
     _ = x
@@ -5580,6 +5735,11 @@ def mds_public_fit(model: PythonObject, settings: ManifoldSettings, args: Python
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = binding
+        _ = pins
+        _ = init_pin
+        _ = init
         member_free(plan, call)
         raise error^
     _ = init_meta^
@@ -5759,6 +5919,10 @@ def als_public_fit(model: PythonObject, args: PythonObject, context: PythonObjec
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = r
+        _ = entries
         member_free(plan, call)
         raise error^
     _ = r
@@ -5913,8 +6077,16 @@ def als_public_query(model: PythonObject, similar: Bool, args: PythonObject, con
     # admitted (and tested) by `_als_state` in this call (one scan, as the old door's one `_fitted` per factor)
     call.flags = 0 if imported else MEMBER_STATE_UNTESTED
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = ids
+        _ = held.keeper
+        _ = user_items
+        _ = scores
+        raise released_error^
     var c = call.out_cols
     _ = words[0]
     _ = table^

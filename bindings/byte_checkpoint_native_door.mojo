@@ -241,6 +241,8 @@ def byte_checkpoint_load(path: PythonObject, mut failure: ByteCheckpointIOError)
         with GILReleased(py):
             byte_checkpoint_read_arrays(target, archive, addresses, file_failure)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = state
         if file_failure.number != 0:
             byte_checkpoint_file_error(failure, file_failure)
         raise error

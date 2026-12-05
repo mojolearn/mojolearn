@@ -661,6 +661,10 @@ def _mlp_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
         with GILReleased(py):
             _ = member_call(owner.plan.member, MEMBER_OP_PARTIAL_FIT if partial else MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = lent
+        _ = owner
+        _ = x
         member_free(owner.plan, call)
         raise error^
     _ = x  # keep the Python object alive through the native call above
@@ -785,8 +789,16 @@ def _mlp_public_forward(model: PythonObject, fields: PythonObject, source: Pytho
         out = sequential_array(Python.tuple(rows), py_item(context, nk[].k_int64), context)
         call.dst = MemberMatrix(Int(py=xseq_addr(out)), rows, 1, MEMBER_I64)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(plan.member, asked, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(plan.member, asked, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x
+        _ = route
+        _ = out
+        _ = keeper
+        raise released_error^
     _ = x  # keep the Python object alive through the native call above
     _ = out  # keep the Python object alive through the native call above
     _ = keeper  # the owner keeps the state alive through the call above

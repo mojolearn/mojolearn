@@ -497,8 +497,13 @@ def decomp_kit_out_shape(mut door: DecompDoor, mut kit: DKit, a: Int, shape: Pyt
         # GIL released around the whole copy (wave 6 FW-MISC: it was held
         # for the host memcpy; nothing there touches Python).
         var py = Python()
-        with GILReleased(py):
-            kit.copy_out(a, dst)
+        try:
+            with GILReleased(py):
+                kit.copy_out(a, dst)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = result
+            raise released_error^
         _ = result  # keep the Python object alive through the copy above
     return result
 

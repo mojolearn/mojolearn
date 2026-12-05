@@ -266,8 +266,17 @@ def achi2_csr_pack(dst: PythonObject, n: Int, width: Int, nnz: Int, context: Pyt
     var data_at = _semi_at(data)
     var indices_at = _semi_at(indices)
     var indptr_at = _semi_at(indptr)
-    with GILReleased(Python()):
-        achi2_csr_run(dense_at, n, width, data_at, indices_at, indptr_at)
+    try:
+        with GILReleased(Python()):
+            achi2_csr_run(dense_at, n, width, data_at, indices_at, indptr_at)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = indptr
+        _ = data
+        _ = sp
+        _ = indices
+        _ = b
+        raise released_error^
     _ = dst  # keep the Python object alive through the native pass above
     var keywords = Python.dict()
     py_setitem(keywords, "shape", Python.tuple(n, width))

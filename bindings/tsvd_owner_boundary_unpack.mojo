@@ -84,11 +84,15 @@ def tsvd_owner_lease(model: PythonObject, connection: Int, components: PythonObj
             return TSVDLeasePin(PythonObject(None), opened_lease)
         return TSVDLeasePin(object, opened_lease)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
         if lease != 0:
             try:
                 with GILReleased(Python()):
                     driver.close(lease)
             except:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = provider
                 pass
         raise error^
     finally:

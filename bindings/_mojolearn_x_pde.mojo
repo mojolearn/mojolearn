@@ -60,8 +60,13 @@ def x_pde_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr
         var job = x_pde_prepare(PythonObject(from_borrowed=args_ptr))
         if job.run_here:
             var request = pde_request_read(job.words_addr(), len(job.words))
-            with GILReleased(Python()):
-                pde_run_device(request)
+            try:
+                with GILReleased(Python()):
+                    pde_run_device(request)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = job
+                raise released_error^
         else:
             x_pde_run_elsewhere(job)
         return x_pde_finish(job^).steal_data()

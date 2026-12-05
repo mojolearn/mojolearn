@@ -70,10 +70,20 @@ def causal_match(args: PythonObject, context: PythonObject) raises -> PythonObje
     var tw = List[Int64]()
     var cw = List[Int64]()
     if image is None:
-        with GILReleased(Python()):
-            res = nn_match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
-            tw = to_i64(res.treated)
-            cw = to_i64(res.control)
+        try:
+            with GILReleased(Python()):
+                res = nn_match(sp, tp, n, caliper, has_caliper, replace, ratio, shuffle, seed, yp, has_y, 0.05)
+                tw = to_i64(res.treated)
+                cw = to_i64(res.control)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = t
+            _ = y
+            _ = model
+            _ = score
+            _ = image
+            raise released_error^
     else:
         var n1 = count_treated(tp, n)
         tw = List[Int64](length=max(n1 * ratio, 1), fill=Int64(0))

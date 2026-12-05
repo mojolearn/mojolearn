@@ -103,8 +103,20 @@ def survx_aj_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     # RUN: on the host cores, or the survx GPU image (survx/aj.mojo's bodies on both columns)
     var fit = AjFit()
     if image is None:
-        with GILReleased(Python()):
-            fit = aj_fit(dur_ptr, ev_ptr, wt_ptr, en_ptr, n, has_entry, cause, tl_ptr, n_timeline, alpha)
+        try:
+            with GILReleased(Python()):
+                fit = aj_fit(dur_ptr, ev_ptr, wt_ptr, en_ptr, n, has_entry, cause, tl_ptr, n_timeline, alpha)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = wt
+            _ = mods
+            _ = label
+            _ = entry
+            _ = model
+            _ = image
+            _ = dur
+            _ = ev
+            raise released_error^
     else:
         var plan = aj_fit_plan(n, has_entry, n_timeline)
         var cols = aj_fit_columns(plan)

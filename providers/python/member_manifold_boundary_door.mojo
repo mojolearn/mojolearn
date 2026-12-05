@@ -505,8 +505,16 @@ def umap_public_graph(model: PythonObject, settings: ManifoldSettings, b: Python
     call.param_count = MANIFOLD_GRAPH_OUT_WORDS
     call.dst = MemberMatrix(Int(table.unsafe_ptr()), 1, 4, MEMBER_I64)
     call.flags = MANIFOLD_GRAPH_OUT
-    with GILReleased(Python()):
-        _ = member_call(member, MEMBER_OP_TRANSFORM, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(member, MEMBER_OP_TRANSFORM, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = g_stores
+        _ = target_values
+        _ = prior.keeper
+        _ = training_pin
+        raise released_error^
     _ = words^  # read through their addresses by the call above
     _ = table^
     _ = target_values  # keep the Python object alive through the native call above
@@ -764,6 +772,17 @@ def _umap_public_fit(model: PythonObject, settings: ManifoldSettings, args: Pyth
         _umap_notice(plan, call, context, b)
         curve = _umap_curve(plan, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = binding
+        _ = extras
+        _ = target
+        _ = x_pin
+        _ = config
+        _ = y
+        _ = pins
+        _ = init_pin
+        _ = embedding
+        _ = b
         member_free(plan, call)
         raise error^
     _ = init_meta^
@@ -903,6 +922,14 @@ def _umap_public_fit_graph(model: PythonObject, settings: ManifoldSettings, sour
         _umap_notice(plan, call, context, b)
         curve = _umap_curve(plan, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = g_stores
+        _ = g
+        _ = target
+        _ = x_pin
+        _ = pins
+        _ = init_pin
+        _ = embedding
         member_free(plan, call)
         raise error^
     _ = len(words)
@@ -1041,8 +1068,15 @@ def _umap_public_transform(model: PythonObject, settings: ManifoldSettings, args
     if call.out_cols == 0:
         call.flags = MANIFOLD_DST_ZEROED | MANIFOLD_TRANSFORM_CHECKED
         var py = Python()
-        with GILReleased(py):
-            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+        try:
+            with GILReleased(py):
+                _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = x_pin
+            _ = held.keeper
+            _ = output
+            raise released_error^
     _ = x^
     _ = x_pin^  # the pin held X through RUN
     _ = held.keeper

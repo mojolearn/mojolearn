@@ -309,8 +309,13 @@ def _lin_dev_out(mut kit: LinKit, m: Int, dims: List[Int], entries: PythonObject
     var count = shape_count(dims)
     var handle = -1
     var py = Python()
-    with GILReleased(py):
-        handle = lin_kit_train_output_run(kit, m, driver, count)
+    try:
+        with GILReleased(py):
+            handle = lin_kit_train_output_run(kit, m, driver, count)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = provider
+        raise released_error^
     var outputs = DeviceOutputLeases(driver, [handle])
     var out = outputs.publish(0, py_item(entries, nk[].k_module), dims, held[1])
     _ = provider
@@ -643,9 +648,16 @@ def _lin_svd(args: PythonObject, device: FunctionDevice, context: PythonObject) 
                 # Tried: the 2^-40 cut + Householder U_R branch here (qfix bit 1).
                 # Restore: git apply experiments/removed/MOJOLEARN_SVD_QFIX.patch; record in docs/TOMBSTONES.md.
                 var ur = 0
-                with GILReleased(py):
-                    var r_held = kit.borrow(r.addr, cols, cols)
-                    ur = lin_svd_tall_run(kit, r_held, False, rtol, s, vt)
+                try:
+                    with GILReleased(py):
+                        var r_held = kit.borrow(r.addr, cols, cols)
+                        ur = lin_svd_tall_run(kit, r_held, False, rtol, s, vt)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = r
+                    _ = c_store
+                    _ = a
+                    raise released_error^
                 _ = r  # keep the Python object alive through the RUN above
                 c_store = _lin_out(kit, ur, context)
                 done = True

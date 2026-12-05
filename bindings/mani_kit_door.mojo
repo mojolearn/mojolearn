@@ -147,8 +147,13 @@ def mk_out(mut run: MRun, a: Int, shape: PythonObject, ctx: PythonObject) raises
     var out = family_array(shape, "<f4", ctx)
     if size > 0:
         var src = 0
-        with GILReleased(Python()):
-            src = run.addr(a)
+        try:
+            with GILReleased(Python()):
+                src = run.addr(a)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = out
+            raise released_error^
         unsafe_memcpy(dest=MK_F32P(unsafe_from_address=Int(py=classical_address(out))),
                       src=MK_F32P(unsafe_from_address=src), count=size)
     _ = out  # keep the Python object alive through the copy above

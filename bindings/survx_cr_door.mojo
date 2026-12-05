@@ -172,11 +172,25 @@ def survx_fg_fit(args: PythonObject, context: PythonObject) raises -> PythonObje
     if wt.address != 0:
         wt_ptr = wt.ptr()
     if image is None:
-        with GILReleased(Python()):
-            try:
-                rows = fg_expand(dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)
-            except error:
-                failure = String(error)
+        try:
+            with GILReleased(Python()):
+                try:
+                    rows = fg_expand(dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)
+                except error:
+                    failure = String(error)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = wt
+            _ = mods
+            _ = fit_options
+            _ = xm
+            _ = model
+            _ = image
+            _ = dur
+            _ = b
+            _ = rows
+            _ = ev
+            raise released_error^
     else:
         try:
             rows = _fg_rows_on_image(image, dur_ptr, ev_ptr, wt_ptr, x_ptr, n, p, cause)

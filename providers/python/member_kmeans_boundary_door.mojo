@@ -464,6 +464,13 @@ def kmeans_public_fit(model: PythonObject, args: PythonObject, output: Int, cont
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = binding
+        _ = fields
+        _ = settings
+        _ = x
+        _ = weights
+        _ = distances
         member_free(plan, call)
         raise error^
     _ = x^
@@ -593,8 +600,16 @@ def kmeans_public_query(model: PythonObject, binding: PythonObject, source: Pyth
         destination = family_array(Python.tuple(n), "<i4", context)
         call.dst = MemberMatrix(Int(py=classical_address(destination)), n, 1, MEMBER_I32)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, operation, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, operation, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = destination
+        _ = weights
+        _ = x
+        raise released_error^
     # In-flight queries pin the held owner (its state, resident centers and
     # pins) and the admitted words.
     _ = held.keeper

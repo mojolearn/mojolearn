@@ -413,8 +413,16 @@ def _connected_components(args: PythonObject, context: PythonObject) raises -> P
     var components = 0
     # RUN
     try:
-        with GILReleased(Python()):
-            components = components_run(image.driver, request)
+        try:
+            with GILReleased(Python()):
+                components = components_run(image.driver, request)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = csr
+            _ = image
+            _ = labels
+            _ = a
+            raise released_error^
     finally:
         block.settle()  # drop a pin the image's scope cache did not keep
     _ = csr^  # keep the admitted lists alive through the native call above
@@ -517,8 +525,17 @@ def _snn(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var connection = LofConnection(binding)
     var outcome = SnnOutcome()
     # RUN
-    with GILReleased(Python()):
-        outcome = snn_run(connection.driver, request)
+    try:
+        with GILReleased(Python()):
+            outcome = snn_run(connection.driver, request)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = indptr
+        _ = csr
+        _ = idx
+        _ = connection
+        raise released_error^
+    _ = connection
     _ = csr^  # keep the admitted lists alive through the native call above
     _ = idx  # keep the Python object alive through the native call above
     # PACK

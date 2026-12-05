@@ -159,6 +159,9 @@ def _query(model: PythonObject, operation: Int, args: PythonObject, fields: Pyth
         with GILReleased(Python()):
             _ = member_call(call.plan.member, which, member)
     except problem:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = output
+        _ = probabilities
         if not call.held:
             # A state no record owns yet (the door's minted snapshot, released on failure).
             member_free(call.plan, member)

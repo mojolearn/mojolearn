@@ -41,11 +41,16 @@ def x_statespace_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyOb
         if job.run_here:
             var req = ss_request_read(job.words_addr(), len(job.words))
             var failure = String("")
-            with GILReleased(Python()):
-                try:
-                    ss_run_device(req)
-                except error:
-                    failure = String(error)
+            try:
+                with GILReleased(Python()):
+                    try:
+                        ss_run_device(req)
+                    except error:
+                        failure = String(error)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = job
+                raise released_error^
             if failure != "":
                 raise Error(failure)
         else:

@@ -706,6 +706,14 @@ def _dart_public_fit_run(model: PythonObject, fields: PythonObject, x: Int, n: I
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pins
+        _ = first_fields
+        _ = missing
+        _ = previous
+        _ = first
+        _ = names
+        _ = xt
         member_free(plan, call)
         var text = String(error)
         if text == "Input y contains NaN or infinity." or text == "y must hold both classes":

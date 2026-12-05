@@ -634,6 +634,13 @@ def dbscan_public_fit(model: PythonObject, args: PythonObject, context: PythonOb
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = binding
+        _ = source
+        _ = x
+        _ = w
+        _ = pins
         member_free(plan, call)
         raise error^
     # The borrowed X and weights stay alive through the fit above.
@@ -715,8 +722,15 @@ def dbscan_public_predict(model: PythonObject, binding: PythonObject, source: Py
     call.x = MemberMatrix(Int(py=classical_address(q)), nq, n_features)
     call.dst = MemberMatrix(Int(py=classical_address(labels)), nq, 1, MEMBER_I32)
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = q
+        _ = held.keeper
+        _ = labels
+        raise released_error^
     # In-flight queries pin the held owner (its state and resident core rows)
     # and the admitted queries.
     _ = held.keeper
@@ -919,8 +933,15 @@ def kde_public_scores(model: PythonObject, args: PythonObject, want_total: Bool,
     call.flags = MEMBER_X_UNTESTED
     if not want_total:
         call.dst = MemberMatrix(Int(py=classical_address(dst)), rows, 1)
-    with GILReleased(Python()):
-        _ = member_call(held.plan.member, MEMBER_OP_SCORE if want_total else MEMBER_OP_SCORE_SAMPLES, call)
+    try:
+        with GILReleased(Python()):
+            _ = member_call(held.plan.member, MEMBER_OP_SCORE if want_total else MEMBER_OP_SCORE_SAMPLES, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = q
+        _ = dst
+        _ = held
+        raise released_error^
     _ = held.keeper  # the held owner (its state, the borrowed rows and the resident fit) through the call above
     _ = q
     if want_total:

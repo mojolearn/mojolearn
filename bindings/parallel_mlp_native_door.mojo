@@ -237,16 +237,26 @@ def neural_ordered_sum_on(parts: PythonObject, device: FunctionDevice) raises ->
         # RUN, CPU side: the same fold order and per-element step
         # (core/ordered_gradient_sum_host.mojo), elements across the host's
         # cores, under the one GIL release.
-        with GILReleased(Python()):
-            last = ordered_gradient_sum_cpu(base, count, n_shards)
+        try:
+            with GILReleased(Python()):
+                last = ordered_gradient_sum_cpu(base, count, n_shards)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = stacked
+            raise released_error^
     else:
         # Primitive op 9 (the former `accumulate` entry: addresses [out, parts],
         # ints [n, a, t_tokens]) through the entry resolved at initialize. One GIL
         # release covers the whole ordered fold (the Python entry released it per
         # shard); the fold order and every pair add are unchanged.
         var primitives = _mlp_primitives()
-        with GILReleased(Python()):
-            mlp_ordered_fold(primitives, base, count, n_shards)
+        try:
+            with GILReleased(Python()):
+                mlp_ordered_fold(primitives, base, count, n_shards)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = stacked
+            raise released_error^
     _ = stacked  # keep the Python owner alive through the native calls above
     var source = Pointer[UInt32, ImmUntrackedOrigin](unsafe_from_address=base) + last * count
     offset = 0

@@ -45,7 +45,7 @@ from bindings.member_held_view_door import (
 )
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_view_array_pack import member_view_native_array
-from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any
+from bindings.p3nc_fitted_freeze_unpack import fitted_owns_store_any, fitted_freeze_any, fitted_is_freezable_any
 from bindings.py_balanced import py_call, py_contains, py_fields, py_get, py_setitem
 from bindings.svm_keys_unpack import svm_keys
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
@@ -318,6 +318,18 @@ def _krr_query_freeze(fields: PythonObject) raises -> Bool:
     return True
 
 
+def _krr_prior_readonly(fields: PythonObject, key: PythonObject, fit: Bool) raises -> Bool:
+    """The read-only flag an import re-point keeps (lane LEFTOVERS' rule, 32bd64b0c6; lane R2-SAVE c54203e38c):
+    True when `fit` is False and the field `key` it replaces is an exact mojolearn Array marked read-only (an
+    unpickled model whose resident predict froze X_fit_ and dual_coef_ before the pickle, `_krr_query_freeze`, holds
+    read-only Arrays, which the old predicts read as they were). A fit publishes writable views. One field read per
+    miss; a hit reads nothing."""
+    if fit:
+        return False
+    var prior = py_get(fields, key)
+    return fitted_is_freezable_any(prior) and Bool(py=prior._readonly)
+
+
 def _krr_key_words(fields: PythonObject, context: PythonObject) -> List[Float64]:
     """THE VIEW HOLD's scalar words: the fitted scalars the old predict read on every call (f2ed0dbf1e
     bindings/kernel_methods_boundary_unpack.mojo `km_krr_predict_unpack` :435-456: n_targets_, `_kernel_params`,
@@ -381,8 +393,10 @@ def _krr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # (wave 6): these were `member_view_array` (an ndarray when NumPy is connected) frozen here at PACK.
     var x_fit = x_keep
     if x_keep is None:
-        x_fit = member_view_native_array(owner, addresses[0], n, d, "<f4", context)
-    var dual = member_view_native_array(owner, addresses[1], n, 0 if squeeze else targets, "<f4", context)
+        x_fit = member_view_native_array(owner, addresses[0], n, d, "<f4", context,
+            _krr_prior_readonly(fields, nk[].k_X_fit_, fit))
+    var dual = member_view_native_array(owner, addresses[1], n, 0 if squeeze else targets, "<f4", context,
+        _krr_prior_readonly(fields, nk[].k_dual_coef_, fit))
     var keys = List[Int](capacity=4)
     member_held_key(keys, x_fit, addresses[0])
     member_held_key(keys, dual, addresses[1])

@@ -183,6 +183,14 @@ def causal_meta_fit(args: PythonObject, context: PythonObject) raises -> PythonO
             _stage2(release, xp, d, tp, n, ptr64(imputed), cate0, cate1, cfp)
             _ = len(imputed)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = t
+        _ = x
+        _ = y
+        _ = model
+        _ = hold
+        _ = image
         failure = String(error)
     _ = hold.pins
     _ = x.address
@@ -225,10 +233,18 @@ def causal_meta_effect(args: PythonObject, context: PythonObject) raises -> Pyth
     var eff = List[Float64](length=n, fill=0.0)
     var mean = Float64(0.0)
     if image is None:
-        with GILReleased(Python()):
-            meta_effect(kind, cp, xp, d, n, ptr64(eff))
-            if want_mean:
-                mean = mean_of(ptr64(eff), n)
+        try:
+            with GILReleased(Python()):
+                meta_effect(kind, cp, xp, d, n, ptr64(eff))
+                if want_mean:
+                    mean = mean_of(ptr64(eff), n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = x
+            _ = image
+            _ = c
+            raise released_error^
     else:
         var mw = List[Float64](length=1, fill=0.0)
         var w = Words(DOP_EFFECT)
@@ -284,15 +300,24 @@ def causal_uplift_curve(args: PythonObject, context: PythonObject) raises -> Pyt
     var up = u.ptr()
     var c = Curve(List[Float64](), List[Float64]())
     if image is None:
-        with GILReleased(Python()):
-            if kind == CURVE_UPLIFT:
-                c = curve(yp, up, tp, n, False)
-            elif kind == CURVE_QINI:
-                c = curve(yp, up, tp, n, True)
-            elif kind == CURVE_PERFECT_UPLIFT:
-                c = perfect_uplift(yp, tp, n)
-            else:
-                c = perfect_qini(yp, tp, n, negative)
+        try:
+            with GILReleased(Python()):
+                if kind == CURVE_UPLIFT:
+                    c = curve(yp, up, tp, n, False)
+                elif kind == CURVE_QINI:
+                    c = curve(yp, up, tp, n, True)
+                elif kind == CURVE_PERFECT_UPLIFT:
+                    c = perfect_uplift(yp, tp, n)
+                else:
+                    c = perfect_qini(yp, tp, n, negative)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = t
+            _ = u
+            _ = y
+            _ = image
+            raise released_error^
     else:
         var xs = List[Float64](length=n + 3, fill=0.0)
         var ys = List[Float64](length=n + 3, fill=0.0)
@@ -341,11 +366,19 @@ def causal_uplift_score(args: PythonObject, context: PythonObject) raises -> Pyt
     var tp = t.ptr()
     var score = Float64(0.0)
     if image is None:
-        with GILReleased(Python()):
-            if kind == SCORE_UPLIFT:
-                score = uplift_auc(yp, up, tp, n)
-            else:
-                score = qini_auc(yp, up, tp, n, negative)
+        try:
+            with GILReleased(Python()):
+                if kind == SCORE_UPLIFT:
+                    score = uplift_auc(yp, up, tp, n)
+                else:
+                    score = qini_auc(yp, up, tp, n, negative)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = t
+            _ = u
+            _ = y
+            _ = image
+            raise released_error^
     else:
         var out = List[Float64](length=1, fill=0.0)
         var w = Words(DOP_SCORE)

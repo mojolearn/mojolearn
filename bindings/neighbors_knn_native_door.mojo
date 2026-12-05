@@ -1256,8 +1256,17 @@ def knn_clf_targets(model: PythonObject, args: PythonObject, context: PythonObje
         var connection = LofConnection(_knn_xn(model, args, context))
         var source_address = Int(py=classical_address(y32))
         var columns_address = Int(py=classical_address(yc))
-        with GILReleased(Python()):
-            knn_transpose_targets_run(connection.driver, source_address, columns_address, n, n_out, True)
+        try:
+            with GILReleased(Python()):
+                knn_transpose_targets_run(connection.driver, source_address, columns_address, n, n_out, True)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yc
+            _ = fields
+            _ = y32
+            _ = label_context
+            _ = connection
+            raise released_error^
         _ = connection^
         _ = y32  # keep the Python object alive through the native call above
         _ = yc  # keep the Python object alive through the native call above
@@ -1302,8 +1311,17 @@ def knn_reg_targets(model: PythonObject, args: PythonObject, context: PythonObje
             var connection = LofConnection(_knn_xn(model, args, context))
             var source_address = target.source.addr
             var columns_address = Int(py=classical_address(yc))
-            with GILReleased(Python()):
-                knn_transpose_targets_run(connection.driver, source_address, columns_address, n, n_out, False)
+            try:
+                with GILReleased(Python()):
+                    knn_transpose_targets_run(connection.driver, source_address, columns_address, n, n_out, False)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = yc
+                _ = fields
+                _ = target_pin
+                _ = connection
+                _ = ya
+                raise released_error^
             _ = connection^
             _ = ya  # keep the Python object alive through the native call above
             _ = yc  # keep the Python object alive through the native call above
@@ -1542,8 +1560,17 @@ def _fp_classify(model: PythonObject, binding: PythonObject, fields: PythonObjec
         call.dst = MemberMatrix(Int(py=classical_address(labels)), nq, n_out, MEMBER_I32)
     call.flags = NB_ROUTE_DOOR
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA if want_proba else MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA if want_proba else MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = held.keeper
+        _ = proba
+        _ = query
+        _ = labels
+        _ = n_classes
+        raise released_error^
     _ = words
     _ = class_counts^
     _ = query^  # keep the admitted rows and the fitted array alive through the native call above
@@ -1745,8 +1772,15 @@ def _fp_regress(model: PythonObject, binding: PythonObject, fields: PythonObject
     call.dst = MemberMatrix(Int(py=classical_address(out)), nq, n_out)
     call.flags = NB_ROUTE_DOOR
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = out
+        _ = held.keeper
+        _ = query
+        raise released_error^
     _ = words
     _ = query^  # keep the admitted rows and the fitted array alive through the native call above
     _ = held.keeper
@@ -1786,8 +1820,17 @@ def knn_fp_kneighbors(model: PythonObject, source: PythonObject, k_arg: PythonOb
     call.y = MemberMatrix(Int(py=classical_address(wide)), nq, k, MEMBER_I64)
     call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
     var py = Python()
-    with GILReleased(py):
-        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    try:
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = held.keeper
+        _ = wide
+        _ = dist
+        _ = query
+        raise released_error^
     _ = words
     _ = query^  # keep the admitted rows and the fitted array alive through the native calls above
     _ = held.keeper

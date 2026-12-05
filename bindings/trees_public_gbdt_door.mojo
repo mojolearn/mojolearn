@@ -611,6 +611,8 @@ def _text_fit_member(model: PythonObject, call: GbdtTextFit, feature_freq: Bool,
         gbdt_importances_store(fields, importances, context)
         pins = gbdt_public_route(plan, text, PythonObject(None), call.table)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
         member_free(plan, mcall)
         raise error^
     _ = gbdt_public_keep(model, plan, state, text, PythonObject(None), pins, call.table)
@@ -653,11 +655,18 @@ def ordered_rmse_unpack(model: PythonObject, args: PythonObject, context: Python
     # released around it as it was around the index helper it replaces.
     var order = List[UInt32]()
     var refused = False
-    with GILReleased(Python()):
-        try:
-            order = gbdt_ordered_order(ids, m, n)
-        except:
-            refused = True
+    try:
+        with GILReleased(Python()):
+            try:
+                order = gbdt_ordered_order(ids, m, n)
+            except:
+                refused = True
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = order64
+        _ = x
+        raise released_error^
     _ = order64  # keep the Python object alive through the native call above
     if refused:
         raise Error(GBDT_ORDERED_BIJECTION)

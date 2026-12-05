@@ -2008,6 +2008,9 @@ def xl_ridge_cv_splits_public_fit(model: PythonObject, fields: PythonObject, arg
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = splits
+        _ = w_keep
         failed = True
         failure = error^
     _ = len(rows)  # the RUN read every split's words through the block
@@ -2411,6 +2414,10 @@ def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT_STD, call)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = ard
+        _ = s_source
+        _ = offset_source
         # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
         _ = x
         _ = held.keeper

@@ -192,8 +192,15 @@ def harmony_fit(model: PythonObject, binding: PythonObject, source: PythonObject
     var connection = harmony_connection(binding)
     var result = HarmonyResultSlot()
     # RUN
-    with GILReleased(Python()):
-        connection.driver.fit(request, result)
+    try:
+        with GILReleased(Python()):
+            connection.driver.fit(request, result)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = x
+        _ = connection
+        raise released_error^
     _ = connection.provider  # the provider pin outlives the released call (its last use is never inside it)
     _ = x^  # keep the admitted X alive through the native call above
     _ = codes^

@@ -1356,13 +1356,27 @@ def labels_r2(y_true: PythonObject, prediction: PythonObject, sample_weight: Pyt
         var w = labels_sample_weight_f32(sample_weight, n, "r2_score", context)
         var wa = w.address
         var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
-        with GILReleased(Python()):
-            value = metrics_r2_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+        try:
+            with GILReleased(Python()):
+                value = metrics_r2_default_run(entry, MR_R2_WEIGHTED, ya, ha, wa, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yh
+            _ = w
+            _ = metrics
+            _ = y
+            raise released_error^
         _ = w^  # keep the weights alive through the native call above
     else:
         var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
-        with GILReleased(Python()):
-            value = metrics_r2_default_run(entry, MR_R2, ya, ha, 0, n)
+        try:
+            with GILReleased(Python()):
+                value = metrics_r2_default_run(entry, MR_R2, ya, ha, 0, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = yh
+            _ = y
+            raise released_error^
     _ = y^  # keep the inputs alive through the native call above
     _ = yh^
     return value
@@ -1458,8 +1472,15 @@ def _native_classification(values: PythonObject, context: PythonObject) raises -
     var k = labels_prepare_targets(context, Int(py=classical_address(view)), _encode_code(typestr), n,
                                    Int(classes.unsafe_ptr()), labels_address(codes), 0, 0, 0)
     var owner = ScoreKeyOwner()
-    with GILReleased(Python()):
-        owner.keys = score_integer_keys(Int(classes.unsafe_ptr()), k)
+    try:
+        with GILReleased(Python()):
+            owner.keys = score_integer_keys(Int(classes.unsafe_ptr()), k)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = owner
+        _ = codes
+        _ = view
+        raise released_error^
     _ = classes^
     _ = view
     return ScoreLabels(True, owner^, codes, n, "integer")
@@ -1505,15 +1526,25 @@ def _codes(labels: ScoreLabels, index: ScoreKeyIndex, context: PythonObject,
     if labels.encoded:
         var k = len(labels.owner.keys)
         var table = List[Int32](unsafe_uninit_length=k)
-        with GILReleased(Python()):
-            score_key_codes(index, labels.owner.keys, Int(table.unsafe_ptr()), sorted_code)
+        try:
+            with GILReleased(Python()):
+                score_key_codes(index, labels.owner.keys, Int(table.unsafe_ptr()), sorted_code)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = output
+            raise released_error^
         labels_gather(context, LABELS_GATHER_I32, Int(table.unsafe_ptr()), k,
                       labels_address(labels.codes), labels.n, labels_address(output))
         _ = table^
     else:
         var address = labels_address(output)
-        with GILReleased(Python()):
-            score_key_codes(index, labels.owner.keys, address, sorted_code)
+        try:
+            with GILReleased(Python()):
+                score_key_codes(index, labels.owner.keys, address, sorted_code)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = output
+            raise released_error^
     _ = labels
     _ = index
     return output

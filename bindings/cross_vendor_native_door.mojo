@@ -207,13 +207,23 @@ def cross_vendor_fold(gradients: PythonObject, prefix: PythonObject, device: Fun
         var table_addr = Int(table.unsafe_ptr())
         var py = Python()
         if device.host_beside:
-            with GILReleased(py):
-                _ = ordered_fold_f32(total, table_addr, shards, n)
+            try:
+                with GILReleased(py):
+                    _ = ordered_fold_f32(total, table_addr, shards, n)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = store
+                raise released_error^
         else:
             # Resolved once per call (lane entry-table-zero-alloc).
             var key = parallel_ref(PARALLEL_TABLE_BASE, ParallelEntryKey(c[].fold_mode, c[].fold_vendor))
-            with GILReleased(py):
-                _ = parallel_ordered_fold_f32(key, total, table_addr, shards, n)
+            try:
+                with GILReleased(py):
+                    _ = parallel_ordered_fold_f32(key, total, table_addr, shards, n)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = store
+                raise released_error^
         _ = table^  # the address table outlives the fold above
     _ = views  # the shard views pin the received bytes through the fold above
     var result = store.tobytes()
@@ -504,8 +514,13 @@ def cross_vendor_event(operation: String, args: PythonObject) raises -> PythonOb
         # keeps the event, and so the word, alive.
         var signalled = False
         var py = Python()
-        with GILReleased(py):
-            signalled = cross_ready_wait(address, unlimited, timeout)
+        try:
+            with GILReleased(py):
+                signalled = cross_ready_wait(address, unlimited, timeout)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = record
+            raise released_error^
         _ = record
         return PythonObject(signalled)
     _ = record
@@ -639,8 +654,13 @@ def cross_vendor_refuse(owner: PythonObject, reason: String) raises:
     var rec = record.downcast_value_ptr[CrossCoordinatorOwner]()
     _cross_unpack_peers(_cross_peers(owner), rec[].native, False)
     var py = Python()
-    with GILReleased(py):
-        cross_coordinator_refuse(rec[].native, reason)
+    try:
+        with GILReleased(py):
+            cross_coordinator_refuse(rec[].native, reason)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = record
+        raise released_error^
     _ = record
 
 
@@ -681,8 +701,15 @@ def cross_vendor_drive(owner: PythonObject) raises -> PythonObject:
     _cross_unpack_peers(peers, rec[].native, True)
     # RUN: the group is admitted, or every worker is told why not.
     var py = Python()
-    with GILReleased(py):
-        cross_coordinator_admit(rec[].native)
+    try:
+        with GILReleased(py):
+            cross_coordinator_admit(rec[].native)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = peers
+        _ = events
+        _ = record
+        raise released_error^
     if rec[].native.completed < 0:
         raise Error("cross_vendor: worker hello requires an integer completed step")
     if rec[].native.chained:
@@ -695,15 +722,28 @@ def cross_vendor_drive(owner: PythonObject) raises -> PythonObject:
     var rows = bi.list()
     for step in range(rec[].native.completed, rec[].native.steps):  # driver-loop: over requested lockstep training rounds
         # RUN: one whole step, no Python object, the GIL released.
-        with GILReleased(py):
-            cross_coordinator_step(rec[].native, step)
+        try:
+            with GILReleased(py):
+                cross_coordinator_step(rec[].native, step)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = peers
+            _ = events
+            _ = record
+            raise released_error^
         # PACK
         var row = _cross_row(rec[].native, peers, step)
         _ = py_call(rows.append, row)
         _ = py_call(events.append, row)
         cross_vendor_log(rec[].log_path, row)
-    with GILReleased(py):
-        cross_coordinator_done(rec[].native)
+    try:
+        with GILReleased(py):
+            cross_coordinator_done(rec[].native)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = peers
+        _ = record
+        raise released_error^
     # The peers' socket objects own the descriptors RUN used.
     _ = peers
     _ = record
@@ -1136,6 +1176,9 @@ def cross_vendor_commit(record: PythonObject, trainer: PythonObject, events: Pyt
             with GILReleased(py):
                 digest = byte_checkpoint_write(target, Int(text.unsafe_ptr()), text.byte_length(), addresses, counts, failure)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = path
+            _ = event
             if failure.number != 0:
                 byte_checkpoint_file_error(io_error, failure)
             raise error
@@ -1237,6 +1280,12 @@ def cross_vendor_worker_run(owner: PythonObject, mut io_error: ByteCheckpointIOE
             opened = attempt
             break
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = trainer
+            _ = attempt
+            _ = events
+            _ = trainer_record
+            _ = record
             transport_close(attempt)
             if String(error).startswith("InterruptedError:"):
                 raise error

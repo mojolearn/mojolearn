@@ -75,9 +75,15 @@ def _m3_state_call(block: PythonObject, x: PythonObject, state: PythonObject, st
     var ints: List[Int] = [b, d, q, pending] if step else [b, l, d, q, pending]
     var entry = route.state_ref()
     var buffered = 0
-    with GILReleased(Python()):
-        buffered = entry_ref_call(entry, MAMBA3_STATE_DECODE if step else MAMBA3_STATE_FORWARD,
-            addresses, ints, List[Float64]())
+    try:
+        with GILReleased(Python()):
+            buffered = entry_ref_call(entry, MAMBA3_STATE_DECODE if step else MAMBA3_STATE_FORWARD,
+                addresses, ints, List[Float64]())
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = reports
+        _ = output
+        raise released_error^
     var updated = PythonObject(buffered)
     _ = output  # keep the Python object alive through the native call above
     _writeback(copies)

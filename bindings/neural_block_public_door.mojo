@@ -1639,8 +1639,19 @@ def _neural_backward_prepared(mut mods: NativeModules, block: PythonObject, inpu
         var grad_pointer = f32_ptr(Int(py=dy._addr))
         var grad_count = Int(py=dy.size)
         var finite = 0
-        with GILReleased(Python()):
-            finite = all_finite_f32(grad_pointer, grad_count)
+        try:
+            with GILReleased(Python()):
+                finite = all_finite_f32(grad_pointer, grad_count)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = training
+            _ = x
+            _ = dy
+            _ = weights
+            _ = mode
+            _ = bi
+            _ = entries
+            raise released_error^
         mods.released()
         if finite != 1:
             raise Error("neural backward: grad_output must be finite")

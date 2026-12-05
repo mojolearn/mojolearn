@@ -271,6 +271,9 @@ def _generator_emit(entry: EntryRef, shape: PythonObject, count: PythonObject,
         with GILReleased(Python()):
             _ = generator_draw_run(request)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = target
+        _ = source
         # The former RNG entry reported its refusals through the base
         # Exception type; preserve that public failure contract.
         raise Error("Exception: " + String(error))

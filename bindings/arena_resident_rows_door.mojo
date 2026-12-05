@@ -91,8 +91,14 @@ def _entry_info(values: PythonObject, lease: ArcPointer[ArenaResidentState], vie
         rows = Int(py=shape[0])
     var sid = -1
     if nbytes:
-        with GILReleased(Python()):
-            sid = msel_store_put(view.store, address, nbytes)
+        try:
+            with GILReleased(Python()):
+                sid = msel_store_put(view.store, address, nbytes)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = array
+            _ = prepared
+            raise released_error^
     var entry = ArenaResidentEntry(key, address, nbytes, rows, indices, sid, arena_pin(values), arena_pin(array))
     var kept = _publish(lease, entry, view)
     if kept.prepared_pin != entry.prepared_pin:
@@ -141,8 +147,13 @@ def arena_resident_take(view: ArenaOwnerView, values: PythonObject, indices_valu
         var dst = Int(py=_slot(output,"_addr",context))
         var base_id = base.entry.store_id
         var index_id = index.entry.store_id
-        with GILReleased(Python()):
-            _ = msel_store_take_rows(view.store, base_id, n, row_bytes, index_id, count, dst)
+        try:
+            with GILReleased(Python()):
+                _ = msel_store_take_rows(view.store, base_id, n, row_bytes, index_id, count, dst)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = output
+            raise released_error^
     return output
 
 

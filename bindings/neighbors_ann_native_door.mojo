@@ -975,8 +975,18 @@ def _refine(args: PythonObject, context: PythonObject) raises -> PythonObject:
     # word Python list, boxed per call). A GPU image built with no vendor: its unkeyed entry (wave 5b).
     var ops = _ann_function_ops(native)
     try:
-        with GILReleased(Python()):
-            _ = ann_function_call(ops, ANN_OP_REFINE, addresses, words)
+        try:
+            with GILReleased(Python()):
+                _ = ann_function_call(ops, ANN_OP_REFINE, addresses, words)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = x_pin
+            _ = q_pin
+            _ = c32
+            _ = c_pin
+            _ = idx
+            _ = dist
+            raise released_error^
     finally:
         block.settle()  # drop a pin the image's scope cache did not keep
     _ = x  # keep the Python object alive through the native call above
@@ -1064,8 +1074,15 @@ def _knn_graph(args: PythonObject, b: PythonObject, context: PythonObject) raise
     # three-address and an eight-word Python list, boxed per call). A GPU image built with no vendor: its unkeyed
     # entry (wave 5b).
     var ops = _ann_function_ops(native)
-    with GILReleased(Python()):
-        _ = ann_function_call(ops, ANN_OP_KNN_GRAPH, addresses, words)
+    try:
+        with GILReleased(Python()):
+            _ = ann_function_call(ops, ANN_OP_KNN_GRAPH, addresses, words)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = x_pin
+        _ = idx
+        _ = dist
+        raise released_error^
     _ = x  # keep the Python object alive through the native call above
     _ = x_pin
     _ = dist  # keep the Python object alive through the native call above
@@ -1192,9 +1209,18 @@ def _neighbors_graph(args: PythonObject, b: PythonObject, context: PythonObject)
     var a_ci = umap_store_address(stores[1])
     var a_cv = umap_store_address(stores[2])
     var edges = 0
-    with GILReleased(Python()):
-        edges = umap_neighbors_graph_call(entry, x_address, a_dp, a_di, a_dv, a_cp, a_ci, a_cv, n, d, k,
-                                          method_code, n_lists, n_probes, random_state, mix, connectivity)
+    try:
+        with GILReleased(Python()):
+            edges = umap_neighbors_graph_call(entry, x_address, a_dp, a_di, a_dv, a_cp, a_ci, a_cv, n, d, k,
+                                              method_code, n_lists, n_probes, random_state, mix, connectivity)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = stores
+        _ = x_pin
+        _ = dist_val
+        _ = dist_idx
+        _ = dist_ptr
+        raise released_error^
     _ = x  # keep the admitted X alive through the native call above
     _ = x_pin
     _ = edges

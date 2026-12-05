@@ -446,9 +446,16 @@ def optimizer_state_array(source: PythonObject, integer: Bool, context: PythonOb
     var destination = TensorView()
     if not tensor_view(result, destination, pins):
         raise Error("TypeError: optimizer checkpoint output lacks native storage")
-    with GILReleased(Python()):
-        optimizer_state_cast(view.addr, stride, count, view.itemsize, kind, native,
-            MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=destination.addr), integer)
+    try:
+        with GILReleased(Python()):
+            optimizer_state_cast(view.addr, stride, count, view.itemsize, kind, native,
+                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=destination.addr), integer)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        _ = value
+        _ = pins
+        raise released_error^
     _ = pins
     _ = value
     return result

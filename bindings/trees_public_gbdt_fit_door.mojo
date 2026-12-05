@@ -2599,8 +2599,21 @@ def adapter_classifier_fit(model: PythonObject, args: PythonObject, context: Pyt
         var mapped_at = trees_address(mapped)
         var n_table = len(eval_kind[1])
         var n_eval = eval_labels.n
-        with GILReleased(Python()):
-            _ = base_gather_i32(bkey, table_at, n_table, codes_at, n_eval, mapped_at)
+        try:
+            with GILReleased(Python()):
+                _ = base_gather_i32(bkey, table_at, n_table, codes_at, n_eval, mapped_at)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mapped
+            _ = fields
+            _ = eval_labels
+            _ = kind
+            _ = learner
+            _ = pair
+            _ = eval_set
+            _ = encoded
+            _ = table
+            raise released_error^
         _ = eval_labels  # the encoded codes' owner outlives its raw-address read
         _ = table  # keep the Python object alive through the native call above
         _ = mapped  # keep the Python object alive through the native call above

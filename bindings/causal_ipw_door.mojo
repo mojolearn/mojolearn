@@ -203,6 +203,13 @@ def causal_propensity_fit(args: PythonObject, context: PythonObject) raises -> P
                 w.put(Int(p.unsafe_ptr()))
                 causal_run(image, w)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = t
+        _ = x
+        _ = model
+        _ = hold
+        _ = image
         failure = String(error)
     _ = hold.pins
     _ = x.address
@@ -251,8 +258,16 @@ def causal_propensity_predict(args: PythonObject, context: PythonObject) raises 
     var xp = x_ptr(x)
     var p = List[Float64](length=n, fill=0.0)
     if image is None:
-        with GILReleased(Python()):
-            propensity_predict(xp, ptr32(coef), n, d, intercept, clip[0], clip[1], ptr64(p))
+        try:
+            with GILReleased(Python()):
+                propensity_predict(xp, ptr32(coef), n, d, intercept, clip[0], clip[1], ptr64(p))
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = coef64
+            _ = x
+            _ = image
+            raise released_error^
     else:
         var w = Words(DOP_PREDICT)
         w.put(Int(xp))
@@ -295,8 +310,16 @@ def causal_trim(args: PythonObject, context: PythonObject) raises -> PythonObjec
     var mask = List[UInt8](length=n, fill=0)
     var got: Tuple[Int, Float64, Float64] = (0, 0.0, 0.0)
     if image is None:
-        with GILReleased(Python()):
-            got = apply_trim(rule, pp, n, mask)
+        try:
+            with GILReleased(Python()):
+                got = apply_trim(rule, pp, n, mask)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = rule
+            _ = p
+            _ = image
+            raise released_error^
     else:
         var sc = List[Int64](length=3, fill=Int64(0))  # kept, lower word, upper word
         var w = Words(DOP_TRIM)
@@ -341,8 +364,18 @@ def causal_overlap(args: PythonObject, context: PythonObject) raises -> PythonOb
     var pp = p.ptr()
     var o = Overlap(d)
     if image is None:
-        with GILReleased(Python()):
-            o = overlap(xp, d, tp, pp, n)
+        try:
+            with GILReleased(Python()):
+                o = overlap(xp, d, tp, pp, n)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = result
+            _ = mods
+            _ = p
+            _ = t
+            _ = x
+            _ = image
+            raise released_error^
     else:
         var res = List[Float64](length=11 + 2 * d, fill=0.0)  # causal/device.mojo OV_* layout
         var w = Words(DOP_OVERLAP)
@@ -446,19 +479,32 @@ def causal_ipw_fit(args: PythonObject, context: PythonObject) raises -> PythonOb
         except error:
             failure = String(error)
     if failure == "" and image is None:
-        with GILReleased(Python()):
-            try:
-                if given_p:
-                    copy64(pinp, n, ptr64(e))
-                else:
-                    propensity_predict(xp, ptr32(fit.coef), n, d, spec.intercept, clip[0], clip[1], ptr64(e))
-                clip_into(ptr64(e), n, clip[0], clip[1])
-                if rule.kind != TRIM_NONE:
-                    bounds = apply_trim(rule, ptr64(e), n, mask)
-                res = ipw(yp, tp, ptr64(e), U8P(unsafe_from_address=Int(mask.unsafe_ptr())), rule.kind != TRIM_NONE,
-                          n, estimand, weighting, alpha)
-            except error:
-                failure = String(error)
+        try:
+            with GILReleased(Python()):
+                try:
+                    if given_p:
+                        copy64(pinp, n, ptr64(e))
+                    else:
+                        propensity_predict(xp, ptr32(fit.coef), n, d, spec.intercept, clip[0], clip[1], ptr64(e))
+                    clip_into(ptr64(e), n, clip[0], clip[1])
+                    if rule.kind != TRIM_NONE:
+                        bounds = apply_trim(rule, ptr64(e), n, mask)
+                    res = ipw(yp, tp, ptr64(e), U8P(unsafe_from_address=Int(mask.unsafe_ptr())), rule.kind != TRIM_NONE,
+                              n, estimand, weighting, alpha)
+                except error:
+                    failure = String(error)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = rule
+            _ = t
+            _ = x
+            _ = y
+            _ = model
+            _ = hold
+            _ = image
+            _ = pin
+            raise released_error^
     elif failure == "":
         var st = List[Float64](length=IS_COUNT, fill=0.0)
         var trim_sc = List[Int64](length=3, fill=Int64(0))

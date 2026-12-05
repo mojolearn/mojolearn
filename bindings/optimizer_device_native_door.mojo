@@ -90,6 +90,9 @@ def device_finalize(owner: PythonObject, context: PythonObject) raises -> Python
         with GILReleased(Python()):
             _ = driver.free_device(native_handle)
     except:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = fields
+        _ = provider
         # Failed frees keep ownership fields for the existing explicit retry.
         return PythonObject(None)
     _ = provider
@@ -145,8 +148,15 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         var provider = optimizer_provider_entries(entries)
         var driver = optimizer_driver(provider)
         var handle = -1
-        with GILReleased(Python()):
-            handle = optimizer_train_to_device_run(driver, view)
+        try:
+            with GILReleased(Python()):
+                handle = optimizer_train_to_device_run(driver, view)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = provider
+            _ = buffer_pins
+            _ = entries
+            raise released_error^
         var outputs = DeviceOutputLeases(driver, [handle])
         var published = outputs.publish(0, py_item(entries, nk[].k_module), view.shape, context)
         _ = provider
@@ -190,8 +200,16 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
             # (training/optimizer_device_run.mojo `optimizer_device_to_host_run`); for zero elements nothing is
             # staged and the GIL is kept (was a zero-word stage and an empty GIL release).
             if count > 0:
-                with GILReleased(Python()):
-                    optimizer_device_to_host_run(typed_driver, typed_handle, typed_address, count, True, itemsize)
+                try:
+                    with GILReleased(Python()):
+                        optimizer_device_to_host_run(typed_driver, typed_handle, typed_address, count, True, itemsize)
+                except released_error:
+                    # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                    _ = fields
+                    _ = typed_result
+                    _ = typed_provider
+                    _ = entries
+                    raise released_error^
             _ = typed_provider
             return typed_result
         # lane unfilled-storage-audit (2026-11-15): new_array is unfilled
@@ -208,8 +226,13 @@ def device_operation(operation: Int, owner: PythonObject, values: PythonObject, 
         # bindings/training_grads_device_unpack.mojo) downloads nothing: the driver is never asked for a zero-span
         # transfer.
         if count > 0:
-            with GILReleased(Python()):
-                optimizer_device_to_host_run(driver, handle, address, count, False, 4)
+            try:
+                with GILReleased(Python()):
+                    optimizer_device_to_host_run(driver, handle, address, count, False, 4)
+            except released_error:
+                # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+                _ = provider
+                raise released_error^
         _ = provider
         _ = result
         return result

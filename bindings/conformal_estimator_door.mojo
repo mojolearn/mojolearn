@@ -283,8 +283,13 @@ def class_codes_of(est: PythonObject, y: ConfVec, who: String, context: PythonOb
     var yp = y.ptr()
     var n = y.n
     var bad = -1
-    with GILReleased(Python()):
-        bad = codes_from_labels(yp, n, cp, k_classes, dp)
+    try:
+        with GILReleased(Python()):
+            bad = codes_from_labels(yp, n, cp, k_classes, dp)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = classes
+        raise released_error^
     _ = classes^
     if bad >= 0:
         raise Error("ValueError: " + who + ": y_conformalize row " + String(bad) + " holds " + String(yp[bad])
@@ -506,9 +511,20 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
     fold_req.out0 = Int(folds.unsafe_ptr())
     conf_run(image, fold_req)
     # the row bookkeeping of the fold models' fits (integer index plumbing around the member estimators)
-    with GILReleased(Python()):
-        fold_words(ip, n, wp)
-        table = group_by_fold(wp, n, k)
+    try:
+        with GILReleased(Python()):
+            fold_words(ip, n, wp)
+            table = group_by_fold(wp, n, k)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = predict_kw
+        _ = x
+        _ = y
+        _ = model
+        _ = image
+        _ = levels
+        _ = fit_kw
+        raise released_error^
     var est = wrapper_estimator(model, "conformal_default_regressor", context)
     var b = builtin_types()
     var fitted = py_call(b[].t_list)
@@ -524,8 +540,21 @@ def ccr_fit_conformalize(args: PythonObject, context: PythonObject) raises -> Py
         var pred = predict_vec(clone, taken_rows(x, test, context), predict_kw, who, context)
         conf_same(pred, len(test), who, "the estimator's predictions", "the fold's rows")
         var pp = pred.ptr()
-        with GILReleased(Python()):
-            scatter_words(pp, test, op)
+        try:
+            with GILReleased(Python()):
+                scatter_words(pp, test, op)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = fitted
+            _ = x
+            _ = y
+            _ = pred
+            _ = model
+            _ = image
+            _ = levels
+            _ = est
+            _ = fit_kw
+            raise released_error^
         _ = pred^
     var single = est_clone(est, context)
     _ = est_call(single, "fit", Python.tuple(args[1], args[2]), fit_kw, context)
@@ -578,8 +607,13 @@ def fold_predictions(model: PythonObject, x: PythonObject, who: String, context:
         var pp = pred.ptr()
         var dst = F64P(unsafe_from_address=Int(out.mu.unsafe_ptr())) + f * out.n_test
         var count = pred.n
-        with GILReleased(Python()):
-            copy_words(pp, count, dst)
+        try:
+            with GILReleased(Python()):
+                copy_words(pp, count, dst)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = pred
+            raise released_error^
         _ = pred^
     return out^
 
