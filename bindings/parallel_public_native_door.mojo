@@ -47,7 +47,6 @@ from bindings.py_balanced import py_item
 from bindings.parallel_plan_door import plan_devices, plan_enter_all, plan_exit_all
 from bindings.parallel_plan_specs import par_spec_admits, par_spec_driver_name, par_spec_families, par_spec_rebuild
 from bindings.parallel_owner_door import family_par_named_owner
-from providers.python.classical_family_admission_pyapi_unpack import classical_family_admit
 
 
 def _fields(model: PythonObject, plan: PythonObject) raises -> PythonObject:
@@ -235,9 +234,10 @@ def _cooperative_run(model: PythonObject, driver: Int, driver_name: PythonObject
     `device_plan_current`); nothing here runs per device, shard or row."""
     var nk = parallel_keys()
     var bindings = _modules(meta, names)
-    # The family admission the parallel entry ran on the model before the driver (classical_parallel_door.mojo
-    # `classical_parallel_c`); None (the resampling functions) returns at once.
-    _ = classical_family_admit(model)
+    # No second family admission (lane MG2 audit): the old inner `classical_parallel_c` ran
+    # `classical_family_admit` on this same model object a second time; the outer entry that reached
+    # `parallel_public_operation` (classical_parallel_door.mojo `classical_parallel_c` / `_parallel_coded`, its only
+    # callers) already admitted it, and nothing between the two changes the model's class or fields.
     if not par_spec_admits(driver, py_op_code(nk[].ops_par_owner, owner_op)):
         raise Error("RuntimeError: parallel driver " + String(driver_name) + " does not run " + String(owner_op))
     var selected = plan_devices(devices, String(par_spec_driver_name(driver)), True, context)
