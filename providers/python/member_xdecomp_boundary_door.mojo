@@ -2167,14 +2167,20 @@ def _lle_pack(model: PythonObject, fields: PythonObject, context: PythonObject, 
 
 
 def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, names: List[String],
-    blocks: List[Int], matrices: Int, width_of: Int, fourth: Float64) raises -> Int:
+    blocks: List[Int], matrices: Int, width_of: Int, fourth: Float64, query: Bool = False) raises -> Int:
     # IMPORT what the kind's transform reads, from its `_ManifoldMatrix`
     # owners (`mk_fitted`; a device-only owner comes down once and keeps the
     # host copy, `mk_keep`), then the scalars and shapes. `blocks[j]` is the
     # member's matrix index of `names[j]`; fit_x (the training rows) is
     # names[0]; `width_of` the index into names of the n_components source.
+    # `query` (a public hold's miss): each owner read as the old transform read it (f2ed0dbf1e
+    # bindings/mani_decomp_native_door.mojo `_iso_transform` :423-451 / `_lle_transform` :608-611: `mani_field`,
+    # Python's AttributeError when absent; a None owner is `mk_fitted`'s RuntimeError below).
     var owners = List[PythonObject]()
     for j in range(len(names)):  # driver-loop: the kind's fitted matrices (at most five)
+        if query:
+            owners.append(mani_field(fields, PythonObject(names[j]), names[j]))
+            continue
         var held = py_get(fields, names[j])
         if held is None:
             raise Error("NotFittedError: this member is not fitted yet")
@@ -2228,13 +2234,22 @@ def _iso_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
                        Float64(decomp_int(components)) if components is not None else 1.0)
 
 
-def _lle_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    # What `_lle_transform` reads: _fit_X, embedding_m_.
+def _lle_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
+    # What `_lle_transform` reads: _fit_X, embedding_m_. `query` (the public transform's miss): the owners in the
+    # old words (`_mani_state`), and reconstruction_error_ (which the old transform never read) 0.0 when it does
+    # not convert.
     var error = py_get(fields, "reconstruction_error_")
     var names: List[String] = ["_fit_X", "embedding_m_"]
     var blocks: List[Int] = [1, 0]
-    return _mani_state(fields, context, plan, names, blocks, 2, 1,
-                       decomp_float(error) if error is not None else 0.0)
+    var fourth = Float64(0.0)
+    if query:
+        try:
+            fourth = decomp_float(error) if error is not None else 0.0
+        except:
+            fourth = 0.0
+    else:
+        fourth = decomp_float(error) if error is not None else 0.0
+    return _mani_state(fields, context, plan, names, blocks, 2, 1, fourth, query)
 
 
 # ================================================================ THE PUBLIC DOOR: random projections
@@ -4834,7 +4849,7 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
         plan.params[5] = Float64(nn)
         plan.params[6] = Float64(em_owner.downcast_value_ptr[ManifoldMatrix]()[].cols)
         plan.params[7] = reg
-        var state = _lle_state(fields, context, plan)
+        var state = _lle_state(fields, context, plan, True)
         var embedding = PythonObject(None)
         held.keeper = _lle_pack_views(model, settings, binding, context, plan, state, pins, nn, False, embedding)
         held.plan = plan^
@@ -4900,8 +4915,15 @@ def _iso_public_state(fields: PythonObject, context: PythonObject, plan: MemberP
     var components = py_get(fields, "n_connected_components_")
     var names: List[String] = ["_fit_X", "dist_matrix_m_", "_k_col", "_k_all", "_iso_v_m_", "_Kc", "eigenvalues_m_"]
     var blocks: List[Int] = [8, 0, 1, 2, 7, 6, 3]
-    return _mani_state(fields, context, plan, names, blocks, 9, 4,
-                       Float64(decomp_int(components)) if components is not None else 1.0)
+    # n_connected_components_: read by neither old query; 1 when it does not convert. The owners in the old
+    # words (`_mani_state` query).
+    var fourth = 1.0
+    if components is not None:
+        try:
+            fourth = Float64(decomp_int(components))
+        except:
+            fourth = 1.0
+    return _mani_state(fields, context, plan, names, blocks, 9, 4, fourth, True)
 
 
 def iso_public_fit(model: PythonObject, settings: ManifoldSettings, args: PythonObject, x: ArrayMetadata,
