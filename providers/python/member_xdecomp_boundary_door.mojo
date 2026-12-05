@@ -2557,6 +2557,10 @@ def rp_public_fit(model: PythonObject, source: PythonObject, kind: Int, transfor
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_TRANSFORM, query)
     except error:
+        # KEEPER AFTER THE WINDOW on the raise edge too (obligation 1, round 3 safety): the owner, X and the output
+        # stay named until the GIL is back
+        _ = x
+        _ = owner
         _rp_refuse(error, est, kind)
         raise error^
     _ = x
@@ -2638,6 +2642,9 @@ def rp_public_query(model: PythonObject, source: PythonObject, kind: Int, invers
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM, call)
     except error:
+        # KEEPER AFTER THE WINDOW on the raise edge too (obligation 1, round 3 safety)
+        _ = admitted
+        _ = held.keeper
         _rp_refuse(error, est, kind)
         raise error^
     _ = admitted
@@ -3883,6 +3890,9 @@ def lda_public_partial_fit(model: PythonObject, source: PythonObject, context: P
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_PARTIAL_FIT, call)
     except error:
+        # the previous state the run read stays named until the GIL is back (obligation 1, round 3 safety)
+        _ = prior
+        _ = x
         member_free(plan, call)
         raise error^
     _ = words[0]
@@ -4187,6 +4197,8 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_PARTIAL_FIT, call)
     except error:
+        # the previous state the run read stays named until the GIL is back (obligation 1, round 3 safety)
+        _ = prior
         member_free(plan, call)
         raise error^
     _ = words[0]
