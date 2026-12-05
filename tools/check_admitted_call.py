@@ -336,6 +336,7 @@ DEBT = {
     'bindings/neighbors_local_native_door.mojo': {'native_loaded_module': 3},
     'bindings/neighbors_lp_query_unpack.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_semi_native_door.mojo': {'native_loaded_module': 6},
+    'providers/python/select_public_door.mojo': {'native_loaded_module': 1},
     'providers/python/xneighbors_public_door.mojo': {'native_loaded_module': 2},
     'bindings/neighbors_spatial_native_door.mojo': {'native_loaded_module': 5},
     'bindings/neural_labels_native_unpack.mojo': {'cpython': 4},
@@ -384,7 +385,9 @@ DEBT = {
     'bindings/prep_classify_common_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_composition_lifecycle_door.mojo': {'cpython': 1, 'native_loaded_module': 2},
     'bindings/prep_context_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 9},
+    'bindings/prep_encode_native_door.mojo': {'cpython': 3, 'native_loaded_module': 5},
+    # lane pyout-w5-L6: the door's `_is_bool` / `_cmp` moved here unchanged (the door's 7 -> 5)
+    'bindings/prep_encode_cats_unpack.mojo': {'native_loaded_module': 2},
     # lane pyout-w4g-L6: the door's `_is_str` / `_is_float` / `_real_like` moved here unchanged (the door's 13 -> 10);
     # lane pyout-w4i-L6: its `_user_values` too (the door's 10 -> 9)
     'bindings/prep_encode_words_unpack.mojo': {'native_loaded_module': 4},
@@ -399,7 +402,7 @@ DEBT = {
     'bindings/prep_owner_native_door.mojo': {'native_loaded_module': 1},
     'bindings/prep_scorecard_native_door.mojo': {'cpython': 1},
     'bindings/prep_select_native_door.mojo': {'native_loaded_module': 2},
-    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 2},
+    'bindings/prep_stateless_native_door.mojo': {'native_loaded_module': 1},
     # lane pyout-w4f-L6: the door's `_repr` / `_int_like` moved here unchanged (the door's 4 -> 2)
     'bindings/prep_stateless_words_unpack.mojo': {'native_loaded_module': 2},
     'bindings/public_lifecycle_owner_door.mojo': {'cpython': 1, 'native_loaded_module': 1},

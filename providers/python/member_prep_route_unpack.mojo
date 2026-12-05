@@ -38,6 +38,19 @@ from bindings.prep_encode_words_unpack import (
 )
 from bindings.p3_prep_fitted_unpack import prep_fitted_vector
 from bindings.classical_arrays_door import classical_address
+from bindings.prep_encode_cats_unpack import (
+    _check_infrequent_params as enc_check_infrequent, _fast_unique as enc_fast_unique, _cls2_cat as enc_cls2_cat,
+    _c08_route as enc_c08_route, _category_record as enc_category_record, _index_list as enc_index_list,
+    encode_drop_word, encode_given_words as enc_given_words, encode_min_frequency as enc_min_frequency,
+    encode_drop_given,
+)
+from bindings.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
+from bindings.prep_encode_onehot_run import OH_DROP_GIVEN
+from core.prep_member import (
+    PREP_KIND_ORDINAL, PREP_ORDINAL_PARAM_COUNT, PREP_KIND_ONEHOT, PREP_ONEHOT_PARAM_COUNT, PREP_ONEHOT_ERROR,
+    PREP_ONEHOT_IGNORE, PREP_ONEHOT_INFREQUENT, PREP_ONEHOT_WARN, PREP_ENC_TAIL_ORDINAL, PREP_ENC_TAIL_ONEHOT,
+    PREP_BLOCK_GROUPS, PREP_BLOCK_INFREQUENT,
+)
 from core.prep_member import (
     PREP_KIND_BINARIZER, PREP_STATELESS_PARAM_COUNT, PREP_KIND_POLYNOMIAL, PREP_POLY_PARAM_COUNT,
     PREP_BLOCK_POLY_INDEX, PREP_BLOCK_POLY_START,
@@ -625,4 +638,223 @@ def prep_spline_state(fields: PythonObject, context: PythonObject, plan: MemberP
         member_free(plan, call)
         raise error
     _ = len(scalars)
+    return call.state
+
+
+# ---------------------------------------------------------------- the category encoders
+# Lane pyout-w5-L6: OrdinalEncoder's and OneHotEncoder's admission and import moved unchanged from the boundary
+# (providers/python/member_prep_boundary_door.mojo `_encoder_route`, `_encoder_words`, `_ordinal_admit`,
+# `_onehot_admit`, `_encoder_state`, which it imports back under those names), over the encoders' UNPACK helpers in
+# bindings/prep_encode_cats_unpack.mojo, so a public encoder adapter the encode door calls imports them without a
+# module cycle.
+def _encoder_route(mode: PythonObject, entries: PythonObject) raises -> Float64:
+    # The door's category fit route (`_auto_fit`, `_cat_fit`): the packed
+    # route first on the FAST image built with x_prep_cls2_cat (the member
+    # falls back to the scan as the door), the scan with unique scans, else
+    # the sort with unique_cols.
+    var fast = enc_fast_unique(mode, entries)
+    var cls2 = enc_cls2_cat(mode, entries)
+    var route = Int(CAT_FIT_UNIQUE)
+    if (cls2 & 1) != 0 and fast:
+        route = Int(CAT_FIT_PACK_PRESENT) if (cls2 & 2) != 0 else Int(CAT_FIT_PACK_SORT)
+    elif fast:
+        route = Int(CAT_FIT_SCAN)
+    return Float64(route)
+
+
+def _encoder_words(mut words: List[Float64], tail: Int, grouping: Bool, fields: PythonObject,
+    context: PythonObject) raises:
+    """The encoders' shared words (core/prep_member.mojo): the grouping
+    parameters as `_fit_infrequent` reads them, and the given category
+    lists (DATA: each value as the door's `encode_given_words` reads it, once
+    here; the checks run at FIT in the door's order)."""
+    words[tail] = 1.0 if grouping else 0.0
+    var max_categories = fields["max_categories"]
+    words[tail + 1] = -1.0 if max_categories is None else Float64(
+        Int(py=py_call(builtin_types()[].t_int, max_categories)))
+    var mf = enc_min_frequency(fields["min_frequency"], context)
+    words[tail + 2] = Float64(mf[0])
+    words[tail + 3] = mf[1]
+    var categories = fields["categories"]
+    if enc_is_str(categories) and String(categories) == "auto":
+        words[tail + 4] = -1.0
+        return
+    var lists = py_call(builtin_types()[].t_list, categories)
+    words[tail + 4] = Float64(len(lists))
+    for j in range(len(lists)):  # driver-loop: over the given category lists (user category lists)
+        var column = enc_given_words(lists[j], context)
+        words.append(Float64(len(column)))
+        for i in range(len(column)):  # driver-loop: over one user category list
+            words.append(Float64(column[i]))
+
+
+def prep_ordinal_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    # The encode door's `_precheck` and `_ordinal_fit` UNPACK, in its order
+    # and words, read once here (the door per fit): every form (categories
+    # 'auto' or given, the infrequent grouping, the FAST image's packed
+    # category route) is a member route (lane mf-enc6).
+    var grouping = enc_check_infrequent(fields, context)
+    var handle = fields["handle_unknown"]
+    var handle_text = String(handle) if enc_is_str(handle) else String("")
+    if handle_text != "error" and handle_text != "use_encoded_value":
+        raise Error("mojolearn: invalid handle_unknown " + stateless_repr(handle))
+    var use = handle_text == "use_encoded_value"
+    var unknown_value = fields["unknown_value"]
+    if use and not enc_real_like(unknown_value, context):
+        raise Error("TypeError: mojolearn: unknown_value must be a number when handle_unknown='use_encoded_value'")
+    var emv = fields["encoded_missing_value"]
+    if not enc_real_like(emv, context):
+        raise Error("TypeError: mojolearn: encoded_missing_value must be a number (or NaN)")
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = scaler_entries(model, mode, context)
+    var words = List[Float64](length=PREP_ORDINAL_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_ORDINAL)
+    words[1] = _encoder_route(mode, entries)
+    words[2] = 1.0 if enc_c08_route(mode, entries, 4) else 0.0
+    words[3] = 1.0 if xprep_r3("work") else 0.0
+    words[4] = 1.0 if use else 0.0
+    if use:
+        words[5] = enc_float(unknown_value)
+        words[6] = 1.0 if stateless_int_like(unknown_value, context) else 0.0
+    words[7] = enc_float(emv)
+    words[8] = 1.0 if stateless_int_like(emv, context) else 0.0
+    _encoder_words(words, PREP_ENC_TAIL_ORDINAL, grouping, fields, context)
+    prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
+    owner.plan.params = words^
+    return True
+
+
+def prep_onehot_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    # The encode door's `_precheck` and `_onehot_fit` UNPACK, in its order
+    # and words, read once here: the ordinal admit's forms, a drop given per
+    # column (DATA: each value's NaN flag, float32 word and str() text, as
+    # `encode_drop_given` reads them) and every handle_unknown (the
+    # transform's warnings are the state's notice words) are member routes
+    # (lane mf-enc6).
+    var grouping = enc_check_infrequent(fields, context)
+    var handle = fields["handle_unknown"]
+    var text = String(handle) if enc_is_str(handle) else String("")
+    if text != "error" and text != "ignore" and text != "infrequent_if_exist" and text != "warn":
+        raise Error("mojolearn: OneHotEncoder handle_unknown=" + stateless_repr(handle) + " is not valid")
+    var drop = fields["drop"]
+    if enc_is_str(drop) and String(drop) != "first" and String(drop) != "if_binary":
+        raise Error("mojolearn: OneHotEncoder drop must be None, 'first', 'if_binary' or one category "
+                    + "per feature")
+    var word = encode_drop_word(drop)
+    var mode = context["backend_fields"]["_DEFAULT_MODE"]
+    var entries = scaler_entries(model, mode, context)
+    var words = List[Float64](length=PREP_ONEHOT_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(PREP_KIND_ONEHOT)
+    words[1] = _encoder_route(mode, entries)
+    words[2] = 1.0 if enc_c08_route(mode, entries, 2) else 0.0
+    words[3] = 1.0 if xprep_r3("work") else 0.0
+    var handle_code = Int(PREP_ONEHOT_WARN)
+    if text == "error":
+        handle_code = Int(PREP_ONEHOT_ERROR)
+    elif text == "ignore":
+        handle_code = Int(PREP_ONEHOT_IGNORE)
+    elif text == "infrequent_if_exist":
+        handle_code = Int(PREP_ONEHOT_INFREQUENT)
+    words[4] = Float64(handle_code)
+    words[5] = Float64(Int(OH_DROP_GIVEN) if word < 0 else word)
+    _encoder_words(words, PREP_ENC_TAIL_ONEHOT, grouping, fields, context)
+    if word < 0:
+        var given = encode_drop_given(drop, context)
+        words[PREP_ENC_TAIL_ONEHOT + 5] = Float64(len(given.values))
+        for j in range(len(given.values)):  # driver-loop: over the per-column drop arguments
+            words.append(1.0 if given.nan[j] else 0.0)
+            words.append(Float64(given.values[j]))
+            var points = List[Float64]()
+            for cp in given.texts[j].codepoints():  # driver-loop: over one drop value's str() text
+                points.append(Float64(Int(cp)))
+            words.append(Float64(len(points)))
+            for c in range(len(points)):  # driver-loop: over one drop value's str() text
+                words.append(points[c])
+    prep_route_admit(model, entries, context, owner, enc_caps(model, entries), False)
+    owner.plan.params = words^
+    return True
+
+
+def prep_encoder_state(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+    """The attributes the encode door's transform reads: the category record
+    of `categories_` (`_category_record`: kept in the prepared-owner registry,
+    never in the instance dictionary), `_missing`, and the infrequent
+    grouping `_grouping` / `_infrequent` (lane mf-enc6) as the state's
+    export words."""
+    var d = prep_int_field(fields, "n_features_in_")
+    if not py_contains(fields, "categories_") or not py_contains(fields, "_missing"):
+        raise Error("NotFittedError: this member is not fitted yet")
+    if not py_contains(fields, "_grouping") or not py_contains(fields, "_infrequent"):
+        raise Error("NotFittedError: this member is not fitted yet")
+    var grouping = fields["_grouping"]
+    var group_words = List[Float32]()
+    var inf_words = List[Float32]()
+    if grouping is not None:
+        var infrequent = fields["_infrequent"]
+        if len(grouping) != d or infrequent is None or len(infrequent) != d:
+            raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+        for j in range(d):  # driver-loop: over the per-column groupings (feature metadata)
+            var g = List[Int]() if grouping[j] is None else enc_index_list(grouping[j])
+            var f = List[Int]() if infrequent[j] is None else enc_index_list(infrequent[j])
+            group_words.append(Float32(len(g)))
+            for i in range(len(g)):  # driver-loop: over one column grouping
+                group_words.append(Float32(g[i]))
+            inf_words.append(Float32(len(f)))
+            for i in range(len(f)):  # driver-loop: over one column's infrequent categories
+                inf_words.append(Float32(f[i]))
+    var record = enc_category_record(model, fields["categories_"], context)
+    if len(record[4]) != d:
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+    var kmax = Int(py=record[3])
+    var missing_list = enc_index_list(fields["_missing"])
+    if len(missing_list) != d:
+        raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+    var missing = List[Float32](capacity=d)
+    for j in range(d):  # driver-loop: over the per-column NaN slots (feature metadata)
+        missing.append(Float32(missing_list[j]))
+    # OneHotEncoder: `_drop_after` (None: no drop), as the door's `_onehot_drops`.
+    var drops = List[Float32](length=d, fill=Float32(-1))
+    if plan.kind == PREP_KIND_ONEHOT:
+        if not py_contains(fields, "_drop_after"):
+            raise Error("NotFittedError: this member is not fitted yet")
+        var after = fields["_drop_after"]
+        if after is not None:
+            if len(after) != d:
+                raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
+            for j in range(d):  # driver-loop: over the per-column drop indices (feature metadata)
+                if after[j] is not None:
+                    drops[j] = Float32(Int(py=after[j]))
+    var scalars: List[Float64] = [Float64(d), Float64(kmax)]
+    var call = member_new(plan)
+    try:
+        prep_import_vector(plan, call, record[2], PREP_BLOCK_CENTER, Int(py=record[6]), context)
+        prep_import_vector(plan, call, record[5], PREP_BLOCK_SCALE, d, context)
+        call.block = PREP_BLOCK_EXTRA
+        call.flags = 0
+        call.x = MemberMatrix(Int(missing.unsafe_ptr()), 1, d)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if plan.kind == PREP_KIND_ONEHOT:
+            call.block = PREP_BLOCK_ANCHOR
+            call.x = MemberMatrix(Int(drops.unsafe_ptr()), 1, d)
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        if len(group_words) > 0:
+            call.block = PREP_BLOCK_GROUPS
+            call.x = MemberMatrix(Int(group_words.unsafe_ptr()), 1, len(group_words))
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+            call.block = PREP_BLOCK_INFREQUENT
+            call.x = MemberMatrix(Int(inf_words.unsafe_ptr()), 1, len(inf_words))
+            _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    _ = len(missing)
+    _ = len(drops)
+    _ = len(group_words)
+    _ = len(inf_words)
+    _ = record
     return call.state

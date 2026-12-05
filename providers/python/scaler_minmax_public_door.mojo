@@ -205,13 +205,22 @@ def minmax_public_fit(model: PythonObject, source: PythonObject, run: PythonObje
         # The door published a fit before its transform's overflow refusal: a fitted state is packed, then the
         # refusal is raised; any other failure frees the state.
         if project and _state_fitted(plan, call.state):
+            var frozen = call.value != 0.0
             _pack_fit(model, fields, run, plan, call, entries, configuration)
+            if frozen:
+                _rows_read_only(py_item(fields, nk[].k_min_), py_item(fields, nk[].k_scale_), True)
         else:
             member_free(plan, call)
         raise error^
     _ = values
+    # The member ran the door's fallback transform (fit then transform, not the combined call) and built valid
+    # derived rows: the door's `minmax_transform` froze min_ / scale_ there (`call.value`, core/scaler_member.mojo
+    # `_fit`). Read before the PACK, which may free the state (the word lives in `call`).
+    var frozen = project and call.value != 0.0
     # PACK
     _pack_fit(model, fields, run, plan, call, entries, configuration)
+    if frozen:
+        _rows_read_only(py_item(fields, nk[].k_min_), py_item(fields, nk[].k_scale_), True)
     _ = entries
     if project:
         return _write_back(source, values, output, Bool(py=configuration[3]), run, snapshot)
@@ -386,7 +395,15 @@ def minmax_public_transform(model: PythonObject, source: PythonObject, inverse: 
         call.x = MemberMatrix(Int(py=classical_address(values)), n, d)
         call.dst = MemberMatrix(Int(py=classical_address(output)), n, d)
         # RUN: the member's statistic refusals, kernel, NaN fill and restore, overflow refusal.
-        _run(plan, call, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM)
+        try:
+            _run(plan, call, MEMBER_OP_INVERSE_TRANSFORM if inverse else MEMBER_OP_TRANSFORM)
+        except error:
+            # Failure path only. The door froze min_ / scale_ as soon as their derived rows were valid, BEFORE
+            # its kernel ran, so its overflow refusal (raised only on valid rows, core/scaler_core.mojo
+            # `scaler_transform_core`) left both read-only; the statistic refusals did not.
+            if "overflowed in Float32" in String(error):
+                _rows_read_only(held.min_value, held.scale_value, True)
+            raise error^
         _ = values
         _ = output
         # The member built (or holds) the derived rows of min_ / scale_: the door made both read-only here.
