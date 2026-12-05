@@ -215,26 +215,47 @@ def _fold_notices_raise(unit_notices: List[List[Float64]], base: PythonObject, c
     `_search_notices_raise`: one `member_fit_notices_raise_with` per run of notices between failed scores, the
     base estimator's context, `context` for the scorers' metric warnings), except a failed score's notice
     (MEMBER_NOTICE_SCORE_FAILED), whose words the tap hands to the caller. The base's context is read only
-    when some notice is raised. Per site: once per worker fold, only when the fold left a notice."""
-    var notice_context = PythonObject(None)
-    var have_context = False
+    when some notice is raised. Per site: once per worker fold, only when the fold left a notice.
+    Shape (CFIX-3): the search PACK's compiled shape: the context is read ONCE, before the loop, into a value
+    the loop never reassigns, and each unit's notices go through a helper (`_fold_unit_notices_raise`). A lazy
+    read reassigning a PythonObject inside the nested loop failed to lower on the optimized Linux build
+    ("operand does not dominate this use" at the CPython call table, msel_member_units_door.mojo:221).
+    The scan for a notice to raise reads words only (no CPython), so a fold whose notices are all failed scores
+    still never reads the context."""
+    var any_plain = False
     for i in range(len(unit_notices)):  # driver-loop: over the fold's units (their notices, a few each)
-        var plain = List[Float64]()
         var count = len(unit_notices[i]) // MEMBER_NOTICE_WORDS
-        for q in range(count + 1):  # small-loop(one unit's notices, then the flush of the last run)
-            var code = MEMBER_NOTICE_SCORE_FAILED
-            if q < count:
-                code = Int(unit_notices[i][MEMBER_NOTICE_WORDS * q])
-            if code != MEMBER_NOTICE_SCORE_FAILED:
-                for r in range(MEMBER_NOTICE_WORDS):  # small-loop(one notice's words)
-                    plain.append(unit_notices[i][MEMBER_NOTICE_WORDS * q + r])
-                continue
-            if len(plain) > 0:
-                if not have_context:
-                    notice_context = prep_estimator_plan(base, context)["context"]
-                    have_context = True
-                member_fit_notices_raise_with(plain, notice_context, context)
-                plain = List[Float64]()
+        for q in range(count):  # small-loop(one unit's notices: a few)
+            if Int(unit_notices[i][MEMBER_NOTICE_WORDS * q]) != MEMBER_NOTICE_SCORE_FAILED:
+                any_plain = True
+                break
+        if any_plain:
+            break
+    if not any_plain:
+        return
+    var notice_context = prep_estimator_plan(base, context)["context"]
+    for i in range(len(unit_notices)):  # driver-loop: over the fold's units (their notices, a few each)
+        _fold_unit_notices_raise(unit_notices[i], notice_context, context)
+
+
+def _fold_unit_notices_raise(words: List[Float64], notice_context: PythonObject, context: PythonObject) raises:
+    """One unit's notices at THE FOLD FAILURES TAP, in their order (`_fold_notices_raise`): every notice but a
+    failed score's through `member_fit_notices_raise_with`, one call per run between failed scores, as the
+    search PACK's `_search_notices_raise` (providers/python/member_ensemble_boundary_door.mojo) does; a failed
+    score's notice is skipped (its words go to the caller)."""
+    var plain = List[Float64]()
+    var count = len(words) // MEMBER_NOTICE_WORDS
+    for q in range(count):  # small-loop(a unit's notices: a few)
+        var code = Int(words[MEMBER_NOTICE_WORDS * q])
+        if code != MEMBER_NOTICE_SCORE_FAILED:
+            for r in range(MEMBER_NOTICE_WORDS):  # small-loop(one notice's words)
+                plain.append(words[MEMBER_NOTICE_WORDS * q + r])
+            continue
+        if len(plain) > 0:
+            member_fit_notices_raise_with(plain, notice_context, context)
+            plain = List[Float64]()
+    if len(plain) > 0:
+        member_fit_notices_raise_with(plain, notice_context, context)
 
 
 def _fit_one(address: Int):
