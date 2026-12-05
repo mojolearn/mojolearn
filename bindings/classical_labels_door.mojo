@@ -40,10 +40,15 @@ from bindings.arrow_table_unpack import arrow_table_kind, ARROW_NONE, ARROW_LAZY
 from bindings.classical_pandas_door import native_pandas_exact, native_pandas_f32, _pd_fields, _pd_get, classical_admit_value
 from bindings.sequential_admission_door import _ordinary_torch
 from bindings.native_torch_admission_door import native_torch_numpy
-from bindings.arena_prog_native_door import _metrics_run_plan, metrics_run_plan_entries, _family_dictionary
-from bindings.arena_prog_run import MetricArenaOwner
-from core.metrics_program_plan import MetricProgramPlan
-from core.labels_accuracy_plan import label_accuracy_plan
+from bindings.arena_prog_native_door import (
+    _family_dictionary, metric_route_entries, metric_route_of, metric_inputs_unpack, metric_entry_run,
+)
+from core.entry_table import EntryRef
+from core.metrics_cls_entry import (
+    metrics_cls_entry_v1, METRICS_CLS_ACCURACY, METRICS_CLS_OP_ADMITTED, METRICS_CLS_ADDRESSES, METRICS_CLS_INTS,
+    METRICS_CLS_FLOATS, METRICS_CLS_HEAD_WORDS, METRICS_CLS_FLAG_RANGES, METRICS_CLS_FLAG_OUTPUT_RANGES,
+    METRICS_CLS_FLAG_STORE, METRICS_CLS_FLAG_CODES_ADMITTED, METRICS_CLS_FLAG_VALUES_ADMITTED,
+)
 from core.labels_score_keys import ScoreKeyIndex, score_integer_keys, score_key_codes
 from bindings.labels_score_boundary_door import (
     ScoreKeyOwner, score_keys_unpack, score_keys_pack, score_keys_pack_pair, score_keys_index, score_keys_union,
@@ -1530,15 +1535,66 @@ def _accuracy_context(context: PythonObject) raises -> PythonObject:
     return prog_context
 
 
-def _accuracy_run(plan: MetricProgramPlan, inputs: List[PythonObject], mode: PythonObject,
-                  context: PythonObject, metrics: PythonObject) raises -> MetricArenaOwner:
-    # `metrics`: None (the x_metrics image of `mode` in this process), or the
-    # connected entries of the image an estimator's device route names.
+# TOMBSTONE: the accuracy program's build, run and result read in this door (`_accuracy_run` over
+# `_metrics_run_plan` / `metrics_run_plan_entries` with a Python program context, and `_accuracy_codes`' arena
+# reads) deleted 2026-12-04 by lane SC (wave 6): the typed entry core/metrics_cls_entry.mojo METRICS_CLS_ACCURACY
+# builds the same plan and runs it on the same route with the same inputs and slots; code recoverable at 4ea5aa659c.
+
+
+def _accuracy_run(inputs: List[PythonObject], n: Int, L: Int, mode: PythonObject, context: PythonObject,
+                  metrics: PythonObject) raises -> Float64:
+    """UNPACK of the route and the inputs (the reads the runner made, in its
+    order: the program context, the image's entries, its route, each input's
+    address or resident slot), one call of the typed entry
+    (METRICS_CLS_ACCURACY: the COUNT program, run with the GIL released;
+    `metric_entry_run`), the slots released; PACK: the fraction from the
+    result head. `metrics`: None (the x_metrics image of `mode` in this
+    process), or the connected entries of the image an estimator's device
+    route names."""
+    var prog_context = _accuracy_context(context)
+    var entries = metrics
     if metrics is not None:
-        var prog_context = _accuracy_context(context)
         classical_connect_numpy(prog_context)
-        return metrics_run_plan_entries(plan, inputs, metrics, prog_context)
-    return _metrics_run_plan(plan, inputs, mode, _accuracy_context(context))
+    else:
+        entries = metric_route_entries(mode, prog_context)
+    var pin = metric_route_of(entries)
+    var ins = metric_inputs_unpack(pin.route, inputs, List[Int](), UInt64(0), UInt64(0), PythonObject(None),
+                                   prog_context)
+    var call = pin.route.program
+    # the codes this door encoded (their range is the encoder's) and the
+    # admitted weights (`labels_sample_weight_f32`): no second scan
+    var words = METRICS_CLS_FLAG_CODES_ADMITTED | METRICS_CLS_FLAG_VALUES_ADMITTED
+    if pin.route.ranges:
+        words |= METRICS_CLS_FLAG_RANGES
+    if pin.route.output_ranges:
+        words |= METRICS_CLS_FLAG_OUTPUT_RANGES
+    if pin.route.store:
+        words |= METRICS_CLS_FLAG_STORE
+    var has_w = len(inputs) == 3
+    var any_slot = len(ins.slots) > 0
+    var head = Array[UInt32, METRICS_CLS_HEAD_WORDS](fill=UInt32(0))
+    var a: Array[Int, METRICS_CLS_ADDRESSES] = [
+        ins.addresses[0], ins.addresses[1], ins.addresses[2] if has_w else 0, Int(head.unsafe_ptr()),
+        Int(MutPointer(to=call)), 0, 0, 0, 0,
+    ]
+    var q: Array[Int, METRICS_CLS_INTS] = [
+        n, L, L, 0, 0, 0, 0, words,
+        ins.slots[0] if any_slot else -1, ins.slots[1] if any_slot else -1,
+        ins.slots[2] if any_slot and has_w else -1,
+    ]
+    var f: Array[Float64, METRICS_CLS_FLOATS] = [0.0]
+    _ = metric_entry_run(ins, EntryRef(metrics_cls_entry_v1, 0), METRICS_CLS_ACCURACY + METRICS_CLS_OP_ADMITTED,
+                         Int(a.unsafe_ptr()), METRICS_CLS_ADDRESSES, Int(q.unsafe_ptr()), METRICS_CLS_INTS,
+                         Int(f.unsafe_ptr()), METRICS_CLS_FLOATS)
+    # The request words are addresses, not owners: keep them past the call.
+    _ = a
+    _ = q
+    _ = f
+    _ = call
+    _ = ins^
+    _ = pin^
+    _ = entries
+    return bitcast[DType.float64](UInt64(head[8]) | (UInt64(head[9]) << 32))
 
 
 def labels_accuracy(y_true: PythonObject, prediction: PythonObject, sample_weight: PythonObject, mode: PythonObject,
@@ -1605,9 +1661,9 @@ def _accuracy_codes(yt: PythonObject, yp: PythonObject, n: Int, L: Int, var w: O
     var weighted = False
     if w:
         weighted = True
-    var plan = label_accuracy_plan(n, L, weighted)
     # Only lifetime pins cross the runner's existing boundary. No Python
     # stage records, input tuples, skip pairs or private program instance.
+    # (The plan is built by the entry, core/metrics_cls_entry.mojo.)
     var inputs: List[PythonObject] = [yt, yp]
     var w_array = PythonObject(None)
     if weighted:
@@ -1619,17 +1675,12 @@ def _accuracy_codes(yt: PythonObject, yp: PythonObject, n: Int, L: Int, var w: O
         w_array = wv.array if py_type(wv.array) is py_item(context, nk[].k_array_class) else native_f32_view_array(
             wv.array, wv.address, Python.tuple(wv.rows), wv.rows, 1, py_item(context, nk[].k_array_class))
         inputs.append(w_array)
-    var arena = _accuracy_run(plan.program, inputs, mode, context, routed)
-    var base = arena.base()
-    var result_at = plan.result_offset
+    # the zero-total refusal (weighted) is the entry's, after the run, in the door's words
+    var fraction = _accuracy_run(inputs, n, L, mode, context, routed)
     _ = yt
     _ = yp
     _ = w^
     _ = w_array^
-    if weighted and Int(_I32P(unsafe_from_address=base + 4 * result_at)[0]) != 0:
-        raise Error("ZeroDivisionError: float division by zero")
-    var fraction = _F64P(unsafe_from_address=base + 4 * (result_at + 8))[0]
-    _ = arena^
     return fraction
 
 

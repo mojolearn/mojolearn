@@ -17,6 +17,14 @@ Request layouts (a: addresses, p: Int words; no float words):
   Python `mean_squared_error` / `mean_absolute_error` /
   `root_mean_squared_error` entries' bodies (the public metrics' default
   options: unweighted, one output), for the search RUN's scorers.
+  MR_R2_SLOTS     a [y_true f32 (n), y_pred f32 (n), out f64 (1)]            p [n, slot_y, slot_p]
+  MR_R2_WEIGHTED_SLOTS a [y_true, y_pred, w (f32, n each), out f64 (1)]      p [n, slot_y, slot_p, slot_w]
+  (lane SC, wave 6) the DEVICE-INPUT R^2 the regressors' `score` runs inside
+  a `resident()` scope (metrics/r2_slot_device.mojo `r2_slot_run`, MS_R2 /
+  MS_R2_W: each input a resident store slot read in place, slot >= 0, or the
+  host words at its address uploaded once, slot -1), moved from the score
+  binding's by-name `metric_slots` export (Python lists per call); the same
+  body and words. A host image has no store and refuses them.
 `out` receives `Float64(value)` (the Python entries' return value); the result
 word is 0. Publication and lookup are small metadata operations with no
 independent numerical work to split.
@@ -30,7 +38,9 @@ comptime MR_R2_WEIGHTED = 1
 comptime MR_MSE = 2
 comptime MR_MAE = 3
 comptime MR_RMSE = 4
-comptime MR_OP_COUNT = 5
+comptime MR_R2_SLOTS = 5
+comptime MR_R2_WEIGHTED_SLOTS = 6
+comptime MR_OP_COUNT = 7
 
 
 @fieldwise_init
@@ -55,13 +65,20 @@ def metrics_vendor_word(vendor: StaticString) -> Int:
 def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int, result: Int) raises -> Int:
     """Refuse a malformed request; returns n."""
     var want = -1
+    var ints = 1
     if operation == MR_R2 or operation == MR_MSE or operation == MR_MAE or operation == MR_RMSE:
         want = 3
     elif operation == MR_R2_WEIGHTED:
         want = 4
+    elif operation == MR_R2_SLOTS:
+        want = 3
+        ints = 3
+    elif operation == MR_R2_WEIGHTED_SLOTS:
+        want = 4
+        ints = 4
     if want < 0:
         raise Error("metrics r2: unknown operation " + String(operation))
-    if not result or na != want or np != 1 or nf != 0 or not aa or not pp:
+    if not result or na != want or np != ints or nf != 0 or not aa or not pp:
         raise Error("metrics r2: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     for i in range(want):  # small-loop(request addresses, not data)

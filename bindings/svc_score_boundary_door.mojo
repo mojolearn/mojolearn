@@ -34,7 +34,7 @@ from bindings.labels_descriptor_boundary_door import labels_prepare_targets, lab
 from bindings.labels_score_boundary_door import ScoreKeyOwner, score_keys_unpack, score_keys_union, score_keys_index
 from core.labels_score_keys import ScoreKeyIndex, score_integer_keys, score_key_codes
 from svm.svc_score_codes import svc_score_codes_valid, svc_used_classes, svc_gather_words, SvcUsedClasses
-from core.gp_native_accuracy import GPCAccuracyProgram
+from core.metrics_cls_entry import metrics_cls_accuracy_copy
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_factory_once
 from x_metrics.descriptor_schema import METRICS_PROGRAM_ABI, MP_OPERATION_COUNT
@@ -289,23 +289,27 @@ def svc_accuracy_native(model: PythonObject, truth: PythonObject, prediction: Sv
     var provider = neural_descriptor_connect_factory_once(py_item(entries, nk[].k_metrics_program_native_api_v1),
         String(METRICS_PROGRAM_ABI), MP_OPERATION_COUNT)
     var entry = provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry
-    var program = GPCAccuracyProgram(prediction.rows, class_count,
-        Int(true_codes.unsafe_ptr()), Int(pred_codes.unsafe_ptr()))
-    _ = true_codes
-    _ = pred_codes
     # TOMBSTONE: MOJOLEARN_ARENA_RANGES (unmeasured run-time arm; the ranges runner is the only route where the image has it) deleted 2026-12-02 by lane/owed-deletions; code recoverable at 91975fa5b4.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_ARENA_RANGES.patch
     var ranges = py_get(entries, nk[].k_x_metrics_run_ranges) is not None
     var output_ranges = py_get(entries, nk[].k_x_metrics_run_out) is not None
+    # RUN: the typed entry (core/metrics_cls_entry.mojo METRICS_CLS_ACCURACY_COPY) builds the same program
+    # (`GPCAccuracyProgram` over these codes, the same arena copy) and runs it with these two words; it was built
+    # and run here (lane SC, wave 6). The program is now built after the two flag reads (no Python read in RUN).
+    var rows = prediction.rows
+    var truth_at = Int(true_codes.unsafe_ptr())
+    var prediction_at = Int(pred_codes.unsafe_ptr())
     var result = Float64(0)
     try:
         with GILReleased(Python()):
-            result = program.run(entry, ranges, output_ranges)
+            result = metrics_cls_accuracy_copy(entry, rows, class_count, truth_at, prediction_at, ranges,
+                                               output_ranges)
     finally:
+        _ = true_codes  # read by address inside the entry
+        _ = pred_codes
         _ = provider
         _ = entries
         _ = prog_context
-        _ = program
         _ = truth
         _ = prediction
     return result
