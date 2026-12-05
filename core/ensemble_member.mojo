@@ -1321,7 +1321,9 @@ struct EnsembleMemberStore(Defaultable, Movable):
 
 # V2 (audit XC, wave 6): EnsembleMemberSlot gained the search and failure fields (`fail_notices`, `notice_cut`,
 # `target_*`, ...) this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV2", 2]
+# V3 (integration merge, wave 6): the slot's layout changed again with the IterativeImputer kind (lane ENS2,
+# 03f5cd3028 / 8f450eb77f), merged after the V2 bump; the name and the version move together.
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
