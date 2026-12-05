@@ -147,7 +147,7 @@ jobs:
           from readme_renderer.markdown import render
           out = Path(os.environ["RUNNER_TEMP"]) / "prepared-metadata"
           out.mkdir()
-          directory = Path(build.ProjectBuilder("python").prepare("wheel", str(out)))
+          directory = Path(build.ProjectBuilder("bindings").prepare("wheel", str(out)))
           metadata = Metadata.from_email((directory / "METADATA").read_bytes(), validate=True)
           assert render(metadata.description) is not None, "README does not render"
           for filename in ("LICENSE", "NOTICE"):

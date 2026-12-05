@@ -45,7 +45,7 @@ from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = Path("python") / "mojolearn"
+PACKAGE = Path("bindings") / "mojolearn"
 TAPE_FILE = PACKAGE / "_verification_light_reference.py"
 API_FILE = PACKAGE / "_verification_api_reference.py"
 CARD_FILE = PACKAGE / "reference_cards" / "kmeans.identical.fp32.v1.card"

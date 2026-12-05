@@ -33,7 +33,7 @@ REFERENCED = ("verify-graph", "verify-distributed-program", "verify-partitioned-
 MODULES = {"verify-graph": "_verify_graph", "verify-distributed-program": "_verify_distributed_program",
            "verify-partitioned-program": "_verify_partitioned_program"}
 COLUMN_ORDER = ("cpu", "nvidia", "amd", "apple")
-REFERENCE_DIR = Path("python") / "mojolearn" / "verify_reference" / "extended"
+REFERENCE_DIR = Path("bindings") / "mojolearn" / "verify_reference" / "extended"
 
 
 class AdmitError(RuntimeError):
