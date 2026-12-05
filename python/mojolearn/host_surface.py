@@ -2128,7 +2128,7 @@ FAMILIES = (
             # multi-GPU drivers' owner (bindings/parallel_shard_native_door.mojo)
             "parallel_shard_call",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
-            "backend_public_native_call", "byte_lm_pooled_finalize_call", "catalog_public_call", "lm_corpus_public_call", "numeric_profile_native_call", "operation_lock_connect", "public_attribute_generic_slot_native_call", "sequence_tensor_finalize", "small_mlp_finalize", "tokenizer_public_call", "transformer_decode_native_call", "transformer_public_call",
+            "backend_public_native_call", "byte_lm_pooled_finalize_call", "catalog_public_call", "lm_corpus_public_call", "numeric_profile_native_call", "operation_lock_connect", "public_attribute_generic_slot_native_call", "sequence_tensor_finalize", "tokenizer_public_call", "transformer_decode_native_call", "transformer_public_call",
             # 2026-11-07 host split (docs/build/HOT_GROUPS.md section 6): native
             # refusals under the names whose owners are now their own host
             # bindings (HOST_IMPORT_ALIASES replaces them at import); the

@@ -14,7 +14,19 @@ Kinds (one line per finding, `file:line: kind name detail`):
      non-function, two functions whose parameter lists are the same text, or a definition that also imports
      the same name;
   d  a call whose arguments cannot match the one definition the callee resolves to (only callees that resolve
-     to exactly ONE module-level `def` in the tree; the summary says how many call sites were checked).
+     to exactly ONE module-level `def` in the tree; the summary says how many call sites were checked);
+  e  an orphan body: a line opening with a closing bracket, or indented under no block (a def header deleted
+     with its body left);
+  f  a member (field, method, comptime member) reached through a value whose struct is KNOWN, that the struct
+     does not have: in `x.a`, `x.a.b`, `p[].a`, x is a parameter or `var` annotated `S` (or a std pointer
+     `UnsafePointer[S, ...]` / `MutPointer[S, ...]`, after which `p[]` is an S), `var x = S(...)`, `self` /
+     `Self` inside struct S, or S itself (`S.member`); a module-level type alias (`comptime _Call =
+     MutPointer[MemberCall, ...]`) is followed; after `.a` the chain continues with field a's declared type.
+     S must resolve to exactly one top-level struct of the tree; its members are its own declarations plus
+     those of every trait of the tree it conforms to (std traits add only `__*__` names and STD_MEMBERS); a
+     struct with `__getattr__` or defined twice in its file is not checked. A block-local x counts only when
+     every binding of it in its top-level block declares the same type. The summary says how many member
+     tests ran.
 
 How a name resolves (two scopes, conservative): a top-level `def`/`struct`/`trait` block is ONE scope holding
 every name bound anywhere inside it (parameters of it and of nested defs, `var`/`comptime`/`alias`/`ref`
@@ -37,12 +49,12 @@ names too (the calibration step of lane UN, wave 6: each is listed in PRELUDE_CA
 seen). Names starting `__mlir` are MLIR escapes and always resolve.
 
 Usage:
-  python3 tools/ops/check_names_used_defined.py [ROOT] [--kinds acd] [--base FILE] [--stats] [--learn DIR]
+  python3 tools/ops/check_names_used_defined.py [ROOT] [--kinds acdef] [--base FILE] [--stats] [--learn DIR]
           [--jobs N] [--files F ...]
 ROOT defaults to the repository holding this file. Files are `git ls-files '*.mojo'` when ROOT is a git
-checkout, else every .mojo under ROOT. With --base, findings of kinds a, c and d that are in FILE (lines
-compared without their line number) are not printed and do not fail; rc is 1 when any other finding of
-those kinds is printed, else 0. Kind b never fails. Work is split per file over --jobs workers (default:
+checkout, else every .mojo under ROOT. --kinds defaults to abcdef. With --base, findings of kinds a, c, d,
+e and f that are in FILE (lines compared without their line number) are not printed and do not fail; rc is
+1 when any other finding of the selected kinds is printed, else 0. Kind b never fails. Work is split per file over --jobs workers (default:
 every core of the machine)."""
 import argparse
 import multiprocessing
@@ -207,8 +219,57 @@ def parse_params(toks, i, j):
             kind = 'varkw'
         else:
             kind = 'kw' if kwonly else 'pos'
-        params.append((name, has_def, kind))
+        params.append((name, has_def, kind, _annotation(ts, p, len(ts)) or ('Self' if name == 'self' and
+                                                                           p + 1 >= len(ts) else None)))
     return params, binds
+
+
+# std pointer types whose `p[]` is a value of their first parameter
+PTR_TYPES = frozenset('UnsafePointer Pointer MutPointer ImmPointer OwnedPointer ArcPointer'.split())
+
+
+def _type_expr(ts, r, n):
+    """(descriptor, end) of the type expression at ts[r]: 'S' for `S` / `S[...]`, '*S' for a std pointer type
+    whose first parameter is `S` / `S[...]`, None for anything else (dotted, a parameter expression, ...)."""
+    if r >= n or ts[r].k != 'n':
+        return None, r
+    name = ts[r].t
+    e = r + 1
+    if e < n and ts[e].t == '[':
+        g = group_end(ts, e)
+        if name in PTR_TYPES:
+            items = split_items(ts, e, g)
+            first = [ts[k] for k in items[0]] if items else []
+            if first and first[0].k == 'n' and (len(first) == 1 or (first[1].t == '[' and
+                                                                    group_end(first, 1) == len(first) - 1)):
+                return '*' + first[0].t, g + 1
+            return None, g + 1
+        return name, g + 1
+    if name in PTR_TYPES:
+        return None, e
+    return name, e
+
+
+def _annotation(ts, q, n):
+    """The type descriptor (`_type_expr`) of `x: T` (optionally `= ...` after it) with x at ts[q], else None."""
+    if q + 2 >= n or ts[q + 1].t != ':':
+        return None
+    desc, e = _type_expr(ts, q + 2, n)
+    return desc if e >= n or ts[e].t == '=' else None
+
+
+def _decl_type(ts, q, n):
+    """The type name a `var x: T [= ...]` or `var x = T(...)` / `var x = T[...](...)` (the whole right-hand side
+    one call) declares for x at ts[q], else None."""
+    if q + 1 < n and ts[q + 1].t == ':':
+        return _annotation(ts, q, n)
+    if q + 2 < n and ts[q + 1].t == '=' and ts[q + 2].k == 'n':
+        r = q + 3
+        if r < n and ts[r].t == '[':
+            r = group_end(ts, r) + 1
+        if r < n and ts[r].t == '(' and group_end(ts, r) == n - 1:
+            return ts[q + 2].t
+    return None
 
 
 def _top_level_eq(ts, start):
@@ -265,7 +326,12 @@ def parse_file(path, text):
     scopes = {0: set()}       # scope id -> bound names (0: module-level statements' own names)
     uses = []                 # (name, line, scope, call) call = (pos, kws) / None / False (not a call)
     attrs = []                # (name, attribute, line, scope) of every `name.attribute`
-    stack = []                # (indent, kind, scope)
+    chains = []               # (name, steps, line, scope) of every `name.a[].b...` (kind f)
+    stack = []                # (indent, kind, scope, tag): tag = struct/trait name (top level), 'fn' (nested def)
+    decls = {}                # scope -> name -> {declared type name, or None (any binding whose type is not read)}
+    structs = {}              # top-level struct/trait name -> dict(kind, members, traits, params)
+    scope_struct = {}         # scope of a top-level struct -> its name
+    aliases = {}              # module-level `comptime X = <type>` -> the type's descriptor (None: not a type)
     pending = []              # uses on decorator lines, given the scope of the def they decorate
     next_scope = 1
     structure = []            # (line, what): kind e
@@ -313,6 +379,7 @@ def parse_file(path, text):
                 imports.append((mod, None, alias, first.ln))
             continue
         binds = set()          # token indices in binding positions
+        typed = {}             # binding token index -> declared type name (var x: T / var x = T(...))
         skip = set()           # token indices that are not uses
         is_header = None
         p = 0
@@ -340,9 +407,24 @@ def parse_file(path, text):
             is_header = ('def', name, sigtext, sig_params)
         elif head in ('struct', 'trait') and len(toks) > 1 and toks[1].k == 'n':
             binds.add(1)
+            q = 2
+            sparams = set()
             if len(toks) > 2 and toks[2].t == '[':
-                binds |= bracket_param_binds(toks, 2, group_end(toks, 2))
+                e = group_end(toks, 2)
+                b3 = bracket_param_binds(toks, 2, e)
+                binds |= b3
+                sparams = {toks[k].t for k in b3}
+                q = e + 1
+            traits = []
+            if q < len(toks) and toks[q].t == '(':
+                traits = [t.t for t in toks[q + 1:group_end(toks, q)] if t.k == 'n']
             is_header = (head, toks[1].t, '', None)
+            if not stack:
+                if toks[1].t in structs:
+                    structs[toks[1].t]['dup'] = True      # two definitions (comptime arms): not checked
+                else:
+                    structs[toks[1].t] = dict(kind=head, members=set(), traits=traits, params=sparams, dup=False,
+                                              fields={})
         # --- generic binding positions inside the line
         n = len(toks)
         depth = 0
@@ -374,6 +456,8 @@ def parse_file(path, text):
                         if nxt == '[' and w != 'comptime':
                             break
                         binds.add(q)
+                        if w == 'var' and q == i + 1 and nxt in ('=', ':'):
+                            typed[q] = _decl_type(toks, q, n)
                     if nxt == ',':
                         q += 2
                         continue
@@ -434,6 +518,20 @@ def parse_file(path, text):
                 continue      # a keyword argument / parameter
             if nxt == '.' and i + 2 < n and toks[i + 2].k == 'n':
                 attrs.append((t.t, toks[i + 2].t, t.ln, use_scope))
+            if nxt in ('.', '['):
+                # kind f: the member chain after the name: `.member` and empty-subscript dereference `[]` steps
+                steps = []
+                q = i + 1
+                while q + 1 < n:
+                    if toks[q].k == 'o' and toks[q].t == '.' and toks[q + 1].k == 'n':
+                        steps.append(toks[q + 1].t)
+                    elif toks[q].t == '[' and toks[q + 1].t == ']':
+                        steps.append('[]')
+                    else:
+                        break
+                    q += 2
+                if any(s != '[]' for s in steps):
+                    chains.append((t.t, tuple(steps), t.ln, use_scope))
             call = False
             q = i + 1
             if q < n and toks[q].t == '[':
@@ -446,6 +544,36 @@ def parse_file(path, text):
                 uses.append((t.t, t.ln, use_scope, call))
         # --- record bindings
         bound = {toks[k].t for k in binds}
+        # --- kind f: declared types of block-local names, and the members of a top-level struct / trait
+        # (its fields, methods and comptime members: names declared at its own level, under no method)
+        ptypes = {p[0]: p[3] for p in is_header[3]} if is_header and is_header[3] else {}
+        decl_scope = (next_scope if owner is None else scope) if is_header else scope
+        if decl_scope:
+            dl = decls.setdefault(decl_scope, {})
+            for k in binds:
+                if is_header and k == 1:
+                    continue
+                nm = toks[k].t
+                dl.setdefault(nm, set()).add(ptypes.get(nm) if is_header else typed.get(k))
+        if stack and stack[0][3] in structs and all(s[3] != 'fn' for s in stack[1:]):
+            st = structs[stack[0][3]]
+            if is_header and head in ('def', 'fn'):
+                st['members'].add(toks[1].t)
+            elif head in ('var', 'comptime', 'alias', 'let'):
+                st['members'] |= bound
+                if len(toks) > 2 and toks[1].k == 'n' and toks[2].t in (':', '=', ','):
+                    st['members'].add(toks[1].t)      # a field named like a keyword (`var owned: Bool`)
+                    if head == 'var' and toks[2].t == ':':
+                        ft = st['fields']
+                        # a field declared twice (comptime arms) with two types has no known type
+                        a_t = _annotation(toks, 1, len(toks))
+                        ft[toks[1].t] = a_t if ft.get(toks[1].t, a_t) == a_t else None
+        if not stack and head in ('comptime', 'alias') and len(toks) > 3 and toks[1].k == 'n' and toks[2].t == '=':
+            a_t, e = _type_expr(toks, 3, len(toks))
+            nm = toks[1].t
+            # a type alias: the whole right-hand side one type; defined twice with two meanings: unknown
+            a_t = a_t if e == len(toks) else None
+            aliases[nm] = a_t if aliases.get(nm, a_t) == a_t else None
         if is_header:
             kind, name, sigtext, params = is_header
             if owner is None:
@@ -454,11 +582,13 @@ def parse_file(path, text):
                     sc = next_scope
                     next_scope += 1
                     scopes[sc] = bound - {name}
-                    stack.append((indent, 'def', sc))
+                    if kind == 'struct' and not structs[name]['dup']:
+                        scope_struct[sc] = name
+                    stack.append((indent, 'def', sc, name if kind != 'def' else None))
                     continue
             else:
                 scopes[scope] |= bound
-                stack.append((indent, 'blk', scope))
+                stack.append((indent, 'blk', scope, 'fn' if kind == 'def' else None))
                 continue
         if owner is None and not is_header and head in ('comptime', 'var', 'alias', 'let') and \
                 not (len(toks) > 1 and toks[1].t in ('if', 'for', 'assert', 'elif')):
@@ -470,9 +600,11 @@ def parse_file(path, text):
         else:
             scopes[scope] |= bound
         if toks[-1].t == ':' or (head in ('else', 'try', 'finally') and len(toks) >= 2):
-            stack.append((indent, 'blk', scope))
+            stack.append((indent, 'blk', scope, None))
     uses.extend((nm, ln, 0, c) for nm, ln, c in pending)
-    return dict(defs=module_defs, imports=imports, scopes=scopes, uses=uses, structure=structure, attrs=attrs)
+    return dict(defs=module_defs, imports=imports, scopes=scopes, uses=uses, structure=structure, attrs=attrs,
+                decls=decls, structs=structs, scope_struct=scope_struct, chains=chains,
+                aliases=aliases)
 
 
 # ---------------------------------------------------------------------------------------------- resolution
@@ -609,6 +741,130 @@ def _arity_problem(params, call):
     return None
 
 
+# Kind f: members a struct has without declaring them. Names starting `__` (lifecycle and operator methods,
+# those decorators and std traits supply) are never checked; these are the non-dunder default methods of the
+# std traits the tree conforms to (Copyable.copy; Writable).
+STD_MEMBERS = frozenset('copy write_to write_repr_to'.split())
+
+
+def _struct_members(f, name, parsed, known, memo, seen=frozenset()):
+    """Every member name of the top-level struct or trait `name` of file f (fields, methods, comptime members,
+    its [...] parameters), with the members of each conformed trait the tree defines; None when that cannot be
+    known (a conformance resolving to something other than one trait of the tree; std traits, which the tree
+    does not define, add only dunders and STD_MEMBERS), the struct defines `__getattr__`, or it is defined
+    twice in its file."""
+    key = (f, name)
+    if key in memo:
+        return memo[key]
+    if key in seen:
+        return set()
+    pf = parsed.get(f)
+    st = pf['structs'].get(name) if pf else None
+    if not st or st['dup']:
+        memo[key] = None
+        return None
+    mem = set(st['members']) | st['params']
+    res = mem
+    if '__getattr__' in mem:
+        res = None
+    else:
+        for tr in st['traits']:
+            c = _resolve_def(f, tr, parsed, known)
+            if not c or (len(c) == 1 and c[0][0] == '?'):
+                continue          # not defined in the tree: a std trait
+            if len(c) != 1 or c[0][1] != 'trait':
+                res = None
+                break
+            sub = _struct_members(c[0][0], tr, parsed, known, memo, seen | {key})
+            if sub is None:
+                res = None
+                break
+            mem |= sub
+    memo[key] = res
+    return res
+
+
+def _through_aliases(desc, ctx, parsed, known):
+    """(desc, ctx) with a module-level type alias (`comptime _Call = MutPointer[MemberCall, ...]`) replaced by
+    the type it names, resolved in the alias's own file; (None, ctx) when the alias is not a plain type."""
+    for _ in range(8):
+        star = desc.startswith('*')
+        name = desc.lstrip('*')
+        c = _resolve_def(ctx, name, parsed, known)
+        if len(c) != 1 or c[0][1] not in ('comptime', 'alias'):
+            return desc, ctx
+        a = parsed[c[0][0]]['aliases'].get(name)
+        if a is None or (star and a.startswith('*')):
+            return None, ctx
+        desc, ctx = ('*' if star else '') + a, c[0][0]
+    return None, ctx
+
+
+def _member_findings(path, pf, module_names, out, stats):
+    """Kind f: in `x.a`, `x.a.b`, `p[].a` (a chain of members and pointer dereferences), a member the struct
+    at that point of the chain does not have. The struct is known only from declarations: x a parameter or
+    `var` annotated `S` (or a std pointer `UnsafePointer[S, ...]`, then `x[]` is an S), `var x = S(...)`,
+    `self` / `Self` inside struct S, `S.member` with S the struct itself; after `.a`, the type of field a as
+    S declares it. S must resolve to exactly one struct of the tree, and its members must be knowable
+    (`_struct_members`). A block-local name counts only when EVERY binding of it in its top-level block
+    declares the same type (any other binding, `for`, `as`, a plain `x =`, makes it unknown). The chain stops
+    at the first step whose type is not known."""
+    parsed, known = _G['parsed'], _G['known']
+    memo = _G.setdefault('member_memo', {})
+    record = _G.get('record')
+    for base_name, steps, ln, scope in pf.get('chains', ()):
+        desc = None
+        static = False
+        local = scope and base_name in pf['scopes'].get(scope, ())
+        here = pf['scope_struct'].get(scope)
+        if base_name == 'Self' and not local:
+            desc, static = here, True
+        elif local:
+            types = pf['decls'].get(scope, {}).get(base_name)
+            if not types or len(types) != 1:
+                continue
+            desc = next(iter(types))
+        elif base_name in module_names:
+            desc, static = base_name, True
+        ctx = path
+        for k, step in enumerate(steps):
+            if desc is None:
+                break
+            if desc in ('Self', '*Self'):
+                if not here:
+                    break
+                desc = desc[:-4] + here
+            desc, ctx = _through_aliases(desc, ctx, parsed, known)
+            if desc is None:
+                break
+            if step == '[]':
+                if not desc.startswith('*'):
+                    break
+                desc = desc[1:]
+                continue
+            if desc.startswith('*') or step.startswith('__') or step in STD_MEMBERS:
+                break
+            cands = _resolve_def(ctx, desc, parsed, known)
+            if len(cands) != 1 or cands[0][1] != 'struct':
+                break
+            sfile = cands[0][0]
+            mem = _struct_members(sfile, desc, parsed, known, memo)
+            if mem is None:
+                break
+            stats['member_checked'] = stats.get('member_checked', 0) + 1
+            if record is not None:      # calibration (in process): every member test, with its chain depth
+                record.append((path, ln, base_name, k, sfile, desc, step))
+            if step not in mem:
+                shown = base_name + ''.join('[]' if s == '[]' else '.' + s for s in steps[:k + 1])
+                out.append((ln, 'f', shown, 'struct %s (%s) has no member %s' % (desc, sfile, step)))
+                break
+            if static:
+                break
+            here = desc
+            desc = parsed[sfile]['structs'][desc]['fields'].get(step)
+            ctx = sfile
+
+
 def _check_job(path):
     parsed, known, reexported = _G['parsed'], _G['known'], _G['reexported']
     pf = parsed.get(path)
@@ -674,6 +930,8 @@ def _check_job(path):
             out.append((ln, 'a', base_name + '.' + attr, 'module %s defines no %s' % (files[0], attr)))
         else:
             stats['attr_checked'] = stats.get('attr_checked', 0) + 1
+    if 'f' in _G['kinds']:
+        _member_findings(path, pf, module_names, out, stats)
     for ln, what in pf['structure']:
         out.append((ln, 'e', '-', what))
     # c: module-level redefinitions
@@ -765,7 +1023,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('root', nargs='?', default=os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__)))))
-    ap.add_argument('--kinds', default='abcde')
+    ap.add_argument('--kinds', default='abcdef')
     ap.add_argument('--base')
     ap.add_argument('--stats', action='store_true')
     ap.add_argument('--learn', help='print the unresolved names (kind a) of the Python-free files under DIR, '
@@ -823,7 +1081,7 @@ def main(argv=None):
                     base.add(_baseline_key(line.rstrip('\n')))
     counts = {}
     new = 0
-    tot = dict(uses=0, shadow=0, calls_checked=0, star_off=0, attr_checked=0)
+    tot = dict(uses=0, shadow=0, calls_checked=0, star_off=0, attr_checked=0, member_checked=0)
     b_files = 0
     b_total = 0
     for path, out, st in results:
@@ -844,10 +1102,10 @@ def main(argv=None):
                 continue
             new += 1
             print(line)
-    summary = 'check_names_used_defined: %d files; a=%d c=%d d=%d e=%d (not in base: %d); b=%d unused imports in ' \
-              '%d files; calls checked for arity: %d' % (len(files), counts.get('a', 0), counts.get('c', 0),
-                                                        counts.get('d', 0), counts.get('e', 0), new, b_total,
-                                                        b_files, tot['calls_checked'])
+    summary = 'check_names_used_defined: %d files; a=%d c=%d d=%d e=%d f=%d (not in base: %d); b=%d unused ' \
+              'imports in %d files; calls checked for arity: %d; members checked: %d' % (
+                  len(files), counts.get('a', 0), counts.get('c', 0), counts.get('d', 0), counts.get('e', 0),
+                  counts.get('f', 0), new, b_total, b_files, tot['calls_checked'], tot['member_checked'])
     print(summary)
     if a.stats:
         print('stats: uses %d, uses of a module name shadowed by a block-local of the same name %d, uses skipped '

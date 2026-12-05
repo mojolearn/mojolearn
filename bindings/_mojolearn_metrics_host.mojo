@@ -75,9 +75,8 @@ from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entr
 
 from core.hostptr import f32_ptr, read_f32, read_i32
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.hostptr import i32_ptr
 from metrics.mojolearn_metrics_host_run import (
-    homogeneity_completeness_v_measure_run, precision_recall_curve_run, confusion_matrix_run,
+    homogeneity_completeness_v_measure_run, confusion_matrix_run,
 )
 # lane metrics-split-1 (2026-11-28): the CPU R^2 table (`publish_metrics_r2_host`) is published by the
 # score host binding (bindings/_mojolearn_score_host.mojo) alone; the four R^2 and accuracy entries are one
@@ -101,7 +100,6 @@ from metrics.host.metrics_oracle import (
     host_accuracy_score_ptr,
     host_adjusted_rand_score,
     host_entropy,
-    host_entropy_ptr,
     host_fowlkes_mallows,
     host_weighted_accuracy,
     host_weighted_accuracy_ptr,
@@ -113,14 +111,11 @@ from metrics.host.metrics_oracle import (
     host_v_measure,
 )
 from metrics.host.metrics_host_entries_impl import (
-    binary_ranking_checked,
     check_classification,
     log_loss_inputs_check,
 )
 from metrics.label_pair_admission import (
     metrics_check_pair as _check_pair,
-    metrics_check_float_pair as _check_float_pair,
-    metrics_check_range as _check_range,
 )
 from metrics.host.classification_oracle import (
     MAX_CONFUSION_CLASSES,
@@ -128,11 +123,9 @@ from metrics.host.classification_oracle import (
     host_binary_ranking,
     host_confusion_matrix_f32,
     host_confusion_matrix_i64,
-    host_kl_divergence,
     host_log_loss,
     host_precision_recall_fscore,
     host_rand_score,
-    host_trustworthiness,
 )
 
 
@@ -201,23 +194,6 @@ def adjusted_rand_score_binding(
 
 # TOMBSTONE: the by-name `entropy` export (made unnecessary: the door calls CLUSTER_OP_ENTROPY of the cluster table, metrics/host/cluster_entry_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
 # Restore: git show 718b093a26:bindings/_mojolearn_metrics_host.mojo
-
-
-) raises -> PythonObject:
-    """`ML::Metrics::entropy` on the host, in NATS. `params`: `0 n, 1
-    lower_class_range, 2 upper_class_range`."""
-    _want(String("entropy"), params, 3)
-    var n = _index(params[0])
-    var lower = Int32(_index(params[1]))
-    var upper = Int32(_index(params[2]))
-    var lab = i32_ptr(_index(labels_addr))
-    var out = Float64(0.0)
-    with GILReleased(Python()):
-        if n <= 0:
-            raise Error("entropy: n must be positive, got " + String(n))
-        _check_range(lower, upper)
-        out = host_entropy_ptr(lab, n, lower, upper)
-    return PythonObject(out)
 
 
 def mutual_info_score_binding(
@@ -397,39 +373,6 @@ def rand_score_binding(
 # Restore: git show 1a58f2b4b4:bindings/_mojolearn_metrics_host.mojo
 
 
-) raises -> PythonObject:
-    """Binary ROC AUC on the host. `params`: `0 n`; one float32 written."""
-    _want(String("roc_auc_score"), params, 1)
-    var n = _index(params[0])
-    if n <= 0 or n > 2147483647:
-        raise Error("roc_auc_score: invalid n")
-    var y = read_i32(_index(true_addr), n)
-    var scores = read_f32(_index(score_addr), n)
-    var output = f32_ptr(_index(out_addr))
-    with GILReleased(Python()):
-        var result = binary_ranking_checked(y, scores, n, False)
-        output[0] = result[0][0]
-    return PythonObject(1)
-
-
-) raises -> PythonObject:
-    """Binary PR curve on the host. `params`: `0 n`; writes `m + 1`
-    precisions and recalls and `m` thresholds, returns `m`."""
-    _want(String("precision_recall_curve"), params, 1)
-    var n = _index(params[0])
-    if n <= 0 or n > 2147483647:
-        raise Error("precision_recall_curve: invalid n")
-    var y = read_i32(_index(true_addr), n)
-    var scores = read_f32(_index(score_addr), n)
-    var precision = f32_ptr(_index(precision_addr))
-    var recall = f32_ptr(_index(recall_addr))
-    var thresholds = f32_ptr(_index(threshold_addr))
-    var m = 0
-    with GILReleased(Python()):
-        m = precision_recall_curve_run(y, scores, n, precision, recall, thresholds)
-    return PythonObject(m)
-
-
 def log_loss_binding(
     true_addr: PythonObject, probabilities_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
 ) raises -> PythonObject:
@@ -489,45 +432,8 @@ def confusion_matrix_binding(
 # Restore: git show 718b093a26:bindings/_mojolearn_metrics_host.mojo
 
 
-) raises -> PythonObject:
-    """`ML::Metrics::kl_divergence` on the host, the float overload
-    (DEVIATIONS 653, 658), not normalized. `params`: `0 n`."""
-    _want(String("kl_divergence"), params, 1)
-    var n = _index(params[0])
-    var p = read_f32(_index(p_addr), max(0, n))
-    var q = read_f32(_index(q_addr), max(0, n))
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        _check_float_pair(p, q, n)
-        out = host_kl_divergence(p, q, n)
-    return PythonObject(Float64(out))
-
-
 # TOMBSTONE: the by-name `trustworthiness` export (made unnecessary: the door calls CLUSTER_OP_TRUSTWORTHINESS of the cluster table, metrics/host/cluster_entry_host.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
 # Restore: git show 718b093a26:bindings/_mojolearn_metrics_host.mojo
-
-
-) raises -> PythonObject:
-    """`ML::Metrics::trustworthiness_score<float, L2SqrtUnexpanded>` on the
-    host (DEVIATION 655). `params`: `0 n, 1 m, 2 d, 3 n_neighbors,
-    4 batch_size`."""
-    _want(String("trustworthiness"), params, 5)
-    var n = _index(params[0])
-    var m = _index(params[1])
-    var d = _index(params[2])
-    var n_neighbors = _index(params[3])
-    var batch_size = _index(params[4])
-    var x = read_f32(_index(x_addr), max(0, n * m))
-    var emb = read_f32(_index(x_embedded_addr), max(0, n * d))
-    var out = Float64(0.0)
-    with GILReleased(Python()):
-        if n <= 0 or m <= 0 or d <= 0:
-            raise Error(
-                "trustworthiness: n, n_features and n_components must all be"
-                " positive, got " + String(n) + ", " + String(m) + ", " + String(d)
-            )
-        out = host_trustworthiness(x, emb, n, m, d, n_neighbors, batch_size)
-    return PythonObject(out)
 
 
 # lane binding-split-3 (2026-11-28): Group F (UMAP fit_transform and transform: `_umap_ints`,
