@@ -98,12 +98,15 @@ from core.labels_accuracy_plan import LabelAccuracyPlan, label_accuracy_plan
 from core.gp_native_accuracy import GPCAccuracyProgram
 
 comptime METRICS_CLS_ABI = "mojolearn.metrics.classification.v1"
+# The operation codes are fixed words, never derived from CLS_PROGRAMS: a CLS
+# program appended later takes 11, never 9 or 10 (audit ASC, wave 6; the
+# assert in `metrics_cls_entry_v1` stops a build that would reuse them).
 #: accuracy_score's COUNT program (the classifiers' score; lane SC, wave 6).
-comptime METRICS_CLS_ACCURACY = CLS_PROGRAMS
+comptime METRICS_CLS_ACCURACY = 9
 #: The accuracy over its own arena copy (GaussianProcessClassifier and SVC
 #: score; lane SC, wave 6).
-comptime METRICS_CLS_ACCURACY_COPY = CLS_PROGRAMS + 1
-comptime METRICS_CLS_OPERATION_COUNT = CLS_PROGRAMS + 2
+comptime METRICS_CLS_ACCURACY_COPY = 10
+comptime METRICS_CLS_OPERATION_COUNT = 11
 #: The accuracy head: the COUNT program's 11 result words.
 comptime METRICS_CLS_ACCURACY_WORDS = 11
 #: Bit 20 of the operation word: the caller admitted the label counts.
@@ -160,6 +163,7 @@ def _accuracy_request_run(route: MetricRoute, plan: LabelAccuracyPlan, n: Int, t
 
 def metrics_cls_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert CLS_PROGRAMS == METRICS_CLS_ACCURACY, "a new CLS program takes operation code 11 or later"
     try:
         if (na != METRICS_CLS_ADDRESSES or np != METRICS_CLS_INTS or nf != METRICS_CLS_FLOATS
                 or not aa or not pp or not ff or not result):
