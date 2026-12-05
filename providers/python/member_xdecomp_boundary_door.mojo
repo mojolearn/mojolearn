@@ -101,8 +101,7 @@ from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_ISO_FIT, MANI_OPN
 from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_MDS_FIT
 from bindings.mani_decomp_native_door import mani_iso_plan, mani_lle_plan, _mani_check
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.member_held_owner_unpack import MemberHeldOwner, MEMBER_HELD_SLOT
-from bindings.py_model_records import records_get, RECORDS_PREPARED
+from bindings.member_held_owner_unpack import MemberHeldOwner
 from core.array_metadata import ArrayMetadata
 from bindings.family_common_unpack import family_repr
 from bindings.mani_decomp_native_door import _mani_metric, _mani_truth, _mani_eq, _mani_int, _mani_float, _mani_seed
@@ -188,7 +187,7 @@ from bindings.py_balanced import py_fields, py_type
 from bindings.decomp_owner_common_unpack import decomp_attr
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
-    member_held_object_view, member_held_object_extra,
+    member_held_object_view, member_held_object_extra, member_held_refit_view,
 )
 from bindings.member_view_array_pack import member_view_array, member_view_native_array
 from bindings.decomp_owner_common_unpack import decomp_check
@@ -2369,19 +2368,19 @@ def _refit_release_device(model: PythonObject, kind: Int) raises:
     door left it (fitted, its next query uploading again). A query still running on that state on another
     thread keeps reading live copies: the member frees them when it ends (core/xdecomp_member.mojo THE REFIT
     RELEASE), as the old record entry that query held kept its buffer. No held state, or one of another kind:
-    nothing. One record read per fit."""
-    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
-    if record is None:
+    nothing. One record read per fit, through the view hold (`member_held_refit_view`, lane FZ: the door keeps
+    and reads no record of its own)."""
+    var held = member_held_refit_view(model)
+    if not held.published or held.state == 0:
         return
-    var native = record.downcast_value_ptr[MemberHeldOwner]()
-    if native[].plan.family != MEMBER_FAMILY_XDECOMP or native[].plan.kind != kind:
+    if held.plan.family != MEMBER_FAMILY_XDECOMP or held.plan.kind != kind:
         return
-    if (native[].plan.route.flags & XDECOMP_ROUTE_POOL) == 0:
+    if (held.plan.route.flags & XDECOMP_ROUTE_POOL) == 0:
         return
-    var call = MemberCall(native[].plan.route, native[].state)
+    var call = MemberCall(held.plan.route, held.state)
     call.flags = XDECOMP_DEVICE_RELEASE
-    _ = member_call(native[].plan.member, MEMBER_OP_EXPORT, call)
-    _ = record  # the owner (and so its state) stays alive through the call above
+    _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+    _ = held.keeper  # the owner (and so its state) stays alive through the call above
 
 
 def _table_public_plan(model: PythonObject, kind: Int, count: Int, entries: PythonObject, mode: PythonObject,
