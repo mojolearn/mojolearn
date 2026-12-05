@@ -380,6 +380,27 @@ def _member_ops(node):
     return found
 
 
+def _named_ops(node):
+    """(lane TOOL2) THE NAMED OPERATION: a local bound to operation words (`name = "rnn_predict_proba" if self._TASK
+    == 1 else "rnn_predict"`, python/mojolearn/_x_sequence_rnn.py `step`) and passed as one of a call's first two
+    arguments names those words."""
+    words = {}
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Assign) and len(sub.targets) == 1 and isinstance(sub.targets[0], ast.Name):
+            values = [sub.value.body, sub.value.orelse] if isinstance(sub.value, ast.IfExp) else [sub.value]
+            found = {v.value for v in values if isinstance(v, ast.Constant) and isinstance(v.value, str)
+                     and OP_NAME_RE.match(v.value)}
+            if found and len(found) == len(values):
+                words[sub.targets[0].id] = found
+    out = set()
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Call):
+            for a in sub.args[:2]:
+                if isinstance(a, ast.Name) and a.id in words:
+                    out |= words[a.id]
+    return out
+
+
 def _owed(lines, node):
     """The `# py-out-owed:` markers inside a definition's source lines: ((door file, line, reason), ...)."""
     out = []
@@ -500,7 +521,7 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                             # per method (wave 6 lane L3e): its own native-call candidates
                             METHOD_CANDS[(path, node.name, st.name)] = _member_ops(st) | {
                                 connected[c.func.id] for c in ast.walk(st) if isinstance(c, ast.Call)
-                                and isinstance(c.func, ast.Name) and c.func.id in connected}
+                                and isinstance(c.func, ast.Name) and c.func.id in connected} | _named_ops(st)
                             if method_ops is not None:
                                 # the operation names its body hands the native call (lane L10, wave 6)
                                 method_ops[(path, node.name, st.name)] = _function_ops(st)
@@ -886,6 +907,56 @@ def _follow(repo, path, text, depth, skip=()):
     return out, core
 
 
+#: {`<OWNER>_OPN_<NAME>`: its integer code} from every `comptime X_OPN_Y = N` of the door files (filled once).
+OPN_CODES = {}
+OPN_DEF_RE = re.compile(r"^comptime\s+([A-Z]\w*?_OPN_[A-Z0-9_]+)\s*(?::\s*Int\s*)?=\s*(\d+)\s*$", re.M)
+RANGE_BOUND_RE = re.compile(r"(>=|<=|>|<)\s*([A-Z]\w*?_OPN_[A-Z0-9_]+)\b")
+
+
+class _RangePattern:
+    """THE CODE RANGE (lane TOOL2): a test `operation >= XSEQ_OPN_RNN_FIT and operation <= XSEQ_OPN_RNN_CLASSIFIER_SCORE`
+    (bindings/xseq_native_pack.mojo `_xseq_owner`) dispatches every operation whose code (`comptime XSEQ_OPN_RNN_PREDICT
+    = 3`, bindings/xseq_keys_unpack.mojo) lies between its bounds, not only the two it names. Read from the
+    codes the source declares; a line with no lower and upper bound of the same owner is no range."""
+
+    def __init__(self, op):
+        self.op = op.upper()
+
+    def search(self, line):
+        if not OPN_CODES:
+            for f in DOOR_FILES:
+                if f.endswith(("_keys_unpack.mojo", ".mojo")) and ("_OPN_" in read_cached(f)):
+                    for m in OPN_DEF_RE.finditer(read_cached(f)):
+                        OPN_CODES.setdefault(m.group(1), int(m.group(2)))
+            OPN_CODES.setdefault("", -1)
+        lo = hi = None
+        for sign, name in RANGE_BOUND_RE.findall(line):
+            if name not in OPN_CODES:
+                continue
+            prefix = name[:name.index("_OPN_") + 5]
+            own = OPN_CODES.get(prefix + self.op)
+            if own is None:
+                continue
+            code = OPN_CODES[name]
+            if sign in (">=", ">"):
+                lo = (own >= code) if sign == ">=" else (own > code)
+            else:
+                hi = (own <= code) if sign == "<=" else (own < code)
+        return bool(lo and hi)
+
+
+_READ_CACHE = {}
+
+
+def read_cached(rel):
+    if rel not in _READ_CACHE:
+        _READ_CACHE[rel] = read(os.path.join(_REPO[0], rel))
+    return _READ_CACHE[rel]
+
+
+_REPO = [""]
+
+
 def _site_pattern(op):
     """An operation test of `op`: `operation == "<op>"`, `== <X>_OPN_<OP>`, or a range bound at the operation's own
     code (`operation >= XSEQ_OPN_RNN_STATE_DICT and operation <= XSEQ_OPN_RNN_LOAD_STATE_DICT`: lane TOOL)."""
@@ -919,7 +990,7 @@ def _dispatch_sites(repo, path, ops, kind=None):
     tests the operation against one of `ops` (`_site_pattern`); a branch that only answers an owner word is
     replaced by the branches testing that word (`_owner_sites`)."""
     out = []
-    pats = [_site_pattern(op) for op in ops]
+    pats = [_site_pattern(op) for op in ops] + [_RangePattern(op) for op in ops]
     # (lane TOOL2) THE OPERATION FLAG: `var loading = operation == CLASSICAL_OPN_LOAD` then `if loading:`
     # (bindings/classical_native_pack.mojo `classical_c`): a branch testing that flag alone tests the operation
     for line in _mojo(repo, path)[0]:
@@ -1771,6 +1842,7 @@ def surface(repo, rows_scanned):
     by_entry = entry_doors(rows_scanned)
     score_sets = None  # THE SCORE RULE's function index, built at the first class that needs it
     DOOR_FILES[:] = [r[0] for r in rows_scanned if r[0].startswith(("bindings/", "providers/"))]
+    _REPO[0] = repo
     module_cache = {}
     trees = {}
     out = []
