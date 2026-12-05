@@ -211,10 +211,13 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             return 0
         if operation == CLUSTER_OP_ENTROPY:
             # lane typed-core-L8 wave 4f: the body of bindings/_mojolearn_metrics_host.mojo's former `entropy` export.
+            # the export's order (lane R2-FUN, wave 7 round 2): the labels' pointer (a null address refused, e.g.
+            # an empty list's Array) before the positive-n and range refusals
+            var lab = i32_ptr(a[0])
             if p[0] <= 0:
                 raise Error("entropy: n must be positive, got " + String(p[0]))
             _check_range(Int32(p[1]), Int32(p[2]))
-            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(i32_ptr(a[0]), p[0], Int32(p[1]), Int32(p[2]))
+            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(lab, p[0], Int32(p[1]), Int32(p[2]))
             r[] = 1
             return 0
         r[] = metrics_cluster_host_run(operation, a[0], a[1], p[0], p[1], p[2], f[0],
