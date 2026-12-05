@@ -41,7 +41,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
 )
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_native_array
 
 from providers.python.array_metadata_pyapi_door import ArrayPin
 from bindings.admitted_input_unpack import admit_x
@@ -382,14 +382,17 @@ def _linear_svm_pack_views(model: PythonObject, fields: PythonObject, context: P
     # THE OBJECT FORM (bindings/member_held_view_door.mojo): the owner first, the `_w` view, then its key
     # (address and identity of the published object, the root of its base chain).
     var owner = member_held_object_keep(model, provider, context, provider, plan, state, List[Float64]())
-    var w = member_view_array(owner, w_address, width * fits, 0, "<f4", context)
+    # mojolearn Arrays with or without NumPy, as the old door published them (f2ed0dbf1e
+    # bindings/svc_linear_boundary_pack.mojo, bindings/svc_linear_boundary_unpack.mojo :235: `family_array`).
+    # w7 round 2 (R2-SVM): these were `member_view_array`, an ndarray when NumPy is connected.
+    var w = member_view_native_array(owner, w_address, width * fits, 0, "<f4", context)
     var keys = List[Int](capacity=2)
     member_held_key(keys, w, w_address)
     member_held_view_identify(owner, keys, List[Int]())
     if not fit:
         py_setitem(fields, nk[].k__w, w)
         return owner
-    var coef = member_view_array(owner, coef_address, cols, 0, "<f4", context) if svr else member_view_array(
+    var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context) if svr else member_view_native_array(
         owner, coef_address, fits, cols, "<f4", context)
     var n_iter = family_array(Python.tuple(PythonObject(1)), "<i8", context)
     FAMILY_I64P(unsafe_from_address=Int(py=classical_address(n_iter)))[0] = Int64(
@@ -413,7 +416,7 @@ def _linear_svm_pack_views(model: PythonObject, fields: PythonObject, context: P
             _ = py_call(retcodes.append, PythonObject(Int(info[2 * fit_index + 1])))
         py_setitem(fields, nk[].k__w, w)
         py_setitem(fields, nk[].k_coef_, coef)
-        py_setitem(fields, nk[].k_intercept_, member_view_array(owner, bias_address, fits, 0, "<f4", context))
+        py_setitem(fields, nk[].k_intercept_, member_view_native_array(owner, bias_address, fits, 0, "<f4", context))
         py_setitem(fields, nk[].k_n_iter_, n_iter)
         py_setitem(fields, nk[].k_objective_, objectives[0] if fits == 1 else objectives)
         py_setitem(fields, nk[].k_retcode_, retcodes[0] if fits == 1 else retcodes)
@@ -536,6 +539,13 @@ def _linear_svm_query(model: PythonObject, fields: PythonObject, x: PythonObject
     """RUN one query of the held state over the admitted `x` into `dst`
     (no rows: nothing runs, as the old door's code query)."""
     var rows = Int(py=x.shape[0])
+    # The old width refusal against the fitted n_features_in_, right after X (f2ed0dbf1e
+    # bindings/svc_linear_boundary_unpack.mojo `linear_svc_codes_unpack` :339-340, bindings/svm_mixture_native_door.mojo
+    # `_qn_score_input` :56-57), before the route and `_w`, and for an empty X too (the member's own check runs
+    # after the hold's import and not at all for no rows). w7 round 2 (R2-SVM).
+    var nk = svm_keys()
+    if Int(py=x.shape[1]) != svc_int(svc_field(fields, nk[].k_n_features_in_, "n_features_in_")):
+        raise Error("mojolearn " + svc_name(model) + " feature count differs from fit")
     var connection = linear_svc_route(model, fields, context)
     var held = _linear_svm_hold(model, fields, connection.provider, context, svr)
     if rows == 0:
