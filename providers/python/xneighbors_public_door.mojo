@@ -184,6 +184,15 @@ from core.xneighbors_member import (
 from bindings.neighbors_graph_native_door import csr_graph_record as _graph_record
 from neighbors.neighbors_graph_run import xn_paga_size_check
 from bindings.admitted_input_unpack import admit_typed
+from core.xneighbors_member import (
+    XNEIGHBORS_KIND_PHENOGRAPH, PH_BLOCK_LABELS, PH_BLOCK_INDPTR, PH_BLOCK_INDICES, PH_BLOCK_DATA, PH_BLOCK_SCALARS,
+)
+from bindings.neighbors_graph_native_door import _ph_partition_name as _graph_ph_partition_name
+from neighbors.neighbors_graph_run import (
+    XN_PH_LOUVAIN, xn_ph_algo, xn_ph_metric_check, xn_ph_nn_method_check, xn_ph_k_check, xn_ph_min_size_check,
+)
+from providers.python.family_public_lifecycle_run import FamilyLifecycle
+from core.admitted_refusals import admitted_finite_refuse
 from neighbors.neighbors_graph_run import xn_leiden_iterations_check, xn_leiden_quality, xn_leiden_kl_check
 from bindings.member_held_view_door import MEMBER_HELD_NO_ARRAY
 from bindings.family_common_unpack import family_str
@@ -2745,11 +2754,182 @@ def _paga_public_operation(model: PythonObject, operation: String, args: PythonO
     return family_lifecycle_finish(model, lifecycle, result, call, context)
 
 
+# ---------------------------------------------------------------- PhenoGraph
+#
+# PhenoGraph (wave 5b, lane typed-core-L4) is an adapter over the XNEIGHBORS member, kind 15 (core/xneighbors_member.mojo
+# `_ph_fit`: neighbors/graph_fit_run.mojo `phenograph_run`, the RUN the deleted door ran, the same request). UNPACK is
+# the old `_phenograph_fit` read for read, in its order (the algorithm, the directed / jaccard refusals, the metric and
+# nn_method checks, prune, min_cluster_size, q_tol, Leiden's words, the data or kNN graph and k); X's finite refusal in
+# the model's own class name (the member answers the status word); labels_ and graph_'s arrays are views of the held
+# state (the old PACK copied the graph's indices and data into new arrays).
+
+
+def _phenograph_public_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
+    """`PhenoGraph.fit(X)`: the old `_phenograph_fit`'s reads and refusals in its order, a NEW member state fitted
+    with the GIL released, PACK (labels_, n_communities_, Q_, n_iterations_, graph_). args: (binding, X)."""
+    classical_connect_numpy(context)
+    var b = _semi_b()
+    var binding = args[0]
+    var fields = py_fields(model)
+    var algo = xn_ph_algo(family_str(_graph_attr(model, "clustering_algo")))
+    if _graph_truth(_graph_attr(model, "directed")):
+        raise Error("ValueError: PhenoGraph: directed=True is not supported; Louvain and Leiden cluster the "
+                    "symmetrized graph (directed=False)")
+    if not _graph_truth(_graph_attr(model, "jaccard")):
+        raise Error("ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not "
+                    "supported; the edge weights are the Jaccard indices of the neighbor lists")
+    xn_ph_metric_check(family_str(_graph_attr(model, "primary_metric")))
+    xn_ph_nn_method_check(family_str(_graph_attr(model, "nn_method")))
+    var prune = _graph_truth(_graph_attr(model, "prune"))
+    var min_size = Int(py=_graph_int(_graph_attr(model, "min_cluster_size")))
+    xn_ph_min_size_check(min_size)
+    var q_tol = _graph_float_of(model, "q_tol")
+    if not (q_tol >= 0.0):
+        raise Error("ValueError: PhenoGraph: q_tol must be a non-negative number, got " + String(q_tol))
+    var resolution = 1.0
+    var n_iterations = -1
+    var quality = 0
+    var seed = 0
+    var weighted = True
+    if algo != XN_PH_LOUVAIN:
+        # lane ref-gaps-3: None is phenograph's "not passed" (cluster.py:123), leidenalg's default 1.0
+        var resolution_obj = _graph_attr(model, "resolution_parameter")
+        resolution = 1.0 if resolution_obj is None else _graph_float(resolution_obj)
+        n_iterations = xn_leiden_iterations_check(Int(py=_graph_int(_graph_attr(model, "n_iterations"))))
+        quality = xn_leiden_quality(_graph_ph_partition_name(_graph_attr(model, "partition_type")))
+        var random_state = _graph_attr(model, "seed")
+        seed = 0 if random_state is None else Int(py=_graph_int(random_state))
+        weighted = _graph_truth(_graph_attr(model, "use_weights"))
+        xn_leiden_kl_check(quality, resolution_obj is not None, resolution, weighted, "resolution_parameter",
+                           "PhenoGraph")
+    var csr = _graph_csr_lists(args[1], False, context)
+    var x = PythonObject(None)
+    var n: Int
+    var d = 0
+    var k = 0
+    var nnz = 0
+    if csr.present:
+        n = csr.n
+        nnz = Int(py=csr.indices.shape[0])
+    else:
+        x = admit_family(args[1], 2, "X", context, dense=True).array
+        n = Int(py=x.shape[0])
+        d = Int(py=x.shape[1])
+        k = Int(py=_graph_int(_graph_attr(model, "k")))
+        xn_ph_k_check(k, n)
+    var pins = PythonObject(None)
+    var plan = _lof_plan_kind(model, binding, context, b, XNEIGHBORS_KIND_PHENOGRAPH, pins)
+    var params: List[Float64] = [Float64(XNEIGHBORS_KIND_PHENOGRAPH), Float64(k), 1.0 if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indptr))) if csr.present else 0.0,
+        Float64(Int(py=classical_address(csr.indices))) if csr.present else 0.0, Float64(nnz), Float64(n),
+        1.0 if prune else 0.0, Float64(algo), 1.0 if weighted else 0.0, resolution, q_tol, Float64(n_iterations),
+        Float64(quality), bitcast[DType.float64](Int64(seed)), Float64(min_size)]
+    plan.params = params^
+    var call = member_new(plan)
+    try:
+        if not csr.present:
+            call.x = MemberMatrix(Int(py=classical_address(x)), n, d)
+        with GILReleased(Python()):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = csr^  # the admitted lists and X stay alive through the fit above
+    _ = x
+    var status = Int(call.value)
+    if status != 0:
+        # The old PACK's refusal of a non-finite X, in the model's own class name; nothing is published.
+        member_free(plan, call)
+        admitted_finite_refuse(status, String(py_type(model).__name__))
+    var labels_address = 0
+    var labels_count = 0
+    var indptr_address = 0
+    var indices_address = 0
+    var data_address = 0
+    var m = 0
+    var communities = 0
+    var quality_value = Float64(0.0)
+    var iterations = Float64(0.0)
+    try:
+        call.block = PH_BLOCK_LABELS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        labels_address = call.dst.data
+        labels_count = call.dst.cols
+        call.block = PH_BLOCK_INDPTR
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        indptr_address = call.dst.data
+        call.block = PH_BLOCK_INDICES
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        indices_address = call.dst.data
+        m = call.dst.cols
+        call.block = PH_BLOCK_DATA
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        data_address = call.dst.data
+        call.block = PH_BLOCK_SCALARS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        var scalars = _LOF_F64P(unsafe_from_address=call.dst.data)
+        communities = Int(scalars[0])
+        quality_value = scalars[1]
+        iterations = scalars[2]
+    except error:
+        member_free(plan, call)
+        raise error^
+    var views: List[Int] = [labels_address]
+    var owner = member_held_view_keep(model, binding, context, pins, plan, call.state, views^, List[Float64]())
+    var data = member_family_view(owner, data_address, m, 0, "<f4", False, context)
+    var indices = member_family_view(owner, indices_address, m, 0, "<i4", False, context)
+    var indptr = member_family_view(owner, indptr_address, n + 1, 0, "<i4", False, context)
+    py_setitem(fields, "labels_", member_family_view(owner, labels_address, labels_count, 0, "<i4", False, context))
+    py_setitem(fields, "n_communities_", PythonObject(communities))
+    py_setitem(fields, "Q_", PythonObject(quality_value))
+    py_setitem(fields, "n_iterations_", _graph_int(PythonObject(iterations)))
+    py_setitem(fields, "graph_", _graph_record(data, indices, indptr, n, n))
+
+
+def _phenograph_public_operation(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """`family_xn_graph_phenograph_fit` / `_fit_predict` as the old graph door ran them: its route admitted the
+    arguments once, then `_phenograph_public`'s own lifecycle (Louvain's spec: fit or fit_predict, graph input)."""
+    var spec = family_lifecycle_spec(operation)
+    if spec.method.byte_length() != 0:
+        # The old `neighbors_graph_operation` wrapped a spec'd operation; PhenoGraph has none today. Kept exact.
+        var outer = family_lifecycle_begin(model, operation, spec, args, 1, context)
+        var outer_result = PythonObject(None)
+        try:
+            outer_result = _phenograph_inner(model, operation, xn_admit_arguments(outer.args, context), context)
+        except error:
+            var failure = neighbors_public_refusal(error, outer, model)
+            raise failure^
+        finally:
+            neighbors_public_end(model, outer)
+        return family_lifecycle_finish(model, spec, outer_result, outer, context)
+    return _phenograph_inner(model, operation, xn_admit_arguments(args, context), context)
+
+
+def _phenograph_inner(model: PythonObject, operation: String, args: PythonObject,
+    context: PythonObject) raises -> PythonObject:
+    """The old `_phenograph_public` on admitted arguments: fit or fit_predict inside the graph estimators' lifecycle
+    (begin, refusal, end, finish)."""
+    var predict = operation == "family_xn_graph_phenograph_fit_predict"
+    var lifecycle = FamilyLifecycle("fit_predict" if predict else "fit", replace=False, graph=True)
+    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
+    var result = PythonObject(None)
+    try:
+        _phenograph_public_fit(model, call.args, context)
+        result = _graph_attr(model, "labels_") if predict else model
+    except error:
+        var failure = neighbors_public_refusal(error, call, model)
+        raise failure^
+    finally:
+        neighbors_public_end(model, call)
+    return family_lifecycle_finish(model, lifecycle, result, call, context)
+
+
 def xn_graph_public_operation(model: PythonObject, operation: String, args: PythonObject,
     context: PythonObject) raises -> PythonObject:
     """Every `family_xn_graph_*` public operation (bindings/neighbors_native_pack.mojo): the estimators whose public
-    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain, Leiden, PAGA; lane typed-core-L4 wave 5b), else
-    the graph door's own operation, unchanged."""
+    methods are XNEIGHBORS member adapters (SVGP, PageRank, Louvain, Leiden, PAGA, PhenoGraph; lane typed-core-L4
+    wave 5b), else the graph door's own operation, unchanged."""
     if operation.startswith("family_xn_graph_svgp_"):
         return xn_svgp_public_operation(model, operation, args, context)
     if operation == "family_xn_graph_pagerank_fit":
@@ -2760,4 +2940,6 @@ def xn_graph_public_operation(model: PythonObject, operation: String, args: Pyth
         return _leiden_public_operation(model, operation, args, context)
     if operation == "family_xn_graph_paga_fit":
         return _paga_public_operation(model, operation, args, context)
+    if operation == "family_xn_graph_phenograph_fit" or operation == "family_xn_graph_phenograph_fit_predict":
+        return _phenograph_public_operation(model, operation, args, context)
     return neighbors_graph_operation(model, operation, args, context)

@@ -53,15 +53,11 @@ from neighbors.graph_fit_run import (
     ComponentsRequest,
     components_run,
     SnnRequest, SnnOutcome, snn_run,
-    PhenographRequest, PhenographOutcome, phenograph_run,
 )
 from neighbors.neighbors_graph_run import (
-    xn_leiden_quality, xn_leiden_kl_check, xn_leiden_iterations_check, xn_snn_prune_check, xn_snn_shape_check,
-    xn_label_order, XN_PH_LOUVAIN, xn_ph_algo, xn_ph_metric_check, xn_ph_nn_method_check, xn_ph_k_check,
-    xn_ph_min_size_check,
+    xn_snn_prune_check, xn_snn_shape_check,
+    xn_label_order,
 )
-from providers.python.family_public_lifecycle_run import FamilyLifecycle
-from core.admitted_refusals import admitted_finite_refuse
 
 # Each operation is UNPACK (this file: Python reads, admission, the published
 # arrays), RUN (neighbors/graph_fit_run.mojo, neighbors/svgp_run.mojo: typed
@@ -564,111 +560,11 @@ def _ph_partition_name(value: PythonObject) raises -> String:
     return family_str(value)
 
 
-def _phenograph_fit(model: PythonObject, args: PythonObject, context: PythonObject) raises:
-    """`PhenoGraph.fit(X)`: UNPACK reads the fields and admits the data
-    matrix (float32, n x d) or the kNN graph (Louvain's sparse forms: each
-    row's stored columns are its neighbors), RUN is neighbors/graph_fit_run.mojo
-    `phenograph_run` under one GIL release, PACK publishes the labels, the
-    quality and the graph."""
-    # UNPACK
-    classical_connect_numpy(context)
-    var binding = args[0]
-    var fields = py_fields(model)
-    var algo = xn_ph_algo(family_str(_attr(model, "clustering_algo")))
-    if _truth(_attr(model, "directed")):
-        raise Error("ValueError: PhenoGraph: directed=True is not supported; Louvain and Leiden cluster the "
-                    "symmetrized graph (directed=False)")
-    if not _truth(_attr(model, "jaccard")):
-        raise Error("ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not "
-                    "supported; the edge weights are the Jaccard indices of the neighbor lists")
-    xn_ph_metric_check(family_str(_attr(model, "primary_metric")))
-    xn_ph_nn_method_check(family_str(_attr(model, "nn_method")))
-    var prune = _truth(_attr(model, "prune"))
-    var min_size = Int(py=_int(_attr(model, "min_cluster_size")))
-    xn_ph_min_size_check(min_size)
-    var q_tol = _float_of(model, "q_tol")
-    if not (q_tol >= 0.0):
-        raise Error("ValueError: PhenoGraph: q_tol must be a non-negative number, got " + String(q_tol))
-    var resolution = 1.0
-    var n_iterations = -1
-    var quality = 0
-    var seed = 0
-    var weighted = True
-    if algo != XN_PH_LOUVAIN:
-        # lane ref-gaps-3: None is phenograph's "not passed" (cluster.py:123), leidenalg's default 1.0
-        var resolution_obj = _attr(model, "resolution_parameter")
-        resolution = 1.0 if resolution_obj is None else _float(resolution_obj)
-        n_iterations = xn_leiden_iterations_check(Int(py=_int(_attr(model, "n_iterations"))))
-        quality = xn_leiden_quality(_ph_partition_name(_attr(model, "partition_type")))
-        var random_state = _attr(model, "seed")
-        seed = 0 if random_state is None else Int(py=_int(random_state))
-        weighted = _truth(_attr(model, "use_weights"))
-        xn_leiden_kl_check(quality, resolution_obj is not None, resolution, weighted, "resolution_parameter",
-                           "PhenoGraph")
-    var csr = _csr_lists(args[1], False, context)
-    var x = PythonObject(None)
-    var n: Int
-    var d = 0
-    var k = 0
-    var nnz = 0
-    if csr.present:
-        n = csr.n
-        nnz = Int(py=csr.indices.shape[0])
-    else:
-        x = admit_family(args[1], 2, "X", context, dense=True).array
-        n = Int(py=x.shape[0])
-        d = Int(py=x.shape[1])
-        k = Int(py=_int(_attr(model, "k")))
-        xn_ph_k_check(k, n)
-    var labels = family_array(Python.tuple(max(n, 1)), "<i4", context)
-    var indptr = family_array(Python.tuple(n + 1), "<i4", context)
-    var request = PhenographRequest(0 if csr.present else _addr(x), d, k, _addr(csr.indptr) if csr.present else 0,
-                                    _addr(csr.indices) if csr.present else 0, nnz, n, _addr(indptr), _addr(labels),
-                                    prune, algo, weighted, resolution, q_tol, n_iterations, quality, seed, min_size)
-    var connection = LofConnection(binding)
-    var outcome = PhenographOutcome()
-    # RUN
-    with GILReleased(Python()):
-        outcome = phenograph_run(connection.driver, request)
-    _ = csr^  # keep the admitted lists alive through the native call above
-    _ = x  # keep the Python object alive through the native call above
-    # PACK
-    if outcome.status != 0:
-        admitted_finite_refuse(outcome.status, String(py_type(model).__name__))
-    var m = outcome.nnz
-    var data = family_array(Python.tuple(m), "<f4", context)
-    var indices = family_array(Python.tuple(m), "<i4", context)
-    if m > 0:
-        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=_addr(data)),
-                      src=outcome.data.unsafe_ptr(), count=m)
-        unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=_addr(indices)),
-                      src=outcome.indices.unsafe_ptr(), count=m)
-    py_setitem(fields, "labels_", labels)
-    py_setitem(fields, "n_communities_", PythonObject(outcome.communities))
-    py_setitem(fields, "Q_", PythonObject(outcome.quality))
-    py_setitem(fields, "n_iterations_", _int(PythonObject(outcome.iterations)))
-    py_setitem(fields, "graph_", csr_graph_record(data, indices, indptr, n, n))
-    _ = outcome^
-
-
-def _phenograph_public(model: PythonObject, operation: String, args: PythonObject,
-                       context: PythonObject) raises -> PythonObject:
-    """PhenoGraph's fit / fit_predict inside the graph estimators' lifecycle
-    (`neighbors_graph_operation`'s begin, refusal, end and finish, with the
-    spec Louvain's fit has: the input passes through to the owner)."""
-    var predict = operation == "family_xn_graph_phenograph_fit_predict"
-    var lifecycle = FamilyLifecycle("fit_predict" if predict else "fit", replace=False, graph=True)
-    var call = family_lifecycle_begin(model, operation, lifecycle, args, 1, context)
-    var result = PythonObject(None)
-    try:
-        _phenograph_fit(model, call.args, context)
-        result = _attr(model, "labels_") if predict else model
-    except error:
-        var failure = neighbors_public_refusal(error, call, model)
-        raise failure^
-    finally:
-        neighbors_public_end(model, call)
-    return family_lifecycle_finish(model, lifecycle, result, call, context)
+# TOMBSTONE: `_phenograph_fit` and `_phenograph_public` (PhenoGraph's own fit and its lifecycle) deleted by lane
+# typed-core-L4 wave 5b: PhenoGraph is an adapter over the XNEIGHBORS member, kind 15
+# (providers/python/xneighbors_public_door.mojo section "PhenoGraph": the same `phenograph_run` request, the reads,
+# refusals and lifecycle in this door's order; graph_'s arrays are views of the state, no longer copies). Whole-repo
+# rg: no other caller. Recoverable at the parent of the commit that removed them.
 
 
 # ---------------------------------------------------------------- SVGP
@@ -752,12 +648,7 @@ def _neighbors_graph_operation_route(model: PythonObject, operation: String, arg
         for i in range(1, len(args)):  # driver-loop: over fixed public function arguments
             _ = py_call(chosen.append, args[i])
         return _snn(xn_admit_arguments(chosen, context), context)
-    # lane sc-cyto-2: PhenoGraph, after every older operation and after the
-    # single-cell additions above (merge-release-1: perf-fix-12a's order), its
-    # arguments admitted once as the shared admission admitted them (its
-    # lifecycle is applied here: `family_lifecycle_spec` has no row for it)
-    if operation == "family_xn_graph_phenograph_fit" or operation == "family_xn_graph_phenograph_fit_predict":
-        return _phenograph_public(model, operation, xn_admit_arguments(args, context), context)
+    # Lane typed-core-L4 wave 5b: PhenoGraph's branch left with it (`xn_graph_public_operation`).
     # an unknown operation: the shared admission ran before this refusal, as before
     _ = xn_admit_arguments(args, context)
     raise Error("RuntimeError: unknown neighbors operation " + operation)

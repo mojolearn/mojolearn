@@ -319,6 +319,7 @@ from neighbors.graph_fit_run import PageRankRequest, pagerank_fit_run
 from neighbors.graph_fit_run import LouvainRequest, LouvainOutcome, louvain_fit_run, size_relabel_run
 from neighbors.graph_fit_run import LeidenRequest, leiden_fit_run
 from neighbors.graph_fit_run import PagaRequest, paga_run, paga_group_csr
+from neighbors.graph_fit_run import PhenographRequest, phenograph_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
 
@@ -344,7 +345,17 @@ comptime XNEIGHBORS_KIND_LOUVAIN = 12
 comptime XNEIGHBORS_KIND_LEIDEN = 13
 #: Lane typed-core-L4 wave 5b: PAGA (fit and export only; its fit is an adapter over this kind).
 comptime XNEIGHBORS_KIND_PAGA = 14
-comptime XNEIGHBORS_KIND_COUNT = 15
+#: Lane typed-core-L4 wave 5b: PhenoGraph (fit and export only; fit and fit_predict are adapters over this kind).
+comptime XNEIGHBORS_KIND_PHENOGRAPH = 15
+comptime XNEIGHBORS_KIND_COUNT = 16
+comptime _PH_WORDS = 16
+#: PhenoGraph's blocks: the labels (1 x max(n, 1) int32), the published graph's indptr (1 x n + 1), indices and data
+#: (1 x nnz), the scalars [communities, quality, iterations].
+comptime PH_BLOCK_LABELS = MEMBER_BLOCK_FAMILY
+comptime PH_BLOCK_INDPTR = MEMBER_BLOCK_FAMILY + 1
+comptime PH_BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 2
+comptime PH_BLOCK_DATA = MEMBER_BLOCK_FAMILY + 3
+comptime PH_BLOCK_SCALARS = MEMBER_BLOCK_FAMILY + 4
 comptime _LD_WORDS = 12
 comptime _PA_WORDS = 7
 #: PAGA's blocks: the connectivities' CSR (indptr 1 x c+1, indices, data), the tree's, the group sizes (1 x c).
@@ -638,6 +649,18 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var pa_tree_idx: List[Int32]
     var pa_tree_val: List[Float32]
     var pa_sizes: List[Int32]
+    # PhenoGraph (kind 15, lane typed-core-L4 wave 5b): its words (the kNN graph as PageRank's CSR words, or X in
+    # call.x with `ph_k` neighbors), the labels, the published graph (indptr n + 1, indices / data of `ph_nnz`) and
+    # [communities, quality, iterations] in the Louvain fields' place (`lv_labels`, `lv_scalars`).
+    var ph_k: Int
+    var ph_prune: Bool
+    var ph_algo: Int
+    var ph_weighted: Bool
+    var ph_min_size: Int
+    var ph_indptr: List[Int32]
+    var ph_indices: List[Int32]
+    var ph_data: List[Float32]
+    var ph_nnz: Int
     # LabelPropagation / LabelSpreading words (kinds 7, 8) and the fitted
     # state; the fitted X is the borrowed `rows_addr` (or `fit_rows`), as for
     # LocalOutlierFactor. `lp_codes` are the transduction's class codes.
@@ -820,6 +843,15 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.pa_tree_idx = List[Int32]()
         self.pa_tree_val = List[Float32]()
         self.pa_sizes = List[Int32]()
+        self.ph_k = 0
+        self.ph_prune = False
+        self.ph_algo = 0
+        self.ph_weighted = True
+        self.ph_min_size = 0
+        self.ph_indptr = List[Int32]()
+        self.ph_indices = List[Int32]()
+        self.ph_data = List[Float32]()
+        self.ph_nnz = 0
         self.lp_knn = False
         self.lp_neighbors = 7
         self.lp_kernel = 0
@@ -914,6 +946,9 @@ def _clear(slot: _SlotPtr):
     slot[].pa_tree_idx = List[Int32]()
     slot[].pa_tree_val = List[Float32]()
     slot[].pa_sizes = List[Int32]()
+    slot[].ph_indptr = List[Int32]()
+    slot[].ph_indices = List[Int32]()
+    slot[].ph_data = List[Float32]()
     slot[].sv_alpha = List[Float32]()
     slot[].sv_c = List[Float32]()
     slot[].sv_qmu = List[Float32]()
@@ -1070,6 +1105,22 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].pr_nnz = Int(words[4])
             slot[].pr_n = Int(words[5])
             slot[].pa_labels = Int(words[6])
+        elif slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
+            slot[].ph_k = Int(words[1])
+            slot[].pr_csr = words[2] != 0.0
+            slot[].pr_indptr = Int(words[3])
+            slot[].pr_indices = Int(words[4])
+            slot[].pr_nnz = Int(words[5])
+            slot[].pr_n = Int(words[6])
+            slot[].ph_prune = words[7] != 0.0
+            slot[].ph_algo = Int(words[8])
+            slot[].ph_weighted = words[9] != 0.0
+            slot[].ld_resolution = words[10]
+            slot[].lv_threshold = words[11]
+            slot[].ld_iterations = Int(words[12])
+            slot[].ld_quality = Int(words[13])
+            slot[].ld_seed = Int(bitcast[DType.int64](words[14]))
+            slot[].ph_min_size = Int(words[15])
         else:
             slot[].k = Int(words[1])
             slot[].novelty = words[2] != 0.0
@@ -1133,6 +1184,8 @@ def _name(slot: _SlotPtr) -> String:
         return String("Leiden")
     if slot[].kind == XNEIGHBORS_KIND_PAGA:
         return String("PAGA")
+    if slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        return String("PhenoGraph")
     return String("LocalOutlierFactor")
 
 
@@ -3008,6 +3061,78 @@ def _lv_import(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+# ------------------------------------------------------------ PhenoGraph
+
+
+def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """`PhenoGraph.fit(X)` (lane typed-core-L4 wave 5b; bindings/neighbors_graph_native_door.mojo `_phenograph_fit`'s
+    RUN, moved): neighbors/graph_fit_run.mojo `phenograph_run` with the same request over the caller's admitted
+    float32 rows (`call.x`, n x d, `ph_k` neighbors) or kNN graph lists (NEW words [2] .. [6]), read during FIT
+    only. X's finite status (nonzero: nothing else ran) is answered in `call.value` and the state stays unfitted:
+    the caller refuses in the model's own class name, as the door's PACK did. Kept: the labels (max(n, 1)), the
+    published graph's indptr (n + 1), its indices and data (moved in by swap, `nnz` of them), the scalars."""
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    var n = slot[].pr_n
+    var x = 0
+    var d = 0
+    if not slot[].pr_csr:
+        _dense(call[].x, MEMBER_F32, "X", estimator)
+        if call[].x.rows != n:
+            raise Error("member ABI: a PhenoGraph member's X holds n rows (NEW word [6])")
+        x = call[].x.data
+        d = call[].x.cols
+    slot[].fitted = False
+    slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
+    slot[].ph_indptr = List[Int32](length=n + 1, fill=Int32(0))
+    var outcome = phenograph_run(XnDriver(call[].route.entry.call), PhenographRequest(x, d, slot[].ph_k,
+        slot[].pr_indptr if slot[].pr_csr else 0, slot[].pr_indices if slot[].pr_csr else 0,
+        slot[].pr_nnz if slot[].pr_csr else 0, n, Int(slot[].ph_indptr.unsafe_ptr()),
+        Int(slot[].lv_labels.unsafe_ptr()), slot[].ph_prune, slot[].ph_algo, slot[].ph_weighted, slot[].ld_resolution,
+        slot[].lv_threshold, slot[].ld_iterations, slot[].ld_quality, slot[].ld_seed, slot[].ph_min_size))
+    call[].value = Float64(outcome.status)
+    if outcome.status != 0:
+        return
+    swap(slot[].ph_indices, outcome.indices)
+    swap(slot[].ph_data, outcome.data)
+    slot[].ph_nnz = outcome.nnz
+    slot[].lv_scalars[0] = Float64(outcome.communities)
+    slot[].lv_scalars[1] = outcome.quality
+    slot[].lv_scalars[2] = outcome.iterations
+    _ = outcome^
+    slot[].rows = n
+    slot[].features = d
+    slot[].fitted = True
+
+
+def _ph_export(slot: _SlotPtr, call: _CallPtr) raises:
+    if not slot[].fitted:
+        raise Error("NotFittedError: this PhenoGraph member is not fitted yet")
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block >= 5:
+            raise Error("member ABI: a PhenoGraph member has five fitted blocks")
+        block = PH_BLOCK_LABELS + block
+    if block == PH_BLOCK_LABELS:
+        call[].dst = MemberMatrix(Int(slot[].lv_labels.unsafe_ptr()), 1, len(slot[].lv_labels), MEMBER_I32)
+    elif block == PH_BLOCK_INDPTR:
+        call[].dst = MemberMatrix(Int(slot[].ph_indptr.unsafe_ptr()), 1, len(slot[].ph_indptr), MEMBER_I32)
+    elif block == PH_BLOCK_INDICES:
+        call[].dst = MemberMatrix(Int(slot[].ph_indices.unsafe_ptr()), 1, slot[].ph_nnz, MEMBER_I32)
+    elif block == PH_BLOCK_DATA:
+        call[].dst = MemberMatrix(Int(slot[].ph_data.unsafe_ptr()), 1, slot[].ph_nnz)
+    elif block == PH_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].lv_scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
+    else:
+        raise Error("member ABI: a PhenoGraph member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 5
+
+
 # ------------------------------------------------------------ PAGA
 
 
@@ -3541,7 +3666,7 @@ def _capabilities(slot: _SlotPtr) -> Int:
     if (slot[].kind == XNEIGHBORS_KIND_PAGERANK or slot[].kind == XNEIGHBORS_KIND_LOUVAIN
             or slot[].kind == XNEIGHBORS_KIND_LEIDEN):
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    if slot[].kind == XNEIGHBORS_KIND_PAGA:
+    if slot[].kind == XNEIGHBORS_KIND_PAGA or slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT
     if slot[].kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or slot[].kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         return _LABEL_PROP | MEMBER_BORROWS_FIT
@@ -3608,6 +3733,11 @@ def _new(call: _CallPtr) raises:
         if call[].param_count != _PR_WORDS:
             raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
                 + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
+    elif kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        if call[].param_count != _PH_WORDS:
+            raise Error("member ABI: a PhenoGraph member takes sixteen parameters (kind, k, csr, indptr, indices, "
+                + "nnz, n, prune, algo, weighted, resolution, q_tol, n_iterations, quality, seed bits, "
+                + "min_cluster_size)")
     elif kind == XNEIGHBORS_KIND_PAGA:
         if call[].param_count != _PA_WORDS:
             raise Error("member ABI: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "
@@ -3780,6 +3910,14 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             _lp_export(slot, call)
         elif operation == MEMBER_OP_IMPORT:
             _lp_import(slot, call)
+        else:
+            member_unsupported(_name(slot), operation)
+        return 0
+    if slot[].kind == XNEIGHBORS_KIND_PHENOGRAPH:
+        if operation == MEMBER_OP_FIT:
+            _ph_fit(slot, call)
+        elif operation == MEMBER_OP_EXPORT:
+            _ph_export(slot, call)
         else:
             member_unsupported(_name(slot), operation)
         return 0
