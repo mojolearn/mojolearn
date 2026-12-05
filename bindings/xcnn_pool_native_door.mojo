@@ -33,8 +33,8 @@ from bindings.xcnn_common_door import (
 # fx-cnn-layers (2026-11-18): the held names, the exact-type tests and the
 # one-window output allocation of the resident pool paths.
 from bindings.xcnn_common_door import (
-    xcnn_item, xcnn_get, xcnn_put, xcnn_at, xcnn_exact, xcnn_int_pair, xcnn_dev_word, xcnn_dev_get_f, xcnn_alloc_op,
-    xcnn_adopt, xcnn_run_call, XC_RES_FREE, XT_TUPLE, XT_INT, XT_BOOL, XK_MODULE, XK_B, XK_NUMERIC_MODE, XK_DEV,
+    xcnn_item, xcnn_get, xcnn_put, xcnn_at, xcnn_exact, xcnn_int_pair, xcnn_dev_word, xcnn_dev_get_f,
+    xcnn_adopt, XT_TUPLE, XT_INT, XT_BOOL, XK_MODULE, XK_B, XK_NUMERIC_MODE, XK_DEV,
     XK_XSHAPE, XK_IDX_HOST, XK_IDX_DEV, XK_IDX_SHAPE, XK_LAYER, XK_POOL_CACHE, XK_OUTPUT_SIZE, XK_KERNEL_SIZE,
     XK_STRIDE, XK_PADDING, XK_DILATION, XK_COUNT_INCLUDE_PAD, XK_CEIL_MODE, XK_DIVISOR,
 )
@@ -48,9 +48,10 @@ from x_cnn.pool_run import (
     pool_run_check_count, pool_run_check_output, pool_run_cache_matches, pool_run_dropout_shape,
     pool_run_dropout_words, pool_run_adaptive_divides, pool_run_adaptive_kernel, pool_run_adaptive_words,
     pool_run_cast_indices, pool_run_max_forward, pool_run_max_forward_m, pool_run_avg_forward,
-    pool_run_avg_forward_m, pool_run_max_backward, pool_run_max_backward_m, pool_run_avg_backward,
-    pool_run_avg_backward_m, pool_run_dropout, pool_run_dropout_m, pool_run_adaptive, pool_run_adaptive_m,
-    pool_run_download, pool_run_mask_m, pool_run_mul,
+    pool_run_max_backward, pool_run_max_backward_m, pool_run_avg_backward,
+    pool_run_dropout, pool_run_dropout_m, pool_run_adaptive, pool_run_adaptive_m,
+    pool_run_download, pool_run_mask_m, pool_run_mul, pool_run_max_forward_new, pool_run_avg_forward_new,
+    pool_run_backward_new,
 )
 from bindings.xcnn_keys_unpack import (
     xcnn_keys, XCNN_OPN_ADAPTIVE_BACKWARD, XCNN_OPN_ADAPTIVE_DEVICE_IO, XCNN_OPN_ADAPTIVE_FORWARD,
@@ -219,17 +220,15 @@ def _max_forward_res(mut mods: NativeModules, fields: PythonObject, entries: Pyt
     var h = xcnn_dev_get_f(mods, fields, entries, "idx", xcnn_size(shape), context)
     var h_word = xcnn_word(h)
     var key = xcnn_ref(entries)
-    var alloc_op = xcnn_alloc_op(entries, context)
-    var count: List[Int] = [max(xcnn_size(dims), 1)]
+    # the allocation `xcnn_alloc_op` chose: unfilled under the resident glue
+    var nofill = xcnn_resident(entries, context)
+    var count = max(xcnn_size(dims), 1)
     var out_word = 0
     var py = Python()
     with GILReleased(py):
-        out_word = xcnn_run_call(key, alloc_op, List[Int](), count)   # the pool stores every word
-        try:
-            pool_run_max_forward_m(key, 7, x_word, out_word, h_word, prm)
-        except error:
-            _ = xcnn_run_call(key, XC_RES_FREE, [out_word], List[Int]())
-            raise error
+        # RUN (lane FW-CNN, wave 6): the output's allocation, the entry and the
+        # free on a raise, one typed call (x_cnn/pool_run.mojo)
+        out_word = pool_run_max_forward_new(key, nofill, count, x_word, h_word, prm)   # the pool stores every word
     var out = xcnn_adopt(entries, dims, out_word, context)
     xcnn_put(fields, XK_XSHAPE, xshape)
     xcnn_put(fields, XK_IDX_HOST, PythonObject(None))
@@ -244,17 +243,12 @@ def _avg_forward_res(fields: PythonObject, entries: PythonObject, x_word: Int, x
     `_max_forward_res`)."""
     var dims = _out_dims(pool_run_out_words(prm, xs), one_d)
     var key = xcnn_ref(entries)
-    var alloc_op = xcnn_alloc_op(entries, context)
-    var count: List[Int] = [max(xcnn_size(dims), 1)]
+    var nofill = xcnn_resident(entries, context)   # `xcnn_alloc_op`'s choice
+    var count = max(xcnn_size(dims), 1)
     var out_word = 0
     var py = Python()
     with GILReleased(py):
-        out_word = xcnn_run_call(key, alloc_op, List[Int](), count)   # the pool stores every word
-        try:
-            pool_run_avg_forward_m(key, 3, x_word, out_word, prm)
-        except error:
-            _ = xcnn_run_call(key, XC_RES_FREE, [out_word], List[Int]())
-            raise error
+        out_word = pool_run_avg_forward_new(key, nofill, count, x_word, prm)   # the pool stores every word
     var out = xcnn_adopt(entries, dims, out_word, context)
     xcnn_put(fields, XK_XSHAPE, xshape)
     return out
@@ -492,20 +486,13 @@ def _pool_backward2d(model: PythonObject, source: PythonObject, context: PythonO
         if g_word != 0 and (not maxed or resident_idx):
             var key = xcnn_ref(entries)
             var h_word = xcnn_word(h) if maxed else 0
-            var alloc_op = xcnn_alloc_op(entries, context)
-            var count: List[Int] = [max(xcnn_size(shape), 1)]
+            var nofill = xcnn_resident(entries, context)   # `xcnn_alloc_op`'s choice
+            var count = max(xcnn_size(shape), 1)
             var out_word = 0
             var py = Python()
             with GILReleased(py):
-                out_word = xcnn_run_call(key, alloc_op, List[Int](), count)   # the gather stores every word
-                try:
-                    if maxed:
-                        pool_run_max_backward_m(key, 7, g_word, h_word, out_word, prm)
-                    else:
-                        pool_run_avg_backward_m(key, 3, g_word, out_word, prm)
-                except error:
-                    _ = xcnn_run_call(key, XC_RES_FREE, [out_word], List[Int]())
-                    raise error
+                # the gather stores every word
+                out_word = pool_run_backward_new(key, nofill, count, maxed, g_word, h_word, prm)
             return xcnn_adopt(entries, shape, out_word, context)
         return xcnn_wrap(entries, _pool_backward2d(model, xcnn_host_of(source, context), context), context)
     var g = xcnn_f32(source, "grad_out", context)
