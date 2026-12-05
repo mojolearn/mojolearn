@@ -809,9 +809,21 @@ def _lof_state(fields: PythonObject, context: PythonObject, b: PythonObject, pla
     var densities = _f32_block(fields, "_lrd", 1, context, finite)
     var scores = _f32_block(fields, "negative_outlier_factor_", 1, context, finite)
     var offset_source = py_get(fields, PythonObject("offset_"))
-    if offset_source is None:
-        raise Error("NotFittedError: this member is not fitted yet")
-    var offset: List[Float64] = [Float64(py=py_call(b.float, offset_source))]
+    var offset: List[Float64] = [0.0]
+    if finite:
+        if offset_source is None:
+            raise Error("NotFittedError: this member is not fitted yet")
+        offset[0] = Float64(py=py_call(b.float, offset_source))
+    elif offset_source is not None:
+        # wave 6 audit AN (the public hold's miss): the old score_samples (f2ed0dbf1e
+        # bindings/neighbors_local_native_door.mojo `_lof_query_unpack` :374-403) read offset_ only for a decision
+        # or labels, which the adapter reads strictly before the hold (`_lof_offset_word`); the member's scores
+        # query takes no offset (core/xneighbors_member.mojo, 0.0 for LOF_RESULT_SCORES). So an absent or
+        # non-number offset_ is no refusal here: 0.0, and a later decision's word read refuses it as before.
+        try:
+            offset[0] = Float64(py=py_call(b.float, offset_source))
+        except:
+            offset[0] = 0.0
     var call = member_new(plan)
     try:
         call.block = LOF_BLOCK_ROWS
@@ -895,16 +907,40 @@ def _ocsvm_state(fields: PythonObject, context: PythonObject, b: PythonObject, p
     var gamma_source = py_get(fields, PythonObject("_gamma"))
     var offset_source = py_get(fields, PythonObject("offset_"))
     var iterations_source = py_get(fields, PythonObject("n_iter_"))
-    if support_source is None or gamma_source is None or offset_source is None or iterations_source is None:
+    # wave 6 audit AN (`finite` False: the public queries' hold miss): the old queries (f2ed0dbf1e
+    # bindings/svc_ocsvm_boundary_unpack.mojo `oc_query_unpack` :252-312) never read n_iter_, nor _gamma under a
+    # precomputed kernel, and no query reads either from the state (n_iter_ is export only; a precomputed query
+    # takes no kernel gamma). So there those two are no refusal: n_iter_ absent or not an integer imports as 0,
+    # a precomputed _gamma absent or not a number as 0.0.
+    var lenient = not finite
+    if (support_source is None or offset_source is None or (gamma_source is None and not (lenient and precomputed))
+            or (iterations_source is None and not lenient)):
         raise Error("NotFittedError: this member is not fitted yet")
     var support_view = admit_c_view(support_source, "support_", context)
     var supports = Int(py=support_view.size)
     var support = admitted_storage_native([supports], "<i4", context, as_array=True)
     labels_cast(Int(py=classical_address(support_view)), admitted_dtype(support_view, context),
         Int(py=classical_address(support)), "<i4", supports, context)
-    var scalars: List[Float64] = [Float64(py=py_call(b.float, gamma_source)),
-        Float64(py=py_call(b.float, offset_source)), Float64(Int(py=py_call(b.int, iterations_source))),
-        Float64(width)]
+    var gamma = 0.0
+    if lenient and precomputed:
+        if gamma_source is not None:
+            try:
+                gamma = Float64(py=py_call(b.float, gamma_source))
+            except:
+                gamma = 0.0
+    else:
+        gamma = Float64(py=py_call(b.float, gamma_source))
+    var offset = Float64(py=py_call(b.float, offset_source))
+    var iterations = 0
+    if lenient:
+        if iterations_source is not None:
+            try:
+                iterations = Int(py=py_call(b.int, iterations_source))
+            except:
+                iterations = 0
+    else:
+        iterations = Int(py=py_call(b.int, iterations_source))
+    var scalars: List[Float64] = [gamma, offset, Float64(iterations), Float64(width)]
     var call = member_new(plan)
     try:
         if not precomputed:
@@ -1268,10 +1304,23 @@ def _svgp_state(fields: PythonObject, context: PythonObject, b: PythonObject, pl
     var c = _f32_block(fields, "_C", 2, context, finite)
     var elbo_source = py_get(fields, PythonObject("elbo_"))
     var features_source = py_get(fields, PythonObject("n_features_in_"))
-    if elbo_source is None or features_source is None:
-        raise Error("NotFittedError: this member is not fitted yet")
-    var scalars: List[Float64] = [Float64(py=py_call(b.float, elbo_source)),
-        Float64(Int(py=py_call(b.int, features_source)))]
+    var scalars: List[Float64] = [0.0, 0.0]
+    if finite:
+        if elbo_source is None or features_source is None:
+            raise Error("NotFittedError: this member is not fitted yet")
+        scalars[0] = Float64(py=py_call(b.float, elbo_source))
+        scalars[1] = Float64(Int(py=py_call(b.int, features_source)))
+    else:
+        # wave 6 audit AN (the public hold's miss): the old `_svgp_query` (f2ed0dbf1e
+        # bindings/neighbors_graph_native_door.mojo:985-1026) read neither elbo_ nor n_features_in_; it ran
+        # with the queries' width over Z_'s rows. So elbo_ (absent or not a number: 0.0; the import's re-point
+        # does not publish it) is no refusal here, and the width is Z_'s columns.
+        if elbo_source is not None:
+            try:
+                scalars[0] = Float64(py=py_call(b.float, elbo_source))
+            except:
+                scalars[0] = 0.0
+        scalars[1] = Float64(Int(py=z.shape[1]))
     var qmu = PythonObject(None)
     var qsqrt = PythonObject(None)
     if py_get(fields, PythonObject("q_mu_")) is not None and py_get(fields, PythonObject("q_sqrt_")) is not None:
