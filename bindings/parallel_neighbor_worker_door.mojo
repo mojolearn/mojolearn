@@ -38,6 +38,7 @@ from bindings.neighbors_knn_native_door import (
 from bindings.lof_provider_unpack import LofConnection
 from bindings.neighbors_fp_knn_door import knn_fp_fitted
 from bindings.neighbors_knn_native_door import knn_fp_kneighbors
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.neighbors_fp_radius_door import radius_fp_query
 from core.neighbors_entry_table import neighbors_ops_entry
 from neighbors.neighbors_knn_run import KnnDistWords, knn_vote_classify_run, knn_vote_regress_run
@@ -703,9 +704,15 @@ def parallel_ivf_admit(index: PythonObject, tables: PythonObject, context: Pytho
     neighbor_ivf_counts_admit(Int(py=py_item(fields, nk[].k_n_probes)), Int(py=py_item(fields, nk[].k_n_lists_)),
                               Int(py=py_item(fields, nk[].k_n_neighbors)))
     var binding = neighbor_binding(tables, "_mojolearn_ivf")
-    var getter = knn_door(binding, "ivf_numeric_mode")
-    if getter is not None:
-        neighbor_ivf_binding_admit(Int(py=family_call(getter)))
+    # Lane AIDR (wave 6): `ivf_numeric_mode` from the IVF image's identity record (core/image_identity.mojo, no
+    # allocation) when the module published one; else the optional entry by name, as before.
+    var recorded_mode = image_identity_mode_of(binding, "ivf")
+    if recorded_mode >= 0:
+        neighbor_ivf_binding_admit(recorded_mode)
+    else:
+        var getter = knn_door(binding, "ivf_numeric_mode")
+        if getter is not None:
+            neighbor_ivf_binding_admit(Int(py=family_call(getter)))
     var n = Int(py=py_item(fields, nk[].k_n_rows_))
     var dim = Int(py=py_item(fields, nk[].k_n_features_in_))
     if py_contains(fields, nk[].k__device_list_data):
