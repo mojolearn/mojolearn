@@ -750,7 +750,7 @@ struct MselResident(Movable):
             arena_resident_drop(self.view)
 
 
-def _msel_resident_error(error: Error) -> Error:
+def _msel_resident_error(error: Error) raises -> Error:
     """The error a resident operation's caller sees: the rows door's own Python exception for it
     (`arena_rows_error_raise`, the classes its C function raised), held as the pending error the model-selection
     door restores unchanged, as the Python call of that function left it."""
@@ -766,7 +766,8 @@ def msel_resident_new(context: PythonObject) raises -> MselResident:
         classical_connect_numpy(rows_context)
         return MselResident(arena_resident_open(rows_context), rows_context)
     except error:
-        raise _msel_resident_error(error)
+        var pending = _msel_resident_error(error)
+        raise pending^
 
 
 def msel_resident_take(mut res: MselResident, values: PythonObject, indices: PythonObject,
@@ -777,7 +778,8 @@ def msel_resident_take(mut res: MselResident, values: PythonObject, indices: Pyt
         classical_connect_numpy(res.rows_context)
         return arena_resident_take(res.view, values, indices, res.rows_context)
     except error:
-        raise _msel_resident_error(error)
+        var pending = _msel_resident_error(error)
+        raise pending^
 
 
 def msel_resident_release(mut res: MselResident, values: PythonObject, context: PythonObject) raises:
@@ -786,7 +788,8 @@ def msel_resident_release(mut res: MselResident, values: PythonObject, context: 
         classical_connect_numpy(res.rows_context)
         arena_resident_release_view(res.view, values)
     except error:
-        raise _msel_resident_error(error)
+        var pending = _msel_resident_error(error)
+        raise pending^
 
 
 def msel_resident_close(mut res: MselResident, context: PythonObject) raises:
