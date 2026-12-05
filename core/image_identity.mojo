@@ -35,6 +35,8 @@ UNPACK). THE RULE of core/shared_slot.mojo: bump the slot name's V<n> and its ve
 of `ImageIdentityRegistry`, `ImageIdentity` or `ImageProvider`.
 
 Typed Mojo only, no Python import."""
+from std.os import abort
+from std.sys.info import size_of
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -101,17 +103,37 @@ struct ImageIdentity(Copyable, Defaultable, Movable):
         self.providers = List[ImageProvider]()
 
 
+def _image_identity_record_layout() -> Int:
+    """The sizes of the two record structs, as one word (record size in bits 20 and up, provider size below)."""
+    return (size_of[ImageIdentity]() << 20) | size_of[ImageProvider]()
+
+
 struct ImageIdentityRegistry(Defaultable, Movable):
     var synchronization: List[Int64]
     var records: List[ImageIdentity]
+    # The creating image's `_image_identity_record_layout()`. The slot's layout word folds in the size of THIS
+    # struct only, which no field change of `ImageIdentity` or `ImageProvider` moves (two Lists and an Int), so
+    # the record layout is checked here too (lane AIDR, V2): an image whose record structs differ in size stops
+    # with the slot's own refusal instead of reading another binary's records. A same-size field change is still
+    # caught only by THE RULE's rename.
+    var record_layout: Int
 
     def __init__(out self):
         # Side-effect free even when the slot's first creation races (core/shared_slot.mojo).
         self.synchronization = List[Int64](length=1, fill=0)
         self.records = List[ImageIdentity]()
+        self.record_layout = _image_identity_record_layout()
 
 
-comptime IMAGE_IDENTITY_REGISTRY = SharedSlot[ImageIdentityRegistry, "MojolearnImageIdentityV1", 1]
+comptime IMAGE_IDENTITY_REGISTRY = SharedSlot[ImageIdentityRegistry, "MojolearnImageIdentityV2", 2]
+
+
+def _image_identity_registry() raises -> UnsafePointer[ImageIdentityRegistry, MutUntrackedOrigin]:
+    """The process registry, after its layout word (SharedSlot) and its record layout (one compare) are checked."""
+    var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+    if slot[].record_layout != _image_identity_record_layout():
+        abort(String("mojolearn: mixed binary versions (MojolearnImageIdentityV2 records)"))
+    return slot
 
 
 def image_identity_gpu(stems: String) -> ImageIdentity:
@@ -174,7 +196,7 @@ def image_identity_words(module: Int, stem: String, mut vendor: String, mut mode
         return False
     var found = False
     try:
-        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var slot = _image_identity_registry()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
         shared_slot_lock(lock)
         for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
@@ -197,7 +219,7 @@ def image_identity_mode(module: Int, stem: String) -> Int:
         return -1
     var mode = -1
     try:
-        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var slot = _image_identity_registry()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
         shared_slot_lock(lock)
         for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
@@ -234,7 +256,7 @@ def image_identity_provider_words(module: Int, factory: String, abi: String) -> 
     if module == 0:
         return words^
     try:
-        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var slot = _image_identity_registry()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
         shared_slot_lock(lock)
         for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
@@ -264,7 +286,7 @@ def image_identity_publish(var record: ImageIdentity) raises:
     the same address replaces the first: the address is pinned, so it is the same module."""
     if record.module == 0:
         raise Error("image identity: a record needs its module address")
-    var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+    var slot = _image_identity_registry()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
     for i in range(len(slot[].records)):  # small-loop(published images: one record per loaded image)
@@ -282,7 +304,7 @@ def image_identity_read(module: Int, mut record: ImageIdentity) -> Bool:
     if module == 0:
         return False
     try:
-        var slot = IMAGE_IDENTITY_REGISTRY.get_or_create_ptr()
+        var slot = _image_identity_registry()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].synchronization.unsafe_ptr())
         shared_slot_lock(lock)
         var found = False

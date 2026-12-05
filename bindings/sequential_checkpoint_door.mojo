@@ -4,6 +4,7 @@
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_loaded_module_door import NativeModules
+from bindings.image_identity_entry_unpack import image_identity_entry_mode, image_identity_entry_words
 from bindings.py_balanced import py_call, py_contains, py_get, py_setitem
 from bindings.native_json_door import native_path
 from bindings.sequential_description_unpack import sequential_fields, sequential_append, SequentialDescription
@@ -68,10 +69,20 @@ def _sidecar(mut mods: NativeModules, model: PythonObject, path: PythonObject, e
     var parts = file.split("/")
     var uname = py_item(context, nk[].k_uname)()
     mods.released()
-    var vendor = String(py_item(entries, nk[].k_x_sequence_vendor)())
-    mods.released()
-    var mode = "identical" if Int(py=py_item(entries, nk[].k_x_sequence_numeric_mode)()) == 1 else "fast"
-    mods.released()
+    # Lane AIDR (wave 6): each word from the record of the module owning the entry (core/image_identity.mojo;
+    # `entries` is the image's entry dict); an entry with no registered owner is called, as before.
+    var vendor_entry = py_item(entries, nk[].k_x_sequence_vendor)
+    var vendor = String()
+    var vendor_mode = 0
+    if not image_identity_entry_words(vendor_entry, "x_sequence", vendor, vendor_mode):
+        vendor = String(vendor_entry())
+        mods.released()
+    var mode_entry = py_item(entries, nk[].k_x_sequence_numeric_mode)
+    var mode_code = image_identity_entry_mode(mode_entry, "x_sequence")
+    if mode_code < 0:
+        mode_code = Int(py=mode_entry())
+        mods.released()
+    var mode = "identical" if mode_code == 1 else "fast"
     var report = "{\"format\":\"mojolearn-model-verify/1\",\"install\":{\"mojolearn_version\":"
     report += _quote(String(py_item(context, nk[].k_version))) + ",\"numeric_mode\":" + _quote(mode)
     report += ",\"vendor\":" + _quote(vendor) + ",\"device\":" + _quote(vendor + " native executor")

@@ -24,6 +24,7 @@ from bindings.classifier_public_lifecycle_door import _feature_names
 from bindings.classical_arrays_door import classical_kind
 from bindings.host_sparse_native_door import host_sparse_format, host_sparse_dense
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.decomp_kit_native_door import decomp_entries_routed, decomp_is_a, decomp_class_attr
 from bindings.pls_keys_unpack import (
     pls_keys,
@@ -322,9 +323,12 @@ def pls_score_binding(model: PythonObject, fields: PythonObject, context: Python
     answer_mode_word(expected, MODE_FAMILY_PLS)
     # The score module of the ESTIMATOR'S device (its binding route), not the process set.
     var module = estimator_binding_routed(model, mode, "_mojolearn_score", context, False)
-    var reader = neural_descriptor_entry(module, "score_numeric_mode", False)
-    if reader is not None:
-        var word = Int(py=py_call(reader))
+    # Lane AIDR (wave 6): `score_numeric_mode` from the score image's identity record (core/image_identity.mojo,
+    # no allocation) when the module published one answering the stem; else the optional export by name.
+    var recorded = image_identity_mode_of(module, "score")
+    var reader = PythonObject(None) if recorded >= 0 else neural_descriptor_entry(module, "score_numeric_mode", False)
+    if recorded >= 0 or reader is not None:
+        var word = recorded if recorded >= 0 else Int(py=py_call(reader))
         var actual = String("fast") if word == 0 else (String("identical") if word == 1 else String("None"))
         if actual != expected:
             raise Error("RuntimeError: mojolearn score: requested " + expected + ", binary reports " + actual + "; rebuild it")

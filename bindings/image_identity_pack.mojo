@@ -16,9 +16,12 @@ def image_identity_register(module: PythonObject, var record: ImageIdentity) rai
     """Publish `record` for the finished `module` and return `module` (module init, once). The registry keeps one
     strong reference to the module for the process (never released: a loaded extension module is never unloaded),
     so its address cannot be reused while the record exists."""
-    var pin = module  # one more reference, given up below and never released
+    # One more reference, never released: `PythonObject(copy=...)` then `steal_data()` is the tree's compiled form
+    # (bindings/apple_fast_bf16_public_door.mojo `_normalized_keywords`); lane AIDR replaced an implicit copy of a
+    # borrowed argument followed by a move-out (`var pin = module`, `pin^.steal_data()`) that nothing compiled.
+    var pin = PythonObject(copy=module)
     record.module = Int(module._obj_ptr)
-    _ = pin^.steal_data()
+    _ = pin.steal_data()
     image_identity_publish(record^)
     return module
 

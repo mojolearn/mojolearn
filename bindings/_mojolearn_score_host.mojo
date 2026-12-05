@@ -41,6 +41,8 @@ from bindings.py_balanced import py_setattr
 # by lane SCR (wave 6): their callers (labels_r2, trees_r2, gbdt_adapter_score) call the CPU R^2 table's MR_R2 /
 # MR_R2_WEIGHTED / MR_ACCURACY / MR_ACCURACY_WEIGHTED (metrics/host/r2_entry_host.mojo, the same functions); the
 # metrics host binding keeps its own registrations of the same entries. Code recoverable at 94deea5fee.
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 
 
 # The module body. Its @export PyInit lives in build/entry/entry__mojolearn_score_host.mojo
@@ -66,6 +68,6 @@ def build__mojolearn_score_host() -> PythonObject:
         # was the by-name `r2_score` / `r2_score_weighted` / `accuracy_score(_weighted)` entries with a params list).
         py_setattr(published_module, "metrics_r2_key",
                    Python.tuple(PythonObject(Int(GLOBAL_NUMERIC_MODE)), PythonObject(0)))
-        return published_module
+        return image_identity_register(published_module, image_identity_host("score_host,score"))
     except error:
         abort(String("failed to create _mojolearn_score_host: ", error))

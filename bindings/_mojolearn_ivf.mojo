@@ -26,6 +26,8 @@ from std.sys.compile import is_defined
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 from bindings.parallel_ivf_entry_device import (
     ivf_finalize_distances_device_run, ivf_flat_index_export_device_run, publish_parallel_ivf_device,
 )
@@ -259,7 +261,7 @@ def build__mojolearn_ivf() -> PythonObject:
         if ops_key.vendor > 0:
             py_setattr(published_module, "ivf_native_key",
                        PythonObject(ops_key.mode | (ops_key.vendor << 8) | (ops_key.image << 16)))
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("ivf"))
     except e:
         abort(String("failed to create _mojolearn_ivf: ", e))
 

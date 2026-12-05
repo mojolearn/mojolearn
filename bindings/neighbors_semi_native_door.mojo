@@ -9,6 +9,7 @@
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_module, xn_is_module
 from providers.python.pcs_rng_pyapi_pack import pcs_seed, _pcs_connect
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.py_scalars import builtin_types
 from bindings.admitted_family_door import admit_family
 from bindings.native_loaded_module_door import native_loaded_module
@@ -113,9 +114,12 @@ def _semi_numeric_mode_used(binding: PythonObject, context: PythonObject) raises
     var stem = String("mojolearn")
     if name != "_mojolearn":
         stem = String(name.removeprefix("_mojolearn_"))
-    var getter = family_call(b.getattr, xn_module(binding), PythonObject(stem + "_numeric_mode"), PythonObject(None))
-    if getter is not None:
-        var code = family_call(getter)
+    # Lane AIDR (wave 6): `<stem>_numeric_mode` from the image's identity record (core/image_identity.mojo) when
+    # the module published one answering the stem; else the optional export by name, as before.
+    var recorded = image_identity_mode_of(xn_module(binding), stem)
+    var getter = PythonObject(None) if recorded >= 0 else family_call(b.getattr, xn_module(binding), PythonObject(stem + "_numeric_mode"), PythonObject(None))
+    if recorded >= 0 or getter is not None:
+        var code = PythonObject(recorded) if recorded >= 0 else family_call(getter)
         var table = context["backend_fields"]["_CODE_MODE"]
         if not py_contains(table, code):
             raise Error("RuntimeError: mojolearn: " + name + " returned unknown numeric mode " + family_repr(code))
