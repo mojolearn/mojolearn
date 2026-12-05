@@ -2521,7 +2521,7 @@ def _xl_classifier_hold(model: PythonObject, fields: PythonObject, entries: XLin
         # an SGDClassifier / Perceptron / PassiveAggressiveClassifier: the same
         # two views (coef_ (T, d), intercept_ (T,)) of its Sgd member state
         plan.params = _xl_sgd_import_words(fields, plan.kind)
-        state = sgd_member_state(model, fields, context, PythonObject(None), plan)
+        state = sgd_member_state(model, fields, context, PythonObject(None), plan, True)
     else:
         plan.params = _xl_import_words(model, fields, plan.kind, LINK_IDENTITY)
         state = xlinear_member_state(model, fields, context, PythonObject(None), plan, True)
@@ -2775,7 +2775,7 @@ def _xl_sgd_hold(model: PythonObject, fields: PythonObject, offset: Bool, entrie
         return held^
     var plan = _xl_public_plan(model, entries, context)
     plan.params = _xl_sgd_import_words(fields, plan.kind)
-    var state = sgd_member_state(model, fields, context, PythonObject(None), plan)
+    var state = sgd_member_state(model, fields, context, PythonObject(None), plan, True)
     var owner = _xl_sgd_pack_views(model, fields, context, plan, state, entries.owner, PythonObject(None), False)
     held.plan = plan^
     held.state = state

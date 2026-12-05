@@ -38,6 +38,8 @@ from bindings.x_linear_common_unpack import (
     _truth, _float, _int, _name, _b, _eq, _gt, _lt, _le, _is_int, _isinstance, _repr, _sorted_repr,
 )
 from bindings.x_linear_keys_unpack import x_linear_keys
+from bindings.x_linear_common_unpack import _xl_words
+from x_linear.door_run import xl_block_dims
 from bindings.x_linear_sgd_unpack import _xl_sgd_refuse, _xl_seed, _xl_sgd_auto_sum
 from bindings.x_linear_route_unpack import xl_route, xl_ops_require
 from core.entry_table import EntryRef, entry_ref_word
@@ -286,10 +288,18 @@ def _count_word(fields: PythonObject, key: PythonObject) raises -> Float64:
 
 
 def sgd_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted attributes of `model`
     (coef_, intercept_ or offset_, n_iter_, t_; a classifier's class count
-    from classes_). The caller frees it (`member_free`)."""
+    from classes_). The caller frees it (`member_free`). `query`: a public
+    hold's miss (after unpickle, load, clone or an assigned field), which
+    reads coef_ and intercept_ / offset_ as the old decision read them
+    (f2ed0dbf1e bindings/x_linear_common_unpack.mojo `_xl_block` /
+    bindings/x_linear_native_door.mojo `_xl_offset`: `_xl_words`, any rank,
+    NO finite scan: a diverged SGD fit's NaN weights were served; a
+    classifier's T and d by `xl_block_dims`, as that block) and n_iter_ / t_
+    (read by no query) as 0 when absent or not integers. META callers are
+    unchanged."""
     var nk = x_linear_keys()
     var kind = Int(plan.params[0])
     var classifier = kind >= SGD_MEMBER_CLASSIFIER and kind <= SGD_MEMBER_PA_CLASSIFIER
@@ -302,29 +312,62 @@ def sgd_member_state(model: PythonObject, fields: PythonObject, context: PythonO
         if classes_source is None:
             raise Error("NotFittedError: this member is not fitted yet")
         classes = len(classes_source)
-    var coef = admit_x(coefficient_source, 2 if classifier else 1, "coef_", context)
-    var outputs = Int(py=coef.shape[0]) if classifier else 1
-    var d = Int(py=coef.shape[1]) if classifier else Int(py=coef.size)
-    var intercept_source: PythonObject
-    var intercept_name: String
-    if kind == SGD_MEMBER_ONE_CLASS:
-        intercept_source = py_item(fields, nk[].k_offset_)
-        intercept_name = String("offset_")
+    var one_class = kind == SGD_MEMBER_ONE_CLASS
+    var intercept_name = String("offset_") if one_class else String("intercept_")
+    var coef = PythonObject(None)
+    var intercept = PythonObject(None)
+    var coef_address = 0
+    var intercept_address = 0
+    var intercept_words = 0
+    var outputs = 1
+    var d = 0
+    var scalars = List[Float64]()
+    if query:
+        var c = _xl_words(coefficient_source, "coef_", context)
+        var i = _xl_words(py_item(fields, nk[].k_offset_ if one_class else nk[].k_intercept_), intercept_name,
+                          context)
+        coef = c.array
+        coef_address = c.address
+        intercept = i.array
+        intercept_address = i.address
+        intercept_words = i.rows * i.cols
+        if classifier:
+            var dims = xl_block_dims(c.rows * c.cols, intercept_words)
+            outputs = dims[0]
+            d = dims[1]
+        else:
+            d = c.rows * c.cols
+        var iterations = Float64(0.0)
+        var steps = Float64(0.0)
+        try:
+            iterations = _count_word(fields, nk[].k_n_iter_)
+        except:
+            iterations = 0.0
+        try:
+            steps = _count_word(fields, nk[].k_t_)
+        except:
+            steps = 0.0
+        scalars = [iterations, steps]
     else:
-        intercept_source = py_item(fields, nk[].k_intercept_)
-        intercept_name = String("intercept_")
-    var intercept = admit_x(intercept_source, 1, intercept_name, context)
-    var scalars: List[Float64] = [_count_word(fields, nk[].k_n_iter_), _count_word(fields, nk[].k_t_)]
+        coef = admit_x(coefficient_source, 2 if classifier else 1, "coef_", context)
+        coef_address = Int(py=classical_address(coef))
+        outputs = Int(py=coef.shape[0]) if classifier else 1
+        d = Int(py=coef.shape[1]) if classifier else Int(py=coef.size)
+        intercept = admit_x(py_item(fields, nk[].k_offset_ if one_class else nk[].k_intercept_), 1, intercept_name,
+                            context)
+        intercept_address = Int(py=classical_address(intercept))
+        intercept_words = Int(py=intercept.size)
+        scalars = [_count_word(fields, nk[].k_n_iter_), _count_word(fields, nk[].k_t_)]
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_COEF
-        call.x = MemberMatrix(Int(py=classical_address(coef)), outputs, d)
+        call.x = MemberMatrix(coef_address, outputs, d)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_INTERCEPT
-        call.x = MemberMatrix(Int(py=classical_address(intercept)), 1, Int(py=intercept.size))
+        call.x = MemberMatrix(intercept_address, 1, intercept_words)
         call.classes = classes
         call.flags = MEMBER_IMPORT_DONE
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
