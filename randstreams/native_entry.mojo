@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE RANDOM-STREAMS GPU IMAGE'S TYPED TABLE (lane typed-core-L9, wave 6): one operation, RUN of one request on the
-device column (randstreams/device.mojo `rs_run_device` over the door's words, randstreams/run.mojo layout), the body
-the by-name `randstreams_run` export runs. The family's door (bindings/randstreams_door.mojo, in the host image)
+device column (randstreams/device.mojo `rs_run_device` over the door's words, randstreams/run.mojo layout; the
+by-name `randstreams_run` export of the same body is deleted, lane FW-FN1 wave 6). The family's door (bindings/randstreams_door.mojo, in the host image)
 reaches it here when the admitted device is the GPU, with the GIL released, instead of a by-name attribute read and
 a call with two boxed integers whose returned error text the door raised. Request: a [words address], p [word
 count]; the entry answers 0. A refusal propagates as the native error: the same words. RUN only: no Python object,

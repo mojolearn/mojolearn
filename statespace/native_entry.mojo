@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE STATE-SPACE GPU IMAGE'S TYPED TABLE (lane typed-core-L9, wave 6): one operation, RUN of one request on the
 device column (statespace/request.mojo `ss_request_read` over the door's words, then statespace/device.mojo
-`ss_run_device`), the body the by-name `x_statespace_run` export runs. Another image's door reaches it here (an
+`ss_run_device`; the by-name `x_statespace_run` export of the same body is deleted, lane FW-FN1 wave 6). Another image's door reaches it here (an
 explicit device or a numeric mode that is this image's), with the GIL released, instead of a by-name attribute read
 and a call with two boxed integers whose returned error text the door raised. Request: a [words address], p [word
 count]; the entry answers 0. A refusal propagates as the native error: the same words. RUN only: no Python object,
