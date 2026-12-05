@@ -286,6 +286,12 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from bindings.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from bindings.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
+from bindings.als_run import (
+    AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
+    als_recommend_skip_row,
+)
+from core.fit_loop_clock import FitLoop
+from core.member_abi import MEMBER_I64
 from core.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
 from bindings.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
@@ -385,6 +391,24 @@ comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
 comptime XDECOMP_MDS_PARAM_COUNT = 14
 comptime XDECOMP_KIND_CMDS = 19          # lane typed-core-L5, wave 5 (ClassicalMDS: its door's `_cmds_fit`, moved)
 comptime XDECOMP_CMDS_PARAM_COUNT = 7
+#: AlternatingLeastSquares (audit lane A5, wave 5 second run): bindings/als_native_door.mojo `als_fit` / `als_query`
+#: (recoverable at the parent of the switch commit) moved, the same bindings/als_run.mojo steps over the same kit.
+#: NEW words: [1] unit confidence (alpha == 1.0, the door's Python compare), [2] alpha, [3] the seed word (masked to
+#: 32 bits), [4] factors, [5] use_cg, [6] cg_steps, [7] iterations, [8] calculate_training_loss, [9] regularization.
+#: FIT: X = user_items (dense host float32 users x items). Blocks: scalars [n_users, n_items, factors, iterations,
+#: the sweep loop's nanoseconds, then the recorded losses], user_factors, item_factors. Handles: the two factors'
+#: device copies (uploaded at the first query of a resident route, kept, as the door's resident record kept them)
+#: and [2] the unit-normalised item factors (similar_items, kept the same way).
+#: PREDICT: recommend / similar_items with THE CALL'S WORDS in `call.params` (XDECOMP_ALS_QUERY_WORDS: [0] 0
+#: recommend / 1 similar_items, [1] the user or item id, [2] N, [3] 1 when recommend filters the liked items of
+#: `call.y`, the admitted user_items) and THE DESTINATION AS A TABLE OF STORE ADDRESSES: `call.dst.data` holds three
+#: host Int words (MEMBER_I64 1 x 3) [the ids int32 store, the scores float32 store, their capacity
+#: min(N, n_items)]; each of the c results is written ONCE from the per-call kit into its final store, as the door's
+#: `_topn_pack` wrote its two arrays; c comes back in `call.out_cols`. MEMBER_STATE_UNTESTED re-tests the factors
+#: the call reads where the door admitted them (not a kept device copy: the door's resident hit).
+comptime XDECOMP_KIND_ALS = 20
+comptime XDECOMP_ALS_PARAM_COUNT = 10
+comptime XDECOMP_ALS_QUERY_WORDS = 4
 #: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
 #: family-local, noted in core/member_abi.mojo): the caller's UNPACK admitted the `init` array of `MDS.fit(X,
 #: init=...)` as the public door does (`admit_family_meta(init, 2, "init")`, float32 C order, its pin held through
@@ -539,7 +563,8 @@ def _is_spca(kind: Int) -> Bool:
 def _pooled(kind: Int) -> Bool:
     """Handles of this kind are x_decomp pool ids (XD_DEV_FREE)."""
     return (_is_rp(kind) or _is_kit(kind) or kind == XDECOMP_KIND_ENVELOPE or kind == XDECOMP_KIND_ISOMAP
-            or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS)
+            or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS
+            or kind == XDECOMP_KIND_ALS)
 
 
 def _free_handles(entry: EntryRef, handles: List[Int], pool: Bool) raises:
@@ -641,6 +666,8 @@ def _kind_name(kind: Int) -> String:
         return String("MDS")
     if kind == XDECOMP_KIND_CMDS:
         return String("ClassicalMDS")
+    if kind == XDECOMP_KIND_ALS:
+        return String("AlternatingLeastSquares")
     return String("IncrementalPCA")
 
 
@@ -3236,6 +3263,201 @@ def _block_index(index: Int) raises -> Int:
     raise Error("member ABI: an IncrementalPCA member has no fitted block index " + String(index))
 
 
+# ---------------------------------------------------------------- AlternatingLeastSquares (kind 20)
+# Audit lane A5, wave 5 second run: the old door's fit and its two queries (bindings/als_native_door.mojo `als_fit`,
+# `als_query`, `_fitted`, `_topn_pack`; recoverable at the parent of the switch commit), moved. The kit is the
+# call's own (opened and closed inside each member call, as the door's per call): a query's result lives in it for
+# that call only, and each output word is written once from it into the caller's final store.
+
+comptime _ALS_UNIT = 2   # the handle slot of the kept unit-normalised item factors (similar_items)
+comptime _ALS_HEAD = 5   # scalars before the recorded losses
+
+
+def _fit_als(slot: _Slot, call: _Call) raises:
+    """The old `als_fit`'s RUN: `als_fit_run` over the borrowed user_items (the caller admitted it as the door did
+    and releases the GIL), then each factor matrix copied once from the kit into the state (the door's one
+    publishing copy per factor array; the public arrays are views of these blocks)."""
+    var estimator = String("AlternatingLeastSquares")
+    _fit_kit_begin(slot, call, estimator)
+    var n = call[].x.rows
+    var m = call[].x.cols
+    var words = AlsFitWords(slot[].words[1] != 0.0, slot[].words[2], Int(slot[].words[3]), Int(slot[].words[4]),
+                            slot[].words[5] != 0.0, Int(slot[].words[6]), Int(slot[].words[7]),
+                            slot[].words[8] != 0.0, slot[].words[9])
+    var kit = _kit(call)
+    try:
+        var r = kit.borrow(call[].x.data, n, m)
+        var losses = List[Float64]()
+        var loop = FitLoop.empty()
+        var factors = als_fit_run(kit, r, words, losses, loop)
+        slot[].blocks.append(_kit_take(kit, factors[0]))
+        slot[].blocks.append(_kit_take(kit, factors[1]))
+        var scalars = List[Float64](length=_ALS_HEAD + len(losses), fill=0.0)
+        scalars[0] = Float64(n)
+        scalars[1] = Float64(m)
+        scalars[2] = Float64(Int(slot[].words[4]))
+        scalars[3] = Float64(loop.iterations)
+        scalars[4] = Float64(loop.loop_ns)
+        for k in range(len(losses)):  # driver-loop: the recorded losses, once per fit
+            scalars[_ALS_HEAD + k] = losses[k]
+        slot[].scalars = scalars^
+        slot[].count = n
+        slot[].features = Int(slot[].words[4])
+        slot[].fitted = True
+    finally:
+        kit.close()
+
+
+def _als_retest(slot: _Slot, k: Int, rows: Int, name: String) raises:
+    """MEMBER_STATE_UNTESTED: the old door's per-call admission of a factor array (`_fitted`: the kit door's
+    `decomp_input`, its finite words), skipped for a block whose device copy the state keeps (the door's resident
+    hit admitted nothing)."""
+    if slot[].handles[k] >= 0:
+        return
+    var f = slot[].features
+    if not host_all_finite_f32_strided(_address(slot, k), f * 4, 4, rows, f):
+        raise Error(name + ": input must be finite; NaN/inf are unsupported")
+
+
+def _query_als(slot: _Slot, call: _Call) raises:
+    """recommend / similar_items: the old `als_query` in its order over this call's kit, the top-N written once
+    into the caller's two final stores (THE DESTINATION AS A TABLE OF STORE ADDRESSES); c in `call.out_cols`."""
+    var estimator = String("AlternatingLeastSquares")
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    if call[].param_count != XDECOMP_ALS_QUERY_WORDS or not call[].params:
+        raise Error("member ABI: an AlternatingLeastSquares query takes four words (the query, the id, N, filter)")
+    if call[].dst.data == 0 or call[].dst.dtype != MEMBER_I64 or call[].dst.rows * call[].dst.cols != 3:
+        raise Error("member ABI: an AlternatingLeastSquares query's dst is the table of its two stores and capacity")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var similar = w[0] != 0.0
+    var index = Int(w[1])
+    var count = Int(w[2])
+    var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    var users_n = slot[].count
+    var items_n = Int(slot[].scalars[1])
+    var f = slot[].features
+    var untested = (call[].flags & MEMBER_STATE_UNTESTED) != 0
+    var kit = _kit(call)
+    try:
+        var top = AlsTop(0, -1, -1, -1)
+        if not similar:
+            # the door's `_fitted(user_factors)`, `_fitted(item_factors)`, then the user id's row check
+            if untested:
+                _als_retest(slot, 0, users_n, "user_factors")
+            var users = _kit_operand(slot, call, kit, 0, users_n, f)
+            if untested:
+                _als_retest(slot, 1, items_n, "item_factors")
+            var items = _kit_operand(slot, call, kit, 1, items_n, f)
+            als_row_check(kit, users, index)
+            # (N < 0 is refused by the caller in the door's words, with the caller's own value: `als_topn_run`
+            # reads a negative N as none)
+            var r = -1
+            var skip_row = 0
+            if w[3] != 0.0:
+                _dense(call[].y, "user_items", estimator)
+                r = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
+                skip_row = als_recommend_skip_row(kit, r, items, index)
+            top = als_recommend_run(kit, users, items, index, count, r, skip_row)
+        else:
+            # the kept unit-normalised item factors (the door's resident derived record), else the item factors
+            var unit = -1
+            if slot[].handles[_ALS_UNIT] >= 0:
+                unit = kit.add_device(slot[].handles[_ALS_UNIT], items_n, f)
+            var y = -1
+            if unit < 0:
+                if untested:
+                    _als_retest(slot, 1, items_n, "item_factors")
+                y = _kit_operand(slot, call, kit, 1, items_n, f)
+            als_row_check(kit, unit if unit >= 0 else y, index)
+            var computed = unit < 0
+            if computed:
+                unit = als_unit_run(kit, y)
+            top = als_similar_run(kit, unit, index, count)
+            if computed and kit.resident and (call[].route.flags & XDECOMP_ROUTE_POOL) != 0:
+                # the door's `decomp_door_resident_keep` of the unit: a device result is kept for the next call
+                var handle = kit.release_device(unit)
+                if handle >= 0:
+                    slot[].handles[_ALS_UNIT] = handle
+                    slot[].handle_entry = call[].route.entry
+        # PACK's one write per array (the door's `_topn_pack`), into the caller's stores
+        var c = top.count
+        if c > table[2]:
+            raise Error("member ABI: the AlternatingLeastSquares result exceeds its stores' capacity")
+        if c > 0:
+            if top.ids >= 0:
+                decomp_f32_to_i32(kit.ptr(top.ids), MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
+                                  c)
+                _kit_copy(kit, top.values, table[1])
+            else:
+                unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table[0]),
+                              src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=kit.iaddr(top.order)),
+                              count=c)
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=table[1]), src=kit.ptr(top.values), count=c)
+        call[].out_cols = c
+    finally:
+        kit.close()
+
+
+def _export_als(slot: _Slot, call: _Call) raises:
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 2:
+            raise Error("member ABI: an AlternatingLeastSquares member has three fitted blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == XDECOMP_BLOCK_COMPONENTS:
+        call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 1:
+        call[].dst = MemberMatrix(_address(slot, 1), Int(slot[].scalars[1]), slot[].features)
+    else:
+        raise Error("member ABI: an AlternatingLeastSquares member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 3
+
+
+def _import_als(slot: _Slot, call: _Call) raises:
+    """Copy one fitted block in (scalars: at least the five head words; then user_factors, item_factors);
+    MEMBER_IMPORT_DONE completes the state."""
+    var estimator = String("AlternatingLeastSquares")
+    if slot[].fitted or len(slot[].blocks) != 2:
+        slot[].clear()
+        slot[].blocks.append(List[Float32]())
+        slot[].blocks.append(List[Float32]())
+    var block = call[].block
+    if block == MEMBER_BLOCK_SCALARS:
+        var size = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or size < _ALS_HEAD:
+            raise Error("member ABI: the " + estimator + " scalars block is at least five host float64 words")
+        var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
+        slot[].scalars = List[Float64](length=size, fill=0.0)
+        for index in range(size):  # driver-loop: the fitted scalars
+            slot[].scalars[index] = source[index]
+    elif block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_COMPONENTS + 1:
+        var size = call[].x.rows * call[].x.cols
+        var words = List[Float32](length=size, fill=0.0)
+        if size > 0:
+            _dense(call[].x, "a fitted block", estimator)
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
+        slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: an " + estimator + " member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].scalars) < _ALS_HEAD:
+        raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+    var users = Int(slot[].scalars[0])
+    var items = Int(slot[].scalars[1])
+    var f = Int(slot[].scalars[2])
+    if (users < 1 or items < 1 or f < 1 or len(slot[].blocks[0]) != users * f
+            or len(slot[].blocks[1]) != items * f):
+        raise Error("member ABI: a fitted " + estimator + " state needs both factor blocks, of the fitted sizes")
+    slot[].count = users
+    slot[].features = f
+    slot[].fitted = True
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
@@ -3264,6 +3486,9 @@ def _export(slot: _Slot, call: _Call) raises:
         return
     if _is_mani(slot[].kind()):
         _export_mani(slot, call)
+        return
+    if slot[].kind() == XDECOMP_KIND_ALS:
+        _export_als(slot, call)
         return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -3312,6 +3537,9 @@ def _import(slot: _Slot, call: _Call) raises:
         return
     if _is_mani(slot[].kind()):
         _import_mani(slot, call)
+        return
+    if slot[].kind() == XDECOMP_KIND_ALS:
+        _import_als(slot, call)
         return
     if slot[].fitted or len(slot[].blocks) != 6:
         slot[].clear()
@@ -3397,7 +3625,7 @@ def _outputs(call: _Call) raises:
                 member_unsupported("LatentDirichletAllocation", asked_first)
             call[].out_cols = Int(words[1])
             return
-        if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
+        if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS or kind == XDECOMP_KIND_ALS:
             member_unsupported(_kind_name(kind), asked_first)
         if _is_mani(kind):
             if asked_first != MEMBER_OP_TRANSFORM:
@@ -3433,7 +3661,7 @@ def _outputs(call: _Call) raises:
             member_unsupported(_name(slot), asked)
         call[].out_cols = slot[].count if slot[].fitted else Int(slot[].words[1])
         return
-    if slot[].kind() == XDECOMP_KIND_MDS or slot[].kind() == XDECOMP_KIND_CMDS:
+    if slot[].kind() == XDECOMP_KIND_MDS or slot[].kind() == XDECOMP_KIND_CMDS or slot[].kind() == XDECOMP_KIND_ALS:
         member_unsupported(_name(slot), asked)
     if _is_mani(slot[].kind()):
         if asked != MEMBER_OP_TRANSFORM:
@@ -3485,6 +3713,9 @@ def _capabilities(call: _Call) raises -> Int:
         # Lane mf-member8: fit, export and import (a fitted MDS held by a
         # meta-estimator's state); no transform. ClassicalMDS likewise (wave 5).
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
+    if kind == XDECOMP_KIND_ALS:
+        # fit, the two queries (PREDICT with the call's words), export and import (audit lane A5, wave 5)
+        return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     if _is_mani(kind):
         # transform of new rows only (no inverse, no score); no
         # MEMBER_CAN_TEST_ROWS (see the Isomap / LLE section)
@@ -3572,6 +3803,9 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         elif source[0] == Float64(XDECOMP_KIND_CMDS):
             if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
                 raise Error("member ABI: a ClassicalMDS member takes seven parameters")
+        elif source[0] == Float64(XDECOMP_KIND_ALS):
+            if call[].param_count != XDECOMP_ALS_PARAM_COUNT:
+                raise Error("member ABI: an AlternatingLeastSquares member takes ten parameters")
         else:
             raise Error("member ABI: unknown or unpublished XDecomp member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
@@ -3615,8 +3849,15 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             _fit_mds(slot, call)
         elif kind == XDECOMP_KIND_CMDS:
             _fit_cmds(slot, call)
+        elif kind == XDECOMP_KIND_ALS:
+            _fit_als(slot, call)
         else:
             _fit_ipca(slot, call)
+    elif kind == XDECOMP_KIND_ALS and operation == MEMBER_OP_PREDICT:
+        _query_als(slot, call)
+    elif kind == XDECOMP_KIND_ALS and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT:
+        # recommend / similar_items are PREDICT; the class has no transform, score or partial_fit
+        member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_PARTIAL_FIT:
         _partial_ipca(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION

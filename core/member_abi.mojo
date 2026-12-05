@@ -625,7 +625,9 @@ comptime MEMBER_X_COO = 288230376151711744
 #: 2^56, read only by that member): `XDECOMP_LDA_PERPLEXITY` (a LatentDirichletAllocation MEMBER_OP_SCORE is the
 #: perplexity). Bits 2^52 and 2^53 likewise (wave 5): `XDECOMP_MCD_SUPPORT_GIVEN` (MinCovDet / EllipticEnvelope FIT
 #: with the caller's support size) and `XDECOMP_MCD_MAHALANOBIS` (SCORE_SAMPLES as mahalanobis). No shared value is
-#: added.
+#: added. Bit 2^56 is also family-local in core/manifold_member.mojo (audit lane A5, wave 5; L5's range, read only
+#: by that member): `MANIFOLD_GRAPH_OUT` (`UMAP.graph_`: a TRANSFORM whose `call.dst.data` is a table of the
+#: caller's final store addresses, written in place). No shared value is added.
 
 #: Element types of a `MemberMatrix`.
 comptime MEMBER_F32 = 0
