@@ -79,7 +79,7 @@ from transformer.causal_lm_public_impl import (
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_drop_eos,
     causal_lm_utf8_cut, causal_lm_store_ids, causal_lm_flags_as_ints,
     causal_lm_restore_rows, causal_lm_tokens_from_record, causal_lm_last_ids,
-    causal_lm_row_flags_put, causal_lm_row_flags_take,
+    causal_lm_row_flags_put, causal_lm_row_flags_take, causal_lm_span_overlaps,
 )
 
 
@@ -3311,11 +3311,8 @@ def _resident_read_disjoint_state(mut mods: NativeModules, model: PythonObject, 
                 var size = Int(py=view.nbytes)
                 if start <= 0 or size <= 0:
                     return False
-                for j in range(len(starts)):  # driver-loop: native interval overlap, no Python element dispatch
-                    # Differences avoid address+length overflow at the span end.
-                    if (start <= starts[j] and starts[j] - start < size
-                            or starts[j] < start and start - starts[j] < sizes[j]):
-                        return False
+                if causal_lm_span_overlaps(starts, sizes, start, size):
+                    return False
                 starts.append(start)
                 sizes.append(size)
                 _ = view
@@ -3365,10 +3362,8 @@ def _resident_read_disjoint_state(mut mods: NativeModules, model: PythonObject, 
                 var size = Int(py=view.nbytes)
                 if start <= 0 or size <= 0:
                     return False
-                for j in range(len(starts)):  # driver-loop: native byte-span overlap test
-                    if (start <= starts[j] and starts[j] - start < size
-                            or starts[j] < start and start - starts[j] < sizes[j]):
-                        return False
+                if causal_lm_span_overlaps(starts, sizes, start, size):
+                    return False
                 _ = view
     except:
         # Admission is only a route decision; the existing forward diagnoses

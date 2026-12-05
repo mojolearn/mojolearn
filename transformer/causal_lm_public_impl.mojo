@@ -112,6 +112,19 @@ def causal_lm_row_flags_take(
         lengths[r] = Int(lens[r])
 
 
+def causal_lm_span_overlaps(starts: List[Int], sizes: List[Int], start: Int, size: Int) -> Bool:
+    # Whether the byte span [start, start + size) overlaps any admitted span
+    # (starts[j], sizes[j]): the resident read's disjointness test, one body
+    # for its two former copies (KV against KV, weights against KV) in the
+    # door's `_resident_read_disjoint_state`.
+    for j in range(len(starts)):
+        # Differences avoid address+length overflow at the span end.
+        if (start <= starts[j] and starts[j] - start < size
+                or starts[j] < start and start - starts[j] < sizes[j]):
+            return True
+    return False
+
+
 def causal_lm_drop_eos(raw: MutPointer[Int32, MutUntrackedOrigin], n: Int, eos: List[Int]) -> List[Int]:
     var values = List[Int]()
     for i in range(n):
