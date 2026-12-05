@@ -19,6 +19,7 @@ from core.base_entry_table import (
     BaseEntryKey, base_table_entry, BASE_HELPERS_ABI, BH_OP_COUNT, BH_STAT_WORDS,
     BH_CHECK_INDICES_I64, BH_BINCOUNT_I64, BH_REDUCE_STAT, BH_EQUAL_ELEMENTS,
     BH_ROW_MEANS_F64, BH_ASSIGN_FOLD_I64, BH_COUNT_FOLD_HITS_I64, BH_MARK_SPLIT_ROLES_F32, BH_GATHER_ROWS_BYTES,
+    BH_ALL_FINITE_F32,
 )
 from core.hotpath_impl import HpStat
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_ref_unresolved
@@ -153,3 +154,13 @@ def base_gather_rows_bytes(entry: EntryRef, src: Int, dst: Int, idx: Int, ns: In
     var addrs: Array[Int, 3] = [src, dst, idx]
     var ints: Array[Int, 3] = [ns, no, width]
     _ = base_helper(entry, BH_GATHER_ROWS_BYTES, addrs, ints)
+
+
+def base_all_finite_f32(entry: EntryRef, src: Int, n: Int) raises -> Bool:
+    """Every one of the `n` float32 words at `src` is finite (`all_finite_f32`:
+    the device scan on the GPU binding, the host pass on the host one; lane
+    L10, wave 6). One indirect call, no heap; the caller releases the GIL
+    around it as the export released it."""
+    var addrs: Array[Int, 1] = [src]
+    var ints: Array[Int, 1] = [n]
+    return base_helper(entry, BH_ALL_FINITE_F32, addrs, ints) != 0
