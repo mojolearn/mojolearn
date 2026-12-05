@@ -9,7 +9,6 @@ from std.python import PythonObject
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_get, py_type, py_contains
-from bindings.scaler_door_unpack import scaler_door_calls
 from bindings.prep_stateless_route_unpack import stateless_entries, stateless_caps
 from bindings.prep_normalizer_lifecycle_unpack import _normalizer_norm as normalizer_norm
 from bindings.x_prep_native_owner_run import XprepCaps
@@ -67,28 +66,63 @@ from core.prep_x_record import (
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS,
-    MEMBER_IMPORT_DONE, MEMBER_F64, member_resolve_family,
+    MEMBER_IMPORT_DONE, MEMBER_F64, member_resolve_family, MemberRef, MEMBER_OP_CAPABILITIES,
 )
+from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_OPERATION_COUNT
+from core.entry_table import EntryRef, entry_ref_word
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.prep_member import prep_member_v2
+from core.select_member import select_member_v2
+
+
+def prep_member_resolve(family: Int, route: DeviceRoute) raises -> MemberRef:
+    """Wave 7b PREP-IMG (doubt 1, option (b)): the Prep or Select member entry of `route` for a public class's door.
+    The member table first (`member_resolve_family`, unchanged: on a hit this is that call and nothing else). Where
+    the table has no entry for the route's tier and vendor (`provider is not published`: the preprocessing image of
+    that tier is not loaded in this process, `device='cpu'` beside a GPU set, or a set that ships none), the member
+    compiled into THIS image (core/prep_member.mojo `prep_member_v2`, core/select_member.mojo `select_member_v2`):
+    the same source, the same programs, run over the route's x_prep transport entry (`route.second`), so the class
+    runs where its old door (f2ed0dbf1e) ran on the x_prep image alone. Its state lives in the family's one store per
+    process (`MojolearnPrepMemberStoreV5` / `MojolearnSelectMemberStoreV2`, named SharedSlots), so either binary's
+    entry serves a state the other minted. Every other refusal of the table (an ABI or key mismatch) raises as
+    before, and any other family is the table's alone. Once per estimator (the callers keep the plan)."""
+    try:
+        return member_resolve_family(family, route)
+    except error:
+        if (family != MEMBER_FAMILY_PREP and family != MEMBER_FAMILY_SELECT) or (
+                String(error).find("provider is not published") < 0):
+            raise error^
+    var local: NativeDescriptorCall = select_member_v2
+    if family == MEMBER_FAMILY_PREP:
+        local = prep_member_v2
+    var entry = EntryRef(local, entry_ref_word(route.mode, route.vendor, MEMBER_OPERATION_COUNT))
+    # The capability probe `member_resolve_family` makes, through this image's entry.
+    var probe = MemberCall(route)
+    var member = MemberRef(entry, 0)
+    member.capabilities = member_call(member, MEMBER_OP_CAPABILITIES, probe)
+    return member
 
 
 def prep_route_admit(model: PythonObject, entries: PythonObject, context: PythonObject, mut owner: MemberOwner,
     held_caps: XprepCaps, scaler_route: Bool) raises:
     # The x_prep transport entry and its capability bits (the route's held
-    # selection, else read by name) and the preprocessing image's words.
-    # `scaler_route`: the estimator holds a scaler device route (the scalers);
-    # the stateless classes read the table from their entries.
+    # selection, else read by name) and the route's tier and vendor words.
+    # Wave 7b PREP-IMG: the words are the transport entry's own (`caps.key`, resolved from the same
+    # `x_prep_numeric_mode` / `x_prep_vendor` words the scaler table's key was), not the PREPROCESSING image's scaler
+    # table entry: these classes' doors ran on the x_prep image alone, and the table read refused
+    # ("this preprocessing image publishes no scaler kernel table entry") where that image is not loaded. Equal
+    # words; one table read and one SCALER_OP_DIRECT entry call less per admission. `model`, `context` and
+    # `scaler_route` are no longer read (kept: every caller passes them).
+    _ = model
+    _ = context
+    _ = scaler_route
     var caps = held_caps
     if not caps.held:
         caps = xprep_caps(entries)
     var flags = prep_route_flags(entries, caps)
-    # The image words of the preprocessing route (the scaler member's): the
-    # member table key this family is published under.
-    var calls = scaler_door_calls(model, entries, context) if scaler_route else scaler_door_calls(entries)
-    if not calls.has_table:
-        raise Error("ImportError: mojolearn: this preprocessing image publishes no scaler kernel table entry")
-    var vendor = entry_ref_vendor(calls.table.scaler)
+    var vendor = entry_ref_vendor(caps.key)
     var route = DeviceRoute(DEVICE_CPU if vendor == 0 else DEVICE_GPU)
-    route.mode = entry_ref_mode(calls.table.scaler)
+    route.mode = entry_ref_mode(caps.key)
     route.vendor = vendor
     route.second = caps.key
     route.has_second = True

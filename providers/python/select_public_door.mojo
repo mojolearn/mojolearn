@@ -53,9 +53,10 @@ from bindings.prep_stateless_words_unpack import _support_columns
 from bindings.x_prep_native_owner_door import xprep_take, xprep_storage
 from bindings.classical_arrays_door import classical_address, classical_typed
 from core.hostptr import f32_ptr
+from providers.python.member_prep_route_unpack import prep_member_resolve
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
-    member_resolve_family, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_I32,
+    MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_I32,
 )
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.select_member import (
@@ -131,7 +132,7 @@ def _fit_plan(model: PythonObject, fields: PythonObject, mode: PythonObject, ent
     owner.plan.family = MEMBER_FAMILY_SELECT
     owner.plan.kind = SELECT_KIND_VARIANCE
     select_variance_admit_on(model, fields, mode, entries, run, owner)
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_SELECT, owner.plan.route)
     owner.published = True
     return owner.plan.copy()
 
@@ -256,7 +257,7 @@ def select_serving_hold(model: PythonObject, kind: Int, mode: PythonObject, entr
         owner.plan.family = MEMBER_FAMILY_SELECT
         owner.plan.kind = kind
         select_serving_admit(model, kind, mode, entries, run, owner)
-        owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
+        owner.plan.member = prep_member_resolve(MEMBER_FAMILY_SELECT, owner.plan.route)
         plan = owner.plan.copy()
     var state = 0
     if len(keep) > 0:
@@ -328,7 +329,7 @@ def _kbest_plan(model: PythonObject, fields: PythonObject, mode: PythonObject, e
     owner.plan.family = MEMBER_FAMILY_SELECT
     owner.plan.kind = SELECT_KIND_KBEST
     select_kbest_admit_on(model, fields, mode, entries, run, owner)
-    owner.plan.member = member_resolve_family(MEMBER_FAMILY_SELECT, owner.plan.route)
+    owner.plan.member = prep_member_resolve(MEMBER_FAMILY_SELECT, owner.plan.route)
     owner.published = True
     member_route_keep(model, entries, run, owner.pins, owner.plan)
     return owner.plan.copy()
