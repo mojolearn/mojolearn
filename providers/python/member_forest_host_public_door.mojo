@@ -17,7 +17,8 @@ widened to float64 (`host_tree_wide`, ExtraTrees' predict_proba), the labels (`h
 float32 values.
 
 THE HOLD: one state per saved model, keyed by the identities of its five arrays, `family`, `_inference_engine`,
-`is_classifier` and `n_classes_`, and the words n_trees, n_features_in_ and num_outputs (a setstate or an
+`is_classifier` and `n_classes_` (every one pinned by the owner; THE OBJECT FORM's case (b), address 0 on both
+sides, wave 5 lane L3d), and the words n_trees, n_features_in_ and num_outputs (a setstate or an
 assignment re-imports once); plan key and context the host tree context. The state is a copy of the five arrays
 made once per hold miss (the door read them by address per call).
 """
@@ -29,7 +30,9 @@ from bindings.host_tree_native_door import host_tree_key, host_tree_array, host_
 from bindings.host_input_native_door import host_tree_input
 from bindings.host_array_native_pack import host_archive_typed
 from bindings.classical_arrays_door import classical_input, classical_address, classical_is_array, classical_wrap_array
-from bindings.member_held_view_door import MemberHeldView, member_held_view, member_held_view_keep
+from bindings.member_held_view_door import (
+    MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+)
 from bindings.member_held_owner_unpack import member_held_type_ready
 from providers.python.forest_member_common_boundary_door import forest_member_state_common
 from providers.python.member_forest_boundary_door import forest_host_public_plan
@@ -39,10 +42,10 @@ from core.member_abi import (
 
 
 def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, context: PythonObject,
-    var views: List[Int], var words: List[Float64], family: PythonObject, engine: PythonObject,
+    keys: List[Int], var words: List[Float64], family: PythonObject, engine: PythonObject,
     is_classifier: PythonObject, n_classes: PythonObject) raises -> MemberHeldView:
     """The held predict-only state of `model`, or one imported once from its fields and kept (module note)."""
-    var held = member_held_view(model, host, host, views, words)
+    var held = member_held_object_view(model, host, host, keys, words)
     if held.published:
         return held^
     # The door's stored-array checks (type, dtype, rank, order), before the import reads them.
@@ -57,12 +60,13 @@ def _forest_hold(model: PythonObject, fields: PythonObject, host: PythonObject, 
     # different value and still match. Built here, on a miss only.
     var pins = Python.tuple(owner.pins, arrays, Python.tuple(family, engine, is_classifier, n_classes))
     try:
-        held.keeper = member_held_view_keep(model, host, host, pins, owner.plan, state, views^, words^)
+        held.keeper = member_held_object_keep(model, host, host, pins, owner.plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(owner.plan.route, state)
             member_free(owner.plan, call)
         raise error^
+    member_held_view_identify(held.keeper, keys, List[Int]())
     held.plan = owner.plan.copy()
     held.state = state
     held.published = True
@@ -91,15 +95,21 @@ def host_forest_public_operation(model: PythonObject, fields: PythonObject, oper
     var family = py_item(fields, nk[].k_family)
     var engine = py_item(fields, nk[].k__inference_engine)
     var n_classes = py_get(fields, nk[].k_n_classes_)
-    var views: List[Int] = [
-        Int(py_item(fields, nk[].k__offsets)._obj_ptr), Int(py_item(fields, nk[].k__colid)._obj_ptr),
-        Int(py_item(fields, nk[].k__quesval)._obj_ptr), Int(py_item(fields, nk[].k__left_child)._obj_ptr),
-        Int(py_item(fields, nk[].k__leaves)._obj_ptr), Int(family._obj_ptr), Int(engine._obj_ptr),
-        Int(is_classifier._obj_ptr), Int(n_classes._obj_ptr),
-    ]
+    # THE OBJECT FORM, case (b) (wave 5 lane L3d): (0, identity) of each of the nine objects, all pinned by the
+    # owner (the five arrays through `_forest_hold`'s `arrays`, which are the same objects, and the four below).
+    var keys = List[Int](capacity=18)
+    member_held_key(keys, py_item(fields, nk[].k__offsets), 0)
+    member_held_key(keys, py_item(fields, nk[].k__colid), 0)
+    member_held_key(keys, py_item(fields, nk[].k__quesval), 0)
+    member_held_key(keys, py_item(fields, nk[].k__left_child), 0)
+    member_held_key(keys, py_item(fields, nk[].k__leaves), 0)
+    member_held_key(keys, family, 0)
+    member_held_key(keys, engine, 0)
+    member_held_key(keys, is_classifier, 0)
+    member_held_key(keys, n_classes, 0)
     var words: List[Float64] = [Float64(Int(py=py_item(fields, nk[].k__n_trees))), Float64(features),
         Float64(outputs)]
-    var held = _forest_hold(model, fields, host, context, views^, words^, family, engine, is_classifier, n_classes)
+    var held = _forest_hold(model, fields, host, context, keys, words^, family, engine, is_classifier, n_classes)
     var vote = host_archive_typed(Python.tuple(rows, outputs), "<f4", py_item(host, nk[].k_output_context))
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), rows, features, MEMBER_F32)
