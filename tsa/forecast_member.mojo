@@ -52,7 +52,11 @@ so a resident copy may be made, 0 that every predict reads them in place
 `dst` = series x width; with `MEMBER_PREDICT_SPAN` it is the estimator's
 `predict(start, end)` (start in `call.classes`, end = start + width) through
 the predict kernels, else the forecast; future regressors in `x` as
-(series * future rows) x n_exog.
+(series * future rows) x n_exog. FIT with `MEMBER_SERIES_MAJOR` (lane
+typed-core-L7, wave 5; the estimator's own fit, `_arima_fit`): `y` series x
+observations and `x` (series * observations) x n_exog BORROWED in place
+(`_fit_major`); the fitted blocks are the state's, which the door publishes
+as views (params_, x_, x0_).
 
 RESIDENT STATE: on a route with the resident operations (a GPU image), the
 first PREDICT of a fitted state uploads it once (`arima_resident_prepare_run`)
@@ -341,12 +345,75 @@ def _copy_f32(view: MemberMatrix) -> List[Float32]:
     return words^
 
 
+def _fit_major(slot: _SlotP, call: _CallP) raises:
+    """THE PUBLIC FIT (lane typed-core-L7, wave 5; MEMBER_SERIES_MAJOR on FIT, the estimator's own fit,
+    bindings/tsa_arima_native_door.mojo `_arima_fit`, whose RUN this is, moved unchanged): `y` is the
+    door's series-major float32 copy (series x observations) and, with regressors, `x` its
+    (series * observations) x n_exog block: both BORROWED (no copy; the caller's held owner pins them as
+    `_y` / `_exog`). The fitted blocks (params_, x_, x0_, the log-likelihoods and fx_, n_iter_ and
+    retcode_, aic_ and bic_) are this state's, written by the one `arima_fit_run`, as the door's arrays
+    were. The borrowed blocks are not frozen (`frozen` False): this state is the fit's publication; the
+    public predict imports its own state on its first call, freezing what the door's first predict froze."""
+    _dense(call[].y, MEMBER_F32, "the series y (series x observations)")
+    var batch = call[].y.rows
+    var n_obs = call[].y.cols
+    var n_exog = 0
+    if call[].x.rows > 0:
+        _dense(call[].x, MEMBER_F32, "the regressors x ((series * observations) x n_exog)")
+        if call[].x.rows != batch * n_obs:
+            raise Error("ValueError: " + String(_A) + "dimensions mismatch, the regressors and y differ in rows")
+        n_exog = call[].x.cols
+    if not arima_route_fits(call[].route):
+        raise Error("AttributeError: the ARIMA binding has no arima_fit")
+    _release_resident(slot)
+    _clear(slot)
+    var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var order = _order(slot)
+    var k = Int(w[8])
+    var big_n = _complexity(order, k, n_exog)
+    var total = batch * big_n
+    # Without regressors the kernel still reads a live address (the door's one-word `_no_exog`).
+    var no_exog = List[Float32](length=1, fill=0.0)
+    var exog_at = call[].x.data if n_exog > 0 else Int(no_exog.unsafe_ptr())
+    var params = List[Float32](length=total, fill=0.0)
+    var x = List[Float32](length=total, fill=0.0)
+    var x0 = List[Float32](length=total, fill=0.0)
+    var stats = List[Float32](length=2 * batch, fill=0.0)
+    var flags = List[Int32](length=2 * batch, fill=0)
+    var ics = List[Float64](length=2 * batch, fill=0.0)
+    var pens = _penalties(order, big_n, n_obs)
+    var written = arima_fit_run(call[].route, call[].y.data, exog_at, Int(params.unsafe_ptr()), Int(x.unsafe_ptr()),
+        Int(x0.unsafe_ptr()), Int(stats.unsafe_ptr()), Int(flags.unsafe_ptr()), Int(ics.unsafe_ptr()), batch, n_obs,
+        order, k, n_exog, Int(w[9]), Int(w[10]), pens[0], pens[1])
+    _ = len(no_exog)  # read through its address by the fit above
+    if written != total:
+        raise Error("RuntimeError: mojolearn ARIMA: the fit wrote " + String(written) + " parameters, batch_size * N is "
+            + String(total) + "; this side and arima/estimator.mojo disagree about ARIMAOrder.complexity()")
+    slot[].series_at = call[].y.data
+    slot[].series_count = batch * n_obs
+    if n_exog > 0:
+        slot[].exog_at = call[].x.data
+        slot[].exog_count = batch * n_obs * n_exog
+    slot[].frozen = False
+    slot[].params = params^
+    slot[].x = x^
+    slot[].x0 = x0^
+    slot[].stats = stats^
+    slot[].flags = flags^
+    slot[].ics = ics^
+    slot[].scalars = [Float64(_KIND_ARIMA), Float64(batch), Float64(n_obs), Float64(n_exog), Float64(big_n)]
+    slot[].fitted = True
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     _whole(call)
     if call[].fit_output != 0:
         member_unsupported("ARIMA", call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: an ARIMA member fits without sample weights")
+    if (call[].flags & MEMBER_SERIES_MAJOR) != 0:
+        _fit_major(slot, call)
+        return
     _dense(call[].y, MEMBER_F32, "the series y (observations x series)")
     var n_obs = call[].y.rows
     var batch = call[].y.cols

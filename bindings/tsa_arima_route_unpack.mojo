@@ -28,9 +28,9 @@ from bindings.mode_metadata_native_door import _class_fields, _truth
 from bindings.native_class_admission_door import class_record, class_admit
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_type, py_get, py_item, py_contains
-from bindings.tsa_hw_route_unpack import TsaHwCall, tsa_resident_new
+from bindings.tsa_hw_route_unpack import TsaHwCall
 from bindings.tsa_keys_unpack import tsa_keys
-from core.arima_entry_table import ARIMA_OP_RESIDENT_RELEASE, ARIMA_TABLE_FORECAST
+from core.arima_entry_table import ARIMA_TABLE_FORECAST
 from core.arima_run import arima_route_resolve
 from core.device_route import (
     DeviceRoute, DEVICE_CPU, device_mode_code, device_route_plan, device_vendor_code,
@@ -186,7 +186,7 @@ def autoarima_route(model: PythonObject, fields: PythonObject, context: PythonOb
     return TsaHwCall(device_route_value(owner), owner)
 
 
-def arima_resident_new(route: DeviceRoute, handle: Int, images: PythonObject) raises -> PythonObject:
-    """The lifetime owner of `handle`, minted through `route`'s entry and
-    returned through its ARIMA_OP_RESIDENT_RELEASE."""
-    return tsa_resident_new(route.entry, ARIMA_OP_RESIDENT_RELEASE, handle, images)
+# TOMBSTONE: `arima_resident_new` (the `tsa_arima_resident_v1` record's lifetime owner) deleted by lane typed-core-L7
+# wave 5 with bindings/tsa_arima_resident_pack.mojo and _unpack.mojo: ARIMA's and AutoARIMA's predicts hold the
+# ARIMA member state (bindings/tsa_arima_held_door.mojo), whose FREE releases the resident copy. Recoverable at
+# bc608bea74.

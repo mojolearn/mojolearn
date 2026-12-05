@@ -56,23 +56,18 @@ def sequence_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     from the unfitted estimator. False: a kind that is not the class's task."""
     if Int(py=_attr(py_type(model), "_TASK")) != kind:
         return False
-    sequence_admit(model, fields, kind, context, xseq_route(model, fields, context), owner, False)
+    sequence_admit_as(model, fields, kind, context, xseq_route(model, fields, context), owner, False)
     return True
 
 
-def sequence_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject, held: XseqRoute,
-    mut owner: MemberOwner, public: Bool) raises:
-    """The admission of `sequence_member_admit` on the route `held` the
-    caller resolved. `public` (the estimator's own fit and predict,
-    providers/python/member_rnn_boundary_door.mojo): every recurrent option
-    is admitted (the member runs them under MEMBER_FIT_OPTIONS) and no R^2
-    entry is read (the public score is the door's own)."""
-    sequence_admit_as(model, fields, kind, context, held, owner, public, False)
-
-
 def sequence_admit_as(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject, held: XseqRoute,
-    mut owner: MemberOwner, public: Bool, predict_only: Bool) raises:
-    """`sequence_admit`; `predict_only` (audit A7, wave 5; with `public`): the public predict's import of a
+    mut owner: MemberOwner, predict_only: Bool) raises:
+    """The admission of `sequence_member_admit` (a meta member, the meta's
+    old order: lr_schedule, the cell, the optimizer, random_state, then the
+    words) on the route `held` the caller resolved. The public fit admits
+    with `sequence_fit_seed` / `sequence_fit_admit_public` /
+    `sequence_fit_rates_public` in the old public order (lane 7 wave 5).
+    `predict_only` (audit A7, wave 5): the public predict's import of a
     fitted model (a miss), which reads only what the old predict door read (the cell, hidden_size,
     num_layers, predict_chunk and the route): the schedule, the optimizer and the seed are not read or
     checked, and the NEW words' fit-only slots hold neutral valid values (batch 1, no epochs, no shuffle,
@@ -123,7 +118,7 @@ def sequence_admit_as(model: PythonObject, fields: PythonObject, kind: Int, cont
     route.second = EntryRef(output_entry.call, output_entry.workspace)
     route.has_second = True
     route.has_third = False
-    if kind == 0 and not public:
+    if kind == 0:
         # The R^2 entry of the route's metrics image, read once here; without
         # that image the member's score refuses in words.
         try:
@@ -136,7 +131,7 @@ def sequence_admit_as(model: PythonObject, fields: PythonObject, kind: Int, cont
     owner.plan.route = route
     # lane rnn-parity: the member ABI carries the last-step model; an estimator with any recurrent option is
     # fitted and used through its own methods
-    if not public and (not rnn_field_options(fields).plain() or py_get(fields, "class_weight") is not None):
+    if (not rnn_field_options(fields).plain() or py_get(fields, "class_weight") is not None):
         raise Error("NotImplementedError: a recurrent member takes the default options (output='final', one "
                     + "direction, no dropout, bias, no clip_grad_norm, class_weight, early_stopping or warm_start)")
     var random_state = py_get(fields, nk[].k_random_state)
@@ -159,6 +154,98 @@ def sequence_admit_as(model: PythonObject, fields: PythonObject, kind: Int, cont
         words.append(sched_words[i])
     owner.plan.params = words^
     owner.pins = Python.tuple(held.owner, model_provider, output_provider, held.metrics)
+
+
+# The public fit's admission, split in the old public order (lane 7 wave 5, item 0). The old public fit
+# (f2ed0dbf1e bindings/xseq_neural_native_door.mojo `_rnn_fit_full` :769-794, `_rnn_start_params` :657,
+# `_rnn_rates` :217; the streamed `_rnn_fit_source` :1316-1340) read, after the initial states: random_state
+# (its XseqStream), the warm params_, batch_size, max_epochs (array fit, not partial_fit), shuffle, the
+# optimizer, the kept `_optimizer_state_`, then the rates (lr_schedule, else learning_rate). The meta
+# admission (`sequence_admit_as`) keeps its own old order. The caller reads, in that order:
+# `sequence_fit_seed`, the warm params_, `sequence_fit_admit_public`, the kept optimizer block,
+# `sequence_fit_rates_public`. Each is read once per fit, as before; nothing is read per batch or per step.
+
+
+def sequence_fit_seed(fields: PythonObject, context: PythonObject) raises -> List[Float64]:
+    """The NEW seed words [low, high, fresh] of the public fit, from
+    `random_state` (its XseqStream, as `_rnn_start_params` built it first);
+    None: no stream, the member draws its own seed (word 19)."""
+    var random_state = py_get(fields, xseq_keys()[].k_random_state)
+    var words = List[Float64](length=3, fill=0.0)
+    if random_state is None:
+        words[2] = 1.0
+        return words^
+    var seed = XseqStream(random_state, context).seed
+    words[0] = Float64(Int(seed & 0xFFFFFFFF))
+    words[1] = Float64(Int(seed >> 32))
+    return words^
+
+
+def sequence_fit_admit_public(fields: PythonObject, kind: Int, context: PythonObject, held: XseqRoute,
+    mut owner: MemberOwner, cell: Int, hidden: Int, layers: Int, seed: List[Float64], partial: Bool,
+    streamed: Bool) raises:
+    """The public fit's NEW words and route, after the warm params_ (the
+    caller's `cell`, `hidden`, `layers`, read by it as the old fit read
+    them): batch_size, max_epochs, shuffle, then the optimizer, in the old
+    order. Only what the old fit read is read: the array fit reads
+    batch_size and shuffle, max_epochs unless partial_fit; the streamed fit
+    reads none of them (its batches are the source's; the member's streamed
+    form reads no word 4 to 6). A batch_size below 1 is the old schedule's
+    one-row batch (`xseq_run_rnn_schedule` takes max(1, min(batch, n))), so
+    word 4 is max(1, batch_size): the same batches, and the member's range
+    check never refuses what the old fit accepted. The rate words (7, 20 ..
+    29) are zero here; `sequence_fit_rates_public` fills them."""
+    var nk = xseq_keys()
+    var batch = 1
+    var epochs = 0
+    var shuffle = False
+    if not streamed:
+        batch = xseq_int(py_item(fields, nk[].k_batch_size))
+        if not partial:
+            epochs = xseq_int(py_item(fields, nk[].k_max_epochs))
+        shuffle = xseq_truth(py_item(fields, nk[].k_shuffle))
+    var optimizer = _rnn_optimizer(py_get(fields, nk[].k_optimizer), py_get(fields, nk[].k_optimizer_options), context)
+    var model_provider = xseq_neural_provider(held.entries)
+    var output_provider = xseq_neural_provider(held.output)
+    var model_entry = _entry(model_provider)
+    var output_entry = _entry(output_provider)
+    var route = held.owner.downcast_value_ptr[DeviceRouteOwner]()[].route
+    route.entry = EntryRef(model_entry.call, model_entry.workspace)
+    route.second = EntryRef(output_entry.call, output_entry.workspace)
+    route.has_second = True
+    route.has_third = False
+    seq_rows_admit(route)
+    owner.plan.route = route
+    var words: List[Float64] = [
+        Float64(kind), Float64(cell), Float64(hidden), Float64(layers), Float64(max(1, batch)), Float64(epochs),
+        1.0 if shuffle else 0.0, 0.0, Float64(xseq_int(py_item(fields, nk[].k_predict_chunk))),
+        Float64(optimizer.kind), Float64(optimizer.flags),
+        optimizer.floats[0], optimizer.floats[1], optimizer.floats[2], optimizer.floats[3], optimizer.floats[4],
+        optimizer.floats[5], seed[0], seed[1], seed[2],
+    ]
+    for _ in range(10):  # small-loop(the ten schedule words, filled by sequence_fit_rates_public)
+        words.append(0.0)
+    owner.plan.params = words^
+    owner.pins = Python.tuple(held.owner, model_provider, output_provider, held.metrics)
+
+
+def sequence_fit_rates_public(fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
+    """The rate words of the public fit, last, as the old `_rnn_rates`: a
+    given lr_schedule is admitted (`opt_schedule`) and read into words 20 ..
+    29, and learning_rate is not read (the schedule's series replaces every
+    rate); else word 7 is learning_rate."""
+    var nk = xseq_keys()
+    var lr_schedule = py_get(fields, nk[].k_lr_schedule)
+    if lr_schedule is None:
+        owner.plan.params[7] = _opt_real(py_item(fields, nk[].k_learning_rate))
+        return
+    var optimizer_context = py_item(context, nk[].k_optimizer_context)
+    opt_schedule(lr_schedule, optimizer_context)
+    var spec = schedule_spec_admitted(lr_schedule)
+    var sched: List[Float64] = [1.0, Float64(schedule_kind(lr_schedule, optimizer_context)), Float64(spec.kind),
+        Float64(spec.a), Float64(spec.b), Float64(spec.c), spec.f0, spec.f1, spec.f2, spec.f3]
+    for i in range(10):  # small-loop(the ten schedule words)
+        owner.plan.params[20 + i] = sched[i]
 
 
 def sequence_member_pack(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,

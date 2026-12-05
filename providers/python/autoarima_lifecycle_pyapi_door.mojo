@@ -15,21 +15,16 @@ from core.admitted_input_nd import admitted_cast_nd_f32
 from core.cast_in import NPY_DOUBLE, NPY_FLOAT, CAST_KIND_SIGNED
 from bindings.sequential_admission_door import _one_of
 from providers.python.forecast_owner_pyapi_unpack import forecast_commit
-from bindings.native_prepared_owner_unpack import prepared_get
-from bindings.tsa_arima_resident_unpack import (
-    arima_resident_hit,
-    arima_resident_call,
+from bindings.member_held_view_door import member_held_view
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.tsa_arima_held_door import arima_held_keys, arima_held_words, arima_held_import
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_PREDICT, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN,
 )
-from bindings.tsa_arima_resident_pack import (
-    ARIMA_RESIDENT_SLOT,
-    arima_resident_mint,
-)
-from arima.tsa_arima_resident_run import arima_resident_words
 from bindings.tsa_keys_unpack import tsa_keys
 from bindings.py_balanced import py_item
 from bindings.tsa_arima_route_unpack import arima_device_admit, autoarima_route
-from bindings.tsa_hw_route_unpack import TsaHwCall, tsa_hw_resident_handle
-from core.arima_run import arima_forecast_run, arima_predict_run
+from bindings.tsa_hw_route_unpack import TsaHwCall
 from core.device_route import DeviceRoute, DEVICE_INSTALL
 from providers.python.device_route_boundary_door import device_route_clear
 
@@ -248,43 +243,44 @@ def autoarima_forecast(model: PythonObject, args: PythonObject, context: PythonO
             routed = True
         var part = classical_typed(Python.tuple(rows, steps), "<f4", context)
         var part_address = Int(py=classical_address(part))
-        # The group model's resident fitted state (lane ne1-a-decomp-tsa,
-        # N029): its y and parameters are uploaded once per fit, the record
-        # shared with ARIMA.predict (bindings/tsa_arima_resident.mojo); a
-        # binding without the resident entries keeps the per-call upload.
+        # THE HOLD (lane typed-core-L7, wave 5; was the `tsa_arima_resident_v1` record of lane ne1-a-decomp-tsa):
+        # the group model's ARIMA member state, the one its own predict holds (bindings/tsa_arima_held_door.mojo):
+        # keyed on the identities of its `_y`, `params_` and `_exog` and the plan words the record compared; a
+        # MISS imports them borrowed (the addresses admitted above), freezing them where the record froze them
+        # (a resident route, freezable arrays); a HIT predicts on the held state, resident where the record was.
         var member = fitted[group]
-        var resident_words = arima_resident_words(rows, n_obs, order_words, k, 0)
-        var resident_mods = NativeModules()
-        var record = prepared_get(resident_mods, ARIMA_RESIDENT_SLOT, member)
-        var handle = -1
-        if record is not None:
-            handle = arima_resident_hit(record, state, call, resident_words)
-        if handle < 0:
-            record = arima_resident_mint(member, state, call, resident_words, y.source.addr, y.source.addr,
-                                         params.source.addr)
-            if record is not None:
-                handle = tsa_hw_resident_handle(record[3])
-        if handle >= 0:
-            # n_exog is zero: the output supplies a live unused future pointer.
-            arima_resident_call(call, handle, part_address, part_address, start, end, steps, not prediction)
+        var y_obj = py_item(state, nk[].k__y)
+        var params_obj = py_item(state, nk[].k_params_)
+        var ex_obj = py_get(state, nk[].k__exog, PythonObject(None))
+        var views = arima_held_keys(y_obj, params_obj, ex_obj)
+        var key = arima_held_words(rows, n_obs, 0, k, order_words)
+        var held = member_held_view(member, call.owner, context, views, key)
+        var plan: MemberPlan
+        var handle: Int
+        var keeper: PythonObject
+        if held.published:
+            plan = held.plan.copy()
+            handle = held.state
+            keeper = held.keeper
         else:
-            # n_exog is zero: y supplies a live unused pointer for the two exog slots.
-            var route = call.route
-            var y_address = y.source.addr
-            var params_address = params.source.addr
-            var py = Python()
-            try:
-                with GILReleased(py):
-                    if prediction:
-                        _ = arima_predict_run(route, y_address, y_address, y_address, params_address, part_address,
-                                              rows, n_obs, start, end, order_words, k, 0)
-                    else:
-                        _ = arima_forecast_run(route, y_address, y_address, y_address, params_address, part_address,
-                                               rows, n_obs, steps, order_words, k, 0)
-            finally:
-                _ = part
-                _ = call.owner  # the route owner pins the image through the call
-        _ = record  # the record (and its lifetime owner) outlive the query
+            # n_exog is zero: y supplies a live unused pointer for the regressors' slot.
+            keeper = arima_held_import(member, call, context, order_words, k, rows, n_obs, 0, complexity, y_obj,
+                params_obj, ex_obj, y.source.addr, params.source.addr, y.source.addr, Python.tuple(), views^, key^)
+            var native = keeper.downcast_value_ptr[MemberHeldOwner]()
+            plan = native[].plan.copy()
+            handle = native[].state
+        var mc = MemberCall(plan.route, handle)
+        mc.dst = MemberMatrix(part_address, rows, steps)
+        mc.flags = (MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN) if prediction else MEMBER_SERIES_MAJOR
+        mc.classes = start
+        var py = Python()
+        try:
+            with GILReleased(py):
+                _ = member_call(plan.member, MEMBER_OP_PREDICT, mc)
+        finally:
+            _ = part
+            _ = call.owner  # the route owner pins the image through the call
+        _ = keeper  # the owner (the state, its borrowed arrays and the route image) outlives the query
         # The connected base scatter owns bounds validation and finished-result
         # assembly on its compiled target; no Python indexing or data loops.
         _ = py_call_typed(py_item(context, nk[].k_base_scatter_rows_bytes), part_address, ids.source.addr, rows,
