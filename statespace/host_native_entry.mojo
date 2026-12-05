@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE STATE-SPACE HOST IMAGE'S TYPED TABLE (lane typed-core-L9, wave 6): one operation, RUN of one request on the
 host column (statespace/request.mojo `ss_request_read` over the door's words, then statespace/host.mojo
-`ss_run_host`, the filters split across the host's cores there), the body the by-name `x_statespace_run` export
-runs. A GPU image's door reaches it for device="cpu" beside a GPU set, with the GIL released, instead of a by-name
+`ss_run_host`, the filters split across the host's cores there; the by-name `x_statespace_run` export of the same
+body is deleted, lane FW-FN1 wave 6). A GPU image's door reaches it for device="cpu" beside a GPU set, with the GIL released, instead of a by-name
 attribute read and a call with two boxed integers whose returned error text the door raised. Request: a [words
 address], p [word count]; the entry answers 0. A refusal propagates as the native error: the same words. RUN only:
 no Python object, no Python import. The slot's name is this image's own (the host image of either mode lives beside

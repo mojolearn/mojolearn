@@ -2728,7 +2728,7 @@ FAMILIES = (
             "rand_score",  # roc_auc_score, precision_recall_curve: deleted (lane typed-core-L8 wave 4f)
             # mean_squared_error, mean_absolute_error, root_mean_squared_error: deleted (lane typed-core-L8 wave 4g;
             # the regression default table, core/metrics_entry_table.mojo)
-            "log_loss", "confusion_matrix", "precision_recall_fscore",
+            "log_loss",  # confusion_matrix, precision_recall_fscore: deleted (lane FW-MS wave 6; the cluster table)
             "fowlkes_mallows_score",  # entropy, kl_divergence, trustworthiness: deleted (lane typed-core-L8 wave 4f; the cluster table)
             "accuracy_score_weighted", "r2_score_weighted",
         ),

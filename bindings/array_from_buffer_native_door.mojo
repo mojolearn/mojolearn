@@ -11,6 +11,7 @@ from bindings.py_typed_call import py_call_typed, typed_python_error
 from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setitem
 from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter, AdmittedBorrowedBuffer
 from bindings.array_keys_unpack import array_keys
+from bindings.native_owner_registry_unpack import registered_native_owner_pins
 from bindings.py_balanced import py_item
 from bindings.native_array_storage_admission_door import (
     array_storage_namespace as _namespace, array_storage_class, array_storage_admit,
@@ -117,6 +118,8 @@ def array_from_buffer(cls: PythonObject, obj: PythonObject, context: PythonObjec
     var b = builtin_types()
     var store = obj
     var base = PythonObject(None)
+    # The registered owner of a public fitted view's words (below); None for every other source.
+    var owner_pin = PythonObject(None)
     var captured = Python.dict()
     var is_array = _is_array_class(py_type(obj), context)
     if is_array:
@@ -127,8 +130,16 @@ def array_from_buffer(cls: PythonObject, obj: PythonObject, context: PythonObjec
         store = py_item(captured, nk[].k__store)
         if store is None:
             store = py_item(captured, nk[].k__mv)
-            if py_type(store) is not b[].t_memoryview or store.obj is None:
+            if py_type(store) is not b[].t_memoryview:
                 raise Error("TypeError: Array.from_buffer needs retained native backing storage")
+            if store.obj is None:
+                # A public fitted VIEW (bindings/member_view_array_pack.mojo and its kin): its words are owned by
+                # its `_pin`, an exact registered native owner (the estimator's MemberHeldOwner). The result is a
+                # view of the same form: no `_store`, that owner as `_pin`, `obj` as `_base` (audit lane ARL,
+                # wave 6: refused here before; the old doors' Arrays had a `_store`). Refusal path only.
+                owner_pin = py_item(captured, nk[].k__pin)
+                if owner_pin is None or not registered_native_owner_pins(py_type(owner_pin)):
+                    raise Error("TypeError: Array.from_buffer needs retained native backing storage")
         base = obj
     _admit_buffer(store, context)
     # The first native memoryview captures exporter metadata and pins its owner.
@@ -212,9 +223,9 @@ def array_from_buffer(cls: PythonObject, obj: PythonObject, context: PythonObjec
     var result = native_storage_allocate(cls)
     # p3-array-arena: the fixed member slots written straight through the
     # retained setters, in the old order (no field dict, no key list).
-    _ = py_call(py_item(slots, nk[].k__store).__set__, result, store)
+    _ = py_call(py_item(slots, nk[].k__store).__set__, result, store if owner_pin is None else PythonObject(None))
     _ = py_call(py_item(slots, nk[].k__base).__set__, result, base)
-    _ = py_call(py_item(slots, nk[].k__pin).__set__, result, pin)
+    _ = py_call(py_item(slots, nk[].k__pin).__set__, result, pin if owner_pin is None else owner_pin)
     _ = py_call(py_item(slots, nk[].k__mv).__set__, result, view)
     _ = py_call(py_item(slots, nk[].k__addr).__set__, result, PythonObject(address))
     _ = py_call(py_item(slots, nk[].k__readonly).__set__, result, PythonObject(readonly))

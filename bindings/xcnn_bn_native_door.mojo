@@ -15,7 +15,7 @@ from bindings.xcnn_common_door import (
     xcnn_device_word,
     XCNN_F_LAYER_IO, xcnn_builtins, xcnn_entries, xcnn_word, xcnn_ptr, xcnn_mixed, xcnn_idn, xcnn_resident, xcnn_shape,
     xcnn_size, xcnn_tuple, xcnn_is_t, xcnn_on_dev, xcnn_new, xcnn_host_f32, xcnn_f32, xcnn_reshape, xcnn_addr,
-    xcnn_dev, xcnn_dev_get, xcnn_dev_upload, xcnn_dev_has, xcnn_dev_handle, xcnn_download, xcnn_slice_f32, xcnn_put_f32,
+    xcnn_dev, xcnn_dev_get, xcnn_dev_has, xcnn_dev_handle, xcnn_download, xcnn_slice_f32, xcnn_put_f32,
     xcnn_shape_text,
 )
 from bindings.mode_metadata_native_door import _fields
@@ -28,10 +28,12 @@ from bindings.xcnn_common_door import xcnn_plain_scalar, xcnn_exact, xcnn_dev_ge
 from std.python._cpython import GILReleased
 from x_cnn.door_run import xcnn_run_fill_f32
 from x_cnn.bn_run import (
-    BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_untracked_running, bn_run_check_channels,
-    bn_run_host_dims, bn_run_check_saved, bn_run_check_nonneg, bn_run_forward, bn_run_forward_m, bn_run_backward,
-    bn_run_flags, bn_run_dx_shape_check,
+    BnSettings, BnAuxFill, bn_run_prep, bn_run_aux_count, bn_run_check_channels,
+    bn_run_host_dims, bn_run_check_saved, bn_run_check_nonneg, bn_run_forward_host_filled, bn_run_forward_m_filled,
+    bn_run_backward_routed, bn_run_dx_shape_check,
 )
+from bindings.admitted_sequence_door import admit_nd_f32
+from bindings.sequential_inputs_door import sequential_input
 from bindings.xcnn_keys_unpack import (
     xcnn_keys, XCNN_OPN_BN_BACKWARD, XCNN_OPN_BN_FIT, XCNN_OPN_BN_FORWARD, XCNN_OPN_BN_GRAD_GET,
     XCNN_OPN_BN_GRAD_SET, XCNN_OPN_BN_INIT, XCNN_OPN_BN_RUNNING_GET, XCNN_OPN_BN_RUNNING_SET, XCNN_OPN_BN_TRAIN,
@@ -174,9 +176,38 @@ def _grads_host(fields: PythonObject, context: PythonObject) raises:
 
 # ---------------------------------------------------------------- one forward
 
-def _prep(fields: PythonObject, need_running: Bool, context: PythonObject) raises -> PythonObject:
+@fieldwise_init
+struct _BnPrepared(Movable):
+    """`_prep`'s answer (UNPACK): the fresh zeroed aux block, the running
+    block (or None), the admitted gamma and beta (kept alive through the
+    forward's run), the batch-statistics word, and the aux words the run
+    writes (x_cnn/bn_run.mojo `BnAuxFill`)."""
+    var aux: PythonObject
+    var running: PythonObject
+    var weight: PythonObject
+    var bias: PythonObject
+    var batch_stats: Bool
+    var fill: BnAuxFill
+
+
+def _admit_words(source: PythonObject, count: Int, name: String, context: PythonObject) raises -> PythonObject:
+    """The admission half of `xcnn_put_f32` (the same calls, refusal text
+    and exception): `source` as float32 words, cast as NumPy assignment
+    casts it, refused unless it holds `count` values. Its copy into the aux
+    block is the forward's run (`bn_run_aux_fill`)."""
+    var a = admit_nd_f32(sequential_input(source, context), name, False, context)
+    if Int(py=a.size) != count:
+        raise Error("ValueError: could not broadcast " + name + " into shape (" + String(count) + ",)")
+    return a
+
+
+def _prep(fields: PythonObject, need_running: Bool, context: PythonObject) raises -> _BnPrepared:
     """`_prep(n, c, hw, need_running)`: (aux, running or None, batch_stats);
-    the batch counter moves here."""
+    the batch counter moves here. Lane FW-CNN (wave 6): the aux writes (the
+    head, gamma, beta, an untracked layer's unit variances) are the
+    forward's run (x_cnn/bn_run.mojo `bn_run_aux_fill`, called inside the
+    forward's one call); this admits and allocates, in the old order (the
+    counter is written before any refusal, as before)."""
     var nk = xcnn_keys()
     var c = Int(py=py_item(fields, nk[].k_num_features))
     var training = _truth(py_item(fields, nk[].k_training))
@@ -193,19 +224,21 @@ def _prep(fields: PythonObject, need_running: Bool, context: PythonObject) raise
         _set(fields, "num_batches_tracked_", PythonObject(prep.tracked))
     var batch_stats = prep.batch_stats
     var aux = xcnn_host_f32([bn_run_aux_count(c)], context)
-    bn_run_aux_head(Int(py=xcnn_addr(aux)), settings.eps, prep.factor)
-    _ = aux  # keep the Python object alive through the native writes above
-    xcnn_put_f32(aux, 2 + 5 * c, py_item(fields, nk[].k_weight_), c, "weight_", context)
-    xcnn_put_f32(aux, 2 + 6 * c, py_item(fields, nk[].k_bias_), c, "bias_", context)
+    var weight = _admit_words(py_item(fields, nk[].k_weight_), c, "weight_", context)
+    var bias = _admit_words(py_item(fields, nk[].k_bias_), c, "bias_", context)
     var running = PythonObject(None)
+    var untracked = 0
     if need_running:
         if track:
             running = _running(fields, context)
         else:
             running = xcnn_host_f32([2 * c], context)
-            bn_run_untracked_running(Int(py=xcnn_addr(running)), c)
-            _ = running  # keep the Python object alive through the native writes above
-    return Python.tuple(aux, running, batch_stats)
+            untracked = Int(py=xcnn_addr(running))
+    # the old copies read the admitted words only when c > 0 (`xcnn_put_f32`)
+    var w_addr = Int(py=xcnn_addr(weight)) if c else 0
+    var b_addr = Int(py=xcnn_addr(bias)) if c else 0
+    var fill = BnAuxFill(Int(py=xcnn_addr(aux)), settings.eps, prep.factor, w_addr, b_addr, untracked, c)
+    return _BnPrepared(aux, running, weight, bias, batch_stats, fill^)
 
 
 def _finish(fields: PythonObject, running: PythonObject, context: PythonObject) raises:
@@ -214,13 +247,15 @@ def _finish(fields: PythonObject, running: PythonObject, context: PythonObject) 
         _set_running(fields, running, context)
 
 
-def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObject, xh: PythonObject, yh: PythonObject,
-                 n: Int, c: Int, hw: Int, dev_y: Bool, context: PythonObject) raises -> PythonObject:
-    """`_forward_res`: G3, the running statistics and aux resident."""
+def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObject, xh: PythonObject, x_src: Int,
+                 x_count: Int, yh: PythonObject, n: Int, c: Int, hw: Int, dev_y: Bool,
+                 context: PythonObject) raises -> PythonObject:
+    """`_forward_res`: G3, the running statistics and aux resident. `x_src`:
+    the host x the run uploads into resident `xh` first (0: `xh` holds x)."""
     var dev = xcnn_dev(layer, entries, context)
     var prepared = _prep(fields, False, context)
-    var aux = prepared[0]
-    var batch_stats = Bool(py=prepared[2])
+    var aux = prepared.aux
+    var batch_stats = prepared.batch_stats
     var nk = xcnn_keys()
     var k = 1 - Int(py=py_get(fields, nk[].k__aux_k, PythonObject(1)))
     var name = "aux" + String(k)
@@ -234,18 +269,33 @@ def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObjec
     # more entry crossing and one more wait per forward)
     var ah = xcnn_dev_get_f(fields, entries, name, bn_run_aux_count(c), context)   # `fields` is this layer's
     var run_dev = py_get(fields, nk[].k__run_dev)
-    if run_dev is None or run_dev is not dev or not xcnn_dev_has(dev, "running"):
-        var r = _running(fields, context)
-        _ = xcnn_dev_upload(layer, entries, "running", r, context)
-        _set(fields, "_run_dev", dev)
+    # The running block's upload (it was `xcnn_dev_upload`: the table's array
+    # of its size, then its own entry crossing) is the run's: the array is
+    # allocated here, the words go up inside the one call below.
+    var r = PythonObject(None)
+    var r_src = 0
+    var r_count = 0
+    var uploads = run_dev is None or run_dev is not dev or not xcnn_dev_has(dev, "running")
+    if uploads:
+        r = _running(fields, context)
+        r_count = Int(py=r.size)
+        _ = xcnn_dev_get_f(fields, entries, "running", r_count, context)
+        r_src = xcnn_ptr(r)
     var rh = xcnn_dev_handle(dev, "running")
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(yh), xcnn_word(rh), xcnn_word(ah), xcnn_ptr(aux)]
     var py = Python()
     with GILReleased(py):
-        bn_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 15 if dev_y else 13, n, c, hw, batch_stats,
-                         addrs[4])
+        bn_run_forward_m_filled(key, prepared.fill, x_src, x_count, addrs[0], addrs[1], r_src, r_count, addrs[2],
+                                addrs[3], 15 if dev_y else 13, n, c, hw, batch_stats, addrs[4])
     _ = aux  # keep the host block alive through the native call above (its copy is enqueued there)
+    _ = r  # the running block the run uploaded
+    _ = prepared.weight  # the admitted gamma / beta the run copied
+    _ = prepared.bias
+    if uploads:
+        # set after the run (before, it was set between the upload and the
+        # entry): a run that raised leaves no claim of a resident copy
+        _set(fields, "_run_dev", dev)
     if _truth(py_item(fields, nk[].k_training)):
         _set(fields, "_run_stale", PythonObject(True))
     _set(fields, "_aux_k", PythonObject(k))
@@ -259,21 +309,34 @@ def _forward_res(layer: PythonObject, fields: PythonObject, entries: PythonObjec
 def xcnn_bn_forward_dev(layer: PythonObject, fields: PythonObject, entries: PythonObject, xh: PythonObject, yh: PythonObject,
                  n: Int, c: Int, hw: Int, dev_y: Bool, context: PythonObject) raises -> PythonObject:
     """`_forward_dev`: resident x into resident y (or a host y)."""
+    return _bn_forward_dev_src(layer, fields, entries, xh, 0, 0, yh, n, c, hw, dev_y, context)
+
+
+def _bn_forward_dev_src(layer: PythonObject, fields: PythonObject, entries: PythonObject, xh: PythonObject,
+                        x_src: Int, x_count: Int, yh: PythonObject, n: Int, c: Int, hw: Int, dev_y: Bool,
+                        context: PythonObject) raises -> PythonObject:
+    """`xcnn_bn_forward_dev` with a host x (`x_src`, `x_count` words) that
+    the forward's one call uploads into resident `xh` first; `x_src` 0: `xh`
+    already holds x (lane FW-CNN, wave 6: the upload was its own crossing,
+    `xcnn_dev_upload`, before this call)."""
     var nk = xcnn_keys()
     if _truth(py_item(fields, nk[].k_track_running_stats)) and xcnn_resident(entries, context):
-        return _forward_res(layer, fields, entries, xh, yh, n, c, hw, dev_y, context)
+        return _forward_res(layer, fields, entries, xh, x_src, x_count, yh, n, c, hw, dev_y, context)
     _set(fields, "_aux_dev", PythonObject(None))
     var prepared = _prep(fields, True, context)
-    var aux = prepared[0]
-    var running = prepared[1]
-    var batch_stats = Bool(py=prepared[2])
+    var aux = prepared.aux
+    var running = prepared.running
+    var batch_stats = prepared.batch_stats
     var key = xcnn_ref(entries)
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(yh), xcnn_ptr(running), xcnn_ptr(aux)]
     var py = Python()
     with GILReleased(py):
-        bn_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 3 if dev_y else 1, n, c, hw, batch_stats, 0)
+        bn_run_forward_m_filled(key, prepared.fill, x_src, x_count, addrs[0], addrs[1], 0, 0, addrs[2], addrs[3],
+                                3 if dev_y else 1, n, c, hw, batch_stats, 0)
     _ = running  # keep the Python object alive through the native call above
     _ = aux  # keep the Python object alive through the native call above
+    _ = prepared.weight  # the admitted gamma / beta the run copied
+    _ = prepared.bias
     _finish(fields, running, context)
     _set(fields, "_aux", aux)
     _set(fields, "_mode", PythonObject(batch_stats))
@@ -326,8 +389,13 @@ def _bn_forward_admitted(layer: PythonObject, fields: PythonObject, x: PythonObj
     var b = xcnn_entries(layer, fields, context)
     var y = xcnn_host_f32([n, c, hw], context)
     if xcnn_mixed(b):
-        var xh = xcnn_dev_upload(layer, b, "x", x3, context)
-        _ = xcnn_bn_forward_dev(layer, fields, b, xh, xcnn_addr(y), n, c, hw, False, context)
+        # x's resident array (the table's, of x's size, as `xcnn_dev_upload`
+        # took it); its upload is the first step of the forward's one call
+        var x_count = Int(py=x3.size)
+        var xh = xcnn_dev_get_f(fields, b, "x", x_count, context)
+        var x_src = xcnn_ptr(x3)
+        _ = _bn_forward_dev_src(layer, fields, b, xh, x_src, x_count, xcnn_addr(y), n, c, hw, False, context)
+        _ = x3  # the host x the run uploaded
         _ = y  # keep the Python object alive through the native call above
         _set(fields, "_xdev", xh)
         _set(fields, "_x", PythonObject(None))
@@ -335,16 +403,19 @@ def _bn_forward_admitted(layer: PythonObject, fields: PythonObject, x: PythonObj
         _set(fields, "_xdev_dev", xcnn_dev(layer, b, context))
         return _host_result(y, shape)
     var prepared = _prep(fields, True, context)
-    var aux = prepared[0]
-    var running = prepared[1]
-    var batch_stats = Bool(py=prepared[2])
+    var aux = prepared.aux
+    var running = prepared.running
+    var batch_stats = prepared.batch_stats
     var key = xcnn_ref(b)
-    var addrs: List[Int] = [xcnn_ptr(x3), xcnn_ptr(y), xcnn_ptr(running), xcnn_ptr(aux)]
+    # the aux block's address is the fill's (`_prep`), read once
+    var addrs: List[Int] = [xcnn_ptr(x3), xcnn_ptr(y), xcnn_ptr(running)]
     var py = Python()
     with GILReleased(py):
-        bn_run_forward(key, addrs[0], addrs[1], addrs[2], addrs[3], n, c, hw, batch_stats)
+        bn_run_forward_host_filled(key, prepared.fill, addrs[0], addrs[1], addrs[2], n, c, hw, batch_stats)
     _ = running  # keep the Python object alive through the native call above
     _ = aux  # keep the Python object alive through the native call above
+    _ = prepared.weight  # the admitted gamma / beta the run copied
+    _ = prepared.bias
     _ = y  # keep the Python object alive through the native call above
     _ = x3  # keep the Python object alive through the native call above
     _finish(fields, running, context)
@@ -408,12 +479,12 @@ def _backward_execute(layer: PythonObject, fields: PythonObject, entries: Python
     if (dev_x and ad is not None and py_item(_fields(ad[0]), nk[].k_b) is py_item(entries, nk[].k_module)
             and _truth(py_item(fields, nk[].k_track_running_stats)) and xcnn_resident(entries, context)):
         _set(fields, "_g_dev", PythonObject(None))
-        var flags = 8 | bn_run_flags(True, dev_g, dev_dx)
         var key = xcnn_ref(entries)
         var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_word(ad[1])]
         var py = Python()
         with GILReleased(py):
-            bn_run_backward(key, addrs[0], addrs[1], addrs[2], addrs[3], flags, True, shape, c, stats)
+            bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], True, True, dev_g, dev_dx, shape, c,
+                                   stats)
         _set(fields, "_g_dev", ad)
         return
     var original = xcnn_f32(py_item(fields, nk[].k__aux), "saved batch normalization aux", context)
@@ -424,8 +495,8 @@ def _backward_execute(layer: PythonObject, fields: PythonObject, entries: Python
     var addrs: List[Int] = [xcnn_word(xh), xcnn_word(gh), xcnn_word(dxh), xcnn_ptr(aux)]
     var py = Python()
     with GILReleased(py):
-        bn_run_backward(key, addrs[0], addrs[1], addrs[2], addrs[3], bn_run_flags(dev_x, dev_g, dev_dx),
-                        dev_x or dev_g or dev_dx, shape, c, stats)
+        bn_run_backward_routed(key, addrs[0], addrs[1], addrs[2], addrs[3], False, dev_x, dev_g, dev_dx, shape, c,
+                               stats)
     _ = aux  # keep the Python object alive through the native call above
     _backward_grads(fields, aux, c, context)
 

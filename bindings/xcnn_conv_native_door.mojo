@@ -31,12 +31,14 @@ from x_cnn.conv_run import (
     conv_run_check_weight, conv_run_pad_params, conv_run_row_width, conv_run_tail_size, conv_run_spatial,
     conv_run_check_ncl, conv_run_check_ncl_grad, conv_run_four, conv_run_three, conv_run_check_relu,
     conv_run_check_block_grad, conv_run_check_identity, conv_run_take_channels, conv_run_put_channels,
-    conv_run_copy_words, conv_run_pad_forward, conv_run_pad_backward, conv_run_pad_m, conv_run_forward,
+    conv_run_copy_words, conv_run_forward,
     conv_run_forward_m, conv_run_backward, conv_run_backward_m, conv_run_chan_copy_m, conv_run_map2_m,
     conv_run_relu_forward, conv_run_relu_backward, conv_run_add,
 )
-from x_cnn.conv_groups_run import (
-    conv_groups_forward_host, conv_groups_backward_host, conv_groups_forward_dev, conv_groups_backward_dev,
+from x_cnn.conv_layer_run import (
+    conv_layer_forward_host_run, conv_layer_backward_host_run, conv_layer_forward_dev_run,
+    conv_layer_groups_forward_dev_run, conv_layer_backward_dev_run, conv_layer_groups_backward_dev_run,
+    conv_layer_block_conv_run, conv_layer_sum_relu_run, conv_layer_block_relu_grad_run,
 )
 from bindings.py_optional import py_present
 from bindings.xcnn_keys_unpack import (
@@ -283,14 +285,14 @@ def _conv_backward_host(layer: PythonObject, fields: PythonObject, entries: Pyth
     var expected = _conv_out(fields, xs)
     conv_run_check_grad(xcnn_shape(g), expected)
     var py = Python()
+    # UNPACK: the padded copy and its pad words (the pad, the convolution and the pad's backward are one run below;
+    # lane FW-CNN wave 6: three crossings before, the pad words built twice from the same shape)
+    var explicit = _explicit(fields)
     var xp = x
-    if _explicit(fields):
+    var pad_words = List[Int]()
+    if explicit:
         xp = xcnn_host_f32(_padded(fields, xs), context)
-        var pad_addrs: List[Int] = [xcnn_ptr(x), xcnn_ptr(xp)]
-        var pad_words = _pad_params(layer, fields, xs, -1)
-        var pad_key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_run_pad_forward(pad_key, pad_addrs[0], pad_addrs[1], pad_words)
+        pad_words = _pad_params(layer, fields, xs, -1)
     var ps = xcnn_shape(xp)
     var prm = _conv_params(fields, ps)
     var nk = xcnn_keys()
@@ -305,25 +307,27 @@ def _conv_backward_host(layer: PythonObject, fields: PythonObject, entries: Pyth
     var dw = xcnn_host_f32(ws, context)
     var db = xcnn_host_f32([og * groups], context)
     var per = xcnn_size(ws) // groups
+    var dx = dxp
+    if explicit:
+        dx = xcnn_host_f32(xs, context)   # the pad's backward stores into it (allocated after the run before)
     var key = xcnn_ref(entries)
-    # RUN: every group in one typed call over whole buffers (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6:
-    # was a door loop allocating Python Arrays per group for the channels, weight slice and gradient pieces)
-    var addrs: List[Int] = [xcnn_ptr(xp), xcnn_ptr(w), xcnn_ptr(g), xcnn_ptr(dxp), xcnn_ptr(dw), xcnn_ptr(db)]
+    # RUN, one typed call (x_cnn/conv_layer_run.mojo): the pad, every group over whole buffers
+    # (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop allocating Python Arrays per group),
+    # then the pad's backward
+    var x_addr = xcnn_ptr(x)
+    var xp_addr = xcnn_ptr(xp) if explicit else x_addr   # xp is x without explicit padding
+    var dxp_addr = xcnn_ptr(dxp)
+    var dx_addr = xcnn_ptr(dx) if explicit else dxp_addr
+    var addrs: List[Int] = [xcnn_ptr(w), xcnn_ptr(g), xcnn_ptr(dw), xcnn_ptr(db)]
     var gs = xcnn_shape(g)
     with GILReleased(py):
-        conv_groups_backward_host(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], ps, gs, groups, cg,
-                                  og, per, prm)
-    _ = xp  # keep the Python objects alive through the native call above
-    var dx = dxp
-    if _explicit(fields):
-        dx = xcnn_host_f32(xs, context)
-        var back_addrs: List[Int] = [xcnn_ptr(dxp), xcnn_ptr(dx)]
-        var back_words = _pad_params(layer, fields, xs, -1)
-        with GILReleased(py):
-            conv_run_pad_backward(key, back_addrs[0], back_addrs[1], back_words)
-        # The raw address does not retain its padded-gradient buffer. Keep
-        # its owner through the native upload/read before returning new dx.
-        _ = dxp
+        conv_layer_backward_host_run(key, x_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], dxp_addr,
+                                     addrs[2], addrs[3], dx_addr, ps, gs, groups, cg, og, per, prm)
+    # The raw addresses do not retain their buffers: their owners are named
+    # again after the call (the padded input, the padded gradient).
+    _ = xp
+    _ = dxp
+    _ = dx
     _set(fields, "_x", x)
     _set(fields, "_xp", xp)
     _save_gradients(fields, dw, db, context)
@@ -343,7 +347,12 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
     _check_x(fields, xs)
     var shape = _conv_out(fields, xs)
     conv_run_check_grad(xcnn_shape(grad), shape)
-    var xp = _pad_t(layer, fields, entries, source, context)
+    # UNPACK: the padded copy, the padded gradient and (explicit padding) the input gradient are allocated here, the
+    # two pads' words built; the pad, the backward and the pad's backward are ONE run per route below
+    # (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6: three crossings before)
+    var explicit = _explicit(fields)
+    var pad_words = List[Int]()
+    var xp = _pad_t(layer, fields, entries, source, explicit, pad_words, context)
     var ps = xcnn_shape(xp)
     var prm = _conv_params(fields, ps)
     var dxp = xcnn_out_new(entries, ps, context)
@@ -358,18 +367,28 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
     conv_run_check_weight(ws, outc, inc // groups, k)
     var dw = xcnn_host_f32(ws, context)
     var db = xcnn_host_f32([outc], context)
+    var dx = dxp
+    var pad_back = List[Int]()
+    if explicit:
+        dx = xcnn_out_new(entries, xs, context)   # the pad's backward stores every word (allocated after it before)
+        pad_back = _pad_params(layer, fields, xs, 1)
+    var x_word = xcnn_word(source.h)
+    var xp_word = xcnn_word(xp.h) if explicit else x_word   # xp is the source without explicit padding
+    var dxp_word = xcnn_word(dxp.h)
+    var dx_word = xcnn_word(dx.h) if explicit else dxp_word
     var py = Python()
     if groups == 1 and xcnn_resident(entries, context):
         var pair = _res_w_values(layer, fields, entries, values, context)
         var pw = pair[0]
         var gwh = xcnn_dev_get(layer, entries, "gw", xcnn_size(ws), context)
         var gbh = xcnn_dev_get(layer, entries, "gb", outc, context)
-        var addrs: List[Int] = [xcnn_word(xp.h), xcnn_word(pw) if pw is not None else xcnn_ptr(w),
-                                xcnn_word(grad.h), xcnn_word(dxp.h), xcnn_word(gwh), xcnn_word(gbh)]
+        var addrs: List[Int] = [xcnn_word(pw) if pw is not None else xcnn_ptr(w),
+                                xcnn_word(grad.h), xcnn_word(gwh), xcnn_word(gbh)]
         var dev_word = 63 if pw is not None else 61
         var key = xcnn_ref(entries)
         with GILReleased(py):
-            conv_run_backward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], dev_word, prm)
+            conv_layer_backward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], dxp_word,
+                                        addrs[2], addrs[3], dev_word, prm, dx_word, pad_back)
         var dev = xcnn_dev(layer, entries, context)
         _set(fields, "_gw_dev", Python.tuple(dev, gwh))
         _set(fields, "_gw_1d", PythonObject(False))
@@ -378,12 +397,13 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
             _set(fields, "grad_bias_", _zeros([outc], context))
     elif groups == 1:
         var pw = _pinned(fields, entries, "weight_", xcnn_size(ws))
-        var addrs: List[Int] = [xcnn_word(xp.h), xcnn_word(pw) if pw is not None else xcnn_ptr(w),
-                                xcnn_word(grad.h), xcnn_word(dxp.h), xcnn_ptr(dw), xcnn_ptr(db)]
+        var addrs: List[Int] = [xcnn_word(pw) if pw is not None else xcnn_ptr(w),
+                                xcnn_word(grad.h), xcnn_ptr(dw), xcnn_ptr(db)]
         var dev_word = 15 if pw is not None else 13
         var key = xcnn_ref(entries)
         with GILReleased(py):
-            conv_run_backward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], addrs[4], addrs[5], dev_word, prm)
+            conv_layer_backward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], dxp_word,
+                                        addrs[2], addrs[3], dev_word, prm, dx_word, pad_back)
         _save_gradients(fields, dw, db, context)
     else:
         var og = outc // groups
@@ -392,33 +412,24 @@ def _conv_backward_tensor(layer: PythonObject, fields: PythonObject, entries: Py
         var gg = xcnn_dev_get(layer, entries, "gg", xcnn_size(shape) // groups, context)
         var dxg = xcnn_dev_get(layer, entries, "dxg", xcnn_size(ps) // groups, context)
         # the handle words are the same for every group
-        var xw = xcnn_word(xp.h)
         var xgw = xcnn_word(xg)
         var gw = xcnn_word(grad.h)
         var ggw = xcnn_word(gg)
         var dxgw = xcnn_word(dxg)
-        var dxw = xcnn_word(dxp.h)
         var key = xcnn_ref(entries)
-        # RUN: every group in one typed call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
+        # every group in the same call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
         # copying each group's weight slice into a new host Array and its gradients through fresh pieces), the weight
         # read and the gradients written in place in their rows
         var hosts: List[Int] = [xcnn_ptr(w), xcnn_ptr(dw), xcnn_ptr(db)]
         with GILReleased(py):
-            conv_groups_backward_dev(key, xw, xgw, gw, ggw, dxgw, dxw, hosts[0], hosts[1], hosts[2], ps, shape, inc,
-                                     outc, groups, og, per, prm)
+            conv_layer_groups_backward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, gw, ggw, dxgw,
+                                               dxp_word, hosts[0], hosts[1], hosts[2], ps, shape, inc, outc, groups,
+                                               og, per, prm, dx_word, pad_back)
         # the weight snapshot (a converted copy when weight_ was not float32 C order) is read by address inside the
         # call above: named again here (the old per-group loop named it in every iteration)
         _ = w
         _save_gradients(fields, dw, db, context)
-    var dx = dxp
-    if _explicit(fields):
-        dx = xcnn_out_new(entries, xs, context)
-        var pad_src = xcnn_word(dxp.h)
-        var pad_dst = xcnn_word(dx.h)
-        var pad_words = _pad_params(layer, fields, xs, 1)
-        var pad_key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_run_pad_m(pad_key, pad_src, pad_dst, 3, pad_words)
+    _ = dxp  # the padded gradient the run read by handle word (dx is a new tensor when padding is explicit)
     _set(fields, "_x", source)
     _set(fields, "_xp", xp)
     _ = w
@@ -649,20 +660,18 @@ def _res_ok(fields: PythonObject, entries: PythonObject, x: PythonObject, contex
     return True
 
 
-def _pad_t(layer: PythonObject, fields: PythonObject, entries: PythonObject, x: PythonObject,
-           context: PythonObject) raises -> PythonObject:
-    """`Conv2d._pad_t`: the explicitly padded resident copy, or x."""
-    if not _explicit(fields):
+def _pad_t(layer: PythonObject, fields: PythonObject, entries: PythonObject, x: PythonObject, explicit: Bool,
+           mut pad_words: List[Int], context: PythonObject) raises -> PythonObject:
+    """`Conv2d._pad_t`'s UNPACK half: the explicitly padded resident copy
+    (allocated here; every word is stored by the pad) and its pad words in
+    `pad_words`, or x (words left empty). The pad itself is the first step
+    of the caller's one run (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6:
+    it was its own crossing here)."""
+    if not explicit:
         return x
     var xs = xcnn_shape(x)
     var xp = xcnn_out_new(entries, _padded(fields, xs), context)   # the pad stores every word
-    var pad_src = xcnn_word(x.h)
-    var pad_dst = xcnn_word(xp.h)
-    var pad_words = _pad_params(layer, fields, xs, 0)
-    var key = xcnn_ref(entries)
-    var py = Python()
-    with GILReleased(py):
-        conv_run_pad_m(key, pad_src, pad_dst, 3, pad_words)
+    pad_words = _pad_params(layer, fields, xs, 0)
     return xp
 
 
@@ -678,12 +687,18 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
     var values = _weight_pair(fields, context)
     var oshape = _conv_out(fields, xs)
     var out = xcnn_out_new(entries, oshape, context)   # the conv stores every word
-    var xp = _pad_t(layer, fields, entries, x, context)
+    var explicit = _explicit(fields)
+    var pad_words = List[Int]()
+    var xp = _pad_t(layer, fields, entries, x, explicit, pad_words, context)
     var ps = xcnn_shape(xp)
     var prm = _conv_params(fields, ps)
     var nk = xcnn_keys()
     var groups = Int(py=py_item(fields, nk[].k_groups))
     var py = Python()
+    var x_word = xcnn_word(x.h)
+    var xp_word = xcnn_word(xp.h) if explicit else x_word   # xp is x without explicit padding
+    # RUN, one typed call per route (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6): the explicit pad (it was its
+    # own crossing in `_pad_t`), then the convolution with the same words
     if groups == 1:
         # G3: pins on first use (a no-op with the switch off). The auto-pinned
         # pair is exactly `_pinned` of both names; only when it holds no pair
@@ -697,17 +712,19 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
             pb = _pinned(fields, entries, "bias_", xcnn_size(xcnn_shape(values[1])))
         if pw is not None and pb is not None:
             # the pinned weights are read where they live
-            var addrs: List[Int] = [xcnn_word(xp.h), xcnn_word(pw), xcnn_word(pb), xcnn_word(out.h)]
+            var addrs: List[Int] = [xcnn_word(pw), xcnn_word(pb), xcnn_word(out.h)]
             var key = xcnn_ref(entries)
             with GILReleased(py):
-                conv_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 15, prm)
+                conv_layer_forward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], addrs[2],
+                                           15, prm)
         else:
             var w = values[0]
             var bias = values[1]
-            var addrs: List[Int] = [xcnn_word(xp.h), xcnn_ptr(w), xcnn_ptr(bias), xcnn_word(out.h)]
+            var addrs: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias), xcnn_word(out.h)]
             var key = xcnn_ref(entries)
             with GILReleased(py):
-                conv_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 9, prm)
+                conv_layer_forward_dev_run(key, x_word, xp_word, explicit, pad_words, addrs[0], addrs[1], addrs[2],
+                                           9, prm)
             _ = bias  # keep the Python object alive through the native call above
             _ = w  # keep the Python object alive through the native call above
     else:
@@ -718,20 +735,19 @@ def _conv_forward_t(layer: PythonObject, fields: PythonObject, entries: PythonOb
         var inc = Int(py=py_item(fields, nk[].k_in_channels))
         var outc = Int(py=py_item(fields, nk[].k_out_channels))
         # the handle words are the same for every group
-        var xw = xcnn_word(xp.h)
         var xgw = xcnn_word(xg)
         var ygw = xcnn_word(yg)
         var ow = xcnn_word(out.h)
         var key = xcnn_ref(entries)
-        # RUN: every group in one typed call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
+        # every group in the same call (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6: was a door loop
         # copying each group's weight rows and bias into new host Arrays), the weight rows read in place
         var w = values[0]
         var bias = values[1]
         var hosts: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias)]
         var wrow = conv_run_row_width(xcnn_shape(w))
         with GILReleased(py):
-            conv_groups_forward_dev(key, xw, xgw, ygw, ow, hosts[0], hosts[1], ps, oshape, inc, outc, groups, og, wrow,
-                                    prm)
+            conv_layer_groups_forward_dev_run(key, x_word, xp_word, explicit, pad_words, xgw, ygw, ow, hosts[0],
+                                              hosts[1], ps, oshape, inc, outc, groups, og, wrow, prm)
         _ = bias  # keep the Python objects alive through the native call above
         _ = w
     _set(fields, "_x", x)
@@ -770,16 +786,13 @@ def xcnn_conv2d_forward_fields(layer: PythonObject, fields: PythonObject, x: Pyt
         _set(fields, "_xp", PythonObject(None))
         return out
     var py = Python()
+    # UNPACK: the padded copy is allocated here (the pad itself is the run's first step)
+    var explicit = _explicit(fields)
     var xp = a
-    if _explicit(fields):
+    var pad_words = List[Int]()
+    if explicit:
         xp = xcnn_host_f32(_padded(fields, xs), context)
-        var pad_addrs: List[Int] = [xcnn_ptr(a), xcnn_ptr(xp)]
-        var pad_words = _pad_params(layer, fields, xs, -1)
-        var pad_key = xcnn_ref(entries)
-        with GILReleased(py):
-            conv_run_pad_forward(pad_key, pad_addrs[0], pad_addrs[1], pad_words)
-        _ = xp  # keep the Python object alive through the native call above
-        _ = a  # keep the Python object alive through the native call above
+        pad_words = _pad_params(layer, fields, xs, -1)
     var values = _weight_pair(fields, context)
     var ps = xcnn_shape(xp)
     var prm = _conv_params(fields, ps)
@@ -790,14 +803,19 @@ def xcnn_conv2d_forward_fields(layer: PythonObject, fields: PythonObject, x: Pyt
     var cg = Int(py=py_item(fields, nk[].k_in_channels)) // groups
     var og = Int(py=py_item(fields, nk[].k_out_channels)) // groups
     var key = xcnn_ref(entries)
-    # RUN: every group in one typed call over whole buffers (x_cnn/conv_groups_run.mojo; lane typed-core-L9 wave 6:
-    # was a door loop allocating a Python Array per group for the channels, weight rows, bias and output)
+    # RUN, one typed call (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6: the explicit pad was its own crossing
+    # before the weight admission): the pad, then every group over whole buffers (x_cnn/conv_groups_run.mojo;
+    # lane typed-core-L9 wave 6: was a door loop allocating a Python Array per group)
     var w = values[0]
     var bias = values[1]
-    var addrs: List[Int] = [xcnn_ptr(xp), xcnn_ptr(w), xcnn_ptr(bias), xcnn_ptr(out)]
+    var a_addr = xcnn_ptr(a)
+    var xp_addr = xcnn_ptr(xp) if explicit else a_addr   # xp is a without explicit padding: one admission, as before
+    var addrs: List[Int] = [xcnn_ptr(w), xcnn_ptr(bias), xcnn_ptr(out)]
     var wrow = conv_run_row_width(xcnn_shape(w))
     with GILReleased(py):
-        conv_groups_forward_host(key, addrs[0], addrs[1], addrs[2], addrs[3], ps, oshape, groups, cg, og, wrow, prm)
+        conv_layer_forward_host_run(key, a_addr, xp_addr, explicit, pad_words, addrs[0], addrs[1], addrs[2], ps,
+                                    oshape, groups, cg, og, wrow, prm)
+    _ = a
     _ = bias  # keep the Python objects alive through the native call above
     _ = w
     _ = xp
@@ -1078,13 +1096,23 @@ def _block_backward_chain(block: PythonObject, fields: PythonObject, entries: Py
     conv_run_check_block_grad(xcnn_shape(g), s2)
     var n2 = xcnn_size(s2)
     var n1 = xcnn_size(s1)
-    var gh = g.h if gt else xcnn_dev_upload(block, entries, "g", g, context)
+    # a host gradient: the block's array "g" of its size (the one `xcnn_dev_upload` took); its upload is the first
+    # step of the ReLU gradient's run (lane FW-CNN wave 6)
+    var g_src = 0
+    var g_count = 0
+    var gh = PythonObject(None)
+    if gt:
+        gh = g.h
+    else:
+        g_count = Int(py=g.size)
+        gh = xcnn_dev_get(block, entries, "g", g_count, context)
+        g_src = xcnn_ptr(g)
     var gs = xcnn_dev_get(block, entries, "gs", n2, context)
     var py = Python()
     var s_words: List[Int] = [xcnn_word(py_item(chain, nk[].k_s)), xcnn_word(gh), xcnn_word(gs)]
     var key = xcnn_ref(entries)
     with GILReleased(py):
-        conv_run_map2_m(key, s_words[0], s_words[1], s_words[2], 7, 1, n2)
+        conv_layer_block_relu_grad_run(key, g_src, g_count, s_words[0], s_words[1], s_words[2], n2)
     var gb2 = xcnn_dev_get(block, entries, "gb2", n2, context)
     xcnn_bn_backward_dev(py_item(fields, nk[].k_bn2), entries, py_item(chain, nk[].k_c2), gs, gb2, True, context)
     var gr1 = _block_conv_backward(block, py_item(fields, nk[].k_conv2), entries, py_item(chain, nk[].k_r1), s1, gb2, "gr1", context)
@@ -1185,10 +1213,12 @@ def _chain_fields(fields: PythonObject, entries: PythonObject, context: PythonOb
 
 
 def _conv_dev(block: PythonObject, entries: PythonObject, conv: PythonObject, cf: PythonObject, xh: PythonObject,
-              xshape: List[Int], name: String, context: PythonObject) raises -> PythonObject:
+              xshape: List[Int], name: String, x_src: Int, x_count: Int, context: PythonObject) raises -> PythonObject:
     """`BasicBlock._conv_dev`: conv of resident `xh` into the block's
     resident array `name`; (handle, out shape). `cf`: the conv's fields as
-    `_chain_fields` admitted them."""
+    `_chain_fields` admitted them. `x_src`: a host block input the run
+    uploads into `xh` first (0: `xh` holds it; lane FW-CNN wave 6: the
+    upload was its own crossing in `_forward_chain`)."""
     # The conv's own mode check and `numeric_mode_` record stay (they were a
     # side effect of resolving its entries for the shape crossing).
     _ = xcnn_entries(conv, cf, context)
@@ -1202,7 +1232,7 @@ def _conv_dev(block: PythonObject, entries: PythonObject, conv: PythonObject, cf
         var prm = _conv_params(cf, xshape)
         var key = xcnn_ref(entries)
         with GILReleased(py):
-            conv_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 15, prm)
+            conv_layer_block_conv_run(key, x_src, x_count, addrs[0], addrs[1], addrs[2], addrs[3], 15, prm)
     else:
         var w = values[0]
         var bias = values[1]
@@ -1210,7 +1240,7 @@ def _conv_dev(block: PythonObject, entries: PythonObject, conv: PythonObject, cf
         var prm = _conv_params(cf, xshape)
         var key = xcnn_ref(entries)
         with GILReleased(py):
-            conv_run_forward_m(key, addrs[0], addrs[1], addrs[2], addrs[3], 9, prm)
+            conv_layer_block_conv_run(key, x_src, x_count, addrs[0], addrs[1], addrs[2], addrs[3], 9, prm)
         _ = bias  # keep the Python object alive through the native call above
         _ = w  # keep the Python object alive through the native call above
     return Python.tuple(yh, xcnn_tuple(oshape))
@@ -1253,8 +1283,18 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
     var conv1 = py_item(fields, nk[].k_conv1)
     conv_run_check_channels(xs[1], Int(py=py_item(convf[0], nk[].k_in_channels)))
     var xt = xcnn_is_t(x, context)
-    var xh = x.h if xt else xcnn_dev_upload(block, entries, "x", x, context)
-    var c1 = _conv_dev(block, entries, conv1, convf[0], xh, xs, "c1", context)
+    # a host block input: the block's array "x" of its size (the one `xcnn_dev_upload` took); its upload is the
+    # first step of conv1's run (lane FW-CNN wave 6)
+    var x_src = 0
+    var x_count = 0
+    var xh = PythonObject(None)
+    if xt:
+        xh = x.h
+    else:
+        x_count = Int(py=x.size)
+        xh = xcnn_dev_get(block, entries, "x", x_count, context)
+        x_src = xcnn_ptr(x)
+    var c1 = _conv_dev(block, entries, conv1, convf[0], xh, xs, "c1", x_src, x_count, context)
     var s1 = _as_list(c1[1])
     var n1 = xcnn_size(s1)
     var r1 = xcnn_dev_get(block, entries, "r1", n1, context)
@@ -1265,7 +1305,7 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
     var key = xcnn_ref(entries)
     with GILReleased(py):
         conv_run_map2_m(key, b1w, b1w, r1w, 7, 0, n1)
-    var c2 = _conv_dev(block, entries, py_item(fields, nk[].k_conv2), convf[1], r1, s1, "c2", context)
+    var c2 = _conv_dev(block, entries, py_item(fields, nk[].k_conv2), convf[1], r1, s1, "c2", 0, 0, context)
     var s2 = _as_list(c2[1])
     var n2 = xcnn_size(s2)
     var b2 = _bn_dev(block, entries, py_item(fields, nk[].k_bn2), c2[0], s2, "b2", context)
@@ -1275,7 +1315,7 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
     var d1 = PythonObject(None)
     var sd = PythonObject(None)
     if downsampled:
-        var made = _conv_dev(block, entries, ds[0], convf[2], xh, xs, "d1", context)
+        var made = _conv_dev(block, entries, ds[0], convf[2], xh, xs, "d1", 0, 0, context)   # xh uploaded by conv1's run
         d1 = made[0]
         sd = made[1]
         idh = _bn_dev(block, entries, ds[1], d1, _as_list(sd), "d2", context)
@@ -1283,21 +1323,13 @@ def _forward_chain(block: PythonObject, fields: PythonObject, entries: PythonObj
         conv_run_check_identity(xcnn_size(xs), n2)
     var sh = xcnn_dev_get(block, entries, "s", n2, context)
     var sum_words: List[Int] = [xcnn_word(b2), xcnn_word(idh), xcnn_word(sh)]
+    # the output is allocated before the tail's one call (it was allocated between the sum and the ReLU)
+    var y = xcnn_out_new(entries, s2, context) if xt else xcnn_host_f32(s2, context)   # the ReLU stores every word
+    var y_word = xcnn_word(y.h) if xt else xcnn_ptr(y)
     with GILReleased(py):
-        conv_run_map2_m(key, sum_words[0], sum_words[1], sum_words[2], 7, 2, n2)
-    var y: PythonObject
-    var shw = sum_words[2]
-    if xt:
-        y = xcnn_out_new(entries, s2, context)   # the ReLU stores every word
-        var yw = xcnn_word(y.h)
-        with GILReleased(py):
-            conv_run_map2_m(key, shw, shw, yw, 7, 0, n2)
-    else:
-        y = xcnn_host_f32(s2, context)
-        var yp = xcnn_ptr(y)
-        with GILReleased(py):
-            conv_run_map2_m(key, shw, shw, yp, 3, 0, n2)
-        _ = y  # keep the Python object alive through the native call above
+        # RUN (x_cnn/conv_layer_run.mojo; lane FW-CNN wave 6): the residual sum, then the ReLU into y
+        conv_layer_sum_relu_run(key, sum_words[0], sum_words[1], sum_words[2], y_word, 7 if xt else 3, n2)
+    _ = y  # keep the Python object alive through the native call above
     var chain = Python.dict()
     py_setitem(chain, nk[].k_x, xcnn_tuple(xs))
     py_setitem(chain, nk[].k_xt, x if xt else PythonObject(None))

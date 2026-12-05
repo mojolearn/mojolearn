@@ -46,8 +46,14 @@ from core.native_descriptor_call import native_descriptor_report
 from core.tokenizer_gpu_entry_table import (
     TOK_GPU_OP_CORPUS_ENCODE, TOK_GPU_OP_CORPUS_TRAIN, TOK_GPU_OP_VOCAB_CUT, TOK_GPU_OP_VOCAB_DECODE,
     TOK_GPU_OP_VOCAB_ENCODE, TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_VOCAB_LOAD,
+    TOK_GPU_OP_BPE_LOAD, TOK_GPU_OP_BPE_ENCODE, TOK_GPU_OP_BPE_DECODE, TOK_GPU_OP_BPE_FREE, TOK_GPU_OP_BPE_TRAIN,
+    TOK_GPU_OP_BPE_TRAINED_SIZES, TOK_GPU_OP_BPE_TRAINED_COPY, TOK_GPU_OP_BPE_TRAINED_FREE,
 )
 from tokenizer.gpu.vocab_gpu import vocab_gpu_decode, vocab_gpu_encode, vocab_gpu_free, vocab_gpu_load
+from tokenizer.gpu.bpe_gpu_entry import (
+    bpe_gpu_handle_load, bpe_gpu_handle_encode, bpe_gpu_handle_decode, bpe_gpu_handle_free, bpe_gpu_trained_train,
+    bpe_gpu_trained_sizes, bpe_gpu_trained_copy, bpe_gpu_trained_free,
+)
 from tokenizer.encoding import BpeTokenizer
 from tokenizer.impl.ranks import parse_rank_table
 from tokenizer.impl.unicode_class import builtin_unicode_classes
@@ -389,6 +395,39 @@ def corpus_gpu_entry_dispatch(operation: Int, aa: Int, na: Int, pp: Int, np: Int
             if p[1] != PATTERN_GPT2 and p[1] != PATTERN_LLAMA3 and p[1] != PATTERN_QWEN2:
                 raise Error("tokenizer gpu entry: vocab cut: unknown pattern code " + String(p[1]))
             value = pretokenize_gpu_into(a[0], p[0], p[1], a[1])
+        elif op == TOK_GPU_OP_BPE_LOAD:
+            # `BpeTokenizer(device="gpu")` (lane FW-LM2 wave 6: the former by-name bpe_gpu_* functions)
+            if na != 1 or np != 1:
+                raise Error("tokenizer gpu entry: bpe load takes 1 address and 1 word")
+            value = bpe_gpu_handle_load(a[0], p[0])
+        elif op == TOK_GPU_OP_BPE_ENCODE:
+            if na != 5 or np != 4:
+                raise Error("tokenizer gpu entry: bpe encode takes 5 addresses and 4 words")
+            value = bpe_gpu_handle_encode(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] != 0)
+        elif op == TOK_GPU_OP_BPE_DECODE:
+            if na != 5 or np != 3:
+                raise Error("tokenizer gpu entry: bpe decode takes 5 addresses and 3 words")
+            value = bpe_gpu_handle_decode(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2])
+        elif op == TOK_GPU_OP_BPE_FREE:
+            if na != 1:
+                raise Error("tokenizer gpu entry: bpe free takes 1 address")
+            bpe_gpu_handle_free(a[0])
+        elif op == TOK_GPU_OP_BPE_TRAIN:
+            if na != 2 or np != 4:
+                raise Error("tokenizer gpu entry: bpe train takes 2 addresses and 4 words")
+            value = bpe_gpu_trained_train(a[0], a[1], p[0], p[1], p[2], p[3])
+        elif op == TOK_GPU_OP_BPE_TRAINED_SIZES:
+            if na != 2 or not a[1]:
+                raise Error("tokenizer gpu entry: bpe trained sizes takes 2 addresses")
+            value = bpe_gpu_trained_sizes(a[0], a[1])
+        elif op == TOK_GPU_OP_BPE_TRAINED_COPY:
+            if na != 5:
+                raise Error("tokenizer gpu entry: bpe trained copy takes 5 addresses")
+            value = bpe_gpu_trained_copy(a[0], a[1], a[2], a[3], a[4])
+        elif op == TOK_GPU_OP_BPE_TRAINED_FREE:
+            if na != 1:
+                raise Error("tokenizer gpu entry: bpe trained free takes 1 address")
+            bpe_gpu_trained_free(a[0])
         else:
             raise Error("tokenizer gpu entry: unknown operation " + String(op))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value

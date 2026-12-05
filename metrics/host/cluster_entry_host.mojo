@@ -14,6 +14,11 @@ from core.hostptr import i32_ptr, read_i32, read_f32, f32_ptr
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
+from std.memory import unsafe_memcpy
+from core.metrics_cluster_table import CLUSTER_OP_CONFUSION, CLUSTER_OP_PRF
+from metrics.mojolearn_metrics_host_run import confusion_matrix_run
+from metrics.host.metrics_host_entries_impl import check_classification
+from metrics.host.classification_oracle import host_precision_recall_fscore
 from core.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
@@ -105,6 +110,12 @@ def metrics_cluster_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             ClusterFloatPtr(unsafe_from_address=a[3])[] = Float64(mean)
             r[] = 1
             return 0
+        if operation == CLUSTER_OP_CONFUSION:
+            r[] = metrics_confusion_host_run(a[0], a[1], p[0], p[1], p[2], a[2])
+            return 0
+        if operation == CLUSTER_OP_PRF:
+            r[] = metrics_prf_host_run(a[0], a[1], p[0], p[1], p[2], p[3], p[4], p[5], a[2])
+            return 0
         if operation == CLUSTER_OP_ROC_AUC or operation == CLUSTER_OP_PR_CURVE:
             # lane typed-core-L8 wave 4f: the bodies of the former `roc_auc_score` / `precision_recall_curve` exports.
             var n = p[0]
@@ -166,3 +177,34 @@ comptime _OPS_SLOT = ("MojolearnMetricsClusterHostIdenticalV1" if GLOBAL_NUMERIC
                       else "MojolearnMetricsClusterHostFastV1")
 # The publisher identity of this image's table (its entry list's address).
 comptime METRICS_CLUSTER_HOST_API = SharedSlot[MetricsClusterHostAPI, _OPS_SLOT]
+
+
+def metrics_confusion_host_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, normalization: Int,
+                               address: Int) raises -> Int:
+    """The body of bindings/_mojolearn_metrics_host.mojo's former
+    `confusion_matrix` export (moved here unchanged, lane FW-MS wave 6;
+    CLUSTER_OP_CONFUSION): the null-output refusal, the code vectors read in
+    place, `confusion_matrix_run` (its own range check, then int64 counts for
+    normalization 0, else float32 ratios, at `address`); answers k * k."""
+    if address == 0:
+        raise Error("confusion_matrix: null output")
+    var y = i32_ptr(yt_addr)
+    var p = i32_ptr(yp_addr)
+    confusion_matrix_run(y, p, n, k, normalization, address)
+    return k * k
+
+
+def metrics_prf_host_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, average: Int, positive: Int, zero: Int,
+                         selected: Int, out_addr: Int) raises -> Int:
+    """The body of bindings/_mojolearn_metrics_host.mojo's former
+    `precision_recall_fscore` export (moved here unchanged, lane FW-MS wave 6;
+    CLUSTER_OP_PRF): both code vectors copied once, `check_classification`,
+    `host_precision_recall_fscore`'s values copied to `out_addr`; answers
+    their count."""
+    var y = read_i32(yt_addr, max(0, n))
+    var p = read_i32(yp_addr, max(0, n))
+    var output = f32_ptr(out_addr)
+    check_classification(y, p, n, k, False)
+    var values = host_precision_recall_fscore(y, p, n, k, average, positive, zero, selected)
+    unsafe_memcpy(dest=output, src=values.unsafe_ptr(), count=len(values))
+    return len(values)

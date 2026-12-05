@@ -945,7 +945,9 @@ def ss_prepare(call: PythonObject) raises -> SsJob:
 
 def ss_run_elsewhere(job: SsJob) raises:
     """RUN in another image: operation 0 of its typed table `statespace_native_api_v1` (statespace/native_entry.mojo,
-    statespace/host_native_entry.mojo: the body `x_statespace_run` runs) over the request words, with the GIL
+    statespace/host_native_entry.mojo: `ss_run_device` / `ss_run_host` over `ss_request_read`; the by-name
+    `x_statespace_run` export that ran the same body for the build gate was deleted by lane FW-FN1, wave 6) over the
+    request words, with the GIL
     released, connected once per process (a hit is one entry read and one identity compare); its refusal propagates
     in its own words. Lane typed-core-L9 (wave 6): was a by-name `x_statespace_run` attribute read and a Python call
     with two boxed integers whose returned error text was raised here (the same text). The words are read in place:

@@ -131,7 +131,8 @@ def rs_image(device: FunctionDevice, context: PythonObject, who: String, b: Pyth
 
 def rs_run(image: PythonObject, q: RsRequest) raises:
     """RUN of the request on the host cores (GIL released) or through operation 0 of the GPU image's typed table
-    `randstreams_native_api_v1` (randstreams/native_entry.mojo: the body `randstreams_run` runs), connected once per
+    `randstreams_native_api_v1` (randstreams/native_entry.mojo: `rs_run_device`; the by-name `randstreams_run`
+    export of the same body, a build-gate probe only, was deleted by lane FW-FN1, wave 6), connected once per
     process (a hit is one entry read and one identity compare), with the GIL released; its refusal propagates in its
     own words. Lane typed-core-L9 (wave 6): the GPU route was a by-name `randstreams_run` attribute read and a Python
     call with two boxed integers whose returned error text was raised here (the same text)."""

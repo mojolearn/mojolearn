@@ -58,13 +58,39 @@ tokenizer/gpu/pretokenize_gpu.mojo):
       2 qwen2; any other code is refused): the host `pretokenize_pattern`'s m + 1 offsets (int64,
       room n + 1), offset for offset. The result is the boundary count.
 
+The `mojolearn.tokenizer.BpeTokenizer(device="gpu")` and `BpeVocabularyTrainer(device="gpu")` side
+(lane FW-LM2, wave 6: the image's former by-name functions `bpe_gpu_load` ... `bpe_gpu_trained_copy`,
+moved unchanged to tokenizer/gpu/bpe_gpu_entry.mojo):
+
+  TOK_GPU_OP_BPE_LOAD       addresses [rank_text]               ints [n_bytes]
+      The host's canonical rank text (UTF-8) parsed and its tables uploaded once. The result is the
+      handle word (freed by TOK_GPU_OP_BPE_FREE).
+  TOK_GPU_OP_BPE_ENCODE     addresses [handle, text, lengths, ids_out, counts_out]
+                            ints [n_docs, n_bytes, out_cap, allow_endoftext]
+      encode_batch: the text uploaded once, ids (int32, back to back) and counts (int64) read back
+      once. The result is the id total.
+  TOK_GPU_OP_BPE_DECODE     addresses [handle, ids, offsets, out, lens]   ints [n_seq, n_ids, out_cap]
+      decode_batch of the int64 ids (sequence offsets int64). The result is the byte total, or
+      -1 - p for the first id at position p outside [0, n_vocab).
+  TOK_GPU_OP_BPE_FREE       addresses [handle]                  ints []
+      The tables released. The result is 0.
+  TOK_GPU_OP_BPE_TRAIN      addresses [text, lengths]           ints [n_docs, n_bytes, vocab_size, min_frequency]
+      `BpeVocabularyTrainer.train` on the GPU. The result is the trained handle word (freed by
+      TOK_GPU_OP_BPE_TRAINED_FREE).
+  TOK_GPU_OP_BPE_TRAINED_SIZES  addresses [trained, sizes_out]  ints []
+      [n_tokens, arena_bytes, n_merges, n_ties_broken, n_groups] as five int64 words. The result is 5.
+  TOK_GPU_OP_BPE_TRAINED_COPY   addresses [trained, arena, lengths, left, right]   ints []
+      The token bytes in rank order, the lengths and the merges copied out. The result is n_tokens.
+  TOK_GPU_OP_BPE_TRAINED_FREE   addresses [trained]             ints []
+      The trained vocabulary released. The result is 0.
+
 Publication and lookup are small metadata operations with no independent
 numerical work to split. A layout change takes a new V suffix.
 """
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime TOKENIZER_GPU_ENTRY_ABI = "mojolearn.tokenizer.gpu.v3"
+comptime TOKENIZER_GPU_ENTRY_ABI = "mojolearn.tokenizer.gpu.v4"
 comptime TOK_GPU_OP_CORPUS_TRAIN = 0
 comptime TOK_GPU_OP_CORPUS_ENCODE = 1
 comptime TOK_GPU_OP_VOCAB_LOAD = 2
@@ -72,7 +98,15 @@ comptime TOK_GPU_OP_VOCAB_ENCODE = 3
 comptime TOK_GPU_OP_VOCAB_DECODE = 4
 comptime TOK_GPU_OP_VOCAB_FREE = 5
 comptime TOK_GPU_OP_VOCAB_CUT = 6
-comptime TOK_GPU_OP_COUNT = 7
+comptime TOK_GPU_OP_BPE_LOAD = 7
+comptime TOK_GPU_OP_BPE_ENCODE = 8
+comptime TOK_GPU_OP_BPE_DECODE = 9
+comptime TOK_GPU_OP_BPE_FREE = 10
+comptime TOK_GPU_OP_BPE_TRAIN = 11
+comptime TOK_GPU_OP_BPE_TRAINED_SIZES = 12
+comptime TOK_GPU_OP_BPE_TRAINED_COPY = 13
+comptime TOK_GPU_OP_BPE_TRAINED_FREE = 14
+comptime TOK_GPU_OP_COUNT = 15
 
 
 def tokenizer_gpu_vendor_word(vendor: String) -> Int:

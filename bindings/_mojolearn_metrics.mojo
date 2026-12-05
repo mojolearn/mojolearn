@@ -45,9 +45,7 @@ wrappers without a leg to point at.
 from core.experiment_guards_base import BASE_GUARDS_OK
 from bindings.device_plan_binding_pack import device_plan_log_binding, device_plan_native_api_v1_binding
 from metrics.metrics_loads_run import _f32_ptr, _i32_ptr, _load_i32, _load_f32
-from metrics.mojolearn_metrics_run import (
-    confusion_matrix_run,
-)
+# lane FW-MS wave 6: `confusion_matrix_run` is called by metrics/cluster_entry_device.mojo (CLUSTER_OP_CONFUSION)
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
@@ -72,7 +70,6 @@ from bindings.score_entries_pack import (
     accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
 )
 
-from std.memory import unsafe_memcpy
 from core.neighbors_entry_table import neighbors_vendor_word
 from metrics.r2_entry_device import metrics_r2_key_words
 from bindings.py_balanced import py_setattr
@@ -93,7 +90,6 @@ from metrics.estimator import (
     kl_divergence_host,
     mutual_info_score_host,
     log_loss_host,
-    precision_recall_fscore_host,
     rand_score_host,
     trustworthiness_host,
     v_measure_score_host,
@@ -349,47 +345,11 @@ def log_loss_binding(
     return PythonObject(1)
 
 
-def confusion_matrix_binding(
-    true_addr: PythonObject, pred_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    # params=[n,n_classes,normalization]; norm0:Int64,1true/2pred/3all:Float32.
-    _want(String("confusion_matrix"),params,3)
-    var n = Int(py=params[0])
-    var k = Int(py=params[1])
-    var normalization = Int(py=params[2])
-    var address = Int(py=out_addr)
-    if address == 0:
-        raise Error("confusion_matrix: null output")
-    var y = _load_i32(Int(py=true_addr),n)
-    var p = _load_i32(Int(py=pred_addr),n)
-    with GILReleased(Python()):
-        confusion_matrix_run(y, p, n, k, normalization, address)
-    return PythonObject(k*k)
-
-
-def precision_recall_fscore_binding(
-    true_addr: PythonObject, pred_addr: PythonObject, out_addr: PythonObject, params: PythonObject,
-) raises -> PythonObject:
-    # params=[n,k,average,pos_idx,zero_division,n_selected]. The selected
-    # classes are first in the encoding; all remaining labels STILL count.
-    # avg0None/1binary/2micro/3macro/4weighted. Output3*w+3 Float32:
-    # precision,recall,F1 rows; three trailing undefined flags.
-    _want(String("precision_recall_fscore"),params,6)
-    var n = Int(py=params[0])
-    var k = Int(py=params[1])
-    var average = Int(py=params[2])
-    var positive = Int(py=params[3])
-    var zero = Int(py=params[4])
-    var selected = Int(py=params[5])
-    var y = _load_i32(Int(py=true_addr),n)
-    var p = _load_i32(Int(py=pred_addr),n)
-    var output = _f32_ptr(Int(py=out_addr))
-    var written = 0
-    with GILReleased(Python()):
-        var values = precision_recall_fscore_host(y,p,n,k,average,positive,zero,selected)
-        unsafe_memcpy(dest=output, src=values.unsafe_ptr(), count=len(values))
-        written = len(values)
-    return PythonObject(written)
+# TOMBSTONE: the by-name `confusion_matrix` / `precision_recall_fscore` exports (made unnecessary: the classification
+# door calls CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF of the cluster table, whose device bodies
+# metrics/cluster_entry_device.mojo `metrics_confusion_device_run` / `metrics_prf_device_run` are these exports'
+# bodies moved unchanged) deleted 2026-12-04 by lane FW-MS wave 6; code recoverable at e8c4873f16.
+# Restore: git show e8c4873f16:bindings/_mojolearn_metrics.mojo
 
 
 # TOMBSTONE: the by-name `kl_divergence` export (made unnecessary: the door calls CLUSTER_OP_KL_DIVERGENCE of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
@@ -638,8 +598,7 @@ def build__mojolearn_metrics() -> PythonObject:
         m.def_function[homogeneity_completeness_v_measure_binding]("homogeneity_completeness_v_measure")
         m.def_function[r2_score_binding]("r2_score")
         m.def_function[log_loss_binding]("log_loss")
-        m.def_function[confusion_matrix_binding]("confusion_matrix")
-        m.def_function[precision_recall_fscore_binding]("precision_recall_fscore")
+        # confusion_matrix, precision_recall_fscore: deleted (lane FW-MS wave 6; CLUSTER_OP_CONFUSION / CLUSTER_OP_PRF)
         m.def_function[umap_numeric_mode_binding]("metrics_numeric_mode")
         m.def_function[silhouette_binding]("silhouette")
         m.def_function[metric_slots_binding]("metric_slots")
