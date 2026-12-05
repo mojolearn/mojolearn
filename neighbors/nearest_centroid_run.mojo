@@ -139,17 +139,13 @@ def _nc_scored(request: NcQueryRequest, narrow: List[Float32]) raises -> NcQuery
                        request.rows, request.features, request.classes)
 
 
-def nc_labels_run(driver: XnDriver, request: NcQueryRequest, mut codes: NcLabelCodes) raises -> Int:
-    """Predicted class codes into `codes`. Returns the deferred finite word
-    of the fused entry (0 on the unfused entries, which defer nothing)."""
-    return nc_labels_run_at(driver, request, codes.address())
-
-
-def nc_labels_run_at(driver: XnDriver, request: NcQueryRequest, dst: Int) raises -> Int:
-    """`nc_labels_run` into the `request.rows` int32 words at `dst` (a
-    caller's own dense code buffer; lane typed-core-L4 wave 5: the
-    NearestCentroid member's predict writes the caller's buffer, as the old
-    door's RUN wrote its code holder, no copy). Same body, same kernels."""
+def nc_labels_run(driver: XnDriver, request: NcQueryRequest, dst: Int) raises -> Int:
+    """Predicted class codes into the `request.rows` int32 words at `dst`.
+    Returns the deferred finite word of the fused entry (0 on the unfused
+    entries, which defer nothing). (Lane typed-core-L4 wave 5: the body takes
+    the destination address, so the NearestCentroid member's predict writes
+    its caller's buffer in place, as the old door's RUN wrote its own code
+    holder; the `NcLabelCodes` form below calls it.)"""
     var fused = nc_fused(request.fused, request.rows)
     var status = 0
     if nc_uniform(request.prior, request.classes):
@@ -181,6 +177,11 @@ def nc_labels_run_at(driver: XnDriver, request: NcQueryRequest, dst: Int) raises
         plan.score_labels(driver, dst)
     _ = narrow^  # the narrowed priors outlive the kernels that read them
     return status
+
+
+def nc_labels_run(driver: XnDriver, request: NcQueryRequest, mut codes: NcLabelCodes) raises -> Int:
+    """Predicted class codes into `codes` (the body above, at its address)."""
+    return nc_labels_run(driver, request, codes.address())
 
 
 def nc_decision_run(driver: XnDriver, request: NcQueryRequest, dst: Int) raises -> Int:

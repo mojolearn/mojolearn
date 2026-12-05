@@ -18,7 +18,7 @@ Kinds (MEMBER_OP_NEW word 0): 0 NearestCentroid, 1 LocalOutlierFactor,
 predict 1; the outlier detectors: 1 column).
 
 NearestCentroid (kind 0). RUN: neighbors/nearest_centroid_run.mojo
-(`nc_fit_count_run`, `nc_fit_priors_run`, `nc_fit_run`, `nc_labels_run_at`,
+(`nc_fit_count_run`, `nc_fit_priors_run`, `nc_fit_run`, `nc_labels_run`,
 `nc_decision_run`, `nc_proba_run`), in the order the estimator's own door
 (bindings/neighbors_local_native_door.mojo `_nc_fit`) runs them; empirical
 priors are the host label ratio (core/array_helpers_impl.mojo
@@ -209,7 +209,8 @@ word is the class count (every row labeled). MEMBER_OP_NEW parameters (count
 raw-graph switch (`x_neighbors_classical_graph_normalization`), [6] the
 label step's clamp weight (1 for propagation, `xn_lp_static_weight(alpha)`
 for spreading), [7] alpha as the float32 word (0 for propagation), [8] tol,
-[9] max_iter, [10] the unfused-kNN arm, [11] reserved, 0 (was the old-items arm), [12] the
+[9] max_iter, [10] the unfused-kNN arm, [11] family-local bits, 0 for every earlier caller (was the
+old-items arm; lane typed-core-L4 wave 5: LP_CODES_ADMITTED, LP_FITTED_CODES), [12] the
 image's dense-proba operation (`lp_dense_available`), [13] the marker code. Views: X float32 rows
 x features, y int32 codes rows x 1 (host, dense; no weights, index or
 device view; every class present). PREDICT int32 codes rows x 1;
@@ -263,6 +264,7 @@ from core.member_families import MEMBER_FAMILY_XNEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_refusals import admitted_finite_refuse
+from core.fit_loop_clock import FitLoop
 from core.nearest_centroid_plan import NcFitPlan
 from neighbors.lof_run import (
     LofFitRequest, LofFitOutcome, LofQueryRequest, lof_fit_run, lof_fit_labels_run, lof_query_run,
@@ -295,7 +297,7 @@ from core.neighbors_native_driver import XnDriver
 from neighbors.nearest_centroid_run import (
     NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN,
     NcFitRequest, NcFitOutcome, NcQueryRequest,
-    nc_fit_count_run, nc_fit_priors_run, nc_fit_run, nc_labels_run_at, nc_decision_run, nc_proba_wide, nc_proba_run,
+    nc_fit_count_run, nc_fit_priors_run, nc_fit_run, nc_labels_run, nc_decision_run, nc_proba_wide, nc_proba_run,
 )
 from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_RESULT_LABELS, lof_check_fit_rows, lof_fit_neighbors,
@@ -379,6 +381,20 @@ comptime _LP_WORDS = 14
 #: LabelPropagation / LabelSpreading's word [13] (lane mf-meta5): THE UNLABELED MARKER, the caller's class
 #: code of the label -1 (its rows take part in the graph, not in classes_; -1: no marker).
 comptime LP_MARKER_WORD = 13
+#: LabelPropagation / LabelSpreading's word [11] (lane typed-core-L4 wave 5; family-local bits, 0 for every
+#: earlier caller): THE PUBLIC ADAPTER'S WORDS (providers/python/xneighbors_public_door.mojo, section
+#: "LabelPropagation / LabelSpreading"). LP_CODES_ADMITTED: the codes are the caller's own encoder's (every code
+#: 0 .. classes-1 present, none outside), so the fit skips `_lp_codes_check` (the estimator's door never made that
+#: pass). LP_FITTED_CODES: predict writes the FITTED classes' codes (0 .. fitted classes - 1, the marker's code
+#: not shifted back: the caller decodes them through its classes_, as the door's `_lp_predict` decodes the RUN's
+#: codes), no per-row shift pass.
+comptime LP_FLAGS_WORD = 11
+comptime LP_CODES_ADMITTED = 1
+comptime LP_FITTED_CODES = 2
+#: Fitted block, by name only (not counted in the block count, not imported; lane typed-core-L4 wave 5): float64
+#: 1 x 2 (n_iter, the propagation loop's milliseconds), the estimator's `fit_loop_` (core/fit_loop_clock.mojo
+#: `FitLoop`, the door's pair); absent (refused) after an import.
+comptime LP_BLOCK_LOOP = MEMBER_BLOCK_FAMILY + 4
 #: OneClassSVM gamma words (MEMBER_OP_NEW word 5).
 comptime OC_GAMMA_VALUE = 0
 comptime OC_GAMMA_SCALE = 1
@@ -550,6 +566,11 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var lp_dist: List[Float32]
     var lp_codes: List[Int32]
     var lp_scalars: List[Float64]
+    # Lane typed-core-L4 wave 5: word [11]'s bits (LP_CODES_ADMITTED, LP_FITTED_CODES) and the fit's loop
+    # (`fit_loop_`: block LP_BLOCK_LOOP; `lp_loop_ns` -1 after an import, which carries no loop).
+    var lp_flags: Int
+    var lp_loop_ns: Int
+    var lp_loop: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -687,6 +708,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.lp_dist = List[Float32]()
         self.lp_codes = List[Int32]()
         self.lp_scalars = List[Float64](length=2, fill=0.0)
+        self.lp_flags = 0
+        self.lp_loop_ns = -1
+        self.lp_loop = List[Float64](length=2, fill=0.0)
 
 
 struct XNeighborsMemberStore(Defaultable, Movable):
@@ -759,6 +783,7 @@ def _clear(slot: _SlotPtr):
     slot[].lp_codes = List[Int32]()
     slot[].lp_k = 0
     slot[].lp_iterations = 0
+    slot[].lp_loop_ns = -1
 
 
 def _mint(words: _F64P, count: Int) raises -> Int:
@@ -849,6 +874,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].lp_tol = words[8]
             slot[].lp_max_iter = Int(words[9])
             slot[].lp_unfused = words[10] != 0.0
+            slot[].lp_flags = Int(words[LP_FLAGS_WORD])
             slot[].lp_fused = words[12] != 0.0
             slot[].lp_marker = Int(words[LP_MARKER_WORD])
         elif slot[].kind == XNEIGHBORS_KIND_SVGP:
@@ -1019,7 +1045,7 @@ def _nc_predict(slot: _SlotPtr, call: _CallPtr) raises:
     # The RUN writes the caller's dense int32 codes in place (lane typed-core-L4 wave 5: was the state's
     # scratch `pred` and a rows-word copy into `dst` per query; the old public door's RUN wrote its own code
     # holder, no copy). On a refused (non-finite) query `dst` holds no result, as before the copy.
-    var status = nc_labels_run_at(XnDriver(call[].route.entry.call), request, call[].dst.data)
+    var status = nc_labels_run(XnDriver(call[].route.entry.call), request, call[].dst.data)
     if status != 0:
         admitted_finite_refuse(status, estimator)
 
@@ -2653,7 +2679,10 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
                     + " class codes")
     var classes = given - 1 if marker >= 0 else given
     var marker_word = marker if marker >= 0 else given
-    _lp_codes_check(call[].y.data, rows, given, marker, estimator)
+    if (slot[].lp_flags & LP_CODES_ADMITTED) == 0:
+        # A caller whose codes are not its own encoder's (a fold, a draw): the presence pass. The public
+        # adapter's codes are its encoder's (LP_CODES_ADMITTED): no pass, as the estimator's door made none.
+        _lp_codes_check(call[].y.data, rows, given, marker, estimator)
     var k = xn_semi_knn_k(slot[].lp_neighbors, rows) if slot[].lp_knn else 0
     slot[].fitted = False
     slot[].proba32 = List[Float32]()
@@ -2678,6 +2707,7 @@ def _lp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].classes = classes
     slot[].lp_k = k
     slot[].lp_iterations = outcome.iterations
+    slot[].lp_loop_ns = outcome.loop_ns
     slot[].fitted = True
 
 
@@ -2717,7 +2747,8 @@ def _lp_predict(slot: _SlotPtr, call: _CallPtr) raises:
     if status != 0:
         admitted_finite_refuse(status, estimator)
     var marker = slot[].lp_marker
-    if marker < 0:
+    if marker < 0 or (slot[].lp_flags & LP_FITTED_CODES) != 0:
+        # No marker, or the caller decodes the fitted classes' codes itself (LP_FITTED_CODES): as written.
         return
     # THE UNLABELED MARKER: a fitted class c at or above the marker is the caller's code c + 1 (parallel over
     # the rows).
@@ -2812,6 +2843,13 @@ def _lp_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].lp_scalars[0] = Float64(slot[].lp_iterations)
         slot[].lp_scalars[1] = Float64(slot[].features)
         call[].dst = MemberMatrix(Int(slot[].lp_scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+    elif block == LP_BLOCK_LOOP:
+        # `fit_loop_` (lane typed-core-L4 wave 5): the fit's iterations and loop milliseconds, the door's FitLoop.
+        if slot[].lp_loop_ns < 0:
+            raise Error("member ABI: an imported " + estimator + " state holds no fit loop")
+        slot[].lp_loop[0] = Float64(slot[].lp_iterations)
+        slot[].lp_loop[1] = FitLoop(slot[].lp_iterations, slot[].lp_loop_ns, True).milliseconds()
+        call[].dst = MemberMatrix(Int(slot[].lp_loop.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
@@ -2832,6 +2870,7 @@ def _lp_import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a " + estimator + " member's scalars are two float64 words (n_iter, features)")
         slot[].fitted = False
         slot[].lp_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[0])
+        slot[].lp_loop_ns = -1  # an import carries no fit loop (LP_BLOCK_LOOP refuses)
     elif block == LP_BLOCK_TRANSDUCTION:
         _dense(call[].x, MEMBER_I32, "the transduction codes", estimator)
         slot[].fitted = False
