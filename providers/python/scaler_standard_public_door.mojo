@@ -87,7 +87,10 @@ def _standard_plan(model: PythonObject, entries: PythonObject, run: PythonObject
     and context (a refit resolves nothing; the parameter words are the operation's), else resolved ONCE here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        # The hold's copy of the plan, moved out of the local view (round 1 COST F1 option (b), lane SHR-B): no
+        # second copy.
+        var plan = MemberPlan()
+        swap(plan, prior.plan)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -318,7 +321,11 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
         elif spread is not None:
             held.published = False
     if held.published:
-        return _Held(held.plan.copy(), held.state, held.keeper, False, mean, scale)
+        # The hold's copy of the plan, moved out of the local view (round 1 COST F1 option (b), lane SHR-B): no
+        # second copy per transform.
+        var plan = MemberPlan()
+        swap(plan, held.plan)
+        return _Held(plan^, held.state, held.keeper, False, mean, scale)
     # A MISS: the door's refusals of the rows it read, then a serving plan on the fitted mode's image and words.
     if partial:
         if mean is not None:
@@ -373,7 +380,8 @@ def standard_public_partial_fit(model: PythonObject, source: PythonObject, weigh
     var entries = scaler_fit_entries(model, mode, run)
     var d = _features(fields)
     var held = _held(model, fields, entries, run, d, True)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
     var state = held.state
     var keeper = held.keeper
     var loose = held.loose
@@ -444,7 +452,8 @@ def standard_public_transform(model: PythonObject, source: PythonObject, inverse
     var fitted_d = _features(fields)
     scaler_check_features(fitted_d, d, "StandardScaler input feature count differs from fit")  # RUN
     var held = _held(model, fields, entries, run, fitted_d, False)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
     var state = held.state
     var keeper = held.keeper
     var loose = held.loose

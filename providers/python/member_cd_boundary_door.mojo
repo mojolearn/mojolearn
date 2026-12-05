@@ -210,7 +210,7 @@ def _cd_public_plan(model: PythonObject, entries: XLinearOps, context: PythonObj
     var prior = member_held_route_plan(model, entries.owner, context)
     var kind = CD_MEMBER_ELASTIC_NET
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         kind = Int(plan.params[0])
     else:
         try:

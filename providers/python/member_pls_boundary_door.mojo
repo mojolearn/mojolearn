@@ -512,7 +512,7 @@ def _pls_route_plan(model: PythonObject, entries: PythonObject, context: PythonO
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, entries, context)
     if prior.published:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
     else:
         plan.family = MEMBER_FAMILY_PLS
         plan.route = _pls_route(entries)

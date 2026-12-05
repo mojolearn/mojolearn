@@ -478,7 +478,9 @@ def _dbscan_public_plan(model: PythonObject, binding: PythonObject, context: Pyt
         if check_entry:
             _density_entry_check(binding, "dbscan_native_api_v1")
         pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var plan = MemberPlan()
     plan.family = MEMBER_FAMILY_DENSITY
     plan.kind = _KIND_DBSCAN
@@ -748,7 +750,9 @@ def _kde_public_plan(model: PythonObject, binding: PythonObject, context: Python
         var kept = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         var route_pins = kept[0]  # a local, not a return-position subscript (part 6, the tail-call rule)
         pins = route_pins
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var plan = MemberPlan()
     plan.family = MEMBER_FAMILY_DENSITY
     plan.kind = _KIND_KDE

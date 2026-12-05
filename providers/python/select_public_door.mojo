@@ -122,7 +122,8 @@ def _fit_plan(model: PythonObject, fields: PythonObject, mode: PythonObject, ent
     resolved ONCE here (the admission reads the threshold)."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published and prior.plan.kind == SELECT_KIND_VARIANCE:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         # The door's `_variance_fit` reads: the route's capabilities (held in the plan), then float(threshold). The
         # image words of a held plan are this selection's (a serving plan carries them too).
         plan.params = select_variance_words(fields, mode, entries)
@@ -249,7 +250,7 @@ def select_serving_hold(model: PythonObject, kind: Int, mode: PythonObject, entr
     var prior = member_held_route_plan(model, entries, run)
     var plan = MemberPlan()
     if prior.published and prior.plan.kind == kind:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
     else:
         var owner = MemberOwner()
         owner.serving = True
@@ -321,7 +322,8 @@ def _kbest_plan(model: PythonObject, fields: PythonObject, mode: PythonObject, e
     words (the door read score_func and k per fit); else admitted and resolved ONCE here and kept."""
     var held = member_route_plan(model, entries, run)
     if held.published and held.plan.kind == SELECT_KIND_KBEST:
-        var plan = held.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = select_kbest_words(fields, mode, entries, run)
         return plan^
     var owner = MemberOwner()

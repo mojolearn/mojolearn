@@ -301,7 +301,7 @@ def _gpr_plan(model: PythonObject, binding: PythonObject, context: PythonObject,
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, binding, context)
     if prior.published and (not normalize or prior.plan.route.has_second):
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         route_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
         if normalize:
             words[7] = plan.params[7]

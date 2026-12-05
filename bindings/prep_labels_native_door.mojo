@@ -769,7 +769,8 @@ def _le_plan(model: PythonObject, entries: PythonObject, context: PythonObject, 
     (`scaler_entries`, `enc_caps`) admitted and resolved ONCE here."""
     var prior = member_held_route_plan(model, entries, context)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = words^
         return plan^
     var owner = MemberOwner()
@@ -1191,7 +1192,8 @@ def _le_hold_on(model: PythonObject, fields: PythonObject, mode: PythonObject, c
         var routed = member_route_plan(model, entries, context)
         var loose_plan: MemberPlan
         if routed.published:
-            loose_plan = routed.plan.copy()
+            loose_plan = MemberPlan()
+            swap(loose_plan, routed.plan)  # moved out of the view: no second copy (SHR-B)
             loose_plan.params = _le_words(mode, entries, False)
         else:
             loose_plan = _le_plan(model, entries, context, _le_words(mode, entries, False), True)
@@ -1206,7 +1208,9 @@ def _le_hold_on(model: PythonObject, fields: PythonObject, mode: PythonObject, c
     var words: List[Float64] = [Float64(len(classes))]
     var held = member_held_object_view(model, entries, context, keys, words)
     if held.published:
-        return LeHeld(held.plan.copy(), held.state, held.keeper, False)
+        var hit = MemberPlan()
+        swap(hit, held.plan)  # moved out of the view: no second copy per call (SHR-B)
+        return LeHeld(hit^, held.state, held.keeper, False)
     var plan = _le_plan(model, entries, context, _le_words(mode, entries, False), True)
     var state = _le_state(plan, cats, classes, context)
     if not member_held_type_ready():

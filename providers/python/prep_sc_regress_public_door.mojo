@@ -81,7 +81,8 @@ def _plan(model: PythonObject, entries: PythonObject, run: PythonObject, serving
     its `EncProg.run` read them) resolved once here."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         plan.params = _words()
         return plan^
     var owner = MemberOwner()
@@ -333,7 +334,8 @@ def sc_regress_public_transform(model: PythonObject, csr: Bool, n: Int, d: Int, 
         # took `_input`'s admission, which refused an empty vector in these words; a miss refuses there too
         # (`prep_sc_regress_state`). Lane pyout-w6-L6e audit, class B: the hit served it.
         raise Error("Scaler requires a nonempty two-dimensional input")
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

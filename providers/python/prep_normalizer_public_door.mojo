@@ -48,7 +48,9 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
     admitted on the door's `entries` and resolved ONCE here."""
     var prior = member_held_route_plan(model, mode, context)
     if prior.published:
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var owner = MemberOwner()
     owner.serving = serving
     owner.plan.family = MEMBER_FAMILY_PREP
@@ -101,7 +103,8 @@ def normalizer_member_transform(model: PythonObject, fields: PythonObject, mode:
     """The RUN of the door's transform (it has refused an unfitted estimator and another width in its words)."""
     var words: List[Float64] = [Float64(d)]
     var held = member_held_scalars(model, mode, context, words)
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

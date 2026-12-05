@@ -663,7 +663,9 @@ def _sc_fit_plan(model: PythonObject, binding: PythonObject, affinity_code: Int,
                 and (affinity_code != _AFF_RBF or prior.plan.route.has_fifth)):
             pins = _sc_route_pins(prior)
             fit_dense = dense
-            return prior.plan.copy()
+            var moved = MemberPlan()
+            swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+            return moved^
     var owner = MemberOwner()
     fit_dense = _sc_route(model, affinity_code, mode, binding, wide, context, owner)
     owner.plan.family = MEMBER_FAMILY_SPECTRAL
@@ -682,7 +684,9 @@ def _sc_query_plan(model: PythonObject, binding: PythonObject, context: PythonOb
     var prior = member_held_route_plan(model, binding, context)
     if prior.published:
         pins = _sc_route_pins(prior)
-        return prior.plan.copy()
+        var moved = MemberPlan()
+        swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+        return moved^
     var query = SpectralConnection(binding, context)
     var mode = query.driver.metadata(SPECTRAL_MODE)
     var vendor = _vendor(binding)
@@ -1170,7 +1174,9 @@ def _se_fit_plan(model: PythonObject, routes: SpectralRoutePins, affinity_code: 
                 and (affinity_code != _AFF_RBF or prior.plan.route.has_fifth)):
             pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
             fit_dense = dense
-            return prior.plan.copy()
+            var moved = MemberPlan()
+            swap(moved, prior.plan)  # moved out of the view: no second copy (SHR-B)
+            return moved^
     var owner = MemberOwner()
     fit_dense = _se_route(model, routes.metrics, routes.base, routes.decomp, affinity_code, context, owner)
     owner.plan.family = MEMBER_FAMILY_SPECTRAL
@@ -1439,7 +1445,8 @@ def diffmap_member_plan(model: PythonObject, binding: PythonObject, connection: 
     is one record read; the entry is this call's connection's."""
     var held = member_route_plan(model, binding, context)
     if held.published and held.plan.family == MEMBER_FAMILY_SPECTRAL and held.plan.kind == SPECTRAL_KIND_DIFFMAP:
-        var kept = held.plan.copy()
+        var kept = MemberPlan()
+        swap(kept, held.plan)  # moved out of the view: no second copy (SHR-B)
         kept.route.entry = EntryRef(connection.driver.entry,
             entry_ref_word(kept.route.mode, kept.route.vendor, SPECTRAL_NATIVE_COUNT))
         kept.route.flags = connection.capabilities

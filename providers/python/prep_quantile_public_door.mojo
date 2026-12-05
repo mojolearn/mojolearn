@@ -73,7 +73,8 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
     held state carries the fitted vectors."""
     var prior = member_held_route_plan(model, entries, run)
     if prior.published:
-        var plan = prior.plan.copy()
+        var plan = MemberPlan()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         if not serving:
             plan.params = prep_quantile_words(fields, mode, entries, n_all)
         return plan^
@@ -270,7 +271,8 @@ def quantile_public_transform(model: PythonObject, source: PythonObject, run: Py
     var held = member_held_object_view(model, entries, run, keys, words)
     _ = quantiles
     _ = references
-    var plan = held.plan.copy()
+    var plan = MemberPlan()
+    swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
     var state = held.state
     var keeper = held.keeper
     var loose = False

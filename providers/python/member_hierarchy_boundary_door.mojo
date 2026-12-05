@@ -517,7 +517,8 @@ def _agglo_public_plan(model: PythonObject, estimators: PythonObject, context: P
     var prior = member_held_route_plan(model, estimators, context)
     if prior.published:
         # The held plan whole (its member entry and head route); the caller sets the fit entries and words.
-        var held = prior.plan.copy()
+        var held = MemberPlan()
+        swap(held, prior.plan)  # moved out of the view: no second copy (SHR-B)
         var pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins
         head = Python.tuple(pins[0], pins[1])
         return held^

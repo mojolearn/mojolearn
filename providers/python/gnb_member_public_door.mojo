@@ -188,7 +188,7 @@ def _gnb_plan(model: PythonObject, mode: PythonObject, context: PythonObject, va
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, context, context)
     if prior.published and (prior.plan.route.mode == 1) == identical:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         route_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
     else:
         var owner = MemberOwner()
@@ -458,7 +458,8 @@ def gnb_public_partial_fit(model: PythonObject, fields: PythonObject, args: Pyth
     else:
         var held = member_held_object_view(model, context, context, _gnb_field_keys(fields), _mode_words(mode))
         if held.published and _gnb_same_words(held.plan.params, words):
-            plan = held.plan.copy()
+            plan = MemberPlan()
+            swap(plan, held.plan)  # moved out of the view: no second copy (SHR-B)
             state = held.state
             keeper = held.keeper
             fresh = False

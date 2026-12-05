@@ -167,7 +167,7 @@ def _da_plan(model: PythonObject, mode: PythonObject, context: PythonObject, var
     var plan = MemberPlan()
     var prior = member_held_route_plan(model, context, context)
     if prior.published and (prior.plan.route.mode == 1) == identical:
-        plan = prior.plan.copy()
+        swap(plan, prior.plan)  # moved out of the view: no second copy (SHR-B)
         route_pins = prior.keeper.downcast_value_ptr[MemberHeldOwner]()[].pins[0]
     else:
         var owner = MemberOwner()
