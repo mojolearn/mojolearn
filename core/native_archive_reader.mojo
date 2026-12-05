@@ -2292,3 +2292,187 @@ def _archive_svm_ovo(members: List[NativeArchiveDecoded], mut plan: NativeArchiv
     plan.blocks[ARCHIVE_SVM_PAIR_SUPPORT] = support
     plan.blocks[ARCHIVE_SVM_PAIR_DUAL] = dual
     plan.blocks[ARCHIVE_SVM_PAIR_SV] = vectors
+
+
+# ---- the last five formats (lane IVF, wave 6): Embedding, ExponentialSmoothing, IVFIndex, the x_ann indexes,
+# HDBSCAN. Each moved from its old builder in bindings/host_archive_native_door.mojo (file:line at d3d5ebf6e1)
+# with its refusals in their order and words; every count, product and offset is checked before a read.
+
+# Embedding load (`mojolearn-embedding-1`, old `host_archive_embedding` :428-464).
+# blocks: weight; ints: num_embeddings, embedding_dim, padding_idx as published (-1: None); texts: none.
+
+def native_archive_embedding_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                  ancestry: ArchiveClass) raises -> NativeArchivePlan:
+    """meta (3, one dimension), its bounds, the plan word, weight (v, d), then the saving class and the mode
+    (the old `host_archive_object` / `host_archive_mode` came after the weight was read)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_count(members, "meta", "<i8", 3, True)
+    var v = archive_i64(members[meta], 0)
+    var d = archive_i64(members[meta], 1)
+    var pad = archive_i64(members[meta], 2)
+    if v < 1 or d < 1:
+        raise Error("Embedding dimensions must be positive")
+    if pad != -1 and (pad < -v or pad >= v):
+        raise Error("Embedding padding_idx is outside the vocabulary")
+    var word = archive_text_points(members, "plan", numpy, print_mode)
+    if not archive_text_equal(word, "auto") and not archive_text_equal(word, "scan") and not archive_text_equal(word, "sort"):
+        raise Error("Embedding plan must be auto, scan or sort")
+    var weight = archive_shape_saved(members, "weight", "<f4", archive_dims(v, d))
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    plan.blocks = [weight]
+    plan.ints = [v, d, -1 if pad == -1 else (v + pad if pad < 0 else pad)]
+    return plan^
+
+
+# ExponentialSmoothing load (`mojolearn-holtwinters-1`, old `host_archive_holtwinters` :816-880).
+# blocks: components, sse, alpha, beta, gamma, n_iter, criterion; ints: n, ts_num, seasonal_periods,
+# start_periods, rows (n - seasonal_periods), components length, then ARCHIVE_HW_INITIALIZATION when an
+# `initialization_method` member is saved (else 0: the old default 'heuristic'); reals: eps.
+comptime ARCHIVE_HW_INITIALIZATION = 1
+
+
+def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                    ancestry: ArchiveClass) raises -> NativeArchivePlan:
+    """meta (4), eps (one value), the two texts and the constructor's refusals of them, the saving class, the
+    mode, the n / ts_num / seasonal_periods check, the components and the six per-series vectors."""
+    var plan = NativeArchivePlan()
+    var meta = archive_held(members, "meta", "<i8", 4)
+    var n = archive_i64(members[meta], 0)
+    var batch = archive_i64(members[meta], 1)
+    var period = archive_i64(members[meta], 2)
+    var start = archive_i64(members[meta], 3)
+    var eps = archive_exact(members, "eps", "<f8")
+    if members[eps].layout.count != 1:
+        raise Error(archive_where() + " eps holds " + String(members[eps].layout.count) + " values, 1 is needed")
+    var saved_init = archive_has(members, "initialization_method")
+    var initialization = List[UInt32]()
+    if saved_init:
+        initialization = archive_text_points(members, "initialization_method", numpy, print_mode)
+    var seasonal = archive_text_points(members, "seasonal", numpy, print_mode)
+    if (not archive_text_equal(seasonal, "additive") and not archive_text_equal(seasonal, "add")
+            and not archive_text_equal(seasonal, "multiplicative") and not archive_text_equal(seasonal, "mul")):
+        raise Error("ValueError: mojolearn ExponentialSmoothing: seasonal=" + archive_repr_text("seasonal")
+                    + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul' (holtwinters.pyx:197)")
+    if saved_init and (not archive_text_equal(initialization, "estimated")
+            and not archive_text_equal(initialization, "heuristic") and not archive_text_equal(initialization, "cuml")):
+        raise Error("ValueError: mojolearn ExponentialSmoothing: initialization_method="
+                    + archive_repr_text("initialization_method")
+                    + " is refused; it must be 'estimated' (the default), 'heuristic' or 'cuml'")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    var mode = archive_mode(members, numpy, print_mode)
+    if batch < 1 or n <= period:
+        raise Error(archive_where() + " records n=" + String(n) + ", ts_num=" + String(batch)
+                    + ", seasonal_periods=" + String(period))
+    var rows = n - period
+    # n > period: rows >= 1. The products are exact or -1 (matches no shape: the old Python ints never wrapped).
+    var cl = archive_mul(rows, batch)
+    var comps = _archive_series(members, "components", "<f4", archive_dims(archive_mul(3, cl) if cl >= 0 else -1))
+    var sse = _archive_series(members, "sse", "<f4", archive_dims(batch))
+    var alpha = _archive_series(members, "alpha", "<f4", archive_dims(batch))
+    var beta = _archive_series(members, "beta", "<f4", archive_dims(batch))
+    var gamma = _archive_series(members, "gamma", "<f4", archive_dims(batch))
+    var n_iter = _archive_series(members, "n_iter", "<i4", archive_dims(batch))
+    var criterion = _archive_series(members, "criterion", "<i4", archive_dims(batch))
+    plan.blocks = [comps, sse, alpha, beta, gamma, n_iter, criterion]
+    plan.ints = [n, batch, period, start, rows, cl, ARCHIVE_HW_INITIALIZATION if saved_init else 0]
+    plan.reals = [archive_f64(members[eps], 0)]
+    plan.flags = mode
+    return plan^
+
+
+# IVFIndex load (`mojolearn-ivf-flat-1`, old `host_archive_ivf` :883-910). blocks: centers, center_norms,
+# list_offsets, list_indices, list_data; ints: meta as saved (n_rows, dim, n_lists, metric, n_probes,
+# n_neighbors, kmeans_n_iters, random_state).
+
+def native_archive_ivf_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                            ancestry: ArchiveClass) raises -> NativeArchivePlan:
+    """meta (8, one dimension), the metric code, the saving class, the mode, the five arrays' shapes."""
+    var plan = NativeArchivePlan()
+    var meta = archive_count(members, "meta", "<i8", 8, True)
+    var n = archive_i64(members[meta], 0)
+    var d = archive_i64(members[meta], 1)
+    var lists = archive_i64(members[meta], 2)
+    var metric = archive_i64(members[meta], 3)
+    if metric != 0 and metric != 1:
+        raise Error("unsupported saved IVF metric code")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var centers = archive_shape_saved(members, "centers", "<f4", archive_dims(lists, d))
+    var norms = archive_shape_saved(members, "center_norms", "<f4", archive_dims(lists))
+    var offsets = archive_shape_saved(members, "list_offsets", "<i4", archive_dims(archive_add(lists, 1)))
+    var indices = archive_shape_saved(members, "list_indices", "<i4", archive_dims(n))
+    var data = archive_shape_saved(members, "list_data", "<f4", archive_dims(n, d))
+    plan.blocks = [centers, norms, offsets, indices, data]
+    plan.ints = _archive_words_i64(members[meta])
+    return plan^
+
+
+# The x_ann indexes' load (IVFPQIndex, CagraIndex, IVFSQIndex, IVFRaBitQIndex: the context's
+# `host_archive_ann_layouts` tags; old `host_archive_ann` :913-959). blocks: the layout's saved arrays in
+# its order; ints: the saved parameters, then the fitted sizes.
+
+def native_archive_ann_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                            ancestry: ArchiveClass, class_name: String, parameters: Int, fitted_sizes: Int,
+                            saved_members: List[String], saved_dtypes: List[String]) raises -> NativeArchivePlan:
+    """params and fitted (exact int64), their counts against the class's layout (`parameters`,
+    `fitted_sizes`), the saving class, the mode, then each saved array at its exact dtype, in order."""
+    var plan = NativeArchivePlan()
+    var params = archive_exact(members, "params", "<i8")
+    var fitted = archive_exact(members, "fitted", "<i8")
+    if members[params].layout.count != parameters or members[fitted].layout.count != fitted_sizes:
+        raise Error(archive_where() + " does not hold " + archive_escaped(class_name) + "'s parameters")
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    plan.ints = _archive_words_i64(members[params])
+    for i in range(fitted_sizes):  # small-loop(fitted): the class's saved fitted sizes
+        plan.ints.append(archive_i64(members[fitted], i))
+    for i in range(len(saved_members)):  # small-loop(saved): the class's saved index arrays
+        plan.blocks.append(archive_exact(members, saved_members[i], saved_dtypes[i]))
+    return plan^
+
+
+# HDBSCAN load (`mojolearn-hdbscan-2`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
+# core_distances, labels, parents, lambdas, deaths, selected_clusters, index_into_children, exemplar_idx,
+# exemplar_label_offsets; ints: the 11 saved ints; reals: alpha, cluster_selection_epsilon.
+
+def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                                ancestry: ArchiveClass) raises -> NativeArchivePlan:
+    """ints (11) and reals (2), the two texts, the saving class, the mode, raw_data's shape, the nine arrays'
+    sizes (the old loader's words and order)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_exact(members, "ints", "<i8")
+    var reals = archive_exact(members, "reals", "<f8")
+    if members[meta].layout.count != 11 or members[reals].layout.count != 2:
+        raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " ints and "
+                    + String(members[reals].layout.count) + " reals, 11 and 2 are needed")
+    var d = archive_i64(members[meta], 0)
+    var selected = archive_i64(members[meta], 1)
+    var condensed = archive_i64(members[meta], 4)
+    var edges = archive_i64(members[meta], 5)
+    var exemplars = archive_i64(members[meta], 10)
+    _ = archive_text_points(members, "metric", numpy, print_mode)
+    _ = archive_text_points(members, "cluster_selection_method", numpy, print_mode)
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var raw = archive_exact(members, "raw_data", "<f4")
+    ref shape = members[raw].layout.shape
+    if len(shape) != 2 or shape[1] != d or shape[0] < 2:
+        raise Error(archive_where() + " raw_data has shape " + archive_shape_text(shape) + ", ints say "
+                    + String(d) + " features")
+    var n = shape[0]
+    var names: List[String] = ["core_distances", "labels", "parents", "lambdas", "deaths", "selected_clusters",
+                               "index_into_children", "exemplar_idx", "exemplar_label_offsets"]
+    var dtypes: List[String] = ["<f4", "<i4", "<i4", "<f4", "<f4", "<i4", "<i4", "<i4", "<i4"]
+    var sizes: List[Int] = [n, n, edges, edges, condensed, max(selected, 1), archive_add(edges, 1),
+                            max(exemplars, 1), archive_add(selected, 1)]
+    plan.blocks = [raw]
+    for i in range(len(names)):  # small-loop(nine): the saved fitted and prediction-data arrays
+        var index = archive_exact(members, names[i], dtypes[i])
+        if archive_rank(members[index]) != 1 or members[index].layout.count != sizes[i]:
+            raise Error(archive_where() + " " + names[i] + " holds " + String(members[index].layout.count)
+                        + " values, " + String(sizes[i]) + " are needed")
+        plan.blocks.append(index)
+    plan.ints = _archive_words_i64(members[meta])
+    plan.reals = [archive_f64(members[reals], 0), archive_f64(members[reals], 1)]
+    return plan^
