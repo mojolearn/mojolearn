@@ -4529,7 +4529,8 @@ def _cal_scope_op(obj: PythonObject, op: String, args: PythonObject, mctx: Pytho
         _ = arena_cache_release_operation(obj, op, args, rows_context)
     except error:
         _ = arena_rows_error_raise(error)
-        raise stash_python_error()
+        var stashed = stash_python_error()  # a temporary: the call result cannot alias the caught error (compile)
+        raise stashed^
 
 
 def _cal_rows_resident(base: PythonObject, Xa: PythonObject, n: Int, d: Int, context: PythonObject) raises -> Bool:
