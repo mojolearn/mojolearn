@@ -1080,6 +1080,75 @@ def _ica_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
     return call.state
 
 
+# FastICA's public hold callers (`_ica_hold`'s `reads`) and the import's stand-in bits.
+comptime _ICA_READS_TRANSFORM = 1  # the old transform read components_, `_whiten`, mean_ (whitening)
+comptime _ICA_READS_INVERSE = 2  # the old inverse_transform read mixing_, `_whiten`, mean_ (whitening)
+comptime _ICA_STOOD_COMPONENTS = 1
+comptime _ICA_STOOD_MIXING = 2
+comptime _ICA_STOOD_WHITENING = 4
+
+
+def _ica_state_read(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, reads: Int,
+    mut stood: Int, mut complete: Bool) raises -> Int:
+    """IMPORT on a public hold miss (f2ed0dbf1e bindings/ica_native_unpack.mojo `ica_project` :143-148): the
+    `reads` caller's matrix (decomp_attr, admit_x with its finite test), `_whiten` (decomp_attr, its truth) and,
+    whitening, mean_ (admit_x, finite), in that order; the other matrix and whitening_ (no query reads it) by
+    `_xd_import_unread_matrix` (never refused; stand-in bits in `stood`); n_iter_ and n_features_in_ (read by no
+    query) not required: the width is the matrix's. `complete`: the other matrix came in with its finite test."""
+    stood = 0
+    complete = True
+    var inverse = reads == _ICA_READS_INVERSE
+    var call = member_new(plan)
+    var scalars = List[Float64]()
+    try:
+        var name = String("mixing_") if inverse else String("components_")
+        var matrix = admit_x(decomp_attr(model, fields, name), 2, name, context)
+        var nc = Int(py=matrix.shape[1]) if inverse else Int(py=matrix.shape[0])
+        var cols = Int(py=matrix.shape[0]) if inverse else Int(py=matrix.shape[1])
+        _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 1 if inverse else XDECOMP_BLOCK_COMPONENTS,
+                         Int(py=classical_address(matrix)), nc * cols)
+        _ = matrix
+        var whiten = Bool(py=decomp_attr(model, fields, "_whiten"))
+        var verdict = _UNREAD_SCANNED
+        if inverse:
+            verdict = _xd_import_unread_matrix(plan, call, fields, "components_", XDECOMP_BLOCK_COMPONENTS, nc, cols,
+                                               context)
+            if verdict == _UNREAD_STAND_IN:
+                stood |= _ICA_STOOD_COMPONENTS
+        else:
+            verdict = _xd_import_unread_matrix(plan, call, fields, "mixing_", XDECOMP_BLOCK_COMPONENTS + 1, cols, nc,
+                                               context)
+            if verdict == _UNREAD_STAND_IN:
+                stood |= _ICA_STOOD_MIXING
+        complete = verdict == _UNREAD_SCANNED
+        if whiten:
+            if py_get(fields, "whitening_") is not None:
+                if _xd_import_unread_matrix(plan, call, fields, "whitening_", XDECOMP_BLOCK_COMPONENTS + 2, nc, cols,
+                                            context) == _UNREAD_STAND_IN:
+                    stood |= _ICA_STOOD_WHITENING
+            var mean = admit_x(decomp_attr(model, fields, "mean_"), 1, "mean_", context)
+            _xd_import_words(plan, call, XDECOMP_BLOCK_COMPONENTS + 3, Int(py=classical_address(mean)),
+                             Int(py=mean.shape[0]))
+            _ = mean
+        var iterations = Float64(0.0)
+        var iterations_source = py_get(fields, "n_iter_")
+        if iterations_source is not None:
+            try:
+                iterations = Float64(decomp_int(iterations_source))
+            except:
+                iterations = 0.0
+        scalars = [Float64(nc), Float64(cols), iterations, 1.0 if whiten else 0.0, Float64(cols)]
+        call.block = MEMBER_BLOCK_SCALARS
+        call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        call.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    except error:
+        member_free(plan, call)
+        raise error
+    _ = len(scalars)
+    return call.state
+
+
 def _fa_admit(model: PythonObject, fields: PythonObject, context: PythonObject, mut owner: MemberOwner) raises:
     # The old door's (`fa_fit`, deleted wave 4b; now `fa_public_fit`) two option checks first, in its words;
     # noise_variance_init read as its `_psi_init` read it (the length checked against n_features in RUN).
@@ -2357,11 +2426,13 @@ def _ica_keys(fields: PythonObject, whiten: Bool) raises -> List[Int]:
 
 
 def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    entries: PythonObject, fit: Bool) raises -> PythonObject:
+    entries: PythonObject, fit: Bool, stood: Int, partial: Int) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write) and point components_,
     mixing_, whitening_ and mean_ at views of its blocks; `fit`: also n_iter_, fit_loop_, `_whiten` and
     n_features_in_, in the old door's order. Returns the owner. Used by fit and by the hold's import fallback
-    (which re-points whitening_ only when the model has it)."""
+    (which re-points whitening_ only when the model has it). `stood` (the import's `_ICA_STOOD_*` bits): that
+    field is left as the user's, keyed as it is (a compared one) and pinned; `partial` (non-zero): the importing
+    caller's kind, appended to the hold's words (`_ica_hold`)."""
     var call = MemberCall(plan.route, state)
     var count = 0
     var features = 0
@@ -2393,14 +2464,27 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         member_free(plan, call)
         raise error^
     var words: List[Float64] = [1.0 if whiten else 0.0]
-    var owner = member_held_object_keep(model, entries, context, entries, plan, state, words^)
+    if partial != 0:
+        words.append(Float64(partial))
+    var left_components = py_get(fields, "components_") if (stood & _ICA_STOOD_COMPONENTS) != 0 else PythonObject(None)
+    var left_mixing = py_get(fields, "mixing_") if (stood & _ICA_STOOD_MIXING) != 0 else PythonObject(None)
+    var pins = entries
+    if (stood & (_ICA_STOOD_COMPONENTS | _ICA_STOOD_MIXING)) != 0:
+        pins = Python.tuple(entries, left_components, left_mixing)
+    var owner = member_held_object_keep(model, entries, context, pins, plan, state, words^)
     var output = context["output_context"]
     var components = member_view_array(owner, components_address, count, cols, "<f4", output)
     var mixing = member_view_array(owner, mixing_address, cols, count, "<f4", output)
     var mean = PythonObject(None)
     var keys = List[Int](capacity=6)
-    member_held_key(keys, components, components_address)
-    member_held_key(keys, mixing, mixing_address)
+    if (stood & _ICA_STOOD_COMPONENTS) != 0:
+        _held_field_key(keys, left_components)
+    else:
+        member_held_key(keys, components, components_address)
+    if (stood & _ICA_STOOD_MIXING) != 0:
+        _held_field_key(keys, left_mixing)
+    else:
+        member_held_key(keys, mixing, mixing_address)
     if whiten:
         mean = member_view_array(owner, mean_address, features, 0, "<f4", output)
         member_held_key(keys, mean, mean_address)
@@ -2411,12 +2495,14 @@ def _ica_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
         var loop = FitLoop(iterations, loop_ns, True)
         py_setitem(fields, "fit_loop_", Python.tuple(PythonObject(loop.iterations), PythonObject(loop.milliseconds())))
     if whiten:
-        if whitening:
+        if whitening and (stood & _ICA_STOOD_WHITENING) == 0:
             py_setitem(fields, "whitening_", member_view_array(owner, whitening_address, count, features, "<f4",
                 output))
         py_setitem(fields, "mean_", mean)
-    py_setitem(fields, "components_", components)
-    py_setitem(fields, "mixing_", mixing)
+    if (stood & _ICA_STOOD_COMPONENTS) == 0:
+        py_setitem(fields, "components_", components)
+    if (stood & _ICA_STOOD_MIXING) == 0:
+        py_setitem(fields, "mixing_", mixing)
     if fit:
         py_setitem(fields, "_whiten", fields["whiten"])
         py_setitem(fields, "n_features_in_", PythonObject(features))
@@ -2460,26 +2546,36 @@ def ica_public_fit(model: PythonObject, source: PythonObject, project: Bool, con
         raise error^
     _ = x
     _ = start
-    var owner = _ica_pack_views(model, fields, context, plan, call.state, entries, True)
+    var owner = _ica_pack_views(model, fields, context, plan, call.state, entries, True, 0, 0)
     _ = owner
     return sources if project else model
 
 
 def _ica_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject,
-    context: PythonObject) raises -> MemberHeldView:
+    context: PythonObject, reads: Int) raises -> MemberHeldView:
     """UNPACK of THE VIEW HOLD: the held state when components_, mixing_ (and mean_) are still its views and
     `_whiten` its truth; else (load, unpickle, clone, an assigned array, a changed device or mode) the fields
-    imported ONCE into a new state, kept, and re-pointed to its views (`_ica_pack_views`)."""
+    imported ONCE into a new state (`_ica_state_read`, as the `reads` caller's old door read them), kept, and
+    re-pointed to its views (`_ica_pack_views`). A state whose other matrix came in unscanned serves only the
+    caller kind that imported it (words [whiten, reads]; the second lookup runs on a miss only)."""
     var word = _ica_whiten_word(fields)
     var words: List[Float64] = [word]
-    var held = member_held_object_view(model, entries, context, _ica_keys(fields, word > 0.5), words)
+    var keys = _ica_keys(fields, word > 0.5)
+    var held = member_held_object_view(model, entries, context, keys, words)
     if held.published:
         return held^
-    # THE FALLBACK: the old door admitted these fields on every call; the imported state holds the same words
-    # (`_ica_state`, its NotFittedError when one is missing), and the re-pointed fields are its views.
+    var partial_words: List[Float64] = [word, Float64(reads)]
+    held = member_held_object_view(model, entries, context, keys, partial_words)
+    if held.published:
+        return held^
+    # THE FALLBACK: the old door admitted these fields on every call; the imported state holds the same words,
+    # and the re-pointed fields are its views.
     var plan = _table_public_plan(model, XDECOMP_KIND_ICA, XDECOMP_ICA_PARAM_COUNT, entries, mode, context)
-    var state = _ica_state(fields, context, plan)
-    var owner = _ica_pack_views(model, fields, context, plan, state, entries, False)
+    var stood = 0
+    var complete = True
+    var state = _ica_state_read(model, fields, context, plan, reads, stood, complete)
+    var owner = _ica_pack_views(model, fields, context, plan, state, entries, False, stood,
+                                0 if complete else reads)
     held.plan = plan^
     held.state = state
     held.keeper = owner
@@ -2497,7 +2593,8 @@ def ica_public_query(model: PythonObject, source: PythonObject, inverse: Bool, c
     var x = decomp_input(source, "FastICA", context)
     var n = Int(py=x.shape[0])
     var width = Int(py=x.shape[1])
-    var held = _ica_hold(model, fields, entries, mode, context)
+    var held = _ica_hold(model, fields, entries, mode, context,
+                         _ICA_READS_INVERSE if inverse else _ICA_READS_TRANSFORM)
     # The output's width: the held matrix's rows (components_ n_components_ x cols, mixing_ cols x n_components_).
     var matrix_key = String("mixing_") if inverse else String("components_")
     var rows = Int(py=py_get(fields, PythonObject(matrix_key)).shape[0])
