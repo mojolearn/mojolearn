@@ -76,11 +76,17 @@ METHOD_OP = {
     "transform": ["TRANSFORM"], "inverse_transform": ["INVERSE_TRANSFORM"], "partial_fit": ["PARTIAL_FIT"],
     "score_samples": ["SCORE_SAMPLES"], "fit_transform": ["FIT", "TRANSFORM"], "fit_predict": ["FIT", "PREDICT"],
     "save": ["EXPORT"], "load": ["IMPORT"],
+    # a forecaster's `forecast` (ARIMA's steps ahead of its fitted series; Theta's and ETS's fit of a new series, then
+    # its steps ahead) is THE FORECAST FORM of core/member_abi.mojo: a FORECAST-capable member's FIT and PREDICT
+    # (lane L10, wave 6; read from the member's capability word, `CAN_FORECAST_RE`)
+    "forecast": ["FORECAST", "FIT", "PREDICT"],
 }
 BOILER = {"get_params", "set_params", "get_metadata_routing", "set_output", "get_feature_names_out",
           "fit_predict_proba", "check", "vendor_used", "numeric_mode_used"}
 OP_RE = re.compile(r"operation\s*==\s*MEMBER_OP_(\w+)")
 FAMILY_QUERY_RE = re.compile(r"&\s*MEMBER_FAMILY_QUERY\b")
+#: a member whose capability word carries MEMBER_CAN_FORECAST (`| MEMBER_CAN_FORECAST` in its capabilities)
+CAN_FORECAST_RE = re.compile(r"\|\s*MEMBER_CAN_FORECAST\b")
 IMPORT_RE = re.compile(r"^from ([\w.]+) import", re.M)
 OPS_LIST_RE = re.compile(r'^comptime \w+_OPERATIONS = "([^"]*)"', re.M)
 
@@ -269,6 +275,8 @@ def published_ops(repo, rows):
             # (predict_joint_log_proba, sample_y, log_marginal_likelihood(theta), latent_mean_and_variance)
             if FAMILY_QUERY_RE.search(text):
                 found.add("FAMILY_QUERY")
+            if CAN_FORECAST_RE.search(text):
+                found.add("FORECAST")
         for fam in fams:
             ops[fam] |= found
     return ops
