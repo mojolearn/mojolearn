@@ -46,6 +46,7 @@ class DistributedIVFIndex:
     distances; Euclidean rooting occurs only after the global order is fixed.
     Individual shards and all coarse centers must each fit on one GPU.
     """
+    # py-out-owed: bindings/parallel_shard_native_door.mojo:1497 state kept by the door: the shard plan's global-id maps (int32 Arrays the result's merge reads, ParallelIvfOwner.maps / map_addrs); and the worker's shard store (bindings/parallel_neighbor_worker_door.mojo:508 a door-minted partial-index handle in a Python tuple, :560 the plan-derived shard tables in a snapshot dict)
     def __init__(self):
         _native_parallel_shard('ivf_init', (self,))
 
