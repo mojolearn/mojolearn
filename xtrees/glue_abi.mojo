@@ -125,7 +125,13 @@ comptime XT_IMPORT_PREDICT = 87
 # read by bindings/trees_public_boost_door.mojo `_switches` once per AdaBoost fit with no arguments): no addresses,
 # no parameters; answers `XTREES_FAST_SWITCHES` (xtrees/glue_runs.mojo).
 comptime XT_FAST_SWITCHES = 88
-comptime XT_OP_COUNT = 89
+# The forests' leaf ids / staged prefixes / final raw scores (lane SCR, wave 6; was the by-name export
+# x_trees_forest_auxiliary, called by bindings/trees_public_auxiliary_door.mojo `forest_auxiliary` with boxed
+# Python values: RandomForest / ExtraTrees / DecisionTree apply, staged_predict, predict_with_leaves). Addresses
+# [offsets, colid, quesval, left_child, leaves, x, leaf_out, prefix_out, pred_out] (an output address 0 is not
+# requested), ints [n, d, trees, outputs, rf_input]; answers n (xtrees/glue_runs.mojo `forest_auxiliary_run`).
+comptime XT_FOREST_AUXILIARY = 89
+comptime XT_OP_COUNT = 90
 
 
 struct XtCall(Copyable, Movable):

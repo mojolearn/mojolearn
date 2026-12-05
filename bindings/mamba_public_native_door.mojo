@@ -41,6 +41,11 @@ from bindings.samba_inference_native_door import _m3_state_call
 from training.samba_inference_run import _m3_shapes, _m3_names
 from core.neural_block_public_impl import neural_copy_row_prefixes
 from core.native_descriptor_abi import MAMBA_BLOCK_ABI_NAME, MAMBA_STATE_ABI_NAME
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_image_provider
+from bindings.image_identity_pack import image_identity_of
+from core.image_identity import (
+    ImageIdentity, image_identity_has, image_identity_provider_words, IMAGE_FACT_MAMBA1_PROFILE, IMAGE_PROVIDER_FOUND,
+)
 from core.mamba_state_entry_table import Mamba3StateRoute
 from providers.python.mamba3_prefill_session_pyapi_door import (
     mamba3_prefill_session_open, mamba3_prefill_session_info,
@@ -540,7 +545,18 @@ def mamba_session_init(mut mods: NativeModules, session: PythonObject, block: Py
     # (bindings/_mojolearn_mamba.mojo) registers every <kind>_session_create unconditionally,
     # so on NVIDIA / AMD / Apple device_arm is True and the host arm is never taken; the host
     # bindings (_mojolearn_mamba_host, _mojolearn_neural_host) export no session_create.
-    var host_arm = _native_has_entry(mods, binding, "mamba_state_api_v1") or _native_has_entry(mods, binding, kind_name + "_decode_step")
+    # Lane IDR (wave 6): the binding's identity record (core/image_identity.mojo) answers the factory presence,
+    # the Mamba-1 profile and the two providers below when the module object published one; else by name.
+    var image = ImageIdentity()
+    var image_found = image_identity_of(binding, image)
+    var has_state_api: Bool
+    if image_found:
+        # Registered under any ABI name (FOUND or ABI_DIFFERS): the presence the namespace probe tested.
+        has_state_api = image_identity_provider_words(image.module, "mamba_state_api_v1",
+            String(MAMBA_STATE_ABI_NAME)).status >= IMAGE_PROVIDER_FOUND
+    else:
+        has_state_api = _native_has_entry(mods, binding, "mamba_state_api_v1")
+    var host_arm = has_state_api or _native_has_entry(mods, binding, kind_name + "_decode_step")
     if not device_arm and not host_arm:
         raise Error("NotImplementedError: " + what + ": the loaded binding exports neither a resident decode session nor the per-call " + kind_name + "_decode_step entry")
     if state is None:
@@ -556,7 +572,10 @@ def mamba_session_init(mut mods: NativeModules, session: PythonObject, block: Py
     handle.plan.b = Int(py=hshape[0])
     handle.plan.d_model = Int(py=fields["d_model"])
     if kind == 1:
-        if _native_has_entry(mods, binding, "mamba1_profile"):
+        if image_found:
+            if image_identity_has(image, IMAGE_FACT_MAMBA1_PROFILE):
+                handle.plan.profile = image.mamba1_profile
+        elif _native_has_entry(mods, binding, "mamba1_profile"):
             handle.plan.profile = Int(py=_native_function(mods, binding, "mamba1_profile")())
             mods.released()
         _m1_check(slots, handle.plan.profile, what)
@@ -595,9 +614,13 @@ def mamba_session_init(mut mods: NativeModules, session: PythonObject, block: Py
         handle.device = _native_function(mods, binding, kind_name + "_session_create")()
         mods.released()
         if word_runs_identical(String(fields["numeric_mode"]), MODE_FAMILY_NEURAL):  # lane fx-fast-mask
-            handle.provider = neural_descriptor_reuse(py_get(fields, "_native_mamba_block_provider_cache"),
-                _native_function(mods, binding, "mamba_block_api_v1"), String(MAMBA_BLOCK_ABI_NAME), 44)
-            mods.released()
+            var kept_block = py_get(fields, "_native_mamba_block_provider_cache")
+            handle.provider = neural_descriptor_image_provider(kept_block, binding, "mamba_block_api_v1",
+                String(MAMBA_BLOCK_ABI_NAME), 44) if image_found else PythonObject(None)
+            if handle.provider is None:
+                handle.provider = neural_descriptor_reuse(kept_block,
+                    _native_function(mods, binding, "mamba_block_api_v1"), String(MAMBA_BLOCK_ABI_NAME), 44)
+                mods.released()
             handle.device_address = neural_descriptor_handle(handle.provider,
                 _native_function(mods, binding, kind_name + "_decode_native_handle_v1"), handle.device)
             mods.released()
@@ -620,9 +643,13 @@ def mamba_session_init(mut mods: NativeModules, session: PythonObject, block: Py
             _ = py_call(_native_function(mods, binding, kind_name + "_session_open"), handle.device, addresses, params)
             mods.released()
     else:
-        handle.provider = neural_descriptor_reuse(py_get(fields, "_native_mamba_state"),
-            _native_function(mods, binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
-        mods.released()
+        var kept_state = py_get(fields, "_native_mamba_state")
+        handle.provider = neural_descriptor_image_provider(kept_state, binding, "mamba_state_api_v1",
+            String(MAMBA_STATE_ABI_NAME)) if image_found else PythonObject(None)
+        if handle.provider is None:
+            handle.provider = neural_descriptor_reuse(kept_state,
+                _native_function(mods, binding, "mamba_state_api_v1"), String(MAMBA_STATE_ABI_NAME))
+            mods.released()
         # The host arm owns typed copies, the device arm's upload on the host.
         for i in range(len(weights)):  # driver-loop: over block weight slots
             handle.plan.weights.append(mamba_host_copy(generation_weight_address(weights[i], keep), Int(py=weights[i].size)))

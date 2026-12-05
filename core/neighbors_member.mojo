@@ -31,7 +31,9 @@ MEMBER_OP_NEW parameters (Float64 words, count 6): [0] kind (0
 KNeighborsClassifier, 1 KNeighborsRegressor, 2 NearestNeighbors, 3
 RadiusNeighbors; kinds 2 and 3 read only [2], -1 for no metric input check;
 4 RadiusNeighborsClassifier and 5 RadiusNeighborsRegressor, THE DOOR ROUTE
-only, lane L4f: NB_KIND_RADIUS_* below the imports),
+only, lane L4f: NB_KIND_RADIUS_* below the imports; 6 IVFIndex's resident
+index, THE IVF KIND, lane IVF: core/neighbors_ivf_words.mojo and the section
+of that name below),
 [1] n_neighbors, [2] metric
 code (the brute-force distance codes of neighbors/neighbors_knn_run.mojo:
 0 sqeuclidean, 1 euclidean, 2 cosine, 3 manhattan, 6 inner_product,
@@ -158,6 +160,15 @@ from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
 # The radius estimators' vote (lane L4f, wave 6): NB_QUERY_RADIUS_VOTE.
 from neighbors.radius_vote import RnVoteRequest, nb_radius_classify_call, nb_radius_regress_call
+# THE IVF KIND (lane IVF, wave 6): `IVFIndex`'s resident index, owned by a state of this member.
+from core.neighbors_ivf_words import (
+    NB_KIND_IVF, NB_QUERY_IVF_SEARCH, NB_QUERY_IVF_EXPORT, NB_IVF_BUILD, NB_IVF_FIT_WORDS, NB_IVF_SEARCH_WORDS,
+)
+from core.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords
+from ivf.ivf_query_run import (
+    IVF_NO_HANDLE, IvfBuildRequest, IvfSearchRequest, ivf_build_run, ivf_export_run, ivf_prepare_run,
+    ivf_release_run, ivf_search_run,
+)
 
 comptime _CHUNK = 256
 # ---------------------------------------------------------------- THE DOOR ROUTE
@@ -359,6 +370,13 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # wide.
     var fp: Bool
     var fp_metric: Int
+    # THE IVF KIND (NB_KIND_IVF, lane IVF): `handle` is the IVF image's
+    # resident index (minted by its BUILD or PREPARE, released at FREE through
+    # the table of `ivf_key`, the image's `ivf_native_key` word); `rows` /
+    # `features` are the index's rows and features.
+    var ivf_key: Int
+    var ivf_lists: Int
+    var ivf_metric: Int
 
     def __init__(out self):
         self.generation = 0
@@ -399,6 +417,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.name = String("")
         self.fp = False
         self.fp_metric = 0
+        self.ivf_key = 0
+        self.ivf_lists = 0
+        self.ivf_metric = 0
 
 
 struct NeighborsMemberStore(Defaultable, Movable):
@@ -415,7 +436,11 @@ struct NeighborsMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV2", 2]
+# V3 (audit XC, wave 6): NeighborsMemberSlot gained `door_route`, `fp`, `fp_metric`, `name` this wave (THE RULE,
+# core/shared_slot.mojo).
+# V4 (lane IVF, wave 6; set at the integration merge, where both changes met): the slot's three IVF words (the slot
+# type lives in the store's chunks; its layout changed again, so the name and the version move together).
+comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV4", 4]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -459,6 +484,9 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
         slot[].door_route = False
         slot[].name = String("")
         slot[].fp = False
+        slot[].ivf_key = 0
+        slot[].ivf_lists = 0
+        slot[].ivf_metric = 0
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -535,6 +563,16 @@ def _release_index(slot: _SlotPtr):
         return
     var handle = slot[].handle
     slot[].handle = 0
+    if slot[].kind == NB_KIND_IVF:
+        # THE IVF KIND: the IVF image's registry pop through the table of the image that minted it (the
+        # door's `ivf_release_held` before lane IVF: quiet on a handle already gone). GIL: held on a GPU
+        # image (its registry is serialized by it), as the door released it; the owner's `__del__` and the
+        # doors' drops run with it held.
+        try:
+            ivf_release_run(_ivf_key(slot), handle)
+        except:
+            pass
+        return
     try:
         nb_index_release_call(slot[].handle_entry.call, handle)
     except:
@@ -1767,6 +1805,117 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+# ---------------------------------------------------------------- THE IVF KIND
+# (lane IVF, wave 6; the numbers are core/neighbors_ivf_words.mojo's.) `IVFIndex`'s resident IVF-Flat index is
+# the state of this member: its handle is minted here (the resident BUILD of a GPU fit, or the PREPARE of the
+# five fitted arrays at the first search after a CPU fit, a load, an extend or a replaced array), read by every
+# search and by the list-vector export (save, clone, pickle, a shard split, the extend of a device index), and
+# released here at FREE, once: the doors' `_resident` tuple `(key, handle, binding)` and its releases (fit /
+# extend / a stale key: `ivf_release_held`; the native finalizer, bindings/host_archive_lifetime_door.mojo) are
+# gone; the state's owner object sits in the estimator's `_resident` field. Moved unchanged (file:line at
+# d3d5ebf6e1): the BUILD bindings/neighbors_ann_native_door.mojo `_ivf_fit` :457-464 (`ivf_door_build` on a
+# device key); the PREPARE bindings/neighbor_query_native_door.mojo `_ivf_snapshot_resident` :591; the search
+# :399-402 (`ivf_door_search` with the handle); the export :279 / :520 / :644,
+# bindings/parallel_neighbor_worker_door.mojo :718, bindings/archive_schema_native_door.mojo :1009 (the image's
+# `ivf_flat_index_export` through the archive export table: the same IVF_OP_INDEX_EXPORT body); the release
+# bindings/neighbors_ann_native_door.mojo `ivf_release_held` :307-310, bindings/host_archive_lifetime_door.mojo
+# :98 / :121 (the image's `ivf_flat_index_release` export: the same IVF_OP_INDEX_RELEASE body). The same table
+# calls with the same words: no kernel, word or order changes. THE GIL is the caller's, as the door's
+# `ivf_door_*` decided it from the image's key: HELD around every call on a GPU image (its registry and its
+# DeviceContext are serialized by it), released around the BUILD / PREPARE / search on a CPU image (its
+# registry is locked); the export and the release always run with it held.
+
+
+def _ivf_key(slot: _SlotPtr) -> IvfEntryKey:
+    """The IVF table key of the image that minted the state's handle."""
+    var word = slot[].ivf_key
+    return IvfEntryKey(word & 255, (word >> 8) & 255, (word >> 16) & 255)
+
+
+def _ivf_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """MEMBER_OP_FIT of the IVF kind (NB_ROUTE_DOOR). Option words (NB_IVF_FIT_WORDS): [THE FAMILY WORD, the
+    IVF table key word of the image to run on, n_lists, metric code, kmeans_n_iters, random_state]. Views: `x`
+    float32 n x dim (NB_IVF_BUILD: the rows to build from; else the fitted list vectors `list_data_`), `dst`
+    the centres (float32 n_lists x dim), `weights` their squared norms (float32 n_lists x 1), `y` the list
+    offsets (int32 (n_lists + 1) x 1), `column_index` the row ids (int32 n x 1): the BUILD's four outputs, or
+    the fitted arrays the PREPARE admits and copies (both images copy them into their own index: nothing is
+    borrowed after FIT returns). The caller ran every check of the public fit or search (words, shapes,
+    dtypes, the metric, the frozen arrays) with the estimator's name; this is the one table call. A state that
+    held an index releases it first."""
+    if call[].param_count != NB_IVF_FIT_WORDS or not call[].params:
+        raise Error("member ABI: an IVFIndex member's fit takes " + String(NB_IVF_FIT_WORDS) + " option words")
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var build = (Int(words[0]) & NB_IVF_BUILD) != 0
+    var key_word = Int(words[1])
+    var key = IvfEntryKey(key_word & 255, (key_word >> 8) & 255, (key_word >> 16) & 255)
+    var n_lists = Int(words[2])
+    var metric = Int(words[3])
+    var n = call[].x.rows
+    var dim = call[].x.cols
+    var spans = IvfIndexSpans(call[].dst.data, call[].weights.data, call[].y.data, call[].column_index.data,
+                              0 if build else call[].x.data)
+    _release_index(slot)
+    slot[].fitted = False
+    var handle = IVF_NO_HANDLE
+    if build:
+        if not key.on_device():
+            raise Error("member ABI: an IVFIndex member builds a resident index on a GPU image only")
+        handle = ivf_build_run(key, IvfBuildRequest(call[].x.data, spans^, IvfIndexWords(n, dim, n_lists, metric),
+                                                    Int(words[4]), Int(words[5])))
+    else:
+        handle = ivf_prepare_run(key, spans^, IvfIndexWords(n, dim, n_lists, metric), False)
+    if handle <= 0:
+        # Unreachable (both registries mint handles from 1); a state never holds a handle it cannot release.
+        raise Error("RuntimeError: mojolearn IVFIndex: the IVF image kept no resident index")
+    slot[].handle = handle
+    slot[].ivf_key = key_word
+    slot[].rows = n
+    slot[].features = dim
+    slot[].ivf_lists = n_lists
+    slot[].ivf_metric = metric
+    slot[].door_route = True
+    slot[].fitted = True
+
+
+def _ivf_query(slot: _SlotPtr, call: _CallPtr) raises:
+    """The IVF kind's family queries (MEMBER_OP_PREDICT, NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY, `call.block`).
+    NB_QUERY_IVF_SEARCH: option words [n_neighbors, n_probes] (NB_IVF_SEARCH_WORDS); `x` the queries (float32
+    m x dim, as the caller admitted them), `dst` the distances (float32 m x k), `y` the ids (int32 m x k),
+    `column_index` the per-query candidate counts (int32 m x 1), `row_index` the sample filter (int32 n x 1;
+    not given: none): the search of the resident index, as the door's `ivf_door_search` with the handle (no
+    fitted array is read). NB_QUERY_IVF_EXPORT: `dst` float32 n x dim receives the index's list vectors (the
+    device index's export), the state unchanged."""
+    if not slot[].fitted or slot[].handle == 0:
+        raise Error("RuntimeError: resident IVF index was released before its list data was read")
+    var which = call[].block
+    if which == NB_QUERY_IVF_EXPORT:
+        var count = slot[].rows * slot[].features
+        if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows * call[].dst.cols != count:
+            raise Error("ValueError: the IVF list-vector buffer holds n_rows_ x n_features_in_ float32 words")
+        ivf_export_run(_ivf_key(slot), slot[].handle, call[].dst.data, count)
+        return
+    if which != NB_QUERY_IVF_SEARCH:
+        raise Error("member ABI: an IVFIndex member has no family query " + String(which))
+    if call[].param_count != NB_IVF_SEARCH_WORDS or not call[].params:
+        raise Error("member ABI: an IVFIndex member's search takes " + String(NB_IVF_SEARCH_WORDS) + " option words")
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var index = IvfIndexWords(slot[].rows, slot[].features, slot[].ivf_lists, slot[].ivf_metric)
+    ivf_search_run(_ivf_key(slot), IvfSearchRequest(
+        index^, slot[].handle, IvfIndexSpans(0, 0, 0, 0, 0), call[].x.data, call[].dst.data, call[].y.data,
+        call[].column_index.data, call[].row_index.data, call[].x.rows, Int(words[0]), Int(words[1]), False))
+
+
+def _ivf_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """Every operation on a state of the IVF kind (its NEW, FREE and CAPABILITIES are the dispatcher's)."""
+    var door = (call[].flags & NB_ROUTE_DOOR) != 0
+    if operation == MEMBER_OP_FIT and door:
+        _ivf_fit(slot, call)
+    elif operation == MEMBER_OP_PREDICT and door and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        _ivf_query(slot, call)
+    else:
+        member_unsupported(String("IVFIndex"), operation)
+
+
 def _out_dtype(regressor: Bool, asked: Int) -> Int:
     """The element type of `dst` for the asked operation: the classifier's
     predict writes int32 codes, every other output float32."""
@@ -1814,6 +1963,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return _CLASSIFIER | folds
         var kind = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        if kind[].kind == NB_KIND_IVF:
+            # THE IVF KIND (lane IVF): its door-form fit and family queries only; nothing is borrowed after
+            # FIT; the GIL rule is the image key's (see THE IVF KIND), so no MEMBER_GIL_* bit is claimed.
+            return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
         if kind[].unsupervised:
             return _POINTS
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds
@@ -1826,8 +1979,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         # Kinds 4 / 5 (lane L4f): the radius estimators' door-route states.
+        # Kind 6 (lane IVF): THE IVF KIND (its words [1..5] are unread: 0, 0, 2.0, 0, 0).
         if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != 3.0 and words[0] != Float64(
-                NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR):
+                NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[0] != Float64(
+                NB_KIND_IVF):
             raise Error("member ABI: unknown k-NN member kind")
         if words[4] != 0.0 and words[4] != 1.0:
             raise Error("member ABI: unknown k-NN weights code")
@@ -1858,6 +2013,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: NearestNeighbors has no predict")
         if words[0] == 3.0:
             raise Error("member ABI: RadiusNeighbors has no predict")
+        if words[0] == Float64(NB_KIND_IVF):
+            raise Error("member ABI: IVFIndex has no predict")
         if words[0] >= Float64(NB_KIND_RADIUS_CLASSIFIER):
             raise Error("member ABI: the radius estimators' door-route kinds answer no output width without a state")
         if words[0] == 1.0:
@@ -1875,6 +2032,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = _out_dtype(words[0] == 1.0, call[].flags)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind == NB_KIND_IVF:
+        # THE IVF KIND (lane IVF): one compare for every other kind.
+        _ivf_member(slot, call, operation)
+        return 0
     if (operation == MEMBER_OP_PREDICT and (call[].flags & NB_ROUTE_DOOR) != 0
             and (call[].flags & MEMBER_FAMILY_QUERY) != 0):
         # THE DOOR ROUTE's family queries (audit lane L4e): every door-route kind, the point kinds included.

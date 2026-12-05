@@ -9,6 +9,8 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 from core.shared_slot import SharedSlot
 from core.scaler_native_api import ScalerProviderAPI
 from preprocessing.scaler_native_device import ScalerDeviceKernels
@@ -306,6 +308,6 @@ def build__mojolearn_preprocessing() -> PythonObject:
         m.def_function[entry_vendor]("preprocessing_vendor")
         var published_module = m.finalize()
         publish_scaler_table_device()
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("preprocessing"))
     except e:
         abort(String("failed to create _mojolearn_preprocessing: ",e))

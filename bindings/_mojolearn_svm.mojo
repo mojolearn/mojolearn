@@ -714,6 +714,10 @@ def build__mojolearn_svm() -> PythonObject:
         # it in finalize(); see bindings/native_owner_registry.mojo).
         var published = m.finalize()
         register_native_owner_type[SvmResidentLease](published, native_owner_no_pins)
-        return published
+        return image_identity_register(published, image_identity_gpu("svm"))
     except e:
         abort(String("failed to create _mojolearn_svm: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu

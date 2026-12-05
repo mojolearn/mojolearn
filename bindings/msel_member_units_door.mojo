@@ -70,8 +70,8 @@ refuses non-finite rows in its own fit; for any other X's verdict is read
 once (the held block's recorded verdict, else one scan across the host
 cores) and a non-finite X is refused here.
 """
-from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.msel_label_columns_run import msel_output_column_copy, msel_output_codes_place
 from std.python._cpython import GILReleased
 from bindings.classical_validate_unpack import classical_check_y, classical_estimator_name
 from providers.python.member_xneighbors_boundary_door import xneighbors_kind_reads_marker, xneighbors_marker_index
@@ -425,16 +425,12 @@ def _encode_outputs(y: PythonObject, rows: Int, est: PythonObject, fields: Pytho
     if outputs > 1:
         codes = msel_new(rows * outputs, "<i4", context)
         dst_at = msel_addr(codes)
-    var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst_at)
     var src = msel_addr(y)
     var classes = Python.list()
     for j in range(outputs):  # driver-loop: over the outputs (one column copy and one encode each)
         var column = msel_new(rows, dtype, context)
-        var to = msel_addr(column)
-        for i in range(rows):  # driver-loop: over the rows of one output column (its elements' bytes)
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=to + i * width),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + (i * outputs + j) * width),
-                          count=width)
+        # the column's elements copied by the typed RUN (bindings/msel_label_columns_run.mojo, lane MSL)
+        msel_output_column_copy(src, msel_addr(column), rows, outputs, j, width)
         var encoded = msel_encode(column, context)
         _ = column  # copied by the encode above
         if outputs == 1:
@@ -444,10 +440,9 @@ def _encode_outputs(y: PythonObject, rows: Int, est: PythonObject, fields: Pytho
         var column_codes = encoded[1]
         if Int(py=column_codes.size) != rows or String(py=column_codes.dtype) != "<i4":
             raise Error(_invariant("the label encoder answers other than one int32 code per row"))
-        var got = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=msel_addr(column_codes))
-        for i in range(rows):  # driver-loop: over the rows (output j's codes into its column of the block)
-            dst[i * outputs + j] = got[i]
-        _ = column_codes  # read through the pointer above
+        # output j's codes into its column of the block: the typed RUN (bindings/msel_label_columns_run.mojo)
+        msel_output_codes_place(msel_addr(column_codes), dst_at, rows, outputs, j)
+        _ = column_codes  # read through its address above
         _ = py_call(classes.append, encoded[0])
     _ = y  # read through its address above
     return Python.tuple(codes, classes)
@@ -497,7 +492,7 @@ def _encode_text_outputs(y: PythonObject, rows: Int, est: PythonObject, fields: 
     if outputs == 1:
         return Python.tuple(PythonObject(None), msel_encode(columns[0], context))
     var codes = msel_new(rows * outputs, "<i4", context)
-    var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=msel_addr(codes))
+    var dst_at = msel_addr(codes)
     var classes = Python.list()
     for j in range(outputs):  # driver-loop: over the outputs (one encode each)
         var encoded = msel_encode(columns[j], context)
@@ -505,10 +500,9 @@ def _encode_text_outputs(y: PythonObject, rows: Int, est: PythonObject, fields: 
         var column_codes = encoded[1]
         if Int(py=column_codes.size) != rows or String(py=column_codes.dtype) != "<i4":
             raise Error(_invariant("the label encoder answers other than one int32 code per row"))
-        var got = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=msel_addr(column_codes))
-        for i in range(rows):  # driver-loop: over the rows (output j's codes into its column of the block)
-            dst[i * outputs + j] = got[i]
-        _ = column_codes  # read through the pointer above
+        # output j's codes into its column of the block: the typed RUN (bindings/msel_label_columns_run.mojo)
+        msel_output_codes_place(msel_addr(column_codes), dst_at, rows, outputs, j)
+        _ = column_codes  # read through its address above
         _ = py_call(classes.append, encoded[0])
     _ = codes  # written through its address above
     return Python.tuple(codes, classes)

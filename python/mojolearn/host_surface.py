@@ -2128,7 +2128,7 @@ FAMILIES = (
             # multi-GPU drivers' owner (bindings/parallel_shard_native_door.mojo)
             "parallel_shard_call",
             # manifest sync (lane ne1-k-fail-b, 2026-11-07): registered in the binding source
-            "backend_public_native_call", "byte_lm_pooled_finalize_call", "catalog_public_call", "lm_corpus_public_call", "numeric_profile_native_call", "operation_lock_connect", "public_attribute_generic_slot_native_call", "sequence_tensor_finalize", "small_mlp_finalize", "tokenizer_public_call", "transformer_decode_native_call", "transformer_public_call",
+            "backend_public_native_call", "byte_lm_pooled_finalize_call", "catalog_public_call", "lm_corpus_public_call", "numeric_profile_native_call", "operation_lock_connect", "public_attribute_generic_slot_native_call", "sequence_tensor_finalize", "tokenizer_public_call", "transformer_decode_native_call", "transformer_public_call",
             # 2026-11-07 host split (docs/build/HOT_GROUPS.md section 6): native
             # refusals under the names whose owners are now their own host
             # bindings (HOST_IMPORT_ALIASES replaces them at import); the
@@ -2769,8 +2769,8 @@ FAMILIES = (
             "score_host_numeric_mode", "score_host_vendor",
             "score_host_column", "score_host_sabotage",
             "score_vendor", "score_numeric_mode",
-            "accuracy_score", "accuracy_score_weighted",
-            "r2_score", "r2_score_weighted",
+            # lane SCR (wave 6): `accuracy_score(_weighted)` / `r2_score(_weighted)` left this binding (the scores
+            # call its R^2 table, published at import with `metrics_r2_key`)
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note=(

@@ -759,35 +759,60 @@ def _cal_fold_scores(glue: EntryRef, mut run: MemberSetRun, plan: CalFitPlan, f:
     var keep = List[List[Float32]]()
     var member = VoteMember(Int(run.plans.unsafe_ptr() + f), run.states[f], plan.operation, cols, dtype, 0, 1.0)
     var blk = member_f32_block(member, rows, keep)
-    var acc = Int(s.unsafe_ptr())
-    if k == 2:
-        if place.pick == 0 and cols == 1:
-            _ = xt_accumulate(glue, acc, blk, nte, 1.0)
-        elif place.pick >= 0:
-            # `_one_col`: column `pick` (the positive column, code 1) as an nte
-            # x 1 block, the door's `_gather` over the rows arange(nte).
-            var one: List[Int32] = [Int32(place.pick)]
-            var col = List[Float32](length=nte, fill=0.0)
-            _ = xt_gather_f32(glue, blk, iota, Int(one.unsafe_ptr()), Int(col.unsafe_ptr()), nte, cols, nte, 1)
-            _ = xt_accumulate(glue, acc, Int(col.unsafe_ptr()), nte, 1.0)
-            _ = len(one)
-            _ = len(col)
-        # pick -1: S stays zero (a fold holding only code 0, ensemble=False)
-    else:
-        _ = xt_accumulate_cols(glue, acc, blk, Int(place.place.unsafe_ptr()), nte, k, len(place.place), 1.0)
-        if place.fill != 0.0:
-            # `_enforce_prediction_order`'s default of the classes the fold
-            # lacks (ensemble=False decision_function: float32's lowest word)
-            var mark = List[Bool](length=k, fill=True)
-            for i in range(len(place.place)):  # driver-loop: over the placed columns
-                mark[Int(place.place[i])] = False
-            for r in range(nte):  # native input marshaling: one fill pass over one fold's unplaced columns
-                for c in range(k):
-                    if mark[c]:
-                        s[r * k + c] = place.fill
+    # ONE BODY with the public door's predict placement (lane ENS2, wave 6): the block has the fold's nte test
+    # rows (`member_f32_block` over `rows`), so the source row count is nte; the fit's iota (made once per fit,
+    # the widest fold's rows) is passed in, so no fold builds its own.
+    meta_cal_place_scores(glue, place, blk, nte, cols, nte, k, Int(s.unsafe_ptr()), iota)
     _ = len(keep)  # the native block is read through the ops above
     _ = len(s)
     return place.calibrate.copy()
+
+
+def meta_cal_place_scores(glue: EntryRef, place: CalPlace, blk: Int, blk_rows: Int, blk_cols: Int, n: Int, k: Int,
+                          acc: Int, iota: Int = 0) raises:
+    """THE PLACEMENT of one member's scores (`CalibratedClassifierCV._scores` after the member answered; ONE
+    BODY for the fit RUN's folds, `_cal_fold_scores`, and the public door's k < 2 predict, `_cal_scores`, lane
+    ENS2 wave 6; the expressions of both were the same): the member's float32 block at `blk` (`blk_rows` x
+    `blk_cols`) placed into the zeroed float64 scores at `acc` by THE PLACEMENT RULE `place` (`cal_fold_place`).
+    k == 2: `acc` is `n` words, block column `place.pick` added (-1: zeros), the column gathered (`_one_col`)
+    over the rows `iota` (at least `blk_rows` int32 row numbers 0, 1, ...; 0: this call makes arange(blk_rows)
+    itself, as the door's `_one_col` did). Otherwise `acc` is n x k: the block's columns added at `place.place`,
+    every other column set to `place.fill` when it is not zero (`_enforce_prediction_order`'s default of the
+    classes the fold lacks; ensemble=False decision_function: float32's lowest word)."""
+    if k == 2:
+        if place.pick == 0 and blk_cols == 1:
+            _ = xt_accumulate(glue, acc, blk, n, 1.0)
+        elif place.pick >= 0:
+            # `_one_col`: column `pick` (the positive column, code 1) as a blk_rows x 1 block, the door's
+            # `_gather` over the rows arange(blk_rows).
+            var rows = List[Int32]()
+            var rows_at = iota
+            if rows_at == 0:
+                rows = List[Int32](length=max(blk_rows, 1), fill=Int32(0))
+                if blk_rows > 0:
+                    _ = xt_iota_i32(glue, Int(rows.unsafe_ptr()), blk_rows)
+                rows_at = Int(rows.unsafe_ptr())
+            var one: List[Int32] = [Int32(place.pick)]
+            var col = List[Float32](length=max(blk_rows, 1), fill=0.0)
+            _ = xt_gather_f32(glue, blk, rows_at, Int(one.unsafe_ptr()), Int(col.unsafe_ptr()), blk_rows, blk_cols,
+                              blk_rows, 1)
+            _ = xt_accumulate(glue, acc, Int(col.unsafe_ptr()), n, 1.0)
+            _ = len(rows)  # read through their addresses by the ops above
+            _ = len(one)
+            _ = len(col)
+        # pick -1: S stays zero (a fold holding only code 0, ensemble=False)
+        return
+    _ = xt_accumulate_cols(glue, acc, blk, Int(place.place.unsafe_ptr()), n, k, len(place.place), 1.0)
+    if place.fill != 0.0:
+        var mark = List[Bool](length=k, fill=True)
+        for i in range(len(place.place)):  # driver-loop: over the placed columns
+            mark[Int(place.place[i])] = False
+        var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=acc)
+        for r in range(n):  # native input marshaling: one fill pass over one fold's unplaced columns
+            for c in range(k):
+                if mark[c]:
+                    words[r * k + c] = place.fill
+    _ = len(place.place)  # read through the op above
 
 
 def calibrated_fit_scores_run(glue: EntryRef, mut run: MemberSetRun, plan: CalFitPlan,

@@ -44,6 +44,7 @@ from bindings.agglo_native_boundary_door import (
     agglo_integer_admitted, agglo_float_admitted,
 )
 from bindings.cluster_keys_unpack import cluster_keys
+from bindings.p3nc_fitted_freeze_unpack import fitted_freeze, fitted_is_freezable
 from bindings.host_sparse_native_door import host_sparse_format, _sparse_fields
 from bindings.admitted_family_door import admit_family_meta
 from bindings.metrics_native_support_door import metric_warn
@@ -529,17 +530,21 @@ def _agglo_public_plan(model: PythonObject, estimators: PythonObject, context: P
 
 
 def _agglo_view(owner: PythonObject, address: Int, rows: Int, cols: Int, typestr: String,
-    context: PythonObject) raises -> PythonObject:
-    """A writable view of a state block, or (no words) a fresh empty array
-    of the same shape, as the old door allocated it."""
+    context: PythonObject, readonly: Bool = False) raises -> PythonObject:
+    """A writable view of a state block (`readonly`: frozen, as the old door's
+    `fitted_freeze`), or (no words) a fresh empty array of the same shape, as
+    the old door allocated it."""
     var count = rows * (1 if cols == 0 else cols)
     if count == 0:
         var shape = List[Int](length=1, fill=rows) if cols == 0 else List[Int](length=2, fill=0)
         if cols != 0:
             shape[0] = rows
             shape[1] = cols
-        return agglo_array(shape, typestr, context)
-    return member_family_view(owner, address, rows, cols, typestr, False, context)
+        var empty = agglo_array(shape, typestr, context)
+        if readonly:
+            _ = fitted_freeze(empty, context)
+        return empty
+    return member_family_view(owner, address, rows, cols, typestr, readonly, context)
 
 
 def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
@@ -597,8 +602,16 @@ def _agglo_pack_views(model: PythonObject, fields: PythonObject, context: Python
     # THE OBJECT KEY (wave 6, audit lane A4; bindings/member_held_view_door.mojo): labels_ and _fit_X are keyed
     # on their data address AND the identity of the published view (each view is the field itself: premise 1).
     var owner = member_held_object_keep(model, estimators, context, kept, plan, state, List[Float64]())
-    var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context)
-    var fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context) if ref_rows > 0 else PythonObject(None)
+    # A fit that keeps prediction rows on an image with the resident reference set: labels_ and _fit_X read-only
+    # from fit on, as the old fit froze them when it minted that set (f2ed0dbf1e
+    # bindings/agglo_native_boundary_door.mojo `agglo_reference_owner` :318-338 via `agglo_mint`, called by
+    # bindings/cfb_agglo_door.mojo :173 / :274); the member mints it at the first predict (lane FZ: they were
+    # never frozen, so a write after that predict left the device copy stale). An import's re-point is frozen
+    # by the resident predict that made it (`agglo_public_predict`).
+    var frozen = fit and ref_rows > 0 and (plan.route.flags & DBSCAN_CAP_RESIDENT) != 0
+    var labels = _agglo_view(owner, labels_address, n, 0, "<i4", context, frozen)
+    var fit_x = _agglo_view(owner, refs_address, ref_rows, d, "<f4", context,
+        frozen) if ref_rows > 0 else PythonObject(None)
     var keys = List[Int](capacity=4)
     member_held_key(keys, labels, labels_address)
     member_held_key(keys, fit_x, refs_address if ref_rows > 0 else MEMBER_HELD_NO_ARRAY)
@@ -784,6 +797,17 @@ def agglo_public_predict(model: PythonObject, refs_source: PythonObject, estimat
     var call = MemberCall(held.plan.route, held.state)
     if not resident:
         call.route.flags = call.route.flags & ~DBSCAN_CAP_RESIDENT
+    elif (call.route.flags & DBSCAN_CAP_RESIDENT) != 0:
+        # The old public predict's rule before the member mints the resident set (f2ed0dbf1e
+        # agglo_native_boundary_door.mojo `agglo_reference_owner` :331-336): _fit_X and labels_ read-only, both
+        # exact Arrays or neither. A fit's views are frozen already (one flag read); an import's re-point here.
+        var nk = cluster_keys()
+        var refs_field = py_get(fields, nk[].k__fit_X)
+        var labels_field = py_get(fields, nk[].k_labels_)
+        if (fitted_is_freezable(refs_field, context) and fitted_is_freezable(labels_field, context)
+                and not Bool(py=refs_field._readonly)):
+            _ = fitted_freeze(refs_field, context)
+            _ = fitted_freeze(labels_field, context)
     call.x = MemberMatrix(query_address, queries, query_cols)
     call.dst = MemberMatrix(Int(py=classical_address(dst)), queries, 1, MEMBER_I32)
     var py = Python()

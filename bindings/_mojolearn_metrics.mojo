@@ -87,11 +87,9 @@ from metrics.estimator import (
     completeness_score_host,
     fowlkes_mallows_score_host,
     homogeneity_score_host,
-    kl_divergence_host,
     mutual_info_score_host,
     log_loss_host,
     rand_score_host,
-    trustworthiness_host,
     v_measure_score_host,
     homogeneity_completeness_v_measure_host,
 )
@@ -356,25 +354,6 @@ def log_loss_binding(
 # Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
 
 
-) raises -> PythonObject:
-    """`ML::Metrics::kl_divergence`, the float overload (DEVIATIONS 653,
-    658). NOT normalized, exactly as theirs.
-
-    `params`, in this exact order (mirrored in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n
-    """
-    _want(String("kl_divergence"), params, 1)
-    var n = Int(py=params[0])
-    var p = _load_f32(Int(py=p_addr), n)
-    var q = _load_f32(Int(py=q_addr), n)
-    var out = Float32(0.0)
-    with GILReleased(Python()):
-        out = kl_divergence_host(p, q, n)
-    return PythonObject(Float64(out))
-
-
 # ===========================================================================
 # Group C: silhouette. Writes n_rows per-sample scores, returns their mean.
 # ===========================================================================
@@ -428,35 +407,6 @@ def silhouette_binding(
 
 # TOMBSTONE: the by-name `trustworthiness` export (made unnecessary: the door calls CLUSTER_OP_TRUSTWORTHINESS of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
 # Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
-
-
-) raises -> PythonObject:
-    """`ML::Metrics::trustworthiness_score<float, L2SqrtUnexpanded>`
-    (DEVIATION 655).
-
-    `params`, in this exact order (mirrored in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n            (rows of X and of X_embedded)
-        1  m            (columns of X)
-        2  d            (columns of X_embedded)
-        3  n_neighbors
-        4  batch_size   (cuML's batchSize; validated >= 1, sizes nothing
-                         because DEVIATION 655 counts ranks instead of
-                         sorting the n x n distance matrix)
-    """
-    _want(String("trustworthiness"), params, 5)
-    var n = Int(py=params[0])
-    var m = Int(py=params[1])
-    var d = Int(py=params[2])
-    var n_neighbors = Int(py=params[3])
-    var batch_size = Int(py=params[4])
-    var x = _load_f32(Int(py=x_addr), n * m)
-    var emb = _load_f32(Int(py=x_embedded_addr), n * d)
-    var out = Float64(0.0)
-    with GILReleased(Python()):
-        out = trustworthiness_host(x, emb, n, m, d, n_neighbors, batch_size)
-    return PythonObject(out)
 
 
 # ===========================================================================

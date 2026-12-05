@@ -64,7 +64,7 @@ from core.prep_member import (
 )
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_kbins_admit, prep_kbins_state
 from providers.python.prep_binarizer_public_door import (
-    _BinarizerX, prep_record_x, prep_stateless_member_call, prep_stateless_dst,
+    _BinarizerX, prep_record_x, prep_stateless_member_call, prep_member_call_pinned, prep_stateless_dst,
 )
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -204,8 +204,11 @@ def kbins_public_fit(model: PythonObject, values: PythonObject, weight_source: P
             call.weights = MemberMatrix(Int(py=classical_address(weights)), weight_rows, 1)
             # The door's weights are the given X's rows: a fold's own rows, never gathered.
             call.flags |= PREP_WEIGHTS_OF_ROWS
-        # RUN: the weights' program, then `kbins_fit_stage` over X.
-        prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+        # RUN: the weights' program, then `kbins_fit_stage` over X. The weights object is offered as their pin (the
+        # door owned `_check_weights`' `_input` result in both programs, kept resident in a scope; audit lane L6f,
+        # orchestrator item 2a).
+        prep_member_call_pinned(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], PythonObject(None),
+                                weights if weight_rows > 0 else PythonObject(None), run)
     except error:
         member_free(plan, call)
         raise error^

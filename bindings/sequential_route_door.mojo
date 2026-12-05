@@ -27,6 +27,7 @@ from core.device_route import DEVICE_CPU, device_cpu_fast, device_installed
 from std.python import PythonObject
 from bindings.native_loaded_module_door import NativeModules
 from bindings.py_balanced import py_call, py_fields, py_get, py_item, py_setitem, py_type
+from bindings.image_identity_entry_unpack import image_identity_entry_mode, image_identity_entry_words
 from autograd.model_descriptor import MODEL_ABI_NAME
 from sequence.neural_model_dispatch import MODEL_OPERATION_COUNT
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_reuse
@@ -106,8 +107,17 @@ def _sequential_route_build(model: PythonObject, mode: PythonObject, default_mod
     # reuse the verdict stored next to the provider.
     var checked = py_get(entries, nk[].k__sequential_checked_vendor)
     if checked is None or (checked is not expected and String(checked) != String(expected)):
-        var actual_mode = Int(py=py_item(entries, nk[].k_x_sequence_numeric_mode)())
-        var actual_vendor = String(py_item(entries, nk[].k_x_sequence_vendor)())
+        # Lane AIDR (wave 6): each word from the record of the module owning the entry (core/image_identity.mojo;
+        # `entries` is the image's entry dict, not its module); an entry with no registered owner is called.
+        var mode_entry = py_item(entries, nk[].k_x_sequence_numeric_mode)
+        var actual_mode = image_identity_entry_mode(mode_entry, "x_sequence")
+        if actual_mode < 0:
+            actual_mode = Int(py=mode_entry())
+        var vendor_entry = py_item(entries, nk[].k_x_sequence_vendor)
+        var actual_vendor = String()
+        var vendor_mode = 0
+        if not image_identity_entry_words(vendor_entry, "x_sequence", actual_vendor, vendor_mode):
+            actual_vendor = String(vendor_entry())
         if actual_mode != (1 if word == "identical" else 0):
             raise Error("RuntimeError: Sequential native numerical mode differs from the requested mode")
         if actual_vendor != String(expected):

@@ -1826,9 +1826,13 @@ def build__mojolearn() -> PythonObject:
         # The parallel base table (core/parallel_entry_table.mojo): the
         # parallel owners call its entry natively, not this module's doors.
         publish_parallel_base_device()
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("mojolearn"))
     except e:
         abort(String("failed to create _mojolearn module: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 
 
 # The merged-neighbor votes (`knn_classify_neighbors`, `knn_regress_neighbors`)

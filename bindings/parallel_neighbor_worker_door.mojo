@@ -21,7 +21,8 @@ from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.classical_labels_door import labels_cast, labels_reshape, classical_decode_labels
 from bindings.admitted_input_unpack import admit_ids
 from bindings.family_common_pack import family_call, family_array
-from bindings.ivf_ops_native_door import ivf_ops_key, ivf_door_search, ivf_door_prepare, ivf_door_export, ivf_door_release
+from bindings.ivf_ops_native_door import ivf_ops_key, ivf_door_search, ivf_door_prepare, ivf_door_release
+from bindings.ivf_held_door import ivf_held_materialize
 from core.ivf_entry_table import IvfIndexSpans, IvfIndexWords
 from ivf.ivf_query_run import IvfSearchRequest
 from bindings.parallel_shard_common_door import shard_model, shard_rows, shard_dtype
@@ -38,6 +39,7 @@ from bindings.neighbors_knn_native_door import (
 from bindings.lof_provider_unpack import LofConnection
 from bindings.neighbors_fp_knn_door import knn_fp_fitted
 from bindings.neighbors_knn_native_door import knn_fp_kneighbors
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.neighbors_fp_radius_door import radius_fp_query
 from core.neighbors_entry_table import neighbors_ops_entry
 from neighbors.neighbors_knn_run import KnnDistWords, knn_vote_classify_run, knn_vote_regress_run
@@ -54,7 +56,7 @@ from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from bindings.kde_public_native_unpack import _kde_release
 from providers.python.member_density_boundary_door import kde_public_scores
 from bindings.member_held_view_door import member_held_drop, MemberHeldView
-from bindings.neighbors_ann_native_door import _ivf_metric, _ann_key_entry
+from bindings.neighbors_ann_native_door import _ivf_metric
 from bindings.host_inference_scalars_door import host_inference_scalar
 from core.shared_slot import SharedSlot
 from bindings.parallel_keys_unpack import parallel_keys
@@ -95,8 +97,9 @@ struct NeighborSnapshots(Defaultable, Movable):
         self.ivf = PythonObject(None)
 
 
-# V2 (audit lane AMG, 2026-12-04): the `ivf` field.
-comptime NEIGHBOR_SNAPSHOTS = SharedSlot[NeighborSnapshots, "MojolearnParallelNeighborSnapshotsV1", 2]
+# V2 (audit lane AMG, 2026-12-04): the `ivf` field. The name's V2 added by audit XC, wave 6 (the version had
+# moved alone; THE RULE, core/shared_slot.mojo, moves both).
+comptime NEIGHBOR_SNAPSHOTS = SharedSlot[NeighborSnapshots, "MojolearnParallelNeighborSnapshotsV2", 2]
 
 
 def _snapshots() raises -> PythonObject:
@@ -703,25 +706,22 @@ def parallel_ivf_admit(index: PythonObject, tables: PythonObject, context: Pytho
     neighbor_ivf_counts_admit(Int(py=py_item(fields, nk[].k_n_probes)), Int(py=py_item(fields, nk[].k_n_lists_)),
                               Int(py=py_item(fields, nk[].k_n_neighbors)))
     var binding = neighbor_binding(tables, "_mojolearn_ivf")
-    var getter = knn_door(binding, "ivf_numeric_mode")
-    if getter is not None:
-        neighbor_ivf_binding_admit(Int(py=family_call(getter)))
+    # Lane AIDR (wave 6): `ivf_numeric_mode` from the IVF image's identity record (core/image_identity.mojo, no
+    # allocation) when the module published one; else the optional entry by name, as before.
+    var recorded_mode = image_identity_mode_of(binding, "ivf")
+    if recorded_mode >= 0:
+        neighbor_ivf_binding_admit(recorded_mode)
+    else:
+        var getter = knn_door(binding, "ivf_numeric_mode")
+        if getter is not None:
+            neighbor_ivf_binding_admit(Int(py=family_call(getter)))
     var n = Int(py=py_item(fields, nk[].k_n_rows_))
     var dim = Int(py=py_item(fields, nk[].k_n_features_in_))
-    if py_contains(fields, nk[].k__device_list_data):
-        var cached = py_get(fields, nk[].k__resident)
-        if cached is None:
-            raise Error("RuntimeError: resident IVF index was released before its list data was read")
-        var data = family_array(Python.tuple(n, dim), "<f4", context)
-        # The minting image's table (before: the process image's export read
-        # by name). Once per shard split of a device-built index.
-        ivf_door_export(ivf_ops_key(cached[2]), Int(py=cached[1]), Int(py=classical_address(data)), n * dim)
-        py_setitem(fields, nk[].k_list_data_, data)
-        _ = py_call(fields.pop, "_device_list_data")
-        var arrays = Python.tuple(_ann_key_entry(fields, "centers_"), _ann_key_entry(fields, "center_norms_"),
-            _ann_key_entry(fields, "list_offsets_"), _ann_key_entry(fields, "list_indices_"), _ann_key_entry(fields, "list_data_"))
-        var key = Python.tuple(arrays, n, dim, py_item(fields, nk[].k_n_lists_), py_item(fields, nk[].k_metric_code_), False, py_call(b.id, cached[2]))
-        py_setitem(fields, nk[].k__resident, Python.tuple(key, cached[1], cached[2]))
+    # THE IVF STATE (lane IVF): a device-built index's list vectors exported through the estimator's state
+    # (bindings/ivf_held_door.mojo; the one export the old door made through the `_resident` tuple's handle,
+    # not frozen, as before), recorded beside the owner's key so the index's next search keeps its state (the
+    # old door rewrote the tuple's fifth key). Once per shard split of a device-built index.
+    _ = ivf_held_materialize(fields, False, context)
     var data = py_item(fields, nk[].k_list_data_)
     var matrix = Int(py=data.ndim) == 2
     neighbor_ivf_data_admit(Int(py=data.ndim), Int(py=data.shape[0]) if matrix else -1, Int(py=data.shape[1]) if matrix else -1, n, dim)

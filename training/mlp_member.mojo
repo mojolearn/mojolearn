@@ -245,7 +245,9 @@ struct MlpMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV2", 2]
+# V3 (audit XC, wave 6): MlpMemberSlot gained the checkpoint fields (`checkpoint`, `loop`, `moments`, `order`,
+# `prior_*`, `progress`, ...) this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV3", 3]
 
 comptime _SlotP = MutPointer[MlpMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

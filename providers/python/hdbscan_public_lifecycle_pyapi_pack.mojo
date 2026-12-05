@@ -54,12 +54,12 @@ def _record(model: PythonObject, slot: String, key: PythonObject, binding: Pytho
     cluster_record_put(slot, model, key, PythonObject(alloc=record^))
 
 
-def _span_words(mut words: InlineArray[Float64, HDB_QUERY_WORDS], at: Int, span: VariantsSpan):
+def _span_words(mut words: Array[Float64, HDB_QUERY_WORDS], at: Int, span: VariantsSpan):
     words[at] = Float64(span.address)
     words[at + 1] = Float64(span.count)
 
 
-def _query_words(mut words: InlineArray[Float64, HDB_QUERY_WORDS], request: HdbscanQueryRequest):
+def _query_words(mut words: Array[Float64, HDB_QUERY_WORDS], request: HdbscanQueryRequest):
     """The member query's words (hdbscan/hdbscan_member.mojo HDB_QUERY_WORDS), in the caller's frame (no heap
     allocation per query): the request's dimensions, its thirteen spans (address, count) in
     `HdbscanQueryBuffers` order, query rows and batch."""
@@ -113,7 +113,7 @@ def _query(model: PythonObject, operation: Int, args: PythonObject, fields: Pyth
     # the device (a snapshot the state owns, released with the record); later
     # queries read it in place.
     var request = hdbscan_query_request(call.dimensions(), buffers, call.nq, call.batch)
-    var words = InlineArray[Float64, HDB_QUERY_WORDS](fill=0.0)
+    var words = Array[Float64, HDB_QUERY_WORDS](fill=0.0)
     _query_words(words, request)
     if not call.held:
         # A new query state for this record (NEW words of a query state are not read: zeros, kind 0).

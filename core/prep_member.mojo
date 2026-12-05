@@ -289,10 +289,11 @@ from x_prep.prep_stateless_native_run import (
     _quantile_program, _power_program,
 )
 from core.preprocessing_program import prep_program_stage as _stage
-from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
+from bindings.prep_encode_prog_run import EncProgram, enc_sel_chunks, enc_input, SCRATCH_SPAN, ENC_ROW_BLOCK, OUT_MARK
 from bindings.prep_labels_prog_run import (
     LabelWords, LabelCats, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_list_transform_stage_at,
-    lab_lookup_codes_of,
+    lab_lookup_codes_of, LabelUnbinarize, lab_binarize, lab_buffer_codes, lab_indicator_stage, lab_unbinarize_stage,
+    LAB_NONE, LAB_Y_MULTILABEL, lab_row_ones_stage, lab_scatter_ones_of,
 )
 from bindings.str_labels_native_run import StrTable, str_classes, _str_unique_native, _str_codes_native
 from bindings.prep_encode_kbins_run import (
@@ -353,6 +354,7 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, arena_handle
 from bindings.arena_cache_run import (
     arena_scope_floor, arena_scope_cache, arena_cache_find_or_put, arena_cache_drop, arena_cache_route,
+    arena_unlink_epoch_at,
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -1033,6 +1035,12 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var dev_put: List[Int]
     var dev_store: EntryRef
     var dev_route: Int
+    # Audit lane L6f: the memo is served only while THE UNLINK EPOCH word (`dev_epoch_at`, its address) still reads
+    # `dev_epoch` and the caller's transport route is `dev_memo_route` (route + 1), all three set at the rebind under
+    # `dev_lock` and fixed while `dev_scope` names the memo's scope (bindings/arena_cache_run.mojo `_Unlinks`).
+    var dev_epoch: Int
+    var dev_epoch_at: Int
+    var dev_memo_route: Int
 
     def __init__(out self):
         self.generation = 0
@@ -1061,6 +1069,9 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.dev_put = List[Int]()
         self.dev_store = entry_ref_unresolved()
         self.dev_route = 0
+        self.dev_epoch = 0
+        self.dev_epoch_at = 0
+        self.dev_memo_route = 0
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -1100,7 +1111,8 @@ struct PrepMemberStore(Defaultable, Movable):
 # V3 (audit lane A6): PrepMemberSlot gained `extra_at` (core/shared_slot.mojo THE RULE: name and version move together
 # on a field change of the stored type; the slot list's element layout changed though size_of[PrepMemberStore] did not).
 # V4 (lane pyout-w6-L6e): PrepMemberSlot gained the device-copy words `dev_*` (`_dev_source`).
-comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV4", 4]
+# V5 (audit lane L6f): PrepMemberSlot gained `dev_epoch`, `dev_epoch_at`, `dev_memo_route`.
+comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV5", 5]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1219,12 +1231,25 @@ def _dev_source(slot: _Slot, call: _Call, address: Int, words: Int) raises -> In
     run copies it as before). The caller checked the scope, the route and that the record is the state's block."""
     var mine = Int64(call[].scope + 1)
     var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope)))
-    if Atomic.load[ordering=Ordering.ACQUIRE](flag) == mine:
+    if Atomic.load[ordering=Ordering.ACQUIRE](flag) == mine and _dev_memo_valid(slot, call):
         var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
         var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
         if found >= 0:
             return found
     return _dev_build(slot, call, address, words)
+
+
+@always_inline
+def _dev_memo_valid(slot: _Slot, call: _Call) -> Bool:
+    """Audit lane L6f: whether the memo (its scope already matched) may serve this run: the caller's transport
+    route is the memo's (a store id names a slot of one store), and no entry left a live cache since the memo began
+    (THE UNLINK EPOCH: an in-out drop, a release or a scope release may have unlinked and freed a copy the memo
+    names; the door looked every record up per call and re-put it). The three words are written at the rebind,
+    before the scope flag's release, and never while the flag names the scope: one more acquire load per run."""
+    if slot[].dev_epoch_at == 0 or slot[].dev_memo_route != arena_cache_route(call[].route.second) + 1:
+        return False
+    var epoch = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](epoch)) == slot[].dev_epoch
 
 
 def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int:
@@ -1246,9 +1271,14 @@ def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int
         var memo = True
         var current = Atomic.load[ordering=Ordering.ACQUIRE](flag)
         if current == mine:
-            var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
-            if found >= 0:
-                return found
+            if _dev_memo_valid(slot, call):
+                var found = _dev_find(slot, Int(Atomic.load[ordering=Ordering.ACQUIRE](counted)), address, words)
+                if found >= 0:
+                    return found
+            else:
+                # Audit lane L6f: an entry left a live cache since this scope's memo began (or another route): the
+                # memo serves this scope no more (no key is rewritten under a reader; the next scope rebinds it).
+                memo = False
         elif current != 0 and _dev_cache_live(slot[].dev_cache):
             memo = False
         if words < arena_scope_floor(call[].scope):
@@ -1268,6 +1298,12 @@ def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int
             if len(slot[].dev_keys) == 0:
                 slot[].dev_keys = List[Int](length=3 * _DEV_CAP, fill=0)
             slot[].dev_cache = cache
+            # Audit lane L6f: the memo's validity words, before the flag's release (`_dev_memo_valid`). The epoch is
+            # read BEFORE the entries below are found or put, so an unlink after that read invalidates them.
+            slot[].dev_epoch_at = arena_unlink_epoch_at()
+            slot[].dev_epoch = Int(Atomic.load[ordering=Ordering.ACQUIRE](
+                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=slot[].dev_epoch_at)))
+            slot[].dev_memo_route = route
             Atomic.store[ordering=Ordering.RELEASE](flag, mine)
         var put = arena_cache_find_or_put(cache, store, address, words, 0)
         if put.pinned:
@@ -1317,7 +1353,9 @@ def _dev_drop(slot: _Slot) -> String:
                     addresses.append(slot[].dev_put[3 * k + 1])
                     counts.append(slot[].dev_put[3 * k + 2])
             try:
-                var released = arena_cache_drop(cache, slot[].dev_store, addresses, counts)
+                # epoch False: only this state's own entries, which no other memo names (another state's blocks
+                # are at other addresses), so the other states' memos stay valid (audit lane L6f)
+                var released = arena_cache_drop(cache, slot[].dev_store, addresses, counts, False)
                 if released.failure.byte_length() > 0 and failure.byte_length() == 0:
                     failure = String(released.failure)
             except error:
@@ -2240,6 +2278,13 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     var resident_route = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
                           and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0)
     var block = call[].x.data if csr_pins else 0
+    # `x_free`: no record is X (owner 0) and X is no CSR block: a second record that is the whole `call.x` (kind 18's
+    # label buffer, read as owner 1) may take X's pin (`_second_pinned`), which then names one entry only.
+    var x_free = (call[].flags & MEMBER_X_CSR) == 0 and call[].pin != 0
+    if x_free:
+        for i in range(len(prog.inputs)):  # driver-loop: over the program's input records (a few)
+            if prog.inputs[i].owner == 0:
+                x_free = False
     var inputs = List[XprepRunInput](capacity=len(prog.inputs))
     for i in range(len(prog.inputs)):  # driver-loop: over the program's input records
         var record = prog.inputs[i]
@@ -2261,6 +2306,13 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
                     if source >= 0:
                         inputs.append(XprepRunInput(record.offset, record.words, 0, source, False, 0, False, 0, 0, 0))
                         continue
+            if (scoped and direct and record.owner >= 1 and address != 0
+                    and (call[].y_pin != 0 or call[].weights_pin != 0 or (x_free and call[].pin != 0))
+                    and not _in_out(prog, record.offset, record.words)):
+                var kept = _second_pinned(call, address, record.words, x_free)
+                if kept >= 0:
+                    inputs.append(XprepRunInput(record.offset, record.words, 0, kept, False, 0, False, 0, 0, 0))
+                    continue
             var put = (record.owner > 0 and direct and address != 0 and record.words >= _PUT_WORDS
                        and not _in_out(prog, record.offset, record.words))
             inputs.append(XprepRunInput(record.offset, record.words, address, -1, put, record.words if put else 0, False,
@@ -2277,6 +2329,33 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     _ = held^  # the fold words X's record addresses live past the run
     _ = held_y^  # the second gathered input's fold words too
     return arena^
+
+
+def _second_pinned(call: _Call, address: Int, words: Int, x_free: Bool) raises -> Int:
+    """THE PER-INPUT PINS of a fit's second buffers (orchestrator item 2a, audit lane L6f): the store id of the
+    resident copy of `call.y` (`call.y_pin`) or `call.weights` (`call.weights_pin`) when the record at `address` is
+    that whole buffer, in the caller's scope at or above its floor (found, or put once and published with that pin,
+    `y_pin_kept` / `weights_pin_kept` set), else -1 (copied or put as before). The door's run kept each record it
+    owned resident by this rule, pinning its object (f2ed0dbf1e x_prep_native_owner_door `xprep_run_records`
+    :366-372: a TargetEncoder's target and folds, a KBins / Spline sample_weight, a TotalCountNormalizer's columns,
+    HighlyVariableGenes' batch codes). Only a record of the WHOLE buffer (its words as the matrix gives them, 8-byte
+    items counted twice) takes the pin, so a token is published in at most one entry (THE PIN RULE). The caller has
+    checked the scope, the route (the door's `ranges and dev_put_on`) and that the record is not in-out. With
+    `x_free` (the program has no X record) the whole `call.x` read as a second record takes X's pin `call.pin`
+    (`pin_kept`): kind 18's label buffer, which the door's `_own_labels` owned (audit lane L6f)."""
+    if x_free and call[].pin != 0 and address == call[].x.data and words == _matrix_words(call[].x):
+        return _resident_pinned(call, address, words, False, call[].pin, False, 0)
+    if call[].y_pin != 0 and address == call[].y.data and words == _matrix_words(call[].y):
+        return _resident_pinned(call, address, words, False, call[].y_pin, True, 0)
+    if call[].weights_pin != 0 and address == call[].weights.data and words == _matrix_words(call[].weights):
+        return _resident_pinned(call, address, words, False, call[].weights_pin, False,
+                                Int(UnsafePointer(to=call[].weights_pin_kept)))
+    return -1
+
+
+def _matrix_words(m: MemberMatrix) -> Int:
+    # The 4-byte words of a dense host matrix (an 8-byte item is two).
+    return m.rows * m.cols * (2 if m.dtype == MEMBER_F64 or m.dtype == MEMBER_I64 else 1)
 
 
 def _iword(arena: HostZeroArena, offset: Int) -> Int:
@@ -4839,7 +4918,43 @@ comptime PREP_LABEL_INTS = 16
 comptime PREP_LABEL_WORDS = 32
 comptime PREP_LABEL_TEXT = 64
 comptime PREP_LABEL_OBJECT = 128
+# LabelBinarizer on kind 18 (lane L6f; the same fitted class state as LabelEncoder's, its fit is LabelEncoder's).
+# TRANSFORM with PREP_LABEL_BINARIZE: the dense label_binarize output (n, W) int32 of the door's `_lb_transform`
+# (bindings/prep_labels_native_door.mojo at 774fab9e82, :1561ff), from the labels' float codes: the label buffer
+# among the class words (no form bit: `lab_binarize_buffer_stage`), the held 'U' CLASS TABLE (+ TEXT: the codes
+# `_text_codes(..., as_float=True)` made natively, then `lab_binarize_codes_stage` over them; no table: -1, the
+# door's None), numeric list values among the class words (+ WORDS: LAB_CODES_LOOKUP), a float32 code buffer
+# (+ PREP_LABEL_CODES: LAB_CODES_BUFFER, the door's `_str_codes` result) or n Float64 code words (+ CODES + WORDS:
+# LAB_CODES_WORDS, the door's `_object_code_words`). PREP_LABEL_INDICATOR: `lab_indicator_stage` over the
+# caller's float32 (n, K) indicator. The words after the NEW words: [K, W, neg_label, pos_label].
+# INVERSE with PREP_LABEL_UNBINARIZE: the door's `_lb_inverse` program (`lab_unbinarize_stage`) over X (owner 0,
+# the door's `own_x`): words [target, K, W, threshold]; + PREP_LABEL_GATHER (numeric classes, not multilabel:
+# the class words gathered, doubled for one class as the door's table) and + PREP_LABEL_INTS. `call.value` OUT:
+# the result's arena word (OUT_MARK: the output region).
+comptime PREP_LABEL_BINARIZE = 256
+comptime PREP_LABEL_INDICATOR = 512
+comptime PREP_LABEL_CODES = 1024
+comptime PREP_LABEL_UNBINARIZE = 2048
+comptime PREP_LABEL_GATHER = 4096
+comptime PREP_LABEL_BIN_WORDS = 4
+# MultiLabelBinarizer on kind 18 (lane L6f; its fit is LabelEncoder's forms over its flat labels): TRANSFORM with
+# PREP_LABEL_ROWS (+ the label kind: the door's `_mlb_transform_flat`) or PREP_LABEL_SCATTER (+ CODES / WORDS: its
+# ragged route), words [K, rows] after the NEW words (`_mlb_label`).
+comptime PREP_LABEL_ROWS = 8192
+comptime PREP_LABEL_SCATTER = 16384
 comptime _LabelTablePtr = MutPointer[StrTable, MutUntrackedOrigin]
+#: THE TABLE'S LAYOUT WORD (audit L6f): a caller hands its `StrTable` by address with `call.x.cols` = ITS image's
+#: `size_of[StrTable]()` (this constant, evaluated where the caller is compiled); the member compares it with its
+#: own before reading the struct, as `member_call_from_spans` compares MemberCall's layout word. The adapter and the
+#: member may be two binaries (the Prep member is resolved by family and route): the same source, read only.
+comptime PREP_LABEL_TABLE_LAYOUT = size_of[StrTable]()
+
+
+def _label_table_of(call: _Call) raises -> _LabelTablePtr:
+    # The caller's label table, after its layout word.
+    if call[].x.cols != PREP_LABEL_TABLE_LAYOUT or call[].x.data == 0:
+        raise Error("member ABI: the caller's label table layout differs (mixed binary versions)")
+    return _LabelTablePtr(unsafe_from_address=call[].x.data)
 
 
 def _label_table_keep(slot: _Slot, rows: StrTable, firsts: List[Int]):
@@ -4889,7 +5004,7 @@ def _label_table(slot: _Slot) -> StrTable:
 
 def _fit_label_text(slot: _Slot, call: _Call) raises:
     """The TEXT fit (module note above): the door's `_text_fit` :696."""
-    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var rows = _label_table_of(call)
     var n = len(rows[].starts)
     if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
         raise Error("member ABI: a LabelEncoder text fit writes one int32 code per label into dst")
@@ -4911,7 +5026,7 @@ def _fit_label_object(slot: _Slot, call: _Call) raises:
     slot[].clear()
     var form = 3.0
     if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
-        var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+        var rows = _label_table_of(call)
         if len(rows[].starts) != K:
             raise Error("member ABI: a LabelEncoder object fit's class table holds one row per class")
         var firsts = List[Int](capacity=K)
@@ -4931,7 +5046,7 @@ def _transform_label_text(slot: _Slot, call: _Call) raises:
     if Int(slot[].scalars[1]) != 2 or K == 0:
         call[].value = -1.0  # the door's None: a class is not a str (or none): the label input step
         return
-    var rows = _LabelTablePtr(unsafe_from_address=call[].x.data)
+    var rows = _label_table_of(call)
     var n = len(rows[].starts)
     if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
         raise Error("member ABI: a LabelEncoder text transform writes one int32 code per label into dst")
@@ -5112,6 +5227,12 @@ def _transform_label(slot: _Slot, call: _Call) raises:
     """The door's `_le_transform_device` :938 over the caller's label buffer and the state's class words."""
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    if (Int(call[].value) & (PREP_LABEL_BINARIZE | PREP_LABEL_INDICATOR)) != 0:
+        _binarize_label(slot, call)  # LabelBinarizer (lane L6f)
+        return
+    if (Int(call[].value) & (PREP_LABEL_ROWS | PREP_LABEL_SCATTER)) != 0:
+        _mlb_label(slot, call)  # MultiLabelBinarizer (lane L6f)
+        return
     if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
         _transform_label_text(slot, call)
         return
@@ -5149,6 +5270,9 @@ def _inverse_label(slot: _Slot, call: _Call) raises:
     """The door's `_le_inverse_device` :1034 over the caller's code buffer and the state's class words."""
     if not slot[].fitted:
         raise Error("RuntimeError: mojolearn: this LabelEncoder instance is not fitted yet")
+    if (Int(call[].value) & PREP_LABEL_UNBINARIZE) != 0:
+        _unbinarize_label(slot, call)  # LabelBinarizer (lane L6f)
+        return
     var w = _label_words(call)
     var ints = (Int(call[].value) & PREP_LABEL_INTS) != 0
     var K = len(slot[].center)
@@ -5160,6 +5284,226 @@ def _inverse_label(slot: _Slot, call: _Call) raises:
         raise Error(_LABEL_UNSEEN)
     call[].value = Float64(plan.words)
     _ = arena^
+
+
+def _lab_bin_program(mut prog: EncProgram, form: Int, n: Int, per: Int, address: Int, kc: Int, K: Int, W: Int,
+    neg: Int, pos: Int, region: Bool, layout: Bool) raises -> Int:
+    """THE ONE BODY of a LabelBinarizer transform program (kind 18 note): the door's builders in its order, owners
+    1 (the caller's buffer, or the 'U' codes) and 2 (the class words; 1 for the lookup of list values). `layout`:
+    the same program over no data (the adapter's arena size): a list's words are an input record of the same size
+    (`prep_label_list_layout`'s rule). Returns the output offset."""
+    if (form & PREP_LABEL_INDICATOR) != 0:
+        return lab_indicator_stage(prog, 1, n * per, neg, pos, region)
+    var codes = 0
+    if (form & (PREP_LABEL_TEXT | PREP_LABEL_CODES | PREP_LABEL_WORDS)) != 0:
+        codes = _lab_codes_program(prog, form, n, address, kc, layout)
+    else:
+        codes = lab_buffer_codes(prog, LabelWords(form % PREP_LABEL_PRESENT, n, n * per, 1), LabelCats(2, kc, kc))
+    return lab_binarize(prog, codes, n, K, W, neg, pos, region)
+
+
+def _lab_codes_program(mut prog: EncProgram, form: Int, n: Int, address: Int, kc: Int, layout: Bool) -> Int:
+    """The door's `lab_codes` of n labels' float codes (its `_list_codes` / `_text_codes` sources): a code buffer
+    of owner 1 (TEXT, or CODES), the caller's n Float64 words read in place (CODES + WORDS: LAB_CODES_WORDS), or
+    the n label values looked up among the class words of owner 1 (WORDS: LAB_CODES_LOOKUP). Returns the codes'
+    offset. `layout`: no word is read (an input record of the same size)."""
+    if (form & PREP_LABEL_TEXT) != 0 or ((form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0):
+        return enc_input(prog, n, 1)  # LAB_CODES_BUFFER (`lab_codes`)
+    var xo = prog.input(max(n, 1), -1, 0) if layout else prog.put_floats_at(address, n)
+    if (form & PREP_LABEL_CODES) != 0:
+        return xo  # LAB_CODES_WORDS (`prog.put_floats(values)`)
+    return lab_lookup_codes_of(prog, xo, n, LabelCats(1, kc, kc))[0]  # LAB_CODES_LOOKUP
+
+
+def _mlb_program(mut prog: EncProgram, form: Int, m: Int, per: Int, address: Int, rows_at: Int, kc: Int, K: Int,
+    rows: Int, region: Bool, layout: Bool) raises -> Int:
+    """THE ONE BODY of a MultiLabelBinarizer transform program (kind 18 note): ROWS = the door's
+    `_mlb_transform_flat` (`lab_row_ones_stage`: the flat int64 label buffer, owner 1, among the class words,
+    owner 2, with the rows + 1 int32 offsets, owner 3); SCATTER = its ragged route (`lab_scatter_ones_stage`: the
+    m labels' codes as `_lab_codes_program` makes them, then their rows' m Float64 words read in place at
+    `rows_at`; no label: the zero indicator, no stage). Returns the (rows, K) indicator's offset."""
+    if (form & PREP_LABEL_ROWS) != 0:
+        return lab_row_ones_stage(prog, LabelWords(form % PREP_LABEL_PRESENT, m, m * per, 1), LabelCats(2, kc, kc),
+                                  rows, 3, K, region)
+    if m == 0:
+        return prog.alloc(rows * max(K, 1))
+    var codes = _lab_codes_program(prog, form, m, address, kc, layout)
+    var ro = prog.input(max(m, 1), -1, 0) if layout else prog.put_floats_at(rows_at, m)
+    return lab_scatter_ones_of(prog, codes, ro, m, rows, K, region)
+
+
+def prep_label_mlb_layout(form: Int, m: Int, per: Int, kc: Int, K: Int, rows: Int, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(the caller's arena words, the output-region words) of a MultiLabelBinarizer transform (`_mlb_program`)."""
+    var prog = EncProgram(work_on)
+    _ = _mlb_program(prog, form, m, per, 0, 0, kc, K, rows, (route_flags & PREP_ROUTE_OUT) != 0, True)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def _mlb_label(slot: _Slot, call: _Call) raises:
+    """MultiLabelBinarizer.transform (kind 18 note): words [K, rows]; ROWS: `call.x` the flat label buffer and
+    `call.y` the rows + 1 int32 offsets; SCATTER: `call.x` the codes source (CODES / WORDS / CODES + WORDS, as
+    LabelBinarizer's list forms; 0 rows: no label) and `call.y` the labels' rows as m Float64 words."""
+    var form = Int(call[].value)
+    var w = _label_call_words(call, 2)
+    var K = Int(w[0])
+    var rows = Int(w[1])
+    var kc = len(slot[].center)
+    var m = call[].x.rows
+    var per = call[].x.cols
+    var seconds = List[Int]()
+    var state = 0
+    if (form & PREP_LABEL_ROWS) != 0:
+        _ = _label_words(call)
+        if not call[].y.dense_host(MEMBER_I32) or call[].y.rows * call[].y.cols != rows + 1:
+            raise Error("member ABI: a MultiLabelBinarizer member reads the rows + 1 int32 offsets (`call.y`)")
+        seconds = [call[].x.data, Int(slot[].center.unsafe_ptr()), call[].y.data]
+        state = Int(slot)
+    elif m > 0:
+        if not call[].y.dense_host(MEMBER_F64) or call[].y.rows * call[].y.cols != m:
+            raise Error("member ABI: a MultiLabelBinarizer member reads each label's row as m Float64 words")
+        if (form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0:
+            if not call[].x.dense_host(MEMBER_F32) or per != 1:
+                raise Error("member ABI: a MultiLabelBinarizer code buffer is m float32 words")
+            seconds.append(call[].x.data)
+        elif (form & PREP_LABEL_WORDS) != 0:
+            if per != 1 or call[].x.dtype != MEMBER_F64:
+                raise Error("member ABI: a MultiLabelBinarizer member reads its list values as m Float64 words")
+            if (form & PREP_LABEL_CODES) == 0:
+                seconds.append(Int(slot[].center.unsafe_ptr()))
+                state = Int(slot)
+        else:
+            raise Error("member ABI: a MultiLabelBinarizer scatter takes CODES, WORDS or CODES + WORDS")
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var out = _mlb_program(prog, form, m, per, call[].x.data, call[].y.data, kc, K, rows,
+                           (call[].route.flags & PREP_ROUTE_OUT) != 0, False)
+    var arena = _label_run(slot, call, prog, seconds, state)
+    call[].value = Float64(out)
+    _ = arena^
+
+
+def prep_label_binarize_layout(form: Int, n: Int, per: Int, kc: Int, K: Int, W: Int, work_on: Bool,
+    route_flags: Int) raises -> Tuple[Int, Int]:
+    """(the caller's arena words, the output-region words) of a LabelBinarizer transform (`_lab_bin_program`)."""
+    var prog = EncProgram(work_on)
+    _ = _lab_bin_program(prog, form, n, per, 0, kc, K, W, 0, 1, (route_flags & PREP_ROUTE_OUT) != 0, True)
+    return (_enc_arena_words(prog, route_flags), prog.out_words)
+
+
+def _label_call_words(call: _Call, count: Int) raises -> List[Float64]:
+    # The per-call words after kind 18's NEW words (TargetEncoder's PREP_TARGET_RUN convention).
+    if call[].params == 0 or call[].param_count != PREP_LABEL_PARAM_COUNT + count:
+        raise Error("member ABI: this LabelBinarizer operation takes the NEW words and " + String(count)
+                    + " per-call words")
+    var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var words = List[Float64](capacity=count)
+    for i in range(count):  # small-loop(params: the per-call words)
+        words.append(given[PREP_LABEL_PARAM_COUNT + i])
+    return words^
+
+
+def _binarize_label(slot: _Slot, call: _Call) raises:
+    """LabelBinarizer.transform (kind 18 note): the door's `_lb_transform_indicator`, `_lb_transform_device` and
+    `_lb_binarize_run` programs, the codes of a 'U' vector from the held CLASS TABLE."""
+    var form = Int(call[].value)
+    var w = _label_call_words(call, PREP_LABEL_BIN_WORDS)
+    var K = Int(w[0])
+    var W = Int(w[1])
+    var kc = len(slot[].center)
+    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var n = call[].x.rows
+    var per = call[].x.cols
+    var seconds = List[Int]()
+    var text_codes = List[Float32]()
+    var state = 0
+    if (form & PREP_LABEL_INDICATOR) != 0:
+        seconds.append(call[].x.data)
+    elif (form & PREP_LABEL_TEXT) != 0:
+        # the door's `_text_codes(classes, text, as_float=True)`: None when the classes are not all str
+        var kt = Int(slot[].scalars[0])
+        if Int(slot[].scalars[1]) != 2 or kt == 0:
+            call[].value = -1.0
+            return
+        var rows = _label_table_of(call)
+        n = len(rows[].starts)
+        per = 1
+        text_codes = List[Float32](length=max(n, 1), fill=Float32(0))
+        var known = _label_table(slot)
+        var lookup = str_classes(known, kt)
+        _ = _str_codes_native(rows[], known, lookup, Int(text_codes.unsafe_ptr()), True)
+        seconds.append(Int(text_codes.unsafe_ptr()))
+        _ = known^
+        _ = lookup^
+    elif (form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0:
+        if not call[].x.dense_host(MEMBER_F32) or per != 1:
+            raise Error("member ABI: a LabelBinarizer code buffer is n float32 words")
+        seconds.append(call[].x.data)
+    elif (form & PREP_LABEL_WORDS) != 0:
+        if call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
+            raise Error("member ABI: a LabelBinarizer member reads its list values as n Float64 words")
+        if (form & PREP_LABEL_CODES) == 0:
+            seconds.append(Int(slot[].center.unsafe_ptr()))
+            state = Int(slot)
+    else:
+        _ = _label_words(call)
+        seconds.append(call[].x.data)
+        seconds.append(Int(slot[].center.unsafe_ptr()))
+        state = Int(slot)
+    var out = _lab_bin_program(prog, form, n, per, call[].x.data, kc, K, W, Int(w[2]), Int(w[3]), region, False)
+    var arena = _label_run(slot, call, prog, seconds, state)
+    call[].value = Float64(out)
+    _ = arena^
+    _ = len(text_codes)  # the 'U' codes are read by the run above
+
+
+def _unbinarize_label(slot: _Slot, call: _Call) raises:
+    """LabelBinarizer.inverse_transform (kind 18 note): the door's `_lb_inverse` program over X, the class words
+    gathered (doubled for one class, the door's table) or the float codes left for the caller's decode."""
+    var form = Int(call[].value)
+    var w = _label_call_words(call, 4)
+    var target = Int(w[0])
+    var K = Int(w[1])
+    var W = Int(w[2])
+    if call[].x.cols != W:
+        raise Error("member ABI: a LabelBinarizer inverse reads X of the given width")
+    var n = _rows(call)
+    var gather = (form & PREP_LABEL_GATHER) != 0 and target != LAB_Y_MULTILABEL
+    var ints = (form & PREP_LABEL_INTS) != 0
+    var seconds = List[Int]()
+    var doubled = List[Float32]()
+    var cats = LabelCats(LAB_NONE, 0, 0)
+    var state = 0
+    if gather:
+        var kc = len(slot[].center)
+        if K <= 1:
+            # the door's table for one class: its words twice (both codes name it)
+            doubled = List[Float32](length=max(2 * kc, 1), fill=Float32(0))
+            for r in range(2):  # driver-loop: over the two codes that name the one class
+                for i in range(kc):  # driver-loop: over the fitted class words (one)
+                    doubled[r * kc + i] = slot[].center[i]
+            seconds.append(Int(doubled.unsafe_ptr()))
+            cats = LabelCats(1, 2 * kc, 2 * kc)
+        else:
+            seconds.append(Int(slot[].center.unsafe_ptr()))
+            cats = LabelCats(1, kc, kc)
+            state = Int(slot)
+    var prog = EncProgram(slot[].words[1] != 0.0)
+    var plan = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, w[3], gather, cats^, ints))
+    var arena = _label_run(slot, call, prog, seconds, state)
+    call[].value = Float64(plan.codes if (not gather and target != LAB_Y_MULTILABEL) else plan.words)
+    _ = arena^
+    _ = len(doubled)  # the doubled class words are read by the run above
+
+
+def prep_label_unbinarize_layout(target: Int, n: Int, W: Int, K: Int, kc: Int, gather: Bool, ints: Bool,
+    work_on: Bool, route_flags: Int) raises -> Int:
+    """The arena words of a LabelBinarizer inverse (`lab_unbinarize_stage`; no output region)."""
+    var prog = EncProgram(work_on)
+    var words = (2 * kc if K <= 1 else kc) if gather else 0
+    _ = lab_unbinarize_stage(prog, LabelUnbinarize(target, n, W, K, 0, 0.0, gather and target != LAB_Y_MULTILABEL,
+                                                   LabelCats(1 if gather else LAB_NONE, words, words), ints))
+    return _enc_arena_words(prog, route_flags)
 
 
 def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:

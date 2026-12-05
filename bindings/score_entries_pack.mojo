@@ -6,12 +6,12 @@ for two bindings (lane metrics-split-1, 2026-11-28).
 `accuracy_score`, `accuracy_score_weighted`, `r2_score` and
 `r2_score_weighted` moved verbatim out of `bindings/_mojolearn_metrics.mojo`.
 That binding still registers them for the public metric functions
-(`mojolearn.metrics`); `bindings/_mojolearn_score.mojo` registers the same
-four under the same names for every estimator's `score()` (the label door's
-R^2, bindings/classical_labels_door.mojo `labels_r2`; the tree doors' R^2 and
-accuracy, bindings/trees_public_score_door.mojo, trees_public_mixin_score_unpack.mojo),
-so an estimator lane loads these four entries and not the whole metrics
-binding. Same address contracts, same `params` lists, same kernels
+(`mojolearn.metrics`). `bindings/_mojolearn_score.mojo` registered the same
+four for every estimator's `score()` until lane SCR (wave 6, 2026-12-05): the
+label and tree doors now call that image's R^2 table (MR_R2, MR_R2_WEIGHTED,
+MR_ACCURACY, MR_ACCURACY_WEIGHTED), which runs the same metrics/r2_entry_device.mojo
+functions these entries run; `_mojolearn_score` registers the four again only
+for its Darwin build gate (bindings/build_score.sh; audit ASCR, wave 6). Same address contracts, same `params` lists, same kernels
 (metrics/score_estimator.mojo, metrics/r2_entry_device.mojo; the address
 loads of metrics/metrics_loads_run.mojo). None of these imports
 metrics/estimator.mojo, so an edit to another metric's kernel does not

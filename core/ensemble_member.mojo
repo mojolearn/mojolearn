@@ -298,6 +298,12 @@ from xtrees.trees_calibrated_fit_run import (
     CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED, CAL_FIT_FAILED,
 )
 from xtrees.trees_meta_run import meta_binary_column_check
+# Lane ENS2 (wave 6): THE ITERATIVEIMPUTER KIND's boxes and RUN (a leaf: it imports no member store).
+from core.meta_iterimp_run import (
+    MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX, meta_iterimp_fit, meta_iterimp_transform,
+)
+from x_prep.iterimp_run import IterImpHeldStep
+from x_prep.iterimp_native_runner import iterimp_words_free
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, stack_place_run, member_f32_block,
     ovr_assemble_run, bag_predict_run, bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run,
@@ -328,6 +334,13 @@ comptime META_MULTI_REGRESSOR = 13
 comptime META_RFE_CLASSIFIER = 14
 comptime META_RFE_REGRESSOR = 15
 comptime META_KIND_LAST = META_RFE_REGRESSOR
+#: Lane ENS2 (wave 6), THE ITERATIVEIMPUTER KIND (core/meta_iterimp_run.mojo): IterativeImputer's fit and
+#: transform, the next number after META_RFE_REGRESSOR at ececfa32c1 (no NEXT FREE was recorded). Deliberately
+#: OUTSIDE META_VOTE_CLASSIFIER .. META_KIND_LAST: it is never a nested META member (the boundary's admission
+#: walks that range only), and NEW reads none of the plan store (`_new_iterimp`). NEW words: [0] META_ITERIMP,
+#: the rest 0. FIT / TRANSFORM take their request box (`MemberCall.params`, `param_count` META_ITERIMP_BOX);
+#: no EXPORT / IMPORT: the caller reads the FIT box and hands imported step states with `meta_iterimp_adopt`.
+comptime META_ITERIMP = 16
 comptime META_PARAM_COUNT = 6
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
 #: search for a caller that only predicts: providers/python/member_ensemble_boundary_door.mojo
@@ -1180,6 +1193,17 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var rows_y: List[Int64]
     var rows_w: List[Int64]
     var rows_given: List[Int64]
+    # Lane ENS2, THE ITERATIVEIMPUTER KIND: a supplied estimator's fitted steps (each step's plan and BORROWED
+    # member state, its feature, neighbours, classes and code type: audit lane AIMP, the states stay their
+    # step estimators' or the caller's, who frees them after the state's TRANSFORM; `_drop_states` only
+    # forgets them), whether the fit
+    # was a supplied estimator's (`ii_member`), the GIL bits its steps' kinds allow (`ii_gil`, answered by
+    # CAPABILITIES), and the run words a result state keeps for a caller's view (`ii_words`, libc words freed by
+    # `_drop_states`).
+    var ii_steps: List[IterImpHeldStep]
+    var ii_member: Bool
+    var ii_gil: Int
+    var ii_words: List[Int]
 
     def __init__(out self):
         self.generation = 0
@@ -1278,6 +1302,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.rows_given = List[Int64]()
         self.rfe_words = List[Float64]()
         self.rfe_hops = List[Float64]()
+        self.ii_steps = List[IterImpHeldStep]()
+        self.ii_member = False
+        self.ii_gil = 0
+        self.ii_words = List[Int]()
 
 
 struct EnsembleMemberStore(Defaultable, Movable):
@@ -1293,7 +1321,11 @@ struct EnsembleMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV1", 1]
+# V2 (audit XC, wave 6): EnsembleMemberSlot gained the search and failure fields (`fail_notices`, `notice_cut`,
+# `target_*`, ...) this wave (THE RULE, core/shared_slot.mojo).
+# V3 (integration merge, wave 6): the slot's layout changed again with the IterativeImputer kind (lane ENS2,
+# 03f5cd3028 / 8f450eb77f), merged after the V2 bump; the name and the version move together.
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV3", 3]
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -1377,6 +1409,8 @@ def _name(kind: Int) -> String:
         return String("MultiOutputRegressor")
     if _rfe_kind(kind):
         return String("RFE")
+    if kind == META_ITERIMP:
+        return String("IterativeImputer")
     return String("StackingRegressor")
 
 
@@ -1447,6 +1481,13 @@ def _drop_states(slot: _SlotPtr):
     slot[].rfe_ranking = List[Float32]()
     slot[].rfe_columns = List[Int32]()
     slot[].rfe_words = List[Float64]()
+    # Lane ENS2, THE ITERATIVEIMPUTER KIND: its borrowed step states (forgotten, never freed here: audit lane
+    # AIMP) and its kept run words (freed).
+    slot[].ii_steps = List[IterImpHeldStep]()
+    slot[].ii_member = False
+    for w in range(len(slot[].ii_words)):  # driver-loop: over the kept run words (an arena and a store)
+        iterimp_words_free(slot[].ii_words[w])
+    slot[].ii_words = List[Int]()
     # lane w3-fix-c (2026-11-23): `rfe_hops` is NEW's (the plan entry's dotted-getter path, as `rfe_run` and
     # `refusal`), not fitted state: FIT's `_drop_states` emptied it before `_fit_rfe` read it, so the rounds'
     # forwarded export read the base plan's NEW words (META_RFE_CLASSIFIER 14) as its first hop. The release
@@ -1663,6 +1704,9 @@ def _new(call: _CallPtr) raises:
             + "worker bound, reserved)")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[0])
+    if kind == META_ITERIMP:
+        _new_iterimp(call)
+        return
     if kind < META_VOTE_CLASSIFIER or kind > META_KIND_LAST:
         raise Error("member ABI: unknown meta member kind")
     var plan_address = _plan_lookup(Int(words[1]), False)
@@ -6050,6 +6094,11 @@ def _outputs(call: _CallPtr) raises:
             raise Error("member ABI: a meta member takes six parameters")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[0])
+        if kind == META_ITERIMP:
+            # audit lane AIMP: THE ITERATIVEIMPUTER KIND answers no OUTPUTS (its adapter sizes nothing through it);
+            # refused in the ABI's words, never read as a vote kind's plan entry 0
+            member_unsupported(_name(kind), MEMBER_OP_OUTPUTS)
+            return
         if _ada_kind(kind):
             _outputs_ada(call, kind, call[].classes)
             return
@@ -6113,6 +6162,9 @@ def _outputs(call: _CallPtr) raises:
             call[].classes = 0
         return
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind == META_ITERIMP:
+        member_unsupported(_name(slot[].kind), MEMBER_OP_OUTPUTS)  # audit lane AIMP (as above)
+        return
     if _ada_kind(slot[].kind):
         _outputs_ada(call, slot[].kind, slot[].classes if slot[].fitted else call[].classes)
         return
@@ -6564,12 +6616,85 @@ def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: L
 # ------------------------------------------------------------------ the entry
 
 
+# ------------------------------------------------------------------ THE ITERATIVEIMPUTER KIND (lane ENS2)
+
+
+def _new_iterimp(call: _CallPtr) raises:
+    """NEW of META_ITERIMP: a state with no plan entry (the kind reads no nested plan: a supplied estimator's
+    plan travels in the FIT box, each step's in its held step), its six words [META_ITERIMP, 0, 0, 0, 0, 0]."""
+    var state = _mint()
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    slot[].kind = META_ITERIMP
+    call[].state = state
+
+
+def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """FIT (`MetaIterImpFitBox`) and TRANSFORM (`MetaIterImpApplyBox`) of META_ITERIMP over the call's X / row
+    index / scope / pin and the x_prep route (core/meta_iterimp_run.mojo); every other operation is refused.
+    A FIT drops what the state held (a NEW state holds nothing) and leaves the supplied estimator's step states
+    in its box, the caller's (audit lane AIMP: the adapter hands them to the step estimators, as the door did);
+    its GIL bits are the box's `gil` (the caller's: MEMBER_GIL_DOOR for the ridge's x_prep programs only, as the
+    door released the GIL around each of them, or a supplied estimator's kind that allows it, the door's
+    `_member` :593 `release`; a kind without either bit never reaches this member: the adapter takes the door's
+    route for it)."""
+    if operation != MEMBER_OP_FIT and operation != MEMBER_OP_TRANSFORM:
+        member_unsupported(_name(slot[].kind), operation)
+        return
+    if call[].param_count != META_ITERIMP_BOX or call[].params == 0:
+        raise Error("member ABI: an IterativeImputer member operation takes its request box")
+    if operation == MEMBER_OP_FIT:
+        var box = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        _drop_states(slot)
+        slot[].ii_gil = box[].gil
+        meta_iterimp_fit(call, box)
+        # the door's transform route: the member transform whenever an estimator was supplied (its steps may be
+        # none: fewer than two kept features), else the ridge's (door `_transform` :1006)
+        slot[].ii_member = box[].has_member
+        slot[].fitted = True
+        return
+    var apply = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    meta_iterimp_transform(call, apply, slot[].ii_steps, slot[].ii_member)
+
+
+def meta_iterimp_keep_result(state: Int, mut words: MetaIterImpOut) raises:
+    """A RESULT STATE (lane ENS2): the run words of one handed result (`words`' arena and store) kept by the
+    META_ITERIMP `state` until its FREE, so a caller's view of them lives as long as its owner; `words` is empty
+    after (the state frees them). A direct write of this process-wide store (as `meta_state_plans` reads it):
+    the ABI has no word for handing words over. (Audit lane AIMP: the parameter was named `out`, a reserved
+    word, AGENTS.md part 6.)"""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if slot[].kind != META_ITERIMP:
+        raise Error("member ABI: a result state is an IterativeImputer member state")
+    slot[].ii_words.append(words.arena)
+    slot[].ii_words.append(words.store)
+    words.arena = 0
+    words.store = 0
+
+
+def meta_iterimp_adopt(state: Int, var steps: List[IterImpHeldStep], gil: Int) raises:
+    """The steps one transform of a supplied estimator runs (audit lane AIMP: the adapter read them this call
+    as the door's `_held_steps` did, each its step estimator's held state or one imported for the call): the
+    per-call META_ITERIMP `state` BORROWS them (it never frees their states: the caller frees the imported
+    ones after the TRANSFORM and before or after this state's FREE, the held ones stay their estimators'),
+    with its GIL bits `gil`. When this raises it took nothing."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if slot[].kind != META_ITERIMP:
+        raise Error("member ABI: imported imputation steps go to an IterativeImputer member state")
+    _drop_states(slot)
+    slot[].ii_steps = steps^
+    slot[].ii_member = True
+    slot[].ii_gil = gil
+    slot[].fitted = True
+
+
 def _ensemble_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _UNION
         var kind = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        if kind[].kind == META_ITERIMP:
+            return MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | kind[].ii_gil
         if _refused_first(kind):
             return _refused_mask(kind[].kind)
         if _rfe_kind(kind[].kind):
@@ -6590,6 +6715,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if slot[].kind == META_ITERIMP:
+        # THE ITERATIVEIMPUTER KIND: its own FIT and TRANSFORM (X read where the door read it: never gathered here)
+        _iterimp(slot, call, operation)
+        return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_EXPORT:

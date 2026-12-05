@@ -49,9 +49,15 @@ from bindings.family_common_pack import (
 # TOMBSTONE: ann_candidates_i32 / _ann_item (core/neighbors_ann_impl.mojo, a two-pass serial byte walk, merged into admit_ids) deleted 2026-11-08 by lane a3-admit-decomp-prep-metrics; code recoverable at f7d10d2b09.
 # Restore: experiments/removed/A3_ADMISSION_HELPERS.patch.
 from bindings.parallel_public_result_door import parallel_public_result
-from bindings.ivf_ops_native_door import ivf_ops_key, ivf_ops_key_probe, ivf_door_build, ivf_door_release
+from bindings.ivf_ops_native_door import ivf_ops_key, ivf_door_build
 from core.ivf_entry_table import IvfIndexSpans, IvfIndexWords
-from ivf.ivf_query_run import IvfBuildRequest, ivf_borrowed
+from ivf.ivf_query_run import IvfBuildRequest
+# THE IVF STATE (lane IVF, wave 6): the resident index is a neighbors member state (bindings/ivf_held_door.mojo).
+from bindings.ivf_held_door import ivf_held_drop, ivf_held_keep, ivf_held_make, ivf_held_pair
+from bindings.neighbors_knn_native_door import _knn_member_context, _knn_route, knn_ops_key
+from core.member_abi import MemberPlan
+from core.neighbors_ivf_words import NB_IVF_BUILD, NB_KIND_IVF, nb_ivf_key_word
+from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.native_ops_key_ann_unpack import ann_ops_key, ann_function_ops_words
 from std.python._cpython import GILReleased
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -267,8 +273,8 @@ def _ann_borrowed(minter: NeighborsEntryKey, own: NeighborsEntryKey) -> Bool:
     (`_check_both.on_device`: `model.check`, `verify --cross-check`) and
     still owns it. The device column is told by the two images' table keys
     (`x_ann_native_key`, vendor word 0 = the CPU column;
-    x_ann/neighbors_ann_fit_run.mojo `ann_borrowed`), as IVF-Flat tells it
-    (`ivf_release_held`, `ivf_borrowed`). An own image that records no key
+    x_ann/neighbors_ann_fit_run.mojo `ann_borrowed`; IVF-Flat told it the same
+    way until lane IVF made its index a member state shared by reference). An own image that records no key
     counts as not a GPU image, as it did when the test was the presence of
     the release export (lane dw-neighbors, 2026-11-21: that export is no
     longer read by name).
@@ -277,37 +283,23 @@ def _ann_borrowed(minter: NeighborsEntryKey, own: NeighborsEntryKey) -> Bool:
     return ann_borrowed(minter, own)
 
 
-def ivf_release_held(fields: PythonObject, binding: PythonObject, b: PythonObject) raises:
-    """`_ann_release` for IVF-Flat: pop the held `(key, handle, binding)`,
-    if any, and release the handle through the MINTING image's operations
-    table (core/ivf_entry_table.mojo). Quiet on an image that records no
-    table key or a handle already gone. A handle the other device's image
-    minted is borrowed (`ivf_borrowed`, the `_ann_borrowed` rule on the two
-    table keys): this estimator forgets it and never releases it, because
-    its owner still searches through it.
+# TOMBSTONE (lane IVF, wave 6): `ivf_release_held` (pop the `_resident` tuple `(key, handle, binding)` and
+# release its handle through the minting image's table unless a twin on the other device borrowed it) deleted:
+# the handle is a neighbors member state's, released once by its FREE when the owner in `_resident` dies
+# (bindings/ivf_held_door.mojo `ivf_held_drop` pops it where this released it). Recoverable at d3d5ebf6e1.
 
-    Before (lane dw-neighbors, 2026-11-21): the minter's `ivf_flat_index_release`
-    export read by name from its module dictionary, two more by-name reads of
-    `ivf_flat_index_export` for the borrowed test, and a Python call. Now two
-    key reads and one table call. Runs once per fit / extend / stale handle,
-    never per query. `b` is the caller's admitted builtins module."""
-    var cached = py_call(fields.pop, PythonObject("_resident"), PythonObject(None))
-    if cached is None:
-        return
-    if py_type(cached) is not b.tuple or len(cached) != 3 or py_type(cached[1]) is not b.int:
-        raise Error("TypeError: ANN resident state requires its native key, handle and module")
-    if py_type(cached[2]) is not py_type(b):
-        raise Error("TypeError: ANN resident state requires its compiled module owner")
-    var minter = ivf_ops_key_probe(cached[2])
-    if minter.vendor < 0:
-        return
-    var own = ivf_ops_key_probe(binding)
-    if own.vendor >= 0 and ivf_borrowed(minter, own):
-        return
-    try:
-        ivf_door_release(minter, Int(py=cached[1]))
-    except:
-        pass
+
+def ivf_member_plan(model: PythonObject, base: PythonObject, context: PythonObject) raises -> MemberPlan:
+    """THE IVF STATE's member plan: the neighbors member entry of `base`, the estimator's base image on its
+    device (`_mojolearn` through its binding route, or a saved CPU class's host route), resolved once per
+    estimator and kept in THE ROUTE RECORD under the family's shared context (`_knn_route`, as the k-NN
+    estimators' states are), with the IVF kind's NEW words. A later miss reads the record (one record read,
+    two compares)."""
+    var scope = _knn_member_context(context)
+    var plan = _knn_route(model, base, knn_ops_key(base), NB_KIND_IVF, scope)
+    var words: List[Float64] = [Float64(NB_KIND_IVF), 0.0, 0.0, 2.0, 0.0, 0.0]
+    plan.params = words^
+    return plan^
 
 
 def _ann_release(fields: PythonObject, binding: PythonObject) raises:
@@ -425,7 +417,10 @@ def _ivf_fit(model: PythonObject, args: PythonObject, context: PythonObject,
     # prepared registry outside `__dict__`) and what it holds.
     var stamp_mods = NativeModules()
     prepared_drop(stamp_mods, IVF_QUERY_STATE_SLOT, model)
-    ivf_release_held(fields, binding, b)
+    # THE IVF STATE (lane IVF): the previous index's owner is dropped here, where `ivf_release_held` released
+    # its handle; the state's FREE releases it now, or when a twin or a search in flight that still holds the
+    # owner lets it go (bindings/ivf_held_door.mojo).
+    ivf_held_drop(fields)
     var n = x_snapshot.shape[0]
     var dim = x_snapshot.shape[1]
     var n_lists_o = _ann_param(fields, "IVFIndex", "n_lists")
@@ -455,21 +450,46 @@ def _ivf_fit(model: PythonObject, args: PythonObject, context: PythonObject,
     var iters_word = Int(py=iters)
     var seed_word = Int(py=seed)
     if ops_key.on_device():
-        # The resident build: x, centers_out, center_norms_out, offsets_out,
-        # indices_out (the list vectors stay in the image's handle).
-        var handle = PythonObject(ivf_door_build(ops_key, IvfBuildRequest(
-            x_snapshot.source.addr,
+        # THE IVF STATE (lane IVF; bindings/ivf_held_door.mojo): the resident build is the member state's FIT
+        # (core/neighbors_member.mojo THE IVF KIND): x, centers_out, center_norms_out, offsets_out, indices_out
+        # (the list vectors stay in the state's handle), the same table call with the same words, GIL held as
+        # `ivf_door_build` held it on a GPU image. The member entry is the estimator's base image's on this
+        # device, resolved once per estimator (THE ROUTE RECORD, `ivf_member_plan`).
+        var base = estimator_binding_routed(model, py_get(fields, PythonObject("numeric_mode")), "_mojolearn",
+                                            context)
+        var plan = ivf_member_plan(model, base, context)
+        var key_word = nb_ivf_key_word(ops_key.mode, ops_key.vendor, ops_key.image)
+        var state = ivf_held_make(plan, NB_IVF_BUILD, key_word, n_lists, Int(py=metric), iters_word, seed_word,
+            x_snapshot.source.addr, n, dim,
             IvfIndexSpans(Int(py=classical_address(centers)), Int(py=classical_address(norms)),
-                          Int(py=classical_address(offsets)), Int(py=classical_address(indices)), 0),
-            words^, iters_word, seed_word)))
+                          Int(py=classical_address(offsets)), Int(py=classical_address(indices)), 0), True)
+        _ = words^  # the build's index words are the state's (n, dim, n_lists, metric above)
         _ = x_snapshot  # retain the captured storage owners through native execution
         _ = x_pin
         _ = centers  # keep the Python object alive through the native call above
         _ = norms  # keep the Python object alive through the native call above
         _ = offsets  # keep the Python object alive through the native call above
         _ = indices  # keep the Python object alive through the native call above
+        var centers_view = _ann_view(centers, Python.tuple(n_lists, dim), context)
+        # THE KEY (bindings/ivf_held_door.mojo): the four fitted arrays as published, no host list vectors,
+        # the index words and the image's key word (the old tuple's key: identity, address and shape of each
+        # array, the words and the minting module).
+        var keys = List[Int](capacity=15)
+        ivf_held_pair(keys, centers_view, Int(py=classical_address(centers)))
+        ivf_held_pair(keys, norms, Int(py=classical_address(norms)))
+        ivf_held_pair(keys, offsets, Int(py=classical_address(offsets)))
+        ivf_held_pair(keys, indices, Int(py=classical_address(indices)))
+        keys.append(-1)
+        keys.append(-1)
+        keys.append(n)
+        keys.append(dim)
+        keys.append(n_lists)
+        keys.append(Int(py=metric))
+        keys.append(key_word)
+        var owner = ivf_held_keep(plan, state, _knn_member_context(context),
+                                  Python.tuple(centers_view, norms, offsets, indices, binding, base), keys)
         _ = py_call(fields.pop, PythonObject("list_data_"), PythonObject(None))
-        py_setitem(fields, "centers_", _ann_view(centers, Python.tuple(n_lists, dim), context))
+        py_setitem(fields, "centers_", centers_view)
         py_setitem(fields, "center_norms_", norms)
         py_setitem(fields, "list_offsets_", offsets)
         py_setitem(fields, "list_indices_", indices)
@@ -478,13 +498,7 @@ def _ivf_fit(model: PythonObject, args: PythonObject, context: PythonObject,
         py_setitem(fields, "n_lists_", n_lists_o)
         py_setitem(fields, "metric_code_", metric)
         py_setitem(fields, "_device_list_data", PythonObject(True))
-        # `self._resident_key(False) + (id(native),)`
-        var arrays = Python.tuple(_ann_key_entry(fields, "centers_"), _ann_key_entry(fields, "center_norms_"),
-                                  _ann_key_entry(fields, "list_offsets_"), _ann_key_entry(fields, "list_indices_"),
-                                  _ann_key_entry(fields, "list_data_"))
-        var key = Python.tuple(arrays, fields["n_rows_"], fields["n_features_in_"], fields["n_lists_"],
-                               fields["metric_code_"], PythonObject(False), py_call(b.id, binding))
-        py_setitem(fields, "_resident", Python.tuple(key, handle, binding))
+        py_setitem(fields, "_resident", owner)
         # p3-neighbors-cluster (hazard class A): the handle's key holds
         # identity, address and shape only, so the fresh fitted Arrays are
         # read-only from here on (bindings/p3nc_fitted_freeze.mojo).

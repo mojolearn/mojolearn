@@ -34,8 +34,8 @@ from xtrees.oob import (
     E64_MAX_ROWS, count_equal_device, count_equal_host, count_rows_device, count_rows_host, oob_r2_device, oob_r2_host,
 )
 from xtrees import agnostic_device as agn_dev
-from ensemble.forest_auxiliary_device import forest_auxiliary_device
-from ensemble.forest_auxiliary_units import forest_auxiliary_host
+# The forest auxiliary traversals (ensemble/forest_auxiliary_device.mojo, forest_auxiliary_units.mojo) are called
+# by xtrees/glue_runs.mojo `forest_auxiliary_run` (XT_FOREST_AUXILIARY; lane SCR, wave 6).
 from xtrees.ops_device import (
     apply_trees_device, bag_rows_device, gather_f32_device, transpose_f32_device, transpose_f64_device,
     unseen_rows_device, weighted_sample_device,
@@ -52,8 +52,8 @@ from xtrees.api_kernels import (
 from xtrees.glue_abi import XtOwned
 from xtrees.xtrees_api_run import _count
 from xtrees.glue_runs import (
-    XTREES_DEVICE_OPS, XTREES_FAST_SWITCHES, accumulate_run, accumulate_cols_run, accumulate_onehot_run, accumulate_rows_run,
-    apply_run, argmax_rows_run, bag_rows_run, binary_proba_run, class_counts_run, class_priors_run,
+    XTREES_DEVICE_OPS, accumulate_run, accumulate_cols_run, accumulate_onehot_run, accumulate_rows_run,
+    argmax_rows_run, bag_rows_run, binary_proba_run, class_counts_run, class_priors_run,
     complement_pairs_run, count_equal_run, count_rows_run, dart_rescale_run, dart_thresholds_run,
     device_folds_run, exact_sum_run, fill_class_major_f64_run, gather_f32_run, gather_i32_run,
     indicator_codes_run, iota_i32_run, isotonic_fit_run, isotonic_predict_strided_run, leaf_numbering_run,
@@ -62,6 +62,7 @@ from xtrees.glue_runs import (
     samme_step_run, sample_indices_run, scale_run, scale_to_f32_run, scatter_run, softmax_rows_run,
     stack_w64_run, accumulate_cols_many_run, ovr_assemble_run, calibrated_proba_run, transpose_f32_run,
     transpose_f64_run, uniform_run, unseen_rows_run, weighted_median_run, weighted_sample_run,
+    forest_auxiliary_run,
 )
 from xtrees.calibrated_apply import (
     CalPair, OvrColumn, calibrated_proba_device, calibrated_proba_host, ovr_assemble_device, ovr_assemble_host,
@@ -141,33 +142,23 @@ def forest_auxiliary_binding(forest: PythonObject, x: PythonObject, leaf: Python
     Both arms expose the same API; only A shares the traversals. Address zero
     means unrequested output, avoiding mandatory staged-output allocation.
     """
+    # Unpack only (lane SCR, wave 6); the body is xtrees/glue_runs.mojo::forest_auxiliary_run, also reached
+    # natively through the trees entry table (XT_FOREST_AUXILIARY). The two list-length refusals keep their order
+    # (params, then the forest list) before any address is read.
     _need(params, 5, "x_trees_forest_auxiliary")
     if len(forest) != 5:
         raise Error("forest auxiliary requires five model addresses")
-    var addresses = List[Int]()
+    var addrs = List[Int](capacity=9)
     for i in range(5):  # driver-loop: over fixed call structure, small-loop(the five forest address words)
-        addresses.append(Int(py=forest[i]))
-    var n = _count(_i(params, 0), "x_trees_forest_auxiliary")
-    var d = _i(params, 1)
-    var trees = _i(params, 2)
-    var outputs = _i(params, 3)
-    if d < 1 or trees < 1 or outputs < 1:
-        raise Error("forest auxiliary requires positive dimensions")
-    # Kernel shape scalars are Int32; pointer offsets/element byte counts are
-    # signed Int64. These are representation limits, not workload thresholds.
-    if n > 2147483647 or d > 2147483647 or trees > 2147483647 or outputs > 2147483647:
-        raise Error("forest auxiliary dimensions exceed Int32")
-    if n > 0 and (d > 2305843009213693951 // n or
-                  trees > 2305843009213693951 // n // outputs):
-        raise Error("forest auxiliary requested buffers exceed addressable bytes")
-    if n > 0:
-        comptime if XTREES_DEVICE_OPS:
-            forest_auxiliary_device(addresses, Int(py=x), Int(py=leaf), Int(py=prefix),
-                                    Int(py=prediction), n, d, trees, outputs, _i(params, 4) != 0)
-        else:
-            forest_auxiliary_host(addresses, Int(py=x), Int(py=leaf), Int(py=prefix),
-                                  Int(py=prediction), n, d, trees, outputs, _i(params, 4) != 0)
-    return PythonObject(n)
+        addrs.append(Int(py=forest[i]))
+    addrs.append(Int(py=x))
+    addrs.append(Int(py=leaf))
+    addrs.append(Int(py=prefix))
+    addrs.append(Int(py=prediction))
+    var owned = _xt_owned(addrs^, params)
+    var result = forest_auxiliary_run(owned.view())
+    _ = owned
+    return PythonObject(result)
 
 
 def sample_indices_binding(out_addr: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -374,13 +365,10 @@ def weighted_median_binding(preds: PythonObject, weights: PythonObject, res: Pyt
     return PythonObject(result)
 
 
-def apply_binding(offsets: PythonObject, colid: PythonObject, quesval: PythonObject, left: PythonObject, x: PythonObject, res: PythonObject, params: PythonObject) raises -> PythonObject:
-    # Unpack only; the body is xtrees/glue_runs.mojo::apply_run, also reached
-    # natively through the trees entry table (XT_APPLY).
-    var owned = _xt_owned([Int(py=offsets), Int(py=colid), Int(py=quesval), Int(py=left), Int(py=x), Int(py=res)], params)
-    var result = apply_run(owned.view())
-    _ = owned
-    return PythonObject(result)
+# TOMBSTONE: `apply_binding` (the export `x_trees_apply`, an unpack into xtrees/glue_runs.mojo::apply_run) deleted
+# 2026-12-05 by lane SCR (wave 6): its last by-name caller, RandomTreesEmbedding.apply
+# (bindings/trees_public_auxiliary_door.mojo `embedding_apply`), calls XT_APPLY of the glue table (the same run).
+# Code recoverable at 9462c53a3a.
 
 
 # TOMBSTONE: x_trees_gradients and x_trees_leaf_newton (uncalled bindings: no Python, native-table or test
@@ -861,7 +849,7 @@ def column_f64_binding(src: PythonObject, dst: PythonObject, params: PythonObjec
 #: THE FAST SWITCH WORD (`XTREES_FAST_SWITCHES` and the switches it sums: `_XT_FAST_APPLE`, `_XT_NATIVE_SPLITS`,
 #: `_XT_ADA_SESSION_SHARE`, `_XT_AGN_DEVICE_MODEL`) moved with its A/B record to the Python-free
 #: xtrees/glue_runs.mojo (audit lane ATB, wave 6, 2026-12-05), where the glue operation XT_FAST_SWITCHES answers it
-#: to native callers; `fast_switches_binding` below answers the same word to Python. The tombstones of the switches'
+#: to native callers (the Python export `fast_switches_binding` is removed, below). The tombstones of the switches'
 #: deleted arms stay here, where the arms were.
 # TOMBSTONE: MOJOLEARN_TE_NATIVE_SPLITS_OFF (old path of the FAST Apple default, EXP:124 KEPT ed49f2b11; promoted on Apple M3 only, FAST is Apple only so no NVIDIA/AMD A/B is owed) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 6037d8cab6.
 # Restore: git apply experiments/removed/MOJOLEARN_TE_NATIVE_SPLITS_OFF.patch; record in docs/TOMBSTONES.md.
@@ -878,19 +866,16 @@ def column_f64_binding(src: PythonObject, dst: PythonObject, params: PythonObjec
 # Restore: git apply experiments/removed/MOJOLEARN_KSHAP_FAST_DEVICE_MODEL.patch
 
 
-def fast_switches_binding() raises -> PythonObject:
-    """`XTREES_FAST_SWITCHES`: bit 1 MOJOLEARN_TE_NATIVE_SPLITS, bit 2 the
-    deleted MOJOLEARN_TE_ADA_SESSION (always 0), bit 4 MOJOLEARN_TE_ADA_SESSION_SHARE, bit 8
-    MOJOLEARN_KSHAP_FAST_BATCH, bit 16 MOJOLEARN_AGN_IDN_SYN_POOL (an
-    IDENTICAL build's switch; both in xtrees/agnostic_device.mojo), bit 32
-    MOJOLEARN_PSHAP_DELTA (FAST + Apple; xtrees/agnostic_device.mojo), bit 64
-    MOJOLEARN_IDN_SHAP_DEVICE_MODEL (an IDENTICAL GPU build's switch), bit
-    128 the deleted `_XT_IDN_ADA_SESSION` (always 0), bit 256 the deleted
-    MOJOLEARN_KSHAP_FAST_OVERLAP (always 0), bit 512 the deleted MOJOLEARN_PSHAP_FAST_OVERLAP (always 0)
-    (xtrees/agnostic_device.mojo; were 64 and 128 before the 2026-10-05 merge),
-    bits 1024 and 2048 the deleted MOJOLEARN_KSHAP_FAST_DEVICE_MODEL and
-    MOJOLEARN_PSHAP_FAST_DEVICE_MODEL (always 0)."""
-    return PythonObject(XTREES_FAST_SWITCHES)
+# REMOVED (lane ENS2, wave 6, item 2c; not an experiment): the by-name export `x_trees_fast_switches`
+# (`fast_switches_binding`). Its last native caller, providers/python/member_ensemble_boundary_door.mojo
+# `_ada_switches`, reads the word through the typed glue operation XT_FAST_SWITCHES (as every other native reader
+# already did); rg over *.mojo / *.py / tools / tests / checks found no other caller, and its manifest entry in
+# python/mojolearn/_surface_trees.py went in the same commit. Code recoverable at the parent of that commit. The
+# word's bits: bit 1 MOJOLEARN_TE_NATIVE_SPLITS, bit 2 the deleted MOJOLEARN_TE_ADA_SESSION (always 0), bit 4
+# MOJOLEARN_TE_ADA_SESSION_SHARE, bit 8 MOJOLEARN_KSHAP_FAST_BATCH, bit 16 MOJOLEARN_AGN_IDN_SYN_POOL (an IDENTICAL
+# build's switch; both in xtrees/agnostic_device.mojo), bit 32 MOJOLEARN_PSHAP_DELTA (FAST + Apple), bit 64
+# MOJOLEARN_IDN_SHAP_DEVICE_MODEL (an IDENTICAL GPU build's switch), bits 128 / 256 / 512 / 1024 / 2048 deleted
+# switches (always 0).
 
 
 def device_folds_binding(codes: PythonObject, rows: PythonObject, counts: PythonObject, params: PythonObject) raises -> PythonObject:
@@ -1044,7 +1029,6 @@ def register(mut m: PythonModuleBuilder) raises:
     m.def_function[samme_step_binding]("x_trees_samme_step")
     m.def_function[r2_step_binding]("x_trees_r2_step")
     m.def_function[weighted_median_binding]("x_trees_weighted_median")
-    m.def_function[apply_binding]("x_trees_apply")
     m.def_function[leaf_newton_rows_binding]("x_trees_leaf_newton_rows")
     m.def_function[tree_score_add_binding]("x_trees_tree_score_add")
     m.def_function[uniform_binding]("x_trees_uniform")
@@ -1066,7 +1050,6 @@ def register(mut m: PythonModuleBuilder) raises:
     m.def_function[ovr_assemble_binding]("x_trees_ovr_assemble")
     m.def_function[indicator_codes_binding]("x_trees_indicator_codes")
     m.def_function[column_f64_binding]("x_trees_column_f64")
-    m.def_function[fast_switches_binding]("x_trees_fast_switches")
     m.def_function[device_folds_binding]("x_trees_device_folds")
     m.def_function[stack_w64_binding]("x_trees_stack_w64")
     m.def_function[rows_any_unset_binding]("x_trees_rows_any_unset")

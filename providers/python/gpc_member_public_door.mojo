@@ -54,7 +54,7 @@ from bindings.member_held_owner_unpack import MemberHeldOwner
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_object_view,
 )
-from bindings.member_view_array_pack import member_view_array
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.mode_metadata_native_door import _fields
 from bindings.operation_names_gp import (
     GP_OPN_FAMILY_GP_GPC_LML, GP_OPN_FAMILY_GP_GPC_FIT, GP_OPN_FAMILY_GP_GPC_PREDICT,
@@ -68,12 +68,12 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32, MEMBER_I64,
-    MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY,
+    MEMBER_HOME_DEVICE, MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_NO_RESIDENT,
 )
 from core.member_families import MEMBER_FAMILY_GP
 from core.native_label_codes import NativeLabelCodes
 from providers.python.gpr_member_public_door import (
-    gp_member_route_of, _freeze_view, _field_address, gp_kernel_key, gp_hold_key_keep,
+    gp_member_route_of, gp_query_freeze, _field_address, gp_kernel_key, gp_hold_key_keep,
 )
 
 comptime _NAME = "mojolearn GaussianProcessClassifier"
@@ -316,30 +316,23 @@ def _gpc_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # binary fit's four views of its slices, then the kernel's: `gp_hold_key_keep`).
     var owner = member_held_object_keep(model, binding, context, Python.tuple(route_pins, x_keep), plan, state,
         List[Float64]())
-    var xt = x_keep if x_keep is not None else member_view_array(owner, x_address, n, d, "<f4", context)
+    # mojolearn Arrays with or without NumPy, as the old door published them; writable until a one-vs-rest
+    # resident query freezes them (`_gpc_resident_flag`). Audit lane AMISC (wave 6): these were
+    # `member_view_array` (an ndarray when NumPy is connected) frozen here at PACK.
+    var xt = x_keep if x_keep is not None else member_view_native_array(owner, x_address, n, d, "<f4", context)
     var keys = List[Int](capacity=2 + 8 * m + 2)
     member_held_key(keys, xt, x_address)
-    # The one-vs-rest resident entry keeps device copies of X_train_ and the
-    # fits' words from its first query (the door's resident lease).
-    var frozen = (plan.route.flags & GP_CAP_OVR) == GP_CAP_OVR and (plan.route.flags & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
-    if frozen:
-        _freeze_view(xt)
     var fits = GPCFitPublication(m if fit else 0)
     var existing = PythonObject(None) if fit else py_item(fields, nk[].k_estimators_)
     for i in range(m):  # driver-loop: one binary fit's four public views
-        var y01 = member_view_array(owner, targets.data + 4 * i * n, n, 0, "<f4", context)
-        var lf = member_view_array(owner, factors.data + 4 * i * n * n, n, n, "<f4", context)
-        var pi = member_view_array(owner, pis.data + 4 * i * n, n, 0, "<f4", context)
-        var wsr = member_view_array(owner, wsrs.data + 4 * i * n, n, 0, "<f4", context)
+        var y01 = member_view_native_array(owner, targets.data + 4 * i * n, n, 0, "<f4", context)
+        var lf = member_view_native_array(owner, factors.data + 4 * i * n * n, n, n, "<f4", context)
+        var pi = member_view_native_array(owner, pis.data + 4 * i * n, n, 0, "<f4", context)
+        var wsr = member_view_native_array(owner, wsrs.data + 4 * i * n, n, 0, "<f4", context)
         member_held_key(keys, y01, targets.data + 4 * i * n)
         member_held_key(keys, lf, factors.data + 4 * i * n * n)
         member_held_key(keys, pi, pis.data + 4 * i * n)
         member_held_key(keys, wsr, wsrs.data + 4 * i * n)
-        if frozen:
-            _freeze_view(y01)
-            _freeze_view(lf)
-            _freeze_view(pi)
-            _freeze_view(wsr)
         if fit:
             fits.append(_gpc_binary_result(context, y01, lf, pi, wsr, fit_words[3 * i], Int(fit_words[3 * i + 1]),
                 Int(fit_words[3 * i + 2])))
@@ -506,6 +499,26 @@ def _gpc_query_x(mut call: MemberCall, gq: GpQuery) raises:
         call.x = MemberMatrix(Int(py=classical_address(gq.q)), gq.rows, gq.cols)
 
 
+def _gpc_resident_flag(fields: PythonObject, flags: Int) raises -> Int:
+    """THE READ-ONLY RULE at a one-vs-rest resident query (the old door's `gp_resident_lease` mirrors, f2ed0dbf1e
+    bindings/gp_classifier_native_door.mojo :591-623: X_train_, then each binary fit's y_train_, pi_, W_sr_, L_):
+    all frozen and 0 (the member keeps its lease), else MEMBER_NO_RESIDENT (lease 0, the per-call upload, as the
+    old door). Any other route: 0, nothing read. Audit lane AMISC (wave 6): replaced the freeze at PACK."""
+    if (flags & GP_CAP_OVR) != GP_CAP_OVR or (flags & GP_CAP_RESIDENT) != GP_CAP_RESIDENT:
+        return 0
+    var nk = gp_keys()
+    var fits = py_item(fields, nk[].k_estimators_)
+    var mirrors = List[PythonObject](capacity=1 + 4 * len(fits))
+    mirrors.append(py_get(fields, nk[].k_X_train_))
+    for i in range(len(fits)):  # driver-loop: four fitted arrays per binary fit
+        var own = py_fields(fits[i])
+        mirrors.append(py_get(own, nk[].k_y_train_))
+        mirrors.append(py_get(own, nk[].k_pi_))
+        mirrors.append(py_get(own, nk[].k_W_sr_))
+        mirrors.append(py_get(own, nk[].k_L_))
+    return 0 if gp_query_freeze(mirrors) else MEMBER_NO_RESIDENT
+
+
 def _gpc_prediction_codes(model: PythonObject, binding: PythonObject,
                           source: PythonObject, context: PythonObject) raises -> GPCPredictionCodes:
     """The held state's class codes (int64, the entries' own) with the
@@ -519,7 +532,7 @@ def _gpc_prediction_codes(model: PythonObject, binding: PythonObject,
     var n_star = gq.rows
     var codes = List[Int64](length=n_star, fill=0)
     var call = MemberCall(held.plan.route, held.state)
-    call.flags = MEMBER_X_TESTED
+    call.flags = MEMBER_X_TESTED | _gpc_resident_flag(fields, held.plan.route.flags)
     _gpc_query_x(call, gq)
     call.dst = MemberMatrix(Int(codes.unsafe_ptr()), n_star, 1, MEMBER_I64)
     with GILReleased(Python()):
@@ -550,7 +563,7 @@ def _gpc_predict_proba(model: PythonObject, args: GPArgumentPins, context: Pytho
     var k = Int(py=py_item(fields, nk[].k_n_classes_))
     var probabilities = family_array(Python.tuple(n_star, k), "<f8", context)
     var call = MemberCall(held.plan.route, held.state)
-    call.flags = MEMBER_X_TESTED
+    call.flags = MEMBER_X_TESTED | _gpc_resident_flag(fields, held.plan.route.flags)
     _gpc_query_x(call, gq)
     call.dst = MemberMatrix(Int(py=classical_address(probabilities)), n_star, k, MEMBER_F64)
     with GILReleased(Python()):

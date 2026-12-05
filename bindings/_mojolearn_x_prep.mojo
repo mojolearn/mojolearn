@@ -12,6 +12,8 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 from core.shared_slot import SharedSlot
 from core.scaler_native_api import PrepProgramAPI
 from x_prep.transport_device import publish_x_prep_transport_device
@@ -412,7 +414,7 @@ def build__mojolearn_x_prep() -> PythonObject:
         publish_x_prep_transport_device()
         _publish_scrublet_ops(published_module)
         _publish_scorecard_ops(published_module)
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("x_prep"))
     except e:
         abort(String("failed to create _mojolearn_x_prep: ", e))
 

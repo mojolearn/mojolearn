@@ -16,6 +16,11 @@ from providers.python.operation_lock_pyapi_door import operation_lock_create
 from bindings.generation_buffers_door import GENERATION_BOUNDARY, generation_initialize_binding, generation_array, generation_array_snapshot, generation_address, py_ints
 from bindings.causal_lm_public_door import causal_lm_admit_binding, causal_public_connect, _causal_model_fields, _native_function, _native_entry_fields, _native_has_entry, _causal_array_guard, causal_entry_key
 from bindings.causal_operation_owner_door import _causal_namespace, causal_snapshot_fields, causal_model_record_drop, causal_model_generating
+from bindings.image_identity_pack import image_identity_of
+from core.image_identity import (
+    ImageIdentity, image_identity_answers, image_identity_has, IMAGE_FACT_TRANSFORMER_PROFILE,
+    IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
+)
 from bindings.causal_model_config_door import config_load_binding, model_plan_for_binding, model_plan_snapshot, model_checkpoint_names_snapshot, causal_plan_layer_map, model_plain, model_record_fields
 from bindings.causal_model_config_run import causal_layer_weights
 from bindings.causal_checkpoint_door import checkpoint_array, checkpoint_zeros, checkpoint_open_binding, checkpoint_index_binding, checkpoint_read_binding, checkpoint_close_binding, _info_snapshot
@@ -358,10 +363,18 @@ def _model_bindings(mut mods: NativeModules, route: PythonObject, kind: String, 
     if py_type(block) is mods.module("builtins").str:
         raise Error("CausalLM: " + String(block))
     var prefix = ("transformer" if kind == "transformer" else "mamba") if String(route) == "gpu" else "neural_host"
-    var vendor = String(_native_function(mods, block, prefix + "_vendor")())
-    mods.released()
-    var mode_code = Int(py=_native_function(mods, block, prefix + "_numeric_mode")())
-    mods.released()
+    # Lane IDR (wave 6): the block image's identity record (core/image_identity.mojo), found by the address of
+    # the module object the connection holds, answers `<prefix>_vendor` / `<prefix>_numeric_mode`; an object
+    # without a record answering the prefix is asked by name, as before.
+    var image = ImageIdentity()
+    var known = image_identity_of(block, image) and image_identity_answers(image, prefix)
+    var vendor = image.vendor.copy()
+    var mode_code = image.mode
+    if not known:
+        vendor = String(_native_function(mods, block, prefix + "_vendor")())
+        mods.released()
+        mode_code = Int(py=_native_function(mods, block, prefix + "_numeric_mode")())
+        mods.released()
     if String(route) == "cpu" and vendor != "cpu":
         raise Error("CausalLM: CPU route requires native CPU kernels")
     if String(route) == "gpu" and vendor != "metal" and vendor != "cuda" and vendor != "hip":
@@ -653,7 +666,17 @@ def _model_block(mut mods: NativeModules, weights: PythonObject, input_plan: Pyt
                 NeuralEntryKey(Int(py=py_item(bindings, nk[].k_entry_mode)), Int(py=py_item(bindings, nk[].k_entry_vendor)))))
         py_setitem(fields, nk[].k__native_session, session)
         py_setitem(fields, nk[].k__arithmetic_profile, PythonObject(None))
-        if _native_has_entry(mods, bindings[kind], "transformer_arithmetic_profile"):
+        # Lane IDR: the block image's record answers the two profile exports (its facts say whether the image
+        # registers them); an object without a record is asked by name, as before.
+        var image = ImageIdentity()
+        if image_identity_of(bindings[kind], image):
+            if image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE):
+                py_setitem(fields, nk[].k__arithmetic_profile, PythonObject(image.transformer_profile))
+                py_setitem(fields, nk[].k__arithmetic_profile_mode, py_item(fields, nk[].k_numeric_mode))
+                if not image_identity_has(image, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED):
+                    raise Error("TypeError: CausalLM transformer_arithmetic_profile_changed must be a compiled native extension entry")
+                py_setitem(fields, nk[].k__arithmetic_profile_changed, PythonObject(image.transformer_profile_changed))
+        elif _native_has_entry(mods, bindings[kind], "transformer_arithmetic_profile"):
             py_setitem(fields, nk[].k__arithmetic_profile, _native_function(mods, bindings[kind], "transformer_arithmetic_profile")())
             mods.released()
             py_setitem(fields, nk[].k__arithmetic_profile_mode, py_item(fields, nk[].k_numeric_mode))

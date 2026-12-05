@@ -96,6 +96,13 @@ def _entries(module):
         entry = getattr(module, name, None)
         if isinstance(entry, BuiltinFunctionType):
             table[name] = entry
+    # glue: once at import, the score image's R^2 table key (a tuple it publishes: (mode, vendor), or
+    # (mode, -1, entry address) from a build with no vendor word), which the tree doors' R^2 and accuracy
+    # reach with one typed call (bindings/trees_public_score_door.mojo `trees_r2`,
+    # trees_public_mixin_score_unpack.mojo `gbdt_adapter_score`; lane SCR, wave 6: were by-name entries)
+    key = getattr(module, "metrics_r2_key", None)
+    if type(key) is tuple:
+        table["metrics_r2_key"] = key
     return table
 
 

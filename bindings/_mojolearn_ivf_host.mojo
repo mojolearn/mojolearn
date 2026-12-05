@@ -21,6 +21,8 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_numeric_mode, entry_flag
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 
 from core.hostptr import read_f32
 from bindings.parallel_ivf_entry_host import publish_parallel_ivf_host
@@ -96,6 +98,6 @@ def build__mojolearn_ivf_host() -> PythonObject:
         var ops_key = publish_ivf_ops_host()
         py_setattr(published_module, "ivf_native_key",
                    PythonObject(ops_key.mode | (ops_key.vendor << 8) | (ops_key.image << 16)))
-        return published_module
+        return image_identity_register(published_module, image_identity_host("ivf_host,ivf"))
     except e:
         abort(String("failed to create _mojolearn_ivf_host: ", e))

@@ -598,6 +598,72 @@ def causal_state_layer_unpack(mut mods: NativeModules, held: PythonObject, index
     return fields
 
 
+def _causal_counter_key(kind: Int) raises -> PythonObject:
+    # The interned name of a layer kind's one progress counter.
+    var nk = causal_keys()
+    if kind == CAUSAL_LAYER_TRANSFORMER:
+        return nk[].k_cached_tokens
+    if kind == CAUSAL_LAYER_MAMBA1:
+        return nk[].k_absolute_position
+    return nk[].k_buffered_tokens
+
+
+def causal_state_counters_load(mut mods: NativeModules, held: PythonObject, layers: PythonObject,
+                               state_fields: PythonObject, kind: Int) raises:
+    """UNPACK of a typed run (lane LMS, wave 6, part 2), once per public
+    read: each unique layer state's progress counter (`_causal_counter_key`)
+    and the state's `positions` become owner words, read from the captured
+    dictionaries (`layers`: the capture's layer list; `state_fields`: the
+    captured state's dictionary). Those carry what the user set before the
+    call (the capture copies them once per operation), so a counter the user
+    edited is honoured. From here to `causal_state_counters_publish` the
+    words are the authority: the caller runs nothing else that reads or
+    writes those entries in between. Cost: one dictionary read per unique
+    layer state and one for the position, once per read (before: one read
+    and one write per layer per token, and two per token for the position)."""
+    var owner = held.downcast_value_ptr[CausalStateOwner]()
+    var key = _causal_counter_key(kind)
+    var nk = causal_keys()
+    # A word left loaded by an earlier read whose PACK did not finish is not
+    # current: every unique layer state is read again from its dictionary
+    # (the flag below only skips the second layer of a shared state within
+    # this one load). Audit ALMS.
+    for slot in range(len(owner[].layers)):  # driver-loop: over the state's unique layer states, once per public read
+        owner[].layers[slot].counter_loaded = False
+    for i in range(len(layers)):  # driver-loop: over the state's layers, once per public read
+        var slot = owner[].slots[i]
+        if owner[].layers[slot].counter_loaded:
+            continue
+        owner[].layers[slot].counter = Int(py=py_item(causal_snapshot_fields(mods, layers[i]), key))
+        owner[].layers[slot].counter_loaded = True
+    owner[].words.positions = Int(py=py_item(state_fields, nk[].k_positions))
+    owner[].words.positions_loaded = True
+
+
+def causal_state_counters_publish(mut mods: NativeModules, held: PythonObject, layers: PythonObject,
+                                  state_fields: PythonObject, kind: Int) raises:
+    """PACK of a typed run, once per public read, on success AND on failure:
+    each loaded word goes back into its captured dictionary under the same
+    name (one int object per unique layer state and one for the position;
+    the old per-step writes made one per layer per token), and the authority
+    returns to the dictionaries. The operation's own publication
+    (`causal_state_publish`) then carries them to the public state as
+    before. On failure the words hold the progress of every layer that ran,
+    which is what the per-step writes had left."""
+    var owner = held.downcast_value_ptr[CausalStateOwner]()
+    var key = _causal_counter_key(kind)
+    var nk = causal_keys()
+    for i in range(len(layers)):  # driver-loop: over the state's layers, once per public read
+        var slot = owner[].slots[i]
+        if not owner[].layers[slot].counter_loaded:
+            continue
+        py_setitem(causal_snapshot_fields(mods, layers[i]), key, PythonObject(owner[].layers[slot].counter))
+        owner[].layers[slot].counter_loaded = False
+    if owner[].words.positions_loaded:
+        py_setitem(state_fields, nk[].k_positions, PythonObject(owner[].words.positions))
+        owner[].words.positions_loaded = False
+
+
 # The plain (non-callable) values the CausalLM admission writes into the
 # execution registry (bindings/causal_lm_public_door.mojo causal_lm_admit_binding,
 # bindings/parallel_causal_native_door.mojo). The builder writes these names

@@ -32,6 +32,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.py_balanced import py_call, py_type
 from bindings.py_typed_call import py_call_typed
+from bindings.image_identity_entry_unpack import image_identity_entry_mode, image_identity_entry_words
 from bindings.arena_cache_get_door import arena_cache_key, arena_cache_view
 from bindings.arena_cache_binding_pack import cache_binding_attribute, _cache_entry_name
 from bindings.arena_cache_upload_door import CachePendingError, _take_pending, _drop_pending, _restore_pending
@@ -122,8 +123,16 @@ def _cache_store(binding: PythonObject, prefix: PythonObject, put: PythonObject,
     var vendor_entry = cache_binding_attribute(binding, PythonObject("x_prep_vendor"), missing, False, context)
     if py_type(mode_entry) is not compiled or py_type(vendor_entry) is not compiled:
         raise Error(refusal)
-    var mode = Int(py=py_call_typed(mode_entry))
-    var vendor = xp_vendor_word(String(py=py_call_typed(vendor_entry)))
+    # Lane AIDR (wave 6): each word from the identity record of the module owning the compiled entry
+    # (core/image_identity.mojo); an entry with no registered owner is called, as before.
+    var mode = image_identity_entry_mode(mode_entry, "x_prep")
+    if mode < 0:
+        mode = Int(py=py_call_typed(mode_entry))
+    var vendor_text = String()
+    var vendor_mode = 0
+    if not image_identity_entry_words(vendor_entry, "x_prep", vendor_text, vendor_mode):
+        vendor_text = String(py=py_call_typed(vendor_entry))
+    var vendor = xp_vendor_word(vendor_text)
     if mode < 0 or mode > 1 or vendor <= 0:
         raise Error("RuntimeError: mojolearn: the x_prep binding publishes no native resident store")
     return xp_transport_ref(PrepEntryKey(mode, vendor))

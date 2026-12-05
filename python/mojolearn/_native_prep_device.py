@@ -147,11 +147,9 @@ def cpu_label_overrides(context, load):
         return {}
     try:
         module = load("_mojolearn_score_host")
-        table = {}
-        for name in ("r2_score", "r2_score_weighted", "score_numeric_mode"):  # glue: fixed native exports
-            entry = getattr(module, name, None)
-            if isinstance(entry, BuiltinFunctionType):
-                table[name] = entry
+        # the score probe and the R^2 table key (lane SCR, wave 6: labels_r2's typed call; was the by-name entries)
+        from ._native_labels_bridge import _score_table
+        table = _score_table(module, BuiltinFunctionType)
     except (ImportError, AttributeError, TypeError, ValueError, RuntimeError, OSError) as error:
         table = type(error).__name__ + ": " + str(error)
     return dict(labels_base_binding=False,

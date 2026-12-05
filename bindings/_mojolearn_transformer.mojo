@@ -1062,6 +1062,26 @@ def build__mojolearn_transformer() -> PythonObject:
         # the former `causal_lm_program_read_v1` Python entry and its
         # `_CausalProgramOwner` type are gone (lane causal-lm-sessions-native).
         causal_session_handles_type(m)
-        return m.finalize()
+        return image_identity_register(m.finalize(), _image_identity_record())
     except e:
         abort(String("failed to create _mojolearn_transformer: ", e))
+
+
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import (
+    ImageIdentity, image_identity_gpu, image_identity_provider,
+    IMAGE_FACT_TRANSFORMER_PROFILE, IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED,
+)
+
+
+def _image_identity_record() raises -> ImageIdentity:
+    """This image's identity record (core/image_identity.mojo; lane IDR): what `transformer_vendor`,
+    `transformer_numeric_mode`, `transformer_arithmetic_profile`, `transformer_arithmetic_profile_changed` and
+    `transformer_block_api_v1` answer, from the same expressions."""
+    var record = image_identity_gpu("transformer")
+    record.facts = IMAGE_FACT_TRANSFORMER_PROFILE | IMAGE_FACT_TRANSFORMER_PROFILE_CHANGED
+    record.transformer_profile = transformer_arithmetic_profile()
+    record.transformer_profile_changed = transformer_arithmetic_profile_changed()
+    var api = NATIVE_TRANSFORMER_BLOCK_API.get_or_create_ptr()
+    image_identity_provider(record, "transformer_block_api_v1", api[].name, api[].entries)
+    return record^

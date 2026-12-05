@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-# Saved-model finalization. Only IVF's CPU inference binding owns a
-# resident registry entry; KDE, embedding and neighbors host bindings keep
-# ordinary buffers. Their inherited device finalizers are replaced by this
+# Saved-model finalization. KDE, embedding and neighbors host bindings keep
+# ordinary buffers (IVF's index is a member state since lane IVF, wave 6: no
+# finalizer). Their inherited device finalizers are replaced by this
 # native descriptor. The GPU index classes (NearestNeighbors and its
-# subclasses, KernelDensity, IVFIndex and the x_ann indexes) take it too
+# subclasses, KernelDensity and the x_ann indexes) take it too
 # ("entry" plans): their device handle is released through the compiled
 # release entry of the binding that minted it.
 from std.python import Python, PythonObject
@@ -104,21 +104,12 @@ def host_archive_finalize(model: PythonObject, context: PythonObject) raises:
     # through the forest host binding's `forest_host_groves_release`) is deleted: the Forest member's state owns
     # that snapshot and drops it at free (core/forest_member_run.mojo `_release_snapshot`). Code recoverable at
     # the parent of the commit that removed it.
-    var cached = py_get(fields, "_resident")
-    if cached is None or py_type(cached) is not b.tuple or len(cached) != 3:
-        return
-    var token = cached[1]
-    if py_type(token) is not b.int:
-        return
-    # The same rule for the host index token: a borrowed one stays its owner's.
-    var lent = py_get(fields, "_mojolearn_resident_borrowed")
-    if (lent is not None and py_type(lent) is b.tuple and len(lent) == 2 and py_type(lent[0]) is b.int
-            and lent[1] is cached[2] and Int(py=lent[0]) == Int(py=token)):
-        return
-    py_setitem(fields, nk[].k__resident, PythonObject(None))
-    # Exact native entry recorded from _mojolearn_ivf_search_host. Never
-    # invoke the cached module or a Python release callback.
-    _ = py_call(plan[0], token)
+    # TOMBSTONE (lane IVF, wave 6): the host-token plan (HostIVFIndex's `_resident` tuple released through
+    # `_mojolearn_ivf_search_host`'s `ivf_flat_index_release`, the one class registered with a release entry by
+    # python/mojolearn/_host_neighbors.py) deleted: IVFIndex's index, host or device, is a neighbors member
+    # state released by its owner (bindings/ivf_held_door.mojo); no class registers a non-entry release now, so
+    # such a plan ends at the `plan[0] is None` return above. Recoverable at d3d5ebf6e1.
+    return
 
 
 def host_archive_finalize_c(py_self: PyObjectPtr, args_ptr: PyObjectPtr) abi("C") -> PyObjectPtr:

@@ -13,15 +13,14 @@ the score tables connect this binding, and the metric functions alone load
 `_mojolearn_metrics`.
 
 WHAT IS HERE, all of it executed by an estimator's `score` path:
-  * `r2_score`, `r2_score_weighted`: the label door's and the tree doors' R^2
+  * the R^2 table (core/metrics_entry_table.mojo, `publish_metrics_r2_device`)
+    and its key `metrics_r2_key`: the label door's and the tree doors' R^2
     (bindings/classical_labels_door.mojo `labels_r2`,
-    bindings/trees_public_score_door.mojo `trees_r2`), through the tables
+    bindings/trees_public_score_door.mojo `trees_r2`: MR_R2 / MR_R2_WEIGHTED) and
+    the tree adapters' accuracy (bindings/trees_public_mixin_score_unpack.mojo:
+    MR_ACCURACY / MR_ACCURACY_WEIGHTED), reached from the key the tables
     `python/mojolearn/_native_labels_bridge.py` and `_native_trees_bridge.py`
-    connect at import.
-  * `accuracy_score`, `accuracy_score_weighted`: the tree adapters' accuracy
-    (bindings/trees_public_mixin_score_unpack.mojo).
-  * the R^2 table (core/metrics_entry_table.mojo, `publish_metrics_r2_device`):
-    the x_linear fold scores (bindings/x_linear_cv_unpack.mojo `_xl_r2_entry`),
+    record at import (lane SCR, wave 6), the x_linear fold scores (bindings/x_linear_cv_unpack.mojo `_xl_r2_entry`),
     the sequence scores (sequence/xseq_score_run.mojo), the members
     (providers/python/member_*_boundary_door.mojo) and the search RUN's
     regression scorers read it. ONE publisher per (tier, vendor) key: the
@@ -40,12 +39,16 @@ WHAT IS HERE, all of it executed by an estimator's `score` path:
     care-2-classical, 2026-12-02), as it did on the metrics binding.
   * `score_vendor`, `score_numeric_mode`: the read-back probes
     (`python/mojolearn/_backend.py` `_vendor_fn`; the score doors' mode check).
+  * `accuracy_score`, `accuracy_score_weighted`, `r2_score`, `r2_score_weighted`
+    (bindings/score_entries_pack.mojo): read only by the Darwin build gate
+    (bindings/build_score.sh), which launches each kernel group of the fresh
+    artifact through them; no estimator calls them.
 
-The four entries are one body with the metrics binding's
-(bindings/score_entries_pack.mojo): the same kernels (metrics/score_estimator.mojo,
-the five host-list bodies that left metrics/estimator.mojo for it, and
-metrics/r2_entry_device.mojo), the same address contracts and `params` lists,
-the same bits. None of this binding's sources imports metrics/estimator.mojo,
+The table's R^2 and accuracy operations are one body with the metrics
+binding's `r2_score` / `r2_score_weighted` / `accuracy_score` /
+`accuracy_score_weighted` entries (bindings/score_entries_pack.mojo calls the same
+metrics/r2_entry_device.mojo functions over metrics/score_estimator.mojo): the
+same bits. None of this binding's sources imports metrics/estimator.mojo,
 so an edit to another metric's kernel does not change it. The kernels launch
 on the metrics binding's process DeviceContext slot
 ("MojolearnMetricsContext*V3", core/neural_context.mojo, named by
@@ -66,11 +69,22 @@ from bindings.py_entry_common import entry_numeric_mode, entry_vendor
 from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from metrics.r2_entry_device import publish_metrics_r2_device, metrics_r2_key_words
+# TOMBSTONE: this binding's `accuracy_score`, `accuracy_score_weighted`, `r2_score`, `r2_score_weighted` entries
+# (bindings/score_entries_pack.mojo, called by name with boxed addresses and a params list) deleted 2026-12-05 by
+# lane SCR (wave 6): their callers (labels_r2, trees_r2, gbdt_adapter_score) call the R^2 table's MR_R2 /
+# MR_R2_WEIGHTED / MR_ACCURACY / MR_ACCURACY_WEIGHTED (the same functions); the metrics binding keeps its own
+# registrations of the same entries. Code recoverable at 94deea5fee.
+# RESTORED on this (GPU) binding by audit ASCR (wave 6): the Darwin build gate bindings/build_score.sh:264-267 calls
+# the four entries by name on the freshly built artifact (one launch from each kernel group: against a zero-kernel
+# Metal artifact each raises), and it has no other way into the kernels. No product caller reads them: the score
+# doors call the R^2 table. The host binding (_mojolearn_score_host) has no such gate and stays without them.
 from bindings.score_entries_pack import (
     accuracy_score_binding, accuracy_score_weighted_binding, r2_score_binding, r2_score_weighted_binding,
 )
 from bindings.py_balanced import py_setattr
 from core.neighbors_entry_table import neighbors_vendor_word
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 
 
 # TOMBSTONE: `metric_slots` (`score_metric_slots_binding`, `_score_words`: the device-input R^2 called by name
@@ -108,12 +122,13 @@ def build__mojolearn_score() -> PythonObject:
         publish_metrics_r2_device()
         m.def_function[entry_vendor]("score_vendor")
         m.def_function[entry_numeric_mode]("score_numeric_mode")
+        # The build gate's four launches (bindings/build_score.sh:264-267; audit ASCR, wave 6): see the import note.
         m.def_function[accuracy_score_binding]("accuracy_score")
         m.def_function[accuracy_score_weighted_binding]("accuracy_score_weighted")
         m.def_function[r2_score_binding]("r2_score")
         m.def_function[r2_score_weighted_binding]("r2_score_weighted")
         var published_module = m.finalize()
         _publish_score_key(published_module)
-        return published_module
+        return image_identity_register(published_module, image_identity_gpu("score"))
     except e:
         abort(String("failed to create _mojolearn_score: ", e))

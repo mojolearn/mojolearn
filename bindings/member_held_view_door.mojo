@@ -331,6 +331,26 @@ def member_held_route_plan(model: PythonObject, plan_key: PythonObject, context:
     return held^
 
 
+def member_held_refit_view(model: PythonObject) raises -> MemberHeldView:
+    """AT A REFIT, before the new state is made: the state `model` holds now,
+    whatever its plan key, context or blocks: its plan, its handle and its
+    owner (`keeper`: keep it named past the member call that uses the
+    state). `published` False: no held state. Reads only (one record read);
+    the state stays the owner's until the new owner replaces it. For a refit
+    whose old door freed the old state's device copies before fitting: the
+    adapter sends this state its member's release (lane FZ, wave 6)."""
+    var held = MemberHeldView()
+    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
+    if record is None:
+        return held^
+    var native = record.downcast_value_ptr[MemberHeldOwner]()
+    held.plan = native[].plan.copy()
+    held.state = native[].state
+    held.keeper = record
+    held.published = True
+    return held^
+
+
 def member_held_set_route(held: MemberHeldView, route: DeviceRoute, pins: PythonObject) raises:
     """Store a route the holder completed (a score's metrics entry, resolved
     once) in the owner `held.keeper`, with the `pins` that keep its new

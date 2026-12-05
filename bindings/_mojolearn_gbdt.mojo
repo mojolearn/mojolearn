@@ -62,6 +62,8 @@ from std.sys.compile import is_defined
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 
 from checks.vendor import COMPILED_VENDOR
 from gbdt.gbdt_member import GbdtMemberImage, gbdt_member_publish_image
@@ -637,7 +639,7 @@ def build__mojolearn_gbdt() -> PythonObject:
         m.def_function[gbdt_resident_prepare_binding]("gbdt_resident_prepare")
         m.def_function[gbdt_resident_release_binding]("gbdt_resident_release")
         m.def_function[gbdt_resident_info_binding]("gbdt_resident_info")
-        return m.finalize()
+        return image_identity_register(m.finalize(), image_identity_gpu("gbdt"))
     except e:
         abort(String("failed to create _mojolearn_gbdt module: ", e))
 

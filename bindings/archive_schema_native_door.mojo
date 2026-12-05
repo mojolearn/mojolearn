@@ -155,6 +155,10 @@ from std.python import Python, PythonObject
 from std.python._cpython import PyObjectPtr
 from core.archive_entry_table import archive_export_family, archive_ref, archive_resident_export
 from core.parallel_entry_table import ParallelEntryKey
+# THE IVF STATE (lane IVF, wave 6): IVFIndex's list vectors are exported through its member state.
+from std.python.bindings import lookup_py_type_object
+from bindings.member_held_owner_unpack import MemberHeldOwner
+from bindings.ivf_held_door import ivf_held_export
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.host_inference_scalars_door import host_inference_scalar
@@ -980,6 +984,20 @@ def _schema_device_array(fields: PythonObject, step: PythonObject, name: String,
     if _schema_has(fields, step[2]):
         return _schema_value(fields, step[2], name)
     var held = py_get(fields, "_resident")
+    if held is not None and py_type(held) is lookup_py_type_object[MemberHeldOwner]():
+        # THE IVF STATE (lane IVF, wave 6; bindings/ivf_held_door.mojo): IVFIndex's device index is a neighbors
+        # member state; its list vectors are exported through it (the same IVF_OP_INDEX_EXPORT body the
+        # image's `ivf_flat_index_export` ran through the archive export table), GIL HELD as before, into the
+        # file's array; the estimator is unchanged.
+        var ivf_rows = _schema_whole(fields, step[5][0], name, context)
+        var ivf_cols = _schema_whole(fields, step[5][1], name, context)
+        var ivf_dtype = String(step[6])
+        var ivf_store = py_call(context["array_type"], _store_code(ivf_dtype))
+        _ = py_call(ivf_store.frombytes, py_call(context["archive_bytes_type"],
+                                                 ivf_rows * ivf_cols * Int(py=ivf_store.itemsize)))
+        ivf_held_export(held, Int(py=py_call(ivf_store.buffer_info)[0]), ivf_rows, ivf_cols)
+        _ = held  # the owner keeps the state alive through the copy above
+        return classical_wrap_array(ivf_store, Python.tuple(ivf_rows, ivf_cols), ivf_dtype, "C", context)
     if held is None or py_type(held) is not b.tuple or len(held) != 3:
         _schema_fail(step[7], step[8], name)
     var dims = Python.list()

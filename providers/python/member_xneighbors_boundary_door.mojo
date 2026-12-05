@@ -74,6 +74,7 @@ and four block copies); a caller runs its members in parallel.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
+from bindings.image_identity_pack import image_identity_words_of
 from bindings.admitted_input_unpack import admit_x, admit_c_view, admitted_dtype, admitted_storage_native
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
@@ -186,8 +187,13 @@ def _route_of(binding: PythonObject, b: PythonObject, mut owner: MemberOwner) ra
     (providers/python/xneighbors_public_door.mojo) hand the binding
     their door was called with; resolved once per estimator (the held plan)."""
     var module = xn_module(binding)
-    var mode = Int(py=_image_word(module, "x_neighbors_numeric_mode", b))
-    var word = String(_image_word(module, "x_neighbors_vendor", b))
+    # Lane IDR (wave 6): both words from the image's identity record (core/image_identity.mojo) when the module
+    # published one; else the two exports by name, as before.
+    var word = String()
+    var mode = 0
+    if not image_identity_words_of(module, "x_neighbors", word, mode):
+        mode = Int(py=_image_word(module, "x_neighbors_numeric_mode", b))
+        word = String(_image_word(module, "x_neighbors_vendor", b))
     var vendor = device_vendor_code(word)
     if vendor < 0:
         _no_accelerator("_mojolearn_x_neighbors", word)

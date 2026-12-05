@@ -218,9 +218,8 @@ class IVFIndex(NumericModeMixin):
     # -- the resident index (lane/py-dn-ann, 2026-09-28; ivf/resident.mojo,
     # the closure of DEVIATION 1804) --
 
-    # No Python `__del__`: dropping an instance releases its device index
-    # through the native finalizer connected below the class
-    # (`_native_archive_bridge.lifetime`, bindings/host_archive_lifetime_door.mojo).
+    # No `__del__`: the device index is a native member state whose owner
+    # object (in `_resident`) releases it when the last holder drops it.
 
     def __getstate__(self):
         """A pickle or a deepcopy carries no handle: the integer means
@@ -396,9 +395,10 @@ _native_archive_bridge.register(IVFIndex, _IVF_FORMAT, (
      (("int", "n_rows_"), ("int", "n_features_in_")), "<f4", "RuntimeError",
      "mojolearn IVFIndex: the resident index was released before its list data was read"),
 ))
-# The device index is released by the native finalizer, through the minting
-# binding's `ivf_flat_index_release` (the resident tuple's binding).
-_native_archive_bridge.lifetime(IVFIndex, "ivf_flat_index_release")
+# The device index is a neighbors member state whose owner sits in `_resident`
+# (bindings/ivf_held_door.mojo): it is released when the last holder of that
+# owner lets it go, with no finalizer of this class (lane IVF, wave 6; the
+# native finalizer through `ivf_flat_index_release` was registered here).
 
 
 # Import-time connection; native operations select the estimator's device

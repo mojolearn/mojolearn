@@ -15,6 +15,8 @@ from xtrees.glue_runs import publish_x_trees_glue, x_trees_glue_vendor, x_trees_
 # (lane binding-split-e-1, 2026-11-28), with their two publication lines.
 from core.ensemble_member import ensemble_member_publish_image
 from providers.python.xtrees_api_pyapi_door import register
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 
 
 # F13 measurement audit lives in the binding used by public TreeExplainer.
@@ -64,6 +66,6 @@ def build__mojolearn_x_trees() -> PythonObject:
         ensemble_member_publish_image(x_trees_glue_vendor(COMPILED_VENDOR))
         # TOMBSTONE: x_trees_dart_idn (dead native entry: a capability probe nothing reads; the DART owner probes x_trees_dart_open) deleted 2026-10-26 by f515bbcb9; code recoverable at a88745022.
         # Restore: git apply experiments/removed/dead_entries_trees.patch
-        return m.finalize()
+        return image_identity_register(m.finalize(), image_identity_gpu("x_trees"))
     except e:
         abort(String("failed to create _mojolearn_x_trees: ", e))

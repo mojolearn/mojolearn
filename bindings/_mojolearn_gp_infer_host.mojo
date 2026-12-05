@@ -31,6 +31,8 @@ from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 
 from bindings.gp_host_predict_pack import gpc_ovr_combine_binding, gpc_predict_binding, gpr_predict_binding
 from checks.kernel_matrix import (
@@ -82,6 +84,6 @@ def build__mojolearn_gp_infer_host() -> PythonObject:
         module.def_function[gpc_predict_binding]("gpc_predict")
         var published = module.finalize()
         _publish_gp_table(published)
-        return published
+        return image_identity_register(published, image_identity_host("gp_infer_host,gp"))
     except e:
         abort(String("failed to create _mojolearn_gp_infer_host: ", e))

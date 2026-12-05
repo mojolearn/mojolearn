@@ -35,6 +35,7 @@ from bindings.host_inference_scalars_door import host_inference_scalar
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from providers.python.estimator_lifecycle_pyapi_unpack import estimator_fit_begin, estimator_fit_end
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
+from bindings.image_identity_pack import image_identity_mode_of, image_identity_words_of
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.linalg_keys_unpack import linalg_keys, LinalgKeys
 from bindings.py_balanced import py_item
@@ -268,13 +269,23 @@ def _chol_extension(model: PythonObject, binding: PythonObject, context: PythonO
         raise Error("ValueError: numeric_mode must be fast, identical or None")
     # The module it was handed answers which image it is: the GP image
     # exports `gp_numeric_mode`, the linalg CPU image `linalg_numeric_mode`.
-    var getter = neural_descriptor_entry(binding, "gp_numeric_mode", False)
-    var gp = getter is not None
-    if getter is None:
-        getter = neural_descriptor_entry(binding, "linalg_numeric_mode", False)
-    var got = -1
-    if getter is not None:
-        got = Int(py=family_call(getter))
+    # Lane AIDR (wave 6): from the image's identity record (core/image_identity.mojo, no allocation) when the
+    # module published one: it answers `gp` exactly when the image exports `gp_numeric_mode`, `linalg` when it
+    # exports `linalg_numeric_mode`. A module with no record answering either is probed by name, as before.
+    var got = image_identity_mode_of(binding, "gp")
+    var gp = got >= 0
+    if not gp:
+        got = image_identity_mode_of(binding, "linalg")
+    var recorded = got >= 0
+    var getter = PythonObject(None)
+    if not recorded:
+        getter = neural_descriptor_entry(binding, "gp_numeric_mode", False)
+        gp = getter is not None
+        if getter is None:
+            getter = neural_descriptor_entry(binding, "linalg_numeric_mode", False)
+    if recorded or getter is not None:
+        if not recorded:
+            got = Int(py=family_call(getter))
         var codes = py_item(context, nk[].k_family_chol_mode_codes)
         var wanted = py_get(codes, want, PythonObject(None))
         if wanted is None or Int(py=wanted) != got:
@@ -626,6 +637,12 @@ def linalg_operation(model: PythonObject, operation: Int, var args: PythonObject
         if operation == CHOL_OPN_FAMILY_CHOL_DOOR:
             return Python.tuple(binding, PythonObject("gp_numeric_mode" if image.gp else "linalg_numeric_mode"))
         if operation == CHOL_OPN_FAMILY_CHOL_VENDOR:
+            # Lane AIDR (wave 6): from the image's identity record when the module published one answering the
+            # stem (it does exactly when the image exports `<stem>_vendor`); else the optional export by name.
+            var vendor_text = String()
+            var vendor_mode = 0
+            if image_identity_words_of(binding, String("gp") if image.gp else String("linalg_host"), vendor_text, vendor_mode):
+                return PythonObject(vendor_text)
             var name = "gp_vendor" if image.gp else "linalg_host_vendor"
             var getter = neural_descriptor_entry(binding, name, False)
             return PythonObject(None) if getter is None else family_call(getter)

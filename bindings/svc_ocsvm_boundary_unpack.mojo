@@ -9,6 +9,7 @@
 from providers.python.x_neighbors_descriptor_pyapi_door import xn_admit, xn_module, xn_is_module, xn_capabilities
 from providers.python.estimator_binding_pyapi_door import estimator_binding
 from std.python import PythonObject
+from bindings.image_identity_pack import image_identity_mode_of
 from bindings.ocsvm_provider_unpack import OcConnection
 from core.neighbors_native_driver import XnDriver
 from core.ocsvm_resident_api import OcResidentDriver
@@ -89,8 +90,9 @@ def _fast_tier_native(mut connection: OcConnection, binding: PythonObject, conte
     var parts = String(full_value).split(".")
     var name = String(parts[len(parts) - 1])
     var prefix = String("mojolearn") if name == "_mojolearn" else String(name.removeprefix("_mojolearn_"))
-    var getter = neural_descriptor_entry(module, prefix + "_numeric_mode", False)
-    if getter is not None:
+    # Lane IDR (wave 6): the presence of `<prefix>_numeric_mode` from the module's identity record when it
+    # answers the stem (core/image_identity.mojo); else the namespace probe, as before.
+    if image_identity_mode_of(module, prefix) >= 0 or neural_descriptor_entry(module, prefix + "_numeric_mode", False) is not None:
         var mode = oc_mode_value(context, connection.resident_driver().metadata(0))
         return mode is not None and oc_name(mode, "fast", context)
     if len(parts) < 2:

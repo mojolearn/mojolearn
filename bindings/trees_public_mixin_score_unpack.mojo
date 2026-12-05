@@ -7,16 +7,20 @@
 # Python between the prediction and the metric. The metric kernels and their
 # order are the ones the mixins called, so the score keeps its bits.
 from std.python import Python, PythonObject
+from std.python._cpython import GILReleased
 from bindings.base_helpers_key_unpack import base_helpers_key
+from bindings.image_identity_entry_unpack import image_identity_entry_mode
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.base_helpers_released_unpack import base_reduce_stat_int
-from bindings.py_balanced import py_call, py_get, py_fields, py_contains
+from bindings.py_balanced import py_fields, py_contains
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.py_typed_call import py_call_typed
 from bindings.trees_public_inputs_door import (
-    trees_builtins, trees_table, trees_entry,
+    trees_table, trees_entry,
     trees_address, trees_cast, trees_decode_labels,
 )
+from bindings.metrics_r2_key_unpack import metrics_r2_key_entry
+from core.metrics_entry_table import metrics_accuracy_run
 from bindings.admitted_input_unpack import admit_f32, admitted_vector
 from core.host_finite_scan import host_all_finite_f32
 # TOMBSTONE: trees_f32 / trees_all_finite / trees_vector uses (the trees admission aliases) deleted 2026-11-09 by lane a1b-doors-opt-in-trees-linear; code recoverable at f59d913b0b.
@@ -40,7 +44,12 @@ def _metrics_table(mode: PythonObject, context: PythonObject) raises -> PythonOb
     # `score_numeric_mode` on both columns and no `umap_numeric_mode`, so it never found an entry)
     var read_mode = trees_entry(metrics, "score_numeric_mode")
     if read_mode is not None:
-        var code = Int(py=py_call_typed(read_mode))
+        # Lane AIDR (wave 6): the table holds the score image's compiled entries, not its module: the mode word
+        # from the record of the module that owns this entry (core/image_identity.mojo, no allocation); an entry
+        # with no registered owner (a Python callable, an unregistered image) is called by name, as before.
+        var code = image_identity_entry_mode(read_mode, "score")
+        if code < 0:
+            code = Int(py=py_call_typed(read_mode))
         var actual = String("fast") if code == 0 else (String("identical") if code == 1 else String("None"))
         if actual != selected:
             raise Error("RuntimeError: mojolearn metrics: requested " + selected + ", binary reports "
@@ -105,21 +114,29 @@ def gbdt_adapter_score(model: PythonObject, args: PythonObject, context: PythonO
                         + "y_pred has " + String(m) + "; they must be the same length")
         var yp = _codes_i32(predicted, m, context)
         var metrics = _metrics_table(mode, context)
-        var result = PythonObject(None)
+        # ONE typed call of the score image's R^2 table (lane SCR, wave 6): MR_ACCURACY / MR_ACCURACY_WEIGHTED
+        # (core/metrics_entry_table.mojo `metrics_accuracy_run`), reached from the key that image published
+        # (bindings/metrics_r2_key_unpack.mojo), GIL released as the by-name entries released it. Was
+        # `accuracy_score` / `accuracy_score_weighted` called by name with boxed addresses and a params list; those
+        # entries and these operations run the same bodies (metrics/r2_entry_device.mojo,
+        # metrics/host/r2_entry_host.mojo `_accuracy_value`, `_accuracy_weighted_value`).
+        var truth = trees_address(encoded)
+        var pred = trees_address(yp)
+        var value = Float64(0.0)
         if sample_weight is not None:
             var w = trees_sample_weight_f32(sample_weight, n, "accuracy_score", context)
-            result = py_call_typed(py_item(metrics, nk[].k_accuracy_score_weighted), PythonObject(trees_address(encoded)),
-                                   PythonObject(trees_address(yp)), PythonObject(w.address), Python.list(PythonObject(n)))
-            _ = encoded  # keep the Python object alive through the native call above
-            _ = w  # keep the Python object alive through the native call above
-            _ = yp  # keep the Python object alive through the native call above
-            _ = w^
+            var wa = w.address
+            var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
+            with GILReleased(Python()):
+                value = metrics_accuracy_run(entry, True, truth, pred, wa, n)
+            _ = w^  # keep the weights alive through the native call above
         else:
-            result = py_call_typed(py_item(metrics, nk[].k_accuracy_score), PythonObject(trees_address(encoded)),
-                                   PythonObject(trees_address(yp)), Python.list(PythonObject(n)))
-            _ = encoded  # keep the Python object alive through the native call above
-            _ = yp  # keep the Python object alive through the native call above
-        return py_call(trees_builtins().float, result)
+            var entry = metrics_r2_key_entry(py_item(metrics, nk[].k_metrics_r2_key))
+            with GILReleased(Python()):
+                value = metrics_accuracy_run(entry, False, truth, pred, 0, n)
+        _ = encoded  # keep the label codes alive through the native call above
+        _ = yp
+        return PythonObject(value)
     # `as_f32_c(y, ndim=None)` then `_regression_target`.
     var target = admit_f32(y, -1, "y", context, finite=False)
     var shape = trees_shape_of(target.array, context)

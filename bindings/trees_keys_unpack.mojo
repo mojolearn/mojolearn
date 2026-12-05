@@ -65,8 +65,7 @@ struct TreesKeys(Defaultable, Movable):
     var k__shap_cache: PythonObject
     var k__shap_closed: PythonObject
     var k__x: PythonObject
-    var k_accuracy_score: PythonObject
-    var k_accuracy_score_weighted: PythonObject
+    var k_metrics_r2_key: PythonObject
     var k_approx_dim_: PythonObject
     var k_gbdt_native_key: PythonObject
     var k_array_class: PythonObject
@@ -99,7 +98,6 @@ struct TreesKeys(Defaultable, Movable):
     var k_class_weights: PythonObject
     var k_classes_: PythonObject
     var k_classifier_labels_class: PythonObject
-    var k_cpu_auto_learning_rate: PythonObject
     var k_criterion: PythonObject
     var k_ctr_estimation_permutation_id: PythonObject
     var k_cv_fixed_owner: PythonObject
@@ -127,7 +125,6 @@ struct TreesKeys(Defaultable, Movable):
     var k_fold_permutation_block: PythonObject
     var k_forest_: PythonObject
     var k_gamma: PythonObject
-    var k_gpu_auto_learning_rate: PythonObject
     var k_grow_policies: PythonObject
     var k_grow_policy: PythonObject
     var k_grow_policy_codes: PythonObject
@@ -226,8 +223,6 @@ struct TreesKeys(Defaultable, Movable):
     var k_permutation_count: PythonObject
     var k_poisson: PythonObject
     var k_querywise_losses: PythonObject
-    var k_r2_score: PythonObject
-    var k_r2_score_weighted: PythonObject
     var k_random_state: PythonObject
     var k_random_strength: PythonObject
     var k_required_param: PythonObject
@@ -354,8 +349,7 @@ struct TreesKeys(Defaultable, Movable):
         self.k__shap_cache = PythonObject(None)
         self.k__shap_closed = PythonObject(None)
         self.k__x = PythonObject(None)
-        self.k_accuracy_score = PythonObject(None)
-        self.k_accuracy_score_weighted = PythonObject(None)
+        self.k_metrics_r2_key = PythonObject(None)
         self.k_approx_dim_ = PythonObject(None)
         self.k_gbdt_native_key = PythonObject(None)
         self.k_array_class = PythonObject(None)
@@ -388,7 +382,6 @@ struct TreesKeys(Defaultable, Movable):
         self.k_class_weights = PythonObject(None)
         self.k_classes_ = PythonObject(None)
         self.k_classifier_labels_class = PythonObject(None)
-        self.k_cpu_auto_learning_rate = PythonObject(None)
         self.k_criterion = PythonObject(None)
         self.k_ctr_estimation_permutation_id = PythonObject(None)
         self.k_cv_fixed_owner = PythonObject(None)
@@ -416,7 +409,6 @@ struct TreesKeys(Defaultable, Movable):
         self.k_fold_permutation_block = PythonObject(None)
         self.k_forest_ = PythonObject(None)
         self.k_gamma = PythonObject(None)
-        self.k_gpu_auto_learning_rate = PythonObject(None)
         self.k_grow_policies = PythonObject(None)
         self.k_grow_policy = PythonObject(None)
         self.k_grow_policy_codes = PythonObject(None)
@@ -514,8 +506,6 @@ struct TreesKeys(Defaultable, Movable):
         self.k_permutation_count = PythonObject(None)
         self.k_poisson = PythonObject(None)
         self.k_querywise_losses = PythonObject(None)
-        self.k_r2_score = PythonObject(None)
-        self.k_r2_score_weighted = PythonObject(None)
         self.k_random_state = PythonObject(None)
         self.k_random_strength = PythonObject(None)
         self.k_required_param = PythonObject(None)
@@ -593,7 +583,12 @@ struct TreesKeys(Defaultable, Movable):
 # V2 (lane binding-split-1, 2026-11-28): `k_svm_native_key` ("svm_native_key")
 # became `k_iforest_native_key` ("iforest_native_key"), the key of the iforest
 # binding that now publishes IsolationForest's entry.
-comptime _TREES_KEYS = SharedSlot[TreesKeys, "MojolearnTreesKeysV2"]
+# V3 (audit ASCR, wave 6): TreesKeys lost `k_accuracy_score`, `k_accuracy_score_weighted`, `k_r2_score`,
+# `k_r2_score_weighted` and gained `k_metrics_r2_key` (lane SCR, 94deea5fee) with the name and version left (THE
+# RULE, core/shared_slot.mojo).
+# V4 (audit ASCR, wave 6): TreesKeys lost `k_cpu_auto_learning_rate` / `k_gpu_auto_learning_rate` (lane PYW,
+# e1bb207051) with the name and version left.
+comptime _TREES_KEYS = SharedSlot[TreesKeys, "MojolearnTreesKeysV4", 4]
 
 
 def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
@@ -649,8 +644,9 @@ def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
     nk[].k__shap_cache = py_key("_shap_cache")
     nk[].k__shap_closed = py_key("_shap_closed")
     nk[].k__x = py_key("_x")
-    nk[].k_accuracy_score = py_key("accuracy_score")
-    nk[].k_accuracy_score_weighted = py_key("accuracy_score_weighted")
+    # lane SCR (wave 6): the score image's R^2 table key, recorded in its connected table (was `accuracy_score` /
+    # `accuracy_score_weighted` / `r2_score` / `r2_score_weighted`, the by-name entries the tree scores called)
+    nk[].k_metrics_r2_key = py_key("metrics_r2_key")
     nk[].k_approx_dim_ = py_key("approx_dim_")
     nk[].k_gbdt_native_key = py_key("gbdt_native_key")
     nk[].k_array_class = py_key("array_class")
@@ -683,7 +679,6 @@ def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
     nk[].k_class_weights = py_key("class_weights")
     nk[].k_classes_ = py_key("classes_")
     nk[].k_classifier_labels_class = py_key("classifier_labels_class")
-    nk[].k_cpu_auto_learning_rate = py_key("cpu_auto_learning_rate")
     nk[].k_criterion = py_key("criterion")
     nk[].k_ctr_estimation_permutation_id = py_key("ctr_estimation_permutation_id")
     nk[].k_cv_fixed_owner = py_key("cv_fixed_owner")
@@ -712,7 +707,6 @@ def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
     nk[].k_fold_permutation_block = py_key("fold_permutation_block")
     nk[].k_forest_ = py_key("forest_")
     nk[].k_gamma = py_key("gamma")
-    nk[].k_gpu_auto_learning_rate = py_key("gpu_auto_learning_rate")
     nk[].k_grow_policies = py_key("grow_policies")
     nk[].k_grow_policy = py_key("grow_policy")
     nk[].k_grow_policy_codes = py_key("grow_policy_codes")
@@ -810,8 +804,6 @@ def _trees_keys_fill(nk: UnsafePointer[TreesKeys, MutUntrackedOrigin]) raises:
     nk[].k_permutation_count = py_key("permutation_count")
     nk[].k_poisson = py_key("poisson")
     nk[].k_querywise_losses = py_key("querywise_losses")
-    nk[].k_r2_score = py_key("r2_score")
-    nk[].k_r2_score_weighted = py_key("r2_score_weighted")
     nk[].k_random_state = py_key("random_state")
     nk[].k_random_strength = py_key("random_strength")
     nk[].k_required_param = py_key("required_param")

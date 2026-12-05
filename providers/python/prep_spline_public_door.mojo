@@ -73,7 +73,7 @@ from core.prep_member import (
 )
 from providers.python.member_prep_route_unpack import prep_route_admit, prep_spline_admit_on, prep_spline_state
 from providers.python.prep_binarizer_public_door import (
-    prep_record_x, prep_stateless_member_call, prep_stateless_dst,
+    prep_record_x, prep_stateless_member_call, prep_member_call_pinned, prep_stateless_dst,
 )
 
 
@@ -224,8 +224,12 @@ def spline_public_fit(model: PythonObject, values: PythonObject, weight_source: 
             call.fit_output = MEMBER_OP_TRANSFORM
         # RUN: the weights' program, then `spline_fit_stage` over X (with the apply stage when fused; the
         # missing-value refusal in the door's words).
+        # The weights object is offered as their pin (the door owned `_check_weights`' `_input` result, kept
+        # resident in a scope; audit lane L6f, orchestrator item 2a).
+        var weights_pin = weights if weight_rows > 0 else PythonObject(None)
         try:
-            prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+            prep_member_call_pinned(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], PythonObject(None),
+                                    weights_pin, run)
         except error:
             # Zero weights move the fused program's layout (uniform knots gather the positive-weight rows first):
             # the member refused the arena before its run and answered the weights' positive count. The door sized
@@ -239,7 +243,8 @@ def spline_public_fit(model: PythonObject, values: PythonObject, weight_source: 
             call.flags &= ~MEMBER_DST_ARENA
             call.value = 0.0
             dst = prep_stateless_dst(call, layout, x.rows, features, run)
-            prep_stateless_member_call(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], run)
+            prep_member_call_pinned(plan, call, MEMBER_OP_FIT, x.x, x.row_index, x.record[1], PythonObject(None),
+                                    weights_pin, run)
     except error:
         member_free(plan, call)
         raise error^

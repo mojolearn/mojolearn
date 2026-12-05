@@ -133,8 +133,7 @@ struct ClassicalKeys(Defaultable, Movable):
     var k_numpy: PythonObject
     var k_order: PythonObject
     var k_owner_mmap_class: PythonObject
-    var k_r2_score: PythonObject
-    var k_r2_score_weighted: PythonObject
+    var k_metrics_r2_key: PythonObject
     var k_metrics_mode_verified: PythonObject
     var k_read: PythonObject
     var k_readable: PythonObject
@@ -330,8 +329,7 @@ struct ClassicalKeys(Defaultable, Movable):
         self.k_numpy = PythonObject(None)
         self.k_order = PythonObject(None)
         self.k_owner_mmap_class = PythonObject(None)
-        self.k_r2_score = PythonObject(None)
-        self.k_r2_score_weighted = PythonObject(None)
+        self.k_metrics_r2_key = PythonObject(None)
         self.k_metrics_mode_verified = PythonObject(None)
         self.k_read = PythonObject(None)
         self.k_readable = PythonObject(None)
@@ -399,7 +397,9 @@ struct ClassicalKeys(Defaultable, Movable):
 
 
 # V3 (lane family-door-1): the door keys renamed to the doors' export names and the `door_table` field.
-comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV3"]
+# V4 (audit ASCR, wave 6): ClassicalKeys lost `k_r2_score` / `k_r2_score_weighted` and gained `k_metrics_r2_key`
+# (lane SCR, 1c720ae30f) with the name and version left (THE RULE, core/shared_slot.mojo).
+comptime _CLASSICAL_KEYS = SharedSlot[ClassicalKeys, "MojolearnClassicalKeysV4", 4]
 
 
 def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) raises:
@@ -523,8 +523,9 @@ def _classical_keys_fill(nk: UnsafePointer[ClassicalKeys, MutUntrackedOrigin]) r
     nk[].k_numpy = py_key("numpy")
     nk[].k_order = py_key("order")
     nk[].k_owner_mmap_class = py_key("owner_mmap_class")
-    nk[].k_r2_score = py_key("r2_score")
-    nk[].k_r2_score_weighted = py_key("r2_score_weighted")
+    # lane SCR (wave 6): the score image's R^2 table key, recorded in its connected table (was `r2_score` /
+    # `r2_score_weighted`, the by-name entries labels_r2 called)
+    nk[].k_metrics_r2_key = py_key("metrics_r2_key")
     nk[].k_metrics_mode_verified = py_key("_metrics_mode_verified")
     nk[].k_read = py_key("read")
     nk[].k_readable = py_key("readable")

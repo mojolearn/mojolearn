@@ -176,7 +176,8 @@ struct CnnMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV2", 2]
+# V3 (audit XC, wave 6): CnnMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[CnnMemberStore, "MojolearnCnnMemberStoreV3", 3]
 
 comptime _SlotP = MutPointer[CnnMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]

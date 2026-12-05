@@ -381,7 +381,8 @@ struct XClusterMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XClusterMemberStore, "MojolearnXClusterMemberStoreV2", 2]
+# V3 (audit XC, wave 6): XClusterMemberSlot gained `step`, `warm` this wave (THE RULE, core/shared_slot.mojo).
+comptime _STORE = SharedSlot[XClusterMemberStore, "MojolearnXClusterMemberStoreV3", 3]
 comptime _Slot = MutPointer[XClusterMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]

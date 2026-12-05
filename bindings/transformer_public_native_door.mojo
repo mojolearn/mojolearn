@@ -16,6 +16,9 @@ from bindings.neural_block_admission_door import neural_native_scalar, neural_ar
 from bindings.native_prepared_owner_unpack import prepared_key_add, prepared_key_same
 from bindings.native_class_admission_door import class_record, class_admit, class_watch_ready
 from core.shared_slot import SharedSlot
+from bindings.native_owner_registry_unpack import registered_native_owner_pins
+from bindings.causal_state_storage_pack import CausalStateBuffer
+from std.python.bindings import lookup_py_type_object
 
 
 struct _GenerationStamp(Defaultable, Movable):
@@ -151,6 +154,21 @@ def _transformer_array_slots(mut mods: NativeModules, context: PythonObject) rai
     return slots
 
 
+def _causal_state_buffer_owner(value: PythonObject) -> Bool:
+    # The exact registered owner type of a CausalLM state buffer view
+    # (bindings/causal_state_storage_pack.mojo). Refusal path only. Returns
+    # from inside its try (no PythonObject reassigned).
+    try:
+        var cls = py_type(value)
+        if cls is not lookup_py_type_object[CausalStateBuffer]():
+            return False
+        if registered_native_owner_pins(cls):
+            return True
+        return False
+    except:
+        return False
+
+
 struct TransformerBuffer(Movable):
     var owner: PythonObject
     var store: PythonObject
@@ -158,9 +176,13 @@ struct TransformerBuffer(Movable):
     var address: Int
     var count: Int
     var readonly: Bool
+    # The registered native owner of a natively owned VIEW's words (its
+    # `_pin`), else None (every Array admitted before has a store).
+    var held: PythonObject
 
     def __init__(out self, mut mods: NativeModules, value: PythonObject, context: PythonObject) raises:
         self.owner = value
+        self.held = PythonObject(None)
         var bi = mods.module("builtins")
         var store = value
         var is_array = py_type(value) is context["array_class"]
@@ -207,8 +229,24 @@ struct TransformerBuffer(Movable):
             store = py_call(slots["_store"].__get__, value, cls)
             if store is None:
                 store = py_call(slots["_mv"].__get__, value, cls)
-                if py_type(store) is not bi.memoryview or store.obj is None:
+                if py_type(store) is not bi.memoryview:
                     raise Error("TypeError: Transformer cache Array must retain its native exporter")
+                if store.obj is None:
+                    # A natively owned VIEW: a CausalLM state's `k_cache` / `v_cache`
+                    # (bindings/causal_state_storage_pack.mojo, lane LMS wave 6; a
+                    # CausalLM Transformer layer state IS a TransformerState, so its
+                    # `keys()` / `values()` reach here). Its raw `_mv` has no exporter;
+                    # the words are owned by its `_pin`, an exact registered native owner,
+                    # kept in `held` and handed to every view made of it. Admitted only
+                    # when that owner is exactly a `CausalStateBuffer` (a registered
+                    # native owner: bindings/native_array_snapshot_door.mojo's test, narrowed
+                    # to the state buffer owner, so a fitted estimator view stays refused
+                    # as before). Refusal path only: no Array admitted before reaches it;
+                    # anything else keeps the old refusal in the old words.
+                    var view_owner = py_call(slots["_pin"].__get__, value, cls)
+                    if view_owner is None or not _causal_state_buffer_owner(view_owner):
+                        raise Error("TypeError: Transformer cache Array must retain its native exporter")
+                    self.held = view_owner
         admit_native_buffer_exporter(store)
         self.store = store
         self.pin = AdmittedBorrowedBuffer(store)
@@ -290,6 +328,11 @@ def _transformer_cache_view(mut mods: NativeModules, buffer: TransformerBuffer, 
     py_setitem(fields, "_store", buffer.store)
     py_setitem(fields, "_base", buffer.owner)
     py_setitem(fields, "_pin", view)
+    if buffer.held is not None:
+        # A natively owned cache: the view pins that registered owner instead
+        # (as the snapshot of such a view does), so the NumPy and release
+        # readers find it. Every other cache: as before.
+        py_setitem(fields, "_pin", buffer.held)
     py_setitem(fields, "_mv", flat)
     py_setitem(fields, "_addr", PythonObject(buffer.address))
     py_setitem(fields, "_readonly", PythonObject(buffer.readonly))

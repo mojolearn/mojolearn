@@ -16,6 +16,11 @@ from bindings.py_cpython_table import cpython_table
 from bindings.native_class_admission_door import dict_keys_admitted, dict_keys_admit, class_watch_ready
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
+from core.entry_table import entry_table_same_call
+from core.image_identity import (
+    ImageIdentity, image_identity_read, image_identity_answers,
+    image_identity_provider_words, image_identity_provider_entry, IMAGE_PROVIDER_FOUND, IMAGE_PROVIDER_ABI_DIFFERS,
+)
 from core.neural_descriptor_run import (
     NeuralDescriptorRecord, neural_descriptor_record_admit,
     neural_descriptor_record_call, neural_descriptor_reserved_begin, neural_descriptor_reserved_operation,
@@ -79,9 +84,17 @@ def neural_descriptor_capsule(mut name: String, entries: List[NativeDescriptorCa
     # PyCapsule borrows both addresses and does not own or free either allocation.
     if len(entries) != 1:
         raise Error("native provider: a v1 descriptor table has one dispatch entry")
+    return _neural_descriptor_capsule_at(Int(entries.unsafe_ptr()), Int(name.as_c_string_slice().unsafe_ptr()))
+
+
+def _neural_descriptor_capsule_at(table: Int, name: Int) raises -> PythonObject:
+    # PyCapsule_New over a table address and a NUL-terminated name address (the
+    # same two words a factory passes; pointers travel as address words under the
+    # C ABI, bindings/py_cpython_table.mojo). The capsule borrows both, with no
+    # destructor; the caller guarantees they live for the image (lane IDR: shared
+    # with `neural_descriptor_image_provider`).
     ref cpy = Python().cpython()
-    var capsule = cpy.lib.get_function[PyObjectPtr]("PyCapsule_New")(
-        entries.unsafe_ptr(), name.as_c_string_slice().unsafe_ptr(), PyObjectPtr())
+    var capsule = cpy.lib.get_function[PyObjectPtr]("PyCapsule_New")(table, name, PyObjectPtr())
     if not capsule:
         raise cpy.unsafe_get_error()
     return PythonObject(from_owned=capsule)
@@ -465,6 +478,64 @@ def neural_descriptor_reuse(previous: PythonObject, factory: PythonObject, name:
     return neural_descriptor_connect(factory, name, operation_count)
 
 
+def neural_descriptor_image_provider(previous: PythonObject, module: PythonObject, factory: String, var name: String,
+                                     operation_count: Int = 6) raises -> PythonObject:
+    """The provider of `module`'s capsule factory `factory` for ABI `name`, built from the identity record the
+    module published (core/image_identity.mojo, found by the module object's address) without calling the factory
+    (lane IDR, wave 6): the same table entry and a capsule over the same two addresses the factory's capsule
+    carries. `previous` (the provider the caller kept, or None) is returned when it already holds that entry of
+    that module under the same ABI name and operation count, where `neural_descriptor_reuse` returned it. None when
+    the module published no record or its record names no such factory: the caller then takes its by-name path.
+    Refusals are the old connection's: a non-positive count, and an ABI name other than the table's ("invalid
+    capsule or version"). The lookup reads the registry in place (no allocation); a hit allocates nothing more.
+    The provider's `factory` pin is the module's own compiled factory entry, read from its namespace once per
+    BUILD (never on a reuse hit; `_neural_descriptor_image_factory`), so a by-name door handed this provider
+    keeps it exactly as it keeps a provider the factory connected (lane AIDR)."""
+    if operation_count < 1:
+        raise Error("native provider: operation_count must be positive")
+    var words = image_identity_provider_words(Int(module._obj_ptr), factory, name)
+    if words.status != IMAGE_PROVIDER_FOUND and words.status != IMAGE_PROVIDER_ABI_DIFFERS:
+        return PythonObject(None)
+    var entry = image_identity_provider_entry(words)
+    if previous is not None:
+        var held = previous.downcast_value_ptr[NeuralDescriptorProvider]()
+        if (held[].module is module and held[].record[0].name == name and len(held[].record[0].calls) == operation_count
+                and entry_table_same_call(held[].record[0].entry, entry)):
+            return previous
+    if words.status != IMAGE_PROVIDER_FOUND:
+        raise Error("neural native ABI: invalid capsule or version")
+    var capsule = _neural_descriptor_capsule_at(words.table, words.name)
+    var pin = _neural_descriptor_image_factory(module, factory)
+    return PythonObject(alloc=NeuralDescriptorProvider(module, capsule, pin, name^, entry, operation_count))
+
+
+def _neural_descriptor_image_factory(module: PythonObject, factory: String) raises -> PythonObject:
+    # The factory pin of a provider built from an image's record (lane AIDR, wave 6 audit). Before, the pin was
+    # the module itself, which no factory object is: a by-name door (`neural_descriptor_reuse` keeps a provider
+    # only when it holds the very factory it is handed) then called the factory and allocated a new provider on
+    # every use where it does not store the result back (transformer_decode_pyapi_door.mojo, the host decode
+    # session open reads `_native_block_provider_cache`, which neural_training_selection fills from the record).
+    # Now the pin is the module's own compiled entry of that name, read from its namespace here, once per
+    # provider BUILD (never on a reuse hit), so both paths keep each other's providers. An entry that is absent
+    # or not this module's compiled function (a replaced namespace entry) pins the module, as before: a by-name
+    # door then connects by name, as it did.
+    # `module` is the registered module object (the caller found its record), so PyModule_GetDict cannot fail.
+    var raw = cpython_table()[].PyModule_GetDict(module._obj_ptr)
+    if not raw:
+        return module
+    var fields = PythonObject(from_borrowed=raw)
+    var entry = py_get(fields, factory)
+    # PyCFunction_GetSelf refuses anything that is not a compiled function (a SystemError, fetched and cleared
+    # by `_neural_descriptor_function_owner`'s raise): such an entry, or one owned by another object, pins the
+    # module.
+    try:
+        if module._obj_ptr == _neural_descriptor_function_owner(entry):
+            return entry
+    except:
+        pass
+    return module
+
+
 def neural_descriptor_cached(
     fields: PythonObject, entries: PythonObject, slot: String, factory: String, name: String, eligible: Bool,
 ) raises -> PythonObject:
@@ -481,7 +552,18 @@ def neural_descriptor_cached(
     # The `<slot>_enabled` field that captured MOJOLEARN_NEURAL_NATIVE_DISPATCH
     # per owner is gone, and so is the build switch that replaced it.
     var result = PythonObject(None)
-    if eligible:
+    # Lane IDR (wave 6): the image's identity record (core/image_identity.mojo) answers the mode word and the
+    # factory's table when `entries` (the module object) published one answering the stem; else by name.
+    var image = ImageIdentity()
+    var stem = String("training") if factory == "neural_primitives_api_v1" else String("mamba")
+    if eligible and image_identity_read(Int(entries._obj_ptr), image) and image_identity_answers(image, stem):
+        if image.mode == 1:
+            result = neural_descriptor_image_provider(PythonObject(None), entries, factory, name,
+                29 if factory == "neural_primitives_api_v1" else 6)
+            if result is None:
+                result = neural_descriptor_connect(py_get(entry_fields, factory), name,
+                    29 if factory == "neural_primitives_api_v1" else 6)
+    elif eligible:
         var mode_name = "training_numeric_mode" if factory == "neural_primitives_api_v1" else "mamba_numeric_mode"
         var mode_entry = py_get(entry_fields, mode_name)
         if py_type(mode_entry) is not py_type(bi.len):

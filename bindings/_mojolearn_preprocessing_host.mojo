@@ -30,6 +30,8 @@ from bindings.py_balanced import py_call as _balanced_call, py_type as _py_type
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 from core.shared_slot import SharedSlot
 from core.scaler_native_api import ScalerProviderAPI
 from preprocessing.scaler_native_host import ScalerHostKernels
@@ -217,6 +219,6 @@ def build__mojolearn_preprocessing_host() -> PythonObject:
         m.def_function[entry_host_vendor]("preprocessing_vendor")
         var published_module = m.finalize()
         publish_scaler_table_host()
-        return published_module
+        return image_identity_register(published_module, image_identity_host("preprocessing_host,preprocessing"))
     except e:
         abort(String("failed to create _mojolearn_preprocessing_host: ", e))

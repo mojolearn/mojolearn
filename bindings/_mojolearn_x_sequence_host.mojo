@@ -14,6 +14,8 @@ from std.python import PythonObject
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_c_entry import c_entry_args
 from bindings.py_entry_common import entry_host_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 from std.python._cpython import PyObjectPtr
 from sequence.model_host_dispatch import NATIVE_MODEL_API
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
@@ -706,6 +708,6 @@ def build__mojolearn_x_sequence_host() -> PythonObject:
         m.def_py_c_function(graph_record_c, "ops_graph_record")
         # The native sequence optimizer door's table (core/byte_lm_entry_table.mojo).
         publish_seq_opt_host_entries()
-        return m.finalize()
+        return image_identity_register(m.finalize(), image_identity_host("x_sequence_host,x_sequence"))
     except e:
         abort(String("failed to create _mojolearn_x_sequence_host: ", e))

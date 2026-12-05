@@ -1,0 +1,45 @@
+"""Light source check: every `from <repo module> import a, b` in a .mojo file names something that module
+defines (def/struct/trait/comptime/var/alias at top level) or itself imports. Reads source only.
+Usage: python3 check_imports_defined.py <repo root> [only-files-changed-since <sha>]"""
+import os, re, sys, subprocess
+root = sys.argv[1]; os.chdir(root)
+since = sys.argv[2] if len(sys.argv) > 2 else None
+files = subprocess.run(['git', 'ls-files', '*.mojo'], capture_output=True, text=True).stdout.split()
+changed = set(subprocess.run(['git', 'diff', '--name-only', since, 'HEAD'], capture_output=True, text=True).stdout.split()) if since else None
+defs = {}
+DEF = re.compile(r'^(?:@\S+\s+)*(?:def|fn|struct|trait|comptime|var|alias|let)\s+([A-Za-z_][A-Za-z0-9_]*)', re.M)
+IMP = re.compile(r'^from\s+([\w\.]+)\s+import\s+(\([^)]*\)|[^\n]+)', re.M)
+def names_of(text):
+    s = set(DEF.findall(text))
+    for mod, body in IMP.findall(text):
+        for part in body.strip('()').replace('\n', ' ').split(','):
+            part = part.split('#')[0].strip()
+            if not part: continue
+            toks = part.split()
+            s.add(toks[-1]);
+    return s
+def load(mod):
+    if mod in defs: return defs[mod]
+    p = mod.replace('.', '/') + '.mojo'
+    pk = mod.replace('.', '/') + '/__init__.mojo'
+    for q in (p, pk):
+        if os.path.exists(q):
+            defs[mod] = names_of(open(q, errors='replace').read()); return defs[mod]
+    defs[mod] = None; return None
+bad = 0
+for f in files:
+    if changed is not None and f not in changed: continue
+    text = open(f, errors='replace').read()
+    for mod, body in IMP.findall(text):
+        if mod.startswith('std') or mod.startswith('.'): continue
+        d = load(mod)
+        if d is None:
+            if os.path.isdir(mod.split('.')[0]): print(f'{f}: module not found: {mod}'); bad += 1
+            continue
+        for part in body.strip('()').replace('\n', ' ').split(','):
+            part = part.split('#')[0].strip()
+            if not part or part == '*': continue
+            name = part.split()[0]
+            if name not in d: print(f'{f}: {mod} has no {name}'); bad += 1
+print(f'check_imports_defined: {bad} unresolved')
+sys.exit(1 if bad else 0)
