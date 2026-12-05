@@ -359,6 +359,22 @@ def native_archive_agglomerative_members(var admitted: List[NativeArchiveMember]
     return admitted^
 
 
+def native_archive_knn_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
+                               p: Float64, meta: List[Int]) -> List[NativeArchiveMember]:
+    """NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor save
+    (`mojolearn-knn-1`; read by native_archive_knn_plan). `admitted` in name
+    order: algorithm (text), class_counts and classes (the classifier's
+    flattened labels, <i8), index, metric (text), weights (text: the
+    parameter, or "uniform" when it is None), y_cols (classifier and
+    regressor). Typed: head, p <f8 [p], meta <i8 [n_features_in_,
+    n_samples_fit_, n_neighbors, query_tile, outputs_2d_, y_cols rows or 1]."""
+    archive_head_named(admitted, "mojolearn-knn-1", estimator, fast)
+    var one: List[Float64] = [p]
+    archive_add_named(admitted, archive_f64_words("p", one))
+    archive_add_named(admitted, archive_i64_words("meta", meta))
+    return admitted^
+
+
 comptime ARCHIVE_KDE_FORMAT = "mojolearn-kde-1"
 comptime ARCHIVE_DBSCAN_FORMAT = "mojolearn-dbscan-1"
 comptime ARCHIVE_GMM_FORMAT = "mojolearn-gmm-1"

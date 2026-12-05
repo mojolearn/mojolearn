@@ -1632,18 +1632,18 @@ def _knn_schema(*extra, require=()):
     )
 
 
-_native_archive_bridge.register(NearestNeighbors, _KNN_FORMAT, _knn_schema())
+_native_archive_bridge.register(NearestNeighbors, _KNN_FORMAT, _knn_schema(), native="knn")
 _native_archive_bridge.register(KNeighborsClassifier, _KNN_FORMAT, _knn_schema(
     ("array", "y_cols", "_y_cols"),
     ("flatten", "classes", "class_counts", "<i8", "_classes_list"),
     require=(("need_set", "_y_cols", "RuntimeError", "this estimator is not fitted yet"),
              ("refuse_set", "_label_names", "ValueError",
               "mojolearn: save stores integer class labels; this model was fit on str labels")),
-))
+), native="knn_classifier")
 _native_archive_bridge.register(KNeighborsRegressor, _KNN_FORMAT, _knn_schema(
     ("array", "y_cols", "_y_cols"),
     require=(("need_set", "_y_cols", "RuntimeError", "this estimator is not fitted yet"),),
-))
+), native="knn_regressor")  # the three k-NN classes: core `native_archive_knn_members`
 # The device index is released by the native finalizer, through the
 # minting binding's `knn_index_release`; the handle lives in the holder
 # dictionary `_resident_holder["index"]`.

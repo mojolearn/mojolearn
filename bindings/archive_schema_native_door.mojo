@@ -193,6 +193,7 @@ from core.native_archive_writer import native_archive_radius_members, native_arc
 from core.native_archive_writer import native_archive_holtwinters_members, native_archive_svr_members
 from core.native_archive_writer import native_archive_hdbscan_members, native_archive_gbdt_members
 from core.native_archive_writer import native_archive_kmeans_members, native_archive_agglomerative_members
+from core.native_archive_writer import native_archive_knn_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1551,6 +1552,8 @@ def _typed_write(word: String, path: PythonObject, names: List[String], values: 
             members = native_archive_gbdt_members(admitted^, name, fast, ints, reals[0])
         elif word == "kmeans":
             members = native_archive_kmeans_members(admitted^, name, fast, ints, reals)
+        elif word == "knn":
+            members = native_archive_knn_members(admitted^, name, fast, reals[0], ints)
         elif word == "agglomerative":
             members = native_archive_agglomerative_members(admitted^, name, fast, ints)
         else:
@@ -2050,9 +2053,87 @@ def _typed_save_agglomerative(fields: PythonObject, steps: PythonObject, path: P
     return _typed_write("agglomerative", path, names, values, name, fast, ints, List[Float64](), context)
 
 
+def _typed_save_knn(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                    kind: Int) raises -> PythonObject:
+    """NearestNeighbors (`kind` 0), KNeighborsClassifier (1),
+    KNeighborsRegressor (2) (python/mojolearn/neighbors.py `_knn_schema`): the
+    class's `require` steps, need_set _index (the fingerprint reason when
+    _fp_index is set), head, metric, algorithm, weights (or "uniform"), p,
+    index, meta, then y_cols and the classifier's flattened classes."""
+    if kind > 0:
+        _typed_need_set(fields, "_y_cols", "RuntimeError", "this estimator is not fitted yet", name)
+    if kind == 1:
+        _typed_refuse_set(fields, "_label_names", "ValueError",
+                          "mojolearn: save stores integer class labels; this model was fit on str labels", name)
+    var index_key = PythonObject("_index")
+    if not _schema_has(fields, index_key) or _schema_value(fields, index_key, name) is None:
+        var marker = PythonObject("_fp_index")
+        if _schema_has(fields, marker) and _schema_value(fields, marker, name) is not None:
+            _schema_fail(PythonObject("RuntimeError"), PythonObject(
+                "mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', 'jaccard', "
+                + "'minmax'); keep the fingerprints and call fit again"), name)
+        _schema_fail(PythonObject("RuntimeError"), PythonObject("this estimator is not fitted yet"), name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, False)
+    var algorithm = _typed_text(fields, "algorithm", name, False)
+    var weights_key = PythonObject("weights")
+    # `when_none` then `when_set`: exactly one of the two holds.
+    var weights = PythonObject("uniform")
+    if _schema_has(fields, weights_key) and _schema_value(fields, weights_key, name) is not None:
+        weights = _typed_text(fields, "weights", name, False)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "p", name, context))
+    var index = _typed_field(fields, "_index", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_samples_fit_", name, context))
+    ints.append(_typed_int(fields, "n_neighbors", name, context))
+    ints.append(_typed_int(fields, "query_tile", name, context))
+    if not _schema_has(fields, PythonObject("outputs_2d_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "outputs_2d_", name, context) else 0)
+    if kind > 0:
+        if _schema_value(fields, PythonObject("_y_cols"), name) is None:
+            ints.append(_schema_int(PythonObject(1), "sentinel", context))
+        else:
+            ints.append(_typed_dim(fields, "_y_cols", 0, name, context))
+    else:
+        ints.append(_schema_int(PythonObject(1), "constant", context))
+    var names = List[String]()
+    var values = List[PythonObject]()
+    names.append("algorithm")
+    values.append(algorithm)
+    var y_cols = PythonObject(None)
+    if kind > 0:
+        y_cols = _typed_field(fields, "_y_cols", name)
+    if kind == 1:
+        # The `flatten` step, as the interpreter made it (int() of every label, the array module's refusals).
+        var flat = Python.dict()
+        _schema_flatten(fields, Python.tuple("flatten", "classes", "class_counts", "<i8", "_classes_list"), flat,
+                        name, context)
+        names.append("class_counts")
+        values.append(flat["class_counts"])
+        names.append("classes")
+        values.append(flat["classes"])
+    names.append("index")
+    values.append(index)
+    names.append("metric")
+    values.append(metric)
+    names.append("weights")
+    values.append(weights)
+    if kind > 0:
+        names.append("y_cols")
+        values.append(y_cols)
+    return _typed_write("knn", path, names, values, name, fast, ints, reals, context)
+
+
 def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
                 name: String, context: PythonObject) raises -> PythonObject:
     """The core writer the class registered (`native=` word)."""
+    if word == "knn" or word == "knn_classifier" or word == "knn_regressor":
+        return _typed_save_knn(fields, path, name, context,
+                               1 if word == "knn_classifier" else (2 if word == "knn_regressor" else 0))
     if word == "kmeans":
         return _typed_save_kmeans(fields, steps, path, name, context)
     if word == "agglomerative":
