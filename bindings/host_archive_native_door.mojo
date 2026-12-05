@@ -57,6 +57,7 @@ from core.native_archive_reader import (
     ARCHIVE_DECOMP_VARIANCE, ARCHIVE_DECOMP_RATIO, native_archive_kernel_plan,
     native_archive_mixture_plan, native_archive_kde_plan, native_archive_dbscan_plan,
     native_archive_agglomerative_plan, native_archive_logistic_plan,
+    native_archive_knn_plan, native_archive_radius_plan, native_archive_radius_index,
 )
 from core.host_finite_scan import host_finite_status
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code, knn_rbc_metric_resolve
@@ -1035,138 +1036,85 @@ def host_archive_float_repr(value: Float64) raises -> String:
     return _archive_builtin_repr(PythonObject(value))
 
 
-def _archive_index_finite(index: PythonObject, what: String) raises:
-    """Refuse a loaded float32 neighbor index holding a NaN or an infinity:
-    one parallel SIMD scan over its words (core/host_finite_scan.mojo), made
-    once at load so the queries never scan it."""
-    # parallel: host_finite_status splits the words across the host's cores
-    var status = host_finite_status(Int(py=classical_address(index)), Int(py=index.size))
-    _ = index  # keep the Python object alive through the native scan above
-    if status != 0:
-        raise Error(what + " contains NaN or infinity")
+# _archive_index_finite: moved into the reader (native_archive_knn_plan / native_archive_radius_index, the same
+# parallel host_finite_status scan, over the member's words; lane ARCH, wave 6).
 
 
-def host_archive_radius(cls: PythonObject, arrays: PythonObject, path: PythonObject,
-                        context: PythonObject) raises -> PythonObject:
+def host_archive_radius(cls: PythonObject, members: List[NativeArchiveDecoded], path: PythonObject,
+                        context: PythonObject, print_mode: Int) raises -> PythonObject:
     """RadiusNeighbors.load: the object, attributes and refusals (wording
     and order) of the Python loader it replaced."""
     var nk = host_tree_archive_keys()
-    var where = host_archive_where(path, context)
-    var meta = host_archive_meta(arrays, "meta", 2, path, context)
-    var saved_radius = _archive_exact(arrays, "radius", "<f8", context)
-    var saved_p = _archive_exact(arrays, "p", "<f8", context)
-    if Int(py=saved_radius.size) != 1 or Int(py=saved_p.size) != 1:
-        raise Error(where + " radius and p must hold one value each")
-    var radius = classical_f64(saved_radius, 0)
-    var metric = _archive_string(arrays, "metric", context)
-    var algorithm = _archive_string(arrays, "algorithm", context)
-    var p = classical_f64(saved_p, 0)
-    var model = host_archive_object(cls, arrays, context)
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_radius_plan(members, classical_numpy(context), print_mode, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
     # The constructor's attributes, in its order.
-    py_setitem(fields, nk[].k_radius, radius)
-    py_setitem(fields, nk[].k_metric, metric)
-    py_setitem(fields, nk[].k_algorithm, algorithm)
-    py_setitem(fields, nk[].k_p, p)
+    py_setitem(fields, nk[].k_radius, plan.reals[0])
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
+    py_setitem(fields, nk[].k_algorithm, host_archive_text_pack(members, "algorithm", context))
+    py_setitem(fields, nk[].k_p, plan.reals[1])
     py_setitem(fields, nk[].k__index, PythonObject(None))
     py_setitem(fields, nk[].k__metric_value, PythonObject(None))
     py_setitem(fields, nk[].k__metric_arg, PythonObject(None))
-    host_archive_mode(arrays, fields, context)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
     host_archive_radius_refusals(fields, String(cls.__name__), context)
-    var nf = classical_i64(meta, 0)
-    var ns = classical_i64(meta, 1)
-    var index = _archive_exact(arrays, "index", "<f4", context)
-    if Int(py=index.ndim) != 2 or Int(py=index.shape[0]) != ns or Int(py=index.shape[1]) != nf or ns < 1 or nf < 1:
-        raise Error(where + " index has shape " + _archive_builtin_repr(index.shape) + ", meta says ("
-            + String(ns) + ", " + String(nf) + ")")
+    try:
+        native_archive_radius_index(members, plan)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
     # Lane a8b-device-x-neighbors-rest: the loaded index is tested finite
-    # ONCE, here (one parallel host scan of the words just read); no radius
+    # ONCE, by the reader (one parallel host scan of the member's words); no radius
     # query tests the index again.
-    _archive_index_finite(index, where + " index")
-    py_setitem(fields, nk[].k__index, index)
-    py_setitem(fields, nk[].k_n_samples_fit_, ns)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
+    py_setitem(fields, nk[].k__index, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
+    py_setitem(fields, nk[].k_n_samples_fit_, plan.ints[1])
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[0])
     return model
 
 
-def host_archive_neighbors(cls: PythonObject, arrays: PythonObject, kind: Int,
-                           context: PythonObject) raises -> PythonObject:
+def host_archive_neighbors(cls: PythonObject, members: List[NativeArchiveDecoded], kind: Int, path: PythonObject,
+                           context: PythonObject, print_mode: Int) raises -> PythonObject:
     var nk = host_tree_archive_keys()
     # kind: 0 nearest, 1 classifier, 2 regressor (RadiusNeighbors is
-    # host_archive_radius).
-    var meta = host_archive_count(arrays, "meta", "<i8", 6, context, True)
-    var parameter = host_archive_count(arrays, "p", "<f8", 1, context, True)
-    var p = classical_f64(parameter, 0)
-    var nf = classical_i64(meta, 0)
-    var n = classical_i64(meta, 1)
-    var metric = _archive_string(arrays, "metric", context)
-    var algorithm = _archive_string(arrays, "algorithm", context)
-    var rbc = String(algorithm) == "rbc"
-    if String(algorithm) != "auto" and String(algorithm) != "brute" and String(algorithm) != "rbc":
-        raise Error("saved neighbors require brute, auto or rbc search")
-    if rbc and (kind == 1 or kind == 2):
-        raise Error("saved neighbor classifiers and regressors require brute search")
-    _ = host_archive_neighbor_metric(metric, p, rbc, context)
-    var weights = PythonObject(None)
-    if kind == 1 or kind == 2:
-        weights = _archive_string(arrays, "weights", context)
-        if String(weights) != "uniform" and String(weights) != "distance":
-            raise Error("saved neighbor weights must be uniform or distance")
-        if String(weights) == "distance" and String(py=py_call(metric.lower)) == "inner_product":
-            raise Error("distance weights require a distance rather than inner product similarity")
-    if n < 1 or nf < 1:
-        raise Error("saved neighbor index must be nonempty")
-    var index = host_archive_shape(arrays, "index", "<f4", Python.tuple(n, nf), context)
-    # Lane a8b-device-x-neighbors-rest: tested once at load, as a fit tests
-    # it; a query's resident prepare does not test it again.
-    _archive_index_finite(index, "saved neighbor index")
-    var model = host_archive_object(cls, arrays, context)
+    # host_archive_radius). The checks are the reader's (native_archive_knn_plan).
+    var ancestry = host_archive_ancestry(cls)
+    var plan = NativeArchivePlan()
+    try:
+        plan = native_archive_knn_plan(members, classical_numpy(context), print_mode, kind, ancestry)
+    except error:
+        raise Error(host_archive_refusal(String(error), members, path, context))
+    var n = plan.ints[1]
+    var model = host_archive_allocate(cls, context)
     var fields = sequential_fields(model)
-    host_archive_mode(arrays, fields, context)
-    py_setitem(fields, nk[].k_metric, metric)
-    py_setitem(fields, nk[].k_algorithm, algorithm)
-    py_setitem(fields, nk[].k_p, p)
-    py_setitem(fields, nk[].k__index, index)
+    py_setitem(fields, nk[].k_numeric_mode, host_archive_text_pack(members, "numeric_mode", context))
+    py_setitem(fields, nk[].k_metric, host_archive_text_pack(members, "metric", context))
+    py_setitem(fields, nk[].k_algorithm, host_archive_text_pack(members, "algorithm", context))
+    py_setitem(fields, nk[].k_p, plan.reals[0])
+    py_setitem(fields, nk[].k__index, host_archive_exact_pack(members[plan.blocks[0]], "<f4", context))
     py_setitem(fields, nk[].k_n_samples_fit_, n)
-    py_setitem(fields, nk[].k_n_features_in_, nf)
-    py_setitem(fields, nk[].k_n_neighbors, classical_i64(meta, 2))
-    py_setitem(fields, nk[].k_query_tile, classical_i64(meta, 3))
+    py_setitem(fields, nk[].k_n_features_in_, plan.ints[0])
+    py_setitem(fields, nk[].k_n_neighbors, plan.ints[2])
+    py_setitem(fields, nk[].k_query_tile, plan.ints[3])
     if kind == 0:
         return model
-    py_setitem(fields, nk[].k_weights, weights)
-    var outputs = classical_i64(meta, 5)
-    var y = host_archive_shape(arrays, "y_cols", "<i4" if kind == 1 else "<f4", Python.tuple(outputs, n), context)
-    py_setitem(fields, nk[].k__y_cols, y)
-    py_setitem(fields, nk[].k_outputs_2d_, classical_i64(meta, 4) != 0)
+    py_setitem(fields, nk[].k_weights, host_archive_text_pack(members, "weights", context))
+    var outputs = plan.ints[5]
+    py_setitem(fields, nk[].k__y_cols, host_archive_exact_pack(members[plan.blocks[1]], "<i4" if kind == 1 else "<f4", context))
+    py_setitem(fields, nk[].k_outputs_2d_, plan.ints[4] != 0)
     if kind == 1:
-        var counts = host_archive_count(arrays, "class_counts", "<i8", outputs, context, True)
-        var saved_classes = _archive_exact(arrays, "classes", "<i8", context)
-        if Int(py=saved_classes.ndim) != 1:
-            raise Error("saved neighbor classes must be a one-dimensional vector")
-        var available = Int(py=saved_classes.size)
+        # The reader's per-output class counts (ints 6 ..) and labels (after them), as Python lists.
         var restored = Python.list()
-        var off = 0
+        var at = 6 + outputs
         for output in range(outputs):  # driver-loop: saved classifier output columns
-            var count = classical_i64(counts, output)
-            if count < 0 or count > available - off:
-                raise Error("neighbor class_counts does not match saved classes")
-            var unique = host_archive_unique_i32(Int(py=classical_address(y)) + output * Int(py=y.strides[0]),
-                                                 Int(py=y.strides[1]), n)
-            _ = y  # keep the Python object alive through the native call above
-            if len(unique) != count:
-                raise Error("saved neighbor classes do not match distinct labels")
-            _ = y  # keep the Python object alive through the native calls above
             var labels = Python.list()
-            for i in range(count):  # driver-loop: sorted distinct class label metadata
-                var label = Int(unique[i])
-                _ = y  # keep the Python object alive through the native call above
-                if classical_i64(saved_classes, off + i) != label:
-                    raise Error("saved neighbor classes are not the sorted unique labels")
-                _ = py_call(labels.append, label)
+            for _ in range(plan.ints[6 + output]):  # driver-loop: sorted distinct class label metadata
+                _ = py_call(labels.append, plan.ints[at])
+                at += 1
             _ = py_call(restored.append, labels)
-            off += count
-        if off != available:
-            raise Error("neighbor class_counts does not consume saved classes")
         py_setitem(fields, nk[].k__classes_list, restored)
     return model
 
@@ -2793,6 +2741,13 @@ def host_archive_select_pack(path: PythonObject, context: PythonObject, requeste
     elif fmt == "mojolearn-logistic-1":
         _host_archive_admit(members, context)
         result.value = host_archive_logistic(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-radius-1" and not _host_archive_untyped_tag(fmt, context):
+        _host_archive_admit(members, context)
+        result.value = host_archive_radius(cls, members, path, context, print_mode)
+    elif fmt == "mojolearn-knn-1" and not _host_archive_untyped_tag(fmt, context):
+        _host_archive_admit(members, context)
+        result.value = host_archive_neighbors(cls, members, 0 if estimator == "NearestNeighbors" else (1 if estimator == "KNeighborsClassifier" else 2),
+                                              path, context, print_mode)
     elif fmt == "mojolearn-gbdt-1":
         _host_archive_admit(members, context)
         if public:
@@ -2856,22 +2811,6 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_ann(cls, arrays, fmt, path, context)
     elif fmt == "mojolearn-hdbscan-2":
         model = host_archive_hdbscan(cls, arrays, path, context)
-    elif fmt == "mojolearn-radius-1":
-        model = host_archive_radius(cls, arrays, path, context)
-    elif fmt == "mojolearn-knn-1":
-        model = host_archive_neighbors(cls, arrays, 0 if estimator == "NearestNeighbors" else (1 if estimator == "KNeighborsClassifier" else 2), context)
-        # Native equivalent of the original loader's _mojolearn_after_fit:
-        # a newly restored CPU neighbor model owns an empty query holder. A
-        # public class's own `load` also set `used_query_tile_ = None`.
-        var holder = Python.dict()
-        var native_hooks = py_get(context, nk[].k_host_archive_native_loader_hooks)
-        if Bool(public_owner) and (native_hooks is None or not py_contains(native_hooks, public_owner.value())):
-            py_setitem(holder, nk[].k_used_query_tile_, PythonObject(None))
-        # The admitted native public loaders replace the former post-load
-        # NearestNeighbors._mojolearn_after_fit wrapper, whose final state was
-        # an empty holder. Build that final state once, without a callback or
-        # a second dictionary allocation that discards used_query_tile_.
-        py_setitem(sequential_fields(model), nk[].k__resident_holder, holder)
     elif fmt == "mojolearn-iforest-1" and Bool(public_owner):
         model = host_archive_public_iforest(cls, arrays, path, context)
     elif fmt == "mojolearn-iforest-2":
@@ -2890,6 +2829,19 @@ def host_archive_build(path: PythonObject, context: PythonObject,
         model = host_archive_svm(cls, arrays, fmt == "mojolearn-svc-1", path, context)
     else:
         raise Error("native host archive schema has not been implemented: " + fmt + "/" + estimator)
+    if fmt == "mojolearn-knn-1":
+        # Native equivalent of the original loader's _mojolearn_after_fit:
+        # a newly restored CPU neighbor model owns an empty query holder. A
+        # public class's own `load` also set `used_query_tile_ = None`.
+        var holder = Python.dict()
+        var native_hooks = py_get(context, nk[].k_host_archive_native_loader_hooks)
+        if Bool(public_owner) and (native_hooks is None or not py_contains(native_hooks, public_owner.value())):
+            py_setitem(holder, nk[].k_used_query_tile_, PythonObject(None))
+        # The admitted native public loaders replace the former post-load
+        # NearestNeighbors._mojolearn_after_fit wrapper, whose final state was
+        # an empty holder. Build that final state once, without a callback or
+        # a second dictionary allocation that discards used_query_tile_.
+        py_setitem(sequential_fields(model), nk[].k__resident_holder, holder)
     if py_contains(py_item(context, nk[].k_host_archive_fitted_estimators), estimator):
         py_setitem(sequential_fields(model), nk[].k__mojolearn_fitted, True)
     if requested_class is None:
