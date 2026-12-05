@@ -21,7 +21,7 @@ from bindings.classical_archive_linear_pack import archive_linear_pack
 from bindings.minmax_archive_native_unpack import minmax_archive_decoded
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read_status
 from core.native_archive_linear import native_archive_string, native_archive_ancestry_matches, native_linear_archive_plan
-from bindings.classical_arrays_door import classical_numpy, classical_i64, classical_f64, classical_wrap_array, classical_array, classical_address, classical_is_array
+from bindings.classical_arrays_door import classical_numpy, classical_wrap_array, classical_array, classical_address, classical_is_array
 from bindings.host_array_native_pack import host_archive_typed
 from core.host_archive_impl import host_archive_copy_f32, host_archive_reorder_f32, host_archive_copy_words, host_archive_svc_gather
 from bindings.standard_archive_native_pack import standard_archive_decoded
