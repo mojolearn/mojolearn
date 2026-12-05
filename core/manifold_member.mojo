@@ -214,6 +214,13 @@ comptime MF_BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
 #: MF_BLOCK_GRAPH float64 1 x 5, MF_BLOCK_GRAPH_TARGET float32 rows x dims (an l2 target only). A fit without the
 #: flag, a fold fit, a graph fit and an import keep none, and the two exports are refused there.
 comptime MANIFOLD_FIT_GRAPH_KEEP = 140737488355328  # 2^47
+#: FIT (wave 7 round 2, lane R2-NEI; family-local, default off: every other caller makes the tests it made): the
+#: caller (UMAP's public door, both fits) made the old door's checks that stood BEFORE its target, in the old
+#: order (X's finite test, n_neighbors, the start array's shape refusal and finite test, init='pca''s
+#: n_components, the spectral-sample test), so that a fit with two faults raises the old door's first. The member
+#: skips the two SCANS made there (`umap_check_input` of X, `umap_check_init_finite` of the start array) and
+#: repeats only the compares.
+comptime MANIFOLD_FIT_CHECKED = 281474976710656     # 2^48
 comptime MF_BLOCK_GRAPH = MEMBER_BLOCK_FAMILY + 3
 comptime MF_BLOCK_GRAPH_TARGET = MEMBER_BLOCK_FAMILY + 4
 comptime MF_GRAPH_WORDS = 5
@@ -460,7 +467,8 @@ def _start(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, n: Int, nc: Int,
         if not umap_init_shape_matches(rows, cols, n, nc):
             var refusal = umap_init_shape_refusal("(" + String(rows) + ", " + String(cols) + ")", n, nc)
             raise refusal^
-        umap_check_init_finite(address, rows * cols)
+        if (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it, at the old door's place
+            umap_check_init_finite(address, rows * cols)
         return address
     if not call[].route.has_second or not call[].route.has_third:
         if code == MANIFOLD_INIT_COMPONENTS:
@@ -545,7 +553,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
         _dense(call[].dst, "the embedding buffer")
         if call[].dst.rows != n or call[].dst.cols != nc:
             raise Error("ValueError: the embedding buffer holds " + String(nc) + " components per row of X")
-    if x_word >= 0:
+    if x_word >= 0 and (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it (old door's place)
         umap_check_input(x_word, n * d)
     umap_check_neighbors(cfg.n_neighbors, n)
     # The start (lane mf-nbr6): `_umap_initial`, then the spectral-sample check with its answer.
@@ -701,7 +709,8 @@ def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
     if has_x:
         _dense(call[].x, "X")
         x_word = call[].x.data
-        umap_check_input(x_word, call[].x.rows * call[].x.cols)
+        if (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it (the old door's place)
+            umap_check_input(x_word, call[].x.rows * call[].x.cols)
         if call[].x.rows != n:
             raise Error("ValueError: UMAP X has " + String(call[].x.rows) + " rows but the graph has " + String(n))
         d = call[].x.cols
