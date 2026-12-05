@@ -428,8 +428,10 @@ comptime XDECOMP_ISO_RECON = 72057594037927936   # 2^56
 #: state) and leave the state fitted on its host words; a later query re-uploads. A refit sends it to the state
 #: its model holds before the new state allocates, as the old doors dropped the model's resident record before
 #: the fit (bindings/decomp_kit_native_door.mojo `decomp_resident_drop` at f2ed0dbf1e): the device holds no old
-#: copy beside the new fit's buffers, and a refit that fails leaves the model fitted, as before.
-comptime XDECOMP_DEVICE_RELEASE = 576460752303423488   # 2^59
+#: copy beside the new fit's buffers, and a refit that fails leaves the model fitted, as before. A call still
+#: running on that state (another thread) keeps the copies until it ends, then they go (`_release_or_owe` /
+#: `_unpin`, lane FZ: the old record entry it held kept its buffer alive the same way).
+comptime XDECOMP_DEVICE_RELEASE = 140737488355328   # 2^47 (family-local; was 2^59, a shared value: lane FZ)
 #: An IncrementalPCA MEMBER_OP_PARTIAL_FIT (lane typed-core-L5, wave 4i; no flag: the kind refused the operation
 #: before) takes `call.params` = these three words: [0] n_components (-1: None), [1] n_samples_seen before this
 #: batch, [2] the PREVIOUS state's handle (0: none; read when n_samples_seen > 0, as the old door read the public
@@ -478,6 +480,12 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # var, explained variance), -1 none, and the entry that frees it.
     var handles: List[Int]
     var handle_entry: EntryRef
+    # THE REFIT RELEASE (lane FZ, wave 6): the kinds a refit releases from outside (`_refit_released`: random
+    # projections, ALS) count the calls in flight on the pool route (`users`, under the store's lock), and a
+    # release asked while one runs is owed (`release_owed`) and done by the last of them (`_unpin`), as the
+    # old record's capsule freed the buffer when the last running query dropped its entry.
+    var users: Int
+    var release_owed: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -490,6 +498,8 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.handles = List[Int](length=_HANDLES, fill=-1)
         self.handle_entry = entry_ref_unresolved()
+        self.users = 0
+        self.release_owed = False
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -518,7 +528,7 @@ struct XDecompMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV2", 2]
+comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV3", 3]  # V3: slot users/release_owed (lane FZ)
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -550,6 +560,8 @@ def _mint(var words: List[Float64]) raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].words = words^
+        slot[].users = 0
+        slot[].release_owed = False
         slot[].clear()
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
@@ -595,9 +607,12 @@ def _free_handles(entry: EntryRef, handles: List[Int], pool: Bool) raises:
         raise Error(failure)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
+def _lookup(handle: Int, release: Bool, pin: Bool = False) raises -> Int:
     """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
+    another store or a made-up integer is refused: never a stale read.
+    `pin` (a call on the pool route): a kind a refit releases from outside
+    (`_refit_released`) counts this call in flight under the same lock; the
+    caller `_unpin`s it when the call ends (THE REFIT RELEASE)."""
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     var address = 0
@@ -622,9 +637,13 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].handles = List[Int](length=_HANDLES, fill=-1)
             slot[].handle_entry = entry_ref_unresolved()
             slot[].live = False
+            slot[].users = 0
+            slot[].release_owed = False
             slot[].clear()
             slot[].words = List[Float64]()
             store[].free.append(index)
+        elif pin and _refit_released(slot[].kind()):
+            slot[].users += 1
     finally:
         shared_slot_unlock(lock)
     if len(held) > 0:
@@ -639,6 +658,96 @@ def _release(slot: _Slot) raises:
     slot[].handles = List[Int](length=_HANDLES, fill=-1)
     slot[].handle_entry = entry_ref_unresolved()
     _free_handles(entry, held, _pooled(slot[].kind()))
+
+
+# THE REFIT RELEASE (lane FZ, wave 6). The old doors' refit dropped the model's resident record before the fit
+# (f2ed0dbf1e bindings/rp_native_door.mojo:53, bindings/als_native_door.mojo:90 `decomp_resident_drop`), but the
+# device buffer went back only when the last reference to its record entry went: a query running on another
+# thread held its entry through its native call (rp_native_door.mojo:191, :204 `_ = held`; als_native_door.mojo
+# `door.keep` of the entry, kept to :143 / :222 `door.keep_alive()`), so its capsule
+# (bindings/native_resident_capsule.mojo) freed the buffer when that query finished, and at once when none ran.
+# Here: a call on the pool route of such a kind is counted in flight (`_lookup(..., pin=True)`, `_unpin`), and
+# XDECOMP_DEVICE_RELEASE frees the copies now when none runs, else leaves them to the last running call. Peak:
+# the old door's (no concurrent query: freed before the new fit allocates; one running: freed when it ends).
+
+
+@always_inline
+def _refit_released(kind: Int) -> Bool:
+    """The kinds whose refit releases the held state's device copies from outside the state's own calls
+    (XDECOMP_DEVICE_RELEASE): the random projections and ALS, the two whose old doors dropped at fit."""
+    return _is_rp(kind) or kind == XDECOMP_KIND_ALS
+
+
+def _take_handles(slot: _Slot) -> List[Int]:
+    """Under the store's lock: this state's device handles taken out (-1 left in place, the list not
+    reallocated); the caller frees them after the lock."""
+    var held = List[Int](capacity=_HANDLES)
+    for k in range(len(slot[].handles)):  # driver-loop: five resident state handles
+        held.append(slot[].handles[k])
+        slot[].handles[k] = -1
+    return held^
+
+
+def _release_or_owe(slot: _Slot) raises:
+    """XDECOMP_DEVICE_RELEASE (a refit's first step): this state's device copies freed now when no call runs on
+    it, else owed to the last running call (`_unpin`), which keeps reading live buffers until it ends."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var held = List[Int]()
+    var entry = entry_ref_unresolved()
+    shared_slot_lock(lock)
+    try:
+        if slot[].users > 0:
+            slot[].release_owed = True
+        else:
+            held = _take_handles(slot)
+            entry = slot[].handle_entry
+            slot[].handle_entry = entry_ref_unresolved()
+    finally:
+        shared_slot_unlock(lock)
+    if len(held) > 0:
+        _free_handles(entry, held, _pooled(slot[].kind()))
+
+
+def _publish_handle(slot: _Slot, k: Int, handle: Int, entry: EntryRef) raises -> Int:
+    """A device copy a query just made of slot `k` kept for the state's later calls, under the store's lock
+    (lane FZ). When another call running on this state at the same time kept one first (two first queries on
+    two threads), that one is returned and the caller frees `handle` (one copy kept, none leaked: the old
+    record's hold replaced its entry and the loser's capsule freed that buffer). Once per state and slot."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var kept = handle
+    shared_slot_lock(lock)
+    try:
+        if slot[].handles[k] >= 0:
+            kept = slot[].handles[k]
+        else:
+            slot[].handles[k] = handle
+            slot[].handle_entry = entry
+    finally:
+        shared_slot_unlock(lock)
+    return kept
+
+
+def _unpin(slot: _Slot) raises:
+    """The end of a call `_lookup` pinned: one call fewer in flight; the last one does a release owed meanwhile
+    (the device free after the lock, as `_lookup`'s)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var held = List[Int]()
+    var entry = entry_ref_unresolved()
+    shared_slot_lock(lock)
+    try:
+        slot[].users -= 1
+        if slot[].users == 0 and slot[].release_owed:
+            slot[].release_owed = False
+            held = _take_handles(slot)
+            entry = slot[].handle_entry
+            slot[].handle_entry = entry_ref_unresolved()
+    finally:
+        shared_slot_unlock(lock)
+    if len(held) > 0:
+        _free_handles(entry, held, _pooled(slot[].kind()))
 
 
 def _kind_name(kind: Int) -> String:
@@ -888,9 +997,13 @@ def _prepared(slot: _Slot, call: _Call, k: Int, block: Int, count: Int) raises -
     # One state is driven through one route (its plan's): the entry that
     # prepares is the entry that frees.
     var handle = IPCANativeDriver(call[].route.entry.call).prepare(_address(slot, block), count)
-    slot[].handles[k] = handle
-    slot[].handle_entry = call[].route.entry
-    return handle
+    if handle < 0:
+        return handle
+    # a concurrent first query of this state prepared one first (`_publish_handle`): ours goes now, unread
+    var kept = _publish_handle(slot, k, handle, call[].route.entry)
+    if kept != handle:
+        IPCANativeDriver(call[].route.entry.call).free(handle)
+    return kept
 
 
 def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -1573,16 +1686,16 @@ def _kit_gram(slot: _Slot, mut kit: DKit, wanted: Bool) -> Gram:
     return Gram(kit.add_device(slot[].handles[_KIT_GRAM], slot[].count, slot[].count))
 
 
-def _kit_keep_gram(slot: _Slot, call: _Call, mut kit: DKit, gram: Gram):
-    # The door's `_keep_gram`: a Gram RUN left on the device is kept.
+def _kit_keep_gram(slot: _Slot, call: _Call, mut kit: DKit, gram: Gram) raises:
+    # The door's `_keep_gram`: a Gram RUN left on the device is kept. A concurrent first keep on this state
+    # kept one first (`_publish_handle`): ours goes back to this kit's ledger, freed by its close as before.
     if gram.computed < 0 or slot[].handles[_KIT_GRAM] >= 0 or not kit.resident:
         return
     if (call[].route.flags & XDECOMP_ROUTE_POOL) == 0:
         return
     var handle = kit.release_device(gram.computed)
-    if handle >= 0:
-        slot[].handles[_KIT_GRAM] = handle
-        slot[].handle_entry = call[].route.entry
+    if handle >= 0 and _publish_handle(slot, _KIT_GRAM, handle, call[].route.entry) != handle:
+        kit.allocations.append(handle)
 
 
 @always_inline
@@ -2547,10 +2660,12 @@ def _rp_pool(slot: _Slot, call: _Call, k: Int, words: Int) raises -> Int:
         _ = decomp_table_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
         raise error^
     # One state is driven through one route (its plan's): the entry that
-    # uploads is the entry that frees.
-    slot[].handles[k] = handle
-    slot[].handle_entry = entry
-    return handle
+    # uploads is the entry that frees. A concurrent first upload kept first: ours goes now (no kernel read it).
+    var kept = _publish_handle(slot, k, handle, entry)
+    if kept != handle:
+        var ids: List[Int] = [handle]
+        _ = decomp_table_call(entry, XD_DEV_FREE, List[Int](), ids, List[Float64]())
+    return kept
 
 
 def _query_rp(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -3389,9 +3504,8 @@ def _query_als(slot: _Slot, call: _Call) raises:
             if computed and kit.resident and (call[].route.flags & XDECOMP_ROUTE_POOL) != 0:
                 # the door's `decomp_door_resident_keep` of the unit: a device result is kept for the next call
                 var handle = kit.release_device(unit)
-                if handle >= 0:
-                    slot[].handles[_ALS_UNIT] = handle
-                    slot[].handle_entry = call[].route.entry
+                if handle >= 0 and _publish_handle(slot, _ALS_UNIT, handle, call[].route.entry) != handle:
+                    kit.allocations.append(handle)  # a concurrent first keep won: freed by this kit's close
         # PACK's one write per array (the door's `_topn_pack`), into the caller's stores
         var c = top.count
         if c > table[2]:
@@ -3837,7 +3951,26 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    if operation == MEMBER_OP_EXPORT and (call[].flags & XDECOMP_DEVICE_RELEASE) != 0:
+        # a refit about to allocate: this held state's device copies go now, or when the last call still
+        # running on it ends (THE REFIT RELEASE); a later query re-uploads
+        _release_or_owe(_Slot(unsafe_from_address=_lookup(call[].state, False)))
+        return 0
+    # A call on the pool route of a kind a refit releases is counted in flight (one lock word more per call,
+    # none on a host image or another kind) so that release never frees a buffer it reads.
+    var pool_route = (call[].route.flags & XDECOMP_ROUTE_POOL) != 0
+    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False, pool_route))
+    var pinned = pool_route and _refit_released(slot[].kind())
+    try:
+        _xdecomp_operate(operation, slot, call)
+    finally:
+        if pinned:
+            _unpin(slot)
+    return 0
+
+
+def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
+    """A state's operation (`_xdecomp_member` after its lookup)."""
     var kind = slot[].kind()
     if operation == MEMBER_OP_FIT:
         if kind == XDECOMP_KIND_NMF:
@@ -3941,16 +4074,11 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         else:
             _query(slot, call, inverse)
     elif operation == MEMBER_OP_EXPORT:
-        if (call[].flags & XDECOMP_DEVICE_RELEASE) != 0:
-            # a refit about to allocate: this held state's device copies go first (re-uploaded by a later query)
-            _release(slot)
-        else:
-            _export(slot, call)
+        _export(slot, call)  # (XDECOMP_DEVICE_RELEASE is answered by `_xdecomp_member` before the lookup)
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call)
     else:
         member_unsupported(_name(slot), operation)
-    return 0
 
 
 def xdecomp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -101,8 +101,7 @@ from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_ISO_FIT, MANI_OPN
 from bindings.operation_names_mani import MANI_OPN_FAMILY_MANI_MDS_FIT
 from bindings.mani_decomp_native_door import mani_iso_plan, mani_lle_plan, _mani_check
 from bindings.classical_attributes_door import classical_connect_numpy
-from bindings.member_held_owner_unpack import MemberHeldOwner, MEMBER_HELD_SLOT
-from bindings.py_model_records import records_get, RECORDS_PREPARED
+from bindings.member_held_owner_unpack import MemberHeldOwner
 from core.array_metadata import ArrayMetadata
 from bindings.family_common_unpack import family_repr
 from bindings.mani_decomp_native_door import _mani_metric, _mani_truth, _mani_eq, _mani_int, _mani_float, _mani_seed
@@ -188,7 +187,7 @@ from bindings.py_balanced import py_fields, py_type
 from bindings.decomp_owner_common_unpack import decomp_attr
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
-    member_held_object_view, member_held_object_extra,
+    member_held_object_view, member_held_object_extra, member_held_refit_view,
 )
 from bindings.member_view_array_pack import member_view_array, member_view_native_array
 from bindings.decomp_owner_common_unpack import decomp_check
@@ -2366,20 +2365,22 @@ def _refit_release_device(model: PythonObject, kind: Int) raises:
     `decomp_resident_drop(model)`): the device copies of the state `model` holds now (its held owner, any route)
     are released (XDECOMP_DEVICE_RELEASE), so the new fit allocates with no old copy beside it, the old door's
     peak. The old state stays held and fitted on its host words: a refit that fails leaves the model as the old
-    door left it (fitted, its next query uploading again). No held state, or one of another kind: nothing. One
-    record read per fit."""
-    var record = records_get(RECORDS_PREPARED, model, MEMBER_HELD_SLOT)
-    if record is None:
+    door left it (fitted, its next query uploading again). A query still running on that state on another
+    thread keeps reading live copies: the member frees them when it ends (core/xdecomp_member.mojo THE REFIT
+    RELEASE), as the old record entry that query held kept its buffer. No held state, or one of another kind:
+    nothing. One record read per fit, through the view hold (`member_held_refit_view`, lane FZ: the door keeps
+    and reads no record of its own)."""
+    var held = member_held_refit_view(model)
+    if not held.published or held.state == 0:
         return
-    var native = record.downcast_value_ptr[MemberHeldOwner]()
-    if native[].plan.family != MEMBER_FAMILY_XDECOMP or native[].plan.kind != kind:
+    if held.plan.family != MEMBER_FAMILY_XDECOMP or held.plan.kind != kind:
         return
-    if (native[].plan.route.flags & XDECOMP_ROUTE_POOL) == 0:
+    if (held.plan.route.flags & XDECOMP_ROUTE_POOL) == 0:
         return
-    var call = MemberCall(native[].plan.route, native[].state)
+    var call = MemberCall(held.plan.route, held.state)
     call.flags = XDECOMP_DEVICE_RELEASE
-    _ = member_call(native[].plan.member, MEMBER_OP_EXPORT, call)
-    _ = record  # the owner (and so its state) stays alive through the call above
+    _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
+    _ = held.keeper  # the owner (and so its state) stays alive through the call above
 
 
 def _table_public_plan(model: PythonObject, kind: Int, count: Int, entries: PythonObject, mode: PythonObject,
@@ -3277,7 +3278,7 @@ def nmf_public_transform(model: PythonObject, source: PythonObject, context: Pyt
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var connection = nmf_route(model, fields, mode, context, NMF_CAP_FIT, "x_decomp_nmf_fit")
     # the twelve words on this frame (no heap): [0] kind, [1] [2] unused by a transform
-    var words = InlineArray[Float64, XDECOMP_NMF_PARAM_COUNT](fill=-1.0)
+    var words = Array[Float64, XDECOMP_NMF_PARAM_COUNT](fill=-1.0)
     words[0] = Float64(XDECOMP_KIND_NMF)
     var words_at = Int(words.unsafe_ptr())
     _nmf_settings(fields, seed, options.solver, options.beta, context, _NMF_WORDS(unsafe_from_address=words_at))
@@ -3539,7 +3540,7 @@ def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, 
         # the member keeps their device copies (`_kit_operand`): frozen at the first query, as the old door
         _query_freeze(py_item(fields, nk[].k_location_))
         _query_freeze(py_item(fields, nk[].k__precision))
-    var offset = InlineArray[Float64, 1](fill=0.0)
+    var offset = Array[Float64, 1](fill=0.0)
     var call = MemberCall(held.plan.route, held.state)
     call.x = MemberMatrix(Int(py=classical_address(x)), n, Int(py=x.shape[1]))
     call.flags = MEMBER_STATE_UNTESTED
@@ -3701,7 +3702,7 @@ def _lda_project(model: PythonObject, fields: PythonObject, x: PythonObject, op:
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var entries = decomp_entries_routed(model, fields, mode, context)
     _ = decomp_int(py_item(fields, nk[].k_n_components))  # the old `_run`'s read and refusal (the rows come from components_)
-    var words = InlineArray[Float64, XDECOMP_LDA_CALL_WORDS](fill=0.0)
+    var words = Array[Float64, XDECOMP_LDA_CALL_WORDS](fill=0.0)
     words[0] = Float64(XDECOMP_KIND_LDA)
     words[17] = 1.0 if flag else 0.0
     var words_at = Int(words.unsafe_ptr())
@@ -3790,7 +3791,7 @@ def lda_public_partial_fit(model: PythonObject, source: PythonObject, context: P
     var total = decomp_float(py_item(fields, nk[].k_total_samples))
     var mode = decomp_attr(model, fields, "numeric_mode_")
     var entries = decomp_entries_routed(model, fields, mode, context)
-    var words = InlineArray[Float64, XDECOMP_LDA_PARTIAL_WORDS](fill=0.0)
+    var words = Array[Float64, XDECOMP_LDA_PARTIAL_WORDS](fill=0.0)
     words[0] = Float64(XDECOMP_KIND_LDA)
     words[1] = Float64(decomp_int(py_item(fields, nk[].k_n_components)))
     words[17] = 1.0 if fresh else 0.0
@@ -4101,7 +4102,7 @@ def ipca_public_partial_fit(model: PythonObject, source: PythonObject, context: 
     var plan = _ipca_public_plan(model, fields, connection, provider, context)
     var params: List[Float64] = [Float64(XDECOMP_KIND_IPCA), Float64(requested), 0.0, -1.0]
     plan.params = params^
-    var words = InlineArray[Float64, XDECOMP_IPCA_PARTIAL_WORDS](fill=0.0)
+    var words = Array[Float64, XDECOMP_IPCA_PARTIAL_WORDS](fill=0.0)
     words[0] = Float64(requested)
     words[1] = Float64(seen)
     words[2] = Float64(previous)
@@ -4136,7 +4137,7 @@ def ipca_public_query(model: PythonObject, x: AdmittedX, inverse: Bool, context:
     var features = Int(py=shape[1])
     var whiten = decomp_truth(_ipca_attr(model, fields, nk[].k_whiten), context)
     var dst = ipca_f32(x.rows, features if inverse else count, context, nk)
-    var words = InlineArray[Float64, XDECOMP_IPCA_PARAM_COUNT](fill=-1.0)
+    var words = Array[Float64, XDECOMP_IPCA_PARAM_COUNT](fill=-1.0)
     words[0] = Float64(XDECOMP_KIND_IPCA)
     words[2] = 1.0 if whiten else 0.0
     var call = MemberCall(held.plan.route, held.state)
@@ -4499,7 +4500,7 @@ def dl_public_query(model: PythonObject, source: PythonObject, spca: Bool, inver
     var atoms = Int(py=shape[0])
     var features = Int(py=shape[1])
     # the call's parameter words on this frame (no heap): 23 covers every kind's count
-    var words = InlineArray[Float64, XDECOMP_DL_PARAM_COUNT](fill=0.0)
+    var words = Array[Float64, XDECOMP_DL_PARAM_COUNT](fill=0.0)
     words[0] = Float64(kind)
     var cols = features if inverse else atoms
     if spca:
@@ -4644,7 +4645,7 @@ def coder_public_query(model: PythonObject, source: PythonObject, inverse: Bool,
     var width = Int(py=x.shape[1])
     var atoms = Int(held.plan.params[9]) if served else Int(py=dictionary.shape[0])
     var features = Int(held.plan.params[10]) if served else Int(py=dictionary.shape[1])
-    var words = InlineArray[Float64, XDECOMP_CODER_PARAM_COUNT](fill=0.0)
+    var words = Array[Float64, XDECOMP_CODER_PARAM_COUNT](fill=0.0)
     words[0] = Float64(XDECOMP_KIND_CODER)
     var cols = features if inverse else atoms
     if inverse:
@@ -4916,7 +4917,7 @@ def lle_public_transform(model: PythonObject, settings: ManifoldSettings, args: 
         held.published = True
     var rows = x.source.rows
     var width = Int(held.plan.params[6])
-    var words = InlineArray[Float64, XDECOMP_LLE_PARAM_COUNT](fill=0.0)
+    var words = Array[Float64, XDECOMP_LLE_PARAM_COUNT](fill=0.0)
     words[0] = Float64(XDECOMP_KIND_LLE)
     words[5] = Float64(nn)
     words[7] = reg
@@ -5174,7 +5175,7 @@ def iso_public_reconstruction_error(model: PythonObject, settings: ManifoldSetti
     """`Isomap.reconstruction_error()` by the held state (XDECOMP_ISO_RECON)."""
     _mani_check(model, settings.values, "embedding_m_")
     var held = _iso_public_held(model, settings, args, context)
-    var error = InlineArray[Float64, 1](fill=0.0)
+    var error = Array[Float64, 1](fill=0.0)
     var call = MemberCall(held.plan.route, held.state)
     call.flags = XDECOMP_ISO_RECON
     call.dst = MemberMatrix(Int(error.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -5613,7 +5614,7 @@ def als_public_query(model: PythonObject, similar: Bool, args: PythonObject, con
         if not similar:
             _query_freeze(py_item(fields, nk[].k_user_factors))
         _query_freeze(py_item(fields, nk[].k_item_factors))
-    var words = InlineArray[Float64, XDECOMP_ALS_QUERY_WORDS](fill=0.0)
+    var words = Array[Float64, XDECOMP_ALS_QUERY_WORDS](fill=0.0)
     var index = kit_int(args[0])
     var count_arg = args[1] if similar else args[2]
     var count = kit_int(count_arg)
