@@ -636,20 +636,35 @@ def _cat_state(plan: MemberPlan, fields: PythonObject, context: PythonObject) ra
             raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate "
                         + "arguments before using this estimator.")
     var bi = builtin_types()
-    if py_type(fields["n_features_in_"]) is not bi[].t_int or py_type(fields["_cmax"]) is not bi[].t_int:
-        raise Error("TypeError: " + who + " n_features_in_ and _cmax must be native integers")
+    if py_type(fields["n_features_in_"]) is not bi[].t_int:
+        raise Error("TypeError: " + who + " n_features_in_ must be a native integer")
     var d = Int(py=fields["n_features_in_"])
+    # `_cmax` and n_categories_ as the old partial_fit read them (f2ed0dbf1e bindings/prep_classify_native_door.mojo
+    # `_cat_fit_programs` :908-920, `_ncat_address` :218-237): `Int(py=...)` of the field (any integer object) and
+    # the counts of any integer sequence of `d` entries (the field's own words when a C-order int64 vector). Before
+    # (w7 round 2, R2-SVM) a NumPy-int `_cmax` or an int32 / list n_categories_ (an assigned field) refused this
+    # import, so a partial_fit after an unpickle or clone of such a model refused where the old door merged.
     var cmax = Int(py=fields["_cmax"])
     var K = Int(py=f32_input(fields["class_log_prior_"], context).size)
     if d < 1 or K < 1 or cmax < 1:
         raise Error("ValueError: " + who + " does not hold a fitted state")
     var given = fields["n_categories_"]
-    if Int(py=given.size) != d or String(py=given.dtype) != "<i8":
-        raise Error("ValueError: " + who + " n_categories_ does not hold one int64 count per feature")
-    var source = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(given)))
     var categories = List[Float64](capacity=d)
-    for j in range(d):  # driver-loop: over the feature columns (model structure)
-        categories.append(Float64(source[j]))
+    var direct = False
+    if py_type(given) is not bi[].t_list and py_type(given) is not bi[].t_tuple:
+        direct = (classical_dtype_str(given, context) == "<i8" and Int(py=given.ndim) == 1
+                  and Int(py=given.size) == d and classical_c_order(given, context))
+    if direct:
+        var source = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(given)))
+        for j in range(d):  # driver-loop: over the feature columns (model structure)
+            categories.append(Float64(source[j]))
+    else:
+        var counts = float_list(given, context)
+        if len(counts) != d:
+            raise Error("ValueError: mojolearn: CategoricalNB n_categories_ has " + String(len(counts))
+                        + " entries for " + String(d) + " features")
+        for j in range(d):  # driver-loop: over the feature columns (model structure)
+            categories.append(Float64(Int(counts[j])))
     _ = given  # the counts are read above
     var scalars: List[Float64] = [Float64(d), Float64(K), Float64(cmax)]
     var call = member_new(plan)
