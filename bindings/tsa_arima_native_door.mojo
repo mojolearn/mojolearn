@@ -40,15 +40,19 @@ from bindings.admitted_sequence_door import admitted_array_f32
 from bindings.tsa_arima_route_unpack import arima_route
 from bindings.tsa_hw_route_unpack import TsaHwCall
 from core.arima_run import (
-    arima_fit_run, arima_ic_run, arima_route_fits, arima_route_has_ic, arima_route_resident,
+    arima_ic_run, arima_route_fits, arima_route_has_ic, arima_route_resident,
 )
 from core.device_route import DeviceRoute, DEVICE_INSTALL
-from bindings.member_held_view_door import member_held_view, member_held_view_keep, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_view, member_held_view_keep, member_held_route_plan, MEMBER_HELD_UNKEYED,
+)
+from bindings.member_held_owner_unpack import MemberHeldOwner, member_held_type_ready
+from bindings.member_view_array_pack import member_view_native_array
 from bindings.p3nc_fitted_freeze_unpack import fitted_is_freezable_any, fitted_freeze_any
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, member_resolve_family,
     MEMBER_OP_IMPORT, MEMBER_OP_PREDICT, MEMBER_SERIES_MAJOR, MEMBER_PREDICT_SPAN, MEMBER_IMPORT_DONE,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64,
+    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
 )
 from core.member_families import MEMBER_FAMILY_FORECAST
 from bindings.tsa_keys_unpack import tsa_keys
@@ -160,12 +164,8 @@ def _copy_block(source: PythonObject, offset: Int, count: Int, code: String, typ
                 shape: PythonObject, context: PythonObject) raises -> PythonObject:
     """A copy of `count` items (of `width` bytes) of `source` from item
     `offset`, as an Array of `shape` (the Python body's slice or reshape)."""
-    var out = tsa_array(code, typestr, shape, count, width, context)
-    if count > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out))),
-               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(source)) + width * offset),
-               count=count * width)
-        _ = out  # keep the Python object alive through the native call above
+    var out = _copy_words(Int(py=classical_address(source)), offset, count, code, typestr, width, shape, context)
+    _ = source  # read through its address above
     return out
 
 
@@ -182,6 +182,19 @@ def arima_fit_routed(model: PythonObject, args: PythonObject, context: PythonObj
 
 def _arima_fit(model: PythonObject, args: PythonObject, context: PythonObject, routed: Bool,
                given_route: DeviceRoute, given_owner: PythonObject) raises -> PythonObject:
+    """`ARIMA.fit` on THE MEMBER (lane typed-core-L7, wave 5): UNPACK (the door's, in its order: the series,
+    the order, the regressors, k, method, maxiter, the route and its fit refusal, the method code) -> NEW + FIT
+    of the ARIMA member with MEMBER_SERIES_MAJOR (tsa/forecast_member.mojo `_fit_major`: the door's
+    `arima_fit_run`, moved; `_y` and `_exog` borrowed, no copy), the GIL released as the door released it ->
+    PACK (`_adopt_state`: params_, x_, x0_ are views of the state's blocks, pinned by its owner; the rest the
+    door's copies). Deleted: the door's fit RUN and its six output arrays (the state's
+    blocks replace them; recoverable at bc608bea74). `_adopt` stays for AutoARIMA's search-block reuse
+    (bindings/tsa_autoarima_native_door.mojo `_adopt_reuse`: arrays gathered from a search block).
+
+    Per site: loop = one public fit (AutoARIMA: one per candidate model of its search); old = 6 array
+    allocations, the fit, 7 copies, the commit; new = the same UNPACK, `member_new` (one store lock), the fit
+    into 6 state lists (the same allocations), 6 EXPORT calls, one owner object (no record), 3 view Arrays (no
+    copy), the same 5 copies and the commit."""
     var nk = tsa_keys()
     var fields = _fields(model)
     var series = _series_major(args[0], context)
@@ -192,9 +205,7 @@ def _arima_fit(model: PythonObject, args: PythonObject, context: PythonObject, r
     var order = _order(fields, context)
     var ex = PythonObject(None)
     var n_exog = 0
-    if args[1] is None:
-        ex = _no_exog(context)
-    else:
+    if args[1] is not None:
         var e = _exog_array(args[1], batch, n_obs, y_ndim, "exog", context)
         ex = e[0]
         n_exog = Int(py=e[1])
@@ -206,52 +217,114 @@ def _arima_fit(model: PythonObject, args: PythonObject, context: PythonObject, r
         raise Error("TypeError: ARIMA method requires an exact string")
     var maxiter = _integer(py_item(fields, nk[].k_maxiter), context)
     var big_n = order[0] + order[2] + order[3] + order[5] + k + n_exog + 1
-    var total = batch * big_n
-    var params = tsa_array("f", "<f4", Python.tuple(batch, big_n), total, 4, context)
-    var x = tsa_array("f", "<f4", Python.tuple(batch, big_n), total, 4, context)
-    var x0 = tsa_array("f", "<f4", Python.tuple(batch, big_n), total, 4, context)
-    var stats = tsa_array("f", "<f4", Python.tuple(2 * batch), 2 * batch, 4, context)
-    var flags = tsa_array("i", "<i4", Python.tuple(2 * batch), 2 * batch, 4, context)
-    var ics = tsa_array("d", "<f8", Python.tuple(2 * batch), 2 * batch, 8, context)
-    var pens = _penalties(order, big_n, n_obs)
     var call = TsaHwCall(given_route, given_owner)
     if not routed:
         call = arima_route(model, fields, context, _b())
-    var route = call.route
-    if not arima_route_fits(route):
+    if not arima_route_fits(call.route):
         raise Error("AttributeError: the ARIMA binding has no arima_fit")
     var method_code = Int(py=py_item(context, nk[].k_arima_methods)[method])
-    var arr_address = Int(py=classical_address(arr))
-    var ex_address = Int(py=classical_address(ex))
-    var params_address = Int(py=classical_address(params))
-    var x_address = Int(py=classical_address(x))
-    var x0_address = Int(py=classical_address(x0))
-    var stats_address = Int(py=classical_address(stats))
-    var flags_address = Int(py=classical_address(flags))
-    var ics_address = Int(py=classical_address(ics))
-    var written = 0
-    var py = Python()
+    var plan = _arima_plan(model, call, context, order, k)
+    plan.params[9] = Float64(method_code)
+    plan.params[10] = Float64(maxiter)
+    var fit = member_new(plan)
     try:
+        fit.flags = MEMBER_SERIES_MAJOR
+        fit.y = MemberMatrix(Int(py=classical_address(arr)), batch, n_obs)
+        if n_exog > 0:
+            fit.x = MemberMatrix(Int(py=classical_address(ex)), batch * n_obs, n_exog)
+        var py = Python()
         with GILReleased(py):
-            written = arima_fit_run(route, arr_address, ex_address, params_address, x_address, x0_address,
-                                    stats_address, flags_address, ics_address, batch, n_obs, order, k, n_exog,
-                                    method_code, maxiter, pens[0], pens[1])
-    finally:
-        _ = ex  # keep the Python object alive through the native call above
-        _ = arr  # keep the Python object alive through the native call above
-        _ = x0  # keep the Python object alive through the native call above
-        _ = x  # keep the Python object alive through the native call above
-        _ = params  # keep the Python object alive through the native call above
-        _ = ics  # keep the Python object alive through the native call above
-        _ = flags  # keep the Python object alive through the native call above
-        _ = stats  # keep the Python object alive through the native call above
-        _ = call.owner  # the route owner pins the image through the call
-    if written != total:
-        raise Error("RuntimeError: " + _A + "the fit wrote " + String(written) + " parameters, batch_size * N is "
-                    + String(total) + "; this side and arima/estimator.mojo disagree about ARIMAOrder.complexity()")
-    _adopt(model, fields, arr, Bool(py=series[3]), y_ndim, batch, n_obs, ex, n_exog, big_n, params, x, x0, stats,
-           flags, ics, context, route, call.owner)
+            _ = member_call(plan.member, MEMBER_OP_FIT, fit)
+    except error:
+        member_free(plan, fit)
+        raise error^
+    _ = call.owner  # the route owner pins the image through the call
+    _adopt_state(model, fields, arr, Bool(py=series[3]), y_ndim, batch, n_obs, ex, n_exog, big_n, plan, fit.state,
+                 call, context)
     return model
+
+
+def _copy_words(address: Int, offset: Int, count: Int, code: String, typestr: String, width: Int,
+                shape: PythonObject, context: PythonObject) raises -> PythonObject:
+    """A copy of `count` items (of `width` bytes) at `address` from item `offset`, as an Array of `shape`: the
+    one body of `_copy_block` (an Array's words) and of the fit PACK's copies from the state's blocks."""
+    var out = tsa_array(code, typestr, shape, count, width, context)
+    if count > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(out))),
+               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address + width * offset),
+               count=count * width)
+        _ = out  # keep the Python object alive through the native call above
+    return out
+
+
+def _adopt_state(model: PythonObject, fields: PythonObject, arr: PythonObject, copied: Bool, y_ndim: Int,
+                 batch: Int, n_obs: Int, ex: PythonObject, n_exog: Int, big_n: Int, plan: MemberPlan, state: Int,
+                 call: TsaHwCall, context: PythonObject) raises:
+    """`ARIMA._adopt_fit` (PACK) from the fitted member `state`: its owner first (UNKEYED, in no record: the
+    first predict misses and imports its own state, freezing what the door's first predict froze, as the old
+    resident record's mint did; the owner pins the route image, `_y` and `_exog`, which the state borrows,
+    and frees the state when the last view dies), then params_, x_,
+    x0_ as writable views of its blocks (pinned by it: the door's fresh writable arrays, no copy), then the
+    door's copies (n_iter_, retcode_, llf_ widened, fx_, aic_, bic_) from the state's blocks, committed as
+    the door committed them."""
+    var nk = tsa_keys()
+    var pins = Python.tuple(call.owner, arr, ex) if n_exog > 0 else Python.tuple(call.owner, arr)
+    # The owner of the fitted state, UNKEYED (its key list is the hold's MEMBER_HELD_UNKEYED: no predict hits
+    # it) and kept in no record: it lives as long as a published view pins it. An AutoARIMA search fits one
+    # model per candidate and reads its llf_ (providers/python/autoarima_search_pyapi_door.mojo): a record
+    # write per candidate would add a weak side record the door never made.
+    if not member_held_type_ready():
+        var free = MemberCall(plan.route, state)
+        member_free(plan, free)
+        raise Error("ImportError: mojolearn: the held member state type is not loaded "
+            + "(the runtime classical host image registers it)")
+    var unkeyed: List[Int] = [MEMBER_HELD_UNKEYED]
+    var owner = PythonObject(alloc=MemberHeldOwner(plan.copy(), state, call.owner, context, pins, unkeyed^,
+                                                   List[Float64]()))
+    var out = MemberCall(plan.route, state)
+    out.block = MEMBER_BLOCK_FAMILY + 2
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+    var params = member_view_native_array(owner, out.dst.data, batch, big_n, "<f4", context)
+    out.block = MEMBER_BLOCK_FAMILY + 3
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+    var x = member_view_native_array(owner, out.dst.data, batch, big_n, "<f4", context)
+    out.block = MEMBER_BLOCK_FAMILY + 4
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+    var x0 = member_view_native_array(owner, out.dst.data, batch, big_n, "<f4", context)
+    out.block = MEMBER_BLOCK_FAMILY + 5
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+    var stats_at = out.dst.data
+    out.block = MEMBER_BLOCK_FAMILY + 6
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+    var flags_at = out.dst.data
+    out.block = MEMBER_BLOCK_FAMILY + 7
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, out)
+    var ics_at = out.dst.data
+    var updates = Python.dict()
+    py_setitem(updates, nk[].k_input_copied_, copied)
+    py_setitem(updates, nk[].k_batch_size_, batch)
+    py_setitem(updates, nk[].k_n_obs_, n_obs)
+    py_setitem(updates, nk[].k__y, arr)
+    py_setitem(updates, nk[].k__y_ndim, y_ndim)
+    py_setitem(updates, nk[].k_n_exog_, n_exog)
+    py_setitem(updates, nk[].k_complexity_, big_n)
+    py_setitem(updates, nk[].k__exog, ex if n_exog else PythonObject(None))
+    py_setitem(updates, nk[].k_params_, params)
+    py_setitem(updates, nk[].k_x_, x)
+    py_setitem(updates, nk[].k_x0_, x0)
+    py_setitem(updates, nk[].k_n_iter_, _copy_words(flags_at, 0, batch, "i", "<i4", 4, Python.tuple(batch), context))
+    py_setitem(updates, nk[].k_retcode_, _copy_words(flags_at, batch, batch, "i", "<i4", 4, Python.tuple(batch), context))
+    # llf_ = stats[:batch].astype("<f8"): each float32 widened exactly
+    var llf = tsa_array("d", "<f8", Python.tuple(batch), batch, 8, context)
+    xseq_widen_f32_f64(_F32P(unsafe_from_address=stats_at),
+                       MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(llf))), batch)
+    _ = llf  # keep the Python object alive through the native call above
+    py_setitem(updates, nk[].k_llf_, llf)
+    py_setitem(updates, nk[].k_fx_, _copy_words(stats_at, batch, batch, "f", "<f4", 4, Python.tuple(batch), context))
+    py_setitem(updates, nk[].k_aic_, _copy_words(ics_at, 0, batch, "d", "<f8", 8, Python.tuple(batch), context))
+    py_setitem(updates, nk[].k_bic_, _copy_words(ics_at, batch, batch, "d", "<f8", 8, Python.tuple(batch), context))
+    forecast_commit(fields, updates, py_item(context, nk[].k_tsa_owner_context))
+    _ = owner  # the owner (the state, every block read above) outlives the copies
 
 
 def _adopt(model: PythonObject, fields: PythonObject, arr: PythonObject, copied: Bool, y_ndim: Int, batch: Int,
