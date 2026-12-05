@@ -37,7 +37,7 @@ member's programs run X's words on the image.
 """
 from std.memory import unsafe_memcpy
 from std.python import Python, PythonObject
-from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_contains, py_fields, py_get
+from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_fields, py_get
 from bindings.prep_keys_unpack import prep_keys
 from bindings.py_scalars import builtin_types
 from bindings.native_loaded_module_door import native_loaded_module
@@ -277,9 +277,8 @@ def select_public_transform(model: PythonObject, kind: Int, values: PythonObject
     words and order (the class name is built in a refusal only, as the door's)."""
     var fields = py_fields(model)
     var x = prep_record_x(values)
-    # UNPACK, in the door's `_select_keep` order: fitted, the width, the current kept columns, none kept.
-    if not py_contains(fields, "n_features_in_"):
-        raise Error("RuntimeError: mojolearn: this " + _name(model) + " instance is not fitted yet")
+    # UNPACK, in the door's `_select_keep` order: (fitted: the caller's check, bindings/prep_stateless_native_door.mojo
+    # :139, made once per call; audit A6 removed a second one here), the width, the current kept columns, none kept.
     var d = x.cols
     var fitted = fields["n_features_in_"]
     var bt = builtin_types()

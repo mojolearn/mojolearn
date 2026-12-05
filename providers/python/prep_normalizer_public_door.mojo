@@ -17,8 +17,8 @@ replaced here.
           on an image with the output region.
   PACK    the door's `xprep_take` at the layout's output word (a view of a large mapped arena, else one copy).
 
-THE BLOCK LIST of Normalizer: no fitted array; `n_features_in_` -> SCALARS[0] (a word, compared). The constant
-`_NO_ARRAY` stands in for the one view the hold needs (as Binarizer). The plan key is the `numeric_mode_` object the
+THE BLOCK LIST of Normalizer: no fitted array; `n_features_in_` -> SCALARS[0] (a word, compared): THE NO-ARRAY FORM
+(`member_held_scalars_keep` / `member_held_scalars`, as Binarizer; wave 6). The plan key is the `numeric_mode_` object the
 fit stored (the door selected its entries from it on every call, and `_native_entries` returns a fresh copy, so the
 copy cannot key the hold); a changed mode object misses once and re-holds. A MISS imports the width once
 (`prep_stateless_state`). Without the owner type loaded each transform imports once and frees.
@@ -29,7 +29,7 @@ from std.python import Python, PythonObject
 from bindings.py_balanced import py_item
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import member_held_scalars_keep, member_held_scalars, member_held_route_plan
 from bindings.classical_arrays_door import classical_address
 from bindings.x_prep_native_owner_door import xprep_take
 from core.member_abi import (
@@ -40,9 +40,6 @@ from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_member import PREP_KIND_NORMALIZER, prep_dst_arena
 from providers.python.member_prep_route_unpack import prep_stateless_admit_on, prep_stateless_state
 from providers.python.prep_binarizer_public_door import prep_stateless_member_call, prep_stateless_dst
-
-#: The view word of an estimator with no fitted array; never an address.
-comptime _NO_ARRAY = 1
 
 
 def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries: PythonObject,
@@ -65,9 +62,8 @@ def _plan(model: PythonObject, fields: PythonObject, mode: PythonObject, entries
 def _keep(model: PythonObject, mode: PythonObject, entries: PythonObject, context: PythonObject, plan: MemberPlan,
     state: Int, d: Int) raises -> PythonObject:
     """Hand `state` to the estimator's held owner (one record write; it pins `entries`); the owner frees it."""
-    var views: List[Int] = [_NO_ARRAY]
     var words: List[Float64] = [Float64(d)]
-    return member_held_view_keep(model, mode, context, entries, plan, state, views^, words^)
+    return member_held_scalars_keep(model, mode, context, entries, plan, state, words^)
 
 
 def normalizer_member_fit(model: PythonObject, fields: PythonObject, mode: PythonObject, values: PythonObject,
@@ -103,9 +99,8 @@ def normalizer_member_fit(model: PythonObject, fields: PythonObject, mode: Pytho
 def normalizer_member_transform(model: PythonObject, fields: PythonObject, mode: PythonObject, values: PythonObject,
     n: Int, d: Int, code: Int, entries: PythonObject, context: PythonObject) raises -> PythonObject:
     """The RUN of the door's transform (it has refused an unfitted estimator and another width in its words)."""
-    var views: List[Int] = [_NO_ARRAY]
     var words: List[Float64] = [Float64(d)]
-    var held = member_held_view(model, mode, context, views, words)
+    var held = member_held_scalars(model, mode, context, words)
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper

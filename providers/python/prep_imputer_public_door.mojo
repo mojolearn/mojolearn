@@ -38,7 +38,10 @@ from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_field
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.scaler_lifecycle_native_door import scaler_entries
 from bindings.prep_encode_words_unpack import enc_caps, _missing_mark as enc_missing_mark
@@ -156,16 +159,21 @@ def _pack(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var statistics = PythonObject(None)
     var fill = PythonObject(None)
     if member_held_type_ready():
-        var views: List[Int] = [fill_address, Int(keep._obj_ptr), Int(indicator._obj_ptr)]
         var words: List[Float64] = [Float64(d)]
-        # `_keep` / `_indicator` are held by IDENTITY (their object addresses), so the owner pins both lists: while
-        # the owner lives no other object can take either address, so a hit can never be a different list placed
-        # at a freed list's address. The lists hold plain ints, never a view of this owner (no reference cycle).
-        var owner = member_held_view_keep(model, entries, run, Python.tuple(entries, keep, indicator), plan, state,
-                                          views^, words^)
+        # THE OBJECT FORM (wave 6): `_fill` keyed by (block address, the published view); `_keep` / `_indicator` by
+        # (0, identity) (recipe case (b): the user-visible lists are kept as they are, so the owner PINS both: while
+        # the owner lives no other object can take either identity). The lists hold plain ints, never a view of this
+        # owner (no reference cycle).
+        var owner = member_held_object_keep(model, entries, run, Python.tuple(entries, keep, indicator), plan, state,
+                                            words^)
         if not stats_kept:
             statistics = member_view_array(owner, stats_address, d, 0, "<f4", output_context)
         fill = statistics if shared else member_view_array(owner, fill_address, d, 0, "<f4", output_context)
+        var keys = List[Int](capacity=6)
+        member_held_key(keys, fill, fill_address)
+        member_held_key(keys, keep, 0)
+        member_held_key(keys, indicator, 0)
+        member_held_view_identify(owner, keys, List[Int]())
     else:
         if not stats_kept:
             statistics = _copy_words(stats_address, d, run)
@@ -227,10 +235,13 @@ def imputer_public_transform(model: PythonObject, values: PythonObject, run: Pyt
     var cols = kept + indicators
     var mark = enc_missing_mark(fields["missing_values"])
     var fill = fields["_fill"]
-    var views: List[Int] = [held_field_address(fill), Int(keep._obj_ptr), Int(indicator._obj_ptr)]
+    var keys = List[Int](capacity=6)
+    member_held_key(keys, fill, held_field_address(fill))
+    member_held_key(keys, keep, 0)
+    member_held_key(keys, indicator, 0)
     var words: List[Float64] = [Float64(x.cols)]
+    var held = member_held_object_view(model, entries, run, keys, words)
     _ = fill
-    var held = member_held_view(model, entries, run, views, words)
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper

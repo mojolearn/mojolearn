@@ -15,7 +15,8 @@ operations and calls these for its data operations; it decides and computes noth
           transport run and its direct entry). The member runs the door's routes: the direct fit
           (XP_MAXABS_FIT_DIRECT, `maxabs_fit_direct`) where the image ships it, else the x_prep program.
   PACK    `max_abs_` and `scale_` as VIEWS of the state's blocks (`member_view_array`, no copy) pinned by the owner
-          `member_held_view_keep` keeps in the estimator's record; the scalar attributes in the door's order; the
+          `member_held_object_keep` keeps in the estimator's record, keyed by the (data address, identity) of the
+          published `scale_` (THE OBJECT FORM, wave 6); the scalar attributes in the door's order; the
           output array (`xprep_storage` / `xprep_take`, the door's type).
 
 THE BLOCK LIST of MaxAbsScaler: `scale_` -> PREP_BLOCK_SCALE (a view, compared: the door's transform read it by
@@ -36,7 +37,10 @@ from bindings.classical_arrays_door import classical_address
 from providers.python.member_held_field_unpack import held_field_address
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_key,
+    member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.scaler_lifecycle_native_door import scaler_entries, scaler_requested_mode
@@ -129,15 +133,20 @@ def _maxabs_pack_views(model: PythonObject, fields: PythonObject, run: PythonObj
         raise error^
     var repoint_max = fit or py_get(fields, "max_abs_") is not None
     var repoint_scale = fit or py_get(fields, "scale_") is not None
-    # The held views are the field addresses the next transform reads: the new block, or 0 for a None scale_.
-    var views: List[Int] = [scale_address if repoint_scale and scale_words > 0 else 0]
+    # THE OBJECT FORM (wave 6, w5-hold-key-RESULT.md recipe): the held key is the (data address, identity) of the
+    # scale_ the next transform reads: the new view, or None (address 0) for a None scale_.
     var words: List[Float64] = [Float64(d)]
-    var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
     var output_context = py_item(run, "output_context")
     if repoint_max:
         py_setitem(fields, "max_abs_", member_view_array(owner, max_address, d, 0, "<f4", output_context))
+    var scale_object = PythonObject(None)
     if repoint_scale:
-        py_setitem(fields, "scale_", member_view_array(owner, scale_address, d, 0, "<f4", output_context))
+        scale_object = member_view_array(owner, scale_address, d, 0, "<f4", output_context)
+        py_setitem(fields, "scale_", scale_object)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, scale_object, scale_address if repoint_scale and scale_words > 0 else 0)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, "n_features_in_", d)
         py_setitem(fields, "n_samples_seen_", seen)
@@ -234,10 +243,12 @@ def maxabs_public_transform(model: PythonObject, fields: PythonObject, source: P
     var entries = scaler_entries(model, py_item(fields, "numeric_mode_"), run)
     var x = prep_public_x(source, entries, run)
     var scale = py_item(fields, "scale_")
-    var views: List[Int] = [held_field_address(scale)]
+    var scale_at = held_field_address(scale)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, scale, scale_at)
     var words: List[Float64] = [Float64(read_int_or(py_item(fields, "n_features_in_"), builtin_types(), -1))]
+    var held = member_held_object_view(model, entries, run, keys, words)
     _ = scale
-    var held = member_held_view(model, entries, run, views, words)
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper
@@ -256,7 +267,7 @@ def maxabs_public_transform(model: PythonObject, fields: PythonObject, source: P
         # The door's `_maxabs_apply` storage (lane pyout-w4e-L6): its arena (`xprep_storage(host)` of
         # maxabs_apply_plan: X, scale_, the output) handed as `dst` under MEMBER_DST_ARENA, so the member runs there
         # and copies nothing; a large output on an image with the output region keeps the door's n x d output store.
-        var layout = prep_dst_arena(PREP_KIND_MAXABS, x.rows, x.cols, views[0] != 0, plan.route.flags)
+        var layout = prep_dst_arena(PREP_KIND_MAXABS, x.rows, x.cols, scale_at != 0, plan.route.flags)
         var call = member_call_of(plan, state)
         # (past the Int32 bound, layout.out -1: the member refuses before it touches dst; one word, nothing written)
         var dst = xprep_storage(layout.words if layout.words > 0 else (1 if layout.out < 0 else x.rows * x.cols), run)

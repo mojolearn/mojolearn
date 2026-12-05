@@ -18,8 +18,8 @@ public lifecycle around these (lifecycle_begin / end / complete / result) and de
           output word: a view of a large mapped arena, else one copy, by the door's own thresholds).
 
 THE BLOCK LIST of Binarizer: no fitted array; `n_features_in_` -> SCALARS[0] (a word, compared: the door's transform
-read it per call). The hold needs one view (bindings/member_held_view_door.mojo: an owner with no view never hits),
-so the constant `_NO_ARRAY` stands in for it on both sides. A MISS (no owner: unpickle, clone, copy; a changed
+read it per call). THE NO-ARRAY FORM of the hold (`member_held_scalars_keep` / `member_held_scalars`, wave 6: the
+marker view MEMBER_HELD_NO_ARRAY on both sides, the same compare as before). A MISS (no owner: unpickle, clone, copy; a changed
 `n_features_in_`) imports the width once (`prep_stateless_state`) and holds it. Without the owner type loaded
 (`member_held_type_ready` False) each transform imports once and frees (the meta callers' loose rule).
 
@@ -31,7 +31,7 @@ from bindings.py_balanced import py_item, py_call, py_type, py_setitem, py_conta
 from bindings.py_scalars import builtin_types
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import member_held_scalars_keep, member_held_scalars, member_held_route_plan
 from bindings.member_scope_door import member_pin_take, member_pin_return
 from bindings.prep_stateless_route_unpack import stateless_entries
 from bindings.x_prep_native_owner_door import xprep_storage, xprep_take, _scope_word
@@ -45,9 +45,6 @@ from providers.python.member_prep_route_unpack import prep_stateless_admit_on, p
 from bindings.x_prep_native_owner_door import xprep_values
 from bindings.classical_arrays_door import classical_address
 from core.member_abi import MEMBER_I64
-
-#: The view word of an estimator with no fitted array (see the module docstring); never an address.
-comptime _NO_ARRAY = 1
 
 
 struct _BinarizerX(Movable):
@@ -173,9 +170,8 @@ def _layout(plan: MemberPlan, x: _BinarizerX) -> PrepDstArena:
 def _keep(model: PythonObject, entries: PythonObject, run: PythonObject, plan: MemberPlan, state: Int,
     d: Int) raises -> PythonObject:
     """Hand `state` to the estimator's held owner (one record write); the owner frees it from here."""
-    var views: List[Int] = [_NO_ARRAY]
     var words: List[Float64] = [Float64(d)]
-    return member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+    return member_held_scalars_keep(model, entries, run, entries, plan, state, words^)
 
 
 def binarizer_public_fit(model: PythonObject, source: PythonObject, run: PythonObject,
@@ -247,9 +243,8 @@ def binarizer_public_transform(model: PythonObject, source: PythonObject, run: P
     if py_type(fitted) is not bt[].t_int or Int(py=fitted) != x.cols:
         raise Error("mojolearn: X has " + String(x.cols) + " features, " + name + " was fitted with "
                     + String(py_call(bt[].t_str, fitted)))
-    var views: List[Int] = [_NO_ARRAY]
     var words: List[Float64] = [Float64(x.cols)]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_scalars(model, entries, run, words)
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper

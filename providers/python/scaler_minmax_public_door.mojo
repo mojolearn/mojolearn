@@ -43,7 +43,10 @@ from providers.python.member_held_field_unpack import held_field_address
 from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
-from bindings.member_held_view_door import member_held_view_keep, member_held_view, member_held_route_plan
+from bindings.member_held_view_door import (
+    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_object_extra,
+    member_held_key, member_held_route_plan,
+)
 from bindings.member_view_array_pack import member_view_array
 from bindings.mode_metadata_native_door import _fields
 from bindings.minmax_keys_unpack import minmax_keys
@@ -143,16 +146,28 @@ def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, pl
     except error:
         member_free(plan, call)
         raise error^
-    # The held views: min_ (row 4) and scale_ (row 3), the two rows the transform reads.
-    var views: List[Int] = [stats + 16 * d, stats + 12 * d]
+    # THE OBJECT FORM (wave 6): the held keys are min_ (row 4) and scale_ (row 3), the two rows the transform reads,
+    # as (row address, the published object or None); the extras data_min_ (row 0) and data_max_ (row 1), which
+    # partial_fit compares.
     var words: List[Float64] = [Float64(d)]
-    var owner = member_held_view_keep(model, entries, run, entries, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, entries, run, entries, plan, state, words^)
     var nk = minmax_keys()
     var output_context = py_item(run, nk[].k_output_context)
     var names = Python.tuple("data_min_", "data_max_", "data_range_", "scale_", "min_")
+    var published = List[PythonObject](capacity=5)
     for k in range(5):  # small-loop(stats: the five fitted rows, once per fit)
+        var row = PythonObject(None)
         if fit or py_get(fields, names[k]) is not None:
-            py_setitem(fields, names[k], member_view_array(owner, stats + 4 * k * d, d, 0, "<f4", output_context))
+            row = member_view_array(owner, stats + 4 * k * d, d, 0, "<f4", output_context)
+            py_setitem(fields, names[k], row)
+        published.append(row)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, published[4], stats + 16 * d)
+    member_held_key(keys, published[3], stats + 12 * d)
+    var extras = List[Int](capacity=4)
+    member_held_key(extras, published[0], stats)
+    member_held_key(extras, published[1], stats + 4 * d)
+    member_held_view_identify(owner, keys, extras)
     if fit:
         py_setitem(fields, nk[].k_n_features_in_, d)
         py_setitem(fields, nk[].k_n_samples_seen_, seen)
@@ -273,15 +288,17 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     var nk = minmax_keys()
     var min_value = py_item(fields, nk[].k_min_)
     var scale_value = py_item(fields, nk[].k_scale_)
-    var min_address = held_field_address(min_value)
-    var views: List[Int] = [min_address, held_field_address(scale_value)]
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, min_value, held_field_address(min_value))
+    member_held_key(keys, scale_value, held_field_address(scale_value))
     var words: List[Float64] = [Float64(d)]
-    var held = member_held_view(model, entries, run, views, words)
+    var held = member_held_object_view(model, entries, run, keys, words)
     if held.published and partial:
+        # partial_fit also reads data_min_ / data_max_: the owner's extras (the same block's rows 0 and 1).
         var low = py_item(fields, nk[].k_data_min_)
         var high = py_item(fields, nk[].k_data_max_)
-        if (low is None or high is None or held_field_address(low) != min_address - 16 * d
-                or held_field_address(high) != min_address - 12 * d):
+        if (low is None or high is None or not member_held_object_extra(held, 0, low, held_field_address(low))
+                or not member_held_object_extra(held, 1, high, held_field_address(high))):
             held.published = False
     if held.published:
         return _Held(held.plan.copy(), held.state, held.keeper, False, min_value, scale_value)
