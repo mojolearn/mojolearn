@@ -58,6 +58,8 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_host_vendor, entry_host_column, entry_flag
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_host
 from std.memory import unsafe_memcpy
 
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
@@ -517,6 +519,6 @@ def build__mojolearn_gp_host() -> PythonObject:
         _publish_gp_table(published)
         # The family's member entry (gaussian_process/gp_member.mojo), vendor 0 (CPU).
         gp_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(GP_HOST_NATIVE_API.get_or_create_ptr()))
-        return published
+        return image_identity_register(published, image_identity_host("gp_host,gp"))
     except e:
         abort(String("failed to create _mojolearn_gp_host: ", e))

@@ -105,6 +105,8 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from std.python.bindings import PythonModuleBuilder
 from bindings.py_entry_common import entry_numeric_mode, entry_vendor
+from bindings.image_identity_pack import image_identity_register
+from core.image_identity import image_identity_gpu
 from std.memory import unsafe_memcpy
 
 from bindings.py_lists import py_list_f64
@@ -1378,6 +1380,6 @@ def build__mojolearn_gp() -> PythonObject:
             # device route runs on this image's GP table.
             cholesky_member_publish(Int(GLOBAL_NUMERIC_MODE), member_vendor,
                                     Int(GP_DEVICE_NATIVE_API.get_or_create_ptr()))
-        return published
+        return image_identity_register(published, image_identity_gpu("gp"))
     except e:
         abort(String("failed to create _mojolearn_gp: ", e))
