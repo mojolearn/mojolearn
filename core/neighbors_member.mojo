@@ -91,6 +91,18 @@ import copies its blocks in. Parallel: the
 class-presence scan of the codes and the probability scatter split their
 rows across the host's cores; the search and vote are the device or host
 entry's.
+
+THE DOOR ROUTE (lane L4c, wave 6; `NB_ROUTE_DOOR` and its companions below the
+imports): the public KNeighborsClassifier / KNeighborsRegressor request form,
+moved here from their door (bindings/neighbors_knn_native_door.mojo) so the
+public classes run on this member with the same entry calls: the raw labels in
+the caller's column layout and the entry's own class set (no presence pass, no
+second transposed copy of y), this call's words read per query as the door
+read its fields, the deferred finite tests where the door's entries made them,
+the fold queries of a DeviceRows X on the device, the door's refusals with the
+estimator's class name, the query tile in `call.value`; and THE SHARED INDEX
+(`NEIGHBORS_BLOCK_INDEX`): one resident device index per state, minted once,
+read by predict and by `kneighbors` alike.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
@@ -127,8 +139,50 @@ from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
     knn_check_metric_input, knn_check_width, knn_refuse_metric_status, KNN_DIST_COSINE, KNN_DIST_JS,
 )
+# THE DOOR ROUTE (lane L4c, wave 6): the public estimators' own request form.
+from core.member_abi import MEMBER_X_UNTESTED
+from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
+from core.cluster_member_words import member_words_take_text
 
 comptime _CHUNK = 256
+# ---------------------------------------------------------------- THE DOOR ROUTE
+# (lane L4c, wave 6; family-local `call.flags` bits, read by this member only, above every shared MEMBER_*
+# value: 2^58 is MEMBER_X_COO, lane 4's; no caller of another family hands them here.)
+#: MEMBER_OP_FIT / MEMBER_OP_PREDICT / MEMBER_OP_PREDICT_PROBA / MEMBER_OP_EXPORT of the k-NN kinds 0 and 1:
+#: THE PUBLIC DOOR'S REQUEST FORM, moved here from bindings/neighbors_knn_native_door.mojo (`_classify_on`,
+#: `_reg_predict_on`, `knn_query_unpack`, `_resident_handle`, `knn_query_refuse`). FIT: `x` the borrowed
+#: float32 points (the estimator's `_index`), `y` the borrowed targets IN THE RUN'S COLUMN LAYOUT, outputs x
+#: rows (the estimator's `_y_cols`: the classifier's RAW int32 labels, any values, the regressor's float32
+#: targets): no copy, no transpose, no class-code presence scan, no class count read (the vote's class set
+#: is the entry's own `getUniquelabels`, POLICY 7); the caller ran the fit's checks (the metric input check
+#: with the estimator's name), so the member runs none. A query: `call.params` holds THIS call's six words in
+#: the NEW layout (the estimator's `n_neighbors`, metric, metric argument, weights, `query_tile` as its door
+#: read them per call); the classifier's `call.class_counts` the address of one Int word per output (each
+#: output's class count, as the door counted `_classes_list` per call); the caller ran the query checks
+#: (metric input, width, k) with the estimator's name; MEMBER_X_UNTESTED: the queries' finite test behind the
+#: resident entry's upload (device column) or one host scan (CPU column); the device index is minted at the
+#: state's first query with its finite test (the door's `_resident_handle`), once per state; refusals in the
+#: door's order and words with the estimator's name (NEW words [6..]); `call.value` receives the entry's word
+#: (the query tile that ran: `used_query_tile_`). predict_proba: `dst` rows x (the counts' sum) holds the
+#: entry's per-output blocks as the door's flat buffer did (output after output, rows x count each).
+comptime NB_ROUTE_DOOR = 576460752303423488      # 2^59
+#: With NB_ROUTE_DOOR on the CPU column: the fitted index's host finite scan is due (the caller's record of
+#: it, bindings/neighbors_knn_native_door.mojo `knn_index_scan_due`, said so). When that scan ran and passed,
+#: `call.out_cols` is 1 before any later refusal of the call, so the caller records it as the door did.
+comptime NB_SCAN_INDEX = 1152921504606846976     # 2^60
+#: With NB_ROUTE_DOOR on a query: THE FOLD QUERIES of a DeviceRows X the resident entry gathers on the
+#: device (the door's `_knn_fold`): `x` MEMBER_HOME_DEVICE with `data` the base store id, `rows` the base's
+#: rows, `cols` the features; `row_index` MEMBER_HOME_DEVICE with `data` the fold's int64 row-number store id
+#: and `rows` the fold's rows. Refused in `door_rows_refuse`'s words.
+comptime NB_QUERY_FOLD = 2305843009213693952     # 2^61
+#: THE SHARED INDEX (MEMBER_OP_EXPORT, by name only): the state's ONE resident device index, minted here
+#: (with its finite test) when the state holds none, so `kneighbors` searches the copy `predict` reads.
+#: `dst.data` receives the handle (an opaque word, not an address; 0 on the CPU column, which keeps none),
+#: `dst.rows` x `dst.cols` the index's shape. With NB_ROUTE_DOOR the minted index carries the finite test.
+comptime NEIGHBORS_BLOCK_INDEX = MEMBER_BLOCK_FAMILY + 2
+#: The entry's class set of the last classifier query (MEMBER_OP_EXPORT, by name only; int32 1 x the
+#: counts' sum): the door's POLICY 7 check reads it once per fitted state.
+comptime NEIGHBORS_BLOCK_UNIQ = MEMBER_BLOCK_FAMILY + 3
 #: The scope cache's family prefix of the k-NN folds (on model selection's fold store, the KMeans fold store's
 #: transport entry: core/kmeans_fold_transport.mojo).
 comptime NB_FOLD_PREFIX = "neighbors_fold"
@@ -200,6 +254,13 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var fold_rows: List[Int64]
     # THE FOLD QUERIES: set by `_indexed_query` for one query only.
     var query_fold: NbFold
+    # THE DOOR ROUTE (lane L4c): the state was fitted on the door's request
+    # form (NB_ROUTE_DOOR), its refusals carry `name` (the estimator's class
+    # name, NEW words [6..]; empty: the kind's name), and `uniq_count` words
+    # of `uniq` are the last classifier query's class set.
+    var door_route: Bool
+    var name: String
+    var uniq_count: Int
 
     def __init__(out self):
         self.generation = 0
@@ -236,6 +297,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.fold_base_rows = 0
         self.fold_rows = List[Int64]()
         self.query_fold = NbFold.none()
+        self.door_route = False
+        self.name = String("")
+        self.uniq_count = 0
 
 
 struct NeighborsMemberStore(Defaultable, Movable):
@@ -293,6 +357,9 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
         slot[].outputs = 1
         slot[].handle = 0
         slot[].handle_entry = entry_ref_unresolved()
+        slot[].door_route = False
+        slot[].name = String("")
+        slot[].uniq_count = 0
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -326,6 +393,9 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
             slot[].present_off = List[Int]()
             slot[].uniq = List[Int32]()
             slot[].proba = List[Float32]()
+            slot[].door_route = False
+            slot[].name = String("")
+            slot[].uniq_count = 0
             store[].free.append(index)
         return address
     finally:
@@ -333,6 +403,10 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
 
 
 def _name(slot: _SlotPtr) -> String:
+    if slot[].name.byte_length() > 0:
+        # THE DOOR ROUTE: the estimator's own class name (a subclass's too),
+        # as its door's refusals read `type(self).__name__`.
+        return slot[].name.copy()
     if slot[].kind == 2:
         return String("NearestNeighbors")
     if slot[].kind == 3:
@@ -527,7 +601,57 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def _fit_door(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE DOOR ROUTE's fit (NB_ROUTE_DOOR; moved from bindings/neighbors_knn_native_door.mojo `_clf_fit` /
+    `_reg_fit`, whose kernel-facing state is exactly this): the estimator's `_index` and `_y_cols` borrowed as
+    its door's queries read them, nothing copied, scanned or transposed. The caller kept every admission,
+    label step and check of that fit (they run with the estimator's objects and name)."""
+    var estimator = _name(slot)
+    if slot[].unsupervised:
+        member_unsupported(estimator, MEMBER_OP_FIT)
+    _whole(call, estimator)
+    if call[].fit_output != 0:
+        member_unsupported(estimator, call[].fit_output)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member fits no sample_weight")
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    var rows = call[].x.rows
+    # y: one row per output (the RUN's column layout, `_y_cols`).
+    var outputs = call[].y.rows
+    if outputs < 1 or call[].y.cols != rows:
+        raise Error("ValueError: X and y have different numbers of rows")
+    if slot[].regressor:
+        _dense(call[].y, MEMBER_F32, "y (one row of targets per output)", estimator)
+    else:
+        _dense(call[].y, MEMBER_I32, "y (one row of labels per output)", estimator)
+    _release_index(slot)
+    slot[].fitted = False
+    slot[].points = List[Float32]()
+    slot[].codes = List[Int32]()
+    slot[].targets = List[Float32]()
+    slot[].present = List[Int32]()
+    slot[].counts.clear()
+    slot[].class_off = List[Int]()
+    slot[].present_off = List[Int]()
+    slot[].fold_base = 0
+    slot[].fold_base_rows = 0
+    slot[].fold_rows = List[Int64]()
+    slot[].points_addr = call[].x.data
+    slot[].targets_addr = call[].y.data
+    slot[].rows = rows
+    slot[].features = call[].x.cols
+    slot[].outputs = outputs
+    slot[].classes = 0
+    slot[].uniq_count = 0
+    slot[].door_route = True
+    slot[].fitted = True
+
+
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
+    if (call[].flags & NB_ROUTE_DOOR) != 0:
+        _fit_door(slot, call)
+        return
+    slot[].door_route = False
     if slot[].unsupervised:
         _fit_points(slot, call)
         return
@@ -735,8 +859,12 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
         if slot[].handle != 0 and not entry_ref_same(slot[].handle_entry, route.entry):
             _release_index(slot)
         if slot[].handle == 0:
-            # A fold-built index is re-minted from the fold's host rows.
-            _own_points(slot)
+            # A fold-built index is re-minted from the fold's host rows. Borrowed
+            # points are minted from the caller's words (LIFETIME: they live until
+            # this state's next fit, import or free), never copied (lane L4c: the
+            # unguarded `_own_points` here copied every borrowed index once per state).
+            if slot[].fold_base != 0:
+                _own_points(slot)
             request.index = slot[].points_addr
             slot[].handle = nb_index_prepare_call(route.entry.call, slot[].points_addr, 0,
                 slot[].rows, slot[].features)
@@ -935,6 +1063,131 @@ def _predict_proba_outputs(slot: _SlotPtr, call: _CallPtr) raises:
         host_parallelize(_scatter, tasks)
 
 
+def _door_handle(slot: _SlotPtr, call: _CallPtr) raises -> Int:
+    """THE SHARED INDEX of a device route (moved from bindings/neighbors_knn_native_door.mojo
+    `_resident_handle`): the state's one resident copy of its points, prepared at its first query (or
+    `kneighbors`) and reused by every later one; a copy another image minted is released through its minter
+    and this image prepares its own (`identical` and `fast` keep separate registries). The prepare that mints
+    tests the points behind its one upload: a non-finite index is refused in `admitted_finite_refuse`'s words
+    and nothing is held (the copy it made, if any, released). A reused handle is never tested again. 0 on
+    the CPU column, which keeps none."""
+    var route = call[].route
+    if route.vendor == 0:
+        return 0
+    if slot[].handle != 0 and not entry_ref_same(slot[].handle_entry, route.entry):
+        _release_index(slot)
+    if slot[].handle != 0:
+        return slot[].handle
+    # A fold-built index (the row-index fit) is re-minted from its host rows;
+    # borrowed points are minted from the caller's words, never copied.
+    if slot[].fold_base != 0:
+        _own_points(slot)
+    var status = List[Int32](length=1, fill=Int32(0))
+    var handle = nb_index_prepare_call(route.entry.call, slot[].points_addr, Int(status.unsafe_ptr()),
+        slot[].rows, slot[].features)
+    var word = Int(status[0])
+    _ = status^
+    if word != 0:
+        if handle != 0:
+            try:
+                nb_index_release_call(route.entry.call, handle)
+            except:
+                pass
+        admitted_finite_refuse(word, _name(slot))
+    slot[].handle = handle
+    slot[].handle_entry = route.entry
+    return handle
+
+
+def _door_query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """THE DOOR ROUTE's PREDICT / PREDICT_PROBA (NB_ROUTE_DOOR; moved from
+    bindings/neighbors_knn_native_door.mojo `_classify_on` / `_reg_predict_on` with `knn_query_unpack` and
+    `knn_query_refuse`): this call's words, the door's request, one entry call, the door's refusals in its
+    order. Per query row and per neighbour nothing is added: the entry runs as the door called it."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before predict")
+    if not slot[].door_route:
+        raise Error("member ABI: a " + estimator + " member queries on the door's form only after a door-form fit")
+    if operation == MEMBER_OP_PREDICT_PROBA and slot[].regressor:
+        member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
+    if call[].param_count != 6 or not call[].params:
+        raise Error("member ABI: a k-NN door-form query takes its six words (kind, n_neighbors, metric, "
+            + "metric argument, weights, query_tile)")
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var dist = KnnDistWords(Int(words[2]), words[3], Int(words[4]))
+    var folded = (call[].flags & NB_QUERY_FOLD) != 0
+    var x = call[].x
+    var rows = call[].row_index.rows if folded else x.rows
+    if folded:
+        if x.home != MEMBER_HOME_DEVICE or call[].row_index.home != MEMBER_HOME_DEVICE:
+            raise Error("TypeError: a " + estimator + " member reads a fold as device store ids")
+    else:
+        _whole(call, estimator)
+        _dense(x, MEMBER_F32, "X", estimator)
+    var request = KnnQueryRequest(slot[].points_addr, 0 if folded else x.data, slot[].rows, rows, slot[].features,
+        Int(words[1]), Int(words[5]), dist)
+    if folded:
+        request.fold = NbFold(1, x.data, x.rows, call[].row_index.data)
+    var untested = (call[].flags & MEMBER_X_UNTESTED) != 0
+    var entry = call[].route.entry.call
+    if call[].route.vendor != 0:
+        # THE INDEX STAYS ON THE DEVICE (DEVIATION 3002): minted once per state.
+        request.resident = True
+        request.handle = _door_handle(slot, call)
+        request.device_status = untested
+    else:
+        # The CPU column's index test, first query only (the caller's record), and the borrowed queries.
+        request.scan_index = (call[].flags & NB_SCAN_INDEX) != 0
+        request.scan_queries = untested
+    var outputs = slot[].outputs
+    var outcome = KnnQueryOutcome()
+    if slot[].regressor:
+        _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
+        if call[].dst.rows != rows or call[].dst.cols != outputs:
+            raise Error("ValueError: the prediction buffer holds one value per row of X and output")
+        outcome = knn_regress_run(entry, request, slot[].targets_addr, call[].dst.data, outputs)
+    else:
+        # Each output's class count as the caller counted them this call (the door's per-call count of
+        # `_classes_list`), kept in the slot's own list (its capacity reused: no allocation per query).
+        if call[].class_counts == 0:
+            raise Error("ValueError: a " + estimator + " member needs each output's class count")
+        var given = _IntP(unsafe_from_address=call[].class_counts)
+        slot[].counts.clear()
+        var total = 0
+        for j in range(outputs):  # small-loop(the outputs' class counts)
+            var count = given.unsafe_load(j)
+            slot[].counts.append(count)
+            total += count
+        if len(slot[].uniq) < max(total, 1):
+            slot[].uniq = List[Int32](length=max(total, 1), fill=Int32(0))
+        slot[].uniq_count = total
+        var uniq = Int(slot[].uniq.unsafe_ptr())
+        if operation == MEMBER_OP_PREDICT:
+            _dense(call[].dst, MEMBER_I32, "the prediction buffer (labels)", estimator)
+            if call[].dst.rows != rows or call[].dst.cols != outputs:
+                raise Error("ValueError: the prediction buffer holds one label per row of X and output")
+            outcome = knn_classify_run(entry, request, slot[].targets_addr, call[].dst.data,
+                Int(slot[].one_f32.unsafe_ptr()), uniq, False, slot[].counts)
+        else:
+            _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+            if call[].dst.rows != rows or call[].dst.cols != total:
+                raise Error("ValueError: the probability buffer holds every output's class probabilities "
+                    + "per row of X")
+            outcome = knn_classify_run(entry, request, slot[].targets_addr, Int(slot[].one_i32.unsafe_ptr()),
+                call[].dst.data, uniq, True, slot[].counts)
+    # The door's PACK of the status words (`knn_query_refuse`), in its order.
+    if request.scan_index:
+        admitted_finite_refuse(outcome.index_status, estimator)
+        call[].out_cols = 1  # the index scan ran and passed: the caller records it
+    if folded:
+        door_rows_refuse(outcome.status, outcome.range_status, estimator, x.rows)
+        knn_refuse_metric_status(estimator, outcome.metric_status)  # lane vdf-scope-cluster8: Jensen-Shannon
+    else:
+        admitted_finite_refuse(outcome.status, estimator)
+    call[].value = Float64(outcome.used)
+
+
 def _own_points(slot: _SlotPtr):
     """Copy borrowed points into the slot once (first export); the state
     reads its own copy from then on. A resident device index is a copy of
@@ -996,6 +1249,19 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             _own_targets(slot)
         return
     var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # Lane L4c (wave 6), by name only (no index: a caller exporting every
+        # block by index sees the two it always saw).
+        if block == NEIGHBORS_BLOCK_INDEX:
+            # THE SHARED INDEX: the handle `kneighbors` searches, the one
+            # `predict` reads; minted here when the state holds none.
+            call[].dst = MemberMatrix(_door_handle(slot, call), slot[].rows, slot[].features)
+            return
+        if block == NEIGHBORS_BLOCK_UNIQ:
+            if slot[].regressor or slot[].uniq_count == 0:
+                raise Error("member ABI: a " + _name(slot) + " member has no class set before a classifier query")
+            call[].dst = MemberMatrix(Int(slot[].uniq.unsafe_ptr()), 1, slot[].uniq_count, MEMBER_I32)
+            return
     var count = 1 if slot[].unsupervised else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
@@ -1028,6 +1294,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var count = call[].x.rows * call[].x.cols
         _release_index(slot)
         slot[].fitted = False
+        slot[].door_route = False
         slot[].points_addr = 0
         slot[].fold_base = 0
         slot[].fold_base_rows = 0
@@ -1128,7 +1395,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             return _POINTS
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds
     if operation == MEMBER_OP_NEW:
-        if call[].param_count != 6 or not call[].params:
+        # Six words; THE DOOR ROUTE (lane L4c) may append the estimator's
+        # class name for its refusals: [6] its UTF-8 byte count, then the
+        # bytes packed eight per word (core/cluster_member_words.mojo).
+        if call[].param_count < 6 or not call[].params:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
@@ -1136,7 +1406,15 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: unknown k-NN member kind")
         if words[4] != 0.0 and words[4] != 1.0:
             raise Error("member ABI: unknown k-NN weights code")
+        var name = String("")
+        if call[].param_count > 6:
+            var count = Int(words[6])
+            if count < 0 or call[].param_count < 7 + (count + 7) // 8:
+                raise Error("member ABI: a k-NN member's name words are short")
+            name = member_words_take_text(call[].params, 7, count)
         call[].state = _mint(words)
+        if name.byte_length() > 0:
+            _SlotPtr(unsafe_from_address=_lookup(call[].state, False))[].name = name^
         return 0
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
@@ -1192,6 +1470,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+    elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA) and (
+            call[].flags & NB_ROUTE_DOOR) != 0:
+        # THE DOOR ROUTE (lane L4c): a fold's row index is NB_QUERY_FOLD's store id, not a host row index.
+        _door_query(slot, call, operation)
     elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA) and call[].row_index.rows > 0:
         _indexed_query(slot, call, operation)
     elif operation == MEMBER_OP_PREDICT:
