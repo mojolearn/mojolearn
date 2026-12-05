@@ -30,7 +30,6 @@ from bindings.py_balanced import py_call, py_type, py_get, py_contains, py_setit
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.native_f32_view_pack import native_f32_view_array
 from bindings.py_attr import py_attr
-from bindings.py_typed_call import py_call_typed
 from bindings.trees_staged_input_door import trees_stage_members, trees_unstage
 from bindings.classifier_public_lifecycle_door import classifier_label_list
 from bindings.trees_side_records_unpack import trees_side_get, trees_side_put, trees_side_drop, trees_key_same
@@ -39,8 +38,6 @@ from bindings.trees_public_inputs_door import (
     TreesLabels,
     trees_builtins,
     trees_table,
-    trees_entry,
-    trees_helper,
     trees_reshape,
     trees_address,
     trees_freeze,
@@ -163,7 +160,7 @@ from providers.python.member_dart_boundary_door import (
     dart_public_fit, dart_public_codes, dart_public_predict, dart_public_decision, dart_public_proba,
 )
 from xtrees.glue_calls import (
-    xt_ref,
+    xt_ref, xt_fast_switches,
     xt_accumulate, xt_accumulate_cols, xt_accumulate_onehot, xt_accumulate_rows, xt_apply, xt_argmax_rows,
     xt_class_counts, xt_class_priors, xt_count_equal, xt_count_rows,
     xt_exact_sum, xt_fill_class_major_f64, xt_gather_f32, xt_iota_i32,
@@ -488,8 +485,12 @@ def _member_session(member: PythonObject, x: AdmittedXView, row_major: Bool, cho
 
 
 def _switches(xt: PythonObject) raises -> Int:
-    var query = trees_entry(xt, "x_trees_fast_switches")
-    return 0 if query is None else Int(py=py_call_typed(query))
+    """The x_trees image's compile-time fast switch word, typed (audit lane ATB, wave 6): the glue operation
+    XT_FAST_SWITCHES of the image's own glue entry, which answers the `XTREES_FAST_SWITCHES` the by-name export
+    `x_trees_fast_switches` returned (every x_trees build registers it, so its "None: 0" arm never ran). Once per
+    AdaBoost fit; the fit resolved the same glue entry before (`_normalized_weights`), so a binary without a native
+    entry table is refused there first, as before."""
+    return xt_fast_switches(_xr(xt))
 
 
 def _ada_session_choice(fields: PythonObject, xt: PythonObject, context: PythonObject) raises -> String:
