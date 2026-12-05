@@ -318,10 +318,16 @@ def _interface_carrier_slots(value: PythonObject, cls: PythonObject, b: PythonOb
     return held
 
 
-def native_release_admit(value: PythonObject, context: PythonObject, depth: Int = 0) raises:
+def native_release_admit(value: PythonObject, context: PythonObject, depth: Int = 0, via_view: Bool = False) raises:
     # Reinitialization decrements the previous fields' references. Admit the
     # complete owners that could be destroyed before replacing any field.
     # Keeping an identical value is handled by the caller and drops no owner.
+    # `via_view`: `value` is a memoryview's `.obj` (the memoryview branch below
+    # passes True; every other caller leaves it False). Such a value is tested
+    # for CPython's buffer wrapper right after the registered-owner test (round 1
+    # COST, lane R1-SHR): on Python 3.12+ every public fitted view published as
+    # `numpy.asarray(Array)` reaches the wrapper this way at every set_params and
+    # refit, and walked the module, entry, capsule and set_output tests first.
     var nk = native_keys()
     var b = py_item(context, nk[].k_owner_native_types)
     var cls = py_type(value)
@@ -405,7 +411,7 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
             native_release_admit(py_call(slots[owners[i]].__get__,value,cls),context,depth+1)
         return
     if cls is py_item(b, nk[].k_memoryview):
-        native_release_admit(value.obj,context,depth+1)
+        native_release_admit(value.obj,context,depth+1,True)
         return
     if cls is py_item(context, nk[].k_array_type) or cls is py_item(context, nk[].k_owner_mmap_class):
         return
@@ -441,6 +447,18 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
             native_release_admit(held, context, depth + 1)
         _ = value  # the inspector returns borrowed pins from this retained owner
         return
+    if via_view:
+        # A memoryview's `.obj` that is no exact builtin, Array, memoryview, ndarray, buffer owner type, dtype,
+        # NumPy scalar or registered native owner (each returned above): the 3.12+ buffer wrapper of a public
+        # fitted view, tested here instead of after the module, entry, capsule and set_output tests below, which
+        # no exporter of a buffer ever passes (a module, a compiled function, a capsule and a tuple subclass export
+        # none), so nothing they accepted reaches this point and the order of acceptance is unchanged. The same
+        # test, its refusal words included, as the tail's (`_buffer_wrapper_referents`); run once, never twice.
+        var viewed = _buffer_wrapper_referents(value, cls, b, context)
+        if viewed is not None:
+            for i in range(len(viewed)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
+                native_release_admit(viewed[i], context, depth + 1)
+            return
     if _retained_module(value, cls, b, context):
         return
     if _retained_entry(value, cls, b, context):
@@ -460,12 +478,15 @@ def native_release_admit(value: PythonObject, context: PythonObject, depth: Int 
     # calls the exporter's Python `__release_buffer__` if its class defines one (refused). Its two references are
     # read by its C traversal (`gc.get_referents`, no Python code) and admitted as any owner is, so the Array
     # and its `_pin` (the registered MemberHeldOwner) are admitted on the same terms on every Python version.
-    # Refusal path only (lane RL, wave 6): no value admitted before reaches this test.
-    var wrapped = _buffer_wrapper_referents(value, cls, b, context)
-    if wrapped is not None:
-        for i in range(len(wrapped)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
-            native_release_admit(wrapped[i], context, depth + 1)
-        return
+    # Refusal path only (lane RL, wave 6): no value admitted before reaches this test. A memoryview's `.obj`
+    # (`via_view`) was tested above already (round 1 COST, lane R1-SHR); this test serves a wrapper held any
+    # other way.
+    if not via_view:
+        var wrapped = _buffer_wrapper_referents(value, cls, b, context)
+        if wrapped is not None:
+            for i in range(len(wrapped)):  # driver-loop: the wrapper's two references (inner memoryview, exporter)
+                native_release_admit(wrapped[i], context, depth + 1)
+            return
     # The base of the ndarray a user reads from a native-Array VIEW field (bindings/native_array_view_pack.mojo
     # `_pinned_ndarray`; also `Array.__array__`): the `_ArrayInterface` carrier, whose two slots hold the Array
     # and its interface dictionary. Admitted through those slots as the Array is through its own (audit lane ARL,
