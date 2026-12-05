@@ -158,9 +158,12 @@ def _run(plan: MemberPlan, mut call: MemberCall, operation: Int, csr: Bool, n: I
         for i in range(3):  # small-loop(pins: the CSR buffers' three tokens)
             if block[4 + i] != 0:
                 member_pin_return(block[4 + i], 0 if block[7 + i] != 0 else 1)
+        # THE SAFETY RULES 1 (wave 7 round 3, R3-PREP): named here, on both edges, so a member refusal raised
+        # inside the window never releases X's or the covariates' record without the GIL.
+        _ = x_record  # X's record (its admitted words and fold rows) lives past the RUN
+        _ = cov.record  # the covariates' record (its base and fold rows) lives past the RUN
     _ = len(block)  # the request block lives past the RUN
-    _ = x_record  # X's record (its admitted words and fold rows) lives past the RUN
-    _ = cov^  # the covariates' record (its base and fold rows) lives past the RUN
+    _ = cov^
 
 
 def _copy_words(address: Int, rows: Int, cols: Int, run: PythonObject) raises -> PythonObject:

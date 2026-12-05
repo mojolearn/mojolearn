@@ -165,9 +165,18 @@ def _keep_views(model: PythonObject, fields: PythonObject, entries: PythonObject
     plan: MemberPlan, state: Int, T: Int, cmax: Int, mut owner: PythonObject) raises:
     """Hand `state` to a new held owner (views `_enc` / `_meta`, words `_T` / `_cmax`) and point `_enc` / `_meta` at
     views of its blocks; without the owner type `owner` stays None and they are copies (the caller frees `state`)."""
-    var enc = _block(plan, state, PREP_BLOCK_EXTRA)
-    var meta = _block(plan, state, PREP_BLOCK_ANCHOR)
-    var out = run["output_context"]
+    var enc = MemberMatrix()
+    var meta = MemberMatrix()
+    var out = PythonObject(None)
+    try:
+        enc = _block(plan, state, PREP_BLOCK_EXTRA)
+        meta = _block(plan, state, PREP_BLOCK_ANCHOR)
+        out = run["output_context"]
+    except error:
+        # THE SAFETY RULES 4 (wave 7 round 3, R3-PREP): a raise before the keep frees the new state.
+        var free_call = MemberCall(plan.route, state)
+        member_free(plan, free_call)
+        raise error^
     if member_held_type_ready():
         # THE OBJECT FORM (wave 6): keys `_enc` / `_meta` as (block address, the published view).
         var words: List[Float64] = [Float64(T), Float64(cmax)]
@@ -496,8 +505,18 @@ def _hold(model: PythonObject, fields: PythonObject, record: PythonObject, entri
             return _TargetHeld(native[].plan.copy(), native[].state, keeper, False)
     var plan = _serving_plan(model, fields, entries, run)
     var state = prep_target_serving_state(record, fields, run, plan, columns)
-    if member_held_type_ready() and encode_record_kept(model, record):
+    var kept = False
+    try:
+        if member_held_type_ready():
+            kept = encode_record_kept(model, record)
+    except error:
+        # THE SAFETY RULES 4 (wave 7 round 3, R3-PREP): the registry read sits between the import and the keep.
+        var free_call = MemberCall(plan.route, state)
+        member_free(plan, free_call)
+        raise error^
+    if kept:
         var owner = PythonObject(None)
+        # `_keep_views` frees the state on a raise before its keep; from the keep on the owner frees it.
         _keep_views(model, fields, entries, run, plan, state, T, cmax, owner)
         encode_record_hold(model, record, owner)
         return _TargetHeld(plan^, state, owner, False)
