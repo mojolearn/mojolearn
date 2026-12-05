@@ -508,7 +508,7 @@ _native_archive_bridge.register(KMeans, _KMEANS_FORMAT, (
                     ("int", "max_iter"), ("int", "n_init"), ("int", "random_state"))),
     ("f8", "reals", (("float", "inertia_"), ("float", "sum_scale_"), ("float", "weight_scale_"),
                      ("float", "tol"), ("float", "oversampling_factor"))),
-), host_archive_kmeans_metrics=dict(_METRIC_NAMES), host_archive_kmeans_starts=dict(_INIT_NAMES))
+), native="kmeans", host_archive_kmeans_metrics=dict(_METRIC_NAMES), host_archive_kmeans_starts=dict(_INIT_NAMES))
 
 
 __all__ = ["KMeans"]

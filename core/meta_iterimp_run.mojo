@@ -17,12 +17,14 @@ WHAT MOVED, door file:line (bindings/prep_iterimp_native_door.mojo at ececfa32c1
     (`admitted` False): the FIT then stops after the prologue (`stopped`), and the adapter raises the words
     after the initial PACK, where the door raised them; else the classifier's code type asked once (door
     `_member` :582-587, the same query over the same kept count) and `iterimp_member_rounds`; the step states
-    are KEPT by the META state (`steps`, one `IterImpHeldStep` per finished step, its plan as the door's
-    `_member_pack` :647-654 made it: the step's class count and the -1 marker's code), never handed to the
-    step estimators (the door's `member_held_adopt`);
+    stay in the box's `fit.states`, the CALLER's (audit lane AIMP, wave 6: as the door's rounds left them to
+    its PACK): the adapter's PACK hands each to its step estimator (`member_held_adopt`, door :642, :662) and
+    frees the rest (`iterimp_member_free`, door :749), so a step estimator owns its fitted state and a refit
+    of it is seen by the next transform, as before;
   * transform: door `_transform` :1031-1044 (`iterimp_transform` over the fitted vectors' addresses the adapter
-    reads per call, door `_steps` :757) and :1006-1030 (`iterimp_member_transform` over the held steps, the
-    door's `_held_steps` :875, read from the META state with no import) = `meta_iterimp_transform`.
+    reads per call, door `_steps` :757) and :1006-1030 (`iterimp_member_transform` over the steps the adapter
+    read this call, the door's `_held_steps` :875, BORROWED by a per-call META state:
+    core/ensemble_member.mojo `meta_iterimp_adopt`) = `meta_iterimp_transform`.
 Per site: loop = one public fit / transform (its programs one after the other, serial by nature: each reads
 what the one before wrote, x_prep/iterimp_run.mojo module note); per round, feature and row: the RUN's own work,
 nothing added (the same RUN functions).
@@ -37,8 +39,8 @@ from core.member_abi import MemberPlan, MemberCall, member_output_dtype, MEMBER_
 from bindings.prep_encode_prog_run import OUT_MARK
 from x_prep.iterimp_run import (
     IterImpFit, IterImpFitted, IterImpApply, IterImpApplied, IterImpMember, IterImpMemberFit, IterImpHeldStep,
-    iterimp_fit, iterimp_prepare, iterimp_initial_only, iterimp_member_rounds, iterimp_member_free,
-    iterimp_member_transform, iterimp_transform, iterimp_marker_code, II_NONE,
+    iterimp_fit, iterimp_prepare, iterimp_initial_only, iterimp_member_rounds,
+    iterimp_member_transform, iterimp_transform, II_NONE,
 )
 from x_prep.iterimp_native_runner import IterImpNativeRunner, iterimp_words_free
 
@@ -114,7 +116,8 @@ struct MetaIterImpFitBox(Movable):
     (`has_member`), `member` (the door's `_member` words, door :493-600, `code_dtype` asked here) or, when that
     admission refused (`admitted` False), nothing: the caller keeps its words. The FIT answers `fitted` (the
     prologue's words, and the ridge's rounds offsets), `fit` (the member rounds' words; its `states` are the
-    META state's after the FIT), `out` (the result), `rounds` (the ridge's rounds arena when it is not the
+    CALLER's after the FIT: handed to the step estimators or freed with `iterimp_member_free(member, fit)`),
+    `out` (the result), `rounds` (the ridge's rounds arena when it is not the
     result's: `rounds_is_out`), `stopped` (two or more kept features with a refused admission: the prologue
     only, no result)."""
     var request: IterImpFit
@@ -184,31 +187,12 @@ comptime _FitBoxPtr = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin]
 comptime _ApplyBoxPtr = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin]
 
 
-def _keep_steps(member: IterImpMember, mut fit: IterImpMemberFit, mut steps: List[IterImpHeldStep]):
-    """The finished steps' states, KEPT by the META state from here (their words stay in `fit.states` for the
-    caller's PACK to read: the caller never frees them, nor calls `iterimp_member_free` on this fit):
-    one held step each, its plan the step's as the door's `_member_pack` :647-654 made it (a classifier step:
-    its class count, and its -1 marker's code into the plan word `marker_word`), its classes and code type as
-    the door's `_held_steps` :934-949 read them back. Never raises."""
-    for s in range(len(fit.states)):  # driver-loop: over the fitted imputation steps (one state each)
-        var plan = member.plan.copy()
-        var classes = List[Float32]()
-        if s < len(fit.classes) and len(fit.classes[s]) > 0:
-            classes = fit.classes[s].copy()
-            plan.classes = len(classes)
-            if member.marker_word >= 0 and member.marker_word < len(plan.params):
-                var code = iterimp_marker_code(classes)
-                if code >= 0:
-                    plan.params[member.marker_word] = Float64(code)
-        var step = IterImpHeldStep(fit.seq_j[s], fit.seq_nbl[s].copy(), plan^, fit.states[s])
-        if len(classes) > 0:
-            step.classes = classes^
-            step.code_dtype = member.code_dtype
-        steps.append(step^)  # the META state's now
+# (audit lane AIMP, wave 6: `_keep_steps`, which made the META state own the member rounds' step states, is
+# deleted: the states stay the caller's in `box.fit.states`, as the door's rounds left them to its PACK.)
 
 
-def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr, mut steps: List[IterImpHeldStep]) raises:
-    """FIT (module note). `steps` (the META state's, empty) receives the member rounds' step states. Every run
+def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr) raises:
+    """FIT (module note). The member rounds' step states are left in `box.fit.states`, the caller's. Every run
     word the FIT does not hand out is freed on every path; a failure frees the step states made so far
     (`iterimp_member_rounds`). The answers are built in locals and moved into the box (one reference to each
     of the box's fields per call)."""
@@ -257,7 +241,6 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr, mut steps: List[IterImpHe
             box[].fitted = fitted^
             box[].prologue_done = True
             raise error^
-        _keep_steps(member, fit, steps)
         box[].out = _hand(runner, fit.out_handle, fit.out_offset, n, fit.cols)
         box[].member = member^
         box[].fit = fit^
@@ -272,7 +255,8 @@ def meta_iterimp_fit(call: _MetaCall, box: _FitBoxPtr, mut steps: List[IterImpHe
 def meta_iterimp_transform(call: _MetaCall, box: _ApplyBoxPtr, steps: List[IterImpHeldStep],
                            has_member: Bool) raises:
     """TRANSFORM (module note): the ridge's steps are `box.request.steps` (the fitted vectors' addresses the
-    caller read this call); a supplied estimator's are the META state's `steps`. The result is handed out."""
+    caller read this call); a supplied estimator's are the META state's `steps` (borrowed: the states the
+    caller read this call). The result is handed out."""
     var runner = IterImpNativeRunner(_runner_call(call))
     try:
         var applied = IterImpApplied(II_NONE, 0, 0, 0)

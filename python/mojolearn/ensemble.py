@@ -1360,7 +1360,7 @@ _native_archive_bridge.register(GradientBoosting, _MODEL_FORMAT, (
     # The fit's feature importances (float64, one per input column): GradientBoosting.load and HostGBDT
     # restore them (bindings/host_archive_native_door.mojo); absent for a model that holds none.
     ("when_set", "_feature_importances_", (("array", "feature_importances", "_feature_importances_"),)),
-), host_archive_gbdt_bindings=_native_trees_bridge.bindings("_mojolearn_gbdt"))
+), native="gbdt", host_archive_gbdt_bindings=_native_trees_bridge.bindings("_mojolearn_gbdt"))  # core `native_archive_gbdt_members`
 # `digest_` hashes the members that decide the answers, the same steps the
 # CPU twin HostGBDT is hashed by (_digest_fields.gbdt_steps): the file's fit
 # records `best_iteration_` and `stopped_early_` are not among them.

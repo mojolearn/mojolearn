@@ -22,7 +22,7 @@ from std.python._cpython import GILReleased
 from bindings.py_balanced import py_fields, py_get, py_type
 from core.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords
 from ivf.ivf_query_run import (
-    IVF_NO_HANDLE, IvfBuildRequest, IvfExtendRequest, IvfSearchRequest, ivf_build_run, ivf_export_run,
+    IVF_NO_HANDLE, IvfBuildRequest, IvfExtendRequest, IvfSearchRequest, ivf_build_run,
     ivf_extend_run, ivf_prepare_run, ivf_release_run, ivf_search_run,
 )
 
@@ -87,10 +87,9 @@ def ivf_door_release(key: IvfEntryKey, handle: Int) raises:
     ivf_release_run(key, handle)
 
 
-def ivf_door_export(key: IvfEntryKey, handle: Int, list_data: Int, count: Int) raises:
-    """The list-data read of a device index (a GPU image only; a CPU image
-    refuses it in words: its fitted arrays are the index)."""
-    ivf_export_run(key, handle, list_data, count)
+# TOMBSTONE (audit AIVF, wave 6): `ivf_door_export` deleted, no caller left: since e73fb6a139 the list-data
+# read of a device index runs through the IVF state (bindings/ivf_held_door.mojo `ivf_held_export`, the
+# neighbors member's NB_QUERY_IVF_EXPORT -> ivf/ivf_query_run.mojo `ivf_export_run`). Recoverable at 07bd58ba08.
 
 
 def ivf_door_extend(key: IvfEntryKey, request: IvfExtendRequest) raises:

@@ -403,7 +403,7 @@ _native_archive_bridge.register(GaussianMixture, _GMM_FORMAT, (
     ("i8", "ints", (("dim", "means_", 0), ("dim", "means_", 1), ("int", "n_iter_"), ("bool", "converged_"),
                     ("int", "max_iter"), ("int", "random_state"))),
     ("f8", "reals", (("float", "lower_bound_"), ("float", "tol"), ("float", "reg_covar"))),
-))
+), native="gmm")  # `save` runs core/native_archive_writer.mojo `native_archive_gmm_members`
 
 
 __all__ = ["GaussianMixture"]

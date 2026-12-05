@@ -346,8 +346,8 @@ _TREE_SAVE_SCHEMA = (
      "a splitter='random' tree saves through ExtraTrees; not carried yet"),
     *_RF_SAVE_SCHEMA,
 )
-_native_archive_bridge.register(DecisionTreeClassifier, _RF_MODEL_FORMATS, _TREE_SAVE_SCHEMA)
-_native_archive_bridge.register(DecisionTreeRegressor, _RF_MODEL_FORMATS, _TREE_SAVE_SCHEMA)
+_native_archive_bridge.register(DecisionTreeClassifier, _RF_MODEL_FORMATS, _TREE_SAVE_SCHEMA, native="tree")
+_native_archive_bridge.register(DecisionTreeRegressor, _RF_MODEL_FORMATS, _TREE_SAVE_SCHEMA, native="tree")
 # `digest_` of a tree is hashed from its fitted tree arrays, which a
 # splitter='random' tree holds like any other (its inner forest's flat model
 # is the tree's own): the same members as the file, without the save refusal.

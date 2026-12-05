@@ -477,8 +477,10 @@ _CD_SCHEMA = (
     ("i8", "meta", (("int", "n_features_in_"), ("bool", "fit_intercept"),
                     ("int", "max_iter"), ("int", "n_iter_"))),
 )
-_native_archive_bridge.register(ElasticNet, _CD_FORMAT, _CD_SCHEMA)
-_native_archive_bridge.register(Lasso, _CD_FORMAT, _CD_SCHEMA)
+# `save` runs the format's core writer (core/native_archive_writer.mojo `native_archive_cd_members`); the steps
+# above are what `digest_` hashes and the writer's member-for-member record.
+_native_archive_bridge.register(ElasticNet, _CD_FORMAT, _CD_SCHEMA, native="cd")
+_native_archive_bridge.register(Lasso, _CD_FORMAT, _CD_SCHEMA, native="cd")
 
 # fit, predict and score are one call each into the native owner
 # (bindings/x_linear_native_door.mojo: `cd_fit` / `cd_predict` on the solver

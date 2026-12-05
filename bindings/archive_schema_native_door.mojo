@@ -188,6 +188,19 @@ from core.native_archive_cholesky import NativeCholeskyArchivePlan, NativeCholes
 from providers.python.array_layout_boundary_unpack import native_shape_unpack
 from core.linear_metadata import linear_mode_name
 from core.native_archive_cholesky import NativeCholeskyArchiveSaved, native_cholesky_save_factor
+from bindings.classical_keys_unpack import classical_keys
+from core.native_archive_writer import native_archive_cd_members, native_archive_forest_members
+from core.native_archive_writer import native_archive_pca_members, native_archive_tsvd_members
+from core.native_archive_writer import native_archive_kde_members, native_archive_dbscan_members, native_archive_gmm_members
+from core.native_archive_writer import native_archive_logistic_members, native_archive_spectral_members
+from core.native_archive_writer import native_archive_radius_members, native_archive_embedding_members
+from core.native_archive_writer import native_archive_holtwinters_members, native_archive_svr_members
+from core.native_archive_writer import native_archive_hdbscan_members, native_archive_gbdt_members
+from core.native_archive_writer import native_archive_kmeans_members, native_archive_agglomerative_members
+from core.native_archive_writer import native_archive_knn_members, native_archive_arima_members, native_archive_umap_members
+from core.native_archive_writer import native_archive_svc_members, native_archive_iforest_members
+from core.native_archive_writer import native_archive_gpr_members, native_archive_gpc_members
+from core.native_archive_writer import native_archive_kernel_members
 
 
 # ---- from bindings/cholesky_archive_native_unpack.mojo (inlined: its one importer is this file) ----
@@ -1276,21 +1289,1402 @@ def _cholesky_archive_save(model: PythonObject, fields: PythonObject, path: Pyth
     return result
 
 
+# ---- typed save (lane SAVE, wave 6): UNPACK here, the format in core/native_archive_writer.mojo ----
+# A class registered with `native=<word>` (python/mojolearn/_native_archive_bridge.py `register`) saves through
+# its format's core writer: this adapter reads the fields with the interpreter's own leaf helpers in the
+# schema's step order (the same refusals, words and order; no shallow copy of the instance dict, which only the
+# interpreter's derived `choice` fields needed), opens the file after every refusal as `classical_archive_write`
+# did, unpacks the members whose bytes are the caller's objects in member-name order (the old unpack order) and
+# makes ONE core call. The step tuple stays registered: `digest_` runs it (bindings/fitted_digest_door.mojo).
+
+
+def _schema_owner(cls: PythonObject, table: PythonObject) raises -> PythonObject:
+    """The class of `cls`'s ancestry whose entry `archive_schema_lookup` takes
+    (the first one `table` holds), or None: the same walk, the same tests."""
+    var b = builtin_types()
+    var mro = py_call(b[].t_type.__dict__["__mro__"].__get__, cls)
+    for i in range(len(mro)):  # driver-loop: over the saving class's ancestry metadata
+        if py_contains(table, mro[i]):
+            return mro[i]
+    return PythonObject(None)
+
+
+def _typed_begin(path: PythonObject, context: PythonObject) raises -> PythonObject:
+    """(file, methods, close): `classical_archive_write`'s opening, made after
+    every field refusal and before any member unpack, as before."""
+    var opened = _archive_open(path, context)
+    var methods = _archive_methods(opened[0], context)
+    return Python.tuple(opened[0], methods, opened[1])
+
+
+def _typed_end(io: PythonObject) raises:
+    """`classical_archive_write`'s `finally`: close a file the save opened."""
+    if Bool(py=io[2]):
+        _ = _archive_file_call(py_item(io[1], classical_keys()[].k_close), io[0])
+
+
+def _typed_fitted(fields: PythonObject, field: String, name: String) raises:
+    """`_native_archive_bridge.fitted(field)`: the `need` step's default
+    refusal."""
+    if not _schema_has(fields, PythonObject(field)):
+        _schema_fail(PythonObject("RuntimeError"), PythonObject("this estimator is not fitted yet"), name)
+
+
+def _typed_int(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> Int:
+    """An `("int", field)` item (`_schema_whole`)."""
+    return _schema_int(_schema_value(fields, PythonObject(field), name), field, context)
+
+
+def _typed_bool(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> Bool:
+    """A `("bool", field)` item (`_schema_whole`: 1 or 0)."""
+    return _schema_truth(_schema_value(fields, PythonObject(field), name), context)
+
+
+def _typed_float(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> Float64:
+    """A `("float", field)` item (`_schema_real`)."""
+    return _schema_float(_schema_value(fields, PythonObject(field), name), context)
+
+
+def _typed_mode(fields: PythonObject, context: PythonObject) raises -> Bool:
+    """The `head()` mode step (prefix "mojolearn: "): True for fast, False for
+    identical (`_schema_mode` admits no other word)."""
+    return String(py=_schema_mode(fields, PythonObject("mojolearn: "), context)) == "fast"
+
+
+def _typed_save_cd(fields: PythonObject, path: PythonObject, name: String,
+                   context: PythonObject) raises -> PythonObject:
+    """ElasticNet / Lasso (`_CD_SCHEMA`, python/mojolearn/_solver_impl.py):
+    fitted(coef_), head, coef, intercept, hyper, meta."""
+    _typed_fitted(fields, "coef_", name)
+    var fast = _typed_mode(fields, context)
+    var coef = _schema_value(fields, PythonObject("coef_"), name)
+    var intercept = _typed_float(fields, "intercept_", name, context)
+    var alpha = _typed_float(fields, "alpha", name, context)
+    var l1_ratio = _typed_float(fields, "l1_ratio", name, context)
+    var tol = _typed_float(fields, "tol", name, context)
+    var features = _typed_int(fields, "n_features_in_", name, context)
+    var fit_intercept = _typed_bool(fields, "fit_intercept", name, context)
+    var max_iter = _typed_int(fields, "max_iter", name, context)
+    var n_iter = _typed_int(fields, "n_iter_", name, context)
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = List[NativeArchiveMember]()
+        admitted.append(_archive_unpack_member("coef", coef, context, pins))
+        members = native_archive_cd_members(admitted^, name, fast, intercept, alpha, l1_ratio, tol,
+                                            features, fit_intercept, max_iter, n_iter)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+    return path
+
+
+def _typed_save_forest(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                       tree: Bool, extra: Bool) raises -> PythonObject:
+    """RandomForest* (`_SAVE_SCHEMA`, python/mojolearn/randomforest.py),
+    DecisionTree* (`tree`: `_TREE_SAVE_SCHEMA`'s `refuse_set _random_inner`
+    step first, python/mojolearn/_trees_decision_tree.py) and ExtraTrees*
+    (`extra`: meta of six words, python/mojolearn/extratrees.py): fitted
+    (_offsets), the five model arrays, meta, classes when held, then the
+    `forest_engine` step (the groves tag and the effective mode)."""
+    if tree:
+        var inner = PythonObject("_random_inner")
+        if _schema_has(fields, inner) and _schema_value(fields, inner, name) is not None:
+            _schema_fail(PythonObject("NotImplementedError"),
+                         PythonObject("a splitter='random' tree saves through ExtraTrees; not carried yet"), name)
+    _typed_fitted(fields, "_offsets", name)
+    var offsets = _schema_value(fields, PythonObject("_offsets"), name)
+    var colid = _schema_value(fields, PythonObject("_colid"), name)
+    var quesval = _schema_value(fields, PythonObject("_quesval"), name)
+    var left = _schema_value(fields, PythonObject("_left_child"), name)
+    var leaves = _schema_value(fields, PythonObject("_leaves"), name)
+    var meta = List[Int]()
+    meta.append(_typed_int(fields, "n_features_in_", name, context))
+    meta.append(_typed_int(fields, "_n_trees", name, context))
+    meta.append(_typed_int(fields, "_num_outputs", name, context))
+    if extra:
+        meta.append(1 if _typed_bool(fields, "depth_cap_bound_", name, context) else 0)
+        meta.append(_typed_int(fields, "max_depth_resolved_", name, context))
+        meta.append(_typed_int(fields, "max_features_", name, context))
+    # Optional, not a PythonObject(None) reassigned (the modular/modular#7546 pattern).
+    var classes = Optional[PythonObject]()
+    if _schema_has(fields, PythonObject("classes_")):
+        classes = Optional[PythonObject](_schema_classes(_schema_value(fields, PythonObject("classes_"), name),
+                                                         name, context))
+    var groves = _schema_forest_engine(fields, context) == "parallel_groves"
+    var mode = Optional[PythonObject]()
+    if groves:
+        mode = Optional[PythonObject](_schema_forest_mode(fields, context))
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = List[NativeArchiveMember]()
+        if classes:
+            admitted.append(_archive_unpack_member("classes", classes.value(), context, pins))
+        admitted.append(_archive_unpack_member("colid", colid, context, pins))
+        admitted.append(_archive_unpack_member("leaves", leaves, context, pins))
+        admitted.append(_archive_unpack_member("left_child", left, context, pins))
+        if mode:
+            admitted.append(_archive_unpack_member("numeric_mode", mode.value(), context, pins))
+        admitted.append(_archive_unpack_member("offsets", offsets, context, pins))
+        admitted.append(_archive_unpack_member("quesval", quesval, context, pins))
+        members = native_archive_forest_members(admitted^, name, extra, groves, meta)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+    return path
+
+
+def _typed_text(fields: PythonObject, field: String, name: String, lower: Bool) raises -> PythonObject:
+    """A `str` (`lower`: `lower`) step's value (`_schema_text_member`)."""
+    return _schema_text_member(_schema_value(fields, PythonObject(field), name), lower)
+
+
+def _typed_field(fields: PythonObject, field: String, name: String) raises -> PythonObject:
+    """An `array` step's value: the field as held (`_schema_value`)."""
+    return _schema_value(fields, PythonObject(field), name)
+
+
+def _typed_admit(names: List[String], values: List[PythonObject], context: PythonObject,
+                 mut pins: List[PythonObject]) raises -> List[NativeArchiveMember]:
+    """The caller-object members, unpacked in the order given (member-name
+    order, as `classical_archive_write` unpacked them), after the open."""
+    var admitted = List[NativeArchiveMember]()
+    for i in range(len(names)):  # driver-loop: over a format's fixed caller-object members
+        admitted.append(_archive_unpack_member(names[i], values[i], context, pins))
+    return admitted^
+
+
+def _typed_save_decomposition(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                              pca: Bool) raises -> PythonObject:
+    """PCA (python/mojolearn/decomposition.py: fitted(components_), head,
+    svd_solver, components, mean, singular_values, explained_variance,
+    explained_variance_ratio, noise_variance, meta) and TruncatedSVD
+    (fitted(components_), head, algorithm, components, singular_values,
+    meta)."""
+    _typed_fitted(fields, "components_", name)
+    var fast = _typed_mode(fields, context)
+    var names = List[String]()
+    var values = List[PythonObject]()
+    var noise = Float64(0)
+    var meta = List[Int]()
+    if pca:
+        var solver = _typed_text(fields, "svd_solver", name, False)
+        var components = _typed_field(fields, "components_", name)
+        var mean = _typed_field(fields, "mean_", name)
+        var singular = _typed_field(fields, "singular_values_", name)
+        var variance = _typed_field(fields, "explained_variance_", name)
+        var ratio = _typed_field(fields, "explained_variance_ratio_", name)
+        noise = _typed_float(fields, "noise_variance_", name, context)
+        meta.append(_typed_int(fields, "n_components_", name, context))
+        meta.append(_typed_int(fields, "n_features_in_", name, context))
+        meta.append(_typed_int(fields, "n_samples_", name, context))
+        meta.append(1 if _typed_bool(fields, "whiten", name, context) else 0)
+        names = ["components", "explained_variance", "explained_variance_ratio", "mean", "singular_values",
+                 "svd_solver"]
+        values = [components, variance, ratio, mean, singular, solver]
+    else:
+        var algorithm = _typed_text(fields, "algorithm", name, False)
+        var components = _typed_field(fields, "components_", name)
+        var singular = _typed_field(fields, "singular_values_", name)
+        meta.append(_typed_int(fields, "n_components_", name, context))
+        meta.append(_typed_int(fields, "n_features_in_", name, context))
+        names = ["algorithm", "components", "singular_values"]
+        values = [algorithm, components, singular]
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = _typed_admit(names, values, context, pins)
+        if pca:
+            members = native_archive_pca_members(admitted^, name, fast, noise, meta)
+        else:
+            members = native_archive_tsvd_members(admitted^, name, fast, meta)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+        _ = values
+    return path
+
+
+def _typed_flat(fields: PythonObject, field: String, name: String, context: PythonObject) raises -> PythonObject:
+    """A `flat` step's value, as the interpreter made it: the field's C-order
+    bytes in a new 1-D Array of its dtype (kept here, with its copy, so the
+    dtype admission of `_store_code` refuses what it refused)."""
+    var parts = _schema_bytes(_schema_value(fields, PythonObject(field), name), context)
+    var width = Int(py=py_call(context["array_type"], _store_code(parts[0])).itemsize)
+    return _schema_copy(parts[1], parts[0], 0, len(parts[1]) // width, context)
+
+
+def _typed_dim(fields: PythonObject, field: String, axis: Int, name: String, context: PythonObject) raises -> Int:
+    """A `("dim", field, axis)` item (`_schema_whole`)."""
+    var shape = _schema_shape(_schema_value(fields, PythonObject(field), name), context)
+    return shape[axis]
+
+
+def _typed_write(word: String, path: PythonObject, names: List[String], values: List[PythonObject],
+                 name: String, fast: Bool, ints: List[Int], reals: List[Float64],
+                 context: PythonObject) raises -> PythonObject:
+    """Open the file (after every field refusal), unpack the caller-object
+    members in name order, ONE core writer call for `word` with the typed
+    words (`ints` / `reals` in the writer's documented order), write."""
+    var io = _typed_begin(path, context)
+    var pins = List[PythonObject]()
+    var members = List[NativeArchiveMember]()
+    try:
+        var admitted = _typed_admit(names, values, context, pins)
+        if word == "kde":
+            members = native_archive_kde_members(admitted^, name, fast, reals[0], ints)
+        elif word == "dbscan":
+            members = native_archive_dbscan_members(admitted^, name, fast, reals[0], ints)
+        elif word == "gmm":
+            members = native_archive_gmm_members(admitted^, name, fast, ints, reals)
+        elif word == "logistic":
+            members = native_archive_logistic_members(admitted^, name, fast, ints)
+        elif word == "spectral":
+            members = native_archive_spectral_members(admitted^, name, fast, reals[0], ints)
+        elif word == "radius":
+            members = native_archive_radius_members(admitted^, name, fast, reals[0], reals[1], ints)
+        elif word == "embedding":
+            members = native_archive_embedding_members(admitted^, name, fast, ints)
+        elif word == "holtwinters":
+            members = native_archive_holtwinters_members(admitted^, name, fast, reals[0], ints)
+        elif word == "svr":
+            # reals: hyper (five words), then the poly / sigmoid kernel_params (two words) or nothing
+            var hyper = List[Float64]()
+            var kernel_params = List[Float64]()
+            for i in range(len(reals)):  # small-loop(reals): the format's fixed float words
+                if i < 5:
+                    hyper.append(reals[i])
+                else:
+                    kernel_params.append(reals[i])
+            members = native_archive_svr_members(admitted^, name, fast, hyper, ints, kernel_params)
+        elif word == "hdbscan":
+            members = native_archive_hdbscan_members(admitted^, name, fast, ints, reals)
+        elif word == "gbdt":
+            members = native_archive_gbdt_members(admitted^, name, fast, ints, reals[0])
+        elif word == "kmeans":
+            members = native_archive_kmeans_members(admitted^, name, fast, ints, reals)
+        elif word == "knn":
+            members = native_archive_knn_members(admitted^, name, fast, reals[0], ints)
+        elif word == "arima1" or word == "arima2":
+            members = native_archive_arima_members(admitted^, name, fast, word == "arima2", ints)
+        elif word == "umap":
+            # reals: extras (four words), then controls (six words)
+            var extras = List[Float64]()
+            var controls = List[Float64]()
+            for i in range(len(reals)):  # small-loop(reals): the format's fixed float words
+                if i < 4:
+                    extras.append(reals[i])
+                else:
+                    controls.append(reals[i])
+            members = native_archive_umap_members(admitted^, name, extras, ints, controls)
+        elif word == "svc":
+            # reals: labels (2), hyper (4), then coef0 (0 or 1); ints: meta (6), then break_ties (0 or 1)
+            var labels = List[Float64]()
+            var hyper = List[Float64]()
+            var coef0 = List[Float64]()
+            for i in range(len(reals)):  # small-loop(reals): the format's fixed float words
+                if i < 2:
+                    labels.append(reals[i])
+                elif i < 6:
+                    hyper.append(reals[i])
+                else:
+                    coef0.append(reals[i])
+            var meta = List[Int]()
+            var ties = List[Int]()
+            for i in range(len(ints)):  # small-loop(ints): the format's fixed int words
+                if i < 6:
+                    meta.append(ints[i])
+                else:
+                    ties.append(ints[i])
+            members = native_archive_svc_members(admitted^, name, fast, labels, hyper, meta, coef0, ties)
+        elif word == "iforest":
+            members = native_archive_iforest_members(admitted^, name, fast, ints, reals)
+        elif word == "gpr":
+            members = native_archive_gpr_members(admitted^, name, fast, ints, reals)
+        elif word == "gpc":
+            members = native_archive_gpc_members(admitted^, fast, ints)
+        elif word == "kernel_ridge" or word == "nystroem" or word == "rbf_sampler":
+            var kind = 0
+            if word == "nystroem":
+                kind = 1
+            elif word == "rbf_sampler":
+                kind = 2
+            members = native_archive_kernel_members(admitted^, name, fast, kind, reals, ints)
+        elif word == "empty":
+            # An ARIMA instance holding no n_exog_: neither of its schema's branches wrote a member.
+            members = admitted^
+        elif word == "agglomerative":
+            members = native_archive_agglomerative_members(admitted^, name, fast, ints)
+        else:
+            raise Error("RuntimeError: unknown native save writer " + word)
+        _archive_pack_members(io[0], io[1], members)
+    finally:
+        _typed_end(io)
+        _ = pins
+        _ = members
+    _ = values
+    return path
+
+
+def _typed_save_kde(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """KernelDensity (python/mojolearn/density.py): fitted(_x), head, kernel,
+    metric, x, bandwidth, meta (setflag _w), weights when _w is set."""
+    _typed_fitted(fields, "_x", name)
+    var fast = _typed_mode(fields, context)
+    var kernel = _typed_text(fields, "kernel", name, False)
+    var metric = _typed_text(fields, "metric", name, False)
+    var x = _typed_field(fields, "_x", name)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "bandwidth", name, context))
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_samples_fit_", name, context))
+    ints.append(0 if _schema_value(fields, PythonObject("_w"), name) is None else 1)
+    var names: List[String] = ["kernel", "metric"]
+    var values: List[PythonObject] = [kernel, metric]
+    if _schema_has(fields, PythonObject("_w")) and _schema_value(fields, PythonObject("_w"), name) is not None:
+        names.append("weights")
+        values.append(_typed_field(fields, "_w", name))
+    names.append("x")
+    values.append(x)
+    return _typed_write("kde", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_dbscan(fields: PythonObject, path: PythonObject, name: String,
+                       context: PythonObject) raises -> PythonObject:
+    """DBSCAN (python/mojolearn/density.py): fitted(labels_), need_true
+    prediction_data, need_set components_, head, metric (lower), algorithm,
+    components, core_sample_indices, core_labels, labels, eps, meta."""
+    var unstored = PythonObject(
+        "mojolearn DBSCAN.save: prediction data was not stored; fit with DBSCAN(prediction_data=True). A model "
+        + "without it can label no new row, so there is nothing a saved file could serve")
+    _typed_fitted(fields, "labels_", name)
+    var stored = PythonObject("prediction_data")
+    if not _schema_has(fields, stored) or not _schema_truth(_schema_value(fields, stored, name), context):
+        _schema_fail(PythonObject("ValueError"), unstored, name)
+    var held = PythonObject("components_")
+    if not _schema_has(fields, held) or _schema_value(fields, held, name) is None:
+        _schema_fail(PythonObject("ValueError"), unstored, name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, True)
+    var algorithm = _typed_text(fields, "algorithm", name, False)
+    var components = _typed_field(fields, "components_", name)
+    var indices = _typed_field(fields, "core_sample_indices_", name)
+    var core_labels = _typed_field(fields, "_core_labels", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "eps", name, context))
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_samples_fit_", name, context))
+    ints.append(_typed_int(fields, "min_samples", name, context))
+    var names: List[String] = ["algorithm", "components", "core_labels", "core_sample_indices", "labels", "metric"]
+    var values: List[PythonObject] = [algorithm, components, core_labels, indices, labels, metric]
+    return _typed_write("dbscan", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_gmm(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """GaussianMixture (python/mojolearn/mixture.py): fitted(weights_),
+    refuse_set _ext, need means_, head, covariance_type, init_params,
+    weights, means / covariances / precisions_cholesky (flat), log_det_chol,
+    ints, reals."""
+    _typed_fitted(fields, "weights_", name)
+    var ext = PythonObject("_ext")
+    if _schema_has(fields, ext) and _schema_value(fields, ext, name) is not None:
+        _schema_fail(PythonObject("NotImplementedError"), PythonObject(
+            "mojolearn GaussianMixture: save() carries the default fit's model format only; a fit with the "
+            + "options routed to x_cluster is not saved (x_cluster/NOT_IMPLEMENTED.tsv)"), name)
+    if not _schema_has(fields, PythonObject("means_")):
+        _schema_fail(PythonObject("AttributeError"), PythonObject("'{cls}' object has no attribute 'means_'"), name)
+    var fast = _typed_mode(fields, context)
+    var covariance_type = _typed_text(fields, "covariance_type", name, False)
+    var init_params = _typed_text(fields, "init_params", name, False)
+    var weights = _typed_field(fields, "weights_", name)
+    var means = _typed_flat(fields, "means_", name, context)
+    var covariances = _typed_flat(fields, "covariances_", name, context)
+    var precisions = _typed_flat(fields, "precisions_cholesky_", name, context)
+    var log_det = _typed_field(fields, "log_det_chol_", name)
+    var ints = List[Int]()
+    ints.append(_typed_dim(fields, "means_", 0, name, context))
+    ints.append(_typed_dim(fields, "means_", 1, name, context))
+    ints.append(_typed_int(fields, "n_iter_", name, context))
+    ints.append(1 if _typed_bool(fields, "converged_", name, context) else 0)
+    ints.append(_typed_int(fields, "max_iter", name, context))
+    ints.append(_typed_int(fields, "random_state", name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "lower_bound_", name, context))
+    reals.append(_typed_float(fields, "tol", name, context))
+    reals.append(_typed_float(fields, "reg_covar", name, context))
+    var names: List[String] = ["covariance_type", "covariances", "init_params", "log_det_chol", "means",
+                               "precisions_cholesky", "weights"]
+    var values: List[PythonObject] = [covariance_type, covariances, init_params, log_det, means, precisions, weights]
+    return _typed_write("gmm", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_need(fields: PythonObject, field: String, kind: String, text: String, name: String) raises:
+    """A four-word `need` step."""
+    if not _schema_has(fields, PythonObject(field)):
+        _schema_fail(PythonObject(kind), PythonObject(text), name)
+
+
+def _typed_need_set(fields: PythonObject, field: String, kind: String, text: String, name: String) raises:
+    """A four-word `need_set` step."""
+    var key = PythonObject(field)
+    if not _schema_has(fields, key) or _schema_value(fields, key, name) is None:
+        _schema_fail(PythonObject(kind), PythonObject(text), name)
+
+
+def _typed_refuse_set(fields: PythonObject, field: String, kind: String, text: String, name: String) raises:
+    """A `refuse_set` step."""
+    var key = PythonObject(field)
+    if _schema_has(fields, key) and _schema_value(fields, key, name) is not None:
+        _schema_fail(PythonObject(kind), PythonObject(text), name)
+
+
+def _typed_none(fields: PythonObject, path: PythonObject, label: String, sentinel: Int, name: String,
+                context: PythonObject) raises -> Int:
+    """A `("none", field, sentinel)` item (`_schema_whole`)."""
+    var value = _schema_value(fields, path, name)
+    return _schema_int(PythonObject(sentinel), "sentinel", context) if value is None else _schema_int(value, label, context)
+
+
+def _typed_head_array(fields: PythonObject, path: PythonObject, count_field: String, name: String,
+                      context: PythonObject) raises -> PythonObject:
+    """A `head` step's value, as the interpreter made it (its copy kept, as
+    `_typed_flat`): the first max(count, 1) elements of a 1-D array."""
+    var parts = _schema_bytes(_schema_value(fields, path, name), context)
+    var width = Int(py=py_call(context["array_type"], _store_code(parts[0])).itemsize)
+    var total = len(parts[1]) // width
+    var count = max(_typed_int(fields, count_field, name, context), 1)
+    return _schema_copy(parts[1], parts[0], 0, min(count, total), context)
+
+
+def _typed_save_logistic(fields: PythonObject, path: PythonObject, name: String,
+                         context: PythonObject) raises -> PythonObject:
+    """LogisticRegression (python/mojolearn/linear_model.py): fitted(_w), head,
+    w, class_table classes, meta."""
+    _typed_fitted(fields, "_w", name)
+    var fast = _typed_mode(fields, context)
+    var w = _typed_field(fields, "_w", name)
+    var classes = _schema_class_table(_typed_field(fields, "classes_", name), PythonObject(None),
+                                      PythonObject(None), context)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(1 if _typed_bool(fields, "fit_intercept", name, context) else 0)
+    var names: List[String] = ["classes", "w"]
+    var values: List[PythonObject] = [classes, w]
+    return _typed_write("logistic", path, names, values, name, fast, ints, List[Float64](), context)
+
+
+def _typed_save_spectral(fields: PythonObject, path: PythonObject, name: String,
+                         context: PythonObject) raises -> PythonObject:
+    """SpectralClustering (python/mojolearn/_spectral_impl.py): fitted(labels_),
+    need_set _pd_eigenvalues, head, affinity, eigenvalues, eigenvectors, diag,
+    centroids, labels, eigen_tol, meta, x when affinity is nearest_neighbors."""
+    _typed_fitted(fields, "labels_", name)
+    _typed_need_set(fields, "_pd_eigenvalues", "ValueError",
+                    "mojolearn SpectralClustering.save: prediction data was not stored; fit with "
+                    + "SpectralClustering(prediction_data=True). A model without it can label no new row, so "
+                    + "there is nothing a saved file could serve", name)
+    var fast = _typed_mode(fields, context)
+    var affinity = _typed_text(fields, "affinity", name, False)
+    var eigenvalues = _typed_field(fields, "_pd_eigenvalues", name)
+    var eigenvectors = _typed_field(fields, "_pd_eigenvectors", name)
+    var diag = _typed_field(fields, "_pd_diag", name)
+    var centroids = _typed_field(fields, "_pd_centroids", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_eigen_tol", name, context))
+    var neighbors = PythonObject("nearest_neighbors")
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "_n_clusters", name, context))
+    ints.append(_typed_int(fields, "n_components_", name, context))
+    ints.append(_typed_int(fields, "_n_neighbors", name, context))
+    ints.append(_typed_int(fields, "_n_init", name, context))
+    ints.append(_typed_int(fields, "_seed", name, context))
+    ints.append(1 if _schema_value(fields, PythonObject("random_state"), name) is None else 0)
+    ints.append(_typed_dim(fields, "_pd_diag", 0, name, context))
+    if _schema_equal(_schema_value(fields, PythonObject("affinity"), name), neighbors, context):
+        ints.append(_typed_int(fields, "n_features_in_", name, context))
+    else:
+        ints.append(_schema_int(PythonObject(0), "constant", context))
+    var names: List[String] = ["affinity", "centroids", "diag", "eigenvalues", "eigenvectors", "labels"]
+    var values: List[PythonObject] = [affinity, centroids, diag, eigenvalues, eigenvectors, labels]
+    var affinity_key = PythonObject("affinity")
+    if _schema_has(fields, affinity_key) and _schema_equal(_schema_value(fields, affinity_key, name), neighbors, context):
+        names.append("x")
+        values.append(_typed_field(fields, "_fit_X", name))
+    return _typed_write("spectral", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_radius(fields: PythonObject, path: PythonObject, name: String,
+                       context: PythonObject) raises -> PythonObject:
+    """RadiusNeighbors (python/mojolearn/neighbors.py): need_set _index (the
+    fingerprint reason when _fp_index is set), head, metric, algorithm,
+    radius, p, index, meta."""
+    var index_key = PythonObject("_index")
+    if not _schema_has(fields, index_key) or _schema_value(fields, index_key, name) is None:
+        var marker = PythonObject("_fp_index")
+        if _schema_has(fields, marker) and _schema_value(fields, marker, name) is not None:
+            _schema_fail(PythonObject("RuntimeError"), PythonObject(
+                "mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', 'jaccard', "
+                + "'minmax'); keep the fingerprints and call fit again"), name)
+        _schema_fail(PythonObject("RuntimeError"), PythonObject("this estimator is not fitted yet"), name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, False)
+    var algorithm = _typed_text(fields, "algorithm", name, False)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "radius", name, context))
+    reals.append(_typed_float(fields, "p", name, context))
+    var index = _typed_field(fields, "_index", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_samples_fit_", name, context))
+    var names: List[String] = ["algorithm", "index", "metric"]
+    var values: List[PythonObject] = [algorithm, index, metric]
+    return _typed_write("radius", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_embedding(fields: PythonObject, path: PythonObject, name: String,
+                          context: PythonObject) raises -> PythonObject:
+    """Embedding (python/mojolearn/embedding.py): head, plan, weight, meta
+    (padding_idx None -> -1)."""
+    var fast = _typed_mode(fields, context)
+    var plan = _typed_text(fields, "plan", name, False)
+    var weight = _typed_field(fields, "weight", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "num_embeddings", name, context))
+    ints.append(_typed_int(fields, "embedding_dim", name, context))
+    ints.append(_typed_none(fields, PythonObject("padding_idx"), "padding_idx", -1, name, context))
+    var names: List[String] = ["plan", "weight"]
+    var values: List[PythonObject] = [plan, weight]
+    return _typed_write("embedding", path, names, values, name, fast, ints, List[Float64](), context)
+
+
+def _typed_save_holtwinters(fields: PythonObject, path: PythonObject, name: String,
+                            context: PythonObject) raises -> PythonObject:
+    """ExponentialSmoothing (python/mojolearn/_tsa_impl.py): need_true
+    fit_executed_flag, head, seasonal, initialization_method, the seven
+    arrays, meta, eps."""
+    var flag = PythonObject("fit_executed_flag")
+    if not _schema_has(fields, flag) or not _schema_truth(_schema_value(fields, flag, name), context):
+        _schema_fail(PythonObject("ValueError"), PythonObject("mojolearn ExponentialSmoothing: fit() the model before save()"),
+                     name)
+    var fast = _typed_mode(fields, context)
+    var seasonal = _typed_text(fields, "seasonal", name, False)
+    var initialization = _typed_text(fields, "initialization_method", name, False)
+    var components = _typed_field(fields, "_comps", name)
+    var sse = _typed_field(fields, "sse_", name)
+    var alpha = _typed_field(fields, "alpha_", name)
+    var beta = _typed_field(fields, "beta_", name)
+    var gamma = _typed_field(fields, "gamma_", name)
+    var n_iter = _typed_field(fields, "n_iter_", name)
+    var criterion = _typed_field(fields, "criterion_", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n", name, context))
+    ints.append(_typed_int(fields, "ts_num", name, context))
+    ints.append(_typed_int(fields, "seasonal_periods", name, context))
+    ints.append(_typed_int(fields, "start_periods", name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "eps", name, context))
+    var names: List[String] = ["alpha", "beta", "components", "criterion", "gamma", "initialization_method", "n_iter",
+                               "seasonal", "sse"]
+    var values: List[PythonObject] = [alpha, beta, components, criterion, gamma, initialization, n_iter, seasonal, sse]
+    return _typed_write("holtwinters", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_svr(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """SVR (python/mojolearn/_svm_impl.py): fitted(dual_coef_), refuse_set
+    _fp_kernel_rows, head, kernel, gamma, the four arrays, hyper, meta, and
+    kernel_params for the poly / sigmoid kernels."""
+    _typed_fitted(fields, "dual_coef_", name)
+    _typed_refuse_set(fields, "_fp_kernel_rows", "RuntimeError",
+                      "mojolearn: save does not store a model fitted with kernel='tanimoto' or 'minmax'; keep the "
+                      + "fingerprints and call fit again", name)
+    var fast = _typed_mode(fields, context)
+    var kernel = _typed_text(fields, "_hp_kernel", name, False)
+    var gamma = _typed_text(fields, "_hp_gamma", name, False)
+    var dual = _typed_field(fields, "dual_coef_", name)
+    var vectors = _typed_field(fields, "support_vectors_", name)
+    var support = _typed_field(fields, "support_", name)
+    var intercept = _typed_field(fields, "intercept_", name)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_hp_C", name, context))
+    reals.append(_typed_float(fields, "_hp_epsilon", name, context))
+    reals.append(_typed_float(fields, "_hp_tol", name, context))
+    reals.append(_typed_float(fields, "_hp_cache_size", name, context))
+    reals.append(_typed_float(fields, "_gamma", name, context))
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_support_", name, context))
+    ints.append(_typed_int(fields, "n_iter_", name, context))
+    ints.append(_typed_int(fields, "_hp_max_iter", name, context))
+    ints.append(_typed_int(fields, "_hp_nochange_steps", name, context))
+    var kernel_key = PythonObject("_hp_kernel")
+    if _schema_has(fields, kernel_key) and py_contains(Python.tuple("poly", "sigmoid"),
+                                                       _schema_hash_scalar(_schema_value(fields, kernel_key, name), context)):
+        reals.append(_typed_float(fields, "_hp_degree", name, context))
+        reals.append(_typed_float(fields, "_hp_coef0", name, context))
+    var names: List[String] = ["dual_coef", "gamma", "intercept", "kernel", "support", "support_vectors"]
+    var values: List[PythonObject] = [dual, gamma, intercept, kernel, support, vectors]
+    return _typed_write("svr", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_hdbscan(fields: PythonObject, path: PythonObject, name: String,
+                        context: PythonObject) raises -> PythonObject:
+    """HDBSCAN (python/mojolearn/hdbscan.py): need labels_, need_set
+    _prediction_data, need_str metric / cluster_selection_method, head, the two
+    texts, the prediction arrays (selected_clusters by its `head` step), ints,
+    reals."""
+    _typed_need(fields, "labels_", "ValueError",
+                "mojolearn HDBSCAN.save: this HDBSCAN instance is not fitted yet; call fit first", name)
+    _typed_need_set(fields, "_prediction_data", "ValueError",
+                    "mojolearn HDBSCAN.save: Prediction data not yet generated. Fit with HDBSCAN(prediction_data=True); "
+                    + "cuML refuses the same call the same way (hdbscan.pyx:1104-1108)", name)
+    var str_class = builtin_types()[].t_str
+    var names_text = "mojolearn HDBSCAN.save: metric and cluster_selection_method must be names"
+    for which in range(2):  # driver-loop: over the schema's two need_str steps
+        var field = String("metric")
+        if which == 1:
+            field = "cluster_selection_method"
+        var key = PythonObject(field)
+        if not _schema_has(fields, key) or py_type(_schema_value(fields, key, name)) is not str_class:
+            _schema_fail(PythonObject("ValueError"), PythonObject(names_text), name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, False)
+    var method = _typed_text(fields, "cluster_selection_method", name, False)
+    var raw = _typed_field(fields, "_raw_data", name)
+    var core = _typed_field(fields, "core_distances_", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var data = PythonObject("_prediction_data")
+    var parents = _schema_value(fields, Python.tuple(data, "parents"), name)
+    var lambdas = _schema_value(fields, Python.tuple(data, "lambdas"), name)
+    var deaths = _schema_value(fields, Python.tuple(data, "deaths"), name)
+    var selected = _typed_head_array(fields, Python.tuple(data, "selected_clusters"), "n_clusters_", name, context)
+    var children = _schema_value(fields, Python.tuple(data, "index_into_children"), name)
+    var exemplars = _schema_value(fields, Python.tuple(data, "exemplar_idx"), name)
+    var offsets = _schema_value(fields, Python.tuple(data, "exemplar_label_offsets"), name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_clusters_", name, context))
+    ints.append(_typed_int(fields, "n_outliers_", name, context))
+    ints.append(_typed_int(fields, "n_boruvka_rounds_", name, context))
+    ints.append(_typed_int(fields, "n_condensed_clusters_", name, context))
+    ints.append(_schema_int(_schema_value(fields, Python.tuple(data, "n_edges"), name), "_prediction_data", context))
+    ints.append(_typed_int(fields, "min_cluster_size", name, context))
+    ints.append(_typed_none(fields, PythonObject("min_samples"), "min_samples", -1, name, context))
+    ints.append(_typed_int(fields, "max_cluster_size", name, context))
+    ints.append(1 if _typed_bool(fields, "allow_single_cluster", name, context) else 0)
+    ints.append(_schema_int(_schema_value(fields, Python.tuple(data, "n_exemplars"), name), "_prediction_data", context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "alpha", name, context))
+    reals.append(_typed_float(fields, "cluster_selection_epsilon", name, context))
+    var names: List[String] = ["cluster_selection_method", "core_distances", "deaths", "exemplar_idx",
+                               "exemplar_label_offsets", "index_into_children", "labels", "lambdas", "metric",
+                               "parents", "raw_data", "selected_clusters"]
+    var values: List[PythonObject] = [method, core, deaths, exemplars, offsets, children, labels, lambdas, metric,
+                                      parents, raw, selected]
+    return _typed_write("hdbscan", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_gbdt(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """GradientBoosting* (python/mojolearn/ensemble.py): need model_, need_set
+    model_, the mode, loss, model (utf8), meta, bias, category_map and
+    feature_importances when held."""
+    _typed_need(fields, "model_", "AttributeError", "'{cls}' object has no attribute 'model_'", name)
+    _typed_need_set(fields, "model_", "RuntimeError", "mojolearn: save() before fit()", name)
+    var fast = _typed_mode(fields, context)
+    var loss = _typed_field(fields, "loss", name)
+    # The `utf8` step, as the interpreter made it (str.encode refuses a surrogate in its words).
+    var text = _typed_text(fields, "model_", name, False)
+    var encoded = py_call(builtin_types()[].t_str.encode, text, "utf-8")
+    var model_bytes = _schema_copy(encoded, "<u1", 0, len(encoded), context)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "approx_dim_", name, context))
+    ints.append(_typed_none(fields, PythonObject("n_classes_"), "n_classes_", -1, name, context))
+    ints.append(_typed_none(fields, PythonObject("best_iteration_"), "best_iteration_", -1, name, context))
+    ints.append(1 if _typed_bool(fields, "stopped_early_", name, context) else 0)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "bias_", name, context))
+    var names = List[String]()
+    var values = List[PythonObject]()
+    var category = PythonObject("category_map_")
+    if _schema_has(fields, category) and _schema_value(fields, category, name) is not None:
+        names.append("category_map")
+        values.append(_schema_value(fields, category, name))
+    var importances = PythonObject("_feature_importances_")
+    if _schema_has(fields, importances) and _schema_value(fields, importances, name) is not None:
+        names.append("feature_importances")
+        values.append(_schema_value(fields, importances, name))
+    names.append("loss")
+    values.append(loss)
+    names.append("model")
+    values.append(model_bytes)
+    return _typed_write("gbdt", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_step(steps: PythonObject, at: Int, kind: String) raises -> PythonObject:
+    """Entry `at` of the class's registered steps, which must be a `kind` step:
+    the fixed table and refusal words a typed save reads from it (as the
+    interpreter's arm read them)."""
+    var b = builtin_types()
+    if py_type(steps) is not b[].t_tuple or len(steps) <= at:
+        raise Error("RuntimeError: the save schema does not hold the " + kind + " step its writer reads")
+    var step = steps[at]
+    if py_type(step) is not b[].t_tuple or len(step) == 0 or py_type(step[0]) is not b[].t_str or String(step[0]) != kind:
+        raise Error("RuntimeError: the save schema does not hold the " + kind + " step its writer reads")
+    return step
+
+
+def _typed_save_kmeans(admitted: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                       context: PythonObject) raises -> PythonObject:
+    """KMeans (python/mojolearn/cluster.py): need_set cluster_centers_, the
+    metric and init `choice` steps (their tables and words read from the
+    registered steps 1 and 2, on a shallow copy of the instance dict as
+    before), need labels_, head, metric, init, centers, labels, meta, reals."""
+    var metric_step = _typed_step(steps, 1, "choice")
+    var init_step = _typed_step(steps, 2, "choice")
+    # The interpreter's shallow copy: a `choice` adds its derived field there, never to the model.
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    _typed_need_set(fields, "cluster_centers_", "RuntimeError", "this estimator is not fitted yet", name)
+    _schema_choice(fields, metric_step, name, context)
+    _schema_choice(fields, init_step, name, context)
+    _typed_need(fields, "labels_", "AttributeError", "'{cls}' object has no attribute 'labels_'", name)
+    var fast = _typed_mode(fields, context)
+    var metric = _schema_text_member(_schema_value(fields, Python.tuple(metric_step[2], 0), name), False)
+    var start = _schema_text_member(_schema_value(fields, Python.tuple(init_step[2], 0), name), False)
+    var centers = _typed_field(fields, "cluster_centers_", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var ints = List[Int]()
+    ints.append(_typed_dim(fields, "cluster_centers_", 0, name, context))
+    ints.append(_typed_dim(fields, "cluster_centers_", 1, name, context))
+    var size = 1
+    var label_shape = _schema_shape(_schema_value(fields, PythonObject("labels_"), name), context)
+    for dimension in label_shape:  # driver-loop: saved array rank metadata
+        size *= dimension
+    ints.append(size)
+    ints.append(_typed_int(fields, "n_iter_", name, context))
+    var metric_code = Python.tuple(metric_step[2], 1)
+    ints.append(_schema_int(_schema_value(fields, metric_code, name), _schema_label(metric_code), context))
+    var init_code = Python.tuple(init_step[2], 1)
+    ints.append(_schema_int(_schema_value(fields, init_code, name), _schema_label(init_code), context))
+    ints.append(_typed_int(fields, "max_iter", name, context))
+    ints.append(_typed_int(fields, "n_init", name, context))
+    ints.append(_typed_int(fields, "random_state", name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "inertia_", name, context))
+    reals.append(_typed_float(fields, "sum_scale_", name, context))
+    reals.append(_typed_float(fields, "weight_scale_", name, context))
+    reals.append(_typed_float(fields, "tol", name, context))
+    reals.append(_typed_float(fields, "oversampling_factor", name, context))
+    var names: List[String] = ["centers", "init", "labels", "metric"]
+    var values: List[PythonObject] = [centers, start, labels, metric]
+    return _typed_write("kmeans", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_agglomerative(fields: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                              context: PythonObject) raises -> PythonObject:
+    """AgglomerativeClustering (python/mojolearn/_hierarchy_impl.py):
+    fitted(labels_), need_eq linkage and need_in metric (value, table, words
+    and shown fields read from the registered steps 1 and 2, as the
+    interpreter's arms), need_set _fit_X (step 3), head, metric, x, labels,
+    meta."""
+    var equal_step = _typed_step(steps, 1, "need_eq")
+    var listed_step = _typed_step(steps, 2, "need_in")
+    var stored_step = _typed_step(steps, 3, "need_set")
+    _typed_fitted(fields, "labels_", name)
+    if not _schema_equal(_schema_value(fields, equal_step[1], name), equal_step[2], context):
+        _schema_fail(equal_step[3], _schema_shown(fields, equal_step[4], equal_step[5], name), name)
+    if not py_contains(listed_step[2], _schema_hash_scalar(_schema_value(fields, listed_step[1], name), context)):
+        _schema_fail(listed_step[3], _schema_shown(fields, listed_step[4], listed_step[5], name), name)
+    if not _schema_has(fields, stored_step[1]) or _schema_value(fields, stored_step[1], name) is None:
+        _schema_fail(stored_step[2], stored_step[3], name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, False)
+    var x = _typed_field(fields, "_fit_X", name)
+    var labels = _typed_field(fields, "labels_", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_clusters_", name, context))
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_leaves_", name, context))
+    var names: List[String] = ["labels", "metric", "x"]
+    var values: List[PythonObject] = [labels, metric, x]
+    return _typed_write("agglomerative", path, names, values, name, fast, ints, List[Float64](), context)
+
+
+def _typed_save_knn(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                    kind: Int) raises -> PythonObject:
+    """NearestNeighbors (`kind` 0), KNeighborsClassifier (1),
+    KNeighborsRegressor (2) (python/mojolearn/neighbors.py `_knn_schema`): the
+    class's `require` steps, need_set _index (the fingerprint reason when
+    _fp_index is set), head, metric, algorithm, weights (or "uniform"), p,
+    index, meta, then y_cols and the classifier's flattened classes."""
+    if kind > 0:
+        _typed_need_set(fields, "_y_cols", "RuntimeError", "this estimator is not fitted yet", name)
+    if kind == 1:
+        _typed_refuse_set(fields, "_label_names", "ValueError",
+                          "mojolearn: save stores integer class labels; this model was fit on str labels", name)
+    var index_key = PythonObject("_index")
+    if not _schema_has(fields, index_key) or _schema_value(fields, index_key, name) is None:
+        var marker = PythonObject("_fp_index")
+        if _schema_has(fields, marker) and _schema_value(fields, marker, name) is not None:
+            _schema_fail(PythonObject("RuntimeError"), PythonObject(
+                "mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', 'jaccard', "
+                + "'minmax'); keep the fingerprints and call fit again"), name)
+        _schema_fail(PythonObject("RuntimeError"), PythonObject("this estimator is not fitted yet"), name)
+    var fast = _typed_mode(fields, context)
+    var metric = _typed_text(fields, "metric", name, False)
+    var algorithm = _typed_text(fields, "algorithm", name, False)
+    var weights_key = PythonObject("weights")
+    # `when_none` then `when_set`: exactly one of the two holds.
+    var weights = PythonObject("uniform")
+    if _schema_has(fields, weights_key) and _schema_value(fields, weights_key, name) is not None:
+        weights = _typed_text(fields, "weights", name, False)
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "p", name, context))
+    var index = _typed_field(fields, "_index", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "n_samples_fit_", name, context))
+    ints.append(_typed_int(fields, "n_neighbors", name, context))
+    ints.append(_typed_int(fields, "query_tile", name, context))
+    if not _schema_has(fields, PythonObject("outputs_2d_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "outputs_2d_", name, context) else 0)
+    if kind > 0:
+        if _schema_value(fields, PythonObject("_y_cols"), name) is None:
+            ints.append(_schema_int(PythonObject(1), "sentinel", context))
+        else:
+            ints.append(_typed_dim(fields, "_y_cols", 0, name, context))
+    else:
+        ints.append(_schema_int(PythonObject(1), "constant", context))
+    var names = List[String]()
+    var values = List[PythonObject]()
+    names.append("algorithm")
+    values.append(algorithm)
+    var y_cols = PythonObject(None)
+    if kind > 0:
+        y_cols = _typed_field(fields, "_y_cols", name)
+    if kind == 1:
+        # The `flatten` step, as the interpreter made it (int() of every label, the array module's refusals).
+        var flat = Python.dict()
+        _schema_flatten(fields, Python.tuple("flatten", "classes", "class_counts", "<i8", "_classes_list"), flat,
+                        name, context)
+        names.append("class_counts")
+        values.append(flat["class_counts"])
+        names.append("classes")
+        values.append(flat["classes"])
+    names.append("index")
+    values.append(index)
+    names.append("metric")
+    values.append(metric)
+    names.append("weights")
+    values.append(weights)
+    if kind > 0:
+        names.append("y_cols")
+        values.append(y_cols)
+    return _typed_write("knn", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_reshape(fields: PythonObject, field: String, dims: List[String], name: String,
+                   context: PythonObject) raises -> PythonObject:
+    """A `reshape` step's value, as the interpreter made it (its copy kept):
+    the field's C-order bytes as a new Array of the shape the int fields
+    `dims` give, refused when the sizes differ."""
+    var b = builtin_types()
+    var parts = _schema_bytes(_schema_value(fields, PythonObject(field), name), context)
+    var width = Int(py=py_call(context["array_type"], _store_code(parts[0])).itemsize)
+    var total = len(parts[1]) // width
+    var shaped = Python.list()
+    var count = 1
+    for i in range(len(dims)):  # driver-loop: over the fixed dimension items of one saved shape
+        var dim = _typed_int(fields, dims[i], name, context)
+        _ = py_call(shaped.append, dim)
+        count *= dim
+    var shape = py_call(b[].t_tuple, shaped)
+    if count != total:
+        raise Error("ValueError: mojolearn: cannot reshape size " + String(total) + " into " + _archive_builtin_repr(shape))
+    return _schema_shaped(parts[1], parts[0], shape, context)
+
+
+def _typed_save_arima(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """ARIMA (python/mojolearn/_arima_impl.py): need params_, then the members
+    of `mojolearn-arima-1` (n_exog_ == 0) or `mojolearn-arima-2` (n_exog_ held
+    and != 0; meta + n_exog_, exog); neither when n_exog_ is not held (an
+    archive with no member, as the interpreter wrote)."""
+    _typed_need(fields, "params_", "ValueError", "mojolearn ARIMA: call fit() before save", name)
+    var exog_key = PythonObject("n_exog_")
+    var which = 0
+    if _schema_has(fields, exog_key) and _schema_equal(_schema_value(fields, exog_key, name), PythonObject(0), context):
+        which = 1
+    elif _schema_has(fields, exog_key) and not _schema_equal(_schema_value(fields, exog_key, name), PythonObject(0),
+                                                             context):
+        which = 2
+    if which == 0:
+        return _typed_write("empty", path, List[String](), List[PythonObject](), name, False, List[Int](),
+                            List[Float64](), context)
+    var fast = _typed_mode(fields, context)
+    var trend = _typed_text(fields, "trend", name, True)
+    var method = _typed_text(fields, "method", name, False)
+    var series: List[String] = ["batch_size_", "n_obs_"]
+    var y = _typed_reshape(fields, "_y", series, name, context)
+    var params = _typed_field(fields, "params_", name)
+    var x = _typed_field(fields, "x_", name)
+    var x0 = _typed_field(fields, "x0_", name)
+    var fx = _typed_field(fields, "fx_", name)
+    var n_iter = _typed_field(fields, "n_iter_", name)
+    var retcode = _typed_field(fields, "retcode_", name)
+    var llf = _typed_field(fields, "llf_", name)
+    var aic = _typed_field(fields, "aic_", name)
+    var bic = _typed_field(fields, "bic_", name)
+    var ints = List[Int]()
+    var order = PythonObject("order")
+    var seasonal = PythonObject("seasonal_order")
+    for i in range(3):  # driver-loop: over the fixed order words
+        ints.append(_schema_int(_schema_value(fields, Python.tuple(order, i), name), "order", context))
+    for i in range(4):  # driver-loop: over the fixed seasonal-order words
+        ints.append(_schema_int(_schema_value(fields, Python.tuple(seasonal, i), name), "seasonal_order", context))
+    ints.append(_typed_int(fields, "k_", name, context))
+    ints.append(_typed_int(fields, "batch_size_", name, context))
+    ints.append(_typed_int(fields, "n_obs_", name, context))
+    ints.append(_typed_int(fields, "maxiter", name, context))
+    if not _schema_has(fields, PythonObject("input_copied_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "input_copied_", name, context) else 0)
+    var names: List[String] = ["aic", "bic"]
+    var values: List[PythonObject] = [aic, bic]
+    if which == 2:
+        ints.append(_typed_int(fields, "n_exog_", name, context))
+        var exog_dims: List[String] = ["batch_size_", "n_obs_", "n_exog_"]
+        names.append("exog")
+        values.append(_typed_reshape(fields, "_exog", exog_dims, name, context))
+    var rest: List[String] = ["fx", "llf", "method", "n_iter", "params", "retcode", "trend", "x", "x0", "y"]
+    var held: List[PythonObject] = [fx, llf, method, n_iter, params, retcode, trend, x, x0, y]
+    for i in range(len(rest)):  # driver-loop: over the format's fixed member list
+        names.append(rest[i])
+        values.append(held[i])
+    var word = String("arima1")
+    if which == 2:
+        word = "arima2"
+    return _typed_write(word, path, names, values, name, fast, ints, List[Float64](), context)
+
+
+def _typed_save_umap(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """UMAP (python/mojolearn/_umap_impl.py): need _transform_training (the
+    graph-without-X reason when _umap_supplied_graph_no_x is held), format,
+    estimator, numeric_mode (the fit's mode text), metric, init name, extras,
+    training, embedding, meta, controls (config words of _transform_config)."""
+    if not _schema_has(fields, PythonObject("_transform_training")):
+        if _schema_has(fields, PythonObject("_umap_supplied_graph_no_x")):
+            _schema_fail(PythonObject("ValueError"), PythonObject(
+                "UMAP save needs the training rows: this model was fitted from a graph without X; fit(X, graph=...) "
+                + "keeps X and can be saved"), name)
+        _schema_fail(PythonObject("ValueError"), PythonObject("UMAP save requires a successful fit"), name)
+    var mode = _typed_text(fields, "_transform_mode", name, False)
+    var metric = _typed_text(fields, "metric", name, False)
+    var init_value = _schema_value(fields, PythonObject("init"), name)
+    var start = init_value if py_type(init_value) is builtin_types()[].t_str else PythonObject("array")
+    var config = PythonObject("_transform_config")
+    var reals = List[Float64]()
+    for i in range(11, 15):  # driver-loop: over the fixed extras config words
+        reals.append(_schema_float(_schema_value(fields, Python.tuple(config, i), name), context))
+    var training = _typed_field(fields, "_transform_training", name)
+    var embedding = _typed_field(fields, "_transform_embedding", name)
+    var ints = List[Int]()
+    var meta_words: List[Int] = [0, 1, 2, 7, 10]
+    for i in range(len(meta_words)):  # driver-loop: over the fixed meta config words
+        ints.append(_schema_int(_schema_value(fields, Python.tuple(config, meta_words[i]), name), "_transform_config",
+                                context))
+    ints.append(1 if _schema_value(fields, PythonObject("n_epochs"), name) is None else 0)
+    if not _schema_has(fields, PythonObject("input_copied_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "input_copied_", name, context) else 0)
+    var control_words: List[Int] = [3, 4, 5, 6, 8, 9]
+    for i in range(len(control_words)):  # driver-loop: over the fixed control config words
+        reals.append(_schema_float(_schema_value(fields, Python.tuple(config, control_words[i]), name), context))
+    var names: List[String] = ["embedding", "init", "metric", "numeric_mode", "training"]
+    var values: List[PythonObject] = [embedding, start, metric, mode, training]
+    return _typed_write("umap", path, names, values, name, False, ints, reals, context)
+
+
+def _typed_save_svc(fields: PythonObject, path: PythonObject, name: String, context: PythonObject) raises -> PythonObject:
+    """SVC (python/mojolearn/_svm_impl.py), in the schema's order:
+    fitted(dual_coef_), refuse_set _fp_kernel_rows, head, kernel, gamma, the
+    four arrays, classes when held, labels, hyper, the binary meta (no
+    _pairs), coef0 (poly / sigmoid), prob_ab (probability=True), then the
+    one-vs-one block (meta, labels [0, 1], shape, break_ties, and the pair
+    rows / blocks packed by the interpreter's `_schema_rows` /
+    `_schema_concat`, unchanged: their element reads and refusals)."""
+    _typed_fitted(fields, "dual_coef_", name)
+    _typed_refuse_set(fields, "_fp_kernel_rows", "RuntimeError",
+                      "mojolearn: save does not store a model fitted with kernel='tanimoto' or 'minmax'; keep the "
+                      + "fingerprints and call fit again", name)
+    var fast = _typed_mode(fields, context)
+    var kernel = _typed_text(fields, "_hp_kernel", name, False)
+    var gamma = _typed_text(fields, "_hp_gamma", name, False)
+    var dual = _typed_field(fields, "dual_coef_", name)
+    var vectors = _typed_field(fields, "support_vectors_", name)
+    var support = _typed_field(fields, "support_", name)
+    var intercept = _typed_field(fields, "intercept_", name)
+    var classes = Optional[PythonObject]()
+    if _schema_has(fields, PythonObject("classes_")):
+        classes = Optional[PythonObject](_schema_classes(_typed_field(fields, "classes_", name), name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_label0", name, context))
+    reals.append(_typed_float(fields, "_label1", name, context))
+    reals.append(_typed_float(fields, "_hp_C", name, context))
+    reals.append(_typed_float(fields, "_hp_tol", name, context))
+    reals.append(_typed_float(fields, "_hp_cache_size", name, context))
+    reals.append(_typed_float(fields, "_gamma", name, context))
+    var pairs_key = PythonObject("_pairs")
+    var ints = List[Int]()
+    if not _schema_has(fields, pairs_key) or _schema_value(fields, pairs_key, name) is None:
+        ints.append(_typed_int(fields, "n_features_in_", name, context))
+        ints.append(_typed_int(fields, "n_support_", name, context))
+        ints.append(_typed_int(fields, "n_iter_", name, context))
+        ints.append(_typed_int(fields, "_hp_max_iter", name, context))
+        ints.append(_typed_int(fields, "_hp_nochange_steps", name, context))
+        ints.append(_typed_int(fields, "_hp_degree", name, context))
+    var kernel_key = PythonObject("_hp_kernel")
+    if _schema_has(fields, kernel_key) and py_contains(Python.tuple("poly", "sigmoid"),
+                                                       _schema_hash_scalar(_schema_value(fields, kernel_key, name), context)):
+        reals.append(_typed_float(fields, "_hp_coef0", name, context))
+    var prob = Optional[PythonObject]()
+    var prob_key = PythonObject("_prob_ab")
+    if _schema_has(fields, prob_key) and _schema_value(fields, prob_key, name) is not None:
+        var items = Python.tuple(Python.tuple("float", Python.tuple("_", 0)), Python.tuple("float", Python.tuple("_", 1)))
+        prob = Optional[PythonObject](_schema_rows(fields, "<f8", prob_key, items, name, context))
+    var multi = _schema_has(fields, pairs_key) and _schema_value(fields, pairs_key, name) is not None
+    var names = List[String]()
+    var values = List[PythonObject]()
+    if classes:
+        names.append("classes")
+        values.append(classes.value())
+    names.append("dual_coef")
+    values.append(dual)
+    names.append("gamma")
+    values.append(gamma)
+    names.append("intercept")
+    values.append(intercept)
+    names.append("kernel")
+    values.append(kernel)
+    var shape = PythonObject(None)
+    if multi:
+        ints.append(_typed_int(fields, "n_features_in_", name, context))
+        ints.append(_typed_dim(fields, "support_", 0, name, context))
+        ints.append(_schema_whole(fields, Python.tuple("sum", pairs_key, "n_iter"), name, context))
+        ints.append(_typed_int(fields, "_hp_max_iter", name, context))
+        ints.append(_typed_int(fields, "_hp_nochange_steps", name, context))
+        ints.append(_typed_int(fields, "_hp_degree", name, context))
+        reals[0] = _schema_real(fields, Python.tuple("const", 0.0), name, context)
+        reals[1] = _schema_real(fields, Python.tuple("const", 1.0), name, context)
+        shape = _typed_text(fields, "decision_function_shape", name, False)
+        ints.append(1 if _typed_bool(fields, "_hp_break_ties", name, context) else 0)
+        var meta_items = Python.tuple(Python.tuple("int", Python.tuple("_", "i")), Python.tuple("int", Python.tuple("_", "j")),
+                                      Python.tuple("dim", Python.tuple("_", "dual"), 1),
+                                      Python.tuple("int", Python.tuple("_", "n_iter")))
+        var pair_meta = _schema_rows(fields, "<i8", pairs_key, meta_items, name, context)
+        var pair_b = _schema_rows(fields, "<f4", pairs_key, Python.tuple(Python.tuple("float", Python.tuple("_", "b"))),
+                                  name, context)
+        var pair_support = _schema_concat(fields, "<i4", pairs_key, PythonObject("support"), name, context)
+        var pair_dual = _schema_concat(fields, "<f4", pairs_key, PythonObject("dual"), name, context)
+        var pair_sv = _schema_concat(fields, "<f4", pairs_key, PythonObject("sv"), name, context)
+        var block_names: List[String] = ["pair_b", "pair_dual", "pair_meta", "pair_support", "pair_sv"]
+        var blocks: List[PythonObject] = [pair_b, pair_dual, pair_meta, pair_support, pair_sv]
+        for i in range(len(block_names)):  # driver-loop: over the format's fixed one-vs-one members
+            names.append(block_names[i])
+            values.append(blocks[i])
+    if prob:
+        names.append("prob_ab")
+        values.append(prob.value())
+    if multi:
+        names.append("shape")
+        values.append(shape)
+    names.append("support")
+    values.append(support)
+    names.append("support_vectors")
+    values.append(vectors)
+    return _typed_write("svc", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_iforest(model: PythonObject, admitted: PythonObject, path: PythonObject, name: String,
+                        context: PythonObject) raises -> PythonObject:
+    """IsolationForest (python/mojolearn/_iforest_impl.py): iforest_fitted,
+    head, the fitted forest (`iforest_export_forest`: the held state's
+    EXPORT blocks, as before), ints, reals. The fields are read from the
+    interpreter's shallow copy, taken before the export as it was."""
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    if not _schema_has(fields, PythonObject("_x")) and not _schema_has(fields, PythonObject("_if_forest")):
+        _schema_fail(PythonObject("RuntimeError"), PythonObject("this estimator is not fitted yet"), name)
+    var fast = _typed_mode(fields, context)
+    var forest = iforest_export_forest(model, context["host_archive_context"]["iforest_trees_context"])
+    var ints = List[Int]()
+    var int_fields: List[String] = ["_n_estimators", "_max_samples_mode", "_max_samples_int", "_max_depth",
+                                    "_max_features_mode", "_max_features_int"]
+    for i in range(len(int_fields)):  # driver-loop: over the format's fixed knob words
+        ints.append(_typed_int(fields, int_fields[i], name, context))
+    ints.append(1 if _typed_bool(fields, "_bootstrap", name, context) else 0)
+    ints.append(_typed_int(fields, "_seed", name, context))
+    ints.append(1 if _typed_bool(fields, "_contamination_auto", name, context) else 0)
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "max_samples_", name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_max_samples_frac", name, context))
+    reals.append(_typed_float(fields, "_max_features_frac", name, context))
+    reals.append(_typed_float(fields, "_contamination", name, context))
+    reals.append(_typed_float(fields, "offset_", name, context))
+    # forest = (tree_offsets, node_feature, node_threshold, node_left, node_right)
+    var names: List[String] = ["node_feature", "node_left", "node_right", "node_threshold", "tree_offsets"]
+    var values: List[PythonObject] = [forest[1], forest[3], forest[4], forest[2], forest[0]]
+    return _typed_write("iforest", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_float_or(fields: PythonObject, field: String, default: Float64, name: String,
+                    context: PythonObject) raises -> Float64:
+    """A `("float_or", field, default)` item (`_schema_real`)."""
+    if not _schema_has(fields, PythonObject(field)):
+        return default
+    return _typed_float(fields, field, name, context)
+
+
+def _typed_save_gpr(admitted: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                    context: PythonObject) raises -> PythonObject:
+    """GaussianProcessRegressor (python/mojolearn/_gp_impl.py): the GP state
+    admission (`_schema_gp_state`), fitted(alpha_), the kernel step (its node
+    table read from registered step 1; `_schema_kernel` packs its four
+    members, unchanged), head, X_train, L (flat), alpha, ints, reals; on the
+    interpreter's shallow copy, as before."""
+    var kernel_step = _typed_step(steps, 1, "kernel")
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    _schema_gp_state(fields, steps, context)
+    _typed_fitted(fields, "alpha_", name)
+    var nodes = Python.dict()
+    _schema_kernel(fields, kernel_step, nodes, name, context)
+    var fast = _typed_mode(fields, context)
+    var x_train = _typed_field(fields, "X_train_", name)
+    var factor = _typed_flat(fields, "L_", name, context)
+    var alpha = _typed_field(fields, "alpha_", name)
+    var ints = List[Int]()
+    ints.append(_typed_int(fields, "n_features_in_", name, context))
+    ints.append(_typed_int(fields, "info_", name, context))
+    if not _schema_has(fields, PythonObject("normalize_y_")):
+        ints.append(0)
+    else:
+        ints.append(1 if _typed_bool(fields, "normalize_y_", name, context) else 0)
+    ints.append(_schema_whole(fields, Python.tuple("kernel_ls", kernel_step[1], kernel_step[2]), name, context))
+    var reals = List[Float64]()
+    reals.append(_typed_float(fields, "_alpha", name, context))
+    reals.append(_typed_float_or(fields, "_y_train_mean", 0.0, name, context))
+    reals.append(_typed_float_or(fields, "_y_train_std", 1.0, name, context))
+    reals.append(_typed_float(fields, "log_marginal_likelihood_value_", name, context))
+    var names: List[String] = ["L", "X_train", "alpha", "kinds", "ls", "ls_len", "params"]
+    var values: List[PythonObject] = [factor, x_train, alpha, nodes[kernel_step[4]], nodes[kernel_step[7]],
+                                      nodes[kernel_step[6]], nodes[kernel_step[5]]]
+    return _typed_write("gpr", path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save_gpc(admitted: PythonObject, steps: PythonObject, path: PythonObject, name: String,
+                    context: PythonObject) raises -> PythonObject:
+    """GaussianProcessClassifier (python/mojolearn/_gpc_impl.py): the GP state
+    admission, then registered steps 0 (fitted), 3 (mode, its prefix), 4
+    (kernel), 5 (class_table), 6 (x), 7 (meta: its items evaluated by
+    `_schema_whole`), 8-11 (`stack`) and 12-14 (`each`), each by the
+    interpreter's own helper, on its shallow copy, in that order."""
+    var fitted = _typed_step(steps, 0, "need")
+    var mode_step = _typed_step(steps, 3, "mode")
+    var kernel_step = _typed_step(steps, 4, "kernel")
+    var table_step = _typed_step(steps, 5, "class_table")
+    var x_step = _typed_step(steps, 6, "array")
+    var meta_step = _typed_step(steps, 7, "i8")
+    var fields = py_call(builtin_types()[].t_dict, admitted)
+    _schema_gp_state(fields, steps, context)
+    if not _schema_has(fields, fitted[1]):
+        _schema_fail(fitted[2], fitted[3], name)
+    var fast = String(py=_schema_mode(fields, mode_step[2], context)) == "fast"
+    var nodes = Python.dict()
+    _schema_kernel(fields, kernel_step, nodes, name, context)
+    var classes = _schema_class_table(_schema_value(fields, table_step[2], name), table_step[3], table_step[4], context)
+    var x = _schema_value(fields, x_step[2], name)
+    var ints = List[Int]()
+    var items = meta_step[2]
+    for i in range(len(items)):  # driver-loop: over the fixed items of one saved metadata vector
+        ints.append(_schema_whole(fields, items[i], name, context))
+    var stacked = List[PythonObject]()
+    for k in range(8, 12):  # driver-loop: over the format's four stacked per-class members (y, L, pi, wsr)
+        stacked.append(_schema_stack(fields, _typed_step(steps, k, "stack"), name, context))
+    var each = List[PythonObject]()
+    for k in range(12, 15):  # driver-loop: over the format's three per-class vectors (lml, n_iter, nb)
+        each.append(_schema_each(fields, _typed_step(steps, k, "each"), name, context))
+    var names: List[String] = ["L", "classes", "kinds", "kparams", "lml", "ls", "ls_len", "n_iter", "nb", "pi", "wsr",
+                               "x", "y"]
+    var values: List[PythonObject] = [stacked[1], classes, nodes[kernel_step[4]], nodes[kernel_step[5]], each[0],
+                                      nodes[kernel_step[7]], nodes[kernel_step[6]], each[1], each[2], stacked[2],
+                                      stacked[3], x, stacked[0]]
+    return _typed_write("gpc", path, names, values, name, fast, ints, List[Float64](), context)
+
+
+def _typed_at_int(fields: PythonObject, field: String, index: Int, name: String, context: PythonObject) raises -> Int:
+    """An `("int", (field, index))` item (`_schema_whole`; its label is `field`)."""
+    return _schema_int(_schema_value(fields, Python.tuple(field, index), name), field, context)
+
+
+def _typed_at_float(fields: PythonObject, field: String, index: Int, name: String,
+                    context: PythonObject) raises -> Float64:
+    """A `("float", (field, index))` item (`_schema_real`)."""
+    return _schema_float(_schema_value(fields, Python.tuple(field, index), name), context)
+
+
+def _typed_save_kernel(fields: PythonObject, path: PythonObject, name: String, context: PythonObject,
+                       word: String) raises -> PythonObject:
+    """KernelRidge, Nystroem, RBFSampler (python/mojolearn/kernel_methods.py):
+    fitted, the arrays (KernelRidge's dual by its `flat` step), hyper, meta,
+    then head LAST (these schemas end with it: the mode refusal comes after
+    every array and meta read, as before)."""
+    var names = List[String]()
+    var values = List[PythonObject]()
+    var reals = List[Float64]()
+    var ints = List[Int]()
+    if word == "kernel_ridge":
+        _typed_fitted(fields, "dual_coef_", name)
+        var x_fit = _typed_field(fields, "X_fit_", name)
+        var dual = _typed_flat(fields, "dual_coef_", name, context)
+        for i in range(2, 5):  # driver-loop: over the fixed kernel parameter words
+            reals.append(_typed_at_float(fields, "_kernel_params", i, name, context))
+        ints.append(_typed_dim(fields, "X_fit_", 0, name, context))
+        ints.append(_typed_int(fields, "n_features_in_", name, context))
+        ints.append(_typed_int(fields, "n_targets_", name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 0, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 1, name, context))
+        ints.append(_typed_int(fields, "info_", name, context))
+        ints.append(1 if _typed_bool(fields, "_squeeze", name, context) else 0)
+        names = ["dual", "x_fit"]
+        values = [dual, x_fit]
+    elif word == "nystroem":
+        _typed_fitted(fields, "components_", name)
+        var components = _typed_field(fields, "components_", name)
+        var indices = _typed_field(fields, "component_indices_", name)
+        var normalization = _typed_field(fields, "normalization_", name)
+        var eigenvalues = _typed_field(fields, "eigenvalues_", name)
+        var eigenvectors = _typed_field(fields, "eigenvectors_", name)
+        reals.append(_typed_at_float(fields, "_kernel_params", 2, name, context))
+        reals.append(_typed_at_float(fields, "_kernel_params", 3, name, context))
+        ints.append(_typed_dim(fields, "components_", 0, name, context))
+        ints.append(_typed_dim(fields, "components_", 1, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 0, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 1, name, context))
+        ints.append(_typed_at_int(fields, "_kernel_params", 4, name, context))
+        ints.append(_typed_int(fields, "sweeps_", name, context))
+        names = ["component_indices", "components", "eigenvalues", "eigenvectors", "normalization"]
+        values = [indices, components, eigenvalues, eigenvectors, normalization]
+    else:
+        _typed_fitted(fields, "random_weights_", name)
+        var weights = _typed_field(fields, "random_weights_", name)
+        var offset = _typed_field(fields, "random_offset_", name)
+        reals.append(_typed_at_float(fields, "_params", 0, name, context))
+        reals.append(_typed_float(fields, "sigma_", name, context))
+        reals.append(_typed_float(fields, "scale_", name, context))
+        ints.append(_typed_dim(fields, "random_weights_", 0, name, context))
+        ints.append(_typed_dim(fields, "random_weights_", 1, name, context))
+        ints.append(_typed_at_int(fields, "_params", 1, name, context))
+        names = ["random_offset", "random_weights"]
+        values = [offset, weights]
+    var fast = _typed_mode(fields, context)
+    return _typed_write(word, path, names, values, name, fast, ints, reals, context)
+
+
+def _typed_save(word: String, model: PythonObject, fields: PythonObject, steps: PythonObject, path: PythonObject,
+                name: String, context: PythonObject) raises -> PythonObject:
+    """The core writer the class registered (`native=` word)."""
+    if word == "kernel_ridge" or word == "nystroem" or word == "rbf_sampler":
+        return _typed_save_kernel(fields, path, name, context, word)
+    if word == "iforest":
+        return _typed_save_iforest(model, fields, path, name, context)
+    if word == "gpr":
+        return _typed_save_gpr(fields, steps, path, name, context)
+    if word == "gpc":
+        return _typed_save_gpc(fields, steps, path, name, context)
+    if word == "svc":
+        return _typed_save_svc(fields, path, name, context)
+    if word == "arima":
+        return _typed_save_arima(fields, path, name, context)
+    if word == "umap":
+        return _typed_save_umap(fields, path, name, context)
+    if word == "knn" or word == "knn_classifier" or word == "knn_regressor":
+        return _typed_save_knn(fields, path, name, context,
+                               1 if word == "knn_classifier" else (2 if word == "knn_regressor" else 0))
+    if word == "kmeans":
+        return _typed_save_kmeans(fields, steps, path, name, context)
+    if word == "agglomerative":
+        return _typed_save_agglomerative(fields, steps, path, name, context)
+    if word == "logistic":
+        return _typed_save_logistic(fields, path, name, context)
+    if word == "spectral":
+        return _typed_save_spectral(fields, path, name, context)
+    if word == "radius":
+        return _typed_save_radius(fields, path, name, context)
+    if word == "embedding":
+        return _typed_save_embedding(fields, path, name, context)
+    if word == "holtwinters":
+        return _typed_save_holtwinters(fields, path, name, context)
+    if word == "svr":
+        return _typed_save_svr(fields, path, name, context)
+    if word == "hdbscan":
+        return _typed_save_hdbscan(fields, path, name, context)
+    if word == "gbdt":
+        return _typed_save_gbdt(fields, path, name, context)
+    if word == "kde":
+        return _typed_save_kde(fields, path, name, context)
+    if word == "dbscan":
+        return _typed_save_dbscan(fields, path, name, context)
+    if word == "gmm":
+        return _typed_save_gmm(fields, path, name, context)
+    if word == "pca" or word == "tsvd":
+        return _typed_save_decomposition(fields, path, name, context, word == "pca")
+    if word == "cd":
+        return _typed_save_cd(fields, path, name, context)
+    if word == "forest" or word == "tree" or word == "extratrees":
+        return _typed_save_forest(fields, path, name, context, word == "tree", word == "extratrees")
+    raise Error("RuntimeError: unknown native save writer " + word)
+
+
 def archive_schema_save(model: PythonObject, path: PythonObject, context: PythonObject) raises -> PythonObject:
     """`model.save(path)` for a class with a connected save schema."""
     # Validate connected class descriptors and dictionary keys before lookup
     # or reading any saved field; no __dict__ property or metaclass hook runs.
     var admitted = classical_family_admit(model)
     var cls = py_type(model)
-    var steps = archive_schema_lookup(cls, context["archive_save_schemas"])
-    if steps is None:
+    var schemas = context["archive_save_schemas"]
+    var owner = _schema_owner(cls, schemas)
+    if owner is None:
         raise Error("TypeError: " + String(cls.__name__) + " has no connected save schema")
+    var steps = py_item(schemas, owner)
     # A fitted field may be an ndarray when the caller loaded NumPy.
     classical_connect_numpy(context)
     if py_type(steps) is py_type(PythonObject("")):
         if String(steps) == "native_cholesky":
             return _cholesky_archive_save(model, admitted, path, context)
         raise Error("TypeError: unsupported native saved schema")
+    # The format's core writer when the matched class registered one (one
+    # dictionary read per save).
+    var writers = py_get(context, PythonObject("archive_save_writers"))
+    if writers is not None:
+        var word = py_get(writers, owner)
+        if word is not None:
+            return _typed_save(String(py=word), model, admitted, steps, path, String(cls.__name__), context)
     # A shallow copy: "choice" steps add derived fields, never to the model.
     var fields = py_call(builtin_types()[].t_dict, admitted)
     _schema_gp_state(fields, steps, context)

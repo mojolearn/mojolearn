@@ -480,7 +480,7 @@ _native_archive_bridge.register(GaussianProcessClassifier, _GPC_FORMAT, (
     ("each", "lml", "estimators_", "log_marginal_likelihood_value_", "<f8"),
     ("each", "n_iter", "estimators_", "n_iter_", "<i8"),
     ("each", "nb", "estimators_", "nb_", "<i8"),
-), host_archive_gpc_saved_kernel=_SavedKernel, host_archive_binary_laplace=_BinaryLaplace)
+), native="gpc", host_archive_gpc_saved_kernel=_SavedKernel, host_archive_binary_laplace=_BinaryLaplace)
 
 # The native owner's tables: every kernel node layout (the regressor's and
 # this file's saved kernel), the binary fit class and the default bounds.

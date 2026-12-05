@@ -632,7 +632,7 @@ _native_archive_bridge.register(PCA, _PCA_FORMAT, (
     ("f8", "noise_variance", (("float", "noise_variance_"),)),
     ("i8", "meta", (("int", "n_components_"), ("int", "n_features_in_"),
                     ("int", "n_samples_"), ("bool", "whiten"))),
-))
+), native="pca")  # `save` runs core/native_archive_writer.mojo `native_archive_pca_members`
 _native_archive_bridge.register(TruncatedSVD, _TSVD_FORMAT, (
     _native_archive_bridge.fitted("components_"),
     *_native_archive_bridge.head(_TSVD_FORMAT),
@@ -640,7 +640,7 @@ _native_archive_bridge.register(TruncatedSVD, _TSVD_FORMAT, (
     ("array", "components", "components_"),
     ("array", "singular_values", "singular_values_"),
     ("i8", "meta", (("int", "n_components_"), ("int", "n_features_in_"))),
-))
+), native="tsvd")  # `save` runs core/native_archive_writer.mojo `native_archive_tsvd_members`
 
 
 # scikit-learn keeps more estimators in this module than it defines; they resolve from
