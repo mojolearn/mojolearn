@@ -195,8 +195,13 @@ def prep_mutual_info_call(op: Int, args: PythonObject, context: PythonObject) ra
         var t = admit_f32(y, 1, "y", context, finite=False)
         if t.rows != n:
             raise Error("mojolearn: X and y have different numbers of rows")
-        y_view = MemberMatrix(t.address, n, 1)
-        y_owner = t.array
+        # The door's copy of the target, made here with the GIL held as before (the admitted array may be the
+        # user's own: the GIL-released run reads this copy, never the user's words).
+        var target = admitted_vector(n, "<f4", context)
+        unsafe_memcpy(dest=_ptr(target), src=F32P(unsafe_from_address=t.address), count=n)
+        _ = t^
+        y_view = MemberMatrix(Int(py=classical_address(target)), n, 1)
+        y_owner = target
     var owner = MemberOwner()
     owner.plan.family = MEMBER_FAMILY_SELECT
     owner.plan.kind = SELECT_KIND_KBEST

@@ -47,7 +47,7 @@ from bindings.member_held_view_door import (
     MemberHeldView, member_held_scalars_keep, member_held_scalars, member_held_route_plan, member_route_keep, member_route_plan,
 )
 from bindings.classical_labels_door import classical_encode_labels
-from bindings.admitted_input_unpack import admit_f32
+from bindings.admitted_input_unpack import admit_f32, admitted_vector
 from bindings.member_view_array_pack import member_view_array
 from bindings.prep_stateless_words_unpack import _support_columns
 from bindings.x_prep_native_owner_door import xprep_take, xprep_storage
@@ -385,6 +385,16 @@ def kbest_public_fit(model: PythonObject, values: PythonObject, y: PythonObject,
             raise Error("mojolearn: X and y have different numbers of rows")
         y_view = MemberMatrix(target.address, n, 1)
         y_owner = target.array
+        if score == SELECT_SCORE_MI_REGRESSION:
+            # Audit lane L6g (class B): the door ran mutual_info_regression through `prep_mutual_info_call`, which
+            # copied the target with the GIL held; the GIL-released run reads that copy, never the caller's words
+            # (the admitted array may be the user's own). f_regression / r_regression read it in place, as the door.
+            var copied = admitted_vector(n, "<f4", run)
+            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(py=classical_address(copied))),
+                          src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=target.address), count=n)
+            y_view = MemberMatrix(Int(py=classical_address(copied)), n, 1)
+            y_owner = copied
+        _ = target^
     plan.classes = classes
     # The door's storage of its scoring program (`run_caps`), in which the member runs it (SELECT_SCORES_IN_ARENA):
     # scores_ / pvalues_ are taken from it as the door took them.
