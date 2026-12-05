@@ -33,6 +33,7 @@ split; it runs at an estimator's first operation, never per row.
 from std.python import PythonObject
 from bindings.py_balanced import py_call, py_type, py_get, py_item, py_setitem, py_fields
 from bindings.trees_keys_unpack import trees_keys
+from bindings.image_identity_entry_unpack import image_identity_entry_words
 from bindings.trees_public_inputs_door import trees_builtins
 from core.device_route import DEVICE_CPU, device_vendor_code, device_cpu_fast
 from providers.python.function_device_boundary_door import function_device_admit
@@ -137,6 +138,12 @@ def trees_route_vendor(context: PythonObject) raises -> PythonObject:
             if table is not None and py_type(table) is trees_builtins().dict:
                 var probe = py_get(table, PythonObject("x_trees_vendor"))
                 if probe is not None:
+                    # Lane AIDR (wave 6): the table holds the image's compiled entries; the vendor text from the
+                    # record of the module that owns the probe (core/image_identity.mojo), else the probe is called.
+                    var vendor_text = String()
+                    var vendor_mode = 0
+                    if image_identity_entry_words(probe, "x_trees", vendor_text, vendor_mode):
+                        return PythonObject(vendor_text)
                     return py_call(probe)
     except:
         pass
