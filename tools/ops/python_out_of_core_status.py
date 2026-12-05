@@ -459,6 +459,8 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                         if isinstance(k, ast.Name) and isinstance(v, ast.Constant) and isinstance(v.value, str):
                             CLASS_KIND.setdefault((path, k.id), v.value)
             connected = _connected_names(repo, path, tree)
+            aliases = {a.asname: a.name for n in tree.body if isinstance(n, ast.ImportFrom)
+                       for a in n.names if a.asname and a.asname != a.name}
             if functions is not None:
                 for node in tree.body:
                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -480,7 +482,10 @@ def python_classes(repo, functions=None, infos=None, method_ops=None):
                 if not isinstance(node, ast.ClassDef):
                     continue
                 methods, mark, predict_only = set(), None, False
-                bases = [getattr(b, "id", getattr(b, "attr", "")) for b in node.bases]
+                # (lane TOOL2) a base imported under another name (`from ._forest_protocol import ForestProtocol as
+                # _ForestProtocol`, python/mojolearn/randomforest.py) is that class: its methods (predict, score)
+                # are this class's too and are read
+                bases = [aliases.get(n, n) for n in (getattr(b, "id", getattr(b, "attr", "")) for b in node.bases)]
                 for st in node.body:
                     if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         decos = {getattr(d, "id", getattr(d, "attr", "")) for d in st.decorator_list}
@@ -766,6 +771,15 @@ NATIVE_WORK_RE = re.compile(r"\bGILReleased\b|\bentry_ref_call\(|\bFloat(?:64|32
                             # a Python object's method called by name (a nested estimator's public method: a
                             # composition of public doors through Python objects, inventory class C)
                             r"|\bpy_call\(\s*py_attr\(|(?<![\w.])\w*estimator_call\(")
+#: (lane TOOL2) THE BY-NAME METRIC CALL on a branch's path: a compiled metric export read out of a score image's
+#: entry table and called through CPython with boxed values (`py_call_typed(py_item(metrics, nk[].k_r2_score),
+#: PythonObject(y.address), ..., Python.list(PythonObject(n)))`, bindings/trees_public_score_door.mojo `trees_r2`),
+#: the form the typed metric entries (core/metrics_*_entry.mojo) replace. Read per branch path, not per file: the
+#: shared files holding it serve many other operations.
+PATH_BYNAME_RE = re.compile(r"\bpy_call(?:_typed)?\(\s*py_item\(\s*metrics\s*,")
+#: How deep the by-name metric call is looked for: the score's own helpers (branch -> `tree_public_score` ->
+#: `_score_values` -> `trees_r2`); deeper, a shared dispatcher's other operations are reached.
+BYNAME_DEPTH = 3
 MOJO_KEYWORDS = {"if", "elif", "else", "for", "while", "return", "and", "or", "not", "in", "def", "var", "raise",
                  "with", "try", "except", "is", "del", "pass", "comptime", "ref", "mut", "owned", "out"}
 _MOJO = {}
@@ -1208,6 +1222,20 @@ OP_ARM_RE = re.compile(r'^\s*(?:if|elif)\s+(?:operation|op|operation_name|method
                        r'(?:"([a-z][a-z0-9_]*)"|[A-Z]\w*?_OPN_([A-Z0-9_]+))\s*:$')
 
 
+def _sibling_operation(op, ours):
+    """Whether `op` is ANOTHER operation of the same family as one of `ours` (lane TOOL2): it shares that
+    operation's family prefix (`family_mani_umap_transform` beside `family_mani_umap_fit`). An operation of another
+    namespace is not one: a callee may rename the operation (`family_density_kde_fit` arrives as
+    `family_xn_kde_fit`, bindings/kde_public_native_pack.mojo), and stripping its arm would hide the work. A bare
+    name (`fit`) has no family prefix: nothing is stripped for it."""
+    if op in ours:
+        return False
+    for o in ours:
+        if "_" in o and op.startswith(o.rsplit("_", 1)[0] + "_"):
+            return True
+    return False
+
+
 def _strip_caller_arms(body):
     """The text without the arms another caller takes (lane TOOL): an `if` / `elif` arm whose condition reads the
     connection `context` (`if Bool(py=py_get(context, nk[].k_scaler_explicit_host, False)):`, the explicit host
@@ -1230,11 +1258,40 @@ def _strip_caller_arms(body):
         # (providers/python/member_manifold_boundary_door.mojo `umap_public_operation`, reached from the range
         # branch of fit, fit_transform and transform alike): an arm testing one other operation is not this one's
         o = OP_ARM_RE.match(line)
-        if o and _OPS[0] and (o.group(1) or o.group(2).lower()) not in _OPS[0]:
+        if o and _OPS[0] and _sibling_operation(o.group(1) or o.group(2).lower(), _OPS[0]):
             skip = ind
             continue
         out.append(line)
     return "\n".join(out)
+
+
+def _byname_path(repo, path, body):
+    """("owed", '<file>:<function>') when the branch, or a function it reaches within BYNAME_DEPTH calls, makes THE
+    BY-NAME METRIC CALL; ("untraced", why) when the function that calls the one making it returns along two paths at
+    different depths (`tree_public_score`: `if <classifier>: return _score_codes(...)` then `return
+    _score_values(...)`, providers/python/member_tree_boundary_door.mojo: a classifier takes the typed count, a
+    regressor the by-name R^2, and the source does not say which class this row is); None otherwise (lane TOOL2)."""
+    if PATH_BYNAME_RE.search(body):
+        return "owed", "%s:branch" % path
+    frontier = [(path, body)]
+    seen = set()
+    for _ in range(BYNAME_DEPTH):  # glue: a fixed call depth from one door branch
+        nxt = []
+        for p, t in frontier:
+            for c in _calls(t):
+                r = _resolve(repo, p, c)
+                if r is None or r[0] == "core" or r[1:] in seen:
+                    continue
+                seen.add(r[1:])
+                b = _strip_caller_arms(_body(repo, r[1], r[2]))
+                if PATH_BYNAME_RE.search(b):
+                    depths = {_indent(l) for l in t.splitlines() if l.lstrip().startswith("return ")}
+                    if len(depths) > 1:
+                        return "untraced", "a by-name metric call at %s:%s on one of two return paths" % (r[1], r[2])
+                    return "owed", "%s:%s" % (r[1], r[2])
+                nxt.append((r[1], b))
+        frontier = nxt
+    return None
 
 
 def _branch_verdict(repo, path, pre, body, refusal):
@@ -1246,6 +1303,12 @@ def _branch_verdict(repo, path, pre, body, refusal):
     body = _strip_caller_arms(body)
     record = _side_record(repo, path, pre, body)
     reached, _ = _follow(repo, path, body, MEMBER_DEPTH)
+    byname = _byname_path(repo, path, body)
+    if byname is not None:
+        if byname[0] == "owed":
+            # (lane TOOL2) a metric export fetched from the score image's table and called with boxed values
+            return False, "a by-name metric call (boxed values) at %s" % byname[1]
+        return None, byname[1]
     if "member_call(" in body or any("member_call(" in b for _, _, b in reached):
         how = "member"
     else:
@@ -1270,11 +1333,15 @@ def _adapter_verdict(repo, files, ops, kind=None):
     the door, so the tool does not guess)."""
     working = 0
     how = set()
+    unsettled = None
     for path in sorted(files):
         for pre, body, refusal, ends in _dispatch_sites(repo, path, ops, kind):
             if not ends or not _calls(body):
                 continue
             ok, why = _branch_verdict(repo, path, pre, body, refusal)
+            if ok is None:
+                unsettled = why  # (lane TOOL2) the source does not settle this branch
+                continue
             if not ok:
                 return "owed", why
             how.add(why)
@@ -1295,8 +1362,12 @@ def _adapter_verdict(repo, files, ops, kind=None):
         if len(testing) == 1:
             path, name, body = testing[0]
             ok, why = _branch_verdict(repo, path, "", body, False)
+            if ok is None:
+                return "untraced", why
             return ("ok", why + " (whole %s:%s)" % (path, name)) if ok else ("owed", why)
-        return "untraced", "no dispatching branch (%d testing functions)" % len(testing)
+        return "untraced", unsettled or "no dispatching branch (%d testing functions)" % len(testing)
+    if unsettled:
+        return "untraced", unsettled
     return "ok", "+".join(sorted(how))
 
 
@@ -1385,7 +1456,7 @@ def method_door(repo, key, method, classes, by_name, doors, by_entry, module_cac
             path, fn = whole[0]
             if fn in _mojo(repo, path)[2]:
                 ok, why = _branch_verdict(repo, path, "", _body(repo, path, fn), False)
-                return ("ok" if ok else "owed"), why + " (entry %s:%s)" % (path, fn)
+                return ("untraced" if ok is None else "ok" if ok else "owed"), why + " (entry %s:%s)" % (path, fn)
         return _adapter_verdict(repo, traced, ops, _KIND[0])
     finally:
         _KIND[0] = None
