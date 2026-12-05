@@ -290,9 +290,18 @@ def _roc_ovr(true: McLabels, mut dev: MetricResidentLabels, s: PythonObject, k: 
         var codes_slot = codes[1]
         var codes_at = 0 if codes_slot >= 0 else Int(py=classical_address(codes[0]))
         var codes_words = n if codes_slot >= 0 else Int(py=codes[0].size)
-        with GILReleased(Python()):
-            got = roc_ovr_micro_run_slot(pin.route, s_at, s_words, codes_at, codes_words, codes_slot, w_at, w_words,
-                                         n, k)
+        try:
+            with GILReleased(Python()):
+                got = roc_ovr_micro_run_slot(pin.route, s_at, s_words, codes_at, codes_words, codes_slot, w_at, w_words,
+                                             n, k)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = average
+            _ = codes
+            _ = pin
+            _ = codes_slot
+            raise released_error^
+        _ = codes_slot
         dev.close()  # the device codes outlive the run above
         _ = s  # the RUN reads the pinned words
         _ = codes^
@@ -355,8 +364,16 @@ def _roc_ovo(true: McLabels, mut dev: MetricResidentLabels, s: PythonObject, k: 
     var codes_slot = codes[1]
     var codes_at = 0 if codes_slot >= 0 else Int(py=classical_address(codes[0]))
     var got = RocOvo(ROC_OVO_OK, 0, 0.0)
-    with GILReleased(Python()):
-        got = roc_ovo_run_slot(pin.route, s_at, codes_at, codes_slot, n, k, weighted_avg)
+    try:
+        with GILReleased(Python()):
+            got = roc_ovo_run_slot(pin.route, s_at, codes_at, codes_slot, n, k, weighted_avg)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = codes
+        _ = pin
+        _ = codes_slot
+        raise released_error^
+    _ = codes_slot
     dev.close()  # the device codes outlive the run above
     _ = s  # the RUN reads the pinned words
     _ = codes^
@@ -465,6 +482,10 @@ def _roc_auc(args: PythonObject, context: PythonObject) raises -> PythonObject:
         with GILReleased(Python()):
             _ = cluster_loaded_run(entry, handle, ra, 0, 0)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        _ = encoded
+        _ = scores
         cluster_free_run(entry, handle)
         raise error^
     cluster_free_run(entry, handle)
@@ -600,6 +621,13 @@ def _pr_curve(args: PythonObject, context: PythonObject) raises -> PythonObject:
             with GILReleased(Python()):
                 size = cluster_loaded_run(entry, handle, pa, ra, ta)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = thresholds
+            _ = recall
+            _ = precision
+            _ = encoded
+            _ = scores
+            _ = positive
             cluster_free_run(entry, handle)
             raise error^
         cluster_free_run(entry, handle)

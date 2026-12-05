@@ -223,8 +223,13 @@ def msel_split_finish(pin: MselRoutePin, mut plan: MselSplitPlan, context: Pytho
         msel_warn(plan.warning, msel_b().UserWarning, context)
     var pairs = msel_split_allocate(plan, context)
     var route = pin.route
-    with GILReleased(Python()):
-        msel_split_fill(route, plan)
+    try:
+        with GILReleased(Python()):
+            msel_split_fill(route, plan)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pairs
+        raise released_error^
     _ = pairs  # every destination stays alive through the fill above
     _ = pin.provider
     return pairs

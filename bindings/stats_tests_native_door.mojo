@@ -760,8 +760,14 @@ def stats_fdr(args: PythonObject, context: PythonObject) raises -> PythonObject:
     var ints: List[Int] = [m, lay.d, lay.si, lay.sc, method, Int(bitcast[DType.int64](cm))]
     var floats = List[Float64]()
     var entry = _corrections_entry(context, b)
-    with GILReleased(Python()):
-        _ = sc_call(entry, SC_OP_PADJUST, addresses, ints, floats)
+    try:
+        with GILReleased(Python()):
+            _ = sc_call(entry, SC_OP_PADJUST, addresses, ints, floats)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = mods
+        _ = ps
+        raise released_error^
     var shape: PythonObject
     if ax.flat or lay.nd < 2:
         shape = Python.tuple(m * lay.d)
@@ -830,8 +836,14 @@ def stats_multipletests(args: PythonObject, context: PythonObject) raises -> Pyt
     var floats = List[Float64]()
     if m > 0:
         var entry = _corrections_entry(context, b)
-        with GILReleased(Python()):
-            _ = sc_call(entry, SC_OP_MULTITEST, addresses, ints, floats)
+        try:
+            with GILReleased(Python()):
+                _ = sc_call(entry, SC_OP_MULTITEST, addresses, ints, floats)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = mods
+            _ = ps
+            raise released_error^
         if status[0] != 0:
             # statsmodels fdrcorrection_twostage's assertion (a later stage rejected fewer)
             raise Error("RuntimeError:  oops - should not be here")

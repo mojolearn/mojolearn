@@ -453,13 +453,24 @@ def _confusion(args: PythonObject, context: PythonObject) raises -> PythonObject
     # counts released on the copies; the host image copies nothing (handle 0) and runs the one-call body released.
     var handle = cluster_load_run(entry, CLUSTER_OP_CONFUSION, ta, pa, count, k, norm, ra, 0)
     if handle == 0:
-        with GILReleased(Python()):
-            _ = cluster_confusion_run(entry, ta, pa, count, k, norm, ra)
+        try:
+            with GILReleased(Python()):
+                _ = cluster_confusion_run(entry, ta, pa, count, k, norm, ra)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = result
+            _ = yp
+            _ = yt
+            raise released_error^
     else:
         try:
             with GILReleased(Python()):
                 _ = cluster_loaded_run(entry, handle, ra, 0, 0)
         except error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = result
+            _ = yp
+            _ = yt
             cluster_free_run(entry, handle)
             raise error^
         cluster_free_run(entry, handle)
@@ -650,6 +661,11 @@ def _prf(args: PythonObject, context: PythonObject) raises -> PythonObject:
         with GILReleased(Python()):
             _ = cluster_loaded_run(entry, handle, oa, 0, 0)
     except error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = average
+        _ = yp
+        _ = yt
+        _ = output
         cluster_free_run(entry, handle)
         raise error^
     cluster_free_run(entry, handle)

@@ -151,8 +151,13 @@ def metric_rows_gather(value: PythonObject, store: EntryRef, mut owned: List[Int
     var idx: List[Int] = [Int(py=classical_address(indices))]
     var shape: List[Int] = [base_slot, d, n]
     var slot = -1
-    with GILReleased(Python()):
-        slot = xp_transport_call(store, XP_DEV_TAKE_ROWS, idx, shape)
+    try:
+        with GILReleased(Python()):
+            slot = xp_transport_call(store, XP_DEV_TAKE_ROWS, idx, shape)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = base
+        raise released_error^
     owned.append(slot)
     # read by address inside the calls above: named again so they outlive them
     _ = indices^

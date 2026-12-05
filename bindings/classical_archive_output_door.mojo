@@ -97,9 +97,14 @@ def archive_f32_c_pack(member: NativeArchiveDecoded, context: PythonObject) rais
     var strides = archive_contiguous_strides(member.layout.shape, 4, True)
     # Gather directly into the final owner; no intermediate Python array or
     # native gathered-payload copy. Both input and output pins span the join.
-    with GILReleased(Python()):
-        archive_copy_bytes(member.layout.payload.address, member.layout.shape,
-                           strides, member.layout.count, 4, destination)
+    try:
+        with GILReleased(Python()):
+            archive_copy_bytes(member.layout.payload.address, member.layout.shape,
+                               strides, member.layout.count, 4, destination)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = result
+        raise released_error^
     _ = result
     _ = member
     return result

@@ -555,8 +555,13 @@ def msel_default_folds(y: PythonObject, n_splits: PythonObject, classifier: Bool
     var kept = msel_scope_helper_codes_id(y, route, n, k, codes, coded, sabotage, context)
     # RUN
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_default_folds(route, n, k, codes, coded, sabotage, kept)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_default_folds(route, n, k, codes, coded, sabotage, kept)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pin
+        raise released_error^
     # PACK (allocation), RUN (rows)
     var pairs = msel_split_finish(pin, plan, context)
     _ = held  # the codes stay alive through the plan above
@@ -575,8 +580,13 @@ def msel_kfold_split(x: PythonObject, k: Int, shuffle: Bool, random_state: Pytho
     var route = pin.route
     var sabotage = msel_sabotage()
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_kfold(route, n, k, shuffle, seed, sabotage)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_kfold(route, n, k, shuffle, seed, sabotage)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pin
+        raise released_error^
     return msel_split_finish(pin, plan, context)
 
 
@@ -596,8 +606,14 @@ def msel_stratified_split(y: PythonObject, k: Int, shuffle: Bool, random_state: 
         # warning. The plan is made without a draw (it raises the size
         # refusal and records the warning), the warning is issued, then the
         # seed is refused. Only this refusal path pays for the extra plan.
-        with GILReleased(Python()):
-            plan = msel_plan_stratified(route, view, form, k, False, seed)
+        try:
+            with GILReleased(Python()):
+                plan = msel_plan_stratified(route, view, form, k, False, seed)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = labels
+            _ = pin
+            raise released_error^
         if plan.warned:
             msel_warn(plan.warning, msel_b().UserWarning, context)
         _ = labels  # the codes stay alive through the plan above
@@ -606,8 +622,14 @@ def msel_stratified_split(y: PythonObject, k: Int, shuffle: Bool, random_state: 
     # and the plan reads that slot (bindings/msel_scope_rows_door.mojo; lane
     # gd-rf-msel). Outside a scope: one atomic load, -1, the plan as before.
     var kept = msel_scope_codes_slot(y, route, view, form, k, context)
-    with GILReleased(Python()):
-        plan = msel_plan_stratified(route, view, form, k, shuffle, seed, kept)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_stratified(route, view, form, k, shuffle, seed, kept)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = labels
+        _ = pin
+        raise released_error^
     var pairs = msel_split_finish(pin, plan, context)
     _ = labels  # the codes stay alive through the plan above
     return pairs
@@ -623,8 +645,14 @@ def msel_group_kfold_split(x: PythonObject, groups: PythonObject, k: Int, shuffl
     var route = pin.route
     var view = labels.view
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_group_kfold(route, view, k, shuffle, seed)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_group_kfold(route, view, k, shuffle, seed)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = labels
+        _ = pin
+        raise released_error^
     var pairs = msel_split_finish(pin, plan, context)
     _ = labels  # the codes stay alive through the plan and the fill above
     return pairs
@@ -643,8 +671,15 @@ def msel_strat_group_split(x: PythonObject, y: PythonObject, groups: PythonObjec
     var form = labels.form
     var group_view = group_labels.view
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_strat_group(route, n, view, form, group_view, k, shuffle, seed)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_strat_group(route, n, view, form, group_view, k, shuffle, seed)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = group_labels
+        _ = labels
+        _ = pin
+        raise released_error^
     var pairs = msel_split_finish(pin, plan, context)
     _ = labels  # both code vectors stay alive through the plan above
     _ = group_labels
@@ -710,8 +745,14 @@ def msel_loo_at(state: PythonObject, context: PythonObject) raises -> PythonObje
     var route = pin.route
     var train_at = msel_addr(train)
     var test_at = msel_addr(test)
-    with GILReleased(Python()):
-        msel_leave_one(route, n, s, train_at, test_at)
+    try:
+        with GILReleased(Python()):
+            msel_leave_one(route, n, s, train_at, test_at)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = train
+        _ = test
+        raise released_error^
     _ = test  # keep the Python object alive through the native call above
     _ = train  # keep the Python object alive through the native call above
     return Python.tuple(train, test)
@@ -883,8 +924,13 @@ def msel_lpgo_at(state: PythonObject, context: PythonObject) raises -> PythonObj
     var pin = msel_split_route(context, False)
     var route = pin.route
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_group_set(route, view, chosen, size)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_group_set(route, view, chosen, size)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pin
+        raise released_error^
     var pairs = msel_split_finish(pin, plan, context)
     _ = codes  # keep the Python object alive through the native calls above
     _ = state  # the counts' owner, read above
@@ -917,8 +963,13 @@ def msel_shuffle_split(x: PythonObject, n_splits: Int, test_size: PythonObject, 
     var pin = msel_split_route(context, True)
     var route = pin.route
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_shuffle(route, n, n_splits, n_train, n_test, seed)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_shuffle(route, n, n_splits, n_train, n_test, seed)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = pin
+        raise released_error^
     return msel_split_finish(pin, plan, context)
 
 
@@ -935,8 +986,14 @@ def msel_group_shuffle_split(x: PythonObject, groups: PythonObject, n_splits: In
     var pin = msel_split_route(context, True)
     var route = pin.route
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_group_shuffle(route, view, n_splits, n_train, n_test, seed)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_group_shuffle(route, view, n_splits, n_train, n_test, seed)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = labels
+        _ = pin
+        raise released_error^
     var pairs = msel_split_finish(pin, plan, context)
     _ = labels  # the codes stay alive through the plan and the fill above
     return pairs
@@ -995,8 +1052,14 @@ def msel_strat_shuffle_split(y: PythonObject, n_splits: Int, test_size: PythonOb
     var pin = msel_split_route(context, True)
     var route = pin.route
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_strat_shuffle(route, view, n_splits, n_train, n_test, seed)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_strat_shuffle(route, view, n_splits, n_train, n_test, seed)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = labels
+        _ = pin
+        raise released_error^
     var pairs = msel_split_finish(pin, plan, context)
     _ = labels  # the codes stay alive through the plan above
     return pairs
@@ -1016,8 +1079,14 @@ def msel_predefined_split(sp: MselSplitter, context: PythonObject) raises -> Pyt
     var route = pin.route
     var none = List[Int]()
     var plan = MselSplitPlan()
-    with GILReleased(Python()):
-        plan = msel_plan_select(route, view, wants, True, none)
+    try:
+        with GILReleased(Python()):
+            plan = msel_plan_select(route, view, wants, True, none)
+    except released_error:
+        # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+        _ = labels
+        _ = pin
+        raise released_error^
     var pairs = msel_split_finish(pin, plan, context)
     _ = labels  # the codes stay alive through the plan and the fill above
     return pairs
@@ -1054,10 +1123,17 @@ def msel_repeated_split(sp: MselSplitter, x: PythonObject, y: PythonObject, grou
     var route = pin.route
     for r in range(repeats):  # driver-loop: over repeats (one plan and one fill each)
         var plan = MselSplitPlan()
-        with GILReleased(Python()):
-            # The one body of a repeat (bindings/msel_split_plan_run.mojo
-            # `msel_plan_repeat`; a member fit calls it too).
-            plan = msel_plan_repeat(route, n, view, form, k, stratified, base, r)
+        try:
+            with GILReleased(Python()):
+                # The one body of a repeat (bindings/msel_split_plan_run.mojo
+                # `msel_plan_repeat`; a member fit calls it too).
+                plan = msel_plan_repeat(route, n, view, form, k, stratified, base, r)
+        except released_error:
+            # THE SAFETY RULES 1 (RAISE-EDGE): named on the raise edge too
+            _ = pairs
+            _ = labels
+            _ = pin
+            raise released_error^
         _ = py_call(pairs.extend, msel_split_finish(pin, plan, context))
     _ = labels  # the codes stay alive through every repeat above
     return pairs
