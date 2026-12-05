@@ -8,7 +8,7 @@ UNPACK: the object's state (its attributes, read once), the scalar parameters (r
 range, in the reference's words), `size` (None, an int or a tuple of ints), the `device` and from it the image of
 the call. The door writes ONE request (randstreams/run.mojo `RsRequest`) whose output is the unfilled store of the
 returned Array (written whole by RUN), and RUN is that request on the host cores or the device
-(randstreams/device.mojo, through the GPU image's `randstreams_run`). PACK: the Array, or a Python float / int for
+(randstreams/device.mojo, through the GPU image's typed table `randstreams_native_api_v1`). PACK: the Array, or a Python float / int for
 `size=None`; the object's next counter / position as its attribute. Python here is admission and packing only; no
 loop over values. No module state.
 
@@ -28,6 +28,8 @@ from bindings.native_array_storage_door import native_array_unfilled
 from providers.python.x_cluster_out_pyapi_pack import _py_array
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import FunctionDevice
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
+from randstreams.native_abi import RANDSTREAMS_NATIVE_ABI, RANDSTREAMS_NATIVE_COUNT, RANDSTREAMS_OP_RUN_WORDS
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.stream import RS_MAX_RANGE, RS_MAX_PERMUTATION
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
@@ -128,7 +130,11 @@ def rs_image(device: FunctionDevice, context: PythonObject, who: String, b: Pyth
 
 
 def rs_run(image: PythonObject, q: RsRequest) raises:
-    """RUN of the request on the host cores (GIL released) or through the GPU image's `randstreams_run`."""
+    """RUN of the request on the host cores (GIL released) or through operation 0 of the GPU image's typed table
+    `randstreams_native_api_v1` (randstreams/native_entry.mojo: the body `randstreams_run` runs), connected once per
+    process (a hit is one entry read and one identity compare), with the GIL released; its refusal propagates in its
+    own words. Lane typed-core-L9 (wave 6): the GPU route was a by-name `randstreams_run` attribute read and a Python
+    call with two boxed integers whose returned error text was raised here (the same text)."""
     var words = q.write()
     if image is None:
         var failure = String("")
@@ -141,11 +147,11 @@ def rs_run(image: PythonObject, q: RsRequest) raises:
         if failure != "":
             raise Error(failure)
         return
-    var got = py_call(py_attr(image, "randstreams_run"), PythonObject(Int(words.unsafe_ptr())),
-                      PythonObject(len(words)))
+    var provider = neural_descriptor_connect_once(image, "randstreams_native_api_v1", String(RANDSTREAMS_NATIVE_ABI),
+                                                  RANDSTREAMS_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, RANDSTREAMS_OP_RUN_WORDS, [Int(words.unsafe_ptr())], [len(words)],
+                                  List[Float64]())
     _ = len(words)
-    if got is not None:
-        raise Error(String(got))
 
 
 struct _Out(Movable):
