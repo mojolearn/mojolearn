@@ -33,7 +33,8 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.classical_arrays_door import classical_address
 from bindings.member_view_array_pack import member_view_array
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_owner_unpack import MemberOwner
@@ -62,7 +63,7 @@ from providers.python.batch_source_pyapi_door import (
 from providers.python.autograd_program_arrays_pyapi_door import is_integer_input
 from providers.python.xseq_public_lifecycle_pyapi_door import xseq_public_labels, xseq_private_input
 from providers.python.member_sequence_boundary_door import (
-    sequence_admit_as, sequence_fit_seed, sequence_fit_admit_public, sequence_fit_rates_public,
+    sequence_admit_as, sequence_fit_seed, sequence_fit_admit_public, sequence_fit_rates_public, sequence_fit_chunk,
 )
 from bindings.classical_attributes_door import classical_connect_numpy
 from core.member_families import MEMBER_FAMILY_SEQUENCE
@@ -147,24 +148,49 @@ def _rnn_words(fields: PythonObject) raises -> List[Float64]:
     return words^
 
 
-def _rnn_views(fields: PythonObject) raises -> List[Int]:
-    """`params_`'s data address; empty (a miss: the import admits, or
-    refuses, it) when it is not an array."""
-    var views = List[Int]()
+#: The fit's hold word for a predict_chunk the old fit did not read and its predict refuses (not an int, or
+#: below 1): never the word of an int, so the first predict misses and admits predict_chunk as the old one did.
+comptime _RNN_CHUNK_UNREAD: Float64 = 0.5
+
+
+def _rnn_fit_words(fields: PythonObject) raises -> List[Float64]:
+    """`_rnn_words` at a public FIT's publication (audit A7b, wave 5): the same reads, but predict_chunk read
+    as the fit reads it (`sequence_fit_chunk`: no `int()` error and no refusal at fit, where the old fit read
+    none); a chunk the predict would refuse is `_RNN_CHUNK_UNREAD`, so no predict hits the fitted state with it
+    (that state's word 8 is the neutral 1) and the predict's own `_rnn_words` raises or its import refuses."""
+    var nk = xseq_keys()
+    var chunk = sequence_fit_chunk(fields)
+    var words: List[Float64] = [Float64(xseq_int(py_item(fields, nk[].k_hidden_size))),
+        Float64(xseq_int(py_item(fields, nk[].k_num_layers))), Float64(xseq_int(py_item(fields, nk[].k_n_outputs_))),
+        Float64(xseq_int(py_item(fields, nk[].k_n_features_in_))),
+        chunk if chunk >= 1.0 else _RNN_CHUNK_UNREAD]
+    return words^
+
+
+def _rnn_keys(fields: PythonObject) raises -> List[Int]:
+    """THE OBJECT KEY (audit A7b, wave 5; bindings/member_held_view_door.mojo):
+    `params_`'s data address AND identity; empty (a miss: the import admits,
+    or refuses, it) when it is not an array. Before, the address alone: a
+    same-start-address array assigned to params_ (`params_[:k]`, a dtype view)
+    hit the held state where the old door admitted params_ per call."""
+    var keys = List[Int](capacity=2)
     try:
-        views.append(Int(py=classical_address(py_item(fields, xseq_keys()[].k_params_))))
+        var params = py_item(fields, xseq_keys()[].k_params_)
+        member_held_key(keys, params, Int(py=classical_address(params)))
     except:
         return List[Int]()
-    return views^
+    return keys^
 
 
 def _rnn_keep(model: PythonObject, pins: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    var views: List[Int], var words: List[Float64]) raises -> PythonObject:
-    """`member_held_view_keep` of `state`. The hold's only raise before it
-    allocates the owner is its type refusal: then the state is still the
-    caller's and is freed here; any later raise is the owner's to free."""
+    var words: List[Float64]) raises -> PythonObject:
+    """`member_held_object_keep` of `state` (THE OBJECT FORM, step 1: no key
+    yet; `_rnn_publish` identifies the published params_). The hold's only
+    raise before it allocates the owner is its type refusal: then the state
+    is still the caller's and is freed here; any later raise is the owner's
+    to free."""
     try:
-        return member_held_view_keep(model, pins[0], context, pins, plan, state, views^, words^)
+        return member_held_object_keep(model, pins[0], context, pins, plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
@@ -189,14 +215,19 @@ def _rnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
     except error:
         member_free(plan, call)
         raise error^
-    var keeper = _rnn_keep(model, pins, context, plan, state, views.copy(), words^)
+    var keeper = _rnn_keep(model, pins, context, plan, state, words^)
     var lifecycle = py_item(context, nk[].k_xseq_lifecycle_context)
     # The old door's arrays were always ndarrays; `member_view_array` makes one only when NumPy is connected
     # to the NumPy-free shared lifecycle context (audit A7, wave 5): connect it (one dict probe once done).
     # Every later view of this fit (`_rnn_block_view`, `_source_state_`) comes after this.
     classical_connect_numpy(lifecycle)
-    py_setitem(fields, nk[].k_params_, xseq_readonly_view(member_view_array(keeper, views[0], count, 0, "<f4",
-        lifecycle)))
+    var params = xseq_readonly_view(member_view_array(keeper, views[0], count, 0, "<f4", lifecycle))
+    py_setitem(fields, nk[].k_params_, params)
+    # THE OBJECT FORM (audit A7b, wave 5): the published params_ (an ndarray over a memoryview, the root of
+    # its base chain) keyed by address and identity, once it is the field.
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, params, views[0])
+    member_held_view_identify(keeper, keys, List[Int]())
     return keeper
 
 
@@ -382,7 +413,7 @@ def _rnn_public_fit(model: PythonObject, fields: PythonObject, x_source: PythonO
     _ = len(words)
     _ = route.owner  # the route's images stay loaded through the calls above
     # PACK, in the door's attribute order (params_ first, as its start parameters were).
-    var keeper = _rnn_publish(model, fields, owner.plan, owner.pins, call.state, _rnn_words(fields), context)
+    var keeper = _rnn_publish(model, fields, owner.plan, owner.pins, call.state, _rnn_fit_words(fields), context)
     var out = MemberCall(owner.plan.route, call.state)
     out.block = MEMBER_BLOCK_SCALARS
     _ = member_call(owner.plan.member, MEMBER_OP_EXPORT, out)
@@ -653,7 +684,7 @@ def _rnn_public_fit_source(model: PythonObject, fields: PythonObject, args: Pyth
     _ = len(words)
     _ = route.owner  # the route's images stay loaded through the call above
     # PACK, in the door's attribute order (params_ first, as its start parameters were).
-    var keeper = _rnn_publish(model, fields, owner.plan, owner.pins, call.state, _rnn_words(fields), context)
+    var keeper = _rnn_publish(model, fields, owner.plan, owner.pins, call.state, _rnn_fit_words(fields), context)
     var out = MemberCall(owner.plan.route, call.state)
     if nv > 0:
         out.block = _RNN_VCURVE
@@ -812,7 +843,7 @@ def _rnn_public_run(model: PythonObject, fields: PythonObject, source: PythonObj
             if cell == 2:
                 cn = xseq_zeros(Python.tuple(slots, n, hidden), context)
     var words = _rnn_words(fields)
-    var held = member_held_view(model, route.owner, context, _rnn_views(fields), words)
+    var held = member_held_object_view(model, route.owner, context, _rnn_keys(fields), words)
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject

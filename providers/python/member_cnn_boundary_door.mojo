@@ -47,7 +47,8 @@ from bindings.neural_labels_native_unpack import neural_encode_labels, neural_de
 from bindings.classical_arrays_door import classical_address
 from bindings.member_view_array_pack import member_view_array
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
+    MemberHeldView, member_held_route_plan, member_held_drop, member_held_key, member_held_object_keep,
+    member_held_view_identify, member_held_object_view,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from x_cnn.classifier_run import CnnClfLayout
@@ -268,18 +269,22 @@ def _cnn_state_from(given: PythonObject, context: PythonObject, plan: MemberPlan
 
 # ---------------------------------------------------------------- the public class
 
-def _cnn_views(fields: PythonObject) raises -> List[Int]:
-    """The data address of every learned array of the layer stack, in
-    descriptor order (`_params`); empty (a miss: the import admits, or
-    refuses, them) when one is not an array."""
-    var views = List[Int]()
+def _cnn_keys(fields: PythonObject) raises -> List[Int]:
+    """THE OBJECT KEY (audit A7b, wave 5; bindings/member_held_view_door.mojo):
+    the data address AND the identity of every learned array of the layer
+    stack, in descriptor order (`_params`); empty (a miss: the import admits,
+    or refuses, them) when one is not an array. Before, the address alone: a
+    same-start-address array assigned to a layer (`weight_[:1]`, a reshape)
+    hit the held state where the old door re-read the layer per call."""
+    var keys = List[Int]()
     try:
         var params = _params(fields)
         for i in range(len(params)):  # driver-loop: over the learned arrays (model structure)
-            views.append(Int(py=classical_address(_fields(params[i][0])[params[i][1]])))
+            var array = _fields(params[i][0])[params[i][1]]
+            member_held_key(keys, array, Int(py=classical_address(array)))
     except:
         return List[Int]()
-    return views^
+    return keys^
 
 
 def _cnn_state_views(fields: PythonObject, plan: MemberPlan, state: Int, k: Int, seeded: Bool,
@@ -304,13 +309,15 @@ def _cnn_state_views(fields: PythonObject, plan: MemberPlan, state: Int, k: Int,
 
 
 def _cnn_keep(model: PythonObject, pins: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    var views: List[Int], k: Int) raises -> PythonObject:
-    """`member_held_view_keep` of `state`. The hold's only raise before it
-    allocates the owner is its type refusal: then the state is still the
-    caller's and is freed here; any later raise is the owner's to free."""
+    k: Int) raises -> PythonObject:
+    """`member_held_object_keep` of `state` (THE OBJECT FORM, step 1: no key
+    yet; `_cnn_publish` identifies the published views). The hold's only
+    raise before it allocates the owner is its type refusal: then the state
+    is still the caller's and is freed here; any later raise is the owner's
+    to free."""
     var words: List[Float64] = [Float64(k)]
     try:
-        return member_held_view_keep(model, pins[0], context, pins, plan, state, views^, words^)
+        return member_held_object_keep(model, pins[0], context, pins, plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
@@ -328,8 +335,11 @@ def _cnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
     `_cnn_keep`); from the hold on, its owner frees it."""
     var views = List[Int]()
     var layout = _cnn_state_views(fields, plan, state, k, build, views)
-    var keeper = _cnn_keep(model, pins, context, plan, state, views.copy(), k)
+    var keeper = _cnn_keep(model, pins, context, plan, state, k)
     var arrays = Python.list()
+    # THE OBJECT FORM (audit A7b, wave 5): each published array's (address, identity), in descriptor order.
+    # The published object is `xcnn_readonly`'s ndarray over a memoryview: the root of its base chain.
+    var keys = List[Int](capacity=2 * len(layout.shapes))
     for i in range(len(layout.shapes)):  # driver-loop: over the learned arrays (model structure)
         var dims = Python.list()
         for j in range(len(layout.shapes[i])):  # small-loop(one array's dimensions)
@@ -338,7 +348,9 @@ def _cnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
         # over it keep that chain (no copy).
         var flat = member_view_array(keeper, views[i], layout.counts[i], 0, "<f4", context)
         var shaped = py_call(flat.reshape, py_call(_b().tuple, dims))
-        _ = py_call(arrays.append, xcnn_readonly(shaped, PythonObject(None), context))
+        var published = xcnn_readonly(shaped, PythonObject(None), context)
+        member_held_key(keys, published, views[i])
+        _ = py_call(arrays.append, published)
     if build:
         cnnclf_publish_layers(fields, layout, arrays, context)
     else:
@@ -347,6 +359,9 @@ def _cnn_publish(model: PythonObject, fields: PythonObject, plan: MemberPlan, pi
             raise Error("ValueError: the CNN member state does not have this model's layers")
         for i in range(len(params)):  # driver-loop: over the layer parameter list (model structure)
             py_setitem(_fields(params[i][0]), params[i][1], arrays[i])
+    # The keys, once the layers hold the published arrays (one list write; a raise above leaves the owner
+    # unkeyed: every query misses and imports).
+    member_held_view_identify(keeper, keys, List[Int]())
     return keeper
 
 
@@ -432,7 +447,7 @@ def cnn_public_predict(model: PythonObject, source: PythonObject, codes: Bool, c
         return out
     _ = _engine(route.downcast_value_ptr[DeviceRouteOwner]()[].cls)  # an unconnected image raises its text
     var words: List[Float64] = [Float64(k)]
-    var held = member_held_view(model, route, context, _cnn_views(fields), words)
+    var held = member_held_object_view(model, route, context, _cnn_keys(fields), words)
     var plan: MemberPlan
     var state: Int
     var keeper: PythonObject

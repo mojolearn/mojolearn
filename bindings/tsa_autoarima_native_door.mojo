@@ -9,6 +9,8 @@ from bindings.py_balanced import py_call, py_type, py_get, py_setitem, py_fields
 from bindings.py_typed_call import py_call_typed
 from bindings.classical_arrays_door import classical_address, classical_typed
 from bindings.tsa_arima_native_door import arima_fit_routed, _adopt, _no_exog
+from bindings.tsa_arima_held_door import arima_route_plan
+from core.member_abi import MemberPlan
 from bindings.tsa_arima_route_unpack import autoarima_route
 from bindings.tsa_hw_route_unpack import TsaHwCall
 from bindings.tsa_hw_native_door import tsa_array
@@ -86,6 +88,8 @@ def autoarima_fit(model: PythonObject, args: PythonObject, context: PythonObject
     # The AutoARIMA's one route serves every per-group fit and adoption.
     var call = autoarima_route(model, fields, context, _b())
     var device = py_get(fields, nk[].k_device)
+    var route_plan = MemberPlan()
+    var route_planned = False
     for i in range(len(models)):  # driver-loop: over chosen order groups
         var spec = models[i]
         if py_type(spec) is not py_type(Python.tuple()) or len(spec) != 3:
@@ -114,7 +118,11 @@ def autoarima_fit(model: PythonObject, args: PythonObject, context: PythonObject
                          Int(py=py_item(_fields(m, py_item(context, nk[].k_arima_class)), nk[].k_complexity_)), context,
                          call)
         else:
-            _ = arima_fit_routed(m, Python.tuple(y, PythonObject(None)), context, call)
+            if not route_planned:
+                # The ARIMA member plan of the one route, resolved once for every group fit (audit A7b).
+                route_plan = arima_route_plan(call)
+                route_planned = True
+            _ = arima_fit_routed(m, Python.tuple(y, PythonObject(None)), context, call, route_plan)
         _ = py_call(fitted.append, m)
         _ = ids
         _ = ids_pin^

@@ -11,6 +11,8 @@ from bindings.sequential_admission_door import sequential_integer
 from bindings.sequential_arrays_door import sequential_array
 from bindings.tsa_autoarima_native_door import _new_arima
 from bindings.tsa_arima_native_door import arima_fit_routed
+from bindings.tsa_arima_held_door import arima_route_plan
+from core.member_abi import MemberPlan
 from bindings.tsa_arima_route_unpack import autoarima_route
 from bindings.tsa_hw_route_unpack import tsa_function_route
 from core.tsa_hw_run import tsa_select_d_run
@@ -187,6 +189,10 @@ def autoarima_search(model: PythonObject, args: PythonObject, context: PythonObj
     var call = autoarima_route(model, fields, context, _builtins())
     var route = call.route
     var device = py_get(fields, nk[].k_device)
+    # The ARIMA member plan of the one route, resolved at the first candidate fit and reused by every other
+    # (audit A7b, wave 5: each candidate fit resolved it again).
+    var route_plan = MemberPlan()
+    var route_planned = False
     var fast_mode = arima_fast_search_mode_run(route)
     var caps = arima_order_caps_run(route)
     var switches = arima_search_switches_run(route)
@@ -396,7 +402,10 @@ def autoarima_search(model: PythonObject, args: PythonObject, context: PythonObj
                     var m = _new_arima(Python.tuple(order.p, d, order.q),
                         Python.tuple(order.seasonal_p, seasonal_d, order.seasonal_q, order.period), order.intercept, maxiter,
                         device, context)
-                    _ = arima_fit_routed(m, Python.tuple(sub, PythonObject(None)), context, call)
+                    if not route_planned:
+                        route_plan = arima_route_plan(call)
+                        route_planned = True
+                    _ = arima_fit_routed(m, Python.tuple(sub, PythonObject(None)), context, call, route_plan)
                     var state = _fields(m, arima_class)
                     llf = _cast(py_item(state, nk[].k_llf_), 1, 0, count, context)
                     address = Int(py=classical_address(llf))
