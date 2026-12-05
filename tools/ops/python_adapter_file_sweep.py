@@ -17,7 +17,11 @@ WORK signals
                right side (outside `[...]`) carries + - * / % min max or a math call, or a compare-and-keep of buffer
                values. Not arithmetic: counter / cursor / address updates (`offset += stride`), text building (a
                string literal or `String(` on the line), address computations, and a compare whose branch only
-               raises (a refusal). Python calls in the body count against it (the loop counts when its arithmetic
+               raises (a refusal). A call of a typed function imported from a Python-free module (not a type,
+               pointer, address, word, key or check helper, nor a read / store / copy / cast / gather helper) counts
+               as arithmetic: per-element compute through a typed
+               callee (`normal_p(s, ...)` per (row, gene)), only in a loop with a strong data bound (a task's chunk
+               `range(lo, hi)` is one). Python calls in the body count against it (the loop counts when its arithmetic
                lines are at least its Python lines). A bound that is a size of the MODEL (features, classes,
                components, members, trees, bins, folds, outputs, lags: what a PACK of fitted tables loops over) or
                any other non-structural bound needs two arithmetic lines; a structural bound (rank, shape words, axes,
@@ -26,8 +30,8 @@ WORK signals
   copy_loops   a data-bound loop whose body only moves values (indexed assignment): a typed copy or conversion;
                `data_copy` the subset with a strong data bound (rows, n, elements: a pass over the data).
   pyval_loops  a data-bound loop whose body is mostly Python calls (a per-element Python crossing). Glue, per element.
-  device_strong  kernel launches and device buffers: enqueue_*, `DeviceContext(`, create_buffer, synchronize(),
-               compile_function, thread / block indices.
+  device_strong  kernel launches and device buffers: enqueue_*(, `DeviceContext(`, create_buffer, compile_function,
+               thread / block indices (a binding entry's `ctx.synchronize()` after its one typed call is device_weak).
   device_weak  uploads, downloads, device allocation (`device_allocate(`, `.dev_alloc(`), `.adopt(`, a kit's `.dev_*(`
                calls, plan builders, stages, runners, launches: device handling started here.
   resident     arena / lease / scope words (information only: the arena doors are a slot read, one typed run, unpins).
@@ -37,7 +41,8 @@ WORK signals
   dispatch     work sent elsewhere through Python objects: a process-pool wave, a shard map, a device-plan entry around
                a plain public door (`plan_enter_all`).
   process      worker-process management (fork / spawn / kill / reap / sockets).
-  program      a program assembled here from typed stage builders (`*_stages(`, `.stage(`, `MetricDoorProg(`).
+  program      a program assembled here from typed stage builders (`*_stages(`, `*_stage(`, `.stage(`); pinning the
+               inputs of a program a typed entry builds (`prog.pin_arg`) is UNPACK, not counted.
   state_strong a module-level slot (`comptime X = SharedSlot[T, ...]`) whose type T keeps typed buffers or owners (T's
                fields anywhere in the tree) or is an export registry / resident / arena / store; `state_weak`: a slot
                of Python objects, names, API tables, connections or words (hoisted admission: glue). `locks`.
@@ -156,7 +161,7 @@ def strip_brackets(s):
 
 #: a loop bound that is a data size
 DATA_BOUND = re.compile(
-    r"(?<!\.)\b(?:n|m|k|p|d|nr|nc|nn|nk|nf|ns|nt|nb|nx|ny|nz|ncol|nrow|rows?|cols?|columns|n_\w+|\w+_n|\w*_rows|\w*_cols|"
+    r"(?<!\.)\b(?:hi|upper|stop|n|m|k|p|d|nr|nc|nn|nk|nf|ns|nt|nb|nx|ny|nz|ncol|nrow|rows?|cols?|columns|n_\w+|\w+_n|\w*_rows|\w*_cols|"
     r"\w*samples?\w*|\w*features?\w*|nnz|\w*classes\w*|\w*trees?\b|\w*folds?\b|\w*iter\w*|\w*epochs?\w*|"
     r"\w*rounds?\b|\w*steps?\b|\w*count\w*|\w*size\b|\w*length\b|\w*_len\b|total\w*|width|height|batch\w*|"
     r"\w*elements?\b|\w*values?\b|\w*points?\b|\w*nodes?\b|\w*leaves\b|\w*bins?\b|\w*members?\b|\w*components?\b|"
@@ -174,7 +179,8 @@ STRUCT_BOUND = re.compile(r"^\s*(?:\d+|len\(\s*(?:[\w.]*\.)?(?:shape|dims|\w*sha
 #: a bound that is a size of the MODEL rather than of the data (features, classes, components, members, trees, bins,
 #: folds, outputs, lags, ...: what a PACK of fitted tables loops over): such a loop counts only with two or more
 #: arithmetic lines in its body
-LIGHT_BOUND = re.compile(r"^\s*(?:d|p|k|nf|nc|nk|ncol|cols?|columns|n_features\w*|n_classes|n_components|n_outputs|"
+LIGHT_BOUND = re.compile(r"^\s*(?:d|p|k|nf|nc|nk|ncol|cols?|columns|"
+                         r"n_(?!rows|samples|obs|elements|values|points|tokens|docs|cells|nnz|items|records|draws)\w+|"
                          r"\w*features?|\w*classes|\w*components?|\w*members?|\w*trees?|\w*nodes?|\w*leaves|\w*bins?|"
                          r"\w*folds?|\w*outputs?|\w*targets?|\w*lags?|\w*knots?|\w*chains?|\w*clusters?|\w*series|"
                          r"\w*layers?|\w*heads?|\w*blocks?|\w*groups?|\w*levels?|width|height|dim|"
@@ -239,12 +245,12 @@ PLAIN_ASSIGN = _PlainAssign()
 VALUE_OPS = re.compile(r"(?<![<>=!])[-+*/%](?![=>])|\b(?:min|max)\(")
 COMPARE_KEEP = re.compile(r"^\s*if\s+.*[<>]=?\s*.*:\s*$")
 
-DEVICE_STRONG = re.compile(r"\benqueue_\w+\(|\bDeviceContext\(|\bcreate_buffer\w*\(|\bsynchronize\(\)|"
+DEVICE_STRONG = re.compile(r"\benqueue_\w+\(|\bDeviceContext\(|\bcreate_buffer\w*\(|"
                            r"\bcompile_function\w*\b|\bblock_dim\b|\bgrid_dim\b|\bthread_idx\b|\bblock_idx\b")
 DEVICE_WEAK = re.compile(r"\b\w*(?:upload|download)\w*\(|\b(?:dev_alloc|_?device_allocate|\w+_alloc_op)\w*\(|\.adopt\(|"
                          r"\b\w*_plan_(?:build|new|make)\w*\(|\b(?:build|make|new)_\w*plan\w*\(|\bProgram(?:Builder|Words)?\(|"
-                         r"\bstage_\w+\(|\b\w+_stage\(|\b\w*runner\w*\(|\brun_program\w*\(|\bprogram_run\w*\(|"
-                         r"\b\w*launch\w*\(|\.dev_\w+\(")
+                         r"\bstage_\w+\(|"
+                         r"\b\w*launch\w*\(|\.dev_\w+\(|\bsynchronize\(\)")
 #: resident-state handling (arena, lease, scope words): information, not work by itself (the arena doors are UNPACK
 #: of a slot, one typed run, PACK of the unpins; calibration round 1)
 RESIDENT = re.compile(r"\b\w*arena\w*\b|\b\w*lease\w*\b|\b(?:open|close|enter|exit)_scope\w*\(|\bscope_\w+\(")
@@ -262,7 +268,7 @@ NUMERICS = re.compile(r"\b(?:sort|argsort|quick_sort|partial_sort|nth_element|ch
                       r"variance|argmax|argmin|cumsum|prod|median|quantile|percentile)\(")
 #: a device or host program assembled here from typed stage builders (`mc_sums_stages(prog.plan, ...)`,
 #: `prog.stage("bin_curve", ...)`, `MetricDoorProg()`): the brief's "program / plan / stage builders"
-PROGRAM = re.compile(r"\b\w+_stages?\(|\.stage\(|\bMetricDoorProg\(|\bprog\.(?:stage|pin\w*|add\w*|emit)\(")
+PROGRAM = re.compile(r"\b\w+_stages?\(|\.stage\(|\bprog\.(?:stage|add_\w*|emit)\(")
 #: work sent elsewhere through Python objects: a process-pool wave, a shard map, a family's parallel route that runs
 #: the plain public door under a device plan (the inventory's multi-GPU class-C drivers)
 DISPATCH = re.compile(r"\b(?:process_pool_map\w*|shard_map|plan_enter_all)\(")
@@ -366,7 +372,7 @@ COUNTER = re.compile(r"^\s*(?:offset|off|index|idx|pos|position|cursor|count|n|i
                      r"address\w*|\w*_address|addr\w*|ptr\w*|\w*_ptr)\s*(?:\+=|-=|\*=|//=|<<=|>>=)")
 
 
-BOOKKEEPING = re.compile(r"^(?:\w*_)?(?:sizes?|counts?|offsets?|strides?|shapes?|dims|starts?|ends?|lengths?|widths?|"
+BOOKKEEPING = re.compile(r"^(?:\w*_)?(?:sizes?|counts?|offsets?|offs|strides?|shapes?|dims|starts?|ends?|lengths?|widths?|"
                          r"totals?|positions?|indices|index|cursor|at|pos)(?:\[|$)")
 
 
@@ -471,6 +477,21 @@ def scan_file(args):
     # one called, or a Python estimator class instantiated, inside a loop composes public operations per item
     door_ops = {nm for mod, names in imports if mod.split(".")[-1].endswith("_door") for nm in names
                 if re.search(r"_(?:fit|predict|predict_proba|transform|fit_transform|score|decision_function)$", nm)}
+    typed_names = set()
+    for mod, names in imports:
+        top = mod.split(".")[0]
+        if top in ("std", "bindings", "providers", "python", "builtin", "memory", "collections", "sys", "os",
+                   "math", "gpu", "algorithm", "utils", "bit", "testing", "time", "random", "checks"):
+            continue
+        for nm in names:
+            if not re.match(r"^[A-Z][A-Z0-9_]*$", nm):  # constants are ABI words, not calls
+                typed_names.add(nm)
+    # typed functions computing per element when called inside a data loop (`normal_p(s, ...)` per (row, gene)):
+    # not types, pointers, addresses or words
+    compute_fns = {nm for nm in typed_names if nm[:1].islower() and not re.search(
+        r"(?:ptr|_addr|address|_words?|_word|_key|_keys|_code|_kind|_view|_check\w*|_refus\w*|_error|_text|_name)$",
+        nm) and not re.search(r"copy|store|load|read|write|cast|widen|raw|put|get|take|fill|pack|scatter|gather|"
+                              r"append|resize|convert|_at$|^at_|byte|bits", nm)}
     # loops
     covered = set()
     composed = set()
@@ -509,6 +530,8 @@ def scan_file(args):
                 continue
             if _line_arith(l):
                 arith += 1
+            elif kind == "data" and compute_fns and any(nm in compute_fns for nm in re.findall(r"\b(\w+)\(", l)):
+                arith += 1  # a typed compute function called per element
             elif COMPARE_KEEP.match(l) and "[" in l:
                 a = PLAIN_ASSIGN.match(nxt)
                 if a and not BOOKKEEPING.match(a.group(1)):
@@ -539,15 +562,6 @@ def scan_file(args):
     # module level: slots, structs; line signals
     struct_name, struct_buf = None, 0
     slots = []
-    typed_names = set()
-    for mod, names in imports:
-        top = mod.split(".")[0]
-        if top in ("std", "bindings", "providers", "python", "builtin", "memory", "collections", "sys", "os",
-                   "math", "gpu", "algorithm", "utils", "bit", "testing", "time", "random", "checks"):
-            continue
-        for nm in names:
-            if not re.match(r"^[A-Z][A-Z0-9_]*$", nm):  # constants are ABI words, not calls
-                typed_names.add(nm)
     called_typed = set()
     in_import = False
     for i, line in enumerate(lines):
