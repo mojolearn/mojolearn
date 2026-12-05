@@ -22,12 +22,14 @@ UNPACK / RUN / PACK:
     predict relabels anything.
   * queries (`rn_*` of bindings/neighbor_query_native_door.mojo, tested
     after every older query): one radius search (`radius_query_csr`), then
-    RUN on the CSR: the neighbors table's NB_OP_RADIUS_CLASSIFY /
-    NB_OP_RADIUS_REGRESS (neighbors/radius_vote.mojo, every query row in
-    one launch on the device, across every core on the host column), or
-    the `X=None` compaction (each point left out of its own row, as
-    scikit-learn does), with the GIL released; PACK is the arrays, the
-    object arrays of rows, the CSR record, the refusal and the warnings.
+    RUN on the CSR: the vote or average on the estimator's member state
+    (lane L4f, wave 6: core/neighbors_member.mojo NB_QUERY_RADIUS_VOTE, the
+    state of kind 4 / 5 the search ran on, which runs the neighbors table's
+    NB_OP_RADIUS_CLASSIFY / NB_OP_RADIUS_REGRESS of neighbors/radius_vote.mojo,
+    every query row in one launch on the device, across every core on the
+    host column), or the `X=None` compaction (each point left out of its own
+    row, as scikit-learn does), with the GIL released; PACK is the arrays,
+    the object arrays of rows, the CSR record, the refusal and the warnings.
 The existing RadiusNeighbors queries are not routed here and pay nothing.
 """
 from std.python import Python, PythonObject
@@ -52,17 +54,21 @@ from bindings.neighbors_graph_native_door import csr_graph_record
 from bindings.neighbors_metric_refusals_door import host_archive_rbc_metric_object
 from bindings.parallel_neighbor_worker_door import radius_query_csr, neighbor_radius_rows, _flag
 from bindings.neighbors_knn_native_door import (
-    knn_clf_targets, knn_reg_targets, knn_resolve_weights, knn_ops_key, knn_index_scan_due, knn_index_scan_done,
-    _reduce, _class_name,
+    knn_clf_targets, knn_reg_targets, knn_resolve_weights, knn_index_scan_due, knn_index_scan_done,
+    knn_radius_estimator_kind, _reduce, _class_name,
 )
 from providers.python.radius_public_lifecycle_pyapi_door import radius_settings, radius_fit_settings
 from providers.python.estimator_binding_pyapi_door import estimator_binding
-from core.neighbors_entry_table import neighbors_ops_entry
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.neighbors_knn_run import KNN_CODE_I32, KNN_REDUCE_MIN, knn_finite_status, knn_copy_proba_block
-from neighbors.radius_vote import (
-    RnVoteRequest, nb_radius_classify_call, nb_radius_regress_call, radius_compact_count_run, radius_compact_run,
-    rn_most_frequent_code,
+from neighbors.radius_vote import radius_compact_count_run, radius_compact_run, rn_most_frequent_code
+# Lane L4f (wave 6): the vote on the estimator's member state (core/neighbors_member.mojo NB_QUERY_RADIUS_VOTE).
+from bindings.member_held_view_door import MemberHeldView
+from core.member_abi import (
+    MemberMatrix, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY,
+)
+from core.neighbors_member import (
+    NB_ROUTE_DOOR, NB_QUERY_RADIUS_VOTE, NB_RADIUS_SELF, NB_VOTE_PROBA, NB_VOTE_WEIGHTED, NB_VOTE_OUTLIER,
 )
 
 
@@ -287,12 +293,15 @@ def radius_estimators_operation(model: PythonObject, operation: String, args: Py
 
 
 def _csr(model: PythonObject, kind: String, source: PythonObject, radius: PythonObject, sort: Bool,
-         binding: PythonObject, tables: PythonObject, context: PythonObject) raises -> PythonObject:
+         binding: PythonObject, tables: PythonObject, context: PythonObject,
+         mut held: MemberHeldView) raises -> PythonObject:
     """The one radius search: `(row starts, ids int64, distances, True)`.
     A NearestNeighbors fit holds no ball-cover words: they are resolved here
     from its `metric` and `p` (the ball cover's refusals by name: it admits
     the true metrics only), and its index is scanned finite once (the k-NN
-    queries' `knn_index_scan_due`)."""
+    queries' `knn_index_scan_due`). Lane L4f: a radius estimator's search runs
+    on its own kind's state (4 / 5, `knn_radius_estimator_kind`), which `held`
+    receives for the vote that follows."""
     var fields = py_fields(model)
     var kwargs = Python.dict()
     var r = radius
@@ -312,7 +321,8 @@ def _csr(model: PythonObject, kind: String, source: PythonObject, radius: Python
                                                      Int(py=index.shape[0]) * Int(py=index.shape[1])), name)
             _ = index^
             knn_index_scan_done(fields, key)
-    return radius_query_csr(model, source, kwargs, binding, tables, context, words)
+    var member_kind = knn_radius_estimator_kind(fields) if kind == "radius" else -1
+    return radius_query_csr(model, source, kwargs, binding, tables, context, words, member_kind, held)
 
 
 def _compact(triple: PythonObject, skip: Bool, wide: Bool, connectivity: Bool,
@@ -367,7 +377,9 @@ def _rn_neighbors(model: PythonObject, kind: String, args: PythonObject, binding
     var sort = _flag(args[3], "sort_results", context)
     if sort and not distances:
         raise Error("ValueError: return_distance must be True if sort_results is True.")
-    var triple = _csr(model, kind, args[0], args[1], sort, binding, tables, context)
+    var held = MemberHeldView()
+    var triple = _csr(model, kind, args[0], args[1], sort, binding, tables, context, held)
+    _ = held.keeper  # the search's state (nothing more runs on it here)
     var rows_of: PythonObject
     if args[0] is None:
         var compact = _compact(triple, True, True, False, context)
@@ -394,7 +406,9 @@ def _rn_graph(model: PythonObject, kind: String, args: PythonObject, binding: Py
         raise Error("ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got "
                     + family_repr(mode) + " instead")
     var sort = _flag(args[3], "sort_results", context)
-    var triple = _csr(model, kind, args[0], args[1], sort, binding, tables, context)
+    var held = MemberHeldView()
+    var triple = _csr(model, kind, args[0], args[1], sort, binding, tables, context, held)
+    _ = held.keeper  # the search's state (nothing more runs on it here)
     var compact = _compact(triple, args[0] is None, False, connectivity, context)
     var nq = Int(py=compact[0].shape[0]) - 1
     var n_fit = Int(py=family_field(py_fields(model), "n_samples_fit_"))
@@ -438,12 +452,12 @@ def _rn_classify(model: PythonObject, kind: String, source: PythonObject, want_p
         # class, which was still the plain mojolearn class, so check_estimators_unfitted failed
         _ = classical_not_fitted_class(context)
         raise Error("NotFittedError: mojolearn RadiusNeighborsClassifier: call fit before predict")
-    var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context)
+    var held = MemberHeldView()
+    var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context, held)
     var skip = source is None
     var nq = Int(py=triple[0].shape[0]) - 1
     var nnz = Int(py=triple[1].shape[0])
     var weights = knn_resolve_weights(_class_name(model), py_get(fields, "weights"))
-    var codes = fields["_y_codes"]
     var values = fields["_class_values"]
     var outliers = fields["_outlier_values"]
     var columns = fields["_outlier_columns"]
@@ -452,25 +466,52 @@ def _rn_classify(model: PythonObject, kind: String, source: PythonObject, want_p
     var n_classes = List[Int]()
     var outlier_cols = List[Int]()
     var total = 0
+    # UNPACK of the vote's words (lane L4f): each output's class count, then each output's outlier column, then
+    # the class values' and outlier values' addresses (the member's NB_QUERY_RADIUS_VOTE table).
+    var table = List[Int](capacity=2 * n_out + 2)
     for j in range(n_out):  # driver-loop: over the model's outputs (a few)
         n_classes.append(len(classes_list[j]))
         outlier_cols.append(Int(py=columns[j]))
         total += len(classes_list[j])
+        table.append(n_classes[j])
+    for j in range(n_out):  # small-loop(the outputs' outlier columns, into the vote's table)
+        table.append(outlier_cols[j])
+    table.append(Int(py=classical_address(values)))
+    table.append(Int(py=classical_address(outliers)))
     var has_outlier = py_get(fields, "outlier_label_") is not None
     var labels = family_array(Python.tuple(max(nq, 1), n_out), "<i4", context)
     var proba = family_array(Python.tuple(max(nq * total, 1)), "<f4", context)
     var counts = family_array(Python.tuple(max(nq, 1)), "<i4", context)
-    var request = RnVoteRequest(
-        Int(py=classical_address(triple[0])), Int(py=classical_address(triple[1])),
-        Int(py=classical_address(triple[2])), Int(py=classical_address(codes)), Int(py=classical_address(labels)),
-        Int(py=classical_address(proba)), Int(py=classical_address(counts)), Int(py=classical_address(values)),
-        Int(py=classical_address(outliers)), Int(py=family_field(fields, "n_samples_fit_")), nq, nnz, n_out,
-        want_proba, weights == 1, skip, has_outlier, n_classes.copy(), outlier_cols.copy())
-    var entry = neighbors_ops_entry(knn_ops_key(binding))
+    # RUN (lane L4f, wave 6): the vote on the estimator's member state (core/neighbors_member.mojo
+    # NB_QUERY_RADIUS_VOTE, moved from here: the same request over the same CSR, the fit's codes being the
+    # state's borrowed `_y_codes`), the GIL released once.
+    var family = NB_RADIUS_SELF if skip else 0
+    if want_proba:
+        family |= NB_VOTE_PROBA
+    if weights == 1:
+        family |= NB_VOTE_WEIGHTED
+    if has_outlier:
+        family |= NB_VOTE_OUTLIER
+    var option: Array[Float64, 7] = [0.0, Float64(nnz), 0.0, 0.0, 0.0, 0.0, Float64(family)]
+    var call = member_call_of(held.plan, held.state)
+    call.params = Int(option.unsafe_ptr())
+    call.param_count = 7
+    call.block = NB_QUERY_RADIUS_VOTE
+    call.x = MemberMatrix(Int(py=classical_address(triple[0])), 1, nq + 1, MEMBER_I32)
+    call.y = MemberMatrix(Int(py=classical_address(triple[1])), 1, max(nnz, 1), MEMBER_I64)
+    call.weights = MemberMatrix(Int(py=classical_address(triple[2])), 1, max(nnz, 1))
+    call.dst = MemberMatrix(Int(py=classical_address(labels)), max(nq, 1), n_out, MEMBER_I32)
+    call.row_index = MemberMatrix(Int(py=classical_address(proba)), 1, max(nq * total, 1))
+    call.column_index = MemberMatrix(Int(py=classical_address(counts)), 1, max(nq, 1), MEMBER_I32)
+    call.classes = n_out
+    call.class_counts = Int(table.unsafe_ptr())
+    call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
     with GILReleased(Python()):
-        nb_radius_classify_call(entry, request)
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = option  # the member read the words by address
+    _ = len(table)  # and the table
+    _ = held.keeper  # the owner keeps the state (and its borrowed codes) alive past the vote
     _ = triple
-    _ = codes
     _ = values
     _ = outliers
     # PACK: scikit-learn's refusal and warning for queries with no neighbour
@@ -525,7 +566,8 @@ def _rn_regress(model: PythonObject, kind: String, source: PythonObject, binding
     if y_cols is None:
         _ = classical_not_fitted_class(context)  # the active NotFittedError, as in _rn_classify
         raise Error("NotFittedError: mojolearn RadiusNeighborsRegressor: call fit before predict")
-    var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context)
+    var held = MemberHeldView()
+    var triple = _csr(model, kind, source, PythonObject(None), False, binding, tables, context, held)
     var nq = Int(py=triple[0].shape[0]) - 1
     var nnz = Int(py=triple[1].shape[0])
     var n_out = Int(py=y_cols.shape[0])
@@ -533,14 +575,27 @@ def _rn_regress(model: PythonObject, kind: String, source: PythonObject, binding
     var two_d = Bool(py=family_field(fields, "outputs_2d_"))
     var out = family_array(Python.tuple(nq, n_out), "<f4", context)
     var counts = family_array(Python.tuple(max(nq, 1)), "<i4", context)
-    var request = RnVoteRequest(
-        Int(py=classical_address(triple[0])), Int(py=classical_address(triple[1])),
-        Int(py=classical_address(triple[2])), Int(py=classical_address(y_cols)), Int(py=classical_address(out)),
-        0, Int(py=classical_address(counts)), 0, 0, Int(py=family_field(fields, "n_samples_fit_")), nq, nnz, n_out,
-        False, weights == 1, source is None, False, List[Int](), List[Int]())
-    var entry = neighbors_ops_entry(knn_ops_key(binding))
+    # RUN (lane L4f, wave 6): the average on the estimator's member state (core/neighbors_member.mojo
+    # NB_QUERY_RADIUS_VOTE, moved from here: the same request over the same CSR, the targets being the state's
+    # borrowed `_y_cols`), the GIL released once.
+    var family = NB_RADIUS_SELF if source is None else 0
+    if weights == 1:
+        family |= NB_VOTE_WEIGHTED
+    var option: Array[Float64, 7] = [0.0, Float64(nnz), 0.0, 0.0, 0.0, 0.0, Float64(family)]
+    var call = member_call_of(held.plan, held.state)
+    call.params = Int(option.unsafe_ptr())
+    call.param_count = 7
+    call.block = NB_QUERY_RADIUS_VOTE
+    call.x = MemberMatrix(Int(py=classical_address(triple[0])), 1, nq + 1, MEMBER_I32)
+    call.y = MemberMatrix(Int(py=classical_address(triple[1])), 1, max(nnz, 1), MEMBER_I64)
+    call.weights = MemberMatrix(Int(py=classical_address(triple[2])), 1, max(nnz, 1))
+    call.dst = MemberMatrix(Int(py=classical_address(out)), nq, n_out)
+    call.column_index = MemberMatrix(Int(py=classical_address(counts)), 1, max(nq, 1), MEMBER_I32)
+    call.flags = NB_ROUTE_DOOR | MEMBER_FAMILY_QUERY
     with GILReleased(Python()):
-        nb_radius_regress_call(entry, request)
+        _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
+    _ = option  # the member read the words by address
+    _ = held.keeper  # the owner keeps the state (and its borrowed targets) alive past the average
     _ = triple
     _ = y_cols
     if _empty_rows(counts, nq, context):

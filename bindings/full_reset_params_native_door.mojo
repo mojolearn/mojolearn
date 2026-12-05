@@ -34,10 +34,11 @@ from core.member_families import MEMBER_FAMILY_NEIGHBORS
 
 
 def _hold_keys_its_table(model: PythonObject) raises -> Bool:
-    """True when `model`'s held member state keys its own route: a k-NN classifier / regressor's door-route
-    state (bindings/neighbors_knn_native_door.mojo THE MEMBER, the only NEIGHBORS-family hold on a public
-    model), whose hold key carries the neighbors table's (mode, vendor) and whose route record is re-resolved
-    for a different table. A device move keeps both records: the next query on the same table finds the
+    """True when `model`'s held member state keys its own route: a neighbor estimator's door-route state
+    (bindings/neighbors_knn_native_door.mojo THE MEMBER: the k-NN classes, NearestNeighbors, RadiusNeighbors
+    and the radius estimators; a meta caller's generation hold of the family is never hit after a set_params,
+    whose dict write moves the generation), whose hold key carries the neighbors table's (mode, vendor) and
+    whose route record is re-resolved for a different table. A device move keeps both records: the next query on the same table finds the
     state and its resident index (the old door kept its handle while the query's binding was the minting
     one), a query on another table misses and makes the state (and its one upload) once, as the old door
     re-minted there. One record read, at set_params only (audit lane L4e, wave 6)."""

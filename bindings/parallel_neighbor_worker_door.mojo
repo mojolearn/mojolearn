@@ -53,7 +53,7 @@ from core.entry_table import EntryRef, entry_ref_word
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from bindings.kde_public_native_unpack import _kde_release
 from providers.python.member_density_boundary_door import kde_public_scores
-from bindings.member_held_view_door import member_held_drop
+from bindings.member_held_view_door import member_held_drop, MemberHeldView
 from bindings.neighbors_ann_native_door import _ivf_metric, _ann_key_entry
 from bindings.host_inference_scalars_door import host_inference_scalar
 from core.shared_slot import SharedSlot
@@ -225,17 +225,22 @@ def _radius(model: PythonObject, source: PythonObject, kwargs: PythonObject,
     [nnz], return_distance)`. The ragged per-row Arrays are built once in the
     parent (`neighbor_radius_rows`), so the reply carries three buffers, not
     one or two Python Arrays per query row."""
-    return radius_query_csr(model, source, kwargs, binding, tables, context, PythonObject(None))
+    var held = MemberHeldView()
+    return radius_query_csr(model, source, kwargs, binding, tables, context, PythonObject(None), -1, held)
 
 
 def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonObject, binding: PythonObject,
-                     tables: PythonObject, context: PythonObject, words: PythonObject) raises -> PythonObject:
+                     tables: PythonObject, context: PythonObject, words: PythonObject, member_kind: Int,
+                     mut held: MemberHeldView) raises -> PythonObject:
     """`_radius`'s body (lane radius-est-1 split it out). `words` None: the
     ball-cover metric words are the fit's (`_metric_value`, `_metric_arg`,
     RadiusNeighbors and its estimators), read as before. Otherwise
     `(metric_value, metric_arg)`: the words a NearestNeighbors query resolved
     for itself (bindings/radius_estimators_door.mojo), whose index it scanned
-    finite once; nothing else differs."""
+    finite once; nothing else differs. `member_kind` -1: the estimator's
+    door-route state of `knn_member_kind`; the radius estimators' own queries
+    give their kinds 4 / 5 (lane L4f). `held` receives the state the two passes
+    ran on, for a caller that runs its vote on it next (one hold per query)."""
     classical_connect_numpy(context)
     var b = builtin_types()
     var fields = py_fields(model)
@@ -245,7 +250,7 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
         if knn_fp_fitted(fields):
             # lane chem-graph-3: a fingerprint fit holds `_fp_index`, never
             # `_index`; routed only from this refusal branch.
-            return radius_fp_query(model, source, kwargs, binding, words is None, context)
+            return radius_fp_query(model, source, kwargs, binding, words is None, member_kind, held, context)
         raise Error("ValueError: fit the estimator before radius_neighbors")
     # UNPACK: every public value once, into the typed request of
     # neighbors/radius_run.mojo. RUN is that module (no Python import), in two
@@ -291,7 +296,8 @@ def radius_query_csr(model: PythonObject, source: PythonObject, kwargs: PythonOb
     # allocation whose size the count returns. The radius entries take host addresses: the index is uploaded
     # by the count pass per call, as before. The pass temporaries the door never returned (the int32 ids, and
     # under sort_results the unsorted distances and sorted ids) are the member's.
-    var held = _knn_held(model, binding, fields, knn_member_kind(fields, words is None), metric_value, context)
+    held = _knn_held(model, binding, fields,
+                     member_kind if member_kind >= 0 else knn_member_kind(fields, words is None), metric_value, context)
     var family = 0
     if source is None:
         family |= NB_RADIUS_SELF
