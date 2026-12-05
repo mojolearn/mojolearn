@@ -97,7 +97,10 @@ recoverable at the conversion commit's parent):
     KSVM_FIT_LABEL_PAIR (SVC, two classes): `call.dst` is host float64 1 x 2,
     the label pair (p0, p1) of numeric classes: the binary solver reads
     Float32(p0) / Float32(p1) by code (the door's float32 y) and its label
-    pair is checked against them in the door's words;
+    pair is checked against them; on that refusal the solver's pair is
+    written back into `dst` (for more classes, a dense host float64 1 x 2
+    `dst`, when given, receives the two class codes of the refused pair), so
+    the adapter words it as the door did (the values' / classes' reprs);
     KSVM_FIT_FP_TANIMOTO / KSVM_FIT_FP_MINMAX (kernel word 'precomputed'):
     `x` is the fingerprint rows (MEMBER_U8 packed bytes, or float32 MinMax
     counts; `cols` the width), the n x n Gram matrix is made here by the
@@ -108,7 +111,14 @@ recoverable at the conversion commit's parent):
     them alive for the state's life; the public adapter's held owner pins
     them) and makes each query's cross-kernel K(Q, X_fit) the same way
     (`fp_pairs_fitted_run`). An import names them by KSVM_BLOCK_FP_ROWS
-    (borrowed, not copied).
+    (borrowed, not copied). KSVM_FIT_FP_ADMITTED (with one of them): the
+    caller already admitted the rows (`fp_admit_run`: the MinMax counts, at
+    its old door's place, before the labels and the weights), so the Gram
+    request is made with no second check.
+  * Any query with MEMBER_ENTRY_TESTS: the call that opens the state's
+    device lease writes `call.value` 1.0 (once per state), so the adapter
+    makes the public arrays the lease mirrors read-only then, as the old
+    door's lease did at its first query.
   * PREDICT / DECISION / PREDICT_PROBA: `call.block` <= KSVM_QUERY_WORDS
     carries the caller's per-call words (the door read them from the
     estimator per call), w = KSVM_QUERY_WORDS - block: KSVM_Q_OVO
@@ -128,7 +138,6 @@ loops are serial by nature (svm/svc_kernel_fit_run.mojo), and its launches
 are parallel inside. The member's own row work (dtype casts, the
 break_ties argmax, the accuracy count) runs in row tasks across the cores.
 """
-from std.math import isnan
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.admitted_cast_elements import admitted_cast_elements
@@ -209,6 +218,7 @@ comptime _EPI_LOG_PROBA = 4
 comptime KSVM_FIT_LABEL_PAIR = 1
 comptime KSVM_FIT_FP_TANIMOTO = 2
 comptime KSVM_FIT_FP_MINMAX = 4
+comptime KSVM_FIT_FP_ADMITTED = 8
 comptime KSVM_QUERY_WORDS = -1
 comptime KSVM_Q_OVO = 1
 comptime KSVM_Q_TIES = 2
@@ -453,6 +463,10 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
     if slot[].lease == 0 and call[].route.has_third:
         slot[].lease = SvrNativeDriver(call[].route.third.call).lease_open()
         slot[].lease_entry = call[].route.third
+        if slot[].lease != 0 and (call[].flags & MEMBER_ENTRY_TESTS) != 0:
+            # THE PUBLIC ADAPTER'S WORDS: this call opened the state's lease (once per state), so the adapter
+            # makes the mirrored public arrays read-only now, as the old door's lease did at its first query.
+            call[].value = 1.0
     return slot[].lease
 
 
@@ -713,6 +727,11 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     svc_fit_run(drivers, plan, result)
     if classes > 2:
         if result.status == SVC_FIT_PAIR_LABELS:
+            if src.door and call[].dst.rows * call[].dst.cols == 2 and call[].dst.dense_host(MEMBER_F64):
+                # THE PUBLIC ADAPTER'S WORDS: the two class codes, which it words by the classes' reprs.
+                var codes = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+                codes[0] = Float64(result.bad_i)
+                codes[1] = Float64(result.bad_j)
             raise Error("RuntimeError: mojolearn SVC: the solver's label pair for class codes (" + String(result.bad_i)
                 + ", " + String(result.bad_j) + ") is not (0.0, 1.0); the class mapping cannot be trusted")
     else:
@@ -724,6 +743,10 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
             # THE LABEL PAIR IS CHECKED, NOT ASSUMED: the door's words
             # (bindings/svc_kernel_fit_unpack.mojo `svc_fit_refused`).
             if label0 != _round_f32(p0) or label1 != _round_f32(p1):
+                # The solver's pair into the caller's pair words: the public adapter words it by Python's reprs.
+                var solved = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+                solved[0] = label0
+                solved[1] = label1
                 raise Error("RuntimeError: mojolearn SVC: the solver's label pair (" + String(label0) + ", "
                     + String(label1) + ") does not match the host's sorted unique (" + String(p0) + ", " + String(p1)
                     + "); the class mapping cannot be trusted")
@@ -899,7 +922,14 @@ def _fit(slot: _Slot, call: _Call) raises:
         _fp_view(call[].x, metric, estimator)
         var n = src.rows
         gram = List[Float32](length=max(n * n, 1), fill=Float32(0))
-        fp_pairs_run(_xn(call, estimator), FpRows(src.x, src.x, n, n, src.cols, metric), _f32(gram), False, estimator)
+        var rows = FpRows(src.x, src.x, n, n, src.cols, metric)
+        if (words & KSVM_FIT_FP_ADMITTED) != 0:
+            # The caller admitted the rows where its old door did (`fp_admit_run`: the MinMax counts, before its
+            # labels and weights): the same "fp_pairs" request with no second check (`fp_pairs_fitted_run`
+            # admits only query rows that are not the index rows, and here they are the same rows).
+            fp_pairs_fitted_run(_xn(call, estimator), rows, _f32(gram), False, estimator)
+        else:
+            fp_pairs_run(_xn(call, estimator), rows, _f32(gram), False, estimator)
         _finite_or_refuse(_f32(gram), n, n, estimator)
         src = _Rows(_f32(gram), n, n, -1, 0, -1, src.door)
     elif not src.fold():
@@ -1056,8 +1086,13 @@ def _svc_plan(slot: _Slot, src: _Rows, settings: SvcOperationSettings, mut statu
 
 
 def _argmax_rows(scores: Int, rows: Int, cols: Int, dst: Int) raises:
-    """break_ties: the row argmax of the 'ovr' scores as int32 codes (the
-    first maximum; a NaN is taken where it first appears, numpy's rule)."""
+    """break_ties: the row argmax of the 'ovr' scores as int32 codes, by the
+    estimator's own door's rule for every caller (lane w5-audit-A2: this
+    took a NaN where it first appeared, which the door never did): ONE body,
+    core/host_helpers_impl.mojo `argmax_rows_f64` (the first maximum by `>`,
+    so a NaN after the first column is never taken), called once per row task
+    into the task's int64 words, then stored narrowed (a code below the
+    class count)."""
     var tasks = host_predict_task_count_work(rows, rows * cols)
     var chunk = host_predict_chunk(rows, max(tasks, 1))
     var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scores)
@@ -1066,19 +1101,14 @@ def _argmax_rows(scores: Int, rows: Int, cols: Int, dst: Int) raises:
     def _rows(t: Int) {imm source, imm dst_ptr, imm rows, imm cols, imm chunk}:
         var lo = t * chunk
         var hi = min(rows, lo + chunk)
+        if hi <= lo:
+            return
+        var wide = List[Int64](length=hi - lo, fill=Int64(0))
+        argmax_rows_f64(source + lo * cols, hi - lo, cols,
+                        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(wide.unsafe_ptr())))
         for r in range(lo, hi):
-            var best = 0
-            var value = source[r * cols]
-            if not isnan(value):
-                for c in range(1, cols):
-                    var v = source[r * cols + c]
-                    if isnan(v):
-                        best = c
-                        break
-                    if v > value:
-                        best = c
-                        value = v
-            dst_ptr.unsafe_store(r, Int32(best))
+            dst_ptr.unsafe_store(r, Int32(wide[r - lo]))
+        _ = wide^  # written through the pointer above: named again past the reads
 
     if rows > 0:
         host_parallelize(_rows, max(tasks, 1))
