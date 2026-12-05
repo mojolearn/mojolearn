@@ -366,10 +366,12 @@ def density_member_pack(model: PythonObject, fields: PythonObject, context: Pyth
 
 
 def density_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the core rows of a fitted DBSCAN
     (labels_ are not needed to predict and are not imported). The caller
-    frees it (`member_free`)."""
+    frees it (`member_free`). `query` (the public predict's hold miss): an
+    n_iter_ that is not a number imports as 0.0 instead of a refusal, as the
+    old predict never read it (wave 6 audit AN)."""
     classical_connect_numpy(context)
     if Int(plan.params[0]) == _KIND_KDE:
         return _kde_state(fields, context, plan)
@@ -387,7 +389,18 @@ def density_member_state(model: PythonObject, fields: PythonObject, context: Pyt
     var indices = classical_c_bytes(index_source, "core_sample_indices_", context)
     var core_labels = classical_c_bytes(label_source, "_core_labels", context)
     var n_iter = py_get(fields, PythonObject("n_iter_"), PythonObject(0))
-    var scalars: List[Float64] = [Float64(py=n_iter), Float64(d)]
+    var iterations = 0.0
+    if query:
+        # f2ed0dbf1e bindings/dbscan_public_native_pack.mojo `_dbscan_predict` :125-147 and
+        # bindings/dbscan_native_boundary_pack.mojo `dbscan_reference_labels` :62-99 never read n_iter_; the
+        # import's re-point (`_dbscan_pack_views`, fit False) does not publish it.
+        try:
+            iterations = Float64(py=n_iter)
+        except:
+            iterations = 0.0
+    else:
+        iterations = Float64(py=n_iter)
+    var scalars: List[Float64] = [iterations, Float64(d)]
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY + 1
@@ -639,7 +652,7 @@ def _dbscan_hold(model: PythonObject, fields: PythonObject, components: PythonOb
     # refusal ran before); the fit-only words are 0.
     var params: List[Float64] = [Float64(_KIND_DBSCAN), eps, 0.0, Float64(metric), 0.0, 0.0, 0.0, 1.0]
     plan.params = params^
-    var state = density_member_state(model, fields, context, PythonObject(None), plan)
+    var state = density_member_state(model, fields, context, PythonObject(None), plan, True)
     var owner = _dbscan_pack_views(model, fields, context, plan, state, binding, pins, False, metric, eps, True)
     held.plan = plan^
     held.state = state

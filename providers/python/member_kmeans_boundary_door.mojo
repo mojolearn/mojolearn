@@ -184,14 +184,18 @@ def kmeans_member_pack(model: PythonObject, fields: PythonObject, context: Pytho
 
 
 def kmeans_member_state(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
-    plan: MemberPlan) raises -> Int:
+    plan: MemberPlan, query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the fitted centers and scalars of
     `model` (labels_ are not needed to predict or transform and are not
-    imported). The caller frees it (`member_free`)."""
+    imported). The caller frees it (`member_free`). `query` (the public
+    hold's miss): a scalar attribute that is not a number is imported as 0.0
+    instead of refused, as the old door's queries never read the four."""
     classical_connect_numpy(context)
     var source = py_get(fields, PythonObject("cluster_centers_"), PythonObject(None))
     if source is None:
         raise Error("NotFittedError: this member is not fitted yet")
+    # The finite scan stays: the old door's query admitted cluster_centers_ with it on every miss of its
+    # resident record (f2ed0dbf1e bindings/kmeans_native_pack.mojo:315-321, the same refusal text).
     var centers = admit_family(source, 2, "cluster_centers_", context, finite=True).array
     var k = Int(py=centers.shape[0])
     var d = Int(py=centers.shape[1])
@@ -200,7 +204,16 @@ def kmeans_member_state(model: PythonObject, fields: PythonObject, context: Pyth
     for i in range(4):  # driver-loop: four fitted scalar attributes
         var value = py_get(fields, PythonObject(names[i]), PythonObject(None))
         if value is not None:
-            scalars[i] = Float64(py=value)
+            if query:
+                # wave 6 audit AN: the old query read none of these (f2ed0dbf1e kmeans_native_pack.mojo
+                # `_kmeans_query`); no query reads them from the state (`_kmeans_pack_views` with fit False
+                # republishes none), so an assigned non-number is not a refusal here.
+                try:
+                    scalars[i] = Float64(py=value)
+                except:
+                    scalars[i] = 0.0
+            else:
+                scalars[i] = Float64(py=value)
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY
@@ -482,7 +495,7 @@ def _kmeans_hold(model: PythonObject, fields: PythonObject, centers: PythonObjec
     # A query reads only n_clusters (the centers' rows) and the metric.
     var params: List[Float64] = [Float64(clusters), 0.0, 1.0, 0.0, 0.0, 0.0, Float64(metric), 0.0]
     plan.params = params^
-    var state = kmeans_member_state(model, fields, context, PythonObject(None), plan)
+    var state = kmeans_member_state(model, fields, context, PythonObject(None), plan, True)
     var pins = Python.tuple(binding, kmeans_provider(connection))
     var owner = _kmeans_pack_views(model, fields, context, plan, state, binding, pins, False, metric)
     held.plan = plan^

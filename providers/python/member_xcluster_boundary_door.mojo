@@ -900,37 +900,85 @@ def _gmm_plain_pack(model: PythonObject, context: PythonObject, plan: MemberPlan
     _ = warm
 
 
-def _gmm_plain_state(model: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def _gmm_plain_state(model: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
     """A GaussianMixture state from a model fitted by the option-parity fit:
     the score entry's model blocks (means_, `_ext`'s pchol and consts) and
-    the three fitted scalars."""
+    the three fitted scalars. `query` (the public `_gmm_ext_hold` miss, wave
+    6 audit AN): the old `_gmm_ext_score` (f2ed0dbf1e
+    bindings/mixture_public_native_unpack.mojo:657-682) scored from `_ext`'s
+    score_words with k = means_ rows and d = n_features_in_ and read neither
+    pchol nor consts nor the scalars: when pchol or consts is absent the
+    three blocks are taken from score_words at the entry's offsets, and a
+    scalar that is not a number imports as 0.0, instead of a refusal."""
     var ext = _get_or(model, "_ext", PythonObject(None))
     var means_source = _get_or(model, "means_", PythonObject(None))
     if ext is None or means_source is None:
         raise Error("NotFittedError: this member is not fitted yet")
     var pchol_source = py_get(ext, PythonObject("pchol"), PythonObject(None))
     var consts_source = py_get(ext, PythonObject("consts"), PythonObject(None))
-    if pchol_source is None or consts_source is None:
+    var split = query and (pchol_source is None or consts_source is None)
+    if (pchol_source is None or consts_source is None) and not split:
         raise Error("NotFittedError: this member is not fitted yet")
-    var means = _any_f32(means_source, "means_", context)
-    var pchol = _any_f32(pchol_source, "pchol", context)
-    var consts = _any_f32(consts_source, "consts", context)
+    var means = PythonObject(None)
+    var pchol = PythonObject(None)
+    var consts = PythonObject(None)
+    var words = PythonObject(None)
+    var means_address = 0
+    var k = 0
+    var d = 0
+    var pchol_address = 0
+    var pchol_count = 0
+    var consts_address = 0
+    var consts_count = 0
+    if split:
+        var words_source = py_get(ext, PythonObject("score_words"), PythonObject(None))
+        var features = _get_or(model, "n_features_in_", PythonObject(None))
+        if words_source is None or features is None:
+            raise Error("NotFittedError: this member is not fitted yet")
+        words = _any_f32(words_source, "score_words", context)
+        k = Int(py=means_source.shape[0])
+        d = Int(py=features)
+        if Int(py=words.size) < k * d + k * d * d + k:
+            raise Error("NotFittedError: this member is not fitted yet")
+        var base = Int(py=classical_address(words))
+        means_address = base
+        pchol_address = base + 4 * k * d
+        pchol_count = k * d * d
+        consts_address = base + 4 * (k * d + k * d * d)
+        consts_count = k
+    else:
+        means = _any_f32(means_source, "means_", context)
+        pchol = _any_f32(pchol_source, "pchol", context)
+        consts = _any_f32(consts_source, "consts", context)
+        means_address = Int(py=classical_address(means))
+        k = Int(py=means.shape[0])
+        d = Int(py=means.shape[1])
+        pchol_address = Int(py=classical_address(pchol))
+        pchol_count = Int(py=pchol.size)
+        consts_address = Int(py=classical_address(consts))
+        consts_count = Int(py=consts.size)
     var names: List[String] = ["lower_bound_", "n_iter_", "converged_"]
     var scalars = List[Float64](length=_BGMM_SCALAR_WORDS, fill=0.0)
     for i in range(len(names)):  # driver-loop: three fitted scalar attributes
         var value = _get_or(model, names[i], PythonObject(None))
         if value is not None:
-            scalars[i] = read_float_like(value)
+            if query:
+                try:
+                    scalars[i] = read_float_like(value)
+                except:
+                    scalars[i] = 0.0
+            else:
+                scalars[i] = read_float_like(value)
     var call = member_new(plan)
     try:
         call.block = _BLOCK_BGMM + 1
-        call.x = MemberMatrix(Int(py=classical_address(means)), Int(py=means.shape[0]), Int(py=means.shape[1]))
+        call.x = MemberMatrix(means_address, k, d)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = _BLOCK_BGMM + 3
-        call.x = MemberMatrix(Int(py=classical_address(pchol)), 1, Int(py=pchol.size))
+        call.x = MemberMatrix(pchol_address, 1, pchol_count)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = _BLOCK_BGMM + 8
-        call.x = MemberMatrix(Int(py=classical_address(consts)), 1, Int(py=consts.size))
+        call.x = MemberMatrix(consts_address, 1, consts_count)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, _BGMM_SCALAR_WORDS, MEMBER_F64)
@@ -942,6 +990,7 @@ def _gmm_plain_state(model: PythonObject, context: PythonObject, plan: MemberPla
     _ = means
     _ = pchol
     _ = consts
+    _ = words  # the split blocks are read from its storage by the imports above
     _ = len(scalars)
     return call.state
 
@@ -1072,15 +1121,32 @@ def xcluster_member_pack(model: PythonObject, fields: PythonObject, context: Pyt
     _set(model, "n_features_in_", PythonObject(d))
 
 
-def _centers_state(fields: PythonObject, plan: MemberPlan, centers: PythonObject, names: List[String]) raises -> Int:
+def _query_scalar(value: PythonObject, query: Bool) raises -> Float64:
+    """`Float64(py=value)`; under `query` (a public query's hold miss, wave 6 audit AN) a value that is not a
+    number is 0.0, not a refusal: the old query doors (f2ed0dbf1e bindings/cluster_public_native_unpack.mojo
+    `centers_query_stage`, `affinity_query_stage`, `bisect_query_stage`; bindings/mixture_public_native_unpack.mojo
+    `_bgmm_score`) read none of the fitted scalars, and the imports' re-points publish none of them."""
+    var number = 0.0
+    if not query:
+        number = Float64(py=value)
+        return number
+    try:
+        number = Float64(py=value)
+    except:
+        number = 0.0
+    return number
+
+
+def _centers_state(fields: PythonObject, plan: MemberPlan, centers: PythonObject, names: List[String],
+    query: Bool = False) raises -> Int:
     """A state of a centers kind: the centers block, then the kind's scalar
-    attributes in its SCALARS order."""
+    attributes in its SCALARS order (`query`: `_query_scalar`)."""
     var count = len(names)
     var scalars = List[Float64](length=count, fill=0.0)
     for i in range(count):  # driver-loop: one to three fitted scalar attributes
         var value = py_get(fields, PythonObject(names[i]), PythonObject(None))
         if value is not None:
-            scalars[i] = Float64(py=value)
+            scalars[i] = _query_scalar(value, query)
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY
@@ -1098,35 +1164,84 @@ def _centers_state(fields: PythonObject, plan: MemberPlan, centers: PythonObject
     return call.state
 
 
-def _bgmm_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def _bgmm_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, query: Bool = False) raises -> Int:
     """A BayesianGaussianMixture state from a fitted model: the score
     entry's model blocks (means_, _full_pchol, _log_consts, the words
-    `_bgmm_score` reads) and the six fitted scalars."""
+    `_bgmm_score` reads) and the six fitted scalars. `query` (the public
+    queries' hold miss, wave 6 audit AN): the old `_bgmm_score` (f2ed0dbf1e
+    bindings/mixture_public_native_unpack.mojo:782-815) scored from
+    `_score_words` with k = means_ rows and d = n_features_in_ and read
+    neither `_full_pchol` nor `_log_consts`: when either is absent the three
+    blocks are taken from `_score_words` at the entry's offsets (means k x d,
+    precision factors k x d x d, constants k) instead of a refusal; and a
+    scalar that is not a number imports as 0.0 (`_query_scalar`)."""
     var means_source = py_get(fields, PythonObject("means_"), PythonObject(None))
     var pchol_source = py_get(fields, PythonObject("_full_pchol"), PythonObject(None))
     var consts_source = py_get(fields, PythonObject("_log_consts"), PythonObject(None))
-    if means_source is None or pchol_source is None or consts_source is None:
+    var split = query and means_source is not None and (pchol_source is None or consts_source is None)
+    if means_source is None or ((pchol_source is None or consts_source is None) and not split):
         raise Error("NotFittedError: this member is not fitted yet")
-    var means = _any_f32(means_source, "means_", context)
-    var pchol = _any_f32(pchol_source, "_full_pchol", context)
-    var consts = _any_f32(consts_source, "_log_consts", context)
+    var means = PythonObject(None)
+    var pchol = PythonObject(None)
+    var consts = PythonObject(None)
+    var words = PythonObject(None)
+    var means_address = 0
+    var k = 0
+    var d = 0
+    var pchol_address = 0
+    var pchol_count = 0
+    var consts_address = 0
+    var consts_count = 0
+    if split:
+        var words_source = py_get(fields, PythonObject("_score_words"), PythonObject(None))
+        var features = py_get(fields, PythonObject("n_features_in_"), PythonObject(None))
+        if words_source is None or features is None:
+            raise Error("NotFittedError: this member is not fitted yet")
+        words = _any_f32(words_source, "_score_words", context)
+        k = Int(py=means_source.shape[0])
+        d = Int(py=features)
+        if Int(py=words.size) < k * d + k * d * d + k:
+            raise Error("NotFittedError: this member is not fitted yet")
+        var base = Int(py=classical_address(words))
+        means_address = base
+        pchol_address = base + 4 * k * d
+        pchol_count = k * d * d
+        consts_address = base + 4 * (k * d + k * d * d)
+        consts_count = k
+    else:
+        means = _any_f32(means_source, "means_", context)
+        pchol = _any_f32(pchol_source, "_full_pchol", context)
+        consts = _any_f32(consts_source, "_log_consts", context)
+        means_address = Int(py=classical_address(means))
+        k = Int(py=means.shape[0])
+        d = Int(py=means.shape[1])
+        pchol_address = Int(py=classical_address(pchol))
+        pchol_count = Int(py=pchol.size)
+        consts_address = Int(py=classical_address(consts))
+        consts_count = Int(py=consts.size)
     var names: List[String] = ["lower_bound_", "n_iter_", "converged_", "weight_concentration_prior_",
         "mean_precision_prior_", "degrees_of_freedom_prior_"]
     var scalars = List[Float64](length=len(names), fill=0.0)
     for i in range(len(names)):  # driver-loop: six fitted scalar attributes
         var value = py_get(fields, PythonObject(names[i]), PythonObject(None))
         if value is not None:
-            scalars[i] = read_float_like(value)
+            if query:
+                try:
+                    scalars[i] = read_float_like(value)
+                except:
+                    scalars[i] = 0.0
+            else:
+                scalars[i] = read_float_like(value)
     var call = member_new(plan)
     try:
         call.block = _BLOCK_BGMM + 1
-        call.x = MemberMatrix(Int(py=classical_address(means)), Int(py=means.shape[0]), Int(py=means.shape[1]))
+        call.x = MemberMatrix(means_address, k, d)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = _BLOCK_BGMM + 3
-        call.x = MemberMatrix(Int(py=classical_address(pchol)), 1, Int(py=pchol.size))
+        call.x = MemberMatrix(pchol_address, 1, pchol_count)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = _BLOCK_BGMM + 8
-        call.x = MemberMatrix(Int(py=classical_address(consts)), 1, Int(py=consts.size))
+        call.x = MemberMatrix(consts_address, 1, consts_count)
         _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
         call.block = MEMBER_BLOCK_SCALARS
         call.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(names), MEMBER_F64)
@@ -1138,6 +1253,7 @@ def _bgmm_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) r
     _ = means
     _ = pchol
     _ = consts
+    _ = words  # the split blocks are read from its storage by the imports above
     _ = len(scalars)
     return call.state
 
@@ -1206,7 +1322,13 @@ def xcluster_member_state(model: PythonObject, fields: PythonObject, context: Py
     `finite`: cluster_centers_ / _tree_centers are refused when not finite
     (a meta-estimator's held estimator, as before); False for the public
     centers queries, whose old door passed the fitted fields to the entry
-    unscanned (lane typed-core-L4 wave 4g: no scan, no refusal added)."""
+    unscanned (lane typed-core-L4 wave 4g: no scan, no refusal added).
+    `finite` False is passed only by those public queries' hold misses
+    (providers/python/member_xcluster_public_door.mojo `_centers_hold`, the
+    MeanShift and AffinityPropagation predicts, `_bgmm_hold`), so it also
+    selects their lenient reads of the fields the old queries never read
+    (`_query_scalar`, `_bgmm_state` `query`; wave 6 audit AN)."""
+    var query = not finite
     var kind = Int(plan.params[0])
     if (kind != _KIND_BISECT and kind != _KIND_MINIBATCH and kind != _KIND_MEANSHIFT and kind != _KIND_AFFINITY
             and kind != _KIND_BGMM and kind != _KIND_OPTICS):
@@ -1217,7 +1339,7 @@ def xcluster_member_state(model: PythonObject, fields: PythonObject, context: Py
     if kind == _KIND_BGMM and _plain(plan):
         return _gmm_plain_state(model, context, plan)
     if kind == _KIND_BGMM:
-        return _bgmm_state(fields, context, plan)
+        return _bgmm_state(fields, context, plan, query)
     if kind == _KIND_AFFINITY and len(plan.params) > 7 and plan.params[7] != 0.0:
         # A precomputed fit has no centers to predict from: scikit-learn's
         # own refusal (sklearn/cluster/_affinity_propagation.py `predict`).
@@ -1228,13 +1350,13 @@ def xcluster_member_state(model: PythonObject, fields: PythonObject, context: Py
     var centers = admit_family(source, 2, "cluster_centers_", context, finite=finite).array
     if kind == _KIND_MINIBATCH:
         var mb_names: List[String] = ["inertia_", "n_steps_", "n_iter_"]
-        return _centers_state(fields, plan, centers, mb_names)
+        return _centers_state(fields, plan, centers, mb_names, query)
     if kind == _KIND_MEANSHIFT:
         var ms_names: List[String] = ["bandwidth_", "n_iter_"]
-        return _centers_state(fields, plan, centers, ms_names)
+        return _centers_state(fields, plan, centers, ms_names, query)
     if kind == _KIND_AFFINITY:
         var ap_names: List[String] = ["n_iter_"]
-        return _centers_state(fields, plan, centers, ap_names)
+        return _centers_state(fields, plan, centers, ap_names, query)
     var tree_source = py_get(fields, PythonObject("_tree_centers"), PythonObject(None))
     var node_source = py_get(fields, PythonObject("tree_nodes_"), PythonObject(None))
     if tree_source is None or node_source is None:
@@ -1246,7 +1368,7 @@ def xcluster_member_state(model: PythonObject, fields: PythonObject, context: Py
     var scalars: List[Float64] = [0.0]
     var value = py_get(fields, PythonObject("inertia_"), PythonObject(None))
     if value is not None:
-        scalars[0] = Float64(py=value)
+        scalars[0] = _query_scalar(value, query)
     var call = member_new(plan)
     try:
         call.block = MEMBER_BLOCK_FAMILY
