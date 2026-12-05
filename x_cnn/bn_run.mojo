@@ -11,9 +11,9 @@ calls here, and writes the fields back.
 """
 from core.entry_table import EntryRef
 from core.xcnn_entry_table import (
-    XC_BATCHNORM_FORWARD, XC_BATCHNORM_FORWARD_M, XC_BATCHNORM_BACKWARD, XC_BATCHNORM_BACKWARD_M, XC_RES_UPLOAD,
+    XC_BATCHNORM_FORWARD, XC_BATCHNORM_FORWARD_M, XC_BATCHNORM_BACKWARD, XC_BATCHNORM_BACKWARD_M,
 )
-from x_cnn.door_run import xcnn_run_fixed2, XcnnF32P, xcnn_run_fill_f32, xcnn_run_copy_f32, xcnn_size
+from x_cnn.door_run import xcnn_run_fixed2, XcnnF32P, xcnn_run_fill_f32, xcnn_run_copy_f32, xcnn_run_upload, xcnn_size
 
 
 @fieldwise_init
@@ -150,14 +150,6 @@ def bn_run_aux_fill(fill: BnAuxFill):
         bn_run_untracked_running(fill.untracked, fill.c)
 
 
-def bn_run_upload(entry: EntryRef, h: Int, src: Int, count: Int) raises:
-    """`_Dev.upload(name, a)`'s transfer (`xcnn_dev_upload`): `count` float32 words from host `src` into resident
-    array `h` (the caller allocated `h` through the layer's table)."""
-    var req_addrs: Array[Int, 2] = [h, src]
-    var req_words: Array[Int, 1] = [count]
-    _ = xcnn_run_fixed2(entry, XC_RES_UPLOAD, req_addrs, req_words)
-
-
 def bn_run_forward_host_filled(entry: EntryRef, fill: BnAuxFill, x: Int, y: Int, running: Int, n: Int, c: Int,
                                hw: Int, batch_stats: Bool) raises:
     """The host forward: the aux block filled, then `bn_run_forward`."""
@@ -173,9 +165,9 @@ def bn_run_forward_m_filled(entry: EntryRef, fill: BnAuxFill, x_src: Int, x_coun
     `bn_run_forward_m` with the door's residency word `dev` and aux words (`aux`, `aux_src`)."""
     bn_run_aux_fill(fill)
     if x_src != 0:
-        bn_run_upload(entry, x, x_src, x_count)
+        xcnn_run_upload(entry, x, x_src, x_count)
     if running_src != 0:
-        bn_run_upload(entry, running, running_src, running_count)
+        xcnn_run_upload(entry, running, running_src, running_count)
     bn_run_forward_m(entry, x, y, running, aux, dev, n, c, hw, batch_stats, aux_src)
 
 
