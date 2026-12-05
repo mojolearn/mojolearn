@@ -139,6 +139,14 @@ comptime SGD_MEMBER_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY
 # fitted with (word 19 is not consulted). 0 (the default, every other
 # caller): word 19 decides.
 comptime SGD_MEMBER_PROBA_ASKED = 70368744177664
+# Family flag of PREDICT / DECISION / PREDICT_PROBA / SCORE_SAMPLES / SCORE
+# (lane R2-LIN; 2^47, this file's next free family-local bit): the caller
+# PUBLISHED the state's COEF / INTERCEPT blocks as the estimator's coef_ /
+# intercept_ (offset_) views, so the decision reads THOSE words on this call
+# (`_block_now`), as the old public door built its block from coef_ /
+# intercept_ on every call: an in-place write to the views reaches it. 0 (the
+# default, META callers, whose states publish nothing): the block kept at fit.
+comptime SGD_MEMBER_VIEWS_READ = 140737488355328
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -157,7 +165,10 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     # export views; SGDOneClassSVM's intercept word is its offset_.
     var record: List[Float32]
     # The decision block: T rows of [coef | intercept] (SGDOneClassSVM:
-    # [coef | -offset]); `plain` [coef | 0] is SGDOneClassSVM's raw score.
+    # [coef | -offset]), kept at fit for callers that publish no views;
+    # `plain` [coef | 0] is SGDOneClassSVM's raw score. A caller with
+    # SGD_MEMBER_VIEWS_READ reads `record` instead (`_block_now`). An import
+    # stages its coefficient words in `block` until DONE.
     var block: List[Float32]
     var plain: List[Float32]
     # [n_iter_, t_]
@@ -210,7 +221,7 @@ struct SgdMemberStore(Defaultable, Movable):
 
 
 # V3 (audit XC, wave 6): SgdMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
-comptime _STORE = SharedSlot[SgdMemberStore, "MojolearnSgdMemberStoreV3", 3]
+comptime _STORE = SharedSlot[SgdMemberStore, "MojolearnSgdMemberStoreV5", 5]
 comptime _SlotP = MutPointer[SgdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -470,9 +481,11 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 
 
 def _keep(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):
-    """Hold the fit's [coef (T x d) | intercept (T)] words and build the
-    decision block (T rows of [coef | intercept]) from them once;
-    SGDOneClassSVM's block holds -offset and its raw-score block 0."""
+    """Hold the fit's [coef (T x d) | intercept (T)] words (the words the
+    public coef_ / intercept_ (offset_) views publish) and build the
+    decision block (T rows of [coef | intercept]) from them once, for the
+    callers that publish no views; SGDOneClassSVM's block holds -offset and
+    its raw-score block 0."""
     slot[].block = List[Float32](length=outputs * (d + 1), fill=0.0)
     xl_run_block(Int(slot[].block.unsafe_ptr()), Int(record.unsafe_ptr()), Int(record.unsafe_ptr()) + 4 * outputs * d,
         outputs, d)
@@ -487,6 +500,36 @@ def _keep(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes
     slot[].classes = classes
 
 
+def _block_now(slot: _SlotP, call: _CallP, mut scratch: List[Float32], raw: Bool = False) -> Int:
+    """The address of THIS call's decision block (T rows of [coef |
+    intercept]). Without SGD_MEMBER_VIEWS_READ: the block kept at fit (`raw`:
+    `plain`), no work. With it (the public doors): read from the held
+    record, the words the public coef_ and
+    intercept_ / offset_ views publish, so an in-place write to those views
+    reaches the next decision as it reached the old door, which built the
+    block from coef_ / intercept_ on every call (f2ed0dbf1e
+    bindings/x_linear_common_unpack.mojo `_xl_block`). One decision row (a
+    regressor, a binary classifier): the record IS the block ([coef d |
+    intercept 1]), no copy. T > 1 rows: the block built into `scratch`, the
+    old door's per-call T x (d + 1) copy. SGDOneClassSVM: [coef | -offset]
+    (`raw`: [coef | 0], score_samples), the old door's per-call
+    `Array.from_list([-offset], '<f4')` block. Lane R2-LIN: the block kept at
+    fit, read by the public doors since 8b693c1bca, hid such writes."""
+    if (call[].flags & SGD_MEMBER_VIEWS_READ) == 0:
+        return Int(slot[].plain.unsafe_ptr()) if raw else Int(slot[].block.unsafe_ptr())
+    var outputs = slot[].outputs
+    var d = slot[].features
+    var words = Int(slot[].record.unsafe_ptr())
+    var one_class = _kind(slot) == SGD_MEMBER_ONE_CLASS
+    if outputs == 1 and not one_class:
+        return words
+    scratch = List[Float32](unsafe_uninit_length=outputs * (d + 1))
+    xl_run_block(Int(scratch.unsafe_ptr()), words, words + 4 * outputs * d, outputs, d)
+    if one_class:
+        scratch[d] = Float32(0.0) if raw else -slot[].record[d]
+    return Int(scratch.unsafe_ptr())
+
+
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
@@ -498,10 +541,13 @@ def _query(slot: _SlotP, call: _CallP) raises:
             + " is expecting " + String(slot[].features) + " features as input.")
 
 
-def _scores_into(slot: _SlotP, call: _CallP, block: Int, dst: Int) raises:
-    """float32 X @ coef + intercept of each row and decision row."""
+def _scores_into(slot: _SlotP, call: _CallP, dst: Int, raw: Bool = False) raises:
+    """float32 X @ coef + intercept of each row and decision row (`raw`:
+    SGDOneClassSVM's X @ coef, `_block_now`)."""
     if call[].x.rows == 0:
         return
+    var scratch = List[Float32]()
+    var block = _block_now(slot, call, scratch, raw)
     # MEMBER_X_UNTESTED (lane typed-core-L1 wave 4g): the public door deferred
     # X's finite test to this decision entry (`_xl_status`): one status word
     # only then, the same refusal after (`xl_run_status_refuse`).
@@ -512,6 +558,7 @@ def _scores_into(slot: _SlotP, call: _CallP, block: Int, dst: Int) raises:
         status_at = Int(status.unsafe_ptr())
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data, block, dst,
         call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 0, 0, status_at))
+    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -527,9 +574,11 @@ def _codes_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
+    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_CODES, call[].x.data,
-        Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        _block_now(slot, call, scratch), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         not one_class, -1 if one_class else 0, 1, 0, status_at))
+    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -548,7 +597,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         _codes_into(slot, call, call[].dst.data)
         return
     _one_column(slot, call, "the prediction buffer")
-    _scores_into(slot, call, Int(slot[].block.unsafe_ptr()), call[].dst.data)
+    _scores_into(slot, call, call[].dst.data)
 
 
 def _decision(slot: _SlotP, call: _CallP) raises:
@@ -559,7 +608,7 @@ def _decision(slot: _SlotP, call: _CallP) raises:
     _dense(call[].dst, "the decision buffer", _name(slot))
     if call[].dst.rows != call[].x.rows or call[].dst.cols != slot[].outputs:
         raise Error("ValueError: the decision buffer holds " + String(slot[].outputs) + " scores per row of X")
-    _scores_into(slot, call, Int(slot[].block.unsafe_ptr()), call[].dst.data)
+    _scores_into(slot, call, call[].dst.data)
 
 
 def _score_samples(slot: _SlotP, call: _CallP) raises:
@@ -567,7 +616,7 @@ def _score_samples(slot: _SlotP, call: _CallP) raises:
         member_unsupported(_name(slot), MEMBER_OP_SCORE_SAMPLES)
     _query(slot, call)
     _one_column(slot, call, "the score buffer")
-    _scores_into(slot, call, Int(slot[].plain.unsafe_ptr()), call[].dst.data)
+    _scores_into(slot, call, call[].dst.data, True)
 
 
 def _proba(slot: _SlotP, call: _CallP) raises:
@@ -591,9 +640,11 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
+    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_ROWS, call[].x.data,
-        Int(slot[].block.unsafe_ptr()), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_SIGMOID,
+        _block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_SIGMOID,
         False, 0, 0, ROWS_SGD_PROBA, status_at))
+    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -617,7 +668,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
             raise Error("ImportError: mojolearn: the " + estimator
                 + " member's score needs the metrics R^2 entry on its route")
         var prediction = List[Float32](length=rows, fill=0.0)
-        _scores_into(slot, call, Int(slot[].block.unsafe_ptr()), Int(prediction.unsafe_ptr()))
+        _scores_into(slot, call, Int(prediction.unsafe_ptr()))
         call[].value = xl_r2_run(route.fifth.call, entry_ref_unresolved(), call[].y.data,
             Int(prediction.unsafe_ptr()), 0, rows, True)
         _ = prediction^

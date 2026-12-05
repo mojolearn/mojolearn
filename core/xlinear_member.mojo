@@ -224,6 +224,15 @@ comptime XL_MEMBER_BLOCK_OUTLIERS = MEMBER_BLOCK_FAMILY
 comptime XL_MEMBER_BLOCK_SIGMA = MEMBER_BLOCK_FAMILY + 8
 comptime XL_MEMBER_BLOCK_X_OFFSET = MEMBER_BLOCK_FAMILY + 9
 comptime XL_MEMBER_BLOCK_FACTOR = MEMBER_BLOCK_FAMILY + 10
+# Family flag of a classifier kind's PREDICT / DECISION / PREDICT_PROBA /
+# SCORE and of ARDRegression's PREDICT_STD (lane R2-LIN; 2^48: a family-local bit, not core/sgd_member.mojo's
+# SGD_MEMBER_VIEWS_READ 2^47, since one public door sets both): the caller
+# PUBLISHED the state's COEF / INTERCEPT blocks as the estimator's coef_ /
+# intercept_ views, so the decision reads THOSE words on this call
+# (`_cls_block_now`), as the old public door built its block from coef_ /
+# intercept_ on every call: an in-place write to the views reaches it. 0 (the
+# default, META callers, whose states publish nothing): the block kept at fit.
+comptime XL_MEMBER_VIEWS_READ = 281474976710656
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -300,8 +309,9 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     # True after a fit (the training records are held), False after an import.
     var trained: Bool
     # Classifier kinds: the class count and the decision rows T (`block`
-    # then holds T rows of [coef | intercept]; `record` the fit's
-    # [coef (T x features) | intercept (T)] words the export views).
+    # then holds T rows of [coef | intercept], kept for callers without
+    # XL_MEMBER_VIEWS_READ; `record` the fit's [coef (T x features) |
+    # intercept (T)] words the export views, which a public decision reads).
     var classes: Int
     var outputs: Int
     # A second fitted record (the CV paths' mse_path_, LogisticRegressionCV's
@@ -311,7 +321,8 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     # BayesianRidge / ARDRegression's posterior (PREDICT_STD; lane
     # mf-iterimp2): BayesianRidge's factor (V features x features, then ev
     # features), ARDRegression's sigma_ (dk x dk) and its dk kept columns
-    # (lambda_ < threshold_lambda, the fit's rule), and X_offset_.
+    # (lambda_ < threshold_lambda, the fit's rule; a public PREDICT_STD,
+    # XL_MEMBER_VIEWS_READ, finds them per call), and X_offset_.
     var factor: List[Float32]
     var sigma: List[Float32]
     var offset: List[Float32]
@@ -385,7 +396,7 @@ struct XLinearMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[XLinearMemberStore, "MojolearnXLinearMemberStoreV2", 2]
+comptime _STORE = SharedSlot[XLinearMemberStore, "MojolearnXLinearMemberStoreV4", 4]
 comptime _SlotP = MutPointer[XLinearMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1278,7 +1289,24 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: this " + estimator + " member state holds no posterior (X_offset_ and "
             + ("sigma_" if _kind(slot) == XL_MEMBER_ARD else "the posterior factor") + ")")
     var ard = _kind(slot) == XL_MEMBER_ARD
-    if ard and len(slot[].kept) != slot[].dk:
+    # ARD's kept columns (lambda_ < threshold_lambda, `xl_ard_kept_run`).
+    # XL_MEMBER_VIEWS_READ (the public door, whose lambda_ is the view of
+    # `record`): from the lambda_ words on THIS call, as the old door found
+    # them on every call (f2ed0dbf1e bindings/x_linear_native_door.mojo
+    # `xl_bayes_predict_std`), so an in-place write to lambda_ reaches it
+    # (lane R2-LIN; the columns kept at fit since f9a7d2d8e5 hid it). META
+    # callers (IterativeImputer's posterior, per feature and round): the
+    # columns kept at fit, no per-call pass.
+    var fresh = List[Int32]()
+    var kept_count = len(slot[].kept)
+    var kept_at = Int(slot[].kept.unsafe_ptr())
+    if ard and (call[].flags & XL_MEMBER_VIEWS_READ) != 0:
+        var d_lambda = len(slot[].record)
+        fresh = List[Int32](length=max(d_lambda, 1), fill=0)
+        kept_count = xl_ard_kept_run(Int(slot[].record.unsafe_ptr()), d_lambda, slot[].params[8],
+            Int(fresh.unsafe_ptr())) if d_lambda > 0 else 0
+        kept_at = Int(fresh.unsafe_ptr())
+    if ard and kept_count != slot[].dk:
         raise Error("ValueError: this " + estimator + " member state's sigma_ does not match its kept features")
     if call[].y.rows > 0:
         _dense(call[].y, "the mean buffer", estimator)
@@ -1300,8 +1328,9 @@ def _predict_std(slot: _SlotP, call: _CallP) raises:
     var ev = 0 if ard else Int(slot[].factor.unsafe_ptr()) + 4 * d * d
     var lam = 0.0 if ard else slot[].scalars[2]
     xl_bayes_std_run(XlBayesStdRequest(call[].route.entry.call, call[].x.data, s, ev,
-        Int(slot[].offset.unsafe_ptr()), Int(slot[].kept.unsafe_ptr()) if ard else 0, call[].dst.data, rows, d,
+        Int(slot[].offset.unsafe_ptr()), kept_at if ard else 0, call[].dst.data, rows, d,
         slot[].dk if ard else d, not ard, slot[].scalars[1], lam))
+    _ = len(fresh)
 
 
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
@@ -1582,8 +1611,10 @@ def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) 
 
 
 def _keep_classes(slot: _SlotP, var record: List[Float32], outputs: Int, d: Int, classes: Int):
-    """Hold the fit's [coef (T x d) | intercept (T)] words and build the
-    decision block (T rows of [coef | intercept]) from them once."""
+    """Hold the fit's [coef (T x d) | intercept (T)] words (the words the
+    public coef_ / intercept_ views publish) and build the decision block (T
+    rows of [coef | intercept]) from them once, for the callers that publish
+    no views (`_cls_block_now`)."""
     slot[].block = List[Float32](length=outputs * (d + 1), fill=0.0)
     xl_run_block(Int(slot[].block.unsafe_ptr()), Int(record.unsafe_ptr()), Int(record.unsafe_ptr()) + 4 * outputs * d,
         outputs, d)
@@ -1818,6 +1849,32 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     slot[].fitted = True
 
 
+def _cls_block_now(slot: _SlotP, call: _CallP, mut scratch: List[Float32]) -> Int:
+    """The address of THIS call's decision block (T rows of [coef |
+    intercept]) of a classifier kind. Without XL_MEMBER_VIEWS_READ: the block
+    kept at fit, no work. With it (the public doors): read from the held
+    record, the words
+    the public coef_ / intercept_ views publish, so an in-place write to
+    those views reaches the next decision as it reached the old door, which
+    built the block from coef_ / intercept_ on every call (f2ed0dbf1e
+    bindings/x_linear_common_unpack.mojo `_xl_block`). One decision row (two
+    classes): the record IS the block ([coef d | intercept 1]), no copy.
+    T > 1 rows: the block built into `scratch`, the old door's per-call
+    T x (d + 1) copy. Lane R2-LIN: the block kept at fit (01d51610db), read
+    by the public doors since they published views (946d238c49), hid such
+    writes."""
+    if (call[].flags & XL_MEMBER_VIEWS_READ) == 0:
+        return Int(slot[].block.unsafe_ptr())
+    var outputs = slot[].outputs
+    var d = slot[].features
+    var words = Int(slot[].record.unsafe_ptr())
+    if outputs == 1:
+        return words
+    scratch = List[Float32](unsafe_uninit_length=outputs * (d + 1))
+    xl_run_block(Int(scratch.unsafe_ptr()), words, words + 4 * outputs * d, outputs, d)
+    return Int(scratch.unsafe_ptr())
+
+
 def _cls_query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
@@ -1842,9 +1899,11 @@ def _cls_codes(slot: _SlotP, call: _CallP, dst: Int) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
+    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_CODES, call[].x.data,
-        Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 1,
+        _cls_block_now(slot, call, scratch), dst, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY, True, 0, 1,
         0, status_at))
+    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -1867,9 +1926,11 @@ def _cls_decision(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
+    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data,
-        Int(slot[].block.unsafe_ptr()), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        _cls_block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         True, 0, 0, 0, status_at))
+    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
@@ -1894,9 +1955,11 @@ def _cls_proba(slot: _SlotP, call: _CallP) raises:
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
+    var scratch = List[Float32]()
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION_ROWS, call[].x.data,
-        Int(slot[].block.unsafe_ptr()), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
+        _cls_block_now(slot, call, scratch), call[].dst.data, call[].x.rows, call[].x.cols, slot[].outputs, LINK_IDENTITY,
         False, 0, 0, ROWS_LRCV_PROBA, status_at))
+    _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
 
