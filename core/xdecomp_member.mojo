@@ -1121,7 +1121,9 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
             raise Error("ValueError: the output buffer holds n_components values per row of X")
         w_output = call[].dst.data
     else:
-        w_scratch = List[Float32](length=max(n * nc, 1), fill=Float32(0))
+        # the old door's NMFScratch (core/nmf_native_state.mojo at f2ed0dbf1e): unfilled, nmf_run writes every
+        # output word before a successful return and a refusal publishes nothing of it
+        w_scratch = List[Float32](unsafe_uninit_length=max(n * nc, 1))
         w_output = Int(w_scratch.unsafe_ptr())
     _release(slot)
     slot[].clear()
