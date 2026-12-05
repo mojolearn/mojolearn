@@ -276,7 +276,8 @@ def _rows_read_only(min_value: PythonObject, scale_value: PythonObject, readonly
     once the derived transform rows of min_ / scale_ are built (the member keeps them per fitted state, from the
     first transform), both published Arrays are read-only, so an in-place write raises (NumPy's read-only error
     through `__array_interface__`, the Array's own refusal) instead of being silently ignored (partial_fit publishes
-    new writable arrays, as the door's, so no caller clears the flag now). The door's arrays and these views are Arrays (`output_context` is NumPy-free,
+    new writable arrays, as the door's, so no caller clears the flag now). The door's arrays and these views are
+    Arrays (`output_context` is NumPy-free,
     python/mojolearn/_native_minmax_bridge.py). Only the flag word is written, and only when it changes."""
     if min_value is None or scale_value is None:
         return
