@@ -339,7 +339,6 @@ def fit_dbscan(estimator, X, *, devices=(0,), sample_weight=None):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/dbscan_public_native_pack.mojo:27 the parallel owner family_cfb_dbscan_fit is a second door beside DBSCAN.fit's own path
     return _FAMILY(estimator, 'family_par_public', ('fit_dbscan', (X, devices, sample_weight)), _FAMILY_CONTEXT)
 
 
@@ -360,7 +359,6 @@ def fit_gaussian_mixture(estimator, X, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/mixture_public_native_pack.mojo:167 the parallel owner family_mix_gmm_fit is a second door beside GaussianMixture.fit's own path (family_mix_gmm_public_fit)
     return _FAMILY(estimator, 'family_par_public', ('fit_gaussian_mixture', (X, devices)), _FAMILY_CONTEXT)
 
 
@@ -382,7 +380,6 @@ def predict_gaussian_mixture(estimator, X, *, devices=(0,), method='predict'):
     -------
     The same value ``estimator.<method>(X)`` returns.
     """
-    # py-out-owed: bindings/mixture_public_native_pack.mojo:183 the parallel owners family_mix_gmm_* are second doors beside GaussianMixture's own family_mix_gmm_public_* path
     return _FAMILY(estimator, 'family_par_public', ('predict_gaussian_mixture', (X, devices, method)), _FAMILY_CONTEXT)
 
 
@@ -467,7 +464,6 @@ def fit_hdbscan(estimator, X, *, devices=(0,)):
     estimator
         The same estimator, fitted, equal to a one-GPU ``estimator.fit(...)``.
     """
-    # py-out-owed: bindings/cluster_fit_public_native_pack.mojo:161 the parallel owner family_cfa_hdbscan_fit is a second door beside HDBSCAN.fit's own path (family_hdbscan_public_fit)
     return _FAMILY(estimator, 'family_par_public', ('fit_hdbscan', (X, devices)), _FAMILY_CONTEXT)
 
 

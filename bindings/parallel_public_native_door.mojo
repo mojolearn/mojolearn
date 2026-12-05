@@ -23,7 +23,7 @@ from bindings.trees_public_forest_door import forest_effective_mode, _engine
 from bindings.parallel_plan_door import plan_indices
 from bindings.parallel_plan_run import PLAN_DEVICES_REFUSAL, plan_indices_admit
 from bindings.parallel_public_native_run import (
-    PUBLIC_CHECK_GRAM, PUBLIC_CHECK_KMEANS, PUBLIC_CHECK_GMM_PREDICT, PUBLIC_CHECK_POSTERIOR, PUBLIC_CHECK_IFOREST,
+    PUBLIC_CHECK_GRAM, PUBLIC_CHECK_KMEANS, PUBLIC_CHECK_POSTERIOR, PUBLIC_CHECK_IFOREST,
     PUBLIC_CHECK_UMAP_TRANSFORM, PUBLIC_CHECK_RESAMPLE,
     PUBLIC_ITEM_ARG, PUBLIC_ITEM_CONSTANT, PUBLIC_ITEM_MODEL, PUBLIC_ITEM_BINDING,
     PUBLIC_MODE_DEFAULT, PUBLIC_MODE_EFFECTIVE, PUBLIC_ROUTE_DIRECT, PUBLIC_ROUTE_SHARD,
@@ -424,8 +424,6 @@ def parallel_public_operation(model: PythonObject, packed: PythonObject, context
             public_kmeans_oversampling_admit(Float64(py=oversample))
             py_setitem(fields, nk[].k_numeric_mode, PythonObject("identical"))
             effective = PythonObject("identical")
-        elif check == PUBLIC_CHECK_GMM_PREDICT and not py_contains(fields, nk[].k_weights_):
-            raise Error("ValueError: GaussianMixture is not fitted")
     elif check == PUBLIC_CHECK_POSTERIOR and py_type(args[2]) is not b.bool:
         raise Error("ValueError: return_std must be bool")
     elif check == PUBLIC_CHECK_IFOREST and args[2] is not None:

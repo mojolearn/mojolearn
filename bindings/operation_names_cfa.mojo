@@ -7,7 +7,7 @@
 # CODED (lane bw2-cluster, the form of bindings/operation_names_gp.mojo): each
 # name has a leaf code, numbered by sub-owner so each prefix test of the
 # owner's chain is one range test: MiniBatchKMeans 0-1, BisectingKMeans 2, the centers fits 3-4, MeanShift 5-6,
-# OPTICS 7-8, AffinityPropagation 9-10, HDBSCAN 11-12.
+# OPTICS 7-8, AffinityPropagation 9-10 (11, HDBSCAN's parallel-plan fit, retired by lane MG2: never reused).
 # The family door resolves a caller's str to the code with ONE dictionary
 # lookup and never builds the name; a name this file does not hold keeps
 # its String, for its unchanged error text only. A constant is
@@ -25,7 +25,8 @@ comptime CFA_OPN_FAMILY_CFA_OPTICS_FIT = 7
 comptime CFA_OPN_FAMILY_CFA_OPTICS_FIT_PREDICT = 8
 comptime CFA_OPN_FAMILY_CFA_AP_FIT = 9
 comptime CFA_OPN_FAMILY_CFA_AP_FIT_PREDICT = 10
-comptime CFA_OPN_FAMILY_CFA_HDBSCAN_FIT = 11
+# TOMBSTONE (lane MG2, 2026-12-04): CFA_OPN_FAMILY_CFA_HDBSCAN_FIT = 11 ("family_cfa_hdbscan_fit") deleted with its
+# branch in bindings/cluster_fit_public_native_pack.mojo; recoverable at 8833f01521.
 # lane sc-stats-1 (2026-11-28): Harmony 12-13 (bindings/harmony_native_door.mojo)
 comptime CFA_OPN_FAMILY_CFA_HARMONY_FIT = 12
 comptime CFA_OPN_FAMILY_CFA_HARMONY_FIT_TRANSFORM = 13
@@ -52,8 +53,6 @@ def operation_names_cfa(mut names: List[String], mut leaves: List[Int]):
     leaves.append(CFA_OPN_FAMILY_CFA_HARMONY_FIT)
     names.append("family_cfa_harmony_fit_transform")
     leaves.append(CFA_OPN_FAMILY_CFA_HARMONY_FIT_TRANSFORM)
-    names.append("family_cfa_hdbscan_fit")
-    leaves.append(CFA_OPN_FAMILY_CFA_HDBSCAN_FIT)
     names.append("family_cfa_mbk_fit")
     leaves.append(CFA_OPN_FAMILY_CFA_MBK_FIT)
     names.append("family_cfa_mbk_partial_fit")
