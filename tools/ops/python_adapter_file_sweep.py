@@ -32,7 +32,7 @@ WORK signals
                cells, tokens, documents, a task chunk's `hi`: PASS_BOUND): a pass over the data.
   pyval_loops  a data-bound loop whose body is mostly Python calls (a per-element Python crossing). Glue, per element.
   device_strong  kernel launches and device buffers: enqueue_*(, `DeviceContext(`, create_buffer, compile_function,
-               thread / block indices (a binding entry's `ctx.synchronize()` after its one typed call is device_weak).
+               thread / block indices (a binding entry's `ctx.synchronize()` after its one typed call is not counted).
   device_weak  uploads, downloads, device allocation (`device_allocate(`, `.dev_alloc(`), `.adopt(`, a kit's `.dev_*(`
                calls, plan builders, stages, runners, launches: device handling started here.
   resident     arena / lease / scope words (information only: the arena doors are a slot read, one typed run, unpins).
@@ -262,7 +262,7 @@ DEVICE_STRONG = re.compile(r"\benqueue_\w+\(|\bDeviceContext\(|\bcreate_buffer\w
 DEVICE_WEAK = re.compile(r"\b\w*(?:upload|download)\w*\(|\b(?:dev_alloc|_?device_allocate|\w+_alloc_op)\w*\(|\.adopt\(|"
                          r"\b\w*_plan_(?:build|new|make)\w*\(|\b(?:build|make|new)_\w*plan\w*\(|\bProgram(?:Builder|Words)?\(|"
                          r"\bstage_\w+\(|"
-                         r"\b\w*launch\w*\(|\.dev_\w+\(|\bsynchronize\(\)")
+                         r"\b\w*launch\w*\(|\.dev_\w+\(")
 #: resident-state handling (arena, lease, scope words): information, not work by itself (the arena doors are UNPACK
 #: of a slot, one typed run, PACK of the unpins; calibration round 1)
 RESIDENT = re.compile(r"\b\w*arena\w*\b|\b\w*lease\w*\b|\b(?:open|close|enter|exit)_scope\w*\(|\bscope_\w+\(")
@@ -518,11 +518,13 @@ def scan_file(args):
             indent = len(m.group(1))
             kind = _bound_kind(m.group(2)) if m.group(2) is not None else (
                 "data" if DATA_BOUND.search(m.group(3) or "") else "struct")
+            bound = m.group(2) if m.group(2) is not None else (m.group(3) or "")
         else:
             w = WHILE_RE.match(line)
             if w:
                 indent = len(w.group(1))
                 cond = w.group(2)
+                bound = cond
                 kind = "data" if re.search(r"[<>]", cond) and DATA_BOUND.search(cond) else "struct"
         if kind is None or kind == "struct":
             continue
@@ -558,13 +560,13 @@ def scan_file(args):
             continue
         checks = sum(1 for k, l in enumerate(body) if l.lstrip().startswith(("if ", "elif ")) and "[" in l
                      and k + 1 < len(body) and body[k + 1].lstrip().startswith("raise"))
-        if checks and not arith and kind == "data" and py <= checks and PASS_BOUND.search(line):
+        if checks and not arith and kind == "data" and py <= checks and PASS_BOUND.search(bound):
             hit("scan_loops", i + 1)  # a refusal scan over the data: a data pass, no result
             points[owner_of(i)] += 1
             continue
         if arith and arith >= py:
             hit("data_loops", i + 1)
-            if typed_compute and PASS_BOUND.search(line):
+            if typed_compute and PASS_BOUND.search(bound):
                 hit("compute_loops", i + 1)  # a typed numeric callee per row / element: computation here
             if tagged:
                 hit("data_loops_tagged", i + 1)
@@ -574,7 +576,7 @@ def scan_file(args):
             hit("pyval_loops", i + 1)
         elif assigns:
             hit("copy_loops", i + 1)
-            if kind == "data" and PASS_BOUND.search(line):
+            if kind == "data" and PASS_BOUND.search(bound):
                 hit("data_copy", i + 1)  # a typed copy / gather / conversion over the data
 
     # module level: slots, structs; line signals
@@ -654,7 +656,10 @@ def scan_file(args):
         runs = set()
         for i in range(start + 1, end):
             for nm in RUN_CALL.findall(lines[i]):
-                if not lines[i].lstrip().startswith("def "):
+                # typed checks, counts and sizes named after their run module (`xseq_run_rnn_dims_check`) are no
+                # RUN step
+                if not lines[i].lstrip().startswith("def ") and not re.search(
+                        r"check|count|dims|size|shape|words?$|_key|_live|handle", nm):
                     runs.add(nm)
         if len(runs) >= 2:
             hit("multi_run", start + 1)
