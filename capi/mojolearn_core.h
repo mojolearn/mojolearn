@@ -1,0 +1,258 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * mojolearn_core.h: THE FLAT C API OF THE MOJOLEARN CORE (lane CAPI, 2026-12-05).
+ *
+ * A second language (R first) uses the core through this header and the shared library
+ * libmojolearn_core (capi/mojolearn_core_capi.mojo), with nothing of the Python adapter (bindings/)
+ * and no Python in the process. Plain C types only: int64_t, double, pointers. No struct is shared
+ * with Mojo; the core builds its own call record (core/member_abi.mojo `MemberCall`) inside the library
+ * from the flat arguments below. capi/README.md is the narrative; every rule that binds a caller is here.
+ *
+ * ONE GENERIC MEMBER SURFACE. Every estimator family of the core is a MEMBER (core/member_abi.mojo):
+ * one entry per family, selected by MOJOLEARN_FAMILY_*, driven by MOJOLEARN_OP_* operations. There is
+ * no function per estimator: the family's hyperparameters travel as an array of doubles in the order
+ * the family documents beside its entry (capi/README.md lists the four first-slice families). A family
+ * this library cannot route is refused at mojolearn_member_new (and by mojolearn_member_route_check)
+ * with a text, never by a missing symbol.
+ *
+ * RETURN AND ERRORS. Every function except the two info functions returns 0 on success and nonzero on
+ * a refusal (1: the core refused, its text is kept; 2: this library refused the arguments before the
+ * core, its text is kept too). After a nonzero return, mojolearn_core_last_error gives the UTF-8 text,
+ * the same words the core reports through its descriptor error sink today (the Python adapter raises
+ * them as exceptions). The text is kept PER CALLING THREAD (keyed by pthread_self): a refusal on one
+ * thread never overwrites another thread's, and a refusal at mojolearn_member_new has no handle yet, so
+ * a per-handle text could not carry it. A successful call does NOT clear it (as errno): read it only
+ * after a nonzero return.
+ *
+ * OWNERSHIP AND LIFETIME.
+ *   - Every array is CALLER-OWNED, dense, C (row-major) order, `rows` x `cols` elements of the dtype
+ *     given beside it. An input (x, y, weights, params) is BORROWED FOR THE CALL ONLY: the library keeps
+ *     no pointer into it after the call returns (a fit of a kind that would keep one, MEMBER_BORROWS_FIT,
+ *     is made to copy its rows before mojolearn_member_fit returns). An output (dst) is written during
+ *     the call only.
+ *   - The STATE is an integer handle minted by mojolearn_member_new and OWNED BY THE CORE (the family's
+ *     state store) until mojolearn_member_free. A handle that was freed, or that another family minted,
+ *     is refused in words by the store's generation check; it is never a dangling pointer. Free each
+ *     state exactly once (an R finalizer). A state may be used from one thread at a time.
+ *   - mojolearn_member_export COPIES a fitted block into the caller's buffer: the copy is the caller's.
+ *
+ * DTYPES (MOJOLEARN_DTYPE_*). The four first-slice families take: X float32; y float32 (a regressor's
+ * targets) or int32 class codes 0 .. classes-1 (a classifier); sample weights float32; outputs float32
+ * (transform, regression predict, predict_proba) or int32 (cluster labels, class codes). The dtype words
+ * are passed through to the member, which refuses a dtype it does not take in its own words; a caller
+ * converts (R's doubles to float32) before the call. Ask mojolearn_member_outputs for an output's width
+ * and dtype before allocating it.
+ *
+ * DEVICE. This version serves the HOST (CPU) column only: device must be MOJOLEARN_DEVICE_CPU, and the
+ * library is compiled for one numeric mode (identical, -D MOJOLEARN_NUMERIC_IDENTICAL=1). A GPU device
+ * needs the GPU column's kernel tables compiled into a second library (or resolved from a loaded GPU
+ * image), a device route per vendor (Metal / CUDA / HIP) in the core resolver, and a device context
+ * owned by the library; nothing in this header changes for it (device is already an argument).
+ *
+ * THREADS. Independent states may be used on different threads at once for the families whose
+ * capability mask has MOJOLEARN_GIL_FREE (the core's word for "traced: no global lock needed"); a
+ * family without it is called one operation at a time per process. The library holds no Python lock.
+ *
+ * The #define values MIRROR the Mojo constants (core/member_families.mojo MEMBER_FAMILY_*,
+ * core/member_abi.mojo MEMBER_OP_* / MEMBER_F32 ... / MEMBER_BLOCK_* / MEMBER_CAN_*,
+ * core/device_route.mojo DEVICE_*, capi/capi_abi.mojo CAPI_ABI_VERSION). tools/ops/check_capi_header.py
+ * (in tools/ops/merge_checks.sh as `capi`) fails when one differs or a Mojo family or operation is missing.
+ */
+#ifndef MOJOLEARN_CORE_H
+#define MOJOLEARN_CORE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ---- version ---------------------------------------------------------------------------------- */
+
+/* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
+#define MOJOLEARN_CORE_ABI_VERSION 1
+
+/* ---- devices (core/device_route.mojo) --------------------------------------------------------- */
+
+#define MOJOLEARN_DEVICE_GPU 0
+#define MOJOLEARN_DEVICE_CPU 1
+
+/* ---- element types (core/member_abi.mojo MEMBER_F32 ...) -------------------------------------- */
+
+#define MOJOLEARN_DTYPE_F32 0
+#define MOJOLEARN_DTYPE_F64 1
+#define MOJOLEARN_DTYPE_I32 2
+#define MOJOLEARN_DTYPE_I64 3
+#define MOJOLEARN_DTYPE_U8 4
+
+/* ---- operations (core/member_abi.mojo MEMBER_OP_*) -------------------------------------------- */
+
+#define MOJOLEARN_OP_CAPABILITIES 0
+#define MOJOLEARN_OP_NEW 1
+#define MOJOLEARN_OP_FREE 2
+#define MOJOLEARN_OP_FIT 3
+#define MOJOLEARN_OP_PREDICT 4
+#define MOJOLEARN_OP_PREDICT_PROBA 5
+#define MOJOLEARN_OP_DECISION 6
+#define MOJOLEARN_OP_SCORE 7
+#define MOJOLEARN_OP_OUTPUTS 8
+#define MOJOLEARN_OP_TRANSFORM 9
+#define MOJOLEARN_OP_INVERSE_TRANSFORM 10
+#define MOJOLEARN_OP_PARTIAL_FIT 11
+#define MOJOLEARN_OP_PREDICT_STD 12
+#define MOJOLEARN_OP_SCORE_SAMPLES 13
+#define MOJOLEARN_OP_EXPORT 14
+#define MOJOLEARN_OP_IMPORT 15
+
+/* ---- fitted-state blocks (core/member_abi.mojo MEMBER_BLOCK_*) -------------------------------- */
+
+#define MOJOLEARN_BLOCK_COEF 1
+#define MOJOLEARN_BLOCK_INTERCEPT 2
+#define MOJOLEARN_BLOCK_FEATURE_IMPORTANCES 3
+#define MOJOLEARN_BLOCK_SCALARS 4
+#define MOJOLEARN_BLOCK_NOTICES 5
+#define MOJOLEARN_BLOCK_FAMILY 64
+/* flags of mojolearn_member_export: `block` is an index 0 .. count-1 (MEMBER_BLOCK_BY_INDEX) */
+#define MOJOLEARN_BLOCK_BY_INDEX 1
+
+/* ---- capability bits (core/member_abi.mojo MEMBER_CAN_* and the kind words) ------------------- */
+
+#define MOJOLEARN_CAN_FIT 1
+#define MOJOLEARN_CAN_PREDICT 2
+#define MOJOLEARN_CAN_PREDICT_PROBA 4
+#define MOJOLEARN_CAN_DECISION 8
+#define MOJOLEARN_CAN_SCORE 16
+#define MOJOLEARN_CAN_TRANSFORM 32
+#define MOJOLEARN_CAN_INVERSE_TRANSFORM 64
+#define MOJOLEARN_CAN_PARTIAL_FIT 128
+#define MOJOLEARN_CAN_PREDICT_STD 256
+#define MOJOLEARN_CAN_SCORE_SAMPLES 512
+#define MOJOLEARN_CAN_EXPORT 1024
+#define MOJOLEARN_CAN_IMPORT 2048
+#define MOJOLEARN_CAN_SAMPLE_WEIGHT 4096
+#define MOJOLEARN_CAN_CLASSIFIER 524288
+#define MOJOLEARN_CAN_MULTI_OUTPUT 1048576
+#define MOJOLEARN_BORROWS_FIT 67108864
+#define MOJOLEARN_GIL_FREE 268435456
+
+/* ---- families (core/member_families.mojo MEMBER_FAMILY_*; numbers are never reused) ----------- */
+/* Routed by this library (host column): SCALER, KMEANS, LINEAR, FOREST. Every other family is
+ * refused at mojolearn_member_new with a text naming it until its host route is added to
+ * core/member_route_resolve.mojo; the numbers are here so a caller is written once. */
+
+#define MOJOLEARN_FAMILY_LINEAR 0
+#define MOJOLEARN_FAMILY_LOGISTIC 1
+#define MOJOLEARN_FAMILY_XLINEAR 2
+#define MOJOLEARN_FAMILY_SGD 3
+#define MOJOLEARN_FAMILY_CD 4
+#define MOJOLEARN_FAMILY_LINEAR_SVM 5
+#define MOJOLEARN_FAMILY_KERNEL_SVM 6
+#define MOJOLEARN_FAMILY_KERNEL_RIDGE 7
+#define MOJOLEARN_FAMILY_KERNEL_APPROX 8
+#define MOJOLEARN_FAMILY_NAIVE_BAYES 9
+#define MOJOLEARN_FAMILY_DISCRIMINANT 10
+#define MOJOLEARN_FAMILY_NEIGHBORS 11
+#define MOJOLEARN_FAMILY_XNEIGHBORS 12
+#define MOJOLEARN_FAMILY_TREE 13
+#define MOJOLEARN_FAMILY_FOREST 14
+#define MOJOLEARN_FAMILY_EXTRA_TREES 15
+#define MOJOLEARN_FAMILY_GBDT 16
+#define MOJOLEARN_FAMILY_DART 17
+#define MOJOLEARN_FAMILY_ISOLATION_FOREST 18
+#define MOJOLEARN_FAMILY_MLP 19
+#define MOJOLEARN_FAMILY_SEQUENCE 20
+#define MOJOLEARN_FAMILY_CNN 21
+#define MOJOLEARN_FAMILY_PLS 22
+#define MOJOLEARN_FAMILY_GP 23
+#define MOJOLEARN_FAMILY_KMEANS 24
+#define MOJOLEARN_FAMILY_XCLUSTER 25
+#define MOJOLEARN_FAMILY_MIXTURE 26
+#define MOJOLEARN_FAMILY_DENSITY 27
+#define MOJOLEARN_FAMILY_HDBSCAN 28
+#define MOJOLEARN_FAMILY_HIERARCHY 29
+#define MOJOLEARN_FAMILY_SPECTRAL 30
+#define MOJOLEARN_FAMILY_DECOMPOSITION 31
+#define MOJOLEARN_FAMILY_XDECOMP 32
+#define MOJOLEARN_FAMILY_MANIFOLD 33
+#define MOJOLEARN_FAMILY_SCALER 34
+#define MOJOLEARN_FAMILY_PREP 35
+#define MOJOLEARN_FAMILY_SELECT 36
+#define MOJOLEARN_FAMILY_FORECAST 37
+#define MOJOLEARN_FAMILY_CHOLESKY 38
+#define MOJOLEARN_FAMILY_ENSEMBLE 39
+#define MOJOLEARN_FAMILY_SEARCH 40
+#define MOJOLEARN_FAMILY_PIPELINE 41
+#define MOJOLEARN_FAMILY_TSNE 42
+#define MOJOLEARN_FAMILY_FORECAST_SEQ 43
+#define MOJOLEARN_FAMILY_SPARE2 44
+#define MOJOLEARN_FAMILY_SPARE3 45
+#define MOJOLEARN_FAMILY_COUNT 46
+
+/* ---- info ------------------------------------------------------------------------------------- */
+
+/* MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. */
+int64_t mojolearn_core_abi_version(void);
+
+/* The calling thread's last refusal text (UTF-8). Returns its full length in bytes (no terminator),
+ * 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when
+ * buf != NULL and cap > 0 (call with buf NULL to size a buffer). */
+int64_t mojolearn_core_last_error(char *buf, int64_t cap);
+
+/* 0 when this library routes `family` on `device` (its kernel tables are compiled in); nonzero with
+ * the reason in mojolearn_core_last_error otherwise. Makes no state. */
+int64_t mojolearn_member_route_check(int64_t family, int64_t device);
+
+/* ---- the member surface ----------------------------------------------------------------------- */
+
+/* NEW: an unfitted state of `family` from its hyperparameter words params[0 .. n_params) (borrowed for
+ * the call; the order is the family's, capi/README.md). *state receives the handle (> 0). */
+int64_t mojolearn_member_new(int64_t family, const double *params, int64_t n_params, int64_t device,
+                             int64_t *state);
+
+/* FREE: release the state. A handle that is 0 is nothing to free (returns 0). */
+int64_t mojolearn_member_free(int64_t family, int64_t state);
+
+/* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. */
+int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask);
+
+/* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
+ * transformer or a clusterer); weights is weights_len float32 sample weights (NULL / 0: none);
+ * classes is a classifier's class count (y holds codes 0 .. classes-1), 0 otherwise; flags 0 (the
+ * member's own MEMBER_* fit flags, for a caller that documents them). Every buffer is borrowed for
+ * the call only. A refit replaces the state's fitted words. */
+int64_t mojolearn_member_fit(int64_t family, int64_t state,
+                             const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
+                             const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+                             const float *weights, int64_t weights_len,
+                             int64_t classes, int64_t flags);
+
+/* One operation over a fitted state: op is MOJOLEARN_OP_PREDICT, _PREDICT_PROBA, _DECISION, _SCORE,
+ * _TRANSFORM, _INVERSE_TRANSFORM, _PREDICT_STD or _SCORE_SAMPLES (NEW, FREE, FIT, OUTPUTS, EXPORT and
+ * IMPORT have their own functions and are refused here). x as for fit; y only for SCORE (else NULL /
+ * 0); dst is dst_rows x dst_cols of dst_dtype, written by the call (NULL / 0 for SCORE); *value
+ * receives SCORE's value (value may be NULL for every other op). flags 0. */
+int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
+                              const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
+                              const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+                              void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
+                              int64_t flags, double *value);
+
+/* The output of `op` for this fitted state before allocating it: *out_cols the columns per row
+ * (rows = the x rows of the call), *out_dtype its MOJOLEARN_DTYPE_* (-1: the member does not say; the
+ * family's documented dtype holds). features / targets: the x and y widths of the coming call. */
+int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int64_t features,
+                                 int64_t targets, int64_t *out_cols, int64_t *out_dtype);
+
+/* A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
+ * MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED
+ * into dst, which must hold dst_bytes >= rows * cols * element size (else refused, nothing written).
+ * Call with dst NULL to size, then again to copy. flags 0 or MOJOLEARN_BLOCK_BY_INDEX. */
+int64_t mojolearn_member_export(int64_t family, int64_t state, int64_t block, int64_t flags,
+                                void *dst, int64_t dst_bytes,
+                                int64_t *rows, int64_t *cols, int64_t *dtype);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MOJOLEARN_CORE_H */
