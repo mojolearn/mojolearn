@@ -4399,7 +4399,12 @@ def _import(slot: _Slot, call: _Call) raises:
     if len(slot[].scalars) != _scalar_count(kind):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
-    var complete = d >= 1
+    # Lane pyout-w6-L6d: the count-data kinds also take a width of 0. Their door admits a CSR X of n x 0
+    # (bindings/prep_scprep_native_door.mojo `_SpX`, no column-count refusal) and served it from the fitted fields
+    # (`prep_fitted_vector` of 0 words against X's 0); every other kind's X admission refused zero columns before
+    # any fitted field was read (bindings/scaler_door_unpack.mojo `_input`: "nonempty two-dimensional input").
+    var complete = d >= 1 or (d == 0 and (kind == PREP_KIND_SC_POINTWISE or kind == PREP_KIND_SC_ROWTOTAL
+                                          or kind == PREP_KIND_SC_SCALE))
     if kind == PREP_KIND_MAXABS:
         # max_abs_ (center) is never read by a transform, and a None scale_ is a transform with no divisor (the
         # door's `_maxabs_apply`): either may be an empty block (lane pyout-w6-L6c, the public transform's miss).
