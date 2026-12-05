@@ -9,7 +9,8 @@ here (the same expressions, in the same order, the same loops). Python-free: typ
     cox_aic_partial(ll, p)                           AIC_partial_
     cox_lr_test(ll, ll0, dof)                        the likelihood-ratio read's statistic and p-value
     cox_remap_strata(codes, mapped, dst, m)          every row's given stratum code to the fitted one (parallel)
-    cause_cox_summary(beta, std, variance, p, alpha) CauseSpecificCoxFitter's per-cause summary
+
+CauseSpecificCoxFitter reads each cause's params / se from `cox_fit_summary`'s result (bindings/survx_cr_door.mojo).
 """
 from std.math import inf, sqrt
 from core.host_parallel import host_parallelize
