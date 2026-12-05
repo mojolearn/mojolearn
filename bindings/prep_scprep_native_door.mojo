@@ -39,6 +39,7 @@ from bindings.prep_encode_native_door import EncProg, _take1, _take2
 # Lane pyout-w5-L6 (wave 5b): the CSR result PACK leaf, and the public adapter of Log1pTransformer /
 # ArcsinhTransformer over the Prep member kind 13.
 from bindings.prep_scprep_pack import _i32_out, _copy_i32, _csr_matrix
+from bindings.prep_scprep_unpack import _repr, _float
 from providers.python.prep_sc_pointwise_public_door import sc_pointwise_public_fit, sc_pointwise_public_apply
 from core.prep_member import PREP_SC_LOG1P, PREP_SC_ASINH
 from bindings.prep_stateless_route_unpack import stateless_entries
@@ -81,18 +82,12 @@ def _name(model: PythonObject) raises -> String:
     return String(py_type(model).__name__)
 
 
-def _repr(value: PythonObject, b: PythonObject) raises -> String:
-    return String(py_call(b.repr, value))
+# Lane pyout-w6-L6c: `_repr` and `_float` moved unchanged to bindings/prep_scprep_unpack.mojo (imported back): the
+# public adapters over the Prep member read a fitted scalar with them.
 
 
 def _is_none(value: PythonObject) -> Bool:
     return value is None
-
-
-def _float(value: PythonObject, what: String, b: PythonObject) raises -> Float64:
-    if py_type(value) is b.bool or py_type(value) is b.str:
-        raise Error("TypeError: " + what + " must be a real number, got " + _repr(value, b))
-    return Float64(py=py_call(b.float, value))
 
 
 def _int(value: PythonObject, what: String, b: PythonObject) raises -> Int:
