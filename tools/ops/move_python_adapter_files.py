@@ -45,11 +45,16 @@ sha256 a past compile read there), the core move's own record and map, dated
 notes under docs/ outside docs/build/ and docs-site/ (--docs-all includes them), and Mojo docstrings and string
 literals (a string literal can be a refusal text the public API raises; a docstring is told from a triple-quoted
 runtime string only by a reader). Everything left is counted and listed, never silently skipped. References this
-tool cannot see are listed for hand review: a directory named in code (`ROOT / "providers/python"`, a glob).
+tool cannot see are listed for hand review: a directory named in code (`ROOT / "providers/python"`, a glob), and a
+moved file's path built from parts or written as a regular expression (`ROOT / "bindings" / "x.mojo"`,
+`bindings/x\\.mojo`).
 
   python3 tools/ops/move_python_adapter_files.py                 the dry run (default): every rename, every rewrite,
                                                                  the checks; writes nothing
   python3 tools/ops/move_python_adapter_files.py --apply         the same, then the edits and `git mv`
+  python3 tools/ops/move_python_adapter_files.py --packaging     THE PACKAGING RULE instead of the map (python/ and the
+                                                                 wheel build into bindings/, same depth; see "the
+                                                                 packaging rule" below): dry run, or --apply
 
 Refusals (exit 2, nothing written), all decided on the planned tree before one byte is written:
   * the map does not cover every Mojo file that needs Python outside tests/bench/experiments, or every Mojo file of
@@ -482,6 +487,13 @@ class Rewriter:
         self.path_re = re.compile(r"(?<![A-Za-z0-9_.\-])(%s)\.mojo(?![A-Za-z0-9_])" % alt)
         self.dotted_re = re.compile(r"(?<![A-Za-z0-9_./\-])(%s)(?![A-Za-z0-9_])" % dotted)
         self.hint = ("bindings", "providers")
+        # a moved file's path built from parts (`ROOT / "bindings" / "x.mojo"`, `os.path.join("bindings", "x.mojo")`)
+        # or written as a regular expression (`bindings/x\.mojo`): no text rewrite sees it; listed for hand review
+        stems = "|".join(sorted({re.escape(o.rsplit("/", 1)[1][:-len(".mojo")]) for o in olds}, key=len,
+                                reverse=True)) or r"(?!x)x"
+        self.built_re = re.compile(
+            r"[\"'](?:bindings|providers/python)[\"']\s*[/,]\s*[\"'](?:%s)\.mojo[\"']"
+            r"|(?:bindings|providers/python)/(?:%s)\\\.mojo" % (stems, stems))
         self.mojo_hunk_lines = set()  # line numbers of the Mojo hunk bodies of the last patch rewritten
 
     def _path_sub(self, m):
@@ -732,7 +744,8 @@ def _work(rels):
                     # soft: a Mojo docstring or string literal, in a source or in a Mojo hunk of a patch
                     left.append((n, line.strip()[:200], any(mk in line for mk in MARKERS),
                                  is_mojo or n in hunk_mojo))
-                if not is_mojo and "providers" in line and DIR_REF_RE.search(line):
+                if not is_mojo and (("providers" in line and DIR_REF_RE.search(line))
+                                    or (("bindings" in line or "providers" in line) and rw.built_re.search(line))):
                     dir_refs.append((n, line.strip()[:200]))
         changed = new != text
         if changed and _STATE["write"]:
@@ -842,6 +855,268 @@ def plan(map_path, args_allow_split, skip_missing, workers, docs_all=False, reco
                 done=done, missing=missing, mojo_before=mojo_before, mojo_after=mojo_after, results=results)
 
 
+# ------------------------------------------------------------------ the packaging rule (--packaging)
+#
+# THE PACKAGING DESTINATION (lane w7-MOVE-PREP, 2026-12-05; proposal for the orchestrator): the Python package, its
+# build metadata and the wheel build join the adapter's one tree, at the SAME DEPTH, so that no path a script
+# computes from its own place (`Path(__file__).parents[k]`, `../`) changes meaning:
+#     python/<entry>        -> bindings/<entry>     pyproject.toml, setup.py, pytest.ini, mojolearn_diagnostics.py,
+#                                                   .gitignore, mojolearn/ (the package, its tests, the build output
+#                                                   directories the Mojo builds write)
+#     packaging/<entry>     -> bindings/<entry>     the wheel build and its checks: linux/, macos/, portable_math/,
+#                                                   wheel_ci.py, pypi_limits.*, the alpha verifiers ...
+#     packaging/native/, packaging/native_only/     STAY: the native Mojo distribution (mojolearn.mojoc) and the
+#                                                   native-only smoke cases are the core's packaging, not Python's
+# Not `bindings/python/`: under the binding compile lines' `-I bindings` a directory named `python` would sit where
+# `from python import ...` is resolved. Not `bindings/<sub>/`: one level deeper breaks every parents[k] in the moved
+# scripts (61 lines in python/, 50 in packaging/ at 02d2bc21bd). The GitHub workflows stay in .github/workflows
+# (GitHub reads only there) and tools/release.py stays: both get their paths rewritten, and the publish steps of
+# release.py are listed for a hand split. Rewritten: every `python/<entry>` and `packaging/<entry>` path token (any
+# parent: `./`, `../`, `$ROOT/`, an absolute checkout) in every text file this tool edits, Mojo comment tails
+# included. Listed, never rewritten: a link pinned to a ref (`/blob/<ref>/python/...`), a Mojo docstring or string,
+# and a directory named in code (`ROOT / "python"`, `cd python`, `working-directory: python`, `PYTHONPATH=python`,
+# `cwd=`, a glob).
+
+PACKAGING_MOVES = (("python", ADAPTER, ()), ("packaging", ADAPTER, ("native", "native_only")))
+PUBLISH_SPLIT = ("tools/release.py", "tools/release_testpypi_rehearsal.py")
+PUBLISH_RE = re.compile(r"\btwine\b|\bupload\b|trusted.publish|pypi\.org|test\.pypi|\bpublish_", re.I)
+PINNED_RE = re.compile(r"/(?:blob|tree|raw)/[^/\s]+/$")
+PKG_DIRCODE_RE = re.compile("|".join((
+    r"/\s*[\"'](?:python|packaging)[\"']",
+    r"[\"'](?:python|packaging)[\"']\s*/",
+    r"join\([^)\n]*[\"'](?:python|packaging)[\"']\s*[,)]",
+    r"\bcd\s+[\"']?(?:\$\{?\w+\}?/|\.\./|\./)*packaging(?=$|[\s\"';&)|])",
+    r"working-directory:\s*[\"']?(?:\./)?packaging(?=$|[\s\"'])",
+    r"\bcwd\s*[=:]\s*[\"']?(?:\./)?(?:python|packaging)\b",
+    r"(?:\s-C|--directory|--rootdir|--cwd)[ =][\"']?(?:\./)?(?:python|packaging)\b",
+    r"PYTHONPATH\s*[=:][^\n]*(?<![\w\-./])packaging(?![\w\-.])",
+    r"[\"'`](?:\./)?(?:python|packaging)/[\"'`]",
+    r"(?<![\w\-.])(?:python|packaging)/\*")))
+
+
+#: The repository's python/ directory as a whole (it moves entire, so every such use means bindings/ after the move),
+#: in the three forms that cannot mean anything else: a PYTHONPATH value, `cd python`, `working-directory: python`.
+PKG_PYTHONPATH_RE = re.compile(r"(PYTHONPATH(?:\s*=\s*|:\s+))(\"[^\"]*\"|'[^']*'|.*$)")
+PKG_PYTHONPATH_YAML_RE = re.compile(r"^\s*-?\s*PYTHONPATH:\s")
+PKG_DIR_TOKEN_RE = re.compile(r"(?<![\w\-.])python(?=$|[:\"'}\s;)])")
+PKG_CD_RE = re.compile(r"(\bcd\s+[\"']?(?:\$\{?\w+\}?/|\.\./|\./)*)python(?=$|[\s\"';&)|])")
+PKG_WD_RE = re.compile(r"(working-directory:\s*[\"']?(?:\./)?)python(?=$|[\s\"'])")
+
+
+def _pkg_dir_tokens(line, counts):
+    """`python` as the whole directory, rewritten to the adapter tree in the three unambiguous forms."""
+    def value(m):
+        val = m.group(2)
+        if not PKG_PYTHONPATH_YAML_RE.match(line) and not val.startswith(("\"", "'")):
+            head, sep, tail = val.partition(" ")  # a shell assignment's value ends at the first blank
+            new, k = PKG_DIR_TOKEN_RE.subn(ADAPTER, head)
+            val2 = new + sep + tail
+        else:
+            val2, k = PKG_DIR_TOKEN_RE.subn(ADAPTER, val)
+        if k:
+            counts["pythonpath"] = counts.get("pythonpath", 0) + k
+        return m.group(1) + val2
+
+    if "PYTHONPATH" in line:
+        line = PKG_PYTHONPATH_RE.sub(value, line)
+    for kind, rx in (("cd", PKG_CD_RE), ("working-directory", PKG_WD_RE)):
+        line, k = rx.subn(lambda m: m.group(1) + ADAPTER, line)
+        if k:
+            counts[kind] = counts.get(kind, 0) + k
+    return line
+
+
+def packaging_renames(present):
+    """[(old entry, new entry, [tracked files under it])] of the packaging rule, and the problems."""
+    tracked = [p for p in git("ls-files", "-z").stdout.split("\0") if p]
+    out, problems = [], []
+    for src, dst, keep in PACKAGING_MOVES:
+        tops = {}
+        for p in tracked:
+            if p.startswith(src + "/"):
+                tops.setdefault(p.split("/", 2)[1], []).append(p)
+        for top in sorted(tops):
+            if top in keep:
+                continue
+            old, new = src + "/" + top, dst + "/" + top
+            if (ROOT / new).exists() or any(q == new or q.startswith(new + "/") for q in present):
+                problems.append("destination exists already: %s -> %s" % (old, new))
+            out.append((old, new, sorted(tops[top])))
+    return out, problems
+
+
+def _pkg_init(entries, docs_all, write):
+    alts = {}
+    for old, new, _ in entries:
+        src, top = old.split("/", 1)
+        alts.setdefault(src, []).append(top)
+    parts = ["%s/(?:%s)" % (re.escape(src), "|".join(re.escape(t) for t in sorted(tops, key=len, reverse=True)))
+             for src, tops in sorted(alts.items())]
+    _STATE["pkg_re"] = re.compile(r"(?<![\w\-.])(?:%s)(?![\w\-])" % "|".join(parts))
+    _STATE["pkg_map"] = {old: new for old, new, _ in entries}
+    _STATE["docs_all"] = docs_all
+    _STATE["write"] = write
+
+
+def _pkg_sub_line(line, counts, kind, pinned):
+    """The line with every packaging path token rewritten (pinned links kept and recorded)."""
+    pkg_re, pmap = _STATE["pkg_re"], _STATE["pkg_map"]
+
+    def sub(m):
+        if PINNED_RE.search(line[:m.start()]):
+            pinned.append(line.strip()[:200])
+            return m.group(0)
+        src, rest = m.group(0).split("/", 1)
+        counts[kind] = counts.get(kind, 0) + 1
+        return pmap[src + "/" + rest.split("/", 1)[0]].split("/", 1)[0] + "/" + rest
+
+    return pkg_re.sub(sub, line)
+
+
+def _pkg_work(rels):
+    """One batch: (rel, counts, changed, pinned, left_mojo, dircode, frozen, binary)."""
+    res = []
+    for rel in rels:
+        path = ROOT / rel
+        try:
+            raw = path.read_bytes()
+        except OSError:
+            continue
+        if b"python" not in raw and b"packaging" not in raw:
+            continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            if b"python/" in raw or b"packaging/" in raw:
+                res.append((rel, {}, False, [], [], [], False, True))
+            continue
+        frozen = protected(rel) or (rel.startswith("docs/") and not rel.startswith(DOCS_LIVE)
+                                    and not _STATE["docs_all"])
+        counts, pinned, left, dircode = {}, [], [], []
+        is_mojo = rel.endswith(".mojo")
+        lines = text.split("\n")
+        for i, line in enumerate(lines):
+            if "python" not in line and "packaging" not in line:
+                continue
+            if frozen or any(mk in line for mk in MARKERS):
+                if _STATE["pkg_re"].search(line):
+                    counts["frozen"] = counts.get("frozen", 0) + 1
+                continue
+            if is_mojo:
+                cut = comment_start(line)
+                code, tail = (line, "") if cut < 0 else (line[:cut], line[cut:])
+                if _STATE["pkg_re"].search(code):
+                    left.append((i + 1, line.strip()[:200]))
+                if tail:
+                    lines[i] = code + _pkg_sub_line(tail, counts, "mojo-comment", pinned)
+            else:
+                lines[i] = _pkg_sub_line(_pkg_dir_tokens(line, counts), counts, "text-path", pinned)
+                if PKG_DIRCODE_RE.search(lines[i]):
+                    dircode.append((i + 1, lines[i].strip()[:200]))
+        new = "\n".join(lines)
+        changed = new != text
+        if changed and _STATE["write"]:
+            path.write_bytes(new.encode("utf-8"))
+        res.append((rel, counts, changed, pinned, left, dircode, frozen, False))
+    return res
+
+
+def packaging_plan(workers, docs_all, write):
+    present = present_files()
+    entries, problems = packaging_renames(present)
+    files = sorted(present)
+    batch = max(1, min(64, len(files) // (workers * 8) or 1))
+    batches = [files[i:i + batch] for i in range(0, len(files), batch)]
+    results = []
+    if workers == 1:
+        _pkg_init(entries, docs_all, write)
+        for b in batches:
+            results.extend(_pkg_work(b))
+    else:
+        with ProcessPoolExecutor(max_workers=workers, initializer=_pkg_init,
+                                 initargs=(entries, docs_all, write)) as pool:
+            for part in pool.map(_pkg_work, batches):
+                results.extend(part)
+    return entries, problems, results
+
+
+def packaging_main(args, workers):
+    """--packaging: the dry run (default) or the apply of the packaging rule above."""
+    entries, problems, results = packaging_plan(workers, args.docs_all, False)
+    totals, by_place, changed, pinned, left, dircode, frozen, binary = {}, {}, [], [], [], [], set(), []
+    for rel, counts, ch, pin, lft, dc, fz, is_bin in results:
+        if is_bin:
+            binary.append(rel)
+            continue
+        for kind, n in counts.items():
+            if kind == "frozen":
+                frozen.add(rel)
+                continue
+            totals[kind] = totals.get(kind, 0) + n
+            place = "pixi" if rel in ("pixi.toml", "pixi.lock") else category(rel)
+            by_place["%s [%s]" % (kind, place)] = by_place.get("%s [%s]" % (kind, place), 0) + n
+        if ch:
+            changed.append(rel)
+        pinned += ["%s: %s" % (rel, p) for p in pin]
+        left += ["%s:%d: %s" % (rel, n, s) for n, s in lft]
+        dircode += ["%s:%d: %s" % (rel, n, s) for n, s in dc]
+    tracked_moved = sum(len(f) for _, _, f in entries)
+    depth = [(o, n) for o, n, _ in entries if o.count("/") != n.count("/")]
+    publish = []
+    for rel in PUBLISH_SPLIT:
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        fn = "-"
+        for n, line in enumerate(path.read_text(errors="replace").split("\n"), 1):
+            m = re.match(r"\s*def\s+(\w+)", line)
+            if m:
+                fn = m.group(1)
+            if PUBLISH_RE.search(line):
+                publish.append("%s:%d (%s): %s" % (rel, n, fn, line.strip()[:160]))
+    print("head: %s" % head_commit())
+    print("packaging rule: %d entries move (%d tracked files), %d depth-changing renames" % (
+        len(entries), tracked_moved, len(depth)))
+    for old, new, files in entries:
+        print("  %-48s -> %-40s %d files" % (old, new, len(files)))
+    print("kept in place: %s" % ", ".join("%s/%s" % (s, k) for s, _, keep in PACKAGING_MOVES for k in keep))
+    print("workers: %d of %d cores; files naming python or packaging: %d; files to edit: %d" % (
+        workers, cores(), len(results), len(changed)))
+    print("references rewritten, by kind:")
+    for kind in sorted(totals):
+        print("  %-22s %d" % (kind, totals[kind]))
+    print("references rewritten, by place:")
+    for key in sorted(by_place):
+        print("  %-64s %d" % (key, by_place[key]))
+    show("problems", problems, args.limit)
+    show("binary files naming python/ or packaging/ (not read)", binary, 10)
+    show("left as written: permanent records, dated notes and TOMBSTONE lines (files)", sorted(frozen),
+         min(args.limit, 15))
+    show("left as written: links pinned to a ref", sorted(pinned), args.limit)
+    show("left as written: Mojo docstrings and string literals naming a moved path", sorted(left), args.limit)
+    show("for hand review: the directory named in code (a built path, cd, working-directory, PYTHONPATH, cwd, glob)",
+         sorted(dircode), args.limit)
+    show("for a hand split: the PyPI publish steps of the release tools (they stay in tools/)", publish, args.limit)
+    if args.report:
+        Path(args.report).write_text(json.dumps(dict(
+            entries=[(o, n, len(f)) for o, n, f in entries], totals=totals, by_place=by_place, changed_files=changed,
+            problems=problems, binary=binary, frozen=sorted(frozen), pinned=sorted(pinned), left_mojo=sorted(left),
+            dir_refs=sorted(dircode), publish=publish, depth=depth), indent=1))
+    if problems:
+        print("DRY RUN: would refuse." if not args.apply else "REFUSED: nothing was written.")
+        return 2
+    if not args.apply:
+        print("DRY RUN: nothing was written.")
+        return 0
+    packaging_plan(workers, args.docs_all, True)
+    for old, new, _ in entries:
+        (ROOT / new).parent.mkdir(parents=True, exist_ok=True)
+        git("mv", "--", old, new)  # a directory moves whole on disk, its untracked build outputs with it
+    print("moved %d entries, edited %d files; review `git status --short | head` and the hand-review list, commit."
+          % (len(entries), len(changed)))
+    return 0
+
+
 def show(title, rows, limit):
     print("%s: %d" % (title, len(rows)))
     for row in rows[:limit]:
@@ -863,8 +1138,12 @@ def main():
     ap.add_argument("--quiet", action="store_true", help="counts only: no per-rename and per-rewrite lines")
     ap.add_argument("--report", help="write every list in full to this file (JSON)")
     ap.add_argument("--limit", type=int, default=40, help="lines printed per problem list")
+    ap.add_argument("--packaging", action="store_true",
+                    help="the packaging rule instead of the map: python/ and the wheel build into bindings/")
     args = ap.parse_args()
     workers = args.jobs or cores()
+    if args.packaging:
+        return packaging_main(args, workers)
 
     p = plan(ROOT / args.map, args.allow_split_first, args.skip_missing, workers, args.docs_all,
              record=not args.quiet)

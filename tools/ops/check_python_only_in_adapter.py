@@ -17,6 +17,15 @@ whose CODE, with comments, docstrings and string literals blanked, either
     `import providers.python.x`, `from providers import python`); or
   - names `PythonObject`.
 
+With --adapter-imports it ALSO fails on the import direction (a core file depending on an adapter file): any
+import statement, in code, of a module of bindings/ or providers/python/: `from bindings.x import`,
+`import bindings.x`, `from bindings import x`, and a bare `from x import` / `import x` that the build's include
+roots (`-I . -I bindings`, the binding compile lines) resolve into bindings/ because the repository root has no `x`
+module or package. Not yet in tools/ops/merge_checks.sh: at the head that added it (w7-MOVE-PREP) 335 statements
+fail, every one of them resolved by the Python adapter move (the Python-free targets leave bindings/ for the core
+side, tools/ops/python_adapter_move_map.tsv) except checks/native_tests/neural_entry.mojo's two image-root imports;
+it is wired in when it passes.
+
 There is NO allow list and no baseline: one finding fails. What it does not do (tools/python_free_dirs.sh
 keeps doing it): the boundary naming inside bindings/ and providers/python/, the RUN-module list, the
 "no non-boundary file imports a boundary module" check, and untracked files.
@@ -24,7 +33,7 @@ keeps doing it): the boundary naming inside bindings/ and providers/python/, the
 The files are split over every core (one worker per core from os.cpu_count(), chunks of files); the
 whole read is well under a second.
 
-  python3 tools/ops/check_python_only_in_adapter.py [--root DIR]
+  python3 tools/ops/check_python_only_in_adapter.py [--root DIR] [--adapter-imports]
 """
 import argparse
 import concurrent.futures
@@ -41,6 +50,23 @@ IMPORT_RE = re.compile(
     r"|from[ \t]+(?:std|providers)[ \t]+import\b[^\n]*\bpython\b"
     r"|import[ \t]+[^\n]*(?<![\w.])(?:(?:std\.)?python|providers\.python)(?:\.[\w.]+)?\b)", re.M)
 PYOBJ_RE = re.compile(r"\bPythonObject\b")
+#: The adapter trees as module prefixes (the import-direction finding).
+ADAPTER_DOTTED_RE = re.compile(r"^(?:bindings|providers\.python)(?:\.|$)")
+FROM_STMT_RE = re.compile(r"^[ \t]*from[ \t]+([A-Za-z_][\w.]*)[ \t]+import\b[ \t]*\(?([^\n#]*)")
+IMPORT_STMT_RE = re.compile(r"^[ \t]*import[ \t]+([A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?"
+                            r"(?:[ \t]*,[ \t]*[A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?)*)")
+
+
+def adapter_module(module, names, bare_adapter):
+    """The adapter module an import of `module` (with the imported `names` of a `from` form) reaches, or None.
+    bare_adapter: the first components a bare import resolves into bindings/ (no root module or package)."""
+    if ADAPTER_DOTTED_RE.match(module):
+        return module
+    if module == "providers" and "python" in names:
+        return "providers.python"
+    if module.split(".")[0] in bare_adapter:
+        return "bindings." + module
+    return None
 
 
 def blank_non_code(text):
@@ -75,8 +101,9 @@ def blank_non_code(text):
     return "".join(out)
 
 
-def scan_one(root, rel):
-    """[(rel, line number, what, the original line)] of one file."""
+def scan_one(root, rel, bare_adapter=None):
+    """[(rel, line number, what, the original line)] of one file. bare_adapter (a set, or None for no
+    import-direction check): see adapter_module."""
     try:
         with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as f:
             text = f.read()
@@ -84,7 +111,7 @@ def scan_one(root, rel):
         # a tracked file absent from a sparse checkout: read its staged text
         text = subprocess.run(["git", "-C", root, "show", ":" + rel], capture_output=True, text=True,
                               errors="replace").stdout
-    if "python" not in text and "PythonObject" not in text:
+    if bare_adapter is None and "python" not in text and "PythonObject" not in text:
         return []
     raw = text.splitlines()
     code = blank_non_code(text).splitlines()
@@ -95,21 +122,52 @@ def scan_one(root, rel):
             what = "imports Python"
         elif PYOBJ_RE.search(line):
             what = "names PythonObject"
+        elif bare_adapter is not None:
+            m = FROM_STMT_RE.match(line)
+            mods = []
+            if m:
+                names = [n.split()[0] for n in m.group(2).replace(")", " ").split(",") if n.strip()]
+                mods = [adapter_module(m.group(1), names, bare_adapter)]
+            else:
+                m = IMPORT_STMT_RE.match(line)
+                if m:
+                    mods = [adapter_module(part.split()[0], [], bare_adapter) for part in m.group(1).split(",")]
+            mods = [x for x in mods if x]
+            if mods:
+                what = "imports the adapter (%s)" % ", ".join(mods)
         if what:
             hits.append((rel, k + 1, what, raw[k].strip()))
     return hits
 
 
-def scan_chunk(root, rels):
+def scan_chunk(root, rels, bare_adapter=None):
     out = []
     for rel in rels:
-        out.extend(scan_one(root, rel))
+        out.extend(scan_one(root, rel, bare_adapter))
     return out
+
+
+def bare_adapter_names(files):
+    """First components a bare `from x import` resolves into bindings/: a bindings/ module or package name with no
+    module or package of that name at the repository root (the root comes first among the include roots)."""
+    root_names, adapter_names = set(), set()
+    for f in files:
+        parts = f.split("/")
+        if len(parts) == 1:
+            if f.endswith(".mojo"):
+                root_names.add(parts[0][:-len(".mojo")])
+        else:
+            root_names.add(parts[0])
+        if parts[0] == "bindings" and len(parts) >= 2 and f.endswith(".mojo"):
+            adapter_names.add(parts[1][:-len(".mojo")] if len(parts) == 2 else parts[1])
+    return adapter_names - root_names
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=None, help="the worktree root (default: this script's checkout)")
+    ap.add_argument("--adapter-imports", action="store_true",
+                    help="also fail on a file outside the adapter importing a module of bindings/ or providers/python/")
     args = ap.parse_args()
     root = args.root or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     try:
@@ -120,24 +178,27 @@ def main():
     except (OSError, subprocess.CalledProcessError) as e:
         print("check_python_only_in_adapter: git failed: %s" % e, file=sys.stderr)
         return 2
-    files = sorted(f for f in files if f and not f.startswith(EXEMPT_PREFIXES))
+    every = [f for f in files if f]
+    bare = bare_adapter_names(every) if args.adapter_imports else None
+    files = sorted(f for f in every if not f.startswith(EXEMPT_PREFIXES))
     workers = max(1, os.cpu_count() or 1)
     size = max(1, (len(files) + workers - 1) // workers)
     chunks = [files[i:i + size] for i in range(0, len(files), size)]
     hits = []
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
-        for part in pool.map(scan_chunk, [root] * len(chunks), chunks):
+        for part in pool.map(scan_chunk, [root] * len(chunks), chunks, [bare] * len(chunks)):
             hits.extend(part)
     hits.sort()
     if hits:
         names = sorted({h[0] for h in hits})
         print("check_python_only_in_adapter: %d lines in %d files outside bindings/ and providers/python/ "
-              "(tests/, bench/, experiments/ exempt) import Python or name PythonObject:" % (len(hits), len(names)))
+              "(tests/, bench/, experiments/ exempt) import Python or name PythonObject%s:"
+              % (len(hits), len(names), " or import the adapter" if bare is not None else ""))
         for rel, line, what, src in hits:
             print("  %s:%d: %s: %s" % (rel, line, what, src))
         return 1
     print("check_python_only_in_adapter: %d tracked Mojo files outside the adapter read; none imports Python or "
-          "names PythonObject" % len(files))
+          "names PythonObject%s" % (len(files), "; none imports the adapter" if bare is not None else ""))
     return 0
 
 

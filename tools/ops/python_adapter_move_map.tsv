@@ -1,6 +1,6 @@
-# python adapter move map at aa524dbc7e Merge remote-tracking branch 'origin/lane/post091-next' into lane/typed-core-L1; 6611 Mojo files, 1394 name Python; sweep table: python_adapter_file_sweep at aa524dbc7e (Merge remote-tracking branch 'origin/
+# python adapter move map at 02d2bc21bd Merge remote-tracking branch 'origin/lane/typed-core-L10' into lane/post091-nex; 6634 Mojo files, 1402 name Python; sweep table: python_adapter_file_sweep at 02d2bc21bd (Merge remote-tracking branch 'origin/
 # written by tools/ops/gen_python_adapter_move_map.py (rule: tools/ops/move_python_adapter_files.py); never edit by hand
-# counts: bench stay 1; bindings move 158; bindings split-first 33; bindings stay 1014; experiments stay 2; providers/python move 288; providers/python stay 1; tests stay 61
+# counts: bench stay 1; bindings move 160; bindings split-first 1; bindings stay 1054; experiments stay 2; providers/python move 288; providers/python stay 1; tests stay 61
 path	action	destination	class	families	reason
 bench/extratrees_sklearn_interleaved.mojo	stay	-	WORK	-	not the library (bench/): stays; its imports follow
 bindings/_mojolearn.mojo	stay	-	THIN	shared	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
@@ -166,7 +166,7 @@ bindings/_mojolearn_x_survx.mojo	stay	-	ADAPTER	survx	image root: the build read
 bindings/_mojolearn_x_survx_host.mojo	stay	-	ADAPTER	survx	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
 bindings/_mojolearn_x_survx_rsf.mojo	stay	-	ADAPTER	survx	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
 bindings/_mojolearn_x_survx_rsf_host.mojo	stay	-	ADAPTER	survx	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
-bindings/_mojolearn_x_tokenizer.mojo	stay	-	THIN	tokenizer	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
+bindings/_mojolearn_x_tokenizer.mojo	stay	-	ADAPTER	tokenizer	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
 bindings/_mojolearn_x_trees.mojo	stay	-	ADAPTER	trees	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
 bindings/_mojolearn_x_trees_host.mojo	stay	-	ADAPTER	trees	image root: the build reads it only here (merged_bindings.binding_names, the generated entry `from <name> import build_<name>` under -I bindings)
 bindings/admitted_buffer_pin_owner_unpack.mojo	stay	-	IMPORTS-ADAPTER	fft,mcrisk,neuralops,nlme,pde,pharmadev,pkpd,shared,signal,statespace	needs Python: already in the adapter tree
@@ -185,29 +185,29 @@ bindings/agglo_native_boundary_door.mojo	stay	-	ADAPTER	cluster,shared	needs Pyt
 bindings/als_keys_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/als_native_door.mojo	stay	-	ADAPTER	decomp	needs Python: already in the adapter tree
 bindings/als_run.mojo	move	core/als_run.mojo	PYFREE	decomp,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,shared
-bindings/apple_fast_bf16_public_door.mojo	split-first	-	WORK	linalg	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
-bindings/archive_npz_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/apple_fast_bf16_public_door.mojo	stay	-	ADAPTER	linalg	needs Python: already in the adapter tree
+bindings/archive_npz_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/archive_schema_native_door.mojo	stay	-	ADAPTER	kernel,shared	needs Python: already in the adapter tree
 bindings/archive_x_ann_entry.mojo	move	x_ann/archive_x_ann_entry.mojo	PYFREE	cluster	Python-free: leaves the adapter tree; only family cluster reaches it; 2 Python-free neighbours in x_ann/
 bindings/arena_array_metadata_pack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/arena_buffer_copy_pack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/arena_buffer_copy_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/arena_cache_binding_pack.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
-bindings/arena_cache_binding_unpack.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
-bindings/arena_cache_get_door.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
-bindings/arena_cache_get_run.mojo	move	core/arena_cache_get_run.mojo	PYFREE	prep,shared	Python-free: leaves the adapter tree; shared core: reached by prep,shared
+bindings/arena_cache_binding_pack.mojo	stay	-	ADAPTER	linear,prep,shared	needs Python: already in the adapter tree
+bindings/arena_cache_binding_unpack.mojo	stay	-	ADAPTER	linear,prep,shared	needs Python: already in the adapter tree
+bindings/arena_cache_get_door.mojo	stay	-	ADAPTER	linear,prep,shared	needs Python: already in the adapter tree
+bindings/arena_cache_get_run.mojo	move	core/arena_cache_get_run.mojo	PYFREE	linear,prep,shared	Python-free: leaves the adapter tree; shared core: reached by linear,prep,shared
 bindings/arena_cache_lifecycle_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/arena_cache_release_door.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
+bindings/arena_cache_release_door.mojo	stay	-	ADAPTER	linear,prep,shared	needs Python: already in the adapter tree
 bindings/arena_cache_run.mojo	move	core/arena_cache_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,series,shared,signal,statespace,stats,survival,survx,trees
-bindings/arena_cache_stats_pack.mojo	stay	-	THIN	prep,shared	needs Python: already in the adapter tree
-bindings/arena_cache_stats_unpack.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
-bindings/arena_cache_upload_door.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
+bindings/arena_cache_stats_pack.mojo	stay	-	THIN	linear,prep,shared	needs Python: already in the adapter tree
+bindings/arena_cache_stats_unpack.mojo	stay	-	ADAPTER	linear,prep,shared	needs Python: already in the adapter tree
+bindings/arena_cache_upload_door.mojo	stay	-	ADAPTER	linear,prep,shared	needs Python: already in the adapter tree
 bindings/arena_materialize_native_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/arena_materialize_run.mojo	move	core/arena_materialize_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees
 bindings/arena_owner_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/arena_prog_native_door.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/arena_prog_run.mojo	move	core/arena_prog_run.mojo	PYFREE	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees
-bindings/arena_resident_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
+bindings/arena_resident_native_door.mojo	stay	-	ADAPTER	linear,shared	needs Python: already in the adapter tree
 bindings/arena_resident_plan_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/arena_resident_rows_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/arena_rows_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
@@ -248,12 +248,13 @@ bindings/causal_ipw_door.mojo	stay	-	ADAPTER	causal	needs Python: already in the
 bindings/causal_keys_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/causal_lm_construct_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/causal_lm_construct_run.mojo	move	core/causal_lm_construct_run.mojo	PYFREE	neural,shared	Python-free: leaves the adapter tree; shared core: reached by neural,shared
-bindings/causal_lm_public_door.mojo	split-first	-	WORK	neural,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/causal_lm_public_door.mojo	stay	-	REVIEWED-ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/causal_match_door.mojo	stay	-	ADAPTER	causal	needs Python: already in the adapter tree
 bindings/causal_members_unpack.mojo	stay	-	ADAPTER	causal	needs Python: already in the adapter tree
 bindings/causal_model_config_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/causal_model_config_run.mojo	move	core/causal_model_config_run.mojo	PYFREE	neural,shared	Python-free: leaves the adapter tree; shared core: reached by neural,shared
-bindings/causal_operation_owner_door.mojo	split-first	-	WORK	neural,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/causal_operation_owner_door.mojo	stay	-	REVIEWED-ADAPTER	neural,shared	needs Python: already in the adapter tree
+bindings/causal_state_storage_pack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/causal_unpack.mojo	stay	-	ADAPTER	causal	needs Python: already in the adapter tree
 bindings/causal_uplift_door.mojo	stay	-	ADAPTER	causal	needs Python: already in the adapter tree
 bindings/cfb_agglo_door.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
@@ -290,7 +291,7 @@ bindings/classical_metrics_door.mojo	stay	-	ADAPTER	metrics,shared	needs Python:
 bindings/classical_native_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/classical_native_run.mojo	move	core/classical_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/classical_pandas_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/classical_parallel_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/classical_parallel_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/classical_public_attribute_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/classical_trees_door.mojo	stay	-	ADAPTER	trees	needs Python: already in the adapter tree
 bindings/classical_validate_run.mojo	move	core/classical_validate_run.mojo	PYFREE	cluster,decomp,kernel,linear,neural,shared,trees	Python-free: leaves the adapter tree; shared core: reached by cluster,decomp,kernel,linear,neural,shared,trees
@@ -311,16 +312,16 @@ bindings/cluster_side_records_pack.mojo	stay	-	ADAPTER	cluster,shared	needs Pyth
 bindings/cluster_side_records_unpack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,shared	needs Python: already in the adapter tree
 bindings/conformal_array_door.mojo	stay	-	ADAPTER	conformal	needs Python: already in the adapter tree
 bindings/conformal_column_door.mojo	stay	-	ADAPTER	conformal	needs Python: already in the adapter tree
-bindings/conformal_estimator_door.mojo	split-first	-	WORK	conformal	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/conformal_estimator_door.mojo	stay	-	REVIEWED-ADAPTER	conformal	needs Python: already in the adapter tree
 bindings/conformal_family_door.mojo	stay	-	ADAPTER	conformal	needs Python: already in the adapter tree
 bindings/conformal_unpack.mojo	stay	-	ADAPTER	conformal	needs Python: already in the adapter tree
 bindings/cpython_borrowed_pack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/cpython_borrowed_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/cpython_layout.mojo	move	core/cpython_layout.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees
+bindings/cpython_layout.mojo	move	core/cpython_layout.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees
 bindings/cpython_utf8_unpack.mojo	stay	-	ADAPTER	chem,cluster,decomp,kernel,neural,prep,shared,stats,trees	needs Python: already in the adapter tree
 bindings/cross_vendor_admission_pack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/cross_vendor_admission_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
-bindings/cross_vendor_native_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/cross_vendor_native_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/cross_vendor_native_run.mojo	move	core/cross_vendor_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/dbscan_core_device_pack.mojo	stay	-	ADAPTER	cluster	needs Python: already in the adapter tree
 bindings/dbscan_core_device_unpack.mojo	stay	-	ADAPTER	cluster	needs Python: already in the adapter tree
@@ -333,7 +334,7 @@ bindings/decomp_csr_door.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already
 bindings/decomp_csr_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/decomp_device_route_door.mojo	stay	-	ADAPTER	cluster,decomp,kernel,shared	needs Python: already in the adapter tree
 bindings/decomp_inputs_unpack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,shared	needs Python: already in the adapter tree
-bindings/decomp_kit_native_door.mojo	split-first	-	WORK	decomp,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/decomp_kit_native_door.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/decomp_kit_run.mojo	move	core/decomp_kit_run.mojo	PYFREE	decomp,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,shared
 bindings/decomp_native_door.mojo	stay	-	ADAPTER	decomp	needs Python: already in the adapter tree
 bindings/decomp_owner_common_unpack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,shared	needs Python: already in the adapter tree
@@ -391,7 +392,7 @@ bindings/gbdt_fit_boundary_unpack.mojo	stay	-	ADAPTER	shared,trees	needs Python:
 bindings/gbdt_importances_pack.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/generation_buffers_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/generator_device_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/generator_draw_native_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
+bindings/generator_draw_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/generator_state_native_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/generator_state_native_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/geostat_door.mojo	stay	-	ADAPTER	geostat	needs Python: already in the adapter tree
@@ -400,7 +401,7 @@ bindings/gp_class_table_boundary_unpack.mojo	stay	-	ADAPTER	kernel,shared	needs 
 bindings/gp_classifier_native_door.mojo	stay	-	ADAPTER	kernel,shared	needs Python: already in the adapter tree
 bindings/gp_common_native_pack.mojo	stay	-	ADAPTER	kernel,shared	needs Python: already in the adapter tree
 bindings/gp_common_native_unpack.mojo	stay	-	ADAPTER	kernel,shared	needs Python: already in the adapter tree
-bindings/gp_fp_words_unpack.mojo	split-first	-	WORK	kernel,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/gp_fp_words_unpack.mojo	stay	-	ADAPTER	kernel,shared	needs Python: already in the adapter tree
 bindings/gp_host_predict_pack.mojo	stay	-	ADAPTER	kernel	needs Python: already in the adapter tree
 bindings/gp_kernel_cache_boundary_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/gp_kernel_public_native_door.mojo	stay	-	THIN	cluster,kernel,shared	needs Python: already in the adapter tree
@@ -434,7 +435,7 @@ bindings/hdbscan_query_boundary_unpack.mojo	stay	-	ADAPTER	cluster,shared	needs 
 bindings/holtwinters_host_predict_run.mojo	move	holtwinters/holtwinters_host_predict_run.mojo	PYFREE	series	Python-free: leaves the adapter tree; only family series reaches it; 2 Python-free neighbours in holtwinters/
 bindings/host_archive_helpers_door.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/host_archive_lifetime_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/host_archive_native_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/host_archive_native_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
 bindings/host_archive_predict_native_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/host_archive_predict_native_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/host_array_native_pack.mojo	stay	-	ADAPTER	causal,cluster,conformal,decomp,geostat,kernel,linalg,linear,metrics,mixedmodels,neural,prep,seqmc,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
@@ -461,13 +462,13 @@ bindings/host_inference_state_unpack.mojo	stay	-	ADAPTER	linear,shared	needs Pyt
 bindings/host_input_native_door.mojo	stay	-	ADAPTER	kernel,linear,shared,trees	needs Python: already in the adapter tree
 bindings/host_kde_bandwidth_native_unpack.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
 bindings/host_kde_fit_native_door.mojo	stay	-	ADAPTER	kernel,shared	needs Python: already in the adapter tree
-bindings/host_kde_native_pack.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/host_kde_native_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/host_kernel_inference_native_unpack.mojo	stay	-	ADAPTER	kernel,linear,shared	needs Python: already in the adapter tree
 bindings/host_knn_predict_native_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/host_logistic_native_door.mojo	stay	-	THIN	kernel,linear,shared	needs Python: already in the adapter tree
 bindings/host_logistic_query_boundary_pack.mojo	stay	-	ADAPTER	linear,shared	needs Python: already in the adapter tree
 bindings/host_logistic_run.mojo	move	core/host_logistic_run.mojo	PYFREE	kernel,linear,shared	Python-free: leaves the adapter tree; shared core: reached by kernel,linear,shared
-bindings/host_metrics_index_unpack.mojo	stay	-	ADAPTER	decomp,metrics,shared	needs Python: already in the adapter tree
+bindings/host_metrics_index_unpack.mojo	stay	-	ADAPTER	decomp,metrics	needs Python: already in the adapter tree
 bindings/host_projection_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/host_rest_keys_unpack.mojo	stay	-	ADAPTER	astro,causal,cluster,conformal,decomp,geostat,image,kernel,linalg,linear,medimg,metrics,mixedmodels,neural,nlme,optimize,portfolio,prep,seqmc,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/host_solver_index_unpack.mojo	stay	-	ADAPTER	cluster,linear	needs Python: already in the adapter tree
@@ -480,11 +481,14 @@ bindings/host_tree_native_door.mojo	stay	-	ADAPTER	shared,trees	needs Python: al
 bindings/hotpath_device_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/hotpath_helpers_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/iforest_public_lifecycle_pack.mojo	stay	-	ADAPTER	trees	needs Python: already in the adapter tree
+bindings/image_identity_entry_unpack.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
+bindings/image_identity_pack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,linalg,linear,neural,prep,shared,tokenizer,trees	needs Python: already in the adapter tree
 bindings/ipca_descriptor_boundary_door.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/ipca_keys_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/ipca_native_door.mojo	stay	-	ADAPTER	decomp	needs Python: already in the adapter tree
 bindings/ipca_owner_boundary_door.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/ivf_device_run.mojo	move	ivf/ivf_device_run.mojo	PYFREE	cluster	Python-free: leaves the adapter tree; only family cluster reaches it; 5 Python-free neighbours in ivf/
+bindings/ivf_held_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/ivf_host_search_door.mojo	stay	-	ADAPTER	cluster	needs Python: already in the adapter tree
 bindings/ivf_index_arrays_unpack.mojo	stay	-	ADAPTER	cluster	needs Python: already in the adapter tree
 bindings/ivf_ops_native_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
@@ -527,11 +531,12 @@ bindings/labels_native_entry_pack.mojo	stay	-	ADAPTER	shared	needs Python: alrea
 bindings/labels_score_boundary_door.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/labels_stat_boundary_pack.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/lda_native_door.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
-bindings/linalg_decomp_dev_door.mojo	split-first	-	WORK	decomp,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/linalg_decomp_dev_door.mojo	stay	-	THIN	decomp,shared	needs Python: already in the adapter tree
 bindings/linalg_decomp_native_pack.mojo	stay	-	THIN	decomp	needs Python: already in the adapter tree
 bindings/linalg_decomp_native_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/linalg_decomp_run.mojo	move	core/linalg_decomp_run.mojo	PYFREE	decomp,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,shared
 bindings/linalg_dev_arrays_unpack.mojo	stay	-	THIN	decomp,linalg,neural,shared	needs Python: already in the adapter tree
+bindings/linalg_dev_out_run.mojo	move	core/linalg_dev_out_run.mojo	PYFREE	linalg,neural,shared	Python-free: leaves the adapter tree; shared core: reached by linalg,neural,shared
 bindings/linalg_keys_unpack.mojo	stay	-	ADAPTER	astro,decomp,image,linalg,medimg,neural,nlme,optimize,portfolio,shared,survx	needs Python: already in the adapter tree
 bindings/linalg_native_door.mojo	stay	-	ADAPTER	linalg,shared	needs Python: already in the adapter tree
 bindings/linalg_ops_buffers_run.mojo	move	core/linalg_ops_buffers_run.mojo	PYFREE	linalg,neural,shared	Python-free: leaves the adapter tree; shared core: reached by linalg,neural,shared
@@ -564,7 +569,7 @@ bindings/logistic_query_boundary_unpack.mojo	stay	-	ADAPTER	linear	needs Python:
 bindings/logistic_state_boundary_unpack.mojo	stay	-	ADAPTER	causal,linear,shared	needs Python: already in the adapter tree
 bindings/lowbit_keys_unpack.mojo	stay	-	ADAPTER	linalg,shared	needs Python: already in the adapter tree
 bindings/lowbit_weight_run.mojo	move	core/lowbit_weight_run.mojo	PYFREE	linalg,shared	Python-free: leaves the adapter tree; shared core: reached by linalg,shared
-bindings/lr_schedule_block_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
+bindings/lr_schedule_block_door.mojo	stay	-	ADAPTER	linear,neural,shared	needs Python: already in the adapter tree
 bindings/mamba_public_native_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/mani_decomp_native_door.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/mani_decomp_run.mojo	move	core/mani_decomp_run.mojo	PYFREE	decomp,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,shared
@@ -587,9 +592,9 @@ bindings/maxabs_native_door.mojo	stay	-	ADAPTER	prep	needs Python: already in th
 bindings/mcd_keys_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/mcd_native_door.mojo	stay	-	ADAPTER	decomp	needs Python: already in the adapter tree
 bindings/mcd_run.mojo	move	core/mcd_run.mojo	PYFREE	decomp,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,shared
-bindings/mcls_classify_door.mojo	split-first	-	WORK	metrics,neural,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/mcls_classify_door.mojo	stay	-	REVIEWED-ADAPTER	metrics,neural,shared	needs Python: already in the adapter tree
 bindings/mcls_classify_run.mojo	move	core/mcls_classify_run.mojo	PYFREE	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees
-bindings/mcls_cluster_door.mojo	stay	-	ADAPTER	cluster,decomp,kernel,metrics,neural,shared	needs Python: already in the adapter tree
+bindings/mcls_cluster_door.mojo	stay	-	THIN	cluster,decomp,kernel,metrics,neural,shared	needs Python: already in the adapter tree
 bindings/mcls_common_run.mojo	move	core/mcls_common_run.mojo	PYFREE	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees
 bindings/mcls_common_unpack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,metrics,neural,shared	needs Python: already in the adapter tree
 bindings/mcls_ranking_door.mojo	split-first	-	WORK	metrics,neural,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
@@ -635,6 +640,7 @@ bindings/metrics_native_support_door.mojo	stay	-	ADAPTER	causal,cluster,decomp,k
 bindings/metrics_params_unpack.mojo	stay	-	ADAPTER	metrics,shared	needs Python: already in the adapter tree
 bindings/metrics_program_door.mojo	stay	-	THIN	cluster,decomp,kernel,linear,metrics,neural,shared	needs Python: already in the adapter tree
 bindings/metrics_program_pack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,metrics,neural,shared	needs Python: already in the adapter tree
+bindings/metrics_r2_key_unpack.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/metrics_reg_door.mojo	stay	-	ADAPTER	cluster,decomp,kernel,metrics,neural,shared	needs Python: already in the adapter tree
 bindings/metrics_reg_run.mojo	move	core/metrics_reg_run.mojo	PYFREE	cluster,decomp,kernel,metrics,neural,shared,trees	Python-free: leaves the adapter tree; shared core: reached by cluster,decomp,kernel,metrics,neural,shared,trees
 bindings/metrics_slot_door.mojo	stay	-	ADAPTER	cluster,decomp,kernel,metrics,neural,shared	needs Python: already in the adapter tree
@@ -676,8 +682,9 @@ bindings/msel_inputs_run.mojo	move	core/msel_inputs_run.mojo	PYFREE	astro,bayes,
 bindings/msel_inputs_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/msel_json_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/msel_json_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
+bindings/msel_label_columns_run.mojo	move	core/msel_label_columns_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/msel_member_device_unpack.mojo	stay	-	ADAPTER	linear,shared	needs Python: already in the adapter tree
-bindings/msel_member_units_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree; THIN with a typed data pass (3): its pass belongs in RUN
+bindings/msel_member_units_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/msel_parallel_wire_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/msel_parallel_wire_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/msel_parallel_witness_pack.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
@@ -688,7 +695,7 @@ bindings/msel_public_metadata_pack.mojo	stay	-	ADAPTER	shared	needs Python: alre
 bindings/msel_public_metadata_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/msel_scope_rows_door.mojo	stay	-	ADAPTER	linear,shared	needs Python: already in the adapter tree
 bindings/msel_scorer_native_door.mojo	stay	-	ADAPTER	linear,shared	needs Python: already in the adapter tree
-bindings/msel_search_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/msel_search_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/msel_search_state_door.mojo	stay	-	ADAPTER	linear,shared	needs Python: already in the adapter tree
 bindings/msel_search_stats_run.mojo	move	core/msel_search_stats_run.mojo	PYFREE	shared,trees	Python-free: leaves the adapter tree; shared core: reached by shared,trees
 bindings/msel_split_door.mojo	stay	-	ADAPTER	linear,shared	needs Python: already in the adapter tree
@@ -717,7 +724,7 @@ bindings/native_idna_door.mojo	stay	-	THIN	cluster,neural,shared	needs Python: a
 bindings/native_instance_item_pack.mojo	stay	-	ADAPTER	chem,cluster,decomp,kernel,linalg,linear,neural,nlme,prep,shared,stats,trees	needs Python: already in the adapter tree
 bindings/native_json_door.mojo	stay	-	ADAPTER	cluster,neural,shared	needs Python: already in the adapter tree
 bindings/native_keys_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/native_loaded_module_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	needs Python: already in the adapter tree
+bindings/native_loaded_module_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/native_mode_recipe_pack.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/native_model_records_run.mojo	move	core/native_model_records_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees
 bindings/native_numpy_metadata_pack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
@@ -727,23 +734,23 @@ bindings/native_operation_names_unpack.mojo	stay	-	ADAPTER	cluster,decomp,kernel
 bindings/native_ops_key_ann_unpack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,shared	needs Python: already in the adapter tree
 bindings/native_owner_lifetime_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/native_owner_registry_pack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/native_owner_registry_run.mojo	move	core/native_owner_registry_run.mojo	PYFREE	decomp,kernel,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,kernel,shared
+bindings/native_owner_registry_run.mojo	move	core/native_owner_registry_run.mojo	PYFREE	decomp,kernel,neural,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,kernel,neural,shared
 bindings/native_owner_registry_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/native_posix_transport_run.mojo	move	core/native_posix_transport_run.mojo	PYFREE	bayes,cluster,neural,optimize,portfolio,seqmc,shared,survx	Python-free: leaves the adapter tree; shared core: reached by bayes,cluster,neural,optimize,portfolio,seqmc,shared,survx
 bindings/native_posix_transport_unpack.mojo	stay	-	ADAPTER	cluster,neural,shared	needs Python: already in the adapter tree
 bindings/native_prepared_owner_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/native_process_pool_door.mojo	split-first	-	WORK	cluster,neural,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/native_process_pool_door.mojo	stay	-	REVIEWED-ADAPTER	cluster,neural,shared	needs Python: already in the adapter tree
 bindings/native_process_pool_run.mojo	move	core/native_process_pool_run.mojo	PYFREE	cluster,neural,shared	Python-free: leaves the adapter tree; shared core: reached by cluster,neural,shared
 bindings/native_process_pool_type_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/native_process_wire_door.mojo	stay	-	ADAPTER	cluster,neural,shared	needs Python: already in the adapter tree
-bindings/native_resident_capsule_pack.mojo	stay	-	ADAPTER	decomp,shared,survx	needs Python: already in the adapter tree
+bindings/native_resident_capsule_pack.mojo	stay	-	ADAPTER	survx	needs Python: already in the adapter tree
 bindings/native_resident_capsule_run.mojo	move	core/native_resident_capsule_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees
 bindings/native_resident_capsule_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/native_scalar_decode_unpack.mojo	stay	-	ADAPTER	astro,causal,cluster,decomp,image,kernel,linalg,linear,medimg,metrics,mixedmodels,neural,nlme,optimize,portfolio,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/native_scalar_promotion_run.mojo	move	core/native_scalar_promotion_run.mojo	PYFREE	causal,kernel,linear,neural,shared	Python-free: leaves the adapter tree; shared core: reached by causal,kernel,linear,neural,shared
 bindings/native_scalar_promotion_unpack.mojo	stay	-	ADAPTER	causal,kernel,linear,neural,shared	needs Python: already in the adapter tree
 bindings/native_torch_admission_door.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/native_transport_door.mojo	split-first	-	WORK	cluster,neural,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/native_transport_door.mojo	stay	-	REVIEWED-ADAPTER	cluster,neural,shared	needs Python: already in the adapter tree
 bindings/native_transport_run.mojo	move	core/native_transport_run.mojo	PYFREE	cluster,neural,shared	Python-free: leaves the adapter tree; shared core: reached by cluster,neural,shared
 bindings/native_type_module_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/native_typed_context_pack.mojo	stay	-	ADAPTER	causal,linear,neural,prep,shared,trees	needs Python: already in the adapter tree
@@ -755,13 +762,13 @@ bindings/nearest_centroid_provider_unpack.mojo	stay	-	ADAPTER	cluster,kernel,sha
 bindings/neighbor_query_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/neighbors_ann_native_door.mojo	stay	-	THIN	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/neighbors_ann_query_native_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
-bindings/neighbors_fp_knn_door.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
+bindings/neighbors_fp_knn_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/neighbors_fp_radius_door.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
 bindings/neighbors_graph_native_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
-bindings/neighbors_knn_native_door.mojo	stay	-	THIN	cluster,shared	needs Python: already in the adapter tree
+bindings/neighbors_knn_native_door.mojo	stay	-	THIN	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/neighbors_local_native_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/neighbors_lp_query_unpack.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
-bindings/neighbors_metric_refusals_door.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
+bindings/neighbors_metric_refusals_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/neighbors_native_pack.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
 bindings/neighbors_native_unpack.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
 bindings/neighbors_semi_native_door.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
@@ -781,7 +788,7 @@ bindings/nmf_native_door.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already
 bindings/nn_optim_compile_pack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
 bindings/nn_pgseq_compile_pack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
 bindings/normal_dist_helpers_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/normal_dist_helpers_run.mojo	move	core/normal_dist_helpers_run.mojo	PYFREE	causal,mixedmodels,shared,survival,survx	Python-free: leaves the adapter tree; shared core: reached by causal,mixedmodels,shared,survival,survx
+bindings/normal_dist_helpers_run.mojo	move	core/normal_dist_helpers_run.mojo	PYFREE	causal,mixedmodels,shared,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by causal,mixedmodels,shared,survival,survx,trees
 bindings/numeric_profile_mask_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/numeric_profile_native_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/ocsvm_provider_unpack.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
@@ -810,29 +817,29 @@ bindings/operation_names_xc.mojo	move	core/operation_names_xc.mojo	PYFREE	cluste
 bindings/optics_fit_boundary_door.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
 bindings/optimize_door.mojo	stay	-	ADAPTER	optimize,portfolio,survx	needs Python: already in the adapter tree
 bindings/optimize_usermodel_door.mojo	stay	-	ADAPTER	optimize,portfolio,survx	needs Python: already in the adapter tree
-bindings/optimizer_admission_door.mojo	stay	-	ADAPTER	decomp,linalg,neural,prep,shared	needs Python: already in the adapter tree
-bindings/optimizer_container_boundary_pack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
-bindings/optimizer_container_boundary_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
-bindings/optimizer_descriptor_boundary_door.mojo	stay	-	ADAPTER	decomp,linalg,neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_admission_door.mojo	stay	-	ADAPTER	decomp,linalg,linear,neural,prep,shared	needs Python: already in the adapter tree
+bindings/optimizer_container_boundary_pack.mojo	stay	-	ADAPTER	linear,neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_container_boundary_unpack.mojo	stay	-	ADAPTER	linear,neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_descriptor_boundary_door.mojo	stay	-	ADAPTER	decomp,linalg,linear,neural,shared	needs Python: already in the adapter tree
 bindings/optimizer_device_array_door.mojo	stay	-	THIN	decomp,linalg,neural,shared	needs Python: already in the adapter tree
 bindings/optimizer_device_native_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
-bindings/optimizer_keys_unpack.mojo	stay	-	ADAPTER	decomp,linalg,neural,prep,shared	needs Python: already in the adapter tree
+bindings/optimizer_keys_unpack.mojo	stay	-	ADAPTER	decomp,linalg,linear,neural,prep,shared	needs Python: already in the adapter tree
 bindings/optimizer_native_router_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/optimizer_owner_boundary_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/optimizer_owner_boundary_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
-bindings/optimizer_public_door.mojo	stay	-	THIN	neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_owner_boundary_unpack.mojo	stay	-	ADAPTER	linear,neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_public_door.mojo	stay	-	THIN	linear,neural,shared	needs Python: already in the adapter tree
 bindings/optimizer_public_words_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/optimizer_real_unpack.mojo	stay	-	THIN	decomp,linalg,neural,shared	needs Python: already in the adapter tree
-bindings/optimizer_scalar_boundary_unpack.mojo	stay	-	ADAPTER	decomp,linalg,neural,shared	needs Python: already in the adapter tree
-bindings/optimizer_schedule_native_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_real_unpack.mojo	stay	-	THIN	decomp,linalg,linear,neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_scalar_boundary_unpack.mojo	stay	-	ADAPTER	decomp,linalg,linear,neural,shared	needs Python: already in the adapter tree
+bindings/optimizer_schedule_native_door.mojo	stay	-	ADAPTER	linear,neural,shared	needs Python: already in the adapter tree
 bindings/p3_array_arena_records_run.mojo	move	core/p3_array_arena_records_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees
 bindings/p3_array_arena_records_unpack.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/p3_guard_records_unpack.mojo	stay	-	ADAPTER	decomp,linalg,neural,prep,shared	needs Python: already in the adapter tree
+bindings/p3_guard_records_unpack.mojo	stay	-	ADAPTER	decomp,linalg,linear,neural,prep,shared	needs Python: already in the adapter tree
 bindings/p3_labels_metrics_native_door.mojo	stay	-	THIN	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/p3_linear_helpers_pack.mojo	stay	-	ADAPTER	kernel,linear,shared	needs Python: already in the adapter tree
-bindings/p3_lm_tokenizer_cpython_unpack.mojo	stay	-	ADAPTER	neural,shared,tokenizer	needs Python: already in the adapter tree
-bindings/p3_numpy_types_pack.mojo	stay	-	ADAPTER	decomp,linalg,neural,prep,shared	needs Python: already in the adapter tree
-bindings/p3_numpy_types_unpack.mojo	stay	-	ADAPTER	decomp,linalg,neural,prep,shared	needs Python: already in the adapter tree
+bindings/p3_lm_tokenizer_cpython_unpack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
+bindings/p3_numpy_types_pack.mojo	stay	-	ADAPTER	decomp,linalg,linear,neural,prep,shared	needs Python: already in the adapter tree
+bindings/p3_numpy_types_unpack.mojo	stay	-	ADAPTER	decomp,linalg,linear,neural,prep,shared	needs Python: already in the adapter tree
 bindings/p3_prep_fitted_unpack.mojo	stay	-	ADAPTER	prep,shared,stats	needs Python: already in the adapter tree
 bindings/p3nc_fitted_freeze_pack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,neural,shared	needs Python: already in the adapter tree
 bindings/p3nc_fitted_freeze_unpack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,neural,shared	needs Python: already in the adapter tree
@@ -844,11 +851,11 @@ bindings/parallel_base_entry_device.mojo	move	core/parallel_base_entry_device.mo
 bindings/parallel_base_entry_host.mojo	move	core/parallel_base_entry_host.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/parallel_byte_native_door.mojo	stay	-	THIN	neural,shared	needs Python: already in the adapter tree
 bindings/parallel_byte_native_run.mojo	move	core/parallel_byte_native_run.mojo	PYFREE	neural,shared	Python-free: leaves the adapter tree; shared core: reached by neural,shared
-bindings/parallel_causal_native_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/parallel_causal_native_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/parallel_causal_native_run.mojo	move	core/parallel_causal_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
-bindings/parallel_cv_native_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/parallel_cv_native_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/parallel_cv_native_run.mojo	move	core/parallel_cv_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
-bindings/parallel_forecast_native_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/parallel_forecast_native_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/parallel_forecast_native_run.mojo	move	core/parallel_forecast_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/parallel_ivf_entry_device.mojo	move	ivf/parallel_ivf_entry_device.mojo	PYFREE	cluster	Python-free: leaves the adapter tree; only family cluster reaches it; 3 Python-free neighbours in ivf/
 bindings/parallel_ivf_entry_host.mojo	move	ivf/parallel_ivf_entry_host.mojo	PYFREE	cluster	Python-free: leaves the adapter tree; only family cluster reaches it; 3 Python-free neighbours in ivf/
@@ -856,18 +863,18 @@ bindings/parallel_keys_unpack.mojo	stay	-	ADAPTER	cluster,neural,shared	needs Py
 bindings/parallel_mlp_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/parallel_mlp_native_run.mojo	move	core/parallel_mlp_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/parallel_neighbor_worker_door.mojo	stay	-	THIN	cluster,shared	needs Python: already in the adapter tree
-bindings/parallel_neighbor_worker_run.mojo	move	core/parallel_neighbor_worker_run.mojo	PYFREE	cluster,shared	Python-free: leaves the adapter tree; shared core: reached by cluster,shared
+bindings/parallel_neighbor_worker_run.mojo	move	core/parallel_neighbor_worker_run.mojo	PYFREE	cluster,kernel,shared	Python-free: leaves the adapter tree; shared core: reached by cluster,kernel,shared
 bindings/parallel_owner_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/parallel_plan_door.mojo	stay	-	ADAPTER	kernel,linalg,shared	needs Python: already in the adapter tree
 bindings/parallel_plan_run.mojo	move	core/parallel_plan_run.mojo	PYFREE	kernel,linalg,shared	Python-free: leaves the adapter tree; shared core: reached by kernel,linalg,shared
 bindings/parallel_plan_specs.mojo	move	core/parallel_plan_specs.mojo	PYFREE	cluster,neural,shared	Python-free: leaves the adapter tree; shared core: reached by cluster,neural,shared
-bindings/parallel_public_native_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/parallel_public_native_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/parallel_public_native_run.mojo	move	core/parallel_public_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/parallel_public_result_door.mojo	stay	-	ADAPTER	cluster,decomp,kernel,prep,shared,stats,trees	needs Python: already in the adapter tree
 bindings/parallel_public_result_run.mojo	move	core/parallel_public_result_run.mojo	PYFREE	cluster,decomp,kernel,prep,shared,stats,trees	Python-free: leaves the adapter tree; shared core: reached by cluster,decomp,kernel,prep,shared,stats,trees
-bindings/parallel_shard_common_door.mojo	split-first	-	WORK	cluster,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/parallel_shard_common_door.mojo	stay	-	REVIEWED-ADAPTER	cluster,shared	needs Python: already in the adapter tree
 bindings/parallel_shard_common_run.mojo	move	core/parallel_shard_common_run.mojo	PYFREE	cluster,shared	Python-free: leaves the adapter tree; shared core: reached by cluster,shared
-bindings/parallel_shard_native_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/parallel_shard_native_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/parallel_shard_native_run.mojo	move	core/parallel_shard_native_run.mojo	PYFREE	shared	Python-free: leaves the adapter tree; shared core: reached only by the shared family's bindings
 bindings/parameter_names_unpack.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/params_keys_unpack.mojo	stay	-	ADAPTER	linear,neural,prep,shared,stats,trees	needs Python: already in the adapter tree
@@ -897,7 +904,7 @@ bindings/pls_boundary_pack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: alrea
 bindings/pls_boundary_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/pls_keys_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python: already in the adapter tree
 bindings/pls_native_door.mojo	stay	-	ADAPTER	decomp	needs Python: already in the adapter tree
-bindings/pls_run.mojo	move	x_decomp/pls_run.mojo	PYFREE	decomp	Python-free: leaves the adapter tree; only family decomp reaches it; 3 Python-free neighbours in x_decomp/
+bindings/pls_run.mojo	move	core/pls_run.mojo	PYFREE	decomp,shared	Python-free: leaves the adapter tree; shared core: reached by decomp,shared
 bindings/pmx_family_door.mojo	stay	-	ADAPTER	nlme	needs Python: already in the adapter tree
 bindings/portfolio_door.mojo	stay	-	ADAPTER	portfolio	needs Python: already in the adapter tree
 bindings/prep_classify_common_door.mojo	stay	-	THIN	causal,linear,neural,prep,shared,stats,trees	needs Python: already in the adapter tree
@@ -910,9 +917,9 @@ bindings/prep_context_native_door.mojo	stay	-	ADAPTER	prep,shared,stats	needs Py
 bindings/prep_encode_cats_pack.mojo	stay	-	ADAPTER	prep,shared,stats	needs Python: already in the adapter tree
 bindings/prep_encode_cats_run.mojo	move	core/prep_encode_cats_run.mojo	PYFREE	prep,shared,stats,trees	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats,trees
 bindings/prep_encode_cats_unpack.mojo	stay	-	ADAPTER	prep,shared,stats	needs Python: already in the adapter tree
-bindings/prep_encode_imputer_run.mojo	move	core/prep_encode_imputer_run.mojo	PYFREE	prep,shared,stats	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats
-bindings/prep_encode_kbins_run.mojo	move	core/prep_encode_kbins_run.mojo	PYFREE	prep,shared,stats	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats
-bindings/prep_encode_native_door.mojo	split-first	-	WORK	prep,shared,stats	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/prep_encode_imputer_run.mojo	move	core/prep_encode_imputer_run.mojo	PYFREE	prep,shared,stats,trees	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats,trees
+bindings/prep_encode_kbins_run.mojo	move	core/prep_encode_kbins_run.mojo	PYFREE	prep,shared,stats,trees	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats,trees
+bindings/prep_encode_native_door.mojo	stay	-	THIN	prep,shared,stats	needs Python: already in the adapter tree
 bindings/prep_encode_onehot_run.mojo	move	core/prep_encode_onehot_run.mojo	PYFREE	prep,shared,stats	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats
 bindings/prep_encode_ordinal_run.mojo	move	core/prep_encode_ordinal_run.mojo	PYFREE	prep,shared,stats	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats
 bindings/prep_encode_prog_run.mojo	move	core/prep_encode_prog_run.mojo	PYFREE	prep,shared,stats,trees	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats,trees
@@ -924,12 +931,12 @@ bindings/prep_entry_cache_unpack.mojo	stay	-	ADAPTER	causal,cluster,decomp,kerne
 bindings/prep_fit_error_pack.mojo	stay	-	ADAPTER	prep,shared,stats	needs Python: already in the adapter tree
 bindings/prep_iterimp_native_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
 bindings/prep_keys_unpack.mojo	stay	-	ADAPTER	causal,cluster,conformal,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/prep_labels_native_door.mojo	split-first	-	WORK	prep,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
-bindings/prep_labels_prog_run.mojo	move	core/prep_labels_prog_run.mojo	PYFREE	prep,shared	Python-free: leaves the adapter tree; shared core: reached by prep,shared
+bindings/prep_labels_native_door.mojo	stay	-	THIN	prep,shared	needs Python: already in the adapter tree
+bindings/prep_labels_prog_run.mojo	move	core/prep_labels_prog_run.mojo	PYFREE	prep,shared,stats	Python-free: leaves the adapter tree; shared core: reached by prep,shared,stats
 bindings/prep_lda_admission_door.mojo	stay	-	THIN	causal,linear,neural,prep,shared,trees	needs Python: already in the adapter tree
-bindings/prep_markers_native_door.mojo	split-first	-	WORK	prep,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/prep_markers_native_door.mojo	stay	-	THIN	prep,shared	needs Python: already in the adapter tree
 bindings/prep_markers_run.mojo	move	core/prep_markers_run.mojo	PYFREE	prep,shared	Python-free: leaves the adapter tree; shared core: reached by prep,shared
-bindings/prep_mutual_info_native_door.mojo	split-first	-	WORK	prep,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/prep_mutual_info_native_door.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
 bindings/prep_native_estimator_door.mojo	stay	-	ADAPTER	conformal,linear,prep,shared,stats	needs Python: already in the adapter tree
 bindings/prep_normalizer_fit_pack.mojo	stay	-	ADAPTER	prep,shared,stats	needs Python: already in the adapter tree
 bindings/prep_normalizer_fit_unpack.mojo	stay	-	ADAPTER	prep,shared,stats	needs Python: already in the adapter tree
@@ -964,11 +971,11 @@ bindings/py2mojo_cluster_est_pack.mojo	stay	-	ADAPTER	cluster	needs Python: alre
 bindings/py2mojo_cluster_est_unpack.mojo	stay	-	ADAPTER	cluster	needs Python: already in the adapter tree
 bindings/py_admitted_registry.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/py_array_desc.mojo	stay	-	ADAPTER	-	needs Python: already in the adapter tree
-bindings/py_attr.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	needs Python: already in the adapter tree
-bindings/py_balanced.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	needs Python: already in the adapter tree
-bindings/py_balanced_run.mojo	move	core/py_balanced_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees
+bindings/py_attr.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
+bindings/py_balanced.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
+bindings/py_balanced_run.mojo	move	core/py_balanced_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees
 bindings/py_c_entry.mojo	stay	-	ADAPTER	astro,causal,cluster,decomp,image,kernel,linalg,linear,mcrisk,medimg,metrics,neural,nlme,optimize,pharmadev,pkpd,portfolio,prep,shared,stats,survx,trees	needs Python: already in the adapter tree
-bindings/py_cpython_table.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	needs Python: already in the adapter tree
+bindings/py_cpython_table.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/py_entry_common.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	needs Python: already in the adapter tree
 bindings/py_error_raise.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/py_keys.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
@@ -981,8 +988,8 @@ bindings/py_slice_native.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg
 bindings/py_trees_resident.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/py_type_registry.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/py_typed_call.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/py_version_tags.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	needs Python: already in the adapter tree
-bindings/py_version_tags_run.mojo	move	core/py_version_tags_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,tokenizer,trees
+bindings/py_version_tags.mojo	stay	-	ADAPTER	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	needs Python: already in the adapter tree
+bindings/py_version_tags_run.mojo	move	core/py_version_tags_run.mojo	PYFREE	astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by astro,bayes,causal,chem,cluster,conformal,decomp,fft,geostat,image,kernel,linalg,linear,mcrisk,medimg,metrics,mixedmodels,neural,neuralops,nlme,optimize,pde,pharmadev,pkpd,portfolio,prep,randstreams,seqmc,series,shared,signal,statespace,stats,survival,survx,trees
 bindings/qn_boundary_unpack.mojo	stay	-	ADAPTER	causal,linear,shared	needs Python: already in the adapter tree
 bindings/qn_keys_unpack.mojo	stay	-	ADAPTER	causal,linear,shared	needs Python: already in the adapter tree
 bindings/qn_native_door.mojo	stay	-	ADAPTER	linear	needs Python: already in the adapter tree
@@ -1007,8 +1014,8 @@ bindings/scaler_lifecycle_unpack.mojo	stay	-	ADAPTER	prep,shared,stats	needs Pyt
 bindings/scaler_native_door.mojo	stay	-	ADAPTER	prep	needs Python: already in the adapter tree
 bindings/scaler_native_run.mojo	move	core/scaler_native_run.mojo	PYFREE	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees
 bindings/scaler_route_unpack.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
-bindings/schedule_device_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
-bindings/score_entries_host_pack.mojo	stay	-	ADAPTER	metrics,shared	needs Python: already in the adapter tree
+bindings/schedule_device_unpack.mojo	stay	-	ADAPTER	linear,neural,shared	needs Python: already in the adapter tree
+bindings/score_entries_host_pack.mojo	stay	-	ADAPTER	metrics	needs Python: already in the adapter tree
 bindings/score_entries_pack.mojo	stay	-	ADAPTER	metrics,shared	needs Python: already in the adapter tree
 bindings/seqmc_family_door.mojo	stay	-	ADAPTER	seqmc	needs Python: already in the adapter tree
 bindings/seqmc_hmm_door.mojo	stay	-	THIN	seqmc	needs Python: already in the adapter tree; THIN with a typed data pass (1): its pass belongs in RUN
@@ -1046,7 +1053,7 @@ bindings/sequential_unet_unpack.mojo	stay	-	ADAPTER	neural	needs Python: already
 bindings/sequential_weights_pack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
 bindings/sequential_weights_unpack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
 bindings/sha256_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
-bindings/signal_door.mojo	split-first	-	WORK	signal	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/signal_door.mojo	stay	-	REVIEWED-ADAPTER	signal	needs Python: already in the adapter tree
 bindings/spectral_affinity_boundary.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
 bindings/spectral_native_boundary_unpack.mojo	stay	-	ADAPTER	cluster,shared	needs Python: already in the adapter tree
 bindings/spectral_umap_routes_pack.mojo	stay	-	ADAPTER	cluster,kernel,shared	needs Python: already in the adapter tree
@@ -1096,18 +1103,18 @@ bindings/tokenizer_gpu_connect_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Py
 bindings/tokenizer_public_native_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/torch_parameter_form_pack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/torch_to_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
-bindings/training_cross_entropy_native_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
+bindings/training_cross_entropy_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/training_embedding_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/training_extra_native_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
+bindings/training_extra_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/training_function_device_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/training_grads_device_unpack.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
+bindings/training_grads_device_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/training_layers_device_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/training_linear_native_unpack.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
+bindings/training_linear_native_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/training_loss_options_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/training_loss_options_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/training_metadata_native_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/training_rms_native_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/training_scalar_native_door.mojo	stay	-	ADAPTER	decomp,prep,shared	needs Python: already in the adapter tree
+bindings/training_scalar_native_door.mojo	stay	-	ADAPTER	decomp,linear,prep,shared	needs Python: already in the adapter tree
 bindings/transformer_public_native_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/trees_agnostic_native_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/trees_bagging_members_native_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
@@ -1123,6 +1130,7 @@ bindings/trees_explainer_native_door.mojo	stay	-	ADAPTER	shared,trees	needs Pyth
 bindings/trees_gbdt_adapter_lifecycle_door.mojo	stay	-	ADAPTER	trees	needs Python: already in the adapter tree
 bindings/trees_gbdt_parameter_names_unpack.mojo	stay	-	ADAPTER	trees	needs Python: already in the adapter tree
 bindings/trees_gbdt_parameters_pack.mojo	stay	-	ADAPTER	trees	needs Python: already in the adapter tree
+bindings/trees_glue_key_unpack.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/trees_import_door.mojo	stay	-	ADAPTER	trees	needs Python: already in the adapter tree
 bindings/trees_keys_unpack.mojo	stay	-	ADAPTER	kernel,shared,trees	needs Python: already in the adapter tree
 bindings/trees_lifetime_door.mojo	stay	-	ADAPTER	kernel,shared,trees	needs Python: already in the adapter tree
@@ -1132,7 +1140,7 @@ bindings/trees_meta_ridge_run.mojo	move	core/trees_meta_ridge_run.mojo	PYFREE	sh
 bindings/trees_meta_validate_unpack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/trees_public_auxiliary_door.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/trees_public_boost_common_door.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
-bindings/trees_public_boost_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/trees_public_boost_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/trees_public_dart_door.mojo	stay	-	THIN	shared	needs Python: already in the adapter tree
 bindings/trees_public_forest_door.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
 bindings/trees_public_gbdt_door.mojo	stay	-	THIN	shared,trees	needs Python: already in the adapter tree
@@ -1141,7 +1149,7 @@ bindings/trees_public_iforest_door.mojo	stay	-	ADAPTER	kernel,shared,trees	needs
 bindings/trees_public_inputs_door.mojo	stay	-	ADAPTER	kernel,shared,trees	needs Python: already in the adapter tree
 bindings/trees_public_inputs_run.mojo	move	core/trees_public_inputs_run.mojo	PYFREE	shared,trees	Python-free: leaves the adapter tree; shared core: reached by shared,trees
 bindings/trees_public_lifecycle_native_door.mojo	stay	-	ADAPTER	shared,trees	needs Python: already in the adapter tree
-bindings/trees_public_meta_door.mojo	split-first	-	WORK	shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/trees_public_meta_door.mojo	stay	-	REVIEWED-ADAPTER	shared	needs Python: already in the adapter tree
 bindings/trees_public_meta_lifecycle_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/trees_public_mixin_score_pack.mojo	stay	-	ADAPTER	shared	needs Python: already in the adapter tree
 bindings/trees_public_mixin_score_unpack.mojo	stay	-	ADAPTER	trees	needs Python: already in the adapter tree
@@ -1170,7 +1178,7 @@ bindings/umap_graph_input_unpack.mojo	stay	-	ADAPTER	decomp,shared	needs Python:
 bindings/umap_graph_pack.mojo	stay	-	ADAPTER	cluster,decomp,kernel,shared	needs Python: already in the adapter tree
 bindings/umap_parameters_native_door.mojo	stay	-	THIN	decomp,shared	needs Python: already in the adapter tree
 bindings/user_object_flatten_door.mojo	stay	-	ADAPTER	prep,shared	needs Python: already in the adapter tree
-bindings/user_objects_native_door.mojo	split-first	-	WORK	prep,shared	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/user_objects_native_door.mojo	stay	-	REVIEWED-ADAPTER	prep,shared	needs Python: already in the adapter tree
 bindings/user_objects_native_run.mojo	move	core/user_objects_native_run.mojo	PYFREE	prep,shared	Python-free: leaves the adapter tree; shared core: reached by prep,shared
 bindings/usermodel_unpack.mojo	stay	-	ADAPTER	bayes,optimize,portfolio,seqmc,survx	needs Python: already in the adapter tree
 bindings/x_fft_door.mojo	stay	-	ADAPTER	fft,signal	needs Python: already in the adapter tree
@@ -1190,14 +1198,16 @@ bindings/x_metrics_resident_door.mojo	stay	-	ADAPTER	causal,cluster,decomp,kerne
 bindings/x_prep_native_inputs_door.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/x_prep_native_owner_door.mojo	stay	-	ADAPTER	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	needs Python: already in the adapter tree
 bindings/x_prep_native_owner_run.mojo	move	core/x_prep_native_owner_run.mojo	PYFREE	causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees	Python-free: leaves the adapter tree; shared core: reached by causal,cluster,decomp,kernel,linalg,linear,metrics,mixedmodels,neural,nlme,prep,shared,stats,survival,survx,trees
-bindings/xcnn_bn_native_door.mojo	stay	-	THIN	neural	needs Python: already in the adapter tree
+bindings/xcnn_bn_native_door.mojo	stay	-	REVIEWED-ADAPTER	neural	needs Python: already in the adapter tree
 bindings/xcnn_classifier_native_door.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/xcnn_common_door.mojo	stay	-	THIN	neural,shared	needs Python: already in the adapter tree
-bindings/xcnn_conv_native_door.mojo	split-first	-	WORK	neural	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/xcnn_conv_native_door.mojo	stay	-	REVIEWED-ADAPTER	neural	needs Python: already in the adapter tree
 bindings/xcnn_graph_native_door.mojo	stay	-	THIN	neural	needs Python: already in the adapter tree
+bindings/xcnn_graph_store_owner_pack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
 bindings/xcnn_keys_unpack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/xcnn_native_pack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
-bindings/xcnn_pool_native_door.mojo	split-first	-	WORK	neural	needs Python and computes (sweep WORK): its work leaves first; stays in the adapter
+bindings/xcnn_pool_native_door.mojo	stay	-	REVIEWED-ADAPTER	neural	needs Python: already in the adapter tree
+bindings/xcnn_resident_owner_pack.mojo	stay	-	ADAPTER	neural,shared	needs Python: already in the adapter tree
 bindings/xcnn_sage_saved_owner_pack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
 bindings/xcnn_tensor_native_pack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
 bindings/xcnn_tensor_native_unpack.mojo	stay	-	ADAPTER	neural	needs Python: already in the adapter tree
@@ -1350,7 +1360,7 @@ providers/python/member_gp_boundary_door.mojo	move	bindings/member_gp_boundary_d
 providers/python/member_hdbscan_boundary_door.mojo	move	bindings/member_hdbscan_boundary_door.mojo	ADAPTER	shared	needs Python: folds into the adapter tree
 providers/python/member_held_field_unpack.mojo	move	bindings/member_held_field_unpack.mojo	ADAPTER	prep,shared,stats	needs Python: folds into the adapter tree
 providers/python/member_hierarchy_boundary_door.mojo	move	bindings/member_hierarchy_boundary_door.mojo	ADAPTER	cluster,shared	needs Python: folds into the adapter tree
-providers/python/member_isolation_forest_boundary_door.mojo	move	bindings/member_isolation_forest_boundary_door.mojo	THIN	kernel,shared,trees	needs Python: folds into the adapter tree
+providers/python/member_isolation_forest_boundary_door.mojo	move	bindings/member_isolation_forest_boundary_door.mojo	ADAPTER	kernel,shared,trees	needs Python: folds into the adapter tree
 providers/python/member_kernel_approx_boundary_door.mojo	move	bindings/member_kernel_approx_boundary_door.mojo	ADAPTER	kernel,shared	needs Python: folds into the adapter tree
 providers/python/member_kernel_ridge_boundary_door.mojo	move	bindings/member_kernel_ridge_boundary_door.mojo	ADAPTER	kernel,shared	needs Python: folds into the adapter tree
 providers/python/member_kernel_svm_boundary_door.mojo	move	bindings/member_kernel_svm_boundary_door.mojo	ADAPTER	kernel,shared	needs Python: folds into the adapter tree
