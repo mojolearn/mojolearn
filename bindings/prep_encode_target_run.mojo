@@ -250,3 +250,25 @@ def target_transform_stage(mut prog: EncProgram, r: TargetApply, region: Bool) r
     var dst = prog.output(n * d * T, region)
     prep_program_stage(prog.program, TE_OP_TE_APPLY, n * d * T, codes, n, d, T, TE_NONE, enc, r.cmax, meta, 0, dst)
     return dst
+
+
+def target_fold_table_clear(fold: Int, n: Int):
+    """A user splitter's row -> fold table (n int32 words at `fold`) cleared to -1 before its test folds fill it
+    (lane L6g: moved unchanged out of bindings/prep_encode_native_door.mojo `_target_splitter_folds`, a native data
+    loop over the rows; once per TargetEncoder fit with a user cv)."""
+    var fp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=fold)
+    for i in range(n):  # native data loop (not a driver loop): the row -> fold table cleared to -1 (no CPython call)
+        fp[i] = -1
+
+
+def target_fold_sizes(fold: Int, n: Int, folds: Int) -> List[Int]:
+    """Each fold's test-row count from the filled row -> fold table (n int32 words at `fold`), or an empty list
+    when a row was left uncovered (the caller's coverage refusal). Moved unchanged out of the door's
+    `_target_splitter_folds` (lane L6g); once per fit."""
+    var fp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=fold)
+    var sizes = List[Int](length=folds, fill=0)
+    for i in range(n):  # cpu-route: the row -> fold table the user splits filled (rows)
+        if fp[i] < 0:
+            return List[Int]()
+        sizes[Int(fp[i])] += 1
+    return sizes^

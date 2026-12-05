@@ -48,9 +48,10 @@ from bindings.prep_encode_prog_run import (
     EncProgram, OUT_MIN_WORDS, OUT_MARK,
     enc_col_stats)
 from bindings.prep_encode_kbins_run import enc_seed_words
+from bindings.prep_encode_target_run import target_fold_table_clear, target_fold_sizes
 from bindings.prep_encode_cats_run import (
     CatFit, CatFitPlan, CatBlock, CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT,
-    CAT_FIT_PACK_PRESENT, cat_fit_stage)
+    CAT_FIT_PACK_PRESENT, cat_fit_stage, cat_auto_held)
 from bindings.prep_encode_select_run import (
     ScoreClassif, ScorePearson, ScorePlan, score_classif_stage, score_pearson_stage)
 from bindings.x_prep_native_owner_run import xprep_r3, XprepCaps
@@ -277,26 +278,19 @@ def _cat_fit_pack(ran: PythonObject, plan: CatFitPlan, n: Int, d: Int, context: 
     """PACK of a category fit: the list of the d float32 category Arrays;
     None when a packed plan did not hold the values (a column that does not
     suit the presence flags, or more values than the packed region)."""
+    # Lane L6g (pyout-w6-FW): the packed plan's check (its overflow flags, then its counts against the region) is
+    # the one typed body the Prep member's category fit reads (bindings/prep_encode_cats_run.mojo `cat_auto_held`,
+    # the same words in the same order; this door held a copy of it). What is left here is PACK: one float32 Array
+    # per column, sliced from the run's words by its count word.
     var out = Python.list()
-    if not plan.packed:
-        for c in range(d):  # driver-loop: slices the per-column category outputs (feature count)
-            _ = py_call(out.append, _take1(ran, plan.values + c * n, Int(_word(ran, plan.counts + c)), context))
-        return out
-    if plan.flags >= 0:
-        for j in range(d):  # driver-loop: over the per-column overflow flags (feature metadata)
-            if _iword(ran, plan.flags + j) != 0:
-                return PythonObject(None)
-    var counts = List[Int]()
-    var total = 0
-    for c in range(d):  # driver-loop: over the per-column category counts (feature metadata)
-        counts.append(Int(_word(ran, plan.counts + c)))
-        total += counts[c]
-    if total > plan.cap:
+    if not cat_auto_held(Int(py=ran[0][1]), plan, d):
         return PythonObject(None)
     var o = 0
-    for c in range(d):  # driver-loop: slices the per-column category outputs (feature count)
-        _ = py_call(out.append, _take1(ran, plan.values + o, counts[c], context))
-        o += counts[c]
+    for c in range(d):  # list-output: one Array per column of the public category list (feature count)
+        var count = Int(_word(ran, plan.counts + c))
+        _ = py_call(out.append, _take1(ran, (plan.values + o) if plan.packed else (plan.values + c * n), count,
+                                       context))
+        o += count
     return out
 
 
@@ -341,12 +335,9 @@ def _fit_categories_caps(values: PythonObject, mode: PythonObject, entries: Pyth
     return _cat_fit(values, List[Float64](), Int(py=values[3]), Int(py=values[4]), mode, entries, caps, context)
 
 
-def _fit_category_words(words: List[Float64], mode: PythonObject, entries: PythonObject, caps: XprepCaps,
-                        context: PythonObject) raises -> PythonObject:
-    """`_fit_categories` of one column of label words (a numeric Python
-    list's values, rounded to float32 as program-owned words): the float32
-    Array of its sorted distinct values."""
-    return _cat_fit(PythonObject(None), words, len(words), 1, mode, entries, caps, context)[0]
+# Lane L6g: `_fit_category_words` (the label owner's numeric list fit) is deleted: its last caller, LabelEncoder's
+# list fit, runs on the Prep member kind 18 (core/prep_member.mojo `_fit_label_words` / `_label_cat_try`, the same
+# category program); whole-repo rg: its definition and one unused import only. Recoverable at 7ecb14b958.
 
 
 def _fit_categories(values: PythonObject, mode: PythonObject, entries: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -473,9 +464,7 @@ def _target_splitter_folds(model: PythonObject, x: PythonObject, y: PythonObject
     if F < 1:
         raise Error(cover)
     var fold = admitted_vector(n, "<i4", context)
-    var fp = I32P(unsafe_from_address=labels_address(fold))
-    for i in range(n):  # native data loop (not a driver loop): the row -> fold table cleared to -1 before the user splits fill it (no CPython call)
-        fp[i] = -1
+    target_fold_table_clear(labels_address(fold), n)  # lane L6g: the row loop is RUN (prep_encode_target_run)
     var trains = List[IndexI64]()
     for k in range(F):  # api-bound-loop: over the folds the user's cv splitter yielded (public type: iterable of (train, test) pairs); one tuple unpack and one native index read per fold
         var pair = py_call(b.tuple, splits[k])
@@ -488,11 +477,10 @@ def _target_splitter_folds(model: PythonObject, x: PythonObject, y: PythonObject
             raise Error(cover)
         _ = te^
         trains.append(IndexI64(pair[0], "train", context))
-    var sizes = List[Int](length=F, fill=0)
-    for i in range(n):  # cpu-route: the row -> fold table the user splits filled (rows)
-        if fp[i] < 0:
-            raise Error(cover)
-        sizes[Int(fp[i])] += 1
+    var sizes = target_fold_sizes(labels_address(fold), n, F)  # lane L6g: the row loop is RUN
+    _ = fold  # the table lives past the native read above
+    if len(sizes) == 0:
+        raise Error(cover)
     for k in range(F):  # cpu-route: user cv splitter train index lists, one per fold
         # One body per check (lane sab-gpu-missed, 2026-11-23): the core `check_indices_i64` (all in [0, n) and
         # distinct) and `count_fold_hits_i64` (none in fold k), which the door's own copies restated, so the

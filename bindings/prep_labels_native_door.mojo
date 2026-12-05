@@ -19,8 +19,8 @@
 # bindings/prep_labels_prog_run.mojo (typed requests, the stages on the typed
 # `EncProgram`, no Python object) and the typed run, then PACK here (arena
 # words to the result). No builder reads a field while it stages. The
-# list-route fit of numeric labels runs the encode owner's typed category
-# fit over program-owned label words (`_fit_category_words`).
+# list-route fit of numeric labels runs the Prep member kind 18's category
+# fit over the label words read in place (`_fit_label_words`).
 from std.python import Python, PythonObject
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.native_array_storage_door import native_array_zeros, native_array_empty, native_array_from_bytes, native_array_unfilled
@@ -36,7 +36,7 @@ from bindings.prep_entry_cache_unpack import prep_entry_word
 from bindings.prep_owner_route_unpack import prep_context_numeric_mode_used
 from bindings.x_prep_native_owner_door import xprep_values, xprep_address
 from bindings.prep_encode_native_door import (
-    EncProg, NONE, _take1, _word, _iword, _fit_category_words, _default_mode)
+    EncProg, NONE, _take1, _word, _iword, _default_mode)
 from bindings.prep_encode_words_unpack import enc_caps, _truth
 from bindings.prep_encode_prog_run import OUT_MARK
 from bindings.prep_labels_prog_run import (
