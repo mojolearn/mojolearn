@@ -1007,68 +1007,76 @@ def _label_fit_state(model: PythonObject, fields: PythonObject, mode: PythonObje
         member_free(plan, call)
         raise error^
     # PACK, in the door's order (`_set_fit`: `_classes`, `_cats`; then classes_).
-    var k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=_le_block(plan, call.state,
-                                                                                       MEMBER_BLOCK_SCALARS).data)[0])
     var cats = PythonObject(None)
     var array = PythonObject(None)
     var owner = PythonObject(None)
-    var center = MemberMatrix()
-    if route == 1 or route == 3:
-        center = _le_block(plan, call.state, PREP_BLOCK_CENTER)
-        var words = F32P(unsafe_from_address=center.data)
-        classes = Python.list()
-        if route == 1:
-            # the door's `_label_classes_of` :306: the classes and classes_ from the same class words
-            array = admitted_vector(k, "<f8" if is_float else "<i8", _out(context))
-            var dest = labels_address(array)
-            for i in range(k):  # driver-loop: over the distinct class values the device found
-                if is_float:
-                    F64P(unsafe_from_address=dest)[i] = Float64(words[i])
-                    _ = py_call(classes.append, PythonObject(Float64(words[i])))
-                else:
-                    I64P(unsafe_from_address=dest)[i] = Int64(Int(words[i]))
-                    _ = py_call(classes.append, PythonObject(Int(words[i])))
+    try:
+        var k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=_le_block(plan, call.state,
+                                                                                           MEMBER_BLOCK_SCALARS).data)[0])
+        var center = MemberMatrix()
+        if route == 1 or route == 3:
+            center = _le_block(plan, call.state, PREP_BLOCK_CENTER)
+            var words = F32P(unsafe_from_address=center.data)
+            classes = Python.list()
+            if route == 1:
+                # the door's `_label_classes_of` :306: the classes and classes_ from the same class words
+                array = admitted_vector(k, "<f8" if is_float else "<i8", _out(context))
+                var dest = labels_address(array)
+                for i in range(k):  # driver-loop: over the distinct class values the device found
+                    if is_float:
+                        F64P(unsafe_from_address=dest)[i] = Float64(words[i])
+                        _ = py_call(classes.append, PythonObject(Float64(words[i])))
+                    else:
+                        I64P(unsafe_from_address=dest)[i] = Int64(Int(words[i]))
+                        _ = py_call(classes.append, PythonObject(Int(words[i])))
+            else:
+                # the door's `_label_classes` :483-489
+                for i in range(k):  # driver-loop: over the distinct class values the device found
+                    if all_ints:
+                        _ = py_call(classes.append, PythonObject(Int(words[i])))
+                    else:
+                        _ = py_call(classes.append, PythonObject(Float64(words[i])))
+        elif route == 2:
+            classes = _le_table_classes(plan, call.state, k)
+        if member_held_type_ready():
+            # The owner pins the plan key and the `_classes` list (its identity is a key: never reused while held), and
+            # with no numeric classes their objects too (`_le_pins`: the text route's per-class keys).
+            var hold_words: List[Float64] = [Float64(k)]
+            # (`_cats` is set below for the numeric routes: they pin no class objects, their routes read `_cats`)
+            var numeric = PythonObject(True) if (route == 1 or route == 3) else PythonObject(None)
+            owner = member_held_object_keep(model, entries, context, _le_pins(entries, numeric, classes), plan,
+                                            call.state, hold_words^)
+        if route == 1 or route == 3:
+            if owner is not None:
+                cats = member_view_array(owner, center.data, k, 0, "<f4", _out(context))
+            else:
+                # the loose rule: a copy (the door's `_take1` copied below 2^20 words), the state freed below
+                cats = classical_wrap_array(native_array_zeros(String("f"), k), Python.tuple(k), "<f4", "C", _out(context))
+                if k > 0:
+                    unsafe_memcpy(dest=F32P(unsafe_from_address=Int(py=classical_address(cats))),
+                                  src=F32P(unsafe_from_address=center.data), count=k)
+        py_setitem(fields, nk[].k__classes, classes)
+        py_setitem(fields, nk[].k__cats, cats)
+        if mlb:
+            # the door's `_mlb_fit`: `_given` False, then classes_ from the class list (`_classes_array`)
+            py_setitem(fields, nk[].k__given, PythonObject(False))
+            py_setitem(fields, nk[].k_classes_, _classes_array(classes, context))
         else:
-            # the door's `_label_classes` :483-489
-            for i in range(k):  # driver-loop: over the distinct class values the device found
-                if all_ints:
-                    _ = py_call(classes.append, PythonObject(Int(words[i])))
-                else:
-                    _ = py_call(classes.append, PythonObject(Float64(words[i])))
-    elif route == 2:
-        classes = _le_table_classes(plan, call.state, k)
-    if member_held_type_ready():
-        # The owner pins the plan key and the `_classes` list (its identity is a key: never reused while held), and
-        # with no numeric classes their objects too (`_le_pins`: the text route's per-class keys).
-        var hold_words: List[Float64] = [Float64(k)]
-        # (`_cats` is set below for the numeric routes: they pin no class objects, their routes read `_cats`)
-        var numeric = PythonObject(True) if (route == 1 or route == 3) else PythonObject(None)
-        owner = member_held_object_keep(model, entries, context, _le_pins(entries, numeric, classes), plan,
-                                        call.state, hold_words^)
-    if route == 1 or route == 3:
+            py_setitem(fields, nk[].k_classes_, array if array is not None else _classes_array(classes, context))
         if owner is not None:
-            cats = member_view_array(owner, center.data, k, 0, "<f4", _out(context))
-        else:
-            # the loose rule: a copy (the door's `_take1` copied below 2^20 words), the state freed below
-            cats = classical_wrap_array(native_array_zeros(String("f"), k), Python.tuple(k), "<f4", "C", _out(context))
-            if k > 0:
-                unsafe_memcpy(dest=F32P(unsafe_from_address=Int(py=classical_address(cats))),
-                              src=F32P(unsafe_from_address=center.data), count=k)
-    py_setitem(fields, nk[].k__classes, classes)
-    py_setitem(fields, nk[].k__cats, cats)
-    if mlb:
-        # the door's `_mlb_fit`: `_given` False, then classes_ from the class list (`_classes_array`)
-        py_setitem(fields, nk[].k__given, PythonObject(False))
-        py_setitem(fields, nk[].k_classes_, _classes_array(classes, context))
-    else:
-        py_setitem(fields, nk[].k_classes_, array if array is not None else _classes_array(classes, context))
-    if owner is not None:
-        var keys = List[Int](capacity=4)
-        member_held_key(keys, cats, held_field_address(cats))
-        member_held_key(keys, classes, 0)
-        _le_class_keys(keys, cats, classes)
-        member_held_view_identify(owner, keys, List[Int]())
-    else:
+            var keys = List[Int](capacity=4)
+            member_held_key(keys, cats, held_field_address(cats))
+            member_held_key(keys, classes, 0)
+            _le_class_keys(keys, cats, classes)
+            member_held_view_identify(owner, keys, List[Int]())
+    except error:
+        # THE SAFETY RULES 4 (wave 7 round 3, R3-PREP): a raise of the PACK before the keep (the block exports, the
+        # class list, classes_) or of the copying PACK (no owner type) frees the state; from the keep on the owner
+        # frees it.
+        if owner is None:
+            member_free(plan, call)
+        raise error^
+    if owner is None:
         member_free(plan, call)
     _ = entries
     if mlb:
@@ -1212,12 +1220,15 @@ def _le_hold_on(model: PythonObject, fields: PythonObject, mode: PythonObject, c
         swap(hit, held.plan)  # moved out of the view: no second copy per call (SHR-B)
         return LeHeld(hit^, held.state, held.keeper, False)
     var plan = _le_plan(model, entries, context, _le_words(mode, entries, False), True)
-    var state = _le_state(plan, cats, classes, context)
-    if not member_held_type_ready():
-        return LeHeld(plan^, state, PythonObject(None), True)
+    # The owner's pins and the hold word built before the import (wave 7 round 3, R3-PREP; THE SAFETY RULES 4: no
+    # Python call between the new state and its keep).
+    var ready = member_held_type_ready()
+    var pins = _le_pins(entries, cats, classes) if ready else PythonObject(None)
     var hold_words: List[Float64] = [Float64(len(classes))]
-    var keeper = member_held_object_keep(model, entries, context, _le_pins(entries, cats, classes), plan, state,
-                                         hold_words^)
+    var state = _le_state(plan, cats, classes, context)
+    if not ready:
+        return LeHeld(plan^, state, PythonObject(None), True)
+    var keeper = member_held_object_keep(model, entries, context, pins, plan, state, hold_words^)
     var repointed = List[Int](capacity=4)
     if cats is not None:
         var center = _le_block(plan, state, PREP_BLOCK_CENTER)
@@ -1666,10 +1677,12 @@ def _lb_inverse(model: PythonObject, y: PythonObject, threshold: PythonObject, c
     var ints = False
     if gather:
         ints = labels_label_kind(classes, context) == "int"
+    # X's record read before the hold (wave 7 round 3, R3-PREP; THE SAFETY RULES 4: nothing that can raise between
+    # a loose state's import and the try that frees it).
+    var x = prep_record_x(values)
     var held = _le_hold(model, fields, py_item(fields, nk[].k_numeric_mode_), cats, classes, context)
     var ran = PythonObject(None)
     var result_word = 0
-    var x = prep_record_x(values)
     try:
         var kc = Int(py=cats.size) if gather else 0  # the class words the door's table held (`_own_cats`)
         var host = prep_label_unbinarize_layout(target, n, W, K, kc, gather, ints, held.plan.params[1] != 0.0,
