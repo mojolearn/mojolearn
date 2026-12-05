@@ -637,8 +637,18 @@ def _unit_given(mut set: MemberSet, given: PythonObject, unit_n: Int, context: P
     _ = source  # the view reads its buffer through member_set_given above
 
 
-# DELETED (lane L7d, wave 6): `_fit_units`, `_fit_members`, `_fit_members_x` (the MultiOutputClassifier member-set
-# route, its last caller: the class is on the META route, `_multioutput_classifier_fit`); recoverable at e302448748.
+# DELETED (lane L7d, wave 6): `_fit_members_x` (the MultiOutputClassifier member-set route, its last caller: the
+# class is on the META route, `_multioutput_classifier_fit`); recoverable at e302448748. RESTORED by audit L7e
+# (wave 6): `_fit_units` and `_fit_members`, deleted beside it, are still called by Stacking's final-estimator fit
+# (`_stacking_fit`, `_fit_members(_repeat(final_, 1), meta32, ...)`): text identical to e302448748.
+
+
+def _fit_units(clones: PythonObject, xs: PythonObject, d: Int, targets: PythonObject, float_targets: Bool,
+               weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
+               givens: PythonObject) raises:
+    """`_fit_units_drawn` with no row draws and no kind masks asked."""
+    _ = _fit_units_drawn(clones, xs, d, targets, float_targets, weights, counts, jobs, context, givens,
+                         PythonObject(None), False)
 
 
 def _fit_units_drawn(clones: PythonObject, xs: PythonObject, d: Int, targets: PythonObject, float_targets: Bool,
@@ -918,6 +928,15 @@ def _meta_compose(mx: _MetaX, rows: PythonObject, context: PythonObject) raises 
     _ = rows  # read through its address above
     _ = mx.draw
     return out
+
+
+def _fit_members(clones: PythonObject, X: PythonObject, n: Int, d: Int, targets: PythonObject, float_targets: Bool,
+                 weights: PythonObject, counts: PythonObject, jobs: Int, context: PythonObject,
+                 givens: PythonObject) raises:
+    """`_fit_units` for members that all read the one X (`n` x `d`) and the
+    one sample-weight Array (or None)."""
+    var m = len(clones)
+    _fit_units(clones, _repeat(X, m), d, targets, float_targets, _repeat(weights, m), counts, jobs, context, givens)
 
 
 def _x_finite(Xa: PythonObject, d: Int) raises -> Bool:
