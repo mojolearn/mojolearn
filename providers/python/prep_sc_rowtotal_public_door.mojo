@@ -264,6 +264,12 @@ def sc_rowtotal_public_transform(model: PythonObject, csr: Bool, n: Int, d: Int,
     var words: List[Float64] = [Float64(d)]
     var held = member_held_object_view(model, entries, run, keys, words)
     _ = excl
+    if held.published and d == 0:
+        # The door's `prep_fitted_vector(excluded_)` of a fitted width of 0 (6c18b85d76
+        # bindings/prep_scprep_native_door.mojo `_rowtotal_transform` :388) took `_input`'s admission, which refused
+        # an empty vector in these words (bindings/scaler_native_door.mojo `_input`); a miss refuses there too
+        # (`prep_sc_rowtotal_state`). Lane pyout-w6-L6e audit, class B: the hit served it.
+        raise Error("Scaler requires a nonempty two-dimensional input")
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper

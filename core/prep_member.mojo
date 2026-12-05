@@ -4942,13 +4942,16 @@ def _import(slot: _Slot, call: _Call) raises:
     if len(slot[].scalars) != _scalar_count(kind):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
-    # Lane pyout-w6-L6d: the count-data kinds also take a width of 0. Their door admits a CSR X of n x 0
-    # (bindings/prep_scprep_native_door.mojo `_SpX`, no column-count refusal) and served it from the fitted fields
-    # (`prep_fitted_vector` of 0 words against X's 0); every other kind's X admission refused zero columns before
-    # any fitted field was read (bindings/scaler_door_unpack.mojo `_input`: "nonempty two-dimensional input").
-    var complete = d >= 1 or (d == 0 and (kind == PREP_KIND_SC_POINTWISE or kind == PREP_KIND_SC_ROWTOTAL
-                                          or kind == PREP_KIND_SC_SCALE or kind == PREP_KIND_SC_REGRESS
-                                          or kind == PREP_KIND_SC_HVG))
+    # Lane pyout-w6-L6d: count-data kinds take a width of 0: their door admits a CSR X of n x 0
+    # (bindings/prep_scprep_native_door.mojo `_SpX`, no column-count refusal); every other kind's X admission
+    # refused zero columns before any fitted field was read (bindings/scaler_door_unpack.mojo `_input`).
+    # Lane pyout-w6-L6e audit (class B): only the count-data kinds whose door transform read no fitted vector
+    # through `prep_fitted_vector` served that width: Log1p / Arcsinh (none) and HighlyVariableGenes (its tables read
+    # raw, `p.own(field, words)`). TotalCountNormalizer, ClippedStandardScaler and RegressOut converted theirs with
+    # `prep_fitted_vector`, whose `_input` refused an empty vector ("Scaler requires a nonempty two-dimensional
+    # input"; their adapters refuse it in those words on a hit, and their miss conversions before any import), so
+    # they keep d >= 1 here.
+    var complete = d >= 1 or (d == 0 and (kind == PREP_KIND_SC_POINTWISE or kind == PREP_KIND_SC_HVG))
     if kind == PREP_KIND_MAXABS:
         # max_abs_ (center) is never read by a transform, and a None scale_ is a transform with no divisor (the
         # door's `_maxabs_apply`): either may be an empty block (lane pyout-w6-L6c, the public transform's miss).

@@ -327,6 +327,12 @@ def sc_regress_public_transform(model: PythonObject, csr: Bool, n: Int, d: Int, 
     _ = cs
     _ = xm
     _ = coef
+    if held.published and d == 0:
+        # The door's `prep_fitted_vector(mean_)` of a fitted width of 0 (6c18b85d76
+        # bindings/prep_scprep_native_door.mojo `_regress_transform` :835, after covariate_mean_ / covariate_scale_)
+        # took `_input`'s admission, which refused an empty vector in these words; a miss refuses there too
+        # (`prep_sc_regress_state`). Lane pyout-w6-L6e audit, class B: the hit served it.
+        raise Error("Scaler requires a nonempty two-dimensional input")
     var plan = held.plan.copy()
     var state = held.state
     var keeper = held.keeper
