@@ -53,7 +53,7 @@ from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
 from bindings.member_owner_unpack import MemberOwner
 from bindings.py_balanced import py_call, py_get, py_item, py_setitem, py_fields, py_contains
-from bindings.admitted_input_unpack import classical_view, admitted_dtype, admit_f32, admitted_vector
+from bindings.admitted_input_unpack import admit_c_view, admitted_dtype, admit_f32, admitted_vector
 from bindings.classical_arrays_door import classical_address
 from bindings.labels_descriptor_boundary_door import labels_scope
 from bindings.member_held_view_door import (
@@ -272,7 +272,11 @@ def dart_member_pack(model: PythonObject, fields: PythonObject, context: PythonO
 
 
 def _view_of(source: PythonObject, typestr: String, context: PythonObject) raises -> PythonObject:
-    var view = classical_view(source, context, "DART model")
+    # C order (wave 5 audit A3b): `dart_member_state` copies `size` contiguous words from the view's address, so a
+    # strided per-tree array (a slice, a reversed view) was read as the wrong words, and a negative stride read
+    # past its buffer. `admit_c_view` returns a C-contiguous view as it is and one C-order copy of anything else
+    # (once per array, on an import only).
+    var view = admit_c_view(source, "DART model", context)
     if admitted_dtype(view, context) != typestr:
         raise Error("TypeError: mojolearn: a DART model array of dtype " + admitted_dtype(view, context)
             + " where " + typestr + " was expected")

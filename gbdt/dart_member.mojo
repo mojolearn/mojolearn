@@ -846,25 +846,34 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) ra
     call[].out_cols = _BLOCKS
 
 
+# An EMPTY block (no words: a state fitted with n_estimators=0 has no member words, coefficients or weights) is
+# imported as empty without the dense test, which needs rows and an address (wave 5 audit A3b: such a model's
+# public predict after a load or unpickle imports it, and the door predicted it from its starts).
 def _copy_i32(view: MemberMatrix) raises -> List[Int32]:
-    _dense(view, MEMBER_I32, "a fitted block")
     var count = view.rows * view.cols
+    if count == 0:
+        return List[Int32]()
+    _dense(view, MEMBER_I32, "a fitted block")
     var words = List[Int32](length=count, fill=0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=view.data), count=count)
     return words^
 
 
 def _copy_f32(view: MemberMatrix) raises -> List[Float32]:
-    _dense(view, MEMBER_F32, "a fitted block")
     var count = view.rows * view.cols
+    if count == 0:
+        return List[Float32]()
+    _dense(view, MEMBER_F32, "a fitted block")
     var words = List[Float32](length=count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=count)
     return words^
 
 
 def _copy_f64(view: MemberMatrix) raises -> List[Float64]:
-    _dense(view, MEMBER_F64, "a fitted block")
     var count = view.rows * view.cols
+    if count == 0:
+        return List[Float64]()
+    _dense(view, MEMBER_F64, "a fitted block")
     var words = List[Float64](length=count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=view.data), count=count)
     return words^
