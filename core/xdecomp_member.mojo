@@ -1991,15 +1991,15 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
         seq_rows_close(call, held)
 
 
-def _mcd_retest(slot: _Slot, call: _Call, location: Bool) raises:
+def _mcd_retest(slot: _Slot, call: _Call) raises:
     """MEMBER_STATE_UNTESTED (the public door: location_ and _precision are the public arrays, writable views until
     a device route freezes them): the old door's per-call admission scan (`admit_x(..., name)`, the same parallel
     `host_all_finite_f32_strided`, its words), location_ first; an operand whose device copy the state keeps (the
-    old door's frozen resident hit: no admission) is not scanned. `location` False: _precision only (get_precision)."""
+    old door's frozen resident hit: no admission) is not scanned."""
     if (call[].flags & MEMBER_STATE_UNTESTED) == 0:
         return
     var p = slot[].features
-    if location and slot[].handles[0] < 0:
+    if slot[].handles[0] < 0:
         if not host_all_finite_f32_strided(_address(slot, 0), p * 4, 4, 1, p):
             raise Error("Input location_ contains NaN or infinity")
     if slot[].handles[1] < 0:
@@ -2024,7 +2024,7 @@ def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        _mcd_retest(slot, call, True)
+        _mcd_retest(slot, call)
         var loc = _kit_operand(slot, call, kit, 0, 1, p)
         var precision = _kit_operand(slot, call, kit, 1, p, p)
         var d = mcd_mahal(kit, x, loc, precision)
@@ -2058,7 +2058,7 @@ def _score_mcd(slot: _Slot, call: _Call) raises:
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
-        _mcd_retest(slot, call, True)
+        _mcd_retest(slot, call)
         var loc = _kit_operand(slot, call, kit, 0, 1, p)
         var precision = _kit_operand(slot, call, kit, 1, p, p)
         call[].value = mcd_score_run(kit, x, loc, precision)
@@ -2069,8 +2069,8 @@ def _score_mcd(slot: _Slot, call: _Call) raises:
 
 def _derived_mcd(slot: _Slot, call: _Call) raises:
     """TRANSFORM with MEMBER_DERIVED block 1: `get_precision()` (the old door's MCD_OPN_GET_PRECISION), the fitted
-    _precision into `dst` (p x p), X not read. As the old door, a device route uploads (and keeps) its device copy
-    at this first use."""
+    _precision into `dst` (p x p), X not read, nothing uploaded (the old door read it with no query model: always
+    admitted, never served from or kept on the device)."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
@@ -2080,9 +2080,10 @@ def _derived_mcd(slot: _Slot, call: _Call) raises:
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != p or call[].dst.cols != p:
         raise Error("ValueError: the output buffer holds n_features_in_ values per row")
-    _mcd_retest(slot, call, False)
-    if (call[].route.flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0:
-        _ = _rp_pool(slot, call, 1, p * p)
+    if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
+        # the old door's admission of _precision (`admit_x`, its scan and words), on every call
+        if not host_all_finite_f32_strided(_address(slot, 1), p * 4, 4, p, p):
+            raise Error("Input _precision contains NaN or infinity")
     if p > 0:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=_F32P(unsafe_from_address=_address(slot, 1)),
                       count=p * p)

@@ -118,7 +118,19 @@ from bindings.family_common_pack import family_array
 from bindings.metrics_native_support_door import metric_warn
 from providers.python.estimator_binding_pyapi_door import estimator_binding_routed
 from bindings.lda_native_door import _batch_size as lda_batch_size, _init_fields as lda_init_fields, lda_keys
-from bindings.mcd_native_door import _typed as mcd_typed
+from bindings.mcd_keys_unpack import (
+    mcd_keys, MCD_OPN_GET_PRECISION, MCD_OPN_SCORE, MCD_OPN_MAHALANOBIS, MCD_OPN_SCORE_SAMPLES,
+    MCD_OPN_DECISION_FUNCTION, MCD_OPN_PREDICT,
+)
+from bindings.mcd_run import (
+    mcd_check_samples, mcd_support_size, MCD_FRACTION_NONE, MCD_FRACTION_FLOAT, MCD_FRACTION_OTHER,
+)
+from bindings.classical_arrays_door import classical_wrap_array, classical_wrap_layout
+from bindings.native_array_storage_door import native_array_unfilled
+from core.native_array_layout import NativeArrayLayout
+from providers.python.array_layout_boundary_unpack import native_shape_unpack
+from core.xdecomp_member import XDECOMP_MCD_SUPPORT_GIVEN, XDECOMP_MCD_MAHALANOBIS
+from core.member_abi import MEMBER_OP_PREDICT, MEMBER_OP_DECISION, MEMBER_I32
 from core.decomp_native_impl import decomp_f32_to_u8
 from bindings.dict_learning_native_unpack import (
     _check_algos as dl_check_algos, _algo_index as dl_algo_index, _fit_index as dl_fit_index,
@@ -618,7 +630,7 @@ def xdecomp_member_state(model: PythonObject, fields: PythonObject, context: Pyt
     if plan.kind >= XDECOMP_KIND_DL and plan.kind <= XDECOMP_KIND_MBSPCA:
         return _kit_state(fields, context, plan)
     if plan.kind == XDECOMP_KIND_ENVELOPE:
-        return _mcd_state(fields, context, plan)
+        return _mcd_state(fields, context, plan, False)
     if plan.kind == XDECOMP_KIND_LDA:
         return _lda_state(fields, context, plan)
     if plan.kind == XDECOMP_KIND_ISOMAP:
@@ -1198,6 +1210,15 @@ def _mcd_admit(model: PythonObject, fields: PythonObject, context: PythonObject,
     owner.plan.params = words^
 
 
+def mcd_typed(n: Int, typestr: String, code: String, item: Int, context: PythonObject) raises -> PythonObject:
+    """A zero-filled (n,) Array of a fixed small dtype (moved verbatim from bindings/mcd_native_door.mojo `_typed`,
+    wave 5: the public door is here now and that door imports this one)."""
+    var nk = mcd_keys()
+    var output = py_item(context, nk[].k_output_context)
+    var store = py_call(py_item(output, nk[].k_array_type), PythonObject(code), py_call(py_item(output, nk[].k_native_bytes_type), n * item))
+    return classical_wrap_array(store, Python.tuple(n), typestr, "C", output)
+
+
 def _mcd_vector(view: MemberMatrix, context: PythonObject) raises -> PythonObject:
     # A fitted (n,) float32 vector, the door's `decomp_kit_out_shape` type.
     var count = view.rows * view.cols
@@ -1242,10 +1263,11 @@ def _mcd_pack(fields: PythonObject, context: PythonObject, plan: MemberPlan, sta
         py_setitem(fields, "offset_", PythonObject(offset))
 
 
-def _mcd_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
-    # What the door's queries read: location_, _precision, offset_.
+def _mcd_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, offset_per_call: Bool) raises -> Int:
+    # What the door's queries read: location_, _precision, offset_. `offset_per_call` (the public door, which
+    # hands offset_ over per call where the old door read it): the state's offset word is not read, so it is 0.
     var precision = py_get(fields, "_precision")
-    var offset = py_get(fields, "offset_")
+    var offset = PythonObject(0.0) if offset_per_call else py_get(fields, "offset_")
     if offset is None and plan.params[4] == 0.0:
         offset = PythonObject(0.0)  # MinCovDet: no offset_ (its state answers no query that reads it)
     if precision is None or py_get(fields, "location_") is None or offset is None:
@@ -2620,6 +2642,236 @@ def nmf_public_inverse(model: PythonObject, source: PythonObject, context: Pytho
     return dst
 
 
+# ================================================================ THE PUBLIC DOOR: MinCovDet / EllipticEnvelope (wave 5)
+# (lane typed-core-L5, wave 5.) fit / fit_predict / score / mahalanobis / get_precision / score_samples /
+# decision_function / predict of bindings/mcd_native_door.mojo are UNPACK -> member_call -> PACK over this family's
+# member (kind 14: the same bindings/mcd_run.mojo steps over the same x_decomp kit: mcd_fit_run, mcd_mahal,
+# mcd_score_run, mcd_labels_run). The old door (`mcd_fit`, `mcd_operation`'s queries, `_fitted`, `_support_pack`,
+# `_labels_pack`; recoverable at the parent of the switch commit) read X, the options and the fitted location_ /
+# _precision per call (admitted, or served frozen from the model's resident record on a device image). Here the
+# same reads in the same order fill the member's words (h computed in UNPACK as the old door did:
+# XDECOMP_MCD_SUPPORT_GIVEN); the float32 fitted arrays are VIEWS of the state's blocks (were six fresh copies;
+# the two '<u1' supports stay copies: another dtype), held by the estimator's owner (THE VIEW HOLD keyed on
+# location_ and _precision, the two the queries read; offset_ read per call where the old door read it and handed
+# over as the call's word). On a device route location_ / _precision are frozen at the first query that uploads
+# them, as the old door froze them (`_query_freeze`), and re-tested finite in the member where the old door
+# admitted them (MEMBER_STATE_UNTESTED).
+
+
+def _mcd_unfilled(shape: PythonObject, count: Int, context: PythonObject) raises -> PythonObject:
+    """The old door's `decomp_kit_out_shape` output: a float32 Array of `shape` over an unfilled store (the member
+    writes every word), in the NumPy-free output context."""
+    var nk = mcd_keys()
+    return classical_wrap_layout(native_array_unfilled(String("f"), count),
+        NativeArrayLayout(native_shape_unpack(shape), 4), "<f4", py_item(context, nk[].k_output_context))
+
+
+def _mcd_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
+    entries: PythonObject, envelope: Bool, fit: Bool) raises -> PythonObject:
+    """PACK AS VIEWS: `state` to the estimator's held owner (one record write). `fit`: the old `mcd_fit` PACK in its
+    order (raw_location_, raw_covariance_, raw_support_, location_, covariance_, _precision, precision_ (the same
+    object, or None without store_precision), support_, dist_, n_features_in_, offset_ for an EllipticEnvelope),
+    the float32 arrays views of the state's blocks, the supports '<u1' copies. Not `fit` (the import fallback):
+    location_ and _precision re-pointed (precision_ too when it was the same object as _precision). Returns the
+    owner."""
+    var nk = mcd_keys()
+    var call = MemberCall(plan.route, state)
+    var scalars_view = MemberMatrix()
+    var blocks = List[MemberMatrix]()
+    try:
+        scalars_view = _export(plan, call, MEMBER_BLOCK_SCALARS)
+        var last = 8 if fit else 2
+        for k in range(last):  # driver-loop: the fitted blocks (eight at a fit, the two queried at an import)
+            blocks.append(_export(plan, call, XDECOMP_BLOCK_COMPONENTS + k))
+    except error:
+        member_free(plan, call)
+        raise error^
+    var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars_view.data)
+    var p = Int(scalars[0])
+    var views: List[Int] = [blocks[0].data, blocks[1].data]
+    var owner = member_held_view_keep(model, entries, context, entries, plan, state, views^, List[Float64]())
+    var output = py_item(context, nk[].k_output_context)
+    var location = member_view_array(owner, blocks[0].data, p, 0, "<f4", output)
+    var precision = member_view_array(owner, blocks[1].data, p, p, "<f4", output)
+    if not fit:
+        var previous = py_get(fields, nk[].k__precision)
+        py_setitem(fields, nk[].k_location_, location)
+        py_setitem(fields, nk[].k__precision, precision)
+        if previous is not None and py_get(fields, nk[].k_precision_) is previous:
+            py_setitem(fields, nk[].k_precision_, precision)
+        return owner
+    var n = blocks[5].rows * blocks[5].cols
+    py_setitem(fields, nk[].k_raw_location_, member_view_array(owner, blocks[2].data, p, 0, "<f4", output))
+    py_setitem(fields, nk[].k_raw_covariance_, member_view_array(owner, blocks[3].data, p, p, "<f4", output))
+    py_setitem(fields, nk[].k_raw_support_, _mcd_support(blocks[6], context))
+    py_setitem(fields, nk[].k_location_, location)
+    py_setitem(fields, nk[].k_covariance_, member_view_array(owner, blocks[4].data, p, p, "<f4", output))
+    py_setitem(fields, nk[].k__precision, precision)
+    py_setitem(fields, nk[].k_precision_, precision if Bool(py=py_item(fields, nk[].k_store_precision)) else PythonObject(None))
+    py_setitem(fields, nk[].k_support_, _mcd_support(blocks[7], context))
+    py_setitem(fields, nk[].k_dist_, member_view_array(owner, blocks[5].data, n, 0, "<f4", output))
+    py_setitem(fields, nk[].k_n_features_in_, PythonObject(p))
+    if envelope:
+        py_setitem(fields, nk[].k_offset_, PythonObject(scalars[2]))
+    return owner
+
+
+def mcd_public_fit(model: PythonObject, source: PythonObject, envelope: Bool, predict: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """`MinCovDet.fit(X)` / `EllipticEnvelope.fit(X)` (the model) and `fit_predict(X)` (`predict`: the int32 labels
+    of the fit's own distances, written by the FIT call): the old `mcd_fit`'s reads in its order, one member FIT into
+    a NEW state, PACK as views. The contamination check stays the caller's (bindings/mcd_native_door.mojo)."""
+    var nk = mcd_keys()
+    var bt = builtin_types()
+    var fields = py_fields(model)
+    var mode = kit_mode(py_item(fields, nk[].k_numeric_mode), context)
+    py_setitem(fields, nk[].k_numeric_mode_, mode)
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var plan = _kit_public_plan(model, XDECOMP_KIND_ENVELOPE, XDECOMP_ENVELOPE_PARAM_COUNT, entries, mode, context)
+    var x = decomp_input(source, "X", context)
+    var n = Int(py=x.shape[0])
+    var p = Int(py=x.shape[1])
+    mcd_check_samples(n, p)  # RUN: the sample-count refusal
+    var seed = kit_seed(py_item(fields, nk[].k_random_state))
+    py_setitem(fields, nk[].k__seed, seed)
+    py_setitem(fields, nk[].k__draws, PythonObject(0))
+    # support_fraction as a typed word; RUN decides h, Python's own `int(fraction * n)` only where RUN cannot
+    var fraction = py_item(fields, nk[].k_support_fraction)
+    var kind = MCD_FRACTION_NONE
+    var fraction_word = Float64(0.0)
+    if fraction is not None:
+        kind = MCD_FRACTION_OTHER
+        if py_type(fraction) is bt[].t_float:
+            kind = MCD_FRACTION_FLOAT
+            fraction_word = Float64(py=fraction)
+    var h = mcd_support_size(n, p, kind, fraction_word)
+    if h < 0:
+        h = decomp_int(fraction * PythonObject(n))
+    var seed_word = decomp_seed_word(seed)
+    var assume_centered = Bool(py=py_item(fields, nk[].k_assume_centered))
+    var contamination = decomp_float(py_item(fields, nk[].k_contamination)) if envelope else 0.0
+    var words = List[Float64](length=XDECOMP_ENVELOPE_PARAM_COUNT, fill=0.0)
+    words[0] = Float64(XDECOMP_KIND_ENVELOPE)
+    words[1] = Float64(h)
+    words[2] = Float64(seed_word)
+    words[3] = 1.0 if assume_centered else 0.0
+    words[4] = contamination
+    plan.params = words^
+    var labels = PythonObject(None)
+    var call = member_new(plan)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, p)
+    call.flags = XDECOMP_MCD_SUPPORT_GIVEN
+    var py = Python()
+    try:
+        if predict:
+            labels = mcd_typed(n, "<i4", "i", 4, context)
+            call.fit_output = MEMBER_OP_PREDICT
+            call.dst = MemberMatrix(Int(py=labels._addr), n, 1, MEMBER_I32)
+        with GILReleased(py):
+            _ = member_call(plan.member, MEMBER_OP_FIT, call)
+    except error:
+        member_free(plan, call)
+        raise error^
+    var owner = _mcd_pack_views(model, fields, context, plan, call.state, entries, envelope, True)
+    _ = x
+    _ = owner
+    if not predict:
+        return model
+    return labels
+
+
+def _mcd_hold(model: PythonObject, fields: PythonObject, entries: PythonObject, mode: PythonObject, envelope: Bool,
+    context: PythonObject) raises -> MemberHeldView:
+    """THE VIEW HOLD: the held state when location_ and _precision are still its views (for this route's table);
+    else both imported ONCE (`_mcd_state`; offset_ is the call's word, so its absence refuses nothing here), kept
+    and re-pointed to the new state's views."""
+    var nk = mcd_keys()
+    var views: List[Int] = [_rp_field_address(py_get(fields, nk[].k_location_)),
+                            _rp_field_address(py_get(fields, nk[].k__precision))]
+    var held = member_held_view(model, entries, context, views, List[Float64]())
+    if held.published:
+        return held^
+    var plan = _kit_public_plan(model, XDECOMP_KIND_ENVELOPE, XDECOMP_ENVELOPE_PARAM_COUNT, entries, mode, context)
+    plan.params[4] = 1.0 if envelope else 0.0  # the member's EllipticEnvelope marker (no fit reads it here)
+    var state = _mcd_state(fields, context, plan, True)
+    held.keeper = _mcd_pack_views(model, fields, context, plan, state, entries, envelope, False)
+    held.plan = plan^
+    held.state = state
+    held.published = True
+    return held^
+
+
+def mcd_public_query(model: PythonObject, source: PythonObject, operation: Int, envelope: Bool,
+    context: PythonObject) raises -> PythonObject:
+    """score / mahalanobis / get_precision (MinCovDet and EllipticEnvelope), score_samples / decision_function /
+    predict (EllipticEnvelope): the old `mcd_operation` query (the fitted check, the route, X, the fitted operands,
+    offset_ where it read it), RUN by the held state."""
+    var nk = mcd_keys()
+    var fields = py_fields(model)
+    if not py_contains(fields, nk[].k__precision):
+        raise Error("RuntimeError: " + String(py=py_type(model).__name__) + " is not fitted; call fit first")
+    var mode = py_get(fields, nk[].k_numeric_mode_)
+    var entries = decomp_entries_routed(model, fields, mode, context)
+    var py = Python()
+    if operation == MCD_OPN_GET_PRECISION:
+        # the old get_precision ran with no query model: _precision admitted every call (MEMBER_STATE_UNTESTED),
+        # never frozen, never uploaded
+        var held = _mcd_hold(model, fields, entries, mode, envelope, context)
+        var p = Int(py=py_item(fields, nk[].k__precision).shape[0])
+        var out = _mcd_unfilled(Python.tuple(p, p), p * p, context)
+        var call = MemberCall(held.plan.route, held.state)
+        call.flags = MEMBER_DERIVED | MEMBER_STATE_UNTESTED
+        call.block = 1
+        call.dst = MemberMatrix(Int(py=classical_address(out)), p, p)
+        with GILReleased(py):
+            _ = member_call(held.plan.member, MEMBER_OP_TRANSFORM, call)
+        _ = held.keeper
+        return out
+    var x = decomp_input(source, "X", context)
+    var n = Int(py=x.shape[0])
+    var held = _mcd_hold(model, fields, entries, mode, envelope, context)
+    var flags = held.plan.route.flags
+    if (flags & XDECOMP_ROUTE_KIT_RESIDENT) != 0 and (flags & XDECOMP_ROUTE_POOL) != 0:
+        # the member keeps their device copies (`_kit_operand`): frozen at the first query, as the old door
+        _query_freeze(py_item(fields, nk[].k_location_))
+        _query_freeze(py_item(fields, nk[].k__precision))
+    var offset = InlineArray[Float64, 1](fill=0.0)
+    var call = MemberCall(held.plan.route, held.state)
+    call.x = MemberMatrix(Int(py=classical_address(x)), n, Int(py=x.shape[1]))
+    call.flags = MEMBER_STATE_UNTESTED
+    var out = PythonObject(None)
+    var op = MEMBER_OP_SCORE
+    if operation == MCD_OPN_DECISION_FUNCTION or operation == MCD_OPN_PREDICT:
+        offset[0] = Float64(py=py_item(fields, nk[].k_offset_))  # read here, as the old door
+        call.params = Int(offset.unsafe_ptr())
+        call.param_count = 1
+    if operation == MCD_OPN_PREDICT:
+        op = MEMBER_OP_PREDICT
+        out = mcd_typed(n, "<i4", "i", 4, context)
+        call.dst = MemberMatrix(Int(py=out._addr), n, 1, MEMBER_I32)
+    elif operation != MCD_OPN_SCORE:
+        if operation == MCD_OPN_MAHALANOBIS:
+            op = MEMBER_OP_SCORE_SAMPLES
+            call.flags |= XDECOMP_MCD_MAHALANOBIS
+        elif operation == MCD_OPN_SCORE_SAMPLES:
+            op = MEMBER_OP_SCORE_SAMPLES
+        elif operation == MCD_OPN_DECISION_FUNCTION:
+            op = MEMBER_OP_DECISION
+        else:
+            raise Error("unknown native MinCovDet operation")
+        out = _mcd_unfilled(Python.tuple(n), n, context)
+        call.dst = MemberMatrix(Int(py=classical_address(out)), n, 1)
+    with GILReleased(py):
+        _ = member_call(held.plan.member, op, call)
+    var value = call.value
+    _ = offset[0]
+    _ = x
+    _ = held.keeper
+    if operation == MCD_OPN_SCORE:
+        return PythonObject(value)
+    return out
+
+
 # ================================================================ THE PUBLIC DOOR: LatentDirichletAllocation (wave 5)
 # (lane typed-core-L5, wave 5.) `fit` / `fit_transform` / `partial_fit` / `transform` / `score` / `perplexity` of
 # bindings/decomp_native_door.mojo are UNPACK -> member_call -> PACK over this family's member (kind 15: the same
@@ -3169,9 +3421,16 @@ def _dl_count(kind: Int) -> Int:
 
 def _dl_public_plan(model: PythonObject, kind: Int, entries: PythonObject, mode: PythonObject,
     context: PythonObject) raises -> MemberPlan:
-    """The member plan of the estimator's x_decomp table (`entries`): the one its held state was made with (a refit
-    resolves nothing), else resolved ONCE here with what the old doors' `decomp_kit_unpack(entries)` read per call
-    (the image's optional entries and residency, as route flags: `_kit_route`). `params`: the kind alone."""
+    """`_kit_public_plan` of a dictionary-learning kind (its NEW word count)."""
+    return _kit_public_plan(model, kind, _dl_count(kind), entries, mode, context)
+
+
+def _kit_public_plan(model: PythonObject, kind: Int, count: Int, entries: PythonObject, mode: PythonObject,
+    context: PythonObject) raises -> MemberPlan:
+    """The member plan of a kit kind over the estimator's x_decomp table (`entries`): the one its held state was
+    made with (a refit resolves nothing), else resolved ONCE here with what the old doors'
+    `decomp_kit_unpack(entries)` read per call (the image's optional entries and residency, as route flags:
+    `_kit_route`). `params`: `count` words holding the kind alone."""
     var prior = member_held_route_plan(model, entries, context)
     if prior.published and prior.plan.kind == kind:
         return prior.plan.copy()
@@ -3186,7 +3445,7 @@ def _dl_public_plan(model: PythonObject, kind: Int, entries: PythonObject, mode:
     plan.family = MEMBER_FAMILY_XDECOMP
     plan.kind = kind
     plan.member = member_resolve_family(MEMBER_FAMILY_XDECOMP, plan.route)
-    var words = List[Float64](length=_dl_count(kind), fill=0.0)
+    var words = List[Float64](length=count, fill=0.0)
     words[0] = Float64(kind)
     plan.params = words^
     return plan^
