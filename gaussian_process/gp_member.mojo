@@ -96,6 +96,7 @@ on every core / the GPU); a caller runs its members in parallel.
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from std.math import inf
+from std.atomic import Atomic, Ordering
 from core.admitted_refusals import admitted_finite_wording, admitted_finite_refuse, door_rows_refuse
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.gp_native_api import (
@@ -378,6 +379,31 @@ def _close_lease(entry: EntryRef, lease: Int):
         GPDriver(entry.call).lease_close(lease)
     except:
         pass
+
+
+def _lease_once(slot: _Slot, entry: EntryRef) raises -> Int:
+    """The state's resident lease, opened at its first resident query (THE
+    LEASE ONCE, w7 round 3 safety, lane R3-SVM). A query runs with the GIL
+    released, so two first queries on one state may both find no lease: each
+    opens one, the compare-and-swap publishes the first, and the other closes
+    its own and uses the published one (before: both wrote the word and the
+    earlier lease was never closed). After the first query: one acquire load,
+    no lock. `lease_entry` is read only by the drop and the release, which no
+    query overlaps (the caller's keeper)."""
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].lease)))
+    var current = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if current != 0:
+        return current
+    var opened = GPDriver(entry.call).lease_open()
+    if opened == 0:
+        return 0
+    var expected = Int64(0)
+    if not Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.ACQUIRE](
+            word, expected, Int64(opened)):
+        _close_lease(entry, opened)
+        return Int(expected)
+    slot[].lease_entry = entry
+    return opened
 
 
 def _drop_lease(slot: _Slot):
@@ -700,10 +726,7 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
         # the resident entry, the fitted words uploaded for this call alone,
         # as the old door did.
         if (call[].flags & MEMBER_NO_RESIDENT) == 0:
-            if slot[].lease == 0:
-                slot[].lease = driver.lease_open()
-                slot[].lease_entry = route.entry
-            lease = slot[].lease
+            lease = _lease_once(slot, route.entry)
         way = 2
     var mean = List[Float32]()
     var variance = List[Float32]()
@@ -1230,10 +1253,7 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
             # old door's lease 0 when a fitted array could not be frozen).
             lease = 0
             if (call[].flags & MEMBER_NO_RESIDENT) == 0:
-                if slot[].lease == 0:
-                    slot[].lease = driver.lease_open()
-                    slot[].lease_entry = route.entry
-                lease = slot[].lease
+                lease = _lease_once(slot, route.entry)
         var destination = call[].dst.data
         if not proba and not codes64:
             wide = List[Int64](length=q, fill=0)

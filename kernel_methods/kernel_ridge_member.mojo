@@ -70,6 +70,7 @@ X are row tasks across the cores (core/host_finite_scan.mojo).
 """
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
+from std.atomic import Atomic, Ordering
 from core.admitted_cast_elements import admitted_cast_elements
 from core.admitted_refusals import admitted_finite_wording
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -436,13 +437,30 @@ def _fit(slot: _Slot, call: _Call) raises:
 
 def _resident(slot: _Slot, call: _Call) raises -> Int:
     """The provider's device copy of X_fit_ and dual_coef_ (GPU route),
-    uploaded once per fitted state, as the estimator's own door keeps one."""
-    if slot[].handle == 0:
-        var upload = km_krr_prepare_call(slot[].x_fit, Int(slot[].dual.unsafe_ptr()), slot[].rows, slot[].cols,
-            slot[].targets)
-        slot[].handle = _run(call[].route.entry.call, upload)
-        slot[].handle_entry = call[].route.entry
-    return slot[].handle
+    uploaded once per fitted state, as the estimator's own door keeps one.
+    THE UPLOAD ONCE (w7 round 3 safety, lane R3-SVM): a predict runs with the
+    GIL released, so two first resident predicts on one state may both find
+    no copy: each uploads one, the compare-and-swap publishes the first, and
+    the other releases its own and uses the published one (before: both wrote
+    the word and the earlier copy was never released). After the first
+    predict: one acquire load, no lock. `handle_entry` is read only by the
+    drop and the release, which no predict overlaps (the caller's keeper)."""
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))
+    var current = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+    if current != 0:
+        return current
+    var upload = km_krr_prepare_call(slot[].x_fit, Int(slot[].dual.unsafe_ptr()), slot[].rows, slot[].cols,
+        slot[].targets)
+    var made = _run(call[].route.entry.call, upload)
+    if made == 0:
+        return 0
+    var expected = Int64(0)
+    if not Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.ACQUIRE](
+            word, expected, Int64(made)):
+        _release_handle(call[].route.entry, made)
+        return Int(expected)
+    slot[].handle_entry = call[].route.entry
+    return made
 
 
 def _predict(slot: _Slot, call: _Call) raises:
