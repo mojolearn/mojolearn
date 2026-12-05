@@ -34,7 +34,6 @@ from bindings.classical_validate_unpack import classical_view, classical_refuse_
 from providers.python.estimator_binding_pyapi_door import estimator_arguments, estimator_binding_device
 from providers.python.function_device_boundary_door import function_device_admit
 from core.function_device import function_device_default
-from providers.python.neural_descriptor_pyapi_door import neural_descriptor_entry
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin, array_shape_once, array_metadata_once
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 from bindings.family_common_unpack import (
@@ -62,7 +61,7 @@ from x_ann.neighbors_ann_fit_run import (
     ann_release_run, ann_sq_fit_run,
 )
 from core.neighbors_entry_table import NeighborsEntryKey
-from core.neighbors_entry_table_ann import ann_ops_entry
+from core.neighbors_entry_table_ann import ann_ops_entry, ann_function_call, ANN_OP_REFINE, ANN_OP_KNN_GRAPH
 from x_ann.neighbors_ann_fit_run import (
     AnnPqFitRequest, AnnSqFitRequest, AnnRabitqFitRequest, AnnCagraFitRequest, ann_borrowed, ann_on_device,
 )
@@ -242,10 +241,9 @@ def _ann_buffer_array(x: PythonObject, rows: Int, cols: Int, address: Int,
     return array
 
 
-def _ann_entry(binding: PythonObject, name: String) raises -> PythonObject:
-    """`binding.<name>`: the attribute lookup the Python method made (a
-    by-name refusal of a host binding is raised unchanged)."""
-    return neural_descriptor_entry(binding, name)
+# TOMBSTONE: `_ann_entry` (the by-name read of the `x_ann_refine` / `x_ann_knn_graph` exports, its two callers)
+# deleted 2026-12-04 by lane typed-core-L8 wave 5; code recoverable at 58cce46b3a. refine and knn_graph call the
+# ANN operations table (ANN_OP_REFINE, ANN_OP_KNN_GRAPH).
 
 
 def _ann_borrowed(minter: NeighborsEntryKey, own: NeighborsEntryKey) -> Bool:
@@ -913,8 +911,9 @@ def _refine(args: PythonObject, context: PythonObject) raises -> PythonObject:
     _ = c32
     var dist = _ann_empty(m * k, "<f4", context)
     var idx = _ann_empty(m * k, "<i4", context)
-    var params = Python.list(PythonObject(n), PythonObject(d), PythonObject(m), PythonObject(k0), k_o,
-                             PythonObject(1 if root else 0))
+    # The request words (lane typed-core-L8 wave 5: native words, no Python list):
+    # n, d, m, k0, k, root (the binding takes the euclidean roots)[, status[, scope block]].
+    var words: List[Int] = [n, d, m, k0, k, 1 if root else 0]
     # Lane gd-resident-2: inside `resident()` the GPU image reads the
     # caller's dataset, queries and int32 candidates from its own store in
     # place (found, or put once per scope); a cast copy is never kept.
@@ -929,19 +928,22 @@ def _refine(args: PythonObject, context: PythonObject) raises -> PythonObject:
         if in_place:
             block.keep(2, scope, args[3], args[3], m * k0)
     if not (x.copied and q.copied):
-        _ = py_call(params.append, PythonObject(Int(status.unsafe_ptr())))
+        words.append(Int(status.unsafe_ptr()))
     elif block.address() != 0:
-        _ = py_call(params.append, PythonObject(0))  # no status word: the slot before the block
+        words.append(0)  # no status word: the slot before the block
     if block.address() != 0:
-        _ = py_call(params.append, PythonObject(block.address()))
-    var entry = _ann_entry(native, "x_ann_refine")
-    # dataset, queries, candidates, out_d, out_i; n, d, m, k0, k (+ root:
-    # the binding takes the euclidean roots)
+        words.append(block.address())
+    # dataset, queries, candidates, out_d, out_i
+    var addresses: List[Int] = [x.source.addr, q.source.addr, c_address, Int(py=classical_address(dist)),
+                                Int(py=classical_address(idx))]
+    # RUN (lane typed-core-L8 wave 5): ONE call of the image's ANN operations table (ANN_OP_REFINE, the body
+    # the `x_ann_refine` export ran: x_ann/ops_entry_device.mojo / ops_entry_host.mojo `ann_refine_*_run`) under
+    # the key the image published, GIL released (before: the export by name, a five-address and a six-to-eight
+    # word Python list, boxed per call).
+    var ops = ann_ops_entry(ann_ops_key(native))
     try:
-        _ = family_call(entry,
-                        Python.list(PythonObject(x.source.addr), PythonObject(q.source.addr),
-                                    PythonObject(c_address), classical_address(dist), classical_address(idx)),
-                        params)
+        with GILReleased(Python()):
+            _ = ann_function_call(ops, ANN_OP_REFINE, addresses, words)
     finally:
         block.settle()  # drop a pin the image's scope cache did not keep
     _ = x  # keep the Python object alive through the native call above
@@ -1020,14 +1022,16 @@ def _knn_graph(args: PythonObject, b: PythonObject, context: PythonObject) raise
     var native = estimator_binding_device(device, args[8], "_mojolearn_x_ann", context) if args[0] is None else args[0]
     var dist = _ann_empty(n * k, "<f4", context)
     var idx = _ann_empty(n * k, "<i4", context)
-    var params = Python.list(PythonObject(n), PythonObject(d), PythonObject(k), PythonObject(method_code),
-                             PythonObject(n_lists), PythonObject(n_probes), PythonObject(random_state),
-                             PythonObject(1 if root else 0))
-    var entry = _ann_entry(native, "x_ann_knn_graph")
     # x, out_d, out_i; n, d, k, method, n_lists, n_probes, random_state, root
-    _ = family_call(entry,
-                    Python.list(PythonObject(x.source.addr), classical_address(dist), classical_address(idx)),
-                    params)
+    var addresses: List[Int] = [x.source.addr, Int(py=classical_address(dist)), Int(py=classical_address(idx))]
+    var words: List[Int] = [n, d, k, method_code, n_lists, n_probes, random_state, 1 if root else 0]
+    # RUN (lane typed-core-L8 wave 5): ONE call of the image's ANN operations table (ANN_OP_KNN_GRAPH, the body
+    # the `x_ann_knn_graph` export ran: x_ann/ops_entry_device.mojo / ops_entry_host.mojo
+    # `ann_knn_graph_*_run`) under the key the image published, GIL released (before: the export by name, a
+    # three-address and an eight-word Python list, boxed per call).
+    var ops = ann_ops_entry(ann_ops_key(native))
+    with GILReleased(Python()):
+        _ = ann_function_call(ops, ANN_OP_KNN_GRAPH, addresses, words)
     _ = x  # keep the Python object alive through the native call above
     _ = x_pin
     _ = dist  # keep the Python object alive through the native call above

@@ -54,6 +54,9 @@ struct MemberHeldOwner(Movable, Writable):
     # which ARE the public arrays; after an import: the fields' buffers the
     # state was imported from), and the fitted scalar attributes as Float64
     # words. A hit is one compare per entry. Empty for a generation hold.
+    # THE OBJECT FORM (lane HK, wave 5; member_held_view_door.mojo "THE
+    # OBJECT KEY") keeps here [key count, (address, identity) pairs..., extra
+    # pairs...]; the same field, so the layout of this type is unchanged.
     var views: List[Int]
     var words: List[Float64]
 

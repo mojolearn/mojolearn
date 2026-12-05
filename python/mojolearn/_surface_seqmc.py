@@ -41,7 +41,9 @@ FAMILIES = (
             "x_seqmc_call",
             "x_seqmc_host_numeric_mode", "x_seqmc_host_vendor", "x_seqmc_host_column", "x_seqmc_host_sabotage",
             # the RUN entry and read-backs of the GPU binding, the host column behind them
-            "x_seqmc_run", "x_seqmc_numeric_mode", "x_seqmc_vendor",
+            # x_seqmc_run: deleted (lane typed-core-L8 wave 5; the GPU image's typed table x_seqmc_native_api_v1,
+            # which this host binding does not export)
+            "x_seqmc_numeric_mode", "x_seqmc_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the sequential-models family (host cores, every installation; the CPU route beside the "

@@ -13,9 +13,10 @@ whose image did not load refuses in words: the call never runs the host column i
 """
 from std.python import Python, PythonObject
 from std.python._cpython import GILReleased
-from bindings.py_balanced import py_call, py_get, py_type
-from bindings.py_attr import py_attr
+from bindings.py_balanced import py_get, py_type
 from providers.python.function_device_boundary_door import function_device_admit
+from survx.native_abi import SURVX_NATIVE_ABI, SURVX_NATIVE_COUNT, SURVX_OP_DEVICE_RUN
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from core.function_device import FunctionDevice
 from survx.reads import ReadWords, survx_reads_host
 
@@ -41,8 +42,8 @@ def survx_image(device: FunctionDevice, context: PythonObject, who: String, b: P
 
 
 def survx_read_run(image: PythonObject, words: ReadWords) raises:
-    """RUN of a read request: on the host cores with the GIL released, or the GPU image's `x_survx_run` (it
-    releases the GIL itself and returns None or the error's text)."""
+    """RUN of a read request: on the host cores with the GIL released, or the GPU image's typed table
+    (`survx_image_run`)."""
     if image is None:
         var failure = String("")
         with GILReleased(Python()):
@@ -53,10 +54,8 @@ def survx_read_run(image: PythonObject, words: ReadWords) raises:
         if failure != "":
             raise Error(failure)
         return
-    var got = py_call(py_attr(image, "x_survx_run"), PythonObject(words.address()), PythonObject(words.count()))
+    survx_image_run(image, words.address(), words.count())
     _ = words.count()  # the words were read in place by the entry above
-    if got is not None:
-        raise Error(String(got))
 
 
 def survx_cox_device(device: FunctionDevice) raises -> PythonObject:
@@ -68,8 +67,11 @@ def survx_cox_device(device: FunctionDevice) raises -> PythonObject:
 
 
 def survx_image_run(image: PythonObject, address: Int, count: Int) raises:
-    """RUN of a fit request on the GPU image (`x_survx_run`): the words at `address` stay alive for the call; the
-    image releases the GIL itself and returns None or the error's text, raised here in the family's words."""
-    var got = py_call(py_attr(image, "x_survx_run"), PythonObject(address), PythonObject(count))
-    if got is not None:
-        raise Error(String(got))
+    """RUN of a request (a read or a fit) on the GPU image: operation 0 of its typed table (`x_survx_native_api_v1`,
+    survx/native_entry.mojo) with the GIL released, connected once per process (a hit is one entry read and one
+    identity compare); its refusal propagates in its own words. The words at `address` stay alive for the call.
+    Lane typed-core-L8 wave 5: was the by-name `x_survx_run` export called with two boxed integers, which returned
+    its error text."""
+    var provider = neural_descriptor_connect_once(image, "x_survx_native_api_v1", String(SURVX_NATIVE_ABI),
+                                                  SURVX_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, SURVX_OP_DEVICE_RUN, [address], [count], List[Float64]())

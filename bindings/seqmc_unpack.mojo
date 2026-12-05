@@ -15,8 +15,9 @@ from std.python._cpython import GILReleased
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from bindings.py_balanced import py_call, py_get, py_type
-from bindings.py_attr import py_attr
 from bindings.native_loaded_module_door import native_loaded_module
+from seqmc.native_abi import SEQMC_NATIVE_ABI, SEQMC_NATIVE_COUNT, SEQMC_OP_DEVICE_RUN
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from bindings.classical_arrays_door import (
     classical_address, classical_input, classical_is_array, classical_cast_kind, classical_dtype_str,
     classical_c_order,
@@ -262,8 +263,10 @@ def seq_image(device: FunctionDevice, context: PythonObject, who: String, b: Pyt
 
 
 def seq_run(image: PythonObject, words: Words) raises:
-    """RUN of a request: on the host cores with the GIL released, or the GPU image's `x_seqmc_run` (it releases the
-    GIL itself and returns None or the error's text)."""
+    """RUN of a request: on the host cores with the GIL released, or the GPU image's typed table
+    (`x_seqmc_native_api_v1`, operation 0, seqmc/native_entry.mojo) with the GIL released, connected once per process
+    (a hit is one entry read and one identity compare); its refusal propagates in its own words. Lane typed-core-L8
+    wave 5: was the by-name `x_seqmc_run` export called with two boxed integers, which returned its error text."""
     if image is None:
         var failure = String("")
         with GILReleased(Python()):
@@ -274,10 +277,11 @@ def seq_run(image: PythonObject, words: Words) raises:
         if failure != "":
             raise Error(failure)
         return
-    var got = py_call(py_attr(image, "x_seqmc_run"), PythonObject(words.address()), PythonObject(words.count()))
+    var provider = neural_descriptor_connect_once(image, "x_seqmc_native_api_v1", String(SEQMC_NATIVE_ABI),
+                                                  SEQMC_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, SEQMC_OP_DEVICE_RUN, [words.address()], [words.count()],
+                                  List[Float64]())
     _ = words.count()  # the words were read in place by the entry above
-    if got is not None:
-        raise Error(String(got))
 
 
 def seq_float(value: PythonObject, who: String, name: String, b: PythonObject) raises -> Float64:

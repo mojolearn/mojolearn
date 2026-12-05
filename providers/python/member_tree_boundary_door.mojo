@@ -28,7 +28,8 @@ from bindings.trees_side_records_unpack import trees_finite_known
 from bindings.forest_fit_loop_pack import forest_fit_loop_store
 from bindings.member_fit_notices_pack import member_fit_notices_raise
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan, member_held_drop,
+    MemberHeldView, member_held_key, member_held_object_keep, member_held_view_identify, member_held_object_view,
+    member_held_route_plan, member_held_drop,
 )
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.admitted_input_unpack import admitted_raw_view
@@ -113,10 +114,13 @@ def tree_member_state(model: PythonObject, fields: PythonObject, context: Python
 # A random-splitter tree fits its inner one-tree ExtraTrees estimator (`forest_dt_random_inner`) on the
 # ExtraTrees member and adopts its arrays (`forest_dt_random_adopt`), as `dt_random_fit`.
 # THE VIEW HOLD: plan_key = the forest image of the fitted mode (`_mojolearn_rf`, ExtraTrees `_mojolearn_trees`);
-# views = the data addresses of the five model arrays; words = [the parallel_groves engine word]
-# (`inference_engine` is read per call, as the door's predict read it). A miss (load, unpickle, clone, a
-# replaced array, a changed engine): one IMPORT of the five arrays (`forest_member_state_common`), then the
-# fields are re-pointed to the new state's views.
+# keys = THE OBJECT FORM (wave 5 lane L3d; bindings/member_held_view_door.mojo "THE OBJECT KEY"): the data
+# address and the identity of each of the five model arrays (the published Arrays are the roots of their view
+# chains); words = [the parallel_groves engine word] (`inference_engine` is read per call, as the door's predict
+# read it). A miss (load, unpickle, clone, a replaced array, a same-start slice or reshape of one, a changed
+# engine): one IMPORT of the five arrays (`forest_member_state_common`), then the fields are re-pointed to the
+# new state's views (keyed the same way). The old door's snapshot routes keyed the arrays' identities too
+# (f2ed0dbf1e bindings/trees_public_forest_door.mojo `_snapshot`, the table's mirrors).
 # PREDICT: the member's route (sequential walk, strict snapshot or resident snapshot, built at its first
 # predict and kept in its slot, where the door kept it in the tree resident table), the door's deferred
 # finite scan on the non-resident routes, the door's refusal wording; ExtraTrees' predict_proba widened to
@@ -203,12 +207,12 @@ def _tree_address(value: PythonObject) -> Int:
 
 
 def _tree_keep(model: PythonObject, native: PythonObject, context: PythonObject, plan: MemberPlan, state: Int,
-    var views: List[Int], groves: Bool) raises -> PythonObject:
-    """`member_held_view_keep` (pins: the image and the context); frees `state` only when no owner was made."""
+    groves: Bool) raises -> PythonObject:
+    """STEP 1 of THE OBJECT FORM, `member_held_object_keep` (pins: the image and the context; no key until the
+    caller publishes the views and identifies them); frees `state` only when no owner was made."""
     var words: List[Float64] = [1.0 if groves else 0.0]
     try:
-        return member_held_view_keep(model, native, context, Python.tuple(native, context), plan, state, views^,
-                                     words^)
+        return member_held_object_keep(model, native, context, Python.tuple(native, context), plan, state, words^)
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
@@ -260,11 +264,17 @@ def _tree_pack_views(model: PythonObject, fields: PythonObject, context: PythonO
     except error:
         member_free(plan, call)
         raise error^
-    var owner = _tree_keep(model, native, context, plan, state, addresses.copy(), groves)
+    var owner = _tree_keep(model, native, context, plan, state, groves)
     var nk = trees_keys()
     var names = Python.tuple("_offsets", "_colid", "_quesval", "_left_child", "_leaves")
+    # THE OBJECT KEY (STEP 2): each published Array (the root of its view chain: `_tree_view` makes the Array
+    # itself, `_base` None) keyed by its data address and its identity, in the hold's field order.
+    var keys = List[Int](capacity=2 * _TREE_NAMES)
     for i in range(_TREE_NAMES):  # driver-loop: over the five model arrays
-        py_setitem(fields, names[i], _tree_view(owner, addresses[i], counts[i], 0, _tree_dtype(i), True, context))
+        var view = _tree_view(owner, addresses[i], counts[i], 0, _tree_dtype(i), True, context)
+        py_setitem(fields, names[i], view)
+        member_held_key(keys, view, addresses[i])
+    member_held_view_identify(owner, keys, List[Int]())
     py_setitem(fields, nk[].k_n_features_in_, PythonObject(features))
     py_setitem(fields, nk[].k__n_trees, PythonObject(trees))
     py_setitem(fields, nk[].k__num_outputs, PythonObject(outputs))
@@ -500,14 +510,20 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     """UNPACK of THE VIEW HOLD (above): the held state, or one IMPORTED once from the fitted arrays and kept,
     with the fields re-pointed to its views."""
     var nk = trees_keys()
-    var views = List[Int](capacity=_TREE_NAMES)
-    views.append(_tree_address(py_item(fields, nk[].k__offsets)))
-    views.append(_tree_address(py_item(fields, nk[].k__colid)))
-    views.append(_tree_address(py_item(fields, nk[].k__quesval)))
-    views.append(_tree_address(py_item(fields, nk[].k__left_child)))
-    views.append(_tree_address(py_item(fields, nk[].k__leaves)))
+    # THE OBJECT KEY: each field's data address and its identity (the object the address is read from).
+    var keys = List[Int](capacity=2 * _TREE_NAMES)
+    var offsets = py_item(fields, nk[].k__offsets)
+    member_held_key(keys, offsets, _tree_address(offsets))
+    var colid = py_item(fields, nk[].k__colid)
+    member_held_key(keys, colid, _tree_address(colid))
+    var quesval = py_item(fields, nk[].k__quesval)
+    member_held_key(keys, quesval, _tree_address(quesval))
+    var left = py_item(fields, nk[].k__left_child)
+    member_held_key(keys, left, _tree_address(left))
+    var leaves = py_item(fields, nk[].k__leaves)
+    member_held_key(keys, leaves, _tree_address(leaves))
     var words: List[Float64] = [1.0 if groves else 0.0]
-    var held = member_held_view(model, native, context, views, words)
+    var held = member_held_object_view(model, native, context, keys, words)
     if held.published:
         return held^
     # A miss: the plan of this mode's image and engine (the fitted configuration's words; an imported state

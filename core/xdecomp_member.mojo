@@ -218,6 +218,13 @@ in `call.y` with XDECOMP_MDS_INIT_LENT, wave 4h), [10] n_init, [11] the Philox s
 [13] eps (bindings/mani_decomp_native_door.mojo `_mds_fit`'s plan). Its
 matrices: dissimilarity_matrix_, embedding_; scalars [n, n_features_in_,
 n_components, stress_, then (rows, cols) per matrix, then n_iter_].
+ClassicalMDS (kind 19, lane typed-core-L5 wave 5; fit, export and import: the
+class has no transform) runs the same kit: words [1 .. 3] as above, then [4]
+metric code, [5] Minkowski power, [6] n_components
+(bindings/mani_decomp_native_door.mojo `_cmds_fit`'s reads, moved: `cmds_core`).
+Its matrices: dissimilarity_matrix_, eigenvalues_ (1 x n_components),
+embedding_; scalars [n, n_features_in_, n_components, 0, then (rows, cols) per
+matrix].
 Blocks: 0 scalars float64 [n, n_features_in_, n_components, Isomap
 n_connected_components_ / LLE reconstruction_error_, then (rows, cols) of
 every matrix], then float32 matrices: Isomap dist_matrix_m_, _k_col, _k_all,
@@ -247,6 +254,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
+from core.member_abi import MEMBER_STATE_UNTESTED
+from core.host_finite_scan import host_all_finite_f32_strided
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from core.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
@@ -257,7 +266,7 @@ from core.decomp_factor_api import (
     RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call,
     ICAFitRequest, ICAProjectRequest, ica_fit_call, ica_project_call,
     FAFitRequest, FAQueryRequest, fa_fit_call, fa_query_call,
-    LDARequest, lda_call, LDA_REFUSAL_FIT, LDA_REFUSAL_TRANSFORM,
+    LDARequest, lda_call, LDA_REFUSAL_FIT, LDA_REFUSAL_TRANSFORM, LDA_REFUSAL_PARTIAL_FIT,
 )
 from core.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
@@ -276,13 +285,14 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from bindings.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
-from bindings.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal
+from bindings.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from core.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
 from bindings.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from bindings.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
+    cmds_core,
 )
 from bindings.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -328,8 +338,42 @@ comptime XDECOMP_KIND_MBSPCA = 13
 comptime XDECOMP_MBSPCA_PARAM_COUNT = 11
 comptime XDECOMP_KIND_ENVELOPE = 14
 comptime XDECOMP_ENVELOPE_PARAM_COUNT = 6
+#: `call.flags` of a MinCovDet / EllipticEnvelope (kind 14) MEMBER_OP_FIT (lane typed-core-L5, wave 5; family-local
+#: in this member, noted in core/member_abi.mojo), default off: NEW word [1] is the support size h itself, as the
+#: public door computed it (bindings/mcd_run.mojo `mcd_support_size`, with Python's `int(fraction * n)` where RUN
+#: cannot give its answer), not the support fraction.
+comptime XDECOMP_MCD_SUPPORT_GIVEN = 4503599627370496   # 2^52
+#: `call.flags` of a kind-14 MEMBER_OP_SCORE_SAMPLES (wave 5; family-local), default off: `mahalanobis(X)`, the
+#: squared Mahalanobis distances themselves (the door's MCD_OPN_MAHALANOBIS: not negated), on a MinCovDet state too.
+#: Kind 14 also answers (wave 5, default off for every existing caller, no capability bit changed): MEMBER_OP_SCORE
+#: on a MinCovDet state (contamination word 0: `MinCovDet.score`, the door's `mcd_score_run`, into `call.value`);
+#: TRANSFORM with MEMBER_DERIVED block 1 (`get_precision`: the fitted _precision into `dst`, p x p); a query whose
+#: `call.params` holds one word takes it as offset_ (the public door reads offset_ per call, as the old door did);
+#: MEMBER_STATE_UNTESTED re-tests location_ / _precision finite where the old door admitted them per call.
+comptime XDECOMP_MCD_MAHALANOBIS = 9007199254740992   # 2^53
 comptime XDECOMP_KIND_LDA = 15
 comptime XDECOMP_LDA_PARAM_COUNT = 15
+#: LatentDirichletAllocation THE CALL'S WORDS (lane typed-core-L5, wave 5; default off: `param_count` 0 keeps every
+#: existing caller on the state's NEW words and fitted scalars). A MEMBER_OP_TRANSFORM / MEMBER_OP_SCORE whose
+#: `call.params` holds these `XDECOMP_LDA_CALL_WORDS` words runs with them, as the public door read them from the
+#: estimator on every call (bindings/lda_native_door.mojo `_run`, recoverable at the parent of the switch commit):
+#: [0] kind, [1] unused, [2] doc_topic_prior_, [3] topic_word_prior_, [4] [5] unused, [6] max_iter,
+#: [7] max_doc_update_iter, [8] the seed (`_seed`), [9] evaluate_every, [10] learning_offset, [11] learning_decay,
+#: [12] mean_change_tol, [13] total_samples, [14] perp_tol, [15] `_draw`, [16] `n_batch_iter_`, [17] the flag
+#: (transform: normalize; perplexity: sub_sampling). With MEMBER_STATE_UNTESTED (on TRANSFORM, SCORE and
+#: PARTIAL_FIT of this kind) the state's two blocks are re-tested finite first (`_lda_retest`: the old door's
+#: per-call admission of components_ and exp_dirichlet_component_, which the public door publishes as views).
+comptime XDECOMP_LDA_CALL_WORDS = 18
+#: A LatentDirichletAllocation MEMBER_OP_PARTIAL_FIT (wave 5; the kind refused the operation before) takes these
+#: words: the call's words above with [1] n_components (read by the first batch), [5] batch_size, [17] 1 for the
+#: first batch (no fitted state: `fresh`), [18] the PREVIOUS state's handle (0 for the first batch; read only, as
+#: the old door read the public components_ / exp_dirichlet_component_, which the public door publishes as that
+#: state's views). The batch is fitted into THIS (new) state.
+comptime XDECOMP_LDA_PARTIAL_WORDS = 19
+#: `call.flags` of a LatentDirichletAllocation MEMBER_OP_SCORE (wave 5; family-local in this member, noted in
+#: core/member_abi.mojo), default off: `perplexity(X, sub_sampling)` (the door's LDA op 4: the same LDARequest,
+#: its value in `call.value`) in place of the approximate bound `score(X)`.
+comptime XDECOMP_LDA_PERPLEXITY = 2251799813685248   # 2^51
 comptime XDECOMP_KIND_ISOMAP = 16
 comptime XDECOMP_ISOMAP_PARAM_COUNT = 12  # plus the radius text's byte words (lane mf-nbr6)
 comptime XDECOMP_KIND_LLE = 17
@@ -337,6 +381,8 @@ comptime XDECOMP_LLE_PARAM_COUNT = 15    # [12 .. 14] the helper image (lane mf-
 comptime XDECOMP_LLE_HELPER_WORD = 12
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
 comptime XDECOMP_MDS_PARAM_COUNT = 14
+comptime XDECOMP_KIND_CMDS = 19          # lane typed-core-L5, wave 5 (ClassicalMDS: its door's `_cmds_fit`, moved)
+comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
 #: family-local, noted in core/member_abi.mojo): the caller's UNPACK admitted the `init` array of `MDS.fit(X,
 #: init=...)` as the public door does (`admit_family_meta(init, 2, "init")`, float32 C order, its pin held through
@@ -491,7 +537,7 @@ def _is_spca(kind: Int) -> Bool:
 def _pooled(kind: Int) -> Bool:
     """Handles of this kind are x_decomp pool ids (XD_DEV_FREE)."""
     return (_is_rp(kind) or _is_kit(kind) or kind == XDECOMP_KIND_ENVELOPE or kind == XDECOMP_KIND_ISOMAP
-            or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS)
+            or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS)
 
 
 def _free_handles(entry: EntryRef, handles: List[Int], pool: Bool) raises:
@@ -591,6 +637,8 @@ def _kind_name(kind: Int) -> String:
         return String("LocallyLinearEmbedding")
     if kind == XDECOMP_KIND_MDS:
         return String("MDS")
+    if kind == XDECOMP_KIND_CMDS:
+        return String("ClassicalMDS")
     return String("IncrementalPCA")
 
 
@@ -1919,7 +1967,11 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
     if n < 2:
         raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(p)
                     + ")) while a minimum of 2 is required by MinCovDet.")
-    var h = min((n + p + 2) // 2, n) if slot[].words[1] < 0.0 else Int(slot[].words[1] * Float64(n))
+    var h: Int
+    if (call[].flags & XDECOMP_MCD_SUPPORT_GIVEN) != 0:
+        h = Int(slot[].words[1])  # the public door's h (its RUN `mcd_support_size`, Python's product where RUN cannot)
+    else:
+        h = min((n + p + 2) // 2, n) if slot[].words[1] < 0.0 else Int(slot[].words[1] * Float64(n))
     var held = _rows(call, estimator)
     var kit = _kit(call)
     try:
@@ -1951,9 +2003,26 @@ def _fit_mcd(slot: _Slot, call: _Call) raises:
         seq_rows_close(call, held)
 
 
+def _mcd_retest(slot: _Slot, call: _Call) raises:
+    """MEMBER_STATE_UNTESTED (the public door: location_ and _precision are the public arrays, writable views until
+    a device route freezes them): the old door's per-call admission scan (`admit_x(..., name)`, the same parallel
+    `host_all_finite_f32_strided`, its words), location_ first; an operand whose device copy the state keeps (the
+    old door's frozen resident hit: no admission) is not scanned."""
+    if (call[].flags & MEMBER_STATE_UNTESTED) == 0:
+        return
+    var p = slot[].features
+    if slot[].handles[0] < 0:
+        if not host_all_finite_f32_strided(_address(slot, 0), p * 4, 4, 1, p):
+            raise Error("Input location_ contains NaN or infinity")
+    if slot[].handles[1] < 0:
+        if not host_all_finite_f32_strided(_address(slot, 1), p * 4, 4, p, p):
+            raise Error("Input _precision contains NaN or infinity")
+
+
 def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     """`mcd_operation`: predict (int32 +1 / -1), decision_function
-    (-dist - offset_) or score_samples (-dist), one value per row."""
+    (-dist - offset_) or score_samples (-dist), one value per row; with
+    XDECOMP_MCD_MAHALANOBIS on score_samples the distances themselves."""
     var estimator = _name(slot)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
@@ -1961,14 +2030,21 @@ def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     var held = _rows(call, estimator)
     var p = slot[].features
     var offset = slot[].scalars[2]
+    if call[].param_count == 1 and call[].params:
+        # THE CALL'S OFFSET: the public door read offset_ now, where the old door read it
+        offset = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0]
     var kit = _kit(call)
     try:
         var x = _kit_x(kit, held)
+        _mcd_retest(slot, call)
         var loc = _kit_operand(slot, call, kit, 0, 1, p)
         var precision = _kit_operand(slot, call, kit, 1, p, p)
         var d = mcd_mahal(kit, x, loc, precision)
         if operation == MEMBER_OP_PREDICT:
             _mcd_labels(call, kit, mcd_labels_run(kit, d, offset), kit.nrows(d), estimator)
+            return
+        if (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0:
+            _kit_out(call, kit, d, estimator)
             return
         var negated = kit.ew(DK_SCALE, d, scalar=-1.0)
         if operation == MEMBER_OP_DECISION:
@@ -1978,6 +2054,51 @@ def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     finally:
         kit.close()
         seq_rows_close(call, held)
+
+
+def _score_mcd(slot: _Slot, call: _Call) raises:
+    """`MinCovDet.score(X)` (the old door's MCD_OPN_SCORE: `mcd_score_run` over X, location_ and _precision, the
+    same kit steps) into `call.value`."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0 or call[].y.rows > 0:
+        raise Error("TypeError: MinCovDet.score takes X only (no y, no sample_weight)")
+    var held = _rows(call, estimator)
+    var p = slot[].features
+    var kit = _kit(call)
+    try:
+        var x = _kit_x(kit, held)
+        _mcd_retest(slot, call)
+        var loc = _kit_operand(slot, call, kit, 0, 1, p)
+        var precision = _kit_operand(slot, call, kit, 1, p, p)
+        call[].value = mcd_score_run(kit, x, loc, precision)
+    finally:
+        kit.close()
+        seq_rows_close(call, held)
+
+
+def _derived_mcd(slot: _Slot, call: _Call) raises:
+    """TRANSFORM with MEMBER_DERIVED block 1: `get_precision()` (the old door's MCD_OPN_GET_PRECISION), the fitted
+    _precision into `dst` (p x p), X not read, nothing uploaded (the old door read it with no query model: always
+    admitted, never served from or kept on the device)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    if call[].block != 1:
+        raise Error("member ABI: a MinCovDet member derives block 1 (get_precision)")
+    var p = slot[].features
+    _dense(call[].dst, "the output buffer", estimator)
+    if call[].dst.rows != p or call[].dst.cols != p:
+        raise Error("ValueError: the output buffer holds n_features_in_ values per row")
+    if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
+        # the old door's admission of _precision (`admit_x`, its scan and words), on every call
+        if not host_all_finite_f32_strided(_address(slot, 1), p * 4, 4, p, p):
+            raise Error("Input _precision contains NaN or infinity")
+    if p > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=_F32P(unsafe_from_address=_address(slot, 1)),
+                      count=p * p)
 
 
 def _export_mcd(slot: _Slot, call: _Call) raises:
@@ -2060,8 +2181,22 @@ def _mcd_width(asked: Int, mut dtype: Int) raises -> Int:
 # 213-236), where the door allocates two fresh arrays per query.
 
 comptime _LDA_FIT = 0
+comptime _LDA_PARTIAL = 1
 comptime _LDA_TRANSFORM = 2
 comptime _LDA_SCORE = 3
+comptime _LDA_PERPLEXITY = 4
+
+
+def _lda_request_words(w: MutPointer[Float64, MutUntrackedOrigin], op: Int, comps_in: Int, exp_in: Int,
+                       comps_out: Int, exp_out: Int, dst: Int, nc: Int, fresh: Bool, flag: Bool, online: Bool,
+                       batch: Int, total: Float64, refusal: Int, draw: Int, n_batch_iter: Int, doc: Float64,
+                       topic: Float64, held: SeqRows) -> LDARequest:
+    """The LDARequest of `op` with the iteration and tolerance words read from `w` (the state's NEW words, or THE
+    CALL'S WORDS: the same positions [6] .. [14])."""
+    return LDARequest(op, _host_x(held), comps_in, exp_in, comps_out, exp_out, dst, held.n, held.d,
+                      nc, fresh, flag, Int(w[6]), online, batch, Int(w[7]),
+                      Int(w[8]), Int(w[9]), refusal, draw, n_batch_iter, doc, topic, w[10], w[11], w[12], total,
+                      w[14], _pool_of(held))
 
 
 def _lda_request(slot: _Slot, call: _Call, op: Int, comps_in: Int, exp_in: Int, comps_out: Int, exp_out: Int,
@@ -2069,10 +2204,8 @@ def _lda_request(slot: _Slot, call: _Call, op: Int, comps_in: Int, exp_in: Int, 
                  doc: Float64, topic: Float64, held: SeqRows) -> LDARequest:
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var online = op == _LDA_FIT and w[4] != 0.0
-    return LDARequest(op, _host_x(held), comps_in, exp_in, comps_out, exp_out, dst, held.n, held.d,
-                      nc, fresh, op == _LDA_TRANSFORM, Int(w[6]), online, Int(w[5]) if online else 1, Int(w[7]),
-                      Int(w[8]), Int(w[9]), refusal, draw, n_batch_iter, doc, topic, w[10], w[11], w[12], total,
-                      w[14], _pool_of(held))
+    return _lda_request_words(w, op, comps_in, exp_in, comps_out, exp_out, dst, nc, fresh, op == _LDA_TRANSFORM,
+                              online, Int(w[5]) if online else 1, total, refusal, draw, n_batch_iter, doc, topic, held)
 
 
 def _fit_lda(slot: _Slot, call: _Call) raises:
@@ -2146,13 +2279,97 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
         dst = call[].dst.data
     elif call[].weights.rows > 0 or call[].y.rows > 0:
         raise Error("TypeError: LatentDirichletAllocation.score takes X only (no y, no sample_weight)")
+    if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
+        _lda_retest(slot)
     var spare = _address(slot, 0)
-    var request = _lda_request(slot, call, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,
+    var request: LDARequest
+    if call[].param_count == XDECOMP_LDA_CALL_WORDS and call[].params:
+        # THE CALL'S WORDS (the public door): the estimator's words of this call, as the old door's `_run` read
+        # them per call; the never-written slots as the door passed them (the components, exp_dirichlet).
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        request = _lda_request_words(w, op, _address(slot, 0), _address(slot, 1), spare, _address(slot, 1), dst, nc,
+                                     False, w[17] != 0.0, False, 1, w[13], LDA_REFUSAL_TRANSFORM, Int(w[15]),
+                                     Int(w[16]), w[2], w[3], held)
+    else:
+        request = _lda_request(slot, call, op, _address(slot, 0), _address(slot, 1), spare, spare, dst, nc, False,
                                slot[].words[13], LDA_REFUSAL_TRANSFORM, Int(slot[].scalars[3]),
                                Int(slot[].scalars[4]), slot[].scalars[6], slot[].scalars[7], held)
     var answer = lda_call(call[].route.entry, request)
-    if op == _LDA_SCORE:
+    if op == _LDA_SCORE or op == _LDA_PERPLEXITY:
         call[].value = answer.value
+
+
+def _lda_retest(slot: _Slot) raises:
+    """MEMBER_STATE_UNTESTED (the public door: the two blocks are the public components_ and
+    exp_dirichlet_component_, writable views): the old door's per-call admission scan of both
+    (`admit_x(..., 2, name)`: the same parallel `host_all_finite_f32_strided`, in its order and words), so a value
+    written in place is still refused."""
+    var v = slot[].features
+    if not host_all_finite_f32_strided(_address(slot, 0), v * 4, 4, slot[].count, v):
+        raise Error("Input components_ contains NaN or infinity")
+    if not host_all_finite_f32_strided(_address(slot, 1), v * 4, 4, slot[].count, v):
+        raise Error("Input exp_dirichlet_component_ contains NaN or infinity")
+
+
+def _partial_lda(slot: _Slot, call: _Call) raises:
+    """`LatentDirichletAllocation.partial_fit` (bindings/lda_native_door.mojo `lda_partial_fit` / `_run`,
+    recoverable at the parent of the switch commit): one online pass, the door's LDARequest (op 1, its refusal
+    word) over this call's X with the PREVIOUS state's components and exp_dirichlet_component_ (none for the first
+    batch) into this state's two new blocks, as the door wrote two new arrays per call. The previous state is read
+    only; n_iter_ and bound_ are carried from it (a partial_fit does not write them)."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].param_count != XDECOMP_LDA_PARTIAL_WORDS or not call[].params:
+        raise Error("member ABI: a LatentDirichletAllocation partial_fit takes nineteen words (the call's words, "
+            + "n_components, batch_size, the first-batch word and the previous state)")
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    var fresh = w[17] != 0.0
+    var previous_state = Int(w[18])
+    var held = _rows(call, estimator)
+    try:
+        var v = call[].x.cols
+        var nc = Int(w[1])
+        var iterations = Float64(0.0)
+        var bound = Float64(0.0)
+        var prior_c = 0
+        var prior_e = 0
+        if not fresh:
+            if previous_state == 0:
+                raise Error("member ABI: a LatentDirichletAllocation partial_fit after the first batch reads the "
+                    + "previous state")
+            var prior = _Slot(unsafe_from_address=_lookup(previous_state, False))
+            if not prior[].fitted or prior[].kind() != XDECOMP_KIND_LDA:
+                raise Error("NotFittedError: the previous LatentDirichletAllocation state is not fitted")
+            if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
+                _lda_retest(prior)
+            # the door's nc: the fitted components_' rows
+            nc = prior[].count
+            prior_c = _address(prior, 0)
+            prior_e = _address(prior, 1)
+            iterations = prior[].scalars[2]
+            bound = prior[].scalars[5]
+        # The door's two new (nc x v) arrays: this state's blocks.
+        var blocks = List[List[Float32]]()
+        blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
+        blocks.append(List[Float32](length=max(nc * v, 1), fill=Float32(0)))
+        var comps = Int(blocks[0].unsafe_ptr())
+        var exp_dir = Int(blocks[1].unsafe_ptr())
+        var request = _lda_request_words(w, _LDA_PARTIAL, comps if fresh else prior_c, comps if fresh else prior_e,
+                                         comps, exp_dir, comps, nc, fresh, False, False, Int(w[5]), w[13],
+                                         LDA_REFUSAL_PARTIAL_FIT, Int(w[15]), Int(w[16]), w[2], w[3], held)
+        var answer = lda_call(call[].route.entry, request)
+        slot[].clear()
+        slot[].blocks = blocks^
+        var scalars: List[Float64] = [Float64(nc), Float64(v), iterations, Float64(answer.draw),
+                                      Float64(answer.n_batch_iter), bound, w[2], w[3]]
+        slot[].scalars = scalars^
+        slot[].count = nc
+        slot[].features = v
+        slot[].fitted = True
+    finally:
+        seq_rows_close(call, held)
 
 
 def _export_lda(slot: _Slot, call: _Call) raises:
@@ -2447,13 +2664,18 @@ comptime _LLE_FITX = 1
 comptime _MDS_MATS = 2  # lane mf-member8: dissimilarity_matrix_, embedding_
 comptime _MDS_DIS = 0
 comptime _MDS_EM = 1
+comptime _CMDS_MATS = 3  # wave 5: dissimilarity_matrix_, eigenvalues_, embedding_
+comptime _CMDS_DIS = 0
+comptime _CMDS_VALUES = 1
+comptime _CMDS_EM = 2
 comptime _MANI_HEAD = 4  # [n, features, n_components, components (Isomap) / reconstruction_error (LLE)]
 comptime _MANI_ONE = 9
 comptime _MANI_HANDLES = 10
 
 
 def _is_mani(kind: Int) -> Bool:
-    return kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS
+    return (kind == XDECOMP_KIND_ISOMAP or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS
+            or kind == XDECOMP_KIND_CMDS)
 
 
 def _mani_count(slot: _Slot) -> Int:
@@ -2461,6 +2683,8 @@ def _mani_count(slot: _Slot) -> Int:
         return _ISO_MATS
     if slot[].kind() == XDECOMP_KIND_MDS:
         return _MDS_MATS
+    if slot[].kind() == XDECOMP_KIND_CMDS:
+        return _CMDS_MATS
     return _LLE_MATS
 
 
@@ -2846,6 +3070,44 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         run.close()
 
 
+def _fit_cmds(slot: _Slot, call: _Call) raises:
+    """ClassicalMDS (wave 5): bindings/mani_decomp_native_door.mojo `_cmds_fit`'s RUN, moved unchanged: the
+    caller's X into the image's kit, then `cmds_core` (the dissimilarities, the double centring, the eigen solve)
+    with the metric code [4], power [5] and n_components [6] its UNPACK read; fit_output TRANSFORM =
+    fit_transform's embedding_. The state keeps dissimilarity_matrix_, eigenvalues_ and embedding_ as HOST words:
+    the door's PACK published each through `mk_out` (`run.addr`: a device matrix downloaded once, it moves), and
+    its `mk_owner` of embedding_m_ then took the host words, so no device copy outlived the fit. The same three
+    downloads here, before the takes (ClassicalMDS has no query to read a device copy)."""
+    var estimator = String("ClassicalMDS")
+    _fit_mani_begin(slot, call, estimator)
+    var run = MRun()
+    try:
+        var k = run.image(_mani_image(slot, call))
+        var m = _mani_x(call, run, k)
+        var rows = run.r(m)
+        var features = run.c(m)
+        var got = cmds_core(run, k, m, Int(slot[].words[4]), slot[].words[5], Int(slot[].words[6]))
+        var nc = run.c(got[2])
+        if call[].fit_output == MEMBER_OP_TRANSFORM:
+            _mani_out(call, run, got[2], estimator)
+        # the door's `mk_out2` / `mk_out` / `mk_out2` order: each matrix on the host once (a host one: no work)
+        _ = run.addr(got[0])
+        _ = run.addr(got[1])
+        _ = run.addr(got[2])
+        _mani_take(slot, call, run, got[0], _CMDS_DIS)
+        _mani_take(slot, call, run, got[1], _CMDS_VALUES)
+        _mani_take(slot, call, run, got[2], _CMDS_EM)
+        slot[].scalars[0] = Float64(rows)
+        slot[].scalars[1] = Float64(features)
+        slot[].scalars[2] = Float64(nc)
+        slot[].count = nc
+        slot[].features = features
+        slot[].fitted = True
+        _mani_keep_one(slot, call, run)
+    finally:
+        run.close()
+
+
 def _query_lle(slot: _Slot, call: _Call) raises:
     """`_lle_transform`: barycentric weights of the caller's rows over their
     training neighbors, applied to embedding_ (n_neighbors params [5], reg
@@ -2875,7 +3137,10 @@ def _query_lle(slot: _Slot, call: _Call) raises:
 
 
 def _mani_download(slot: _Slot, call: _Call, i: Int) raises:
-    """A device-only fitted matrix's host words, downloaded once and kept."""
+    """A device-only fitted matrix's host words, downloaded once and kept. MDS (lane typed-core-L5, wave 5): its
+    state has no query, so once the host words exist no call reads the device copy again; it is released here
+    (the free its refit or FREE would make, made earlier) instead of holding device memory for the model's life.
+    The old MDS door's PACK downloaded (moved) both matrices, so no device copy outlived its fit."""
     var run = MRun()
     try:
         _ = run.image(_mani_image(slot, call))
@@ -2884,6 +3149,10 @@ def _mani_download(slot: _Slot, call: _Call, i: Int) raises:
         _mani_keep(slot, call, run, a, i)
     finally:
         run.close()
+    if slot[].kind() == XDECOMP_KIND_MDS and len(slot[].blocks[i]) > 0 and slot[].handles[i] >= 0:
+        var freed: List[Int] = [slot[].handles[i]]
+        slot[].handles[i] = -1
+        _free_handles(slot[].handle_entry, freed, True)
 
 
 def _export_mani(slot: _Slot, call: _Call) raises:
@@ -3126,7 +3395,7 @@ def _outputs(call: _Call) raises:
                 member_unsupported("LatentDirichletAllocation", asked_first)
             call[].out_cols = Int(words[1])
             return
-        if kind == XDECOMP_KIND_MDS:
+        if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
             member_unsupported(_kind_name(kind), asked_first)
         if _is_mani(kind):
             if asked_first != MEMBER_OP_TRANSFORM:
@@ -3162,7 +3431,7 @@ def _outputs(call: _Call) raises:
             member_unsupported(_name(slot), asked)
         call[].out_cols = slot[].count if slot[].fitted else Int(slot[].words[1])
         return
-    if slot[].kind() == XDECOMP_KIND_MDS:
+    if slot[].kind() == XDECOMP_KIND_MDS or slot[].kind() == XDECOMP_KIND_CMDS:
         member_unsupported(_name(slot), asked)
     if _is_mani(slot[].kind()):
         if asked != MEMBER_OP_TRANSFORM:
@@ -3210,9 +3479,9 @@ def _capabilities(call: _Call) raises -> Int:
         return mask | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES
     if kind == XDECOMP_KIND_LDA:
         return mask | MEMBER_CAN_SCORE
-    if kind == XDECOMP_KIND_MDS:
+    if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
         # Lane mf-member8: fit, export and import (a fitted MDS held by a
-        # meta-estimator's state); no transform.
+        # meta-estimator's state); no transform. ClassicalMDS likewise (wave 5).
         return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     if _is_mani(kind):
         # transform of new rows only (no inverse, no score); no
@@ -3298,6 +3567,9 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         elif source[0] == Float64(XDECOMP_KIND_MDS):
             if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
                 raise Error("member ABI: an MDS member takes fourteen parameters")
+        elif source[0] == Float64(XDECOMP_KIND_CMDS):
+            if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
+                raise Error("member ABI: a ClassicalMDS member takes seven parameters")
         else:
             raise Error("member ABI: unknown or unpublished XDecomp member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
@@ -3339,29 +3611,46 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             _fit_lle(slot, call)
         elif kind == XDECOMP_KIND_MDS:
             _fit_mds(slot, call)
+        elif kind == XDECOMP_KIND_CMDS:
+            _fit_cmds(slot, call)
         else:
             _fit_ipca(slot, call)
     elif kind == XDECOMP_KIND_IPCA and operation == MEMBER_OP_PARTIAL_FIT:
         _partial_ipca(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
-        if slot[].words[4] == 0.0:
+        var mahalanobis = operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & XDECOMP_MCD_MAHALANOBIS) != 0
+        if slot[].words[4] == 0.0 and not mahalanobis:
             # MinCovDet (contamination word 0): scikit-learn's own failure, the class has no such method
             raise Error("AttributeError: 'MinCovDet' object has no attribute '" + (
                 String("predict") if operation == MEMBER_OP_PREDICT else (
                     String("decision_function") if operation == MEMBER_OP_DECISION else String("score_samples")))
                 + "'")
         _query_mcd(slot, call, operation)
+    elif kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_SCORE and slot[].words[4] == 0.0:
+        _score_mcd(slot, call)
+    elif (kind == XDECOMP_KIND_ENVELOPE and operation == MEMBER_OP_TRANSFORM
+            and (call[].flags & MEMBER_DERIVED) != 0):
+        _derived_mcd(slot, call)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_TRANSFORM
             or operation == MEMBER_OP_INVERSE_TRANSFORM):
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_LDA and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE):
-        _query_lda(slot, call, _LDA_TRANSFORM if operation == MEMBER_OP_TRANSFORM else _LDA_SCORE)
+        var lda_op = _LDA_TRANSFORM
+        if operation == MEMBER_OP_SCORE:
+            lda_op = _LDA_PERPLEXITY if (call[].flags & XDECOMP_LDA_PERPLEXITY) != 0 else _LDA_SCORE
+        _query_lda(slot, call, lda_op)
+    elif kind == XDECOMP_KIND_LDA and operation == MEMBER_OP_PARTIAL_FIT:
+        _partial_lda(slot, call)
     elif kind == XDECOMP_KIND_LDA and operation == MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_MDS and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
         # scikit-learn's own failure: MDS has no transform (round b: its words).
         raise Error("AttributeError: 'MDS' object has no attribute '"
+                    + ("transform" if operation == MEMBER_OP_TRANSFORM else "inverse_transform") + "'")
+    elif kind == XDECOMP_KIND_CMDS and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
+        # scikit-learn's own failure: ClassicalMDS has no transform (the public class has none either).
+        raise Error("AttributeError: 'ClassicalMDS' object has no attribute '"
                     + ("transform" if operation == MEMBER_OP_TRANSFORM else "inverse_transform") + "'")
     elif kind == XDECOMP_KIND_ISOMAP and operation == MEMBER_OP_TRANSFORM:
         _query_iso(slot, call)

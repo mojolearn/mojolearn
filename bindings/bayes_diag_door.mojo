@@ -9,8 +9,8 @@ group_by_chain=True)` returns), `var_names` (the dict's keys to read; None: all,
 `MCMC.summary` the MCMC object's own `device`). Every array is read as float64 (float64 as it is, any other numeric
 dtype converted once) and refused when not finite or with fewer than 4 draws. RUN, on the column the admitted device
 selects (the same image choice as the samplers, bindings/bayes_mcmc_door.mojo `bayes_image`): the host column
-bayes/diagnostics.mojo `diag_run` on the host cores with the GIL released, or the GPU image's `x_bayes_diag`
-(bayes/diag_device.mojo, one thread per parameter, the same body). PACK: a float for a (chain, draw) array, else a
+bayes/diagnostics.mojo `diag_run` on the host cores with the GIL released, or operation 1 of the GPU image's typed
+table `x_bayes_native_api_v1` (bayes/diag_device.mojo, one thread per parameter, the same body). PACK: a float for a (chain, draw) array, else a
 float64 Array of the parameter shape; a dict of those for a dict.
 No module state.
 """
@@ -28,6 +28,8 @@ from bindings.admitted_input_unpack import (
 from bindings.admitted_input_run import admitted_view_kind
 from providers.python.function_device_boundary_door import function_device_admit
 from core.host_finite_scan import host_all_finite_f64
+from bayes.native_abi import BAYES_NATIVE_ABI, BAYES_NATIVE_COUNT, BAYES_OP_DEVICE_DIAG
+from providers.python.neural_descriptor_pyapi_door import neural_descriptor_connect_once, neural_descriptor_execute
 from bindings.bayes_mcmc_door import bayes_image
 from bayes.diagnostics import (
     diag_run, DIAG_SUMMARY, DIAG_RHAT, DIAG_ESS, DIAG_MCSE, RHAT_RANK, RHAT_SPLIT, RHAT_FOLDED, RHAT_Z_SCALE, RHAT_IDENTITY,
@@ -36,7 +38,7 @@ from bayes.diagnostics import (
 
 #: the diagnostics run on the host cores and on the device (one body; lane cov-nf-c-gpu-bayesbe, 2026-12-01)
 comptime _DIAG_HAS_GPU = True
-#: the words of one device request (bindings/_mojolearn_x_bayes.mojo `x_bayes_diag_binding` reads them in order)
+#: the words of one device request (bayes/native_entry.mojo `_bayes_diag_words` reads them in order)
 comptime _DIAG_WORDS = 8
 
 
@@ -141,8 +143,8 @@ def _pack(values: List[Float64], dr: _Draws, context: PythonObject) raises -> Py
 
 def _run(image: PythonObject, which: Int, method: Int, relative: Bool, dr: _Draws,
          width: Int) raises -> List[Float64]:
-    """RUN on the selected column: the host cores with the GIL released (image None), or the GPU image's
-    `x_bayes_diag` (it releases the GIL itself and returns None or the error's text). Both write the same words."""
+    """RUN on the selected column: the host cores with the GIL released (image None), or operation 1 of the GPU
+    image's typed table `x_bayes_native_api_v1` with the GIL released. Both write the same words."""
     var res = List[Float64](length=dr.k * width, fill=0.0)
     var dst = Int(res.unsafe_ptr())
     var addr = dr.buf.addr
@@ -155,11 +157,14 @@ def _run(image: PythonObject, which: Int, method: Int, relative: Bool, dr: _Draw
         return res^
     var words: List[Int64] = [Int64(which), Int64(method), Int64(1) if relative else Int64(0), Int64(addr),
                               Int64(m), Int64(n), Int64(k), Int64(dst)]
-    var got = py_call(py_attr(image, "x_bayes_diag"), PythonObject(Int(words.unsafe_ptr())),
-                      PythonObject(_DIAG_WORDS))
+    # Lane typed-core-L8 wave 5: operation 1 of the image's typed table (`x_bayes_native_api_v1`,
+    # bayes/native_entry.mojo), GIL released, connected once per process; its refusal propagates in its own words
+    # (was the by-name `x_bayes_diag` export called with two boxed integers, which returned its error text).
+    var provider = neural_descriptor_connect_once(image, "x_bayes_native_api_v1", String(BAYES_NATIVE_ABI),
+                                                  BAYES_NATIVE_COUNT)
+    _ = neural_descriptor_execute(provider, BAYES_OP_DEVICE_DIAG, [Int(words.unsafe_ptr())], [_DIAG_WORDS],
+                                  List[Float64]())
     _ = len(words)  # read in place by the entry above
-    if got is not None:
-        raise Error(String(got))
     return res^
 
 

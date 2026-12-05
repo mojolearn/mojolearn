@@ -22,8 +22,8 @@ entry of the CPU tree owner (`route.fourth`: the member's CPU CTR apply, the doo
 the door connected that owner on the first such predict too.
 
 Per call (a hit), against the door: the door's field reads (model_, loss, approx_dim_ / n_classes_ where it
-read them, the map once), one record read and two identity compares (the door: a tuple read and two identity
-tests), no gbdt entry resolve (the door: one per call), no resident capability call (the door: one per call),
+read them, the map once), one record read, one key-count compare and four key compares ((0, identity) per
+pinned object: THE OBJECT FORM's case (b), wave 5 lane L3d) (the door: a tuple read and two identity tests), no gbdt entry resolve (the door: one per call), no resident capability call (the door: one per call),
 no UTF-8 span read (the door: one per host predict), no CTR text search (the door: one per CPU predict).
 SERIAL BY NATURE: one public operation's UNPACK / PACK.
 """
@@ -38,7 +38,7 @@ from bindings.trees_public_gbdt_door import (
 )
 from bindings.trees_public_inputs_door import trees_reshape, trees_address, trees_decode_labels, trees_forest_x
 from bindings.admitted_input_unpack import AdmittedX, admit_f32, admitted_vector, admitted_array
-from bindings.member_held_view_door import MemberHeldView, member_held_view
+from bindings.member_held_view_door import MemberHeldView, member_held_key, member_held_object_view
 from bindings.gbdt_category_unpack import gbdt_category_block_list, gbdt_category_admit, gbdt_category_apply
 from providers.python.member_gbdt_boundary_door import gbdt_member_state
 from gbdt.gbdt_member import (
@@ -85,10 +85,11 @@ def _gbdt_hold(model: PythonObject, fields: PythonObject, text: PythonObject, ca
     kept. `text` is the fitted `model_` (the caller refused None), `category_map` its `category_map_` (None
     without cat_features), each read once per call by the caller. The keys are the two objects' identities:
     both are pinned by the owner, so a live owner's words name no other object."""
-    var views = List[Int](capacity=2)
-    views.append(Int(text._obj_ptr))
-    views.append(Int(category_map._obj_ptr))
-    var held = member_held_view(model, table, table, views, List[Float64]())
+    # THE OBJECT FORM, case (b) (wave 5 lane L3d): (0, identity) per pinned object, as `gbdt_public_keep` keys.
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, text, 0)
+    member_held_key(keys, category_map, 0)
+    var held = member_held_object_view(model, table, table, keys, List[Float64]())
     if held.published:
         return held^
     # The door's refusal of a model text that is not a str (`_text_span`, at every predict before).

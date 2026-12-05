@@ -5,7 +5,8 @@
 ONE REQUEST, TWO COLUMNS (survival/run.mojo's construction). A door admits the inputs and writes one request: Int64
 words holding the operation, the sizes, the options and the addresses of the admitted input words and of the output
 buffers the door owns for the call. The host column reads it in seqmc/hmm_run.mojo / seqmc/pf_run.mojo; the device
-column is the GPU binding's `x_seqmc_run(words, count)`, which reads the same words with the same readers. Floats
+column is the GPU binding's typed table (`x_seqmc_native_api_v1` operation 0, seqmc/native_entry.mojo), which reads
+the same words with the same readers. Floats
 are their binary64 bits. No Python object, no module state.
 """
 from std.memory import bitcast

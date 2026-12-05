@@ -240,7 +240,7 @@ DEBT = {
     'bindings/labels_admission_unpack.mojo': {'cpython': 3, 'native_loaded_module': 3},
     'bindings/labels_descriptor_boundary_door.mojo': {'cpython': 1},
     'bindings/labels_score_boundary_door.mojo': {'cpython': 4, 'native_loaded_module': 1},
-    'bindings/lda_native_door.mojo': {'native_loaded_module': 2},
+    'bindings/lda_native_door.mojo': {'native_loaded_module': 1},  # -1: lda_fit's learning_method test moved to the public door (wave 5)
     'bindings/linalg_decomp_dev_door.mojo': {'native_loaded_module': 4},
     'bindings/linalg_decomp_native_pack.mojo': {'native_loaded_module': 2},
     'bindings/linalg_decomp_native_unpack.mojo': {'import_module': 2, 'native_loaded_module': 5},
@@ -449,7 +449,6 @@ DEBT = {
     'bindings/str_labels_native_door.mojo': {'cpython': 2, 'native_loaded_module': 1},
     'bindings/survx_rsf_door.mojo': {'native_loaded_module': 5},
     'bindings/svc_common_unpack.mojo': {'native_loaded_module': 2},
-    'bindings/svc_kernel_fit_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_kernel_params_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_linear_boundary_unpack.mojo': {'native_loaded_module': 3},
     'bindings/svc_score_boundary_door.mojo': {'cpython': 1},
@@ -557,7 +556,7 @@ DEBT = {
     # `_gmm_ext_score` and `_gmm_score_call` (wave 4h); GaussianMixture.sample's operator read, moved with
     # `_gmm_sample` from bindings/svm_mixture_native_door.mojo (wave 5b).
     'providers/python/member_xcluster_public_door.mojo': {'native_loaded_module': 8},
-    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 8},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h); +1: Isomap's disconnected-graph warning from the deleted `_iso_fit` (wave 4i)
+    'providers/python/member_xdecomp_boundary_door.mojo': {'native_loaded_module': 9},  # +1: FastICA's whiten test moved here from the deleted bindings/ica_native_unpack.mojo (wave 4b); +1: LocallyLinearEmbedding's refusal words ('.3g') moved here from the deleted `_lle_fit` (wave 4h); +1: Isomap's disconnected-graph warning from the deleted `_iso_fit` (wave 4i); +1: LatentDirichletAllocation's learning_method test from the deleted `lda_fit` (wave 5)
     'providers/python/member_xlinear_boundary_door.mojo': {'cpython': 1},
     'providers/python/member_xneighbors_boundary_door.mojo': {'native_loaded_module': 2},
     'providers/python/neighbors_public_lifecycle_pyapi_door.mojo': {'native_loaded_module': 1},

@@ -3,7 +3,7 @@
 """One conformal RUN as Int64 words (lane cov-nf-c-gpu-conformal, 2026-12-01, the GPU-gap round): what the family's
 doors (bindings/conformal_array_door.mojo, bindings/conformal_estimator_door.mojo) hand to a column. The host column
 reads it in conformal/run.mojo `run_host`, the device column in conformal/device.mojo `run_device` (the GPU binding
-`_mojolearn_x_conformal`'s `x_conformal_run`). Both read the same fields in the same order (`ConfReq.read`), so a
+`_mojolearn_x_conformal`'s typed table, conformal/native_entry.mojo). Both read the same fields in the same order (`ConfReq.read`), so a
 request means one thing on every column.
 
 Every buffer is an address of host memory the door owns and keeps alive for the call: inputs are float64 words

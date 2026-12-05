@@ -100,7 +100,7 @@ class Isomap(_Base):
                    "max_iter", "metric_params", "n_jobs", "neighbors_algorithm", "tol", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (bindings/mani_decomp_native_door.mojo `_mani_arguments`).
+    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
     _mojolearn_member = (32, 16)
 
@@ -249,7 +249,7 @@ class ClassicalMDS(_Base):
                    "metric_params", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (bindings/mani_decomp_native_door.mojo `_mani_arguments`).
+    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
 
     def __init__(self, n_components=2, *, metric="euclidean", metric_params=None, numeric_mode=None, device=None):
@@ -383,7 +383,7 @@ class MDS(_Base):
                    "metric_params", "n_jobs", "verbose", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (bindings/mani_decomp_native_door.mojo `_mani_arguments`).
+    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
     # A native member that fits and exports its embedding (core/xdecomp_member.mojo kind 18, lane mf-member8).
     # No transform, no coef_ or feature_importances_.
@@ -533,7 +533,7 @@ class LocallyLinearEmbedding(_Base):
                    "hessian_tol", "max_iter", "modified_tol", "n_jobs", "neighbors_algorithm", "tol", "device")
 
     # Takes `device=`: every image of an operation comes from the estimator's
-    # binding route (bindings/mani_decomp_native_door.mojo `_mani_arguments`).
+    # binding route (providers/python/member_xdecomp_boundary_door.mojo `_mani_binding`).
     _mojolearn_device = True
     _mojolearn_member = (32, 17)
 

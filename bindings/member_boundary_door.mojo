@@ -39,7 +39,7 @@ def member_admit(model: PythonObject, fields: PythonObject, plan: PythonObject, 
 
 
 def member_admit_labeled(model: PythonObject, fields: PythonObject, plan: PythonObject, context: PythonObject,
-    b: PythonObject, labels: PythonObject, serving: Bool = False) raises -> MemberOwner:
+    b: PythonObject, labels: PythonObject, serving: Bool = False, public_fit: Bool = False) raises -> MemberOwner:
     """`member_admit` for a FIT caller that holds the labels of the codes it
     fits on (`labels`, in code order; None or an empty list: none known).
     A META family reads them from `owner.labels` and hands each nested
@@ -48,7 +48,9 @@ def member_admit_labeled(model: PythonObject, fields: PythonObject, plan: Python
     a nested class_weight table is filled as `member_set_admit` fills a
     leaf's; a leaf family does not read them (its caller fills its table).
     `serving` (lane mf-door7): the caller only predicts on fitted state; a
-    META family then skips what only its FIT reads (`MemberOwner.serving`)."""
+    META family then skips what only its FIT reads (`MemberOwner.serving`).
+    `public_fit` (lane 7 wave 5): the caller is the meta-estimator's own
+    public fit (`ensemble_member_admit`); no other family reads it."""
     var owner = MemberOwner()
     owner.labels = labels
     owner.serving = serving
@@ -59,7 +61,7 @@ def member_admit_labeled(model: PythonObject, fields: PythonObject, plan: Python
     owner.plan.kind = mark.kind
     var filled = False
     if owner.plan.family == MEMBER_FAMILY_ENSEMBLE:
-        filled = ensemble_member_admit(model, fields, mark.kind, context, b, owner)
+        filled = ensemble_member_admit(model, fields, mark.kind, context, b, owner, public_fit)
     elif owner.plan.family == MEMBER_FAMILY_SEARCH:
         filled = search_member_admit(model, fields, mark.kind, context, b, owner)
     elif owner.plan.family == MEMBER_FAMILY_PIPELINE:

@@ -22,7 +22,7 @@ from bindings.py_attr import py_attr
 from bindings.classical_arrays_door import classical_address
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.pca_exact_unpack import pca_copied
-from bindings.manifold_settings_native_door import ManifoldSettings, mani_field
+from bindings.manifold_settings_native_door import ManifoldSettings, mani_field, mani_route_context
 from bindings.operation_names_mani import (
     MANI_OPN_FAMILY_MANI_UMAP_FIT, MANI_OPN_FAMILY_MANI_UMAP_FIT_TRANSFORM, MANI_OPN_FAMILY_MANI_UMAP_TRANSFORM,
 )
@@ -74,10 +74,6 @@ from bindings.py_balanced import py_item
 
 comptime _F32_MAX = 3.4028234663852886e+38
 comptime _I64_MAX = 9223372036854775807
-#: The fit's `ab` words (umap/graph_out.mojo `UmapFitOut`): the curve's two float32, and for init='multi_component'
-#: the spectral start's two Int32 notice words after them.
-comptime _UMAP_CURVE_WORDS = 2
-comptime _UMAP_NOTICE_WORDS = 2
 
 
 def _umap_mode(settings: ManifoldSettings, context: PythonObject) raises -> String:
@@ -338,9 +334,6 @@ def _umap_target(settings: ManifoldSettings, y: PythonObject, n: Int, context: P
 comptime _UMAP_SUPPLIED_NO_X = "_umap_supplied_graph_no_x"
 
 
-#: The private fields of `graph_` (lane sc-leftovers-1): the fit's record and the graph once it is built.
-comptime _UMAP_GRAPH_RECORD = "_umap_graph_record"
-comptime _UMAP_GRAPH_CACHE = "_umap_graph_cache"
 
 
 def _umap_graph_record(config: PythonObject, extras: PythonObject, neighbors: Int, target: PythonObject, n: Int,
@@ -381,7 +374,7 @@ def umap_graph_attribute(model: PythonObject, settings: ManifoldSettings, b: Pyt
         raise Error("AttributeError: 'UMAP' object has no attribute 'graph_'")
     var fitted_mode = record[4]
     var mode = String(py=fitted_mode)
-    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", context, False)
+    var binding = estimator_binding_routed(model, fitted_mode, "_mojolearn_umap", mani_route_context(context), False)
     var key = _umap_check_mode(binding, mode, "UMAP binary numeric mode disagrees with fitted mode")
     var training_pin = ArrayPin()
     var training = _umap_state(mani_field(settings.fields, nk[].k__transform_training, "_transform_training"),

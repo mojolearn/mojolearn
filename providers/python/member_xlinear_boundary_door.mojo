@@ -84,7 +84,8 @@ from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_vector
 from bindings.classical_attributes_door import classical_getattribute
 from bindings.member_held_view_door import (
-    MemberHeldView, member_held_view, member_held_view_keep, member_held_route_plan,
+    MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
+    member_held_object_view, member_held_object_extra,
 )
 from bindings.member_view_array_pack import member_view_native_array
 from bindings.member_view_native_array_pack import member_view_native_array3
@@ -1283,11 +1284,14 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     # THE BLOCK LIST of kinds 0..3, 6..8: coef_ -> COEF (a view, compared);
     # intercept_ -> SCALARS[0] (a word, compared: predict reads it); _link (a
     # word, compared: predict reads it); n_iter_ -> SCALARS[1] (a word nothing
-    # after fit reads).
-    var views: List[Int] = [coef_address]
+    # after fit reads). THE OBJECT KEY (lane HK, wave 5): coef_ by its data
+    # address AND its identity; a held posterior's views as extras
+    # (`_xl_posterior_keys`), all given once the views are published.
     var words: List[Float64] = [scalars[0], Float64(link)]
-    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context)
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, coef, coef_address)
     var posterior = plan.kind == XL_MEMBER_BAYES or plan.kind == XL_MEMBER_ARD
     if not fit:
         py_setitem(fields, nk[].k_coef_, coef)
@@ -1295,6 +1299,7 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
             # the re-point of an import: the posterior fields too, so the
             # next predict(return_std=True) finds its views
             _xl_posterior_views(fields, context, plan, call, owner, cols, blocks, False)
+        member_held_view_identify(owner, keys, _xl_posterior_keys(fields, plan, blocks))
         return owner
     py_setitem(fields, nk[].k_coef_, coef)
     py_setitem(fields, nk[].k_intercept_, PythonObject(scalars[0]))
@@ -1378,7 +1383,38 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
         call.flags = 0
         py_setitem(fields, nk[].k_outliers_, _xl_huber_mask(PythonObject(None), call.dst.data, call.dst.cols))
     py_setitem(fields, nk[].k__link, PythonObject(link))
+    member_held_view_identify(owner, keys, _xl_posterior_keys(fields, plan, blocks))
     return owner
+
+
+def _xl_posterior_keys(fields: PythonObject, plan: MemberPlan, blocks: Int) raises -> List[Int]:
+    """THE OBJECT KEY's extras of a BayesianRidge / ARDRegression state that
+    holds its posterior (`blocks` 4 or more; `_xl_posterior_views` has just
+    published it): the (address, identity) pairs `_xl_posterior_same`
+    compares, in its fixed order: 0 X_offset_, 1 sigma_ (ARD) / _bayes_v
+    (BayesianRidge), 2 lambda_ (ARD) / _bayes_ev (BayesianRidge). Read back
+    from the fields once per fit or import. Empty for any other kind or
+    state (nothing compares them)."""
+    if not (plan.kind == XL_MEMBER_BAYES or plan.kind == XL_MEMBER_ARD) or blocks < 4:
+        return List[Int]()
+    var extras = List[Int](capacity=6)
+    var nk = x_linear_keys()
+    var ard = plan.kind == XL_MEMBER_ARD
+    _xl_posterior_key(extras, py_get(fields, nk[].k_X_offset_))
+    _xl_posterior_key(extras, py_get(fields, nk[].k_sigma_ if ard else nk[].k__bayes_v))
+    _xl_posterior_key(extras, py_get(fields, nk[].k_lambda_ if ard else nk[].k__bayes_ev))
+    return extras^
+
+
+def _xl_posterior_key(mut extras: List[Int], value: PythonObject) raises:
+    """One posterior field's (address, identity) pair (`_xl_posterior_keys`);
+    a field without a data address keys -1, which no field matches."""
+    var address = -1
+    try:
+        address = Int(py=classical_address(value))
+    except:
+        address = -1
+    member_held_key(extras, value, address)
 
 
 def _xl_posterior_views(fields: PythonObject, context: PythonObject, plan: MemberPlan, mut call: MemberCall,
@@ -1838,14 +1874,18 @@ def _xl_regressor_hold(model: PythonObject, fields: PythonObject, link: Int, ent
     an assigned field) the fields imported ONCE into a new state (a GLM with
     the stored link), kept, and `coef_` re-pointed to its view."""
     var nk = x_linear_keys()
+    var coef = PythonObject(None)
     var address = -1
     try:
-        address = Int(py=classical_address(py_item(fields, nk[].k_coef_)))
+        coef = py_item(fields, nk[].k_coef_)
+        address = Int(py=classical_address(coef))
     except:
         address = -1
-    var views: List[Int] = [address]
+    # THE OBJECT KEY: the field's data address and its identity
+    var keys = List[Int](capacity=2)
+    member_held_key(keys, coef, address)
     var words: List[Float64] = [_float(py_item(fields, nk[].k_intercept_)), Float64(link)]
-    var held = member_held_view(model, entries.owner, context, views, words)
+    var held = member_held_object_view(model, entries.owner, context, keys, words)
     if held.published:
         return held^
     return _xl_regressor_import(model, fields, link, entries, context)
@@ -1958,7 +1998,10 @@ def _xl_posterior_same(fields: PythonObject, held: MemberHeldView, ard: Bool, s_
     lambda_, alpha_) are still the held state's views and words. One EXPORT
     per block (no copy) and one compare each; any miss (an assigned field, a
     state imported without its posterior) is False and the caller imports
-    once."""
+    once. THE OBJECT KEY (lane HK, wave 5): each compared view also by its
+    identity, against the owner's extras (`_xl_posterior_keys`: 0 X_offset_,
+    1 sigma_ / _bayes_v, 2 lambda_ / _bayes_ev), so an array that only
+    starts at a held block's byte is a miss."""
     var nk = x_linear_keys()
     var call = MemberCall(held.plan.route, held.state)
     try:
@@ -1969,7 +2012,8 @@ def _xl_posterior_same(fields: PythonObject, held: MemberHeldView, ard: Bool, s_
             return False
         call.block = XL_MEMBER_BLOCK_X_OFFSET
         _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
-        if Int(py=classical_address(offset_source)) != call.dst.data:
+        if (Int(py=classical_address(offset_source)) != call.dst.data
+                or not member_held_object_extra(held, 0, offset_source, call.dst.data)):
             return False
         if ard:
             call.block = XL_MEMBER_BLOCK_SIGMA
@@ -1977,21 +2021,26 @@ def _xl_posterior_same(fields: PythonObject, held: MemberHeldView, ard: Bool, s_
             if call.dst.rows == 0:
                 if Int(py=s_source.size) != 0:
                     return False
-            elif Int(py=classical_address(s_source)) != call.dst.data:
+            elif (Int(py=classical_address(s_source)) != call.dst.data
+                    or not member_held_object_extra(held, 1, s_source, call.dst.data)):
                 return False
             call.block = XL_MEMBER_BLOCK_LAMBDA
             _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
-            return Int(py=classical_address(py_item(fields, nk[].k_lambda_))) == call.dst.data
+            var lambda_source = py_item(fields, nk[].k_lambda_)
+            return (Int(py=classical_address(lambda_source)) == call.dst.data
+                and member_held_object_extra(held, 2, lambda_source, call.dst.data))
         if _float(py_item(fields, nk[].k_lambda_)) != Float64(Float32(scalars[2])):
             return False
         call.block = XL_MEMBER_BLOCK_FACTOR
         _ = member_call(held.plan.member, MEMBER_OP_EXPORT, call)
-        if Int(py=classical_address(s_source)) != call.dst.data:
+        if (Int(py=classical_address(s_source)) != call.dst.data
+                or not member_held_object_extra(held, 1, s_source, call.dst.data)):
             return False
         var ev = py_get(fields, nk[].k__bayes_ev)
         if ev is None:
             return False
-        return Int(py=classical_address(ev)) == call.dst.data + 4 * call.dst.cols * call.dst.cols
+        var ev_address = call.dst.data + 4 * call.dst.cols * call.dst.cols
+        return Int(py=classical_address(ev)) == ev_address and member_held_object_extra(held, 2, ev, ev_address)
     except:
         # a field that is not an array, or a state without the block
         return False
@@ -2086,6 +2135,23 @@ def _xl_posterior_refuse(var error: Error, model: PythonObject, fields: PythonOb
 # ------------------------------------------------- RidgeClassifier (wave 4f)
 
 
+def _xl_pair_keys(fields: PythonObject, first: PythonObject, second: PythonObject) -> List[Int]:
+    """THE OBJECT KEY (lane HK, wave 5) of the two compared fields `first`
+    and `second` (coef_ and intercept_ / offset_ / the thresholds): each
+    field's data address and identity, each object read once, in that
+    order; empty (a miss) when either is not an array, as the address
+    form's -1."""
+    var keys = List[Int](capacity=4)
+    try:
+        var a = py_item(fields, first)
+        member_held_key(keys, a, Int(py=classical_address(a)))
+        var b = py_item(fields, second)
+        member_held_key(keys, b, Int(py=classical_address(b)))
+    except:
+        return List[Int]()
+    return keys^
+
+
 def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context: PythonObject, plan: MemberPlan,
     state: Int, plan_key: PythonObject, classes: PythonObject, fit: Bool) raises -> PythonObject:
     """PACK AS VIEWS of a classifier state (kind 9): hand `state` to the
@@ -2113,16 +2179,21 @@ def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context
         member_free(plan, call)
         raise error^
     # THE BLOCK LIST of kind 9: coef_ -> COEF, intercept_ -> INTERCEPT (both
-    # views, compared: the decision reads both); no scalar words.
-    var views: List[Int] = [coef_address, intercept_address]
+    # views, compared: the decision reads both); no scalar words. THE OBJECT
+    # KEY (lane HK, wave 5): each by its data address AND its identity, given
+    # once the views are published.
     var words = List[Float64]()
-    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
     var coef = member_view_native_array(owner, coef_address, outputs, d, "<f4", context)
     var intercept = member_view_native_array(owner, intercept_address, outputs, 0, "<f4", context)
     if fit:
         py_setitem(fields, nk[].k_classes_, classes)
     py_setitem(fields, nk[].k_coef_, coef)
     py_setitem(fields, nk[].k_intercept_, intercept)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, coef, coef_address)
+    member_held_key(keys, intercept, intercept_address)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(d))
         py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY))
@@ -2212,15 +2283,8 @@ def _xl_classifier_hold(model: PythonObject, fields: PythonObject, entries: XLin
     assigned field) the fields imported ONCE into a new state, kept, and the
     two fields re-pointed to its views."""
     var nk = x_linear_keys()
-    var coef_address = -1
-    var intercept_address = -1
-    try:
-        coef_address = Int(py=classical_address(py_item(fields, nk[].k_coef_)))
-        intercept_address = Int(py=classical_address(py_item(fields, nk[].k_intercept_)))
-    except:
-        coef_address = -1
-    var views: List[Int] = [coef_address, intercept_address]
-    var held = member_held_view(model, entries.owner, context, views, List[Float64]())
+    var held = member_held_object_view(model, entries.owner, context,
+        _xl_pair_keys(fields, nk[].k_coef_, nk[].k_intercept_), List[Float64]())
     if held.published:
         return held^
     var plan = _xl_public_plan(model, entries, context)
@@ -2359,9 +2423,10 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
         raise error^
     # THE BLOCK LIST of the Sgd kinds: coef_ -> COEF, intercept_ (offset_)
     # -> INTERCEPT (both views, compared: every query reads both); no words.
-    var views: List[Int] = [coef_address, intercept_address]
+    # THE OBJECT KEY (lane HK, wave 5): each by its data address AND its
+    # identity, given once the views are published.
     var words = List[Float64]()
-    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
     var coef = member_view_native_array(owner, coef_address, outputs if classifier else d, d if classifier else 0,
         "<f4", context)
     var intercept = member_view_native_array(owner, intercept_address, outputs, 0, "<f4", context)
@@ -2375,12 +2440,16 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
         # milliseconds); not archived (a loaded model has none)
         py_setitem(fields, nk[].k_fit_loop_, Python.tuple(PythonObject(loop_iterations), PythonObject(loop_ms)))
     py_setitem(fields, nk[].k_coef_, coef)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, coef, coef_address)
+    member_held_key(keys, intercept, intercept_address)
     if kind == SGD_MEMBER_ONE_CLASS:
         py_setitem(fields, nk[].k_offset_, intercept)
     else:
         py_setitem(fields, nk[].k_intercept_, intercept)
-        if fit:
-            py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY if classifier else XL_LINK_SGD_MEMBER))
+    member_held_view_identify(owner, keys, List[Int]())
+    if fit and kind != SGD_MEMBER_ONE_CLASS:
+        py_setitem(fields, nk[].k__link, PythonObject(LINK_IDENTITY if classifier else XL_LINK_SGD_MEMBER))
     return owner
 
 
@@ -2472,15 +2541,8 @@ def _xl_sgd_hold(model: PythonObject, fields: PythonObject, offset: Bool, entrie
     assigned field) the fields imported ONCE into a new state, kept, and the
     two fields re-pointed to its views."""
     var nk = x_linear_keys()
-    var coef_address = -1
-    var intercept_address = -1
-    try:
-        coef_address = Int(py=classical_address(py_item(fields, nk[].k_coef_)))
-        intercept_address = Int(py=classical_address(py_item(fields, nk[].k_offset_ if offset else nk[].k_intercept_)))
-    except:
-        coef_address = -1
-    var views: List[Int] = [coef_address, intercept_address]
-    var held = member_held_view(model, entries.owner, context, views, List[Float64]())
+    var held = member_held_object_view(model, entries.owner, context,
+        _xl_pair_keys(fields, nk[].k_coef_, nk[].k_offset_ if offset else nk[].k_intercept_), List[Float64]())
     if held.published:
         return held^
     var plan = _xl_public_plan(model, entries, context)
@@ -2618,9 +2680,10 @@ def _xl_isotonic_pack_views(model: PythonObject, fields: PythonObject, context: 
     except error:
         member_free(plan, call)
         raise error^
-    var views: List[Int] = [knots, knots + 4 * k]
+    # THE OBJECT KEY (lane HK, wave 5): both views by their data address AND
+    # identity, given once they are published.
     var words: List[Float64] = [x_min, x_max, plan.params[6]]
-    var owner = member_held_view_keep(model, plan_key, context, plan_key, plan, state, views^, words^)
+    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
     var xs = member_view_native_array(owner, knots, k, 0, "<f4", context)
     var ys = member_view_native_array(owner, knots + 4 * k, k, 0, "<f4", context)
     if fit:
@@ -2629,6 +2692,10 @@ def _xl_isotonic_pack_views(model: PythonObject, fields: PythonObject, context: 
         py_setitem(fields, nk[].k_X_max_, PythonObject(x_max))
     py_setitem(fields, nk[].k_X_thresholds_, xs)
     py_setitem(fields, nk[].k_y_thresholds_, ys)
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, xs, knots)
+    member_held_key(keys, ys, knots + 4 * k)
+    member_held_view_identify(owner, keys, List[Int]())
     if fit:
         py_setitem(fields, nk[].k_n_features_in_, PythonObject(1))
     return owner
@@ -2642,17 +2709,10 @@ def _xl_isotonic_hold(model: PythonObject, fields: PythonObject, entries: XLinea
     call); else the fields imported ONCE into a new state (its NEW words from
     the current out_of_bounds), kept, and the two views re-pointed."""
     var nk = x_linear_keys()
-    var xs = -1
-    var ys = -1
-    try:
-        xs = Int(py=classical_address(py_item(fields, nk[].k_X_thresholds_)))
-        ys = Int(py=classical_address(py_item(fields, nk[].k_y_thresholds_)))
-    except:
-        xs = -1
-    var views: List[Int] = [xs, ys]
+    var keys = _xl_pair_keys(fields, nk[].k_X_thresholds_, nk[].k_y_thresholds_)
     var words: List[Float64] = [_float(py_item(fields, nk[].k_X_min_)), _float(py_item(fields, nk[].k_X_max_)),
         _xl_isotonic_oob(fields)]
-    var held = member_held_view(model, entries.owner, context, views, words)
+    var held = member_held_object_view(model, entries.owner, context, keys, words)
     if held.published:
         return held^
     var fresh = MemberHeldView()

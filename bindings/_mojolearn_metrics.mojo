@@ -88,7 +88,6 @@ from core.metrics_cluster_table import (
 from metrics.estimator import (
     adjusted_rand_score_host,
     completeness_score_host,
-    entropy_host,
     fowlkes_mallows_score_host,
     homogeneity_score_host,
     kl_divergence_host,
@@ -180,27 +179,6 @@ def adjusted_rand_score_binding(
 
 # TOMBSTONE: the by-name `entropy` export (made unnecessary: the door calls CLUSTER_OP_ENTROPY of the cluster table, metrics/cluster_entry_device.mojo) deleted 2026-12-04 by lane typed-core-L8 wave 4f; code recoverable at 718b093a26.
 # Restore: git show 718b093a26:bindings/_mojolearn_metrics.mojo
-
-
-) raises -> PythonObject:
-    """`ML::Metrics::entropy`, in NATS (DEVIATIONS 650, 651).
-
-    `params`, in this exact order (mirrored in
-    `python/mojolearn/_metrics_impl.py`):
-
-        0  n
-        1  lower_class_range
-        2  upper_class_range
-    """
-    _want(String("entropy"), params, 3)
-    var n = Int(py=params[0])
-    var lower = Int32(Int(py=params[1]))
-    var upper = Int32(Int(py=params[2]))
-    var lab = _load_i32(Int(py=labels_addr), n)
-    var out = Float64(0.0)
-    with GILReleased(Python()):
-        out = entropy_host(lab, n, lower, upper)
-    return PythonObject(out)
 
 
 def mutual_info_score_binding(

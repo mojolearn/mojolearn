@@ -40,7 +40,6 @@ from x_decomp.descriptor_schema import (
 )
 
 comptime DKitF32 = MutPointer[Float32, MutUntrackedOrigin]
-comptime DKitI32 = MutPointer[Int32, MutUntrackedOrigin]
 
 # x_decomp/cells.mojo elementwise codes (`_expansion_decomp._OP`).
 comptime DK_ADD = 0

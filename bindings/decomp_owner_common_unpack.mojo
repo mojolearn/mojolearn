@@ -28,9 +28,8 @@ def decomp_float(value: PythonObject) raises -> Float64:
     return Float64(py=py_call(builtin_types()[].t_float, value))
 
 
-def decomp_lt(a: PythonObject, b: PythonObject) raises -> Bool:
-    """`a < b` with Python's comparison."""
-    return Bool(py=py_call(native_loaded_module("operator").lt, a, b))
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 5, the dead-door sweep): `decomp_lt` had no caller left (its last, the
+# random projection door, moved onto the member in f934134960); recoverable at the parent of the sweep commit.
 
 
 def decomp_le(a: PythonObject, b: PythonObject) raises -> Bool:

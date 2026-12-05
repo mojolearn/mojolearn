@@ -39,6 +39,8 @@ header, THE SABOTAGE).
 """
 from core.experiment_guards_linear import LINEAR_GUARDS_OK
 from gemm.host.linalg_dispatch import LINALG_NATIVE_TABLE
+from cholesky.cholesky_member import cholesky_member_publish
+from checks.numerics import GLOBAL_NUMERIC_MODE
 from providers.python.neural_descriptor_pyapi_door import neural_descriptor_capsule
 from std.os import abort
 from std.python import Python, PythonObject
@@ -520,6 +522,10 @@ def build__mojolearn_linalg_host() -> PythonObject:
         module.def_function[to_bf16_binding]("to_bf16")
         module.def_function[from_bf16_binding]("from_bf16")
         module.def_function[from_f16_binding]("from_f16")
-        return module.finalize()
+        var finalized = module.finalize()
+        # Cholesky's member entry (cholesky/cholesky_member.mojo, family 38; lane typed-core-L5, wave 5): its CPU
+        # route runs on this image's linalg table (the record the door connects, `linalg_native_api_v1`).
+        cholesky_member_publish(Int(GLOBAL_NUMERIC_MODE), 0, Int(LINALG_NATIVE_TABLE.get_or_create_ptr()))
+        return finalized
     except error:
         abort(String("failed to create _mojolearn_linalg_host: ", error))

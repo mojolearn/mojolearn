@@ -249,8 +249,8 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
             raise Error("forest entry: resident prediction on device rows: unknown mode " + String(p[4]))
         return I.resident_rows(p[4], a[0], p[3], a[1], a[2], p[0], p[1], p[2])
     if op == XF_RESIDENT_RELEASE or op == XF_STRICT_RELEASE:
-        # ints [handle]: the shape bindings/trees_resident_table_run.mojo's
-        # native release calls with
+        # ints [handle]: the shape the forest member's snapshot release
+        # (core/forest_member_run.mojo `_release_snapshot`) calls with
         _need(na, np, 0, 1, "forest snapshot release")
         if op == XF_RESIDENT_RELEASE:
             I.resident_release(p[0])

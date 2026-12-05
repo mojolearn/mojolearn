@@ -230,7 +230,7 @@ from bindings.prep_classify_prog_run import ClsRunPlan
 from bindings.prep_select_run import (
     RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_select_count, rfe_step_count, rfe_final_plan,
 )
-from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier
+from core.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type
 from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
@@ -246,7 +246,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM,
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
-    MEMBER_Y_UNTESTED, member_publish, member_call_from_spans, member_unsupported,
+    MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
@@ -279,8 +279,10 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
-    xt_unseen_rows, xt_transpose_f32, xt_exact_sum,
+    xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
 )
+from bindings.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
+from bindings.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 from xtrees.trees_ada_fit_run import (
     ADA_MEMBER_SEED_WORD, AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members,
 )
@@ -1130,6 +1132,13 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # handed to its PACK once (`meta_state_search_failures`).
     var search_fit_failed: List[String]
     var search_score_failed: List[String]
+    # THE TARGETS (lane typed-core-L8 wave 5; core/msel_search_run.mojo `msel_search_run_targets`): per permuted
+    # target of a call with `MemberCall.targets`, in target order, its fits' count, its failed fits' and failed
+    # scores' words and its notices, handed to the PACK once (`meta_state_search_targets`). Empty otherwise.
+    var target_fits: List[Int]
+    var target_fit_failed: List[List[String]]
+    var target_score_failed: List[List[String]]
+    var target_notices: List[List[List[Float64]]]
     var out_classes: List[Int]
     # Lane mf-cluster5: the search's cluster entry and labels' reprs.
     var cluster: EntryRef
@@ -1235,6 +1244,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.search_words = List[Float64]()
         self.search_fit_failed = List[String]()
         self.search_score_failed = List[String]()
+        self.target_fits = List[Int]()
+        self.target_fit_failed = List[List[String]]()
+        self.target_score_failed = List[List[String]]()
+        self.target_notices = List[List[List[Float64]]]()
         self.out_classes = List[Int]()
         self.cluster = entry_ref_unresolved()
         self.label_words = List[String]()
@@ -1678,7 +1691,10 @@ def _new(call: _CallPtr) raises:
             slot[].glue = xt_ref(TreesEntryKey(call[].route.mode, call[].route.vendor))
             call[].state = state
             return
-        if len(slot[].plans) == 0:
+        # A RIDGE-ONLY MultiOutputRegressor plan (lane 7 wave 5; the flag word, a public fit over a plain
+        # Ridge whose unit the leaf member does not serve) holds none: its FIT is THE ONE-PROGRAM RIDGE only.
+        var ridge_only = kind == META_MULTI_REGRESSOR and slot[].flag
+        if len(slot[].plans) == 0 and not ridge_only:
             raise Error("member ABI: a meta member plan holds no members")
         var user_folds = len(slot[].fold_test)
         # THE SPLITTER CV: its fold count is the fit's (word 3 is 0).
@@ -1726,6 +1742,8 @@ def _new(call: _CallPtr) raises:
             var plans = 1
             if _bag_kind(kind) and len(slot[].words) == need and slot[].words[META_BAG_BATCHED] != 0.0:
                 plans = 2
+            if ridge_only:
+                plans = 0
             if len(slot[].plans) != plans or len(slot[].masks) != plans or len(slot[].words) != need:
                 raise Error("member ABI: a " + _name(kind) + " member needs its one base estimator and its "
                             + String(need) + " settings words")
@@ -3999,6 +4017,16 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     if tool:
         _search_tool_words(res, plan.indices, w)
     slot[].search_words = w^
+    # THE TARGETS (lane typed-core-L8 wave 5): permutation_test_score's permuted targets, each searched by the
+    # same candidates after this search (its tables above are the base target's), one entry each for the PACK.
+    # A call without the descriptor (every other search and cv tool) reads one word here.
+    if call[].targets != 0:
+        slot[].target_fits = List[Int]()
+        slot[].target_fit_failed = List[List[String]]()
+        slot[].target_score_failed = List[List[String]]()
+        slot[].target_notices = List[List[List[Float64]]]()
+        msel_search_run_targets(plan, call[].targets, slot[].target_fits, slot[].target_fit_failed,
+                                slot[].target_score_failed, slot[].target_notices)
 
 
 def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
@@ -4086,6 +4114,10 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var n = call[].x.rows
     var d = call[].x.cols
     var outputs = call[].y.cols
+    if len(slot[].base_plans) == 0:
+        # A RIDGE-ONLY plan (`_new`): its base is fitted by THE ONE-PROGRAM RIDGE only.
+        raise Error("member ABI: a MultiOutputRegressor member admitted for its one-program ridge fits no "
+                    + "output unit")
     if outputs < 1:
         raise Error("member ABI: a " + _name(slot[].kind) + " member needs at least one output")
     var counts = List[Int](length=outputs, fill=0)
@@ -4104,19 +4136,30 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     _expand(slot, outputs)
     slot[].targets = List[List[Int32]](capacity=outputs)
     var columns = List[Int](length=outputs, fill=0)
-    for j in range(outputs):  # driver-loop: over the outputs (their target columns, allocated once)
-        slot[].targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
-        columns[j] = Int(slot[].targets[j].unsafe_ptr())
-    var columns_at = Int(columns.unsafe_ptr())
-    var y = call[].y.data
+    # THE COLUMN TABLE (MEMBER_Y_COLUMNS, lane 7 wave 5: the public MultiOutput fits): y is the caller's
+    # per-output columns (each `n` words, at the base rows of a fold), read in place as the public door's member
+    # set read its per-output targets; nothing is copied. They live through the FIT and the caller's PACK and
+    # adoption (an adopted state owns its rows, `member_held_adopt`; any other nested state is freed with this
+    # state before the caller lets the columns go).
+    var table = (call[].flags & MEMBER_Y_COLUMNS) != 0
+    if table:
+        var given_columns = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+        for j in range(outputs):  # small-loop(the outputs' column addresses)
+            columns[j] = given_columns[j]
+    else:
+        for j in range(outputs):  # driver-loop: over the outputs (their target columns, allocated once)
+            slot[].targets.append(List[Int32](length=max(n, 1), fill=Int32(0)))
+            columns[j] = Int(slot[].targets[j].unsafe_ptr())
+        var columns_at = Int(columns.unsafe_ptr())
+        var y = call[].y.data
 
-    def _column(j: Int) {imm columns_at, imm y, imm n, imm outputs}:
-        var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[j])
-        var src = _I32P(unsafe_from_address=y)
-        for i in range(n):
-            dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
+        def _column(j: Int) {imm columns_at, imm y, imm n, imm outputs}:
+            var dst = _I32P(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=columns_at)[j])
+            var src = _I32P(unsafe_from_address=y)
+            for i in range(n):
+                dst[i] = src[i * outputs + j]  # 4-byte words of either element type, as bits
 
-    host_parallelize(_column, outputs)
+        host_parallelize(_column, outputs)
     _ = len(columns)
     var weights = call[].weights.data if call[].weights.given() else 0
     # THE GIVEN y per output (lane mf-tail5): a regressor base that reads it
@@ -4125,7 +4168,15 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var given_cols = List[List[Float64]]()
     var given_src = slot[].fit_given
     var given_kind = slot[].fit_given_dtype
-    if (not classifier and given_src != 0 and len(slot[].base_masks) > 0
+    # Under THE COLUMN TABLE the given y is a table too (core/member_abi.mojo MEMBER_Y_COLUMNS): output j's
+    # float64 column, read in place (the public door gathered it per output, as its caller did here).
+    var given_table = List[Int]()
+    if (table and not classifier and given_src != 0 and given_kind == MEMBER_F64 and len(slot[].base_masks) > 0
+            and (slot[].base_masks[0] & MEMBER_READS_Y_GIVEN) != 0):
+        var given_columns = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=given_src)
+        for j in range(outputs):  # small-loop(the outputs' given column addresses)
+            given_table.append(given_columns[j])
+    elif (not table and not classifier and given_src != 0 and len(slot[].base_masks) > 0
             and (slot[].base_masks[0] & MEMBER_READS_Y_GIVEN) != 0):
         var given_at = List[Int](length=outputs, fill=0)
         for j in range(outputs):  # driver-loop: over the outputs (their given columns, allocated once)
@@ -4151,15 +4202,199 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     # addressed as y) and each output's unit draws the index.
     var run = _set_of_call(slot, call, MEMBER_I32 if classifier else MEMBER_F32)
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
-        _add(slot, run, j, counts[j], Int(slot[].targets[j].unsafe_ptr()), weights, _draw(call), _draw_count(call))
-        if len(given_cols) > 0:
+        _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
+        if len(given_table) > 0:
+            run.given_target(given_table[j], MEMBER_F64)
+        elif len(given_cols) > 0:
             run.given_target(Int(given_cols[j].unsafe_ptr()), MEMBER_F64)
     _fit_offered(slot, run, call, 1)
     _ = len(given_cols)  # read through their addresses by the fits above
+    _ = len(given_table)
+    _ = len(columns)
     slot[].states = List[Int](length=outputs, fill=0)
     _keep_states(slot, run, 0)
     slot[].out_classes = counts^
     slot[].classes = 0
+
+
+#: THE ONE-PROGRAM RIDGE of a public MultiOutputRegressor FIT (lane typed-core-L7, wave 5): the family-local
+#: meaning of `call.params` / `call.param_count` of a META_MULTI_REGRESSOR FIT (a META FIT reads no params
+#: otherwise): `param_count` is META_MULTI_RIDGE_FIT and `params` the address of ONE `MetaMultiRidge` the
+#: caller filled. The FIT then runs every output in one ridge program of the estimators image (the public
+#: door's `_multioutput_ridge_fit` / `_ridge_store_fit` RUN, moved here unchanged) instead of one nested
+#: unit per output.
+comptime META_MULTI_RIDGE_FIT = 1
+
+
+struct MetaMultiRidge(Movable):
+    """What the public MultiOutputRegressor fit's UNPACK resolved for its one-program ridge (FAST and Apple
+    builds, a plain Ridge base, no sample weights; bindings/trees_public_meta_door.mojo
+    `_ridge_multi_entry`, read once per fit): the estimators image's ridge multi entry (`key`), its
+    resident store's transport entry when the image has one (`store`, `has_store`), the targets (float32
+    n x m at `y`, the fit's own rows: a fold's rows, never its base's), the base's alpha and intercept
+    choice, and the four outputs the caller allocated and publishes in its PACK (float32 x_mean[d],
+    coef[m x d], y_mean[m], icpt[m]), written in place as the door's RUN wrote them."""
+    var key: EntryRef
+    var store: EntryRef
+    var has_store: Bool
+    var y: Int
+    var m: Int
+    var alpha: Float64
+    var intercept: Bool
+    var x_mean: Int
+    var coef: Int
+    var y_mean: Int
+    var icpt: Int
+
+    def __init__(out self, key: EntryRef, y: Int, m: Int, alpha: Float64, intercept: Bool):
+        self.key = key
+        self.store = entry_ref_unresolved()
+        self.has_store = False
+        self.y = y
+        self.m = m
+        self.alpha = alpha
+        self.intercept = intercept
+        self.x_mean = 0
+        self.coef = 0
+        self.y_mean = 0
+        self.icpt = 0
+
+
+def _multi_ridge_call(slot: _SlotPtr, call: _CallPtr) -> Bool:
+    """A META_MULTI_REGRESSOR FIT that carries THE ONE-PROGRAM RIDGE (`META_MULTI_RIDGE_FIT`)."""
+    return (slot[].kind == META_MULTI_REGRESSOR and call[].params != 0
+            and call[].param_count == META_MULTI_RIDGE_FIT)
+
+
+def _widen_rows(draw: Int, n: Int) -> List[Int64]:
+    """The `n` int32 row numbers at `draw` as int64 (the door's `_index_i64` widening of a fold's rows, which
+    the store's take reads), row tasks across the host cores."""
+    var wide = List[Int64](length=max(n, 1), fill=Int64(0))
+    var wide_at = Int(wide.unsafe_ptr())
+    var tasks = max(1, min(n, native_unit_cores()))
+    var per = (n + tasks - 1) // tasks
+
+    def _widen(t: Int) {imm draw, imm wide_at, imm n, imm per}:
+        var src = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw)
+        var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=wide_at)
+        for i in range(t * per, min(n, t * per + per)):
+            dst[i] = Int64(src[i])
+
+    if n > 0:
+        host_parallelize(_widen, tasks)
+    return wide^
+
+
+def meta_ridge_store_take(store: EntryRef, x: Int, base_rows: Int, d: Int, draw: Int, n: Int, scope: Int,
+                          pin: Int, mut kept: Bool) -> Int:
+    """THE FOLD FROM THE STORE (lane vdf-meta5; the public door's `_ridge_store_take`, moved here as the
+    one body: the META FIT's ridge route and the public door's ridge predict both call it): a
+    model-selection fold's rows (`draw`: n int32 row numbers of the base at `x`, base_rows x d) in the
+    estimators store: the WHOLE base kept once per `scope` in the scope's "estimators" cache, then the
+    fold's rows taken on the device into a fresh slot, whose id the caller frees. THE PIN RULE: `pin` is
+    the caller's one reference on the base's owner; `kept` is set when the cache took it. -1 when the store
+    refuses (the caller gathers the fold as before). Never raises."""
+    var slot_id = -1
+    kept = False
+    try:
+        var wide = _widen_rows(draw, n)
+        # HELD (lane gd-device-store): the cached whole X is not freed under the gather.
+        var held = arena_scope_store_hold(scope, store, String("estimators"), x, base_rows * d, pin)
+        kept = held.pinned
+        try:
+            slot_id = arena_store_take_rows(store, held.store_id, d, Int(wide.unsafe_ptr()), n)
+        except:
+            slot_id = -1
+        _ = len(wide)  # read through its address above
+        try:
+            arena_cache_unhold(held)
+        except:
+            if slot_id >= 0:
+                try:
+                    arena_cache_free(store, slot_id)
+                except:
+                    pass
+            slot_id = -1
+    except:
+        slot_id = -1
+    return slot_id
+
+
+def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
+    """THE ONE-PROGRAM RIDGE (`META_MULTI_RIDGE_FIT`; the public door's RUN, moved here unchanged): every
+    output's ridge in one program of the estimators image over X: the caller's whole X, or a fold read in
+    place (an int32 host row index into the base X): its rows taken in the estimators store when the
+    caller holds a resident scope and the image has a store (`_ridge_store_take`; the four programs read
+    that slot, X never uploaded again), else gathered once by the x_trees glue (`xt_gather_f32`, as the
+    door's `_gather`). The outputs are the caller's buffers (`MetaMultiRidge`); the scratch (the column sums
+    and float64 means, and the centered X off the store route, with an intercept) is this call's, as the
+    door's. This state keeps nothing fitted: the caller publishes the outputs and frees it."""
+    var r = MutPointer[MetaMultiRidge, MutUntrackedOrigin](unsafe_from_address=call[].params)
+    if _refused_first(slot):
+        raise Error(slot[].refusal.copy())
+    if not call[].x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a MultiOutputRegressor member reads X as a dense host float32 view")
+    var indexed = _index_given(call)
+    if indexed and not call[].row_index.dense_host(MEMBER_I32):
+        raise Error("TypeError: a MultiOutputRegressor member's one-program ridge reads an int32 host row index")
+    var base_rows = call[].x.rows
+    var d = call[].x.cols
+    var n = call[].row_index.rows if indexed else base_rows
+    _drop_states(slot)
+    slot[].fitted = False
+    slot[].features = d
+    var request = RidgeMultiFit(call[].x.data, r[].y, n, d, r[].m, r[].alpha, r[].intercept)
+    request.x_mean = r[].x_mean
+    request.coef = r[].coef
+    request.y_mean = r[].y_mean
+    request.icpt = r[].icpt
+    # The centering scratch, only with an intercept (`_column_means`, `_center`).
+    var sums = List[Float64]()
+    var means64 = List[Float64]()
+    if r[].intercept:
+        sums = List[Float64](length=max(d, 1), fill=0.0)
+        means64 = List[Float64](length=max(d, 1), fill=0.0)
+        request.sums = Int(sums.unsafe_ptr())
+        request.means64 = Int(means64.unsafe_ptr())
+    var gathered = List[Float32]()
+    if indexed:
+        if r[].has_store and call[].scope != MEMBER_SCOPE_NONE:
+            var kept = False
+            var slot_id = meta_ridge_store_take(r[].store, call[].x.data, base_rows, d, call[].row_index.data, n,
+                                                call[].scope, call[].pin, kept)
+            if kept:
+                call[].pin_kept = 1
+            if slot_id >= 0:
+                request.x = 0
+                request.slot = slot_id
+                try:
+                    ridge_multi_fit_run(r[].key, request)
+                finally:
+                    try:
+                        arena_cache_free(r[].store, slot_id)
+                    except:
+                        pass
+                _ = len(sums)  # read through their addresses by the programs above
+                _ = len(means64)
+                return
+        # The fold gathered once (the store refused, or no store / no scope), as the door's `_gather`.
+        var columns = List[Int32](length=max(d, 1), fill=Int32(0))
+        if d > 0:
+            _ = xt_iota_i32(slot[].glue, Int(columns.unsafe_ptr()), d)
+        gathered = List[Float32](length=max(n * d, 1), fill=0.0)
+        _ = xt_gather_f32(slot[].glue, call[].x.data, call[].row_index.data, Int(columns.unsafe_ptr()),
+                          Int(gathered.unsafe_ptr()), base_rows, d, n, d)
+        _ = len(columns)
+        request.x = Int(gathered.unsafe_ptr())
+    var work = List[Float32]()
+    if r[].intercept:
+        work = List[Float32](length=max(n * d, 1), fill=0.0)
+        request.work = Int(work.unsafe_ptr())
+    ridge_multi_fit_run(r[].key, request)
+    _ = len(sums)  # keep the scratch alive through the programs above
+    _ = len(means64)
+    _ = len(work)
+    _ = len(gathered)
 
 
 def _multi_dtype(slot: _SlotPtr) -> Int:
@@ -4733,6 +4968,16 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data), x.rows * x.cols):
         raise Error(String(META_NONFINITE) + String(first) + " X")
     var y = call[].y
+    if (call[].flags & MEMBER_Y_COLUMNS) != 0:
+        # THE COLUMN TABLE (lane 7 wave 5): each output's column, in output order, as the public door's set
+        # proved each distinct target a non-testing member read (one scan per column).
+        if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32):
+            var columns = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=y.data)
+            for j in range(y.cols):  # driver-loop: over the outputs (one scan per column)
+                if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=columns[j]),
+                                           y.rows):
+                    raise Error(String(META_NONFINITE) + String(first) + " y")
+        return
     if (call[].flags & MEMBER_Y_UNTESTED) != 0 and y.dense_host(MEMBER_F32) and not host_all_finite_f32(
             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data), y.rows * y.cols):
         raise Error(String(META_NONFINITE) + String(first) + " y")
@@ -4760,7 +5005,12 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     set hands a drawn meta member its row index instead of gathering for it; an indexed kind hands it on
     (`_fit_vote`, `_fit_ovr`, `_fit_multi`), every other kind fits on the rows gathered here once.
     MEMBER_X_UNTESTED (wave 4h): THE NESTED FINITE PROOF first, over the caller's whole X, as the public
-    door proved the whole block its drawn members read."""
+    door proved the whole block its drawn members read. THE ONE-PROGRAM RIDGE (lane 7 wave 5,
+    `META_MULTI_RIDGE_FIT`) is its own route: no nested unit is fitted (the door's ridge route proved
+    nothing either)."""
+    if _multi_ridge_call(slot, call):
+        _fit_multi_ridge(slot, call)
+        return
     if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
         _prove_nested_finite(slot, call)
     if _gather_wanted(slot, call) and not _cal_reads_index(slot, call):
@@ -5882,6 +6132,22 @@ def meta_state_search_failures(state: Int, mut fit_failed: List[String], mut sco
     score_failed = slot[].search_score_failed.copy()
     slot[].search_fit_failed = List[String]()
     slot[].search_score_failed = List[String]()
+
+
+def meta_state_search_targets(state: Int, mut fits: List[Int], mut fit_failed: List[List[String]],
+                              mut score_failed: List[List[String]], mut notices: List[List[List[Float64]]]) raises:
+    """PACK (lane typed-core-L8 wave 5): a search state's permuted targets (THE TARGETS, `_fit_search`), per
+    target its fits' count, failed fits' and failed scores' words and notices, handed over once. Empty for a
+    search fitted without `MemberCall.targets`."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    fits = slot[].target_fits.copy()
+    fit_failed = slot[].target_fit_failed.copy()
+    score_failed = slot[].target_score_failed.copy()
+    notices = slot[].target_notices.copy()
+    slot[].target_fits = List[Int]()
+    slot[].target_fit_failed = List[List[String]]()
+    slot[].target_score_failed = List[List[String]]()
+    slot[].target_notices = List[List[List[Float64]]]()
 
 
 # ------------------------------------------------------------------ the entry

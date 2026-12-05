@@ -107,7 +107,7 @@ from bindings.admitted_input_unpack import admitted_unfilled
 from bindings.native_unit_threads_unpack import native_unit_jobs
 from bindings.native_unit_os_threads_run import native_unit_cores
 from core.ensemble_member import (
-    meta_plan_mint_with, meta_state_plans, meta_state_notices, meta_state_search_failures,
+    meta_plan_mint_with, meta_state_plans, meta_state_notices, meta_state_search_failures, meta_state_search_targets,
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_NESTED,
     META_BLOCK_WIDTHS, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_KIND_LAST,
     META_BLOCK_CAL, META_BLOCK_DRAWS, META_BLOCK_OOB, META_BLOCK_BATCHED,
@@ -580,7 +580,7 @@ def _meta_children(est: PythonObject, fields: PythonObject, kind: Int, context: 
 
 
 def ensemble_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
-    b: PythonObject, mut owner: MemberOwner) raises -> Bool:
+    b: PythonObject, mut owner: MemberOwner, public_fit: Bool = False) raises -> Bool:
     """UNPACK: fill `owner.plan.route`, `owner.plan.params` and `owner.pins`
     from the unfitted meta-estimator (module note). False: the caller keeps
     its own path.
@@ -597,7 +597,13 @@ def ensemble_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
     THE LABELS (lane mf-split4): `owner.labels`, the caller's labels of the
     codes this meta-estimator is fitted on, walk down with the work-list:
     each nested meta-estimator gets the labels its parent's fit hands it
-    (`_child_labels`), and each admission hands its leaves theirs."""
+    (`_child_labels`), and each admission hands its leaves theirs.
+
+    `public_fit` (lane 7 wave 5): the caller is the meta-estimator's OWN
+    public fit (bindings/trees_public_meta_door.mojo), read by the outermost
+    admission only: a public MultiOutputRegressor fit admits a plain Ridge
+    base (its one-program ridge is now the META member's route, chosen by
+    that fit's UNPACK); a nested one keeps the refusal (`_admit_multi`)."""
     if kind < META_VOTE_CLASSIFIER or kind > META_KIND_LAST:
         return False
     var done = _Done()
@@ -681,12 +687,12 @@ def ensemble_member_admit(model: PythonObject, fields: PythonObject, kind: Int, 
         i -= 1
     var owner_labels = owner.labels  # a second reference: owner is passed mutably beside it
     var outer_fields = order_fields[0]  # the outermost meta-estimator's device view (lane vdf-meta)
-    return _admit_one(model, outer_fields, kind, context, b, owner, done, prepared, owner_labels)
+    return _admit_one(model, outer_fields, kind, context, b, owner, done, prepared, owner_labels, public_fit)
 
 
 def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
     b: PythonObject, mut owner: MemberOwner, done: _Done, prepared: PythonObject,
-    labels: PythonObject) raises -> Bool:
+    labels: PythonObject, public_fit: Bool = False) raises -> Bool:
     """One meta-estimator's admission (the body `ensemble_member_admit`'s
     work-list runs per meta-estimator): its nested meta-estimators are in
     `done`, a search's candidates in `prepared`; `labels` the labels of the
@@ -699,7 +705,7 @@ def _admit_one(model: PythonObject, fields: PythonObject, kind: Int, context: Py
             return _admit_search_serving(fields, context, b, owner, done, child)
         return _admit_search(model, fields, context, b, owner, done, prepared, child)
     if _multi(kind):
-        return _admit_multi(fields, kind, context, b, owner, done)
+        return _admit_multi(fields, kind, context, b, owner, done, public_fit)
     if _ada(kind):
         return _admit_ada(fields, kind, context, b, child, owner)
     if _unit(kind):
@@ -6022,6 +6028,22 @@ def _search_pack(model: PythonObject, fields: PythonObject, context: PythonObjec
         # mf-score5: the context its scorers' metric calls carry)
         _search_notices_raise(notices[i], score_failed, many, error_score, notice_context, context, b)
     _search_failure_warnings(fit_failed, m * folds, error_score, context, b)
+    if tool is not None:
+        # THE TARGETS (core/msel_search_run.mojo `msel_search_run_targets`; permutation_test_score's carrier, the
+        # only cv tool fitted with a targets descriptor): each permuted target's warnings, in target order, as
+        # the old door raised them per permutation (its splitter's least-populated notice first, then its units'
+        # notices and failed scores, then ONE FitFailedWarning over its own candidates x folds). Empty for every
+        # other search (audit A8 applied lane 8's wave-5 ask of this PACK).
+        var t_fits = List[Int]()
+        var t_fit_failed = List[List[String]]()
+        var t_score_failed = List[List[String]]()
+        var t_notices = List[List[List[Float64]]]()
+        meta_state_search_targets(state, t_fits, t_fit_failed, t_score_failed, t_notices)
+        for t in range(len(t_fits)):  # driver-loop: over the permuted targets (permutation_test_score), in order
+            for i in range(len(t_notices[t])):  # driver-loop: over this target's notices (a few warnings each)
+                _search_notices_raise(t_notices[t][i], t_score_failed[t], many, error_score, notice_context, context,
+                                      b)
+            _search_failure_warnings(t_fit_failed[t], t_fits[t], error_score, context, b)
     if tool is None:
         _nonfinite_warnings(shown_means, shown_train, context, b)
 
@@ -6231,7 +6253,7 @@ def _search_state(fields: PythonObject, context: PythonObject, b: PythonObject, 
 
 
 def _admit_multi(fields: PythonObject, kind: Int, context: PythonObject, b: PythonObject,
-                 mut owner: MemberOwner, done: _Done) raises -> Bool:
+                 mut owner: MemberOwner, done: _Done, public_fit: Bool) raises -> Bool:
     """UNPACK of THE MULTI-OUTPUT KIND: the base admitted once through the
     LEAF dispatch. False (the door keeps it) for a plain Ridge base of a
     MultiOutputRegressor that may be FITTED here (the door's one-program
@@ -6240,7 +6262,11 @@ def _admit_multi(fields: PythonObject, kind: Int, context: PythonObject, b: Pyth
     mf-door7: a fitted MultiOutputRegressor over Ridge as a member that
     only predicts) is the kind: its import reads every fitted output Ridge
     (`_multi_state`) and its predict is each output's Ridge member, the
-    plumbing around the same fitted coefficients."""
+    plumbing around the same fitted coefficients. `public_fit` (lane 7 wave
+    5): the class's own public fit, whose one-program ridge is the META
+    FIT's route (`META_MULTI_RIDGE_FIT`), admits a plain Ridge base too (its
+    units fit each output when the ridge program does not apply: sample
+    weights, a CPU-only or identical build, normalize, device='cpu')."""
     var classifier = kind == META_MULTI_CLASSIFIER
     var base = py_get(fields, "estimator")
     if base is None:
@@ -6249,10 +6275,12 @@ def _admit_multi(fields: PythonObject, kind: Int, context: PythonObject, b: Pyth
         prep_estimator_admit(base, String("MultiOutputClassifier") if classifier else String("MultiOutputRegressor"),
                              context)
         return False
+    var plain_ridge = False
     if not classifier and not owner.serving:
         var defaults = py_get(context, "native_estimator_defaults")
         var ridge = py_get(defaults, "Ridge") if defaults is not None else PythonObject(None)
-        if ridge is not None and py_type(base) is py_type(ridge):
+        plain_ridge = ridge is not None and py_type(base) is py_type(ridge)
+        if plain_ridge and not public_fit:
             return False
     var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
     if classifier:
@@ -6260,11 +6288,26 @@ def _admit_multi(fields: PythonObject, kind: Int, context: PythonObject, b: Pyth
     var nested = _Nested()
     # One base for every output, whose labels differ per output: a
     # class_weight dict stays pending (its FIT refuses; the door fits it).
-    if not _admit_nested(done, nested, base, classifier, needs, context, b, PythonObject(None)):
+    var units = False
+    if plain_ridge and public_fit:
+        # THE ONE-PROGRAM RIDGE (lane 7 wave 5): the public fit's ridge route fits no unit, as the door's
+        # ridge route admitted none, so a Ridge setting the unit's member refuses must not refuse that route:
+        # the units are admitted when they can be, else the plan is RIDGE-ONLY (flag word 1.0, no nested
+        # plan; core `_new`), and the public fit raises the member set's words (`_meta_refuse`) only when it
+        # takes the units route (sample weights, no ridge program), as the door's set raised them there.
+        try:
+            units = _admit_nested(done, nested, base, classifier, needs, context, b, PythonObject(None))
+        except:
+            units = False
+        if not units:
+            nested = _Nested()
+    elif not _admit_nested(done, nested, base, classifier, needs, context, b, PythonObject(None)):
         return False
+    else:
+        units = True
     var words: List[Float64] = [0.0]
-    return _finish(fields, context, b, owner, nested, kind, 0.0, 0, List[Float64](), List[Int](), words^,
-                   List[List[Int32]](), List[List[Int32]]())
+    return _finish(fields, context, b, owner, nested, kind, 0.0 if units else 1.0, 0, List[Float64](), List[Int](),
+                   words^, List[List[Int32]](), List[List[Int32]]())
 
 
 def _multi_pack(model: PythonObject, fields: PythonObject, context: PythonObject, b: PythonObject,
@@ -6291,8 +6334,18 @@ def _multi_pack(model: PythonObject, fields: PythonObject, context: PythonObject
         var clone_plan = prep_estimator_plan(clone, context)
         var clone_fields = py_call(clone_plan["fields_get"], clone, py_type(clone))
         var clone_context = clone_plan["context"]
+        # A classifier output's member is fitted on its column's CODES 0 .. k_j - 1 and packed labelled
+        # with them (lane 7 wave 5): the public door's member set packed each unit with
+        # `list(range(classes))` (bindings/trees_public_meta_door.mojo `_fit_units_drawn` unit labels), and
+        # its predict reads each member's codes into `classes_[j]` (`_multioutput_member_codes`). Before,
+        # this packed the output's own labels, so a member predicted labels where codes were read.
         _pack_into(clone, clone_fields, clone_context, b, nested[j], handles[j],
-                   labels[j] if classifier else PythonObject(None), jobs)
+                   py_call(b.list, py_call(b.range, PythonObject(len(labels[j])))) if classifier
+                   else PythonObject(None), jobs)
+        # THE NESTED ADOPTION (lane 7 wave 5; wave 4h's rule): the outermost public fit adopts each output's
+        # leaf state into its clone's hold, as the door's member set adopted them (`set.adopt`).
+        if jobs.collect and nested[j].family != MEMBER_FAMILY_ENSEMBLE:
+            jobs.leaves.add(clone, clone_plan, clone_context, nested[j], handles[j], j, 0)
         _ = py_call(fitted.append, clone)
         _ = py_call(contexts.append, clone_context)
     py_setattr(model, "estimators_", fitted)

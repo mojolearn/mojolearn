@@ -12,7 +12,7 @@ from std.memory import bitcast
 from bindings.decomp_kit_run import (
     DKit, DK_SUB, DK_ADD, DK_MUL, DK_SCALE, DK_ABS, DK_RECIP, DK_SELECT, DK_LOGS, DK_ADDS, DK_LE,
 )
-from core.decomp_native_impl import decomp_f32_to_u8, decomp_i32_to_u8, decomp_u8_to_f32, decomp_count_u8, decomp_f32_to_i32
+from core.decomp_native_impl import decomp_f32_to_u8, decomp_i32_to_u8, decomp_u8_to_f32, decomp_count_u8
 from x_decomp.descriptor_schema import XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE
 
 comptime MCD_F32_EPS = 1.1920928955078125e-07
@@ -364,8 +364,5 @@ def mcd_check_contamination(c: Float64) raises:
         raise Error("contamination must be in (0, 0.5]")
 
 
-def mcd_labels_i32(mut kit: DKit, chosen: Int, dst: McdI32, rows: Int) raises:
-    """EllipticEnvelope.predict's int32 labels: the exact cast of the +1 / -1 float32 words `mcd_labels_run` chose
-    (was PACK's `decomp_f32_to_i32`); nothing for no rows (chosen -1)."""
-    if chosen >= 0:
-        decomp_f32_to_i32(kit.ptr(chosen), dst, rows)
+# TOMBSTONE-NOTE (lane typed-core-L5, wave 5, the dead-door sweep): `mcd_labels_i32` (the old door's int32 labels
+# PACK) had no caller left after d38078f903 (the member writes the labels); recoverable at the parent of the sweep commit.

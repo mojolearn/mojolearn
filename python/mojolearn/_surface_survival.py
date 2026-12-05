@@ -46,8 +46,9 @@ FAMILIES = (
             "x_survival_host_numeric_mode", "x_survival_host_vendor", "x_survival_host_column",
             "x_survival_host_sabotage",
             # lane survival-3: the RUN entry and read-backs of the GPU binding, the host column behind them
-            # x_survival_run: deleted (lane typed-core-L8 wave 4g; the GPU image's typed table x_survival_native_api_v1)
-            "x_survival_native_api_v1", "x_survival_numeric_mode", "x_survival_vendor",
+            # x_survival_run: deleted (lane typed-core-L8 wave 4g; the GPU image's typed table x_survival_native_api_v1,
+            # which this host binding does not export: test_host_surface checks every name here on the host module)
+            "x_survival_numeric_mode", "x_survival_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the survival family (host cores, every installation; the CPU route of the Cox model and "

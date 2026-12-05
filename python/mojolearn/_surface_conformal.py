@@ -44,7 +44,9 @@ FAMILIES = (
             "x_conformal_host_numeric_mode", "x_conformal_host_vendor", "x_conformal_host_column",
             "x_conformal_host_sabotage",
             # the RUN entry and read-backs of the GPU binding, the host column behind them
-            "x_conformal_run", "x_conformal_numeric_mode", "x_conformal_vendor",
+            # x_conformal_run: deleted (lane typed-core-L8 wave 5; the GPU image's typed table
+            # x_conformal_native_api_v1, which this host binding does not export)
+            "x_conformal_numeric_mode", "x_conformal_vendor",
         ),
         gate="tools/identity_break.py (cpu-identity-gate.yml)",
         wheel_note="Ships: the conformal family (host cores, every installation; the host column beside the GPU "

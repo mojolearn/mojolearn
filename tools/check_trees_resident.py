@@ -4,9 +4,10 @@
 
 Lane ne1-a-trees (2026-11-06; plan NATIVE_ENTRY_POINTS_AFTER_0866 (git history)
 workstream A). A fitted forest keeps its prepared snapshot (the device copy,
-or the host column's strict trees) in the tree door's native resident table
-(bindings/trees_resident_table_run.mojo), keyed by the model's identity and
-generation word and the identities of the five model arrays. This check fits
+or the host column's strict trees) in its member state's native slot, held for
+the model under the identities of its fitted arrays and counted in
+xtrees/trees_resident_counts.mojo (the readout `trees_resident_stats`; until
+wave 5 the tree door's resident table, deleted). This check fits
 a forest and a DART model and, for each:
 
 1. predicts twice: the second predict uploads nothing (the table's upload

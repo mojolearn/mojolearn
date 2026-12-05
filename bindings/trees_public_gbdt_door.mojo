@@ -34,7 +34,7 @@ from gbdt.gbdt_member import GB_FLAG_TEXT_FIT_REQUEST
 from bindings.gbdt_importances_pack import gbdt_importances_store
 from bindings.trees_keys_unpack import trees_keys
 from bindings.host_tree_native_door import host_tree_key
-from bindings.member_held_view_door import member_held_view_keep
+from bindings.member_held_view_door import member_held_key, member_held_object_keep, member_held_view_identify
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.gbdt_config_run import GbdtConfig, gbdt_config_words
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
@@ -270,16 +270,22 @@ def gbdt_public_route(mut plan: MemberPlan, text: PythonObject, category_map: Py
 
 def gbdt_public_keep(model: PythonObject, plan: MemberPlan, state: Int, text: PythonObject,
     category_map: PythonObject, pins: PythonObject, table: PythonObject) raises -> PythonObject:
-    """Hand `state` to `model`'s held owner, keyed by the text's and the map's identities (both pinned) and by
-    the table (plan key and context). Frees `state` when no owner could be made. Returns the owner."""
-    var views: List[Int] = [Int(text._obj_ptr), Int(category_map._obj_ptr)]
+    """Hand `state` to `model`'s held owner, keyed by the text's and the map's identities (both pinned: THE
+    OBJECT FORM's case (b), address 0 on both sides; wave 5 lane L3d) and by the table (plan key and context).
+    Frees `state` when no owner could be made. Returns the owner."""
+    var owner = PythonObject(None)
     try:
-        return member_held_view_keep(model, table, table, pins, plan, state, views^, List[Float64]())
+        owner = member_held_object_keep(model, table, table, pins, plan, state, List[Float64]())
     except error:
         if not member_held_type_ready():
             var call = MemberCall(plan.route, state)
             member_free(plan, call)
         raise error^
+    var keys = List[Int](capacity=4)
+    member_held_key(keys, text, 0)
+    member_held_key(keys, category_map, 0)
+    member_held_view_identify(owner, keys, List[Int]())
+    return owner
 
 
 def _is_multi_output(loss: PythonObject) raises -> Bool:
