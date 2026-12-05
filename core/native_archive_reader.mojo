@@ -675,3 +675,87 @@ def native_archive_cd_plan(members: List[NativeArchiveDecoded], numpy: Bool, pri
     plan.reals = [archive_f64(members[hyper], 0), ratio, archive_f64(members[hyper], 2),
                   archive_f64(members[intercept], 0)]
     return plan^
+
+
+def archive_sorted_table(index: Int) -> String:
+    """`repr(sorted(table))` of the adapter's lookup table `index` (filled by
+    the adapter on the failure path)."""
+    return archive_mark() + "S:" + String(index) + archive_mark()
+
+
+def archive_table_code(points: List[UInt32], names: List[String], codes: List[Int]) -> Int:
+    """The code of a saved name in a connected name -> code table, or -1."""
+    var text = archive_text_string(points)
+    for i in range(len(names)):  # small-loop(names): a fixed name table
+        if names[i] == text:
+            return codes[i]
+    return -1
+
+
+# ---- k-means (KMeans load, `mojolearn-kmeans-1`) ----
+
+comptime ARCHIVE_KMEANS_CENTERS = 0   # blocks: centers, labels
+comptime ARCHIVE_KMEANS_LABELS = 1
+# ints: the nine meta words as saved (k, d, n, n_iter, metric code, init code, max_iter, n_init, random_state)
+# reals: the five reals as saved (inertia, sum_scale, weight_scale, tol, oversampling_factor)
+
+
+def native_archive_kmeans_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
+                               metric_names: List[String], metric_codes: List[Int], start_names: List[String],
+                               start_codes: List[Int], ancestry: List[String]) raises -> NativeArchivePlan:
+    """KMeans.load (the old `host_archive_kmeans`, in its order): meta (9) and
+    reals (5), a non-empty model, the metric and init names against the
+    connected tables (tables 0 and 1 of the refusal marks) and their codes
+    against meta, the saving class, the mode, centers (k, d), labels (n)."""
+    var plan = NativeArchivePlan()
+    var meta = archive_exact(members, "meta", "<i8")
+    var reals = archive_exact(members, "reals", "<f8")
+    if members[meta].layout.count != 9 or members[reals].layout.count != 5:
+        raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " meta fields and "
+                    + String(members[reals].layout.count) + " reals, 9 and 5 are needed")
+    var k = archive_i64(members[meta], 0)
+    var d = archive_i64(members[meta], 1)
+    var n = archive_i64(members[meta], 2)
+    if k < 1 or d < 1:
+        raise Error(archive_where() + " holds an empty model (" + String(k) + " centers of " + String(d) + " features)")
+    var metric = archive_text_points(members, "metric", numpy, print_mode)
+    var start = archive_text_points(members, "init", numpy, print_mode)
+    var metric_code = archive_table_code(metric, metric_names, metric_codes)
+    if metric_code < 0 and not _archive_listed(metric, metric_names):
+        raise Error(archive_where() + " metric " + archive_repr_text("metric") + " is not one KMeans serves ("
+                    + archive_sorted_table(0) + ")")
+    if metric_code != archive_i64(members[meta], 4):
+        raise Error(archive_where() + " names metric " + archive_repr_text("metric") + " (code " + String(metric_code)
+                    + ") but its meta holds code " + String(archive_i64(members[meta], 4)))
+    var start_code = archive_table_code(start, start_names, start_codes)
+    if start_code < 0 and not _archive_listed(start, start_names):
+        raise Error(archive_where() + " init " + archive_repr_text("init") + " is not one KMeans serves ("
+                    + archive_sorted_table(1) + ")")
+    if start_code != archive_i64(members[meta], 5):
+        raise Error(archive_where() + " names init " + archive_repr_text("init") + " (code " + String(start_code)
+                    + ") but its meta holds code " + String(archive_i64(members[meta], 5)))
+    archive_ancestry(members, ancestry, numpy, print_mode)
+    plan.flags = archive_mode(members, numpy, print_mode)
+    var centers = archive_exact(members, "centers", "<f4")
+    ref shape = members[centers].layout.shape
+    if len(shape) != 2 or shape[0] != k or shape[1] != d:
+        raise Error(archive_where() + " centers shape " + archive_shape_text(shape) + " is not (" + String(k)
+                    + ", " + String(d) + "); the centroid count and the dimensionality disagree")
+    var labels = archive_exact(members, "labels", "<i4")
+    if archive_rank(members[labels]) != 1 or members[labels].layout.count != n:
+        raise Error(archive_where() + " labels hold " + String(members[labels].layout.count) + " values, the fit had "
+                    + String(n) + " rows")
+    plan.blocks = [centers, labels]
+    for i in range(9):  # small-loop(meta): the nine saved meta words
+        plan.ints.append(archive_i64(members[meta], i))
+    for i in range(5):  # small-loop(reals): the five saved reals
+        plan.reals.append(archive_f64(members[reals], i))
+    return plan^
+
+
+def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
+    var text = archive_text_string(points)
+    for name in names:  # small-loop(names): a fixed name table
+        if name == text:
+            return True
+    return False
