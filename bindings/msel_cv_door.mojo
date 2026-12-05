@@ -44,7 +44,9 @@ from bindings.msel_common_door import (
     msel_resident_release, msel_resident_close, msel_get_scorer,
 )
 from bindings.msel_split_door import msel_split, msel_check_cv, msel_default_folds, msel_flag_truth, msel_cls, msel_sabotage
-from bindings.msel_member_units_door import msel_member_fit_in_place, msel_member_fit_tool, msel_text_rows
+from bindings.msel_member_units_door import (
+    msel_member_fit_in_place, msel_member_fit_tool, msel_text_rows, msel_member_admits,
+)
 from bindings.msel_search_state_door import msel_search_fields, msel_carrier_search
 
 #: model_selection's CV_FAST bits of the resample binding's define mask.
@@ -649,20 +651,34 @@ def msel_cv_carrier(estimator: PythonObject, x_in: PythonObject, y_in: PythonObj
     return carrier^
 
 
+def _carrier_folds(carrier: MselCvCarrier, folds: PythonObject, context: PythonObject) raises:
+    """The carrier's `_msel_cv_tool` for this fold set: a new tuple and result holder (they carry the folds)."""
+    var holder = Python.list(PythonObject(None))
+    var fields = msel_search_fields(carrier.search, context)
+    py_setitem(fields, "_msel_cv_tool", Python.tuple(PythonObject(carrier.keep), carrier.method,
+                                                     PythonObject(carrier.indices), folds, holder,
+                                                     PythonObject(carrier.outputs), carrier.xa.shape[0]))
+
+
+def msel_cv_carrier_admits(carrier: MselCvCarrier, folds: PythonObject, context: PythonObject) raises:
+    """THE ADMISSION PROBE of the carrier over `folds` (audit A8): every refusal the search kind's fit raises
+    before any fit (bindings/msel_member_units_door.mojo `msel_member_admits`), nothing fitted. A fold set
+    changes nothing it reads but the index pairs it takes as given (`_tool_folds`), so one probe answers for
+    every fold set of the same carrier."""
+    _carrier_folds(carrier, folds, context)
+    msel_member_admits(carrier.search, carrier.ya, carrier.xa, context, msel_b())
+
+
 def msel_cv_carrier_run(carrier: MselCvCarrier, folds: PythonObject, targets: Int, failures: Int,
                         context: PythonObject) raises -> PythonObject:
     """RUN and PACK of `msel_cv_by_search` over `folds` (the door's checked index pairs): the carrier's
     `_msel_cv_tool` names this fold set (a new tuple and result holder: they carry the folds), the search kind
     fits it in place (THE REFUSAL RULE), and the scores and the tool's results are read back."""
     var b = msel_b()
-    var holder = Python.list(PythonObject(None))
     var search = carrier.search
     var xa = carrier.xa
     var ya = carrier.ya
-    var fields = msel_search_fields(search, context)
-    py_setitem(fields, "_msel_cv_tool", Python.tuple(PythonObject(carrier.keep), carrier.method,
-                                                     PythonObject(carrier.indices), folds, holder,
-                                                     PythonObject(carrier.outputs), xa.shape[0]))
+    _carrier_folds(carrier, folds, context)
     # (lane mf-tail5) Inside an enclosing scope of the same kind (the
     # permutation test's resident fold rows, `MselFoldRows` with `dev`, opened
     # by `msel_rows_scope_open` too) the RUN reads THAT scope: X stays

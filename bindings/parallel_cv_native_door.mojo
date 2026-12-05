@@ -36,19 +36,10 @@ from bindings.native_worker_inventory_door import native_worker_inventory, nativ
 from bindings.classical_attributes_door import classical_connect_numpy
 from bindings.msel_cv_door import (
     msel_prepare_folds, MselFoldRows, msel_unit_jobs, msel_rows_scope_open, MselCvCarrier, msel_cv_carrier,
-    msel_cv_carrier_run,
+    msel_cv_carrier_run, msel_cv_carrier_admits,
 )
 from bindings.msel_common_door import msel_f64_list, msel_warn, msel_fit_failed_warn, msel_score
 from bindings.msel_estimator_native_door import msel_estimator_call
-from bindings.msel_scorer_native_door import msel_scorer_response
-from bindings.prep_native_estimator_door import prep_estimator_plan
-from bindings.member_owner_unpack import member_mark
-from bindings.member_leaf_boundary_door import member_leaf_admit_serving
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_abi import (
-    MEMBER_CAN_FIT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
-    MEMBER_CAN_DECISION,
-)
 from bindings.msel_member_units_door import MselFoldFailures
 from core.msel_scorer_run import SCORER_NUMBER_WORDS
 from core.msel_search_run import msel_all_fits_failed_words, msel_some_fits_failed_words, msel_score_failed_words
@@ -160,35 +151,6 @@ struct _FoldRun(Movable):
         self.carrier = MselCvCarrier()
 
 
-def _carrier_serves(estimator: PythonObject, scorer: PythonObject, capture: Bool, context: PythonObject,
-                    b: PythonObject) raises -> Bool:
-    """Once per worker run: whether the search kind's admission takes this estimator for these folds (its plan
-    has a member, and the family publishes one with the capabilities the fit, the scorer's response and a
-    capture need: `member_leaf_admit_serving`, the leaf test of the search admission's `_admit_nested`). A
-    nested META base answers True: the search kind's own admission decides it. False: the old route."""
-    var plan = prep_estimator_plan(estimator, context)
-    if plan is None or py_get(plan, "member") is None:
-        return False
-    if member_mark(plan, b).family == MEMBER_FAMILY_ENSEMBLE:
-        return True
-    var classifier = Bool(py=plan["classifier"])
-    var needs = MEMBER_CAN_FIT
-    if classifier:
-        needs |= MEMBER_CAN_CLASSIFIER
-    if capture:
-        needs |= MEMBER_CAN_EXPORT
-    if scorer is not None:
-        var method = String(py=msel_scorer_response(scorer, plan, context))
-        if method == "predict_proba":
-            needs |= MEMBER_CAN_PREDICT_PROBA
-        elif method == "decision_function":
-            needs |= MEMBER_CAN_DECISION
-        else:
-            needs |= MEMBER_CAN_PREDICT
-    var fields = py_call(plan["fields_get"], estimator, py_type(estimator))
-    return member_leaf_admit_serving(estimator, fields, plan, plan["context"], b, needs).published
-
-
 def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRows, mut run: _FoldRun,
                inventory: PythonObject, context: PythonObject) raises -> WireOutgoing:
     # The typed request holds the fold index (handle) and the capture flag
@@ -220,18 +182,26 @@ def _fold_rows(typed: WorkerRequest, request: PythonObject, mut rows: MselFoldRo
         run.estimator = msel_parallel_model_unpack(request[0], context)
         run.scorer = msel_parallel_scorer_unpack(request[1], context)
     if run.served < 0:
-        var serves = True
+        # THE ROUTE, decided once per run (audit A8, third run): the carrier is made and the search kind's
+        # admission is asked over this fold (`msel_cv_carrier_admits`: every refusal its fit raises before any
+        # fit, a nested META base's included; the index pair is the only thing a fold changes and the
+        # admission takes it as given). A refusal: the old route for the whole run, as the old worker fitted
+        # every estimator with its own fit (its own words then, per fold, as before).
+        var folds0 = Python.list(Python.tuple(train, test))
+        var admitted = True
         try:
-            serves = _carrier_serves(run.estimator, run.scorer, capture, context, b)
-        except:
-            serves = True  # the search kind's admission raises its own words, as it did for every estimator
-        if not serves:
-            run.served = 0
-        else:
             run.carrier = msel_cv_carrier(run.estimator, rows.x, rows.y, run.scorer, PythonObject(None),
                                           PythonObject("raise") if tolerated is None else tolerated, False, capture,
                                           PythonObject(None), False, context)
-            run.served = 1  # set once the carrier exists: a refused carrier is made again by the next fold
+            msel_cv_carrier_admits(run.carrier, folds0, context)
+        except error:
+            _ = _worker_error(error, context)  # a retained Python exception's references are taken and dropped
+            admitted = False
+        if not admitted:
+            run.carrier = MselCvCarrier()
+            run.served = 0
+        else:
+            run.served = 1
             # THE RESIDENT SCOPE, once per worker run (the condition the carrier opens its own scope on), kept
             # for every later fold of the run, so X goes up once per worker; closed with the run's rows
             # (`MselFoldRows.close`: the next data request or the worker's end).

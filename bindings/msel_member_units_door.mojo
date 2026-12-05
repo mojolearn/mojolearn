@@ -528,7 +528,7 @@ def msel_member_refit(base: PythonObject, parameters: PythonObject, y: PythonObj
     member, data or fit the route does not take is refused natively, before
     any fit, in the words of whoever refuses it (THE REFUSAL RULE, module
     note). y None: a fit without a target (an unsupervised search)."""
-    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), 0, 0, context, b)
+    return _member_fit(base, parameters, True, False, y, x, PythonObject(None), 0, 0, False, context, b)
 
 
 def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -539,7 +539,7 @@ def msel_member_fit_in_place(model: PythonObject, y: PythonObject, x: PythonObje
     with the GIL released and packed into it in place. Every refusal
     raises (lane mf-r9a, THE REFUSAL RULE; lane mf-r9b: no Bool, the
     callers' fallback branches are deleted)."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, False, context, b)
 
 
 def msel_member_fit_tool(model: PythonObject, y: PythonObject, x: PythonObject, targets: Int, failures: Int,
@@ -549,7 +549,17 @@ def msel_member_fit_tool(model: PythonObject, y: PythonObject, x: PythonObject, 
     search kind's fit searches each permuted target after its own, in the same RUN) and / or of a
     `MselFoldFailures` tap (`failures`: the parallel cross_val_score worker), each 0 when not asked. Every refusal
     raises, as `msel_member_fit_in_place`."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), targets, failures, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), targets, failures, False,
+                    context, b)
+
+
+def msel_member_admits(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
+    b: PythonObject) raises:
+    """THE ADMISSION PROBE (audit A8, wave 5 third run): `msel_member_fit_in_place`'s UNPACK up to its fit
+    (every refusal it would raise before any fit: the class, X, y, the labels, the family's admission, a nested
+    base's, the class_weight table, X's finite test), with nothing fitted and no pin taken. Returns when the fit
+    would run; raises the words it would raise. The parallel cross_val_score worker asks it once per run."""
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, PythonObject(None), 0, 0, True, context, b)
 
 
 def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObject, sample_weight: PythonObject,
@@ -558,7 +568,7 @@ def msel_member_fit_weighted(model: PythonObject, y: PythonObject, x: PythonObje
     w3f3-b: an owner's fit call of a member-only class). A kind that reads
     no weights (no MEMBER_CAN_SAMPLE_WEIGHT) refuses in words before any
     fit; the weights are admitted as the estimator's own fit admits them."""
-    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, 0, 0, context, b)
+    _ = _member_fit(model, PythonObject(None), False, False, y, x, sample_weight, 0, 0, False, context, b)
 
 
 def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject, context: PythonObject,
@@ -567,7 +577,7 @@ def msel_member_fit_cloned(model: PythonObject, y: PythonObject, x: PythonObject
     `msel_native_clone` (lane mf-msel5c: the search door's carrier), whose
     parameters that clone already admitted: no second admission clone.
     Every refusal raises, as `msel_member_fit_in_place`."""
-    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), 0, 0, context, b)
+    _ = _member_fit(model, PythonObject(None), False, True, y, x, PythonObject(None), 0, 0, False, context, b)
 
 
 def _admission_refusal(est: PythonObject, fields: PythonObject, plan: PythonObject, member_context: PythonObject,
@@ -686,8 +696,8 @@ def _encode_target(y: PythonObject, rows: Int, text_y: Bool, label_list: Bool, e
 
 
 def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vetted: Bool, y: PythonObject,
-    x: PythonObject, sample_weight: PythonObject, targets: Int, failures: Int, context: PythonObject,
-    b: PythonObject) raises -> PythonObject:
+    x: PythonObject, sample_weight: PythonObject, targets: Int, failures: Int, admit_only: Bool,
+    context: PythonObject, b: PythonObject) raises -> PythonObject:
     """UNPACK, RUN and PACK of the one fit (module note): the fitted
     estimator (`base` itself, or its clone with `parameters` set). Every
     input it does not fit is refused natively, before any fit, in the words
@@ -980,6 +990,10 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
             # THE GIVEN y (lane mf-tail5): y's own words (a view; `yv` lives
             # to PACK), for a kind whose stratified splitter codes them.
             run.given = member_given_y(yv, rows, y_out, context["array_class"])
+    if admit_only:
+        # THE ADMISSION PROBE (`msel_member_admits`, audit A8): every refusal above, nothing fitted, no pin
+        # taken; the admission's pins (a META plan's capsule) are dropped with `pins` on return.
+        return PythonObject(True)
     # THE PIN RULE: one reference on X's own object for the fit, taken with
     # the interpreter held; what the fit's cache did not take comes back.
     if run.scope >= 0:
