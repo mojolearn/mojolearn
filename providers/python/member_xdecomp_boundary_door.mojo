@@ -2087,11 +2087,16 @@ def _mds_state(fields: PythonObject, context: PythonObject, plan: MemberPlan) ra
 
 def _mani_owner(view: MemberMatrix) raises -> PythonObject:
     # `mk_owner` of a host matrix: a `_ManifoldMatrix` holding a copy.
+    # NOTE (audit round 1, cost): the old public fit's `mk_owner` (bindings/mani_kit_door.mojo at f2ed0dbf1e) MOVED
+    # the RUN's words into the owner; this is a copy of a block the member state keeps too (an open design item:
+    # who owns the words). Its zero fill is gone: the memcpy writes every word.
     var owner = ManifoldMatrix(view.rows, view.cols)
     var count = view.rows * view.cols
-    owner.words = List[Float32](length=max(count, 1), fill=0.0)
     if count > 0:
+        owner.words = List[Float32](unsafe_uninit_length=count)
         unsafe_memcpy(dest=owner.words.unsafe_ptr(), src=f32_ptr(view.data), count=count)
+    else:
+        owner.words = List[Float32](length=1, fill=0.0)
     owner.has_words = True
     return PythonObject(alloc=owner^)
 
