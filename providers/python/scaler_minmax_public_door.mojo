@@ -23,13 +23,14 @@ calls these for every other data operation.
 
 THE BLOCK LIST of MinMaxScaler: data_min_, data_max_, data_range_, scale_, min_ -> SCALER_BLOCK_STATS rows 0..4
 (views); compared: `min_` and `scale_` (the door's transform read them per call), and `n_features_in_` ->
-SCALARS[0] (a word, compared); partial_fit also checks that data_min_ / data_max_ are the held block's rows
-(address arithmetic, no extra field read on transform). `n_samples_seen_` -> SCALARS[1] (written at fit and
-partial_fit, never compared). `clip_` and `feature_range_` are read per transform, as the door read them, and
-handed to the member as the call's six words (core/scaler_member.mojo `_transform_held`): partial_fit may change
-`clip_` without a new state. A MISS (no owner: unpickle, clone, load; a reassigned min_ / scale_; a changed
-n_features_in_) imports the fields once (`scaler_member_state`) and re-points the non-None fitted arrays at the
-new state's views. Without the owner type loaded (`member_held_type_ready` False) fit and partial_fit copy the
+SCALARS[0] (a word, compared). `n_samples_seen_` -> SCALARS[1] (written at fit and partial_fit, never compared).
+`clip_` and `feature_range_` are read per transform, as the door read them, and handed to the member as the call's
+six words (core/scaler_member.mojo `_transform_held`). A transform's MISS (no owner: unpickle, clone, load; a
+reassigned min_ / scale_; a changed n_features_in_) imports min_ / scale_ once (`scaler_member_serving_state`) and
+re-points the rows it took. partial_fit never reads the hold (round 2, R2-PREP): as the door, it reads data_min_ /
+data_max_ from the fields, merges into a NEW state (`scaler_member_partial_state`) and publishes five NEW arrays,
+so arrays published before keep their words and their read-only flag. Without the owner type loaded
+(`member_held_type_ready` False) fit and partial_fit copy the
 attributes (`scaler_member_pack`) and each transform imports once and frees.
 
 SERIAL BY NATURE: one public operation's UNPACK and PACK; the member's kernels split the rows.
@@ -44,7 +45,7 @@ from bindings.classical_exceptions_door import classical_not_fitted_class
 from bindings.member_owner_unpack import MemberOwner
 from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
-    member_held_object_keep, member_held_view_identify, member_held_object_view, member_held_object_extra,
+    member_held_object_keep, member_held_view_identify, member_held_object_view,
     member_held_key, member_held_route_plan,
 )
 from bindings.member_view_array_pack import member_view_array
@@ -58,7 +59,7 @@ from bindings.scaler_native_run import scaler_check_features
 from bindings.scaler_lifecycle_unpack import _fitted, _write_back
 from providers.python.preprocessing_input_pyapi_door import ScalerInputSnapshot, scaler_operation_input
 from providers.python.member_scaler_boundary_door import (
-    scaler_member_route, scaler_member_pack, scaler_member_state, scaler_member_serving_state,
+    scaler_member_route, scaler_member_pack, scaler_member_partial_state, scaler_member_serving_state,
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
@@ -132,9 +133,10 @@ def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, pl
     entries: PythonObject, fit: Bool, configuration: PythonObject, kept: List[Bool]) raises -> PythonObject:
     """PACK AS VIEWS: hand `state` to the estimator's held owner (one record write, keyed by the image selection
     `entries` and the route context `run`) and point the five fitted rows at views of its stats block; `fit`:
-    also the scalar attributes, in the door's `minmax_fit_publish` order. The import fallback (`fit` False)
-    re-points only the rows that are not None and that the import took from the field (`kept`, lane pyout-w6-L6c:
-    a transform's miss leaves an unread row it could not take as it was). Returns the owner, which frees the state from here, kept or not."""
+    also the scalar attributes, in the door's `minmax_fit_publish` order. `fit` False points exactly the rows
+    `kept` names at the new state: a transform's miss, the rows the import took from the field (lane pyout-w6-L6c:
+    it leaves an unread row it could not take as it was; a None field is never taken); partial_fit, all five (the
+    door's `_publish_extrema`, round 2). Returns the owner, which frees the state from here, kept or not."""
     var call = MemberCall(plan.route, state)
     var stats = 0
     var d = 0
@@ -163,7 +165,7 @@ def _pack_views(model: PythonObject, fields: PythonObject, run: PythonObject, pl
     var published = List[PythonObject](capacity=5)
     for k in range(5):  # small-loop(stats: the five fitted rows, once per fit)
         var row = PythonObject(None)
-        if fit or (kept[k] and py_get(fields, names[k]) is not None):
+        if fit or kept[k]:
             row = member_view_array(owner, stats + 4 * k * d, d, 0, "<f4", output_context)
             py_setitem(fields, names[k], row)
         published.append(row)
@@ -273,9 +275,9 @@ def _rows_read_only(min_value: PythonObject, scale_value: PythonObject, readonly
     """THE OLD DOOR'S HAZARD-CLASS-A PROTECTION (bindings/minmax_native_door.mojo `minmax_transform` before wave 4b):
     once the derived transform rows of min_ / scale_ are built (the member keeps them per fitted state, from the
     first transform), both published Arrays are read-only, so an in-place write raises (NumPy's read-only error
-    through `__array_interface__`, the Array's own refusal) instead of being silently ignored; `readonly` False:
-    partial_fit, whose new rows the door published writable until the next transform (the member drops its derived
-    rows there). The door's arrays and these views are Arrays (`output_context` is NumPy-free,
+    through `__array_interface__`, the Array's own refusal) instead of being silently ignored (partial_fit publishes
+    new writable arrays, as the door's, so no caller clears the flag now). The door's arrays and these views are
+    Arrays (`output_context` is NumPy-free,
     python/mojolearn/_native_minmax_bridge.py). Only the flag word is written, and only when it changes."""
     if min_value is None or scale_value is None:
         return
@@ -286,12 +288,11 @@ def _rows_read_only(min_value: PythonObject, scale_value: PythonObject, readonly
     py_setattr(scale_value, "_readonly", PythonObject(readonly))
 
 
-def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, d: Int,
-    partial: Bool) raises -> _Held:
-    """The held state of a fitted `model` (plan, state, keeper, loose): a hit when min_ and scale_ are the held
-    views and n_features_in_ the held word (`partial`: data_min_ / data_max_ are the same block's rows too); a
-    MISS imports the fields ONCE (`scaler_member_state`, after the door's own row refusals) and keeps the state,
-    re-pointing the non-None rows (loose: no owner type; the caller frees)."""
+def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run: PythonObject, d: Int) raises -> _Held:
+    """The held state a TRANSFORM of a fitted `model` runs on (plan, state, keeper, loose): a hit when min_ and
+    scale_ are the held views and n_features_in_ the held word; a MISS runs the door's refusals of min_ / scale_,
+    imports them ONCE (`scaler_member_serving_state`) and keeps the state, re-pointing the rows it took (loose: no
+    owner type; the caller frees). partial_fit never reads the hold (round 2: `minmax_public_partial_fit`)."""
     var nk = minmax_keys()
     var min_value = py_item(fields, nk[].k_min_)
     var scale_value = py_item(fields, nk[].k_scale_)
@@ -300,13 +301,6 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     member_held_key(keys, scale_value, held_field_address(scale_value))
     var words: List[Float64] = [Float64(d)]
     var held = member_held_object_view(model, entries, run, keys, words)
-    if held.published and partial:
-        # partial_fit also reads data_min_ / data_max_: the owner's extras (the same block's rows 0 and 1).
-        var low = py_item(fields, nk[].k_data_min_)
-        var high = py_item(fields, nk[].k_data_max_)
-        if (low is None or high is None or not member_held_object_extra(held, 0, low, held_field_address(low))
-                or not member_held_object_extra(held, 1, high, held_field_address(high))):
-            held.published = False
     if held.published:
         # The hold's copy of the plan, moved out of the local view (round 1 COST F1 option (b), lane SHR-B): no
         # second copy per transform.
@@ -316,21 +310,13 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
     # A MISS: the door's refusals of the rows it read, then a serving plan on the fitted mode's image and words.
     _ = _statistic(min_value, d, "min_", run)
     _ = _statistic(scale_value, d, "scale_", run)
-    if partial:
-        _ = _statistic(py_item(fields, nk[].k_data_min_), d, "extrema", run)
-        _ = _statistic(py_item(fields, nk[].k_data_max_), d, "extrema", run)
     var bounds = minmax_range_pair(py_item(fields, nk[].k_feature_range_), run)
     var clip = _flag(py_item(fields, nk[].k_clip_), "clip_", run)
     var plan = _minmax_plan(model, entries, run, _words(py_item(fields, nk[].k_numeric_mode_), bounds[0], bounds[1], clip))
-    # partial_fit read data_min_ / data_max_ (the strict import); a transform read min_ / scale_ alone (the serving
-    # import: no finite scan, the extrema / data_range_ / n_samples_seen_ neither required nor tested; lane
-    # pyout-w6-L6c).
+    # A transform read min_ / scale_ alone (the serving import: no finite scan, the extrema / data_range_ /
+    # n_samples_seen_ neither required nor tested; lane pyout-w6-L6c).
     var kept: List[Bool] = [True, True, True, True, True]
-    var state = 0
-    if partial:
-        state = scaler_member_state(model, fields, run, PythonObject(None), plan)
-    else:
-        state = scaler_member_serving_state(fields, plan, d, run, kept)
+    var state = scaler_member_serving_state(fields, plan, d, run, kept)
     if member_held_type_ready():
         var keeper = _pack_views(model, fields, run, plan, state, entries, False, PythonObject(None), kept)
         # The re-pointed rows (min_ / scale_ were read above; None stays None).
@@ -340,7 +326,11 @@ def _held(model: PythonObject, fields: PythonObject, entries: PythonObject, run:
 
 def minmax_public_partial_fit(model: PythonObject, source: PythonObject, run: PythonObject) raises -> PythonObject:
     """partial_fit of the public MinMaxScaler `model` on its route context `run`: on an unfitted scaler this is
-    fit; else the door's checks in its order and words, then the member's PARTIAL_FIT on the held state."""
+    fit; else the door's checks in its order and words (`minmax_partial_fit` at f2ed0dbf1e: the fitted data_min_ /
+    data_max_ before the selection), then the member's PARTIAL_FIT on a NEW state holding the two rows the door read
+    (`scaler_member_partial_state`), whose five merged rows are published as NEW arrays, as the door's
+    `_publish_extrema` did: arrays published before keep their words and their read-only flag, and min_ / scale_
+    are never read here (round 2, R2-PREP; the held state had been merged in place since 918d061895)."""
     var fields = _fields(model)
     var configuration = _configuration(fields, run)
     if not _fitted(fields):
@@ -350,46 +340,50 @@ def minmax_public_partial_fit(model: PythonObject, source: PythonObject, run: Py
     if old_range != Python.tuple(configuration[1], configuration[2]):
         raise Error("MinMaxScaler partial_fit: feature_range changed since the first batch")
     var fitted_mode = py_item(fields, nk[].k_numeric_mode_)
-    if py_type(py_item(fields, nk[].k_n_samples_seen_)) is not builtin_types()[].t_int:
+    var seen = py_item(fields, nk[].k_n_samples_seen_)
+    if py_type(seen) is not builtin_types()[].t_int:
         raise Error("TypeError: MinMaxScaler n_samples_seen_ must remain a native integer")
+    # UNPACK the fitted extrema rows as the door read them (borrowed, alive to the end of the import), then the
+    # selection, its refusal and the batch.
     var d = _features(fields)
+    var old_min = _statistic(py_item(fields, nk[].k_data_min_), d, "extrema", run)
+    var old_max = _statistic(py_item(fields, nk[].k_data_max_), d, "extrema", run)
     var entries = _minmax_entries(model, fitted_mode, run)
     _training_refuse(entries)
-    var held = _held(model, fields, entries, run, d, True)
-    var plan = MemberPlan()
-    swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
-    var state = held.state
-    var keeper = held.keeper
-    var loose = held.loose
     var snapshot = scaler_operation_input(source, run, PythonObject(None))
     var captured = snapshot.downcast_value_ptr[ScalerInputSnapshot]()
     var values = captured[].values
     var n = captured[].metadata.source.rows
     var batch_d = captured[].metadata.source.cols
     # The operation's range words (the door passed its configuration's), clip, and the FITTED mode (partial_fit
-    # never rewrites numeric_mode_).
-    # Moved into the plan (R1-PREP: no copy; `plan` lives to the end of the call, so `call.params` stays valid).
-    plan.params = _words(fitted_mode, configuration[1], configuration[2], Bool(py=configuration[4]))
+    # never rewrites numeric_mode_): the plan's words, read by the member through `call.params`.
+    var plan = _minmax_plan(model, entries, run, _words(fitted_mode, configuration[1], configuration[2],
+                                                        Bool(py=configuration[4])))
+    var rows: List[Int] = [Int(py=classical_address(old_min)), Int(py=classical_address(old_max)), 0, 0, 0]
+    var state = scaler_member_partial_state(plan, d, rows, Int(py=seen))
+    _ = old_min
+    _ = old_max
     var call = member_call_of(plan, state)
     try:
         call.x = MemberMatrix(Int(py=classical_address(values)), n, batch_d)
-        # RUN: the batch fit, the width refusal and the merge; the stats block is updated in place, so every
-        # view stays valid.
+        # RUN: the batch fit, the width refusal and the merge into the new state.
         _run(plan, call, MEMBER_OP_PARTIAL_FIT)
-        _ = values
-        # PACK, the door's two writes (n_samples_seen_ as the door added it).
-        if loose:
-            # The copying pack: new rows, n_samples_seen_ (the state's old + n), clip_ and the fitted mode.
+    except error:
+        member_free(plan, call)
+        raise error^
+    _ = values
+    # PACK, the door's order: the five rows, n_samples_seen_ (the door's sum), clip_.
+    if not member_held_type_ready():
+        # The copying pack: new rows, n_samples_seen_ (the state's old + n), clip_ and the fitted mode.
+        try:
             scaler_member_pack(model, fields, run, PythonObject(None), plan, state)
-        else:
-            py_setitem(fields, nk[].k_n_samples_seen_, py_item(fields, nk[].k_n_samples_seen_) + PythonObject(n))
-            py_setitem(fields, nk[].k_clip_, configuration[4])
-            # The rows changed in place and the member dropped its derived rows: writable until the next
-            # transform, as the door's new arrays were.
-            _rows_read_only(held.min_value, held.scale_value, False)
-    finally:
-        if loose:
+        finally:
             member_free(plan, call)
+        return model
+    var kept: List[Bool] = [True, True, True, True, True]
+    var keeper = _pack_views(model, fields, run, plan, state, entries, False, PythonObject(None), kept)
+    py_setitem(fields, nk[].k_n_samples_seen_, seen + PythonObject(n))
+    py_setitem(fields, nk[].k_clip_, configuration[4])
     _ = keeper
     _ = len(plan.params)  # the call's parameter words live past the run
     return model
@@ -417,7 +411,7 @@ def minmax_public_transform(model: PythonObject, source: PythonObject, inverse: 
     var bounds = (minmax_range_pair(py_item(fields, nk[].k_feature_range_), run) if configuration is None
                   else Python.tuple(configuration[1], configuration[2]))
     var clip = _flag(py_item(fields, nk[].k_clip_), "clip_", run) if configuration is None else Bool(py=configuration[4])
-    var held = _held(model, fields, entries, run, fitted_d, False)
+    var held = _held(model, fields, entries, run, fitted_d)
     var plan = MemberPlan()
     swap(plan, held.plan)  # moved out of `_held`'s result (lane SHR-B): no third copy; `held.plan` is not read after
     var state = held.state

@@ -24,6 +24,7 @@ from bindings.admitted_input_unpack import AdmittedX, admit_f32, admit_x_unrecor
 from bindings.classical_validate_unpack import (
     classical_check_x_snapshot, classical_check_y, classical_check_weights_input, classical_estimator_name,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_set_route, member_held_key, member_held_object_keep,
     member_held_view_identify, member_held_object_view,
@@ -393,7 +394,15 @@ def _linear_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     var words = List[Float64]()
     if targets == 1:
         words.append(scalars[0])
-    var owner = member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, pins, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var keys = List[Int](capacity=4)
     if targets > 1:
         var coef = member_view_array(owner, coef_address, targets, cols, "<f4", context)
@@ -625,6 +634,12 @@ def linear_public_predict(model: PythonObject, value: PythonObject, ridge: Bool,
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge
+        # too, so none is released inside it (without the GIL) and the owner pins the state to the end.
+        _ = held.keeper
+        _ = x
+        _ = admitted_x
+        _ = dst
         _linear_member_refuse(error, est, ridge, routed.owner)
         raise error^
     _ = x
@@ -682,6 +697,11 @@ def linear_public_score(model: PythonObject, args: PythonObject, ridge: Bool, ro
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_SCORE, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): as predict's raise edge
+        _ = held.keeper
+        _ = x
+        _ = admitted_x
+        _ = target
         _linear_member_refuse(error, est, ridge, routed.owner)
         raise error^
     _ = x

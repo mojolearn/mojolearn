@@ -60,6 +60,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_IMPORT_DONE, MEMBER_F64,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
 )
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view,
@@ -316,7 +317,15 @@ def logistic_pack_views(model: PythonObject, fields: PythonObject, context: Pyth
         member_free(plan, call)
         raise error^
     var words: List[Float64] = [1.0 if intercept else 0.0]
-    var owner = member_held_object_keep(model, route_owner, context, route_owner, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, route_owner, context, route_owner, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var weights = member_view_native_array(owner, weights_address, count, 0, "<f4", context)
     py_setitem(fields, nk[].k__w, weights)
     # THE OBJECT KEY (lane HK, wave 5): `_w` by its data address AND its

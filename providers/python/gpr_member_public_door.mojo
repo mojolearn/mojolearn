@@ -227,6 +227,15 @@ def gp_lendable(value: PythonObject, context: PythonObject) raises -> Bool:
     return classical_is_array(value, context) and value._pin is None
 
 
+def gp_prior_readonly(fields: PythonObject, key: PythonObject, fit: Bool, context: PythonObject) raises -> Bool:
+    """The read-only flag the hold's import re-point keeps (lane R2-SAVE, round 2): True when `fit` is False and
+    the field `key` it replaces is a mojolearn Array marked read-only. Failure-free read of one field, per miss."""
+    if fit:
+        return False
+    var prior = py_get(fields, key, PythonObject(None))
+    return classical_is_array(prior, context) and Bool(py=prior._readonly)
+
+
 def _gpr_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, with_y: Bool, query: Bool,
     strict_ridge: Bool, lend: Bool, mut x_lent: PythonObject, mut y_lent: PythonObject) raises -> Int:
     """`gpr_member_state`. `lend` (the queries' hold miss, lane SAVE-F, w7b F4): the admitted X_train_ and
@@ -519,12 +528,19 @@ def _gpr_pack_views(model: PythonObject, fields: PythonObject, context: PythonOb
     # mojolearn Arrays, with or without NumPy, as the old door published them (`family_array`, the admission's
     # owned copies); writable until a resident query freezes them (`gp_query_freeze`). Audit lane AMISC (wave 6):
     # these were `member_view_array` (a NumPy ndarray when NumPy is connected) frozen here at PACK.
-    var xt = x_keep if x_keep is not None else member_view_native_array(owner, addresses[0], n, d, "<f4", context)
+    # The hold's import (`fit` False; lane R2-SAVE, round 2): each re-pointed view keeps the read-only flag of the
+    # field it replaces (an unpickled model whose resident query froze them holds read-only Arrays, which the
+    # old queries read as they were on every route); a fit publishes them writable.
+    var xt = x_keep if x_keep is not None else member_view_native_array(owner, addresses[0], n, d, "<f4", context,
+        gp_prior_readonly(fields, nk[].k_X_train_, fit, context))
     var yt = y_keep
     if yt is None and addresses[1] > 0:
-        yt = member_view_native_array(owner, addresses[1], n, 0, "<f4", context)
-    var lf = member_view_native_array(owner, addresses[2], n, n, "<f4", context)
-    var dual = member_view_native_array(owner, addresses[3], n, 0, "<f4", context)
+        yt = member_view_native_array(owner, addresses[1], n, 0, "<f4", context,
+            gp_prior_readonly(fields, nk[].k_y_train_, fit, context))
+    var lf = member_view_native_array(owner, addresses[2], n, n, "<f4", context,
+        gp_prior_readonly(fields, nk[].k_L_, fit, context))
+    var dual = member_view_native_array(owner, addresses[3], n, 0, "<f4", context,
+        gp_prior_readonly(fields, nk[].k_alpha_, fit, context))
     var keys = List[Int](capacity=10)
     member_held_key(keys, xt, addresses[0])
     member_held_key(keys, yt, addresses[1])

@@ -85,6 +85,7 @@ from bindings.x_linear_common_unpack import _xl_words
 from std.python._cpython import GILReleased
 from bindings.admitted_input_unpack import AdmittedX, admit_weight_words, admitted_vector
 from bindings.classical_attributes_door import classical_getattribute
+from bindings.member_held_owner_unpack import member_held_type_ready
 from bindings.member_held_view_door import (
     MemberHeldView, member_held_route_plan, member_held_key, member_held_object_keep, member_held_view_identify,
     member_held_object_view, member_held_object_extra,
@@ -1525,7 +1526,15 @@ def _xl_regressor_pack_views(model: PythonObject, fields: PythonObject, context:
     # address AND its identity; a held posterior's views as extras
     # (`_xl_posterior_keys`), all given once the views are published.
     var words: List[Float64] = [scalars[0], Float64(link)]
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var coef = member_view_native_array(owner, coef_address, cols, 0, "<f4", context)
     var keys = List[Int](capacity=2)
     member_held_key(keys, coef, coef_address)
@@ -2248,6 +2257,10 @@ def xl_regressor_public_predict(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = prediction
         _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
@@ -2398,6 +2411,11 @@ def xl_bayes_public_predict_std(model: PythonObject, fields: PythonObject, sourc
         with GILReleased(py):
             _ = member_call(held.plan.member, MEMBER_OP_PREDICT_STD, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge too
+        _ = x
+        _ = held.keeper
+        _ = mean
+        _ = std
         _xl_posterior_refuse(error^, model, fields, ard, s_source, offset_source, x.cols)
     _ = x
     _ = held.keeper
@@ -2492,7 +2510,15 @@ def _xl_classifier_pack_views(model: PythonObject, fields: PythonObject, context
     # KEY (lane HK, wave 5): each by its data address AND its identity, given
     # once the views are published.
     var words = List[Float64]()
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var coef = member_view_native_array(owner, coef_address, outputs, d, "<f4", context)
     var intercept = member_view_native_array(owner, intercept_address, outputs, 0, "<f4", context)
     if fit:
@@ -2577,6 +2603,13 @@ def xl_ridge_classifier_public_fit(model: PythonObject, args: PythonObject, entr
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = w_keep
+        _ = table
+        _ = labels
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = x
@@ -2657,6 +2690,10 @@ def xl_classifier_public_query(model: PythonObject, fields: PythonObject, source
             with GILReleased(py):
                 _ = member_call(held.plan.member, operation, call)
         except error:
+            # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge
+            _ = x
+            _ = held.keeper
+            _ = result
             _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
@@ -2739,7 +2776,15 @@ def _xl_sgd_pack_views(model: PythonObject, fields: PythonObject, context: Pytho
     # THE OBJECT KEY (lane HK, wave 5): each by its data address AND its
     # identity, given once the views are published.
     var words = List[Float64]()
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var coef = member_view_native_array(owner, coef_address, outputs if classifier else d, d if classifier else 0,
         "<f4", context)
     var intercept = member_view_native_array(owner, intercept_address, outputs, 0, "<f4", context)
@@ -2846,6 +2891,14 @@ def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entrie
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = y_keep
+        _ = w_keep
+        _ = table
+        _ = classes
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = x
@@ -3008,7 +3061,15 @@ def _xl_isotonic_pack_views(model: PythonObject, fields: PythonObject, context: 
     # THE OBJECT KEY (lane HK, wave 5): both views by their data address AND
     # identity, given once they are published.
     var words: List[Float64] = [x_min, x_max, plan.params[6]]
-    var owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    # THE SAFETY RULES 4 (lane R3-LIN): the keep's one raise before its owner takes the state is its type
+    # refusal; the state is still this call's then and is freed here (it leaked)
+    var owner = PythonObject(None)
+    try:
+        owner = member_held_object_keep(model, plan_key, context, plan_key, plan, state, words^)
+    except error:
+        if not member_held_type_ready():
+            member_free(plan, call)
+        raise error^
     var xs = member_view_native_array(owner, knots, k, 0, "<f4", context)
     var ys = member_view_native_array(owner, knots + 4 * k, k, 0, "<f4", context)
     if fit:
@@ -3067,6 +3128,7 @@ def _xl_isotonic_query(model: PythonObject, held: MemberHeldView, t: AdmittedX,
             with GILReleased(py):
                 _ = member_call(held.plan.member, MEMBER_OP_PREDICT, call)
         except error:
+            _ = result  # THE SAFETY RULES 1 (lane R3-LIN): named past the window on the raise edge too
             _xl_refuse_as_model(error^, model)
     return result
 
@@ -3102,6 +3164,12 @@ def xl_isotonic_public_fit(model: PythonObject, args: PythonObject, transform: B
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = x
+        _ = y
+        _ = w_keep
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     var owner = _xl_isotonic_pack_views(model, fields, context, plan, call.state, entries.owner, True)
@@ -3226,6 +3294,14 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
         with GILReleased(py):
             _ = member_call(plan.member, MEMBER_OP_FIT, call)
     except error:
+        # THE SAFETY RULES 1 (lane R3-LIN): every object named after the window is named on the raise edge too,
+        # so none is released inside it, without the GIL
+        _ = splits
+        _ = x
+        _ = w_keep
+        _ = table
+        _ = labels
+        _ = fields
         member_free(plan, call)
         _xl_refuse_as_model(error^, model)
     _ = len(ids)  # the FIT read the fold words through their addresses
@@ -3237,7 +3313,12 @@ def xl_logistic_cv_public_fit(model: PythonObject, args: PythonObject, entries: 
     # PACK in the old order: classes_, then coef_ / intercept_ (views), then
     # Cs_, C_, n_iter_, scores_ (one (folds, Cs) copy per class label, as the
     # old pack sliced them), n_features_in_, `_link`
-    py_setitem(fields, nk[].k_classes_, labels.classes)
+    try:
+        py_setitem(fields, nk[].k_classes_, labels.classes)
+    except error:
+        # THE SAFETY RULES 4 (lane R3-LIN): no owner holds the new state yet
+        member_free(plan, call)
+        raise error^
     var state = call.state
     _ = _xl_classifier_pack_views(model, fields, context, plan, state, entries.owner, labels.classes, False)
     var view_call = MemberCall(plan.route, state)
@@ -3277,6 +3358,10 @@ def xl_logistic_cv_public_proba(model: PythonObject, source: PythonObject, entri
             with GILReleased(py):
                 _ = member_call(held.plan.member, MEMBER_OP_PREDICT_PROBA, query)
         except error:
+            # THE SAFETY RULES 1 (lane R3-LIN): the keeper and every array named past the window on the raise edge
+            _ = x
+            _ = held.keeper
+            _ = result
             _xl_refuse_as_model(error^, model)
     _ = x
     _ = held.keeper
