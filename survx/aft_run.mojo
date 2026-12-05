@@ -220,14 +220,14 @@ def aft_log_scale(kind: Int, params: F64P, big_p: Int) -> Float64:
 
 
 @always_inline
-def aft_curve_read(read: Int) -> Bool:
+def aft_curve_read(read_kind: Int) -> Bool:
     """A read over times (survival, cumulative hazard): one row per time."""
-    return read == AFT_SURVIVAL or read == AFT_CUMULATIVE_HAZARD
+    return read_kind == AFT_SURVIVAL or read_kind == AFT_CUMULATIVE_HAZARD
 
 
-def aft_check_read(read: Int) raises:
-    if read != AFT_PERCENTILE and not aft_curve_read(read) and read != AFT_EXPECTATION:
-        raise Error("RuntimeError: unknown accelerated failure time read " + String(read))
+def aft_check_read(read_kind: Int) raises:
+    if read_kind != AFT_PERCENTILE and not aft_curve_read(read_kind) and read_kind != AFT_EXPECTATION:
+        raise Error("RuntimeError: unknown accelerated failure time read " + String(read_kind))
 
 
 def aft_check_quantile(q: Float64, who: String) raises:
@@ -236,11 +236,11 @@ def aft_check_quantile(q: Float64, who: String) raises:
 
 
 @always_inline
-def aft_read_width(read: Int, nt: Int) -> Int:
-    return nt if aft_curve_read(read) else 1
+def aft_read_width(read_kind: Int, nt: Int) -> Int:
+    return nt if aft_curve_read(read_kind) else 1
 
 
-def aft_read_words(kind: Int, read: Int, q: Float64, m: Int, p: Int, nt: Int, log_scale: Float64, x: Int,
+def aft_read_words(kind: Int, read_kind: Int, q: Float64, m: Int, p: Int, nt: Int, log_scale: Float64, x: Int,
                    params: Int, n_params: Int, times: Int, dst: Int) -> ReadWords:
     """The AFT read request (survx/reads.mojo READ_AFT): width x m words; the percentile's eps is one scalar of the
     call's q, computed once here and handed to both columns as the same word."""
@@ -249,13 +249,13 @@ def aft_read_words(kind: Int, read: Int, q: Float64, m: Int, p: Int, nt: Int, lo
     words.set(R_P, p)
     words.set(R_NT, nt)
     words.set(R_KIND, kind)
-    words.set(R_READ, read)
-    words.set_word(R_EPS, aft_quantile_eps(kind, q) if read == AFT_PERCENTILE else 0.0)
+    words.set(R_READ, read_kind)
+    words.set_word(R_EPS, aft_quantile_eps(kind, q) if read_kind == AFT_PERCENTILE else 0.0)
     words.set_word(R_LOGS, log_scale)
     words.set(R_X, x)
     words.set(R_PARAMS, params)
     words.set(R_NPARAMS, n_params)
     words.set(R_TIMES, times)
     words.set(R_DST, dst)
-    words.set(R_NDST, aft_read_width(read, nt) * m)
+    words.set(R_NDST, aft_read_width(read_kind, nt) * m)
     return words^
