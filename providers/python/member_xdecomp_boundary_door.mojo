@@ -2179,7 +2179,7 @@ def _mani_state(fields: PythonObject, context: PythonObject, plan: MemberPlan, n
     # Python's AttributeError when absent; a None owner is `mk_fitted`'s RuntimeError below).
     # `iso_derive` (an Isomap saved before `_iso_v_m_` was kept, lane w6-FW-TB by the orchestrator's decision): the
     # `_iso_v_m_` block is MADE here, once per import, as the fit makes it (bindings/mani_decomp_run.mojo
-    # `mani_iso_fit`: eigenvectors / sqrt(eigenvalues), `run.ew` OP_SQRT then OP_DIV on the route's image) and as the
+    # `iso_fit_run`: eigenvectors / sqrt(eigenvalues), `run.ew` OP_SQRT then OP_DIV on the route's image) and as the
     # old transform made it for such a model (f2ed0dbf1e `_iso_transform`: eigenvalues_m_ then eigenvectors_m_ read
     # in that order with its words); the member's transform is unchanged.
     var owners = List[PythonObject]()
