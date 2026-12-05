@@ -39,6 +39,8 @@ from bindings.py_balanced import py_item
 from xtrees.tree_import import (
     IMP_FORMAT_GBDT, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES, IMP_META_COVERS,
 )
+from bindings.py_cpython_table import cpython_table
+from bindings.cpython_utf8_unpack import cpython_utf8
 # THE GLUE (wave 6 lane L3e): the explainer's stages as typed x_trees glue operations (xtrees/glue_runs.mojo).
 from core.entry_table import EntryRef, entry_ref_word, entry_ref_vendor, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -635,7 +637,14 @@ def _construct(fields: PythonObject, args: PythonObject, context: PythonObject) 
     var prep_words: List[Int] = [nb, d, nt, k, nn]
     var handle = xt_tree_shap_prepare(glue, forest_words, trees_address(scales), trees_address(bg),
                                       trees_address(cover), trees_address(ev), trees_address(meta), prep_words)
-    if entry_ref_vendor(glue) != 0 and handle < 1:
+    # The old door refused a non-positive retained handle where it called the retaining prepare: the GPU binding.
+    # A keyed GPU glue (vendor 1-3) is that column. A glue with no vendor word (0xFF, `trees_glue_ref`) is a GPU
+    # binding built with no accelerator target, whose glue runs the CPU column (xtrees/glue_runs.mojo
+    # XTREES_DEVICE_OPS is False there: checks/vendor.mojo COMPILED_VENDOR "none" has no GPU target) and returns 0:
+    # the plain values path then serves it, as on the host image (audit lane A3e: refusing 0 there refused every
+    # explainer of such a build).
+    var vendor = entry_ref_vendor(glue)
+    if handle < 0 or (handle == 0 and vendor >= 1 and vendor <= 3):
         raise Error("ValueError: TreeExplainer cache handle must be positive")
     held[].handle = handle
     var mp = _I32(unsafe_from_address=trees_address(meta))

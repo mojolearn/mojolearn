@@ -561,13 +561,13 @@ def xt_handle_release(glue: EntryRef, op: Int, handle: Int) raises:
     _ = _xt_ints(glue, op, List[Int](), params)
 
 
-def xt_import_load(glue: EntryRef, text: String, is_path: Bool, format: Int, meta: Int) raises -> Int:
-    """A model text (or path) parsed under a new imported-model handle; meta int32 words written."""
-    var addrs: List[Int] = [Int(text.unsafe_ptr()), meta]
-    var params: List[Int] = [text.byte_length(), 1 if is_path else 0, format]
-    var handle = _xt_ints(glue, XT_IMPORT_LOAD, addrs, params)
-    _ = text  # the run read its bytes through the address above
-    return handle
+def xt_import_load(glue: EntryRef, text: Int, nbytes: Int, is_path: Bool, format: Int, meta: Int) raises -> Int:
+    """A model text (or path), `nbytes` UTF-8 bytes at `text` (the caller keeps them alive across the call), parsed
+    under a new imported-model handle; meta int32 words written. The run copies the bytes once, as the former
+    by-name export's `String(py=source)` did (audit lane A3e: a String built by the caller was a second copy)."""
+    var addrs: List[Int] = [text, meta]
+    var params: List[Int] = [nbytes, 1 if is_path else 0, format]
+    return _xt_ints(glue, XT_IMPORT_LOAD, addrs, params)
 
 
 def xt_pshap_values_model(glue: EntryRef, x: Int, phi: Int, params: List[Int]) raises -> Int:
