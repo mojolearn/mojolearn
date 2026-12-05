@@ -555,8 +555,9 @@ def _tree_hold(model: PythonObject, fields: PythonObject, kind: String, context:
     plan.params = owner.plan.params.copy()
     plan.params[8] = 1.0 if mode == "fast" else 0.0
     plan.params[9] = 1.0 if groves else 0.0
-    var state = forest_member_state_common(model, context, plan)
-    # `feature_importances_` and the out-of-bag outputs are the model's own Arrays: never re-pointed.
+    var state = forest_member_state_common(model, context, plan, query=True)
+    # `feature_importances_` and the out-of-bag outputs are the model's own Arrays: never re-pointed (nor
+    # imported: `query`, wave 6 lane ANB).
     held.keeper = _tree_pack_views(model, fields, context, native, plan, state, groves, PythonObject(None), False,
                                    0, PythonObject(None))
     held.plan = plan^

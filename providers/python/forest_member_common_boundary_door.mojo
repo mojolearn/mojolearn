@@ -302,9 +302,13 @@ def forest_member_pack_common(model: PythonObject, context: PythonObject, b: Pyt
     py_setitem(fields, "_mojolearn_fitted", True)
 
 
-def forest_member_state_common(model: PythonObject, context: PythonObject, plan: MemberPlan) raises -> Int:
+def forest_member_state_common(model: PythonObject, context: PythonObject, plan: MemberPlan,
+    query: Bool = False) raises -> Int:
     """UNPACK: a new member state holding the five model arrays of the
-    fitted `model`. The caller frees it (`member_free`)."""
+    fitted `model`. The caller frees it (`member_free`). `query` True (the
+    public predicts' hold misses: HostForest's `_forest_hold`, the forest
+    classes' `_tree_hold`): only what the old predict doors read is
+    imported (see the note at `importance_source`)."""
     var fields = py_fields(model)
     var names = _model_names()
     var views = List[PythonObject]()
@@ -327,11 +331,25 @@ def forest_member_state_common(model: PythonObject, context: PythonObject, plan:
         views.append(view)
     var trees = Int(py=py_item(fields, PythonObject("_n_trees")))
     var outputs = Int(py=py_item(fields, PythonObject("_num_outputs")))
-    var classes_source = py_get(fields, PythonObject("n_classes_"))
-    var classes = 0 if classes_source is None else Int(py=classes_source)
+    var classes = 0
+    if query:
+        # wave 6 lane ANB (the public predicts' hold misses): the old votes (f2ed0dbf1e
+        # bindings/host_tree_native_door.mojo `host_tree_vote` :129-186; bindings/trees_public_forest_door.mojo
+        # `_state` :1652-1664 and `_snapshot`) never read n_classes_ (their vote width is `_num_outputs`) nor
+        # feature_importances_. Before, a classifier whose n_classes_ was absent or differed from `_num_outputs`
+        # was refused by the member's import ("class count differs from its outputs"), and a non-float32 (or, for
+        # ExtraTrees, any) feature_importances_ refused the predict. Now a classifier's class word is its output
+        # count (the vote width the old door used; nothing publishes it: neither caller re-points n_classes_),
+        # and the importances are not imported (neither caller re-points them). Once per miss.
+        var head = plan.params[0] if len(plan.params) > 0 else 1.0
+        if head == 0.0 or head == 2.0:
+            classes = outputs
+    else:
+        var classes_source = py_get(fields, PythonObject("n_classes_"))
+        classes = 0 if classes_source is None else Int(py=classes_source)
     var scalars: List[Float64] = [Float64(py=py_item(fields, PythonObject("n_features_in_"))), Float64(trees),
         Float64(counts[1]), Float64(outputs), Float64(classes), 2.0, Float64(trees), Float64(outputs)]
-    var importance_source = py_get(fields, PythonObject("feature_importances_"))
+    var importance_source = PythonObject(None) if query else py_get(fields, PythonObject("feature_importances_"))
     var importance = PythonObject(None)
     if importance_source is not None:
         importance = classical_view(importance_source, context, "forest feature importances")
