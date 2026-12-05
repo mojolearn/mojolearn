@@ -5,7 +5,9 @@
 # the UNPACK half is `bindings/host_kde_native_unpack.mojo`.
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from std.python._cpython import PyObjectPtr
+from std.python._cpython import PyObjectPtr, GILReleased
+from providers.python.neural_descriptor_pyapi_door import NeuralDescriptorProvider, neural_descriptor_connect_once
+from core.kde_native_api import KDE_NATIVE_ABI, KDE_NATIVE_COUNT, KDENativeDriver, KDEQueryRequest
 from bindings.py_balanced import py_call, py_type, py_get, py_contains
 from bindings.classical_attributes_door import classical_getattribute
 from bindings.classical_pandas_door import _pd_type_fields
@@ -127,12 +129,25 @@ def host_kde_inference(model: PythonObject, fields: PythonObject, source: Python
     var out = host_archive_typed(Python.tuple(rows), "<f4", py_item(context, nk[].k_output_context))
     # The explicit host entry has no resident-fit registry. Each call uses
     # the supplied saved buffers, as the original CPU path did.
+    # The recorded entry is still admitted here (its refusals: unavailable, or not the fixed native entry); the
+    # scores then go through the typed KDE ABI of that entry's own image (`kde_native_api_v1`, KDE_QUERY:
+    # core/kde_native_api.mojo), not a by-name call with boxed words (wave 6 FW-MISC). The image's
+    # `kde_score_samples` export unboxed exactly these words into the same KDEQueryRequest and ran
+    # `KDEHostKernels.query` with the GIL released (bindings/_mojolearn_density_host.mojo:62-113): the same
+    # request reaches the same kernel. Bandwidth: rounded to float32 and widened, as that export did.
     var entry = _kernel_entry("kde_score_samples", context)
-    var result = PythonObject(None)
+    var provider = neural_descriptor_connect_once(entry.__self__, "kde_native_api_v1", String(KDE_NATIVE_ABI),
+                                                  KDE_NATIVE_COUNT)
+    var driver = KDENativeDriver(provider.downcast_value_ptr[NeuralDescriptorProvider]()[].record[0].entry)
+    var has_weights = Bool(weights)
+    var request = KDEQueryRequest(Int(py=classical_address(train)), Int(py=classical_address(query)),
+        Int(py=classical_address(weights.value())) if has_weights else 0, Int(py=classical_address(out)),
+        count, rows, features, Float64(Float32(Float64(py=bandwidth))), has_weights, total, String(py=kernel),
+        String(py=metric))
+    var scored = Float64(0.0)
     try:
-        result = py_call(entry, classical_address(train), classical_address(query),
-            classical_address(weights.value()) if Bool(weights) else PythonObject(0), classical_address(out),
-            Python.list(count, rows, features, bandwidth, Int(Bool(weights)), Int(total)), kernel, metric)
+        with GILReleased(Python()):
+            scored = driver.query(request)
     except error:
         # The public validation wrapper normalizes only plain native
         # nonfinite errors; other CPU kernel failures remain builtin Exception.
@@ -146,6 +161,7 @@ def host_kde_inference(model: PythonObject, fields: PythonObject, source: Python
     _ = train^
     _ = query^
     _ = weights^
+    _ = provider^  # the provider pins the image whose entry ran above
     if total:
-        return result
+        return PythonObject(scored)
     return classical_input(out, context, "log density") if public and py_get(context, nk[].k_ndarray) is not None else out
