@@ -2117,10 +2117,14 @@ struct PrepWeights(Movable):
         self.positive = 0
 
 
-def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: Bool) raises -> PrepWeights:
+def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: Bool,
+    known: Int = -1) raises -> PrepWeights:
     """The encode door's `_check_weights` over `call.weights` (the fold's
     rows of the whole X's weights with a row index): its program
-    (`enc_weights_stage` on owner 1) and its two refusals, in its words."""
+    (`enc_weights_stage` on owner 1) and its two refusals, in its words.
+    `known` >= 0: this fit's weights were already checked by its program
+    (their positive count; SplineTransformer's second FIT in a resized
+    caller arena, audit A6): the program is not run again."""
     var out = PrepWeights()
     if call[].weights.rows == 0:
         return out^
@@ -2138,6 +2142,9 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
     if call[].row_index.rows > 0 and not own_rows:
         out.fold = _fold_weights(call)
         out.address = Int(out.fold.unsafe_ptr())
+    if known >= 0:
+        out.positive = known
+        return out^
     var check = EncProgram(work)
     var plan = enc_weights_stage(check, 1, n, blocked)
     var ran = _enc_run(call, check, out.address, 0)
@@ -2526,7 +2533,17 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
     var k = Int(w[1])
     var fused = w[8] != 0.0
     var blocked = w[9] != 0.0
-    var weights = _weights_check(call, n, estimator, blocked, w[10] != 0.0)
+    # The positive count a refused caller arena answered (below) on this unfitted state, for the same weights: the
+    # caller's second FIT in the arena sized at that count does not run the weights program again (the door ran it
+    # once per fit; audit A6). Marker: scalars [-1, positive, the weights' address].
+    var known = -1
+    if (not slot[].fitted and len(slot[].scalars) == 3 and slot[].scalars[0] == -1.0
+            and call[].weights.rows > 0 and slot[].scalars[2] == Float64(call[].weights.data)
+            and (call[].flags & MEMBER_DST_ARENA) != 0):
+        known = Int(slot[].scalars[1])
+    if not slot[].fitted:
+        slot[].scalars = List[Float64]()
+    var weights = _weights_check(call, n, estimator, blocked, w[10] != 0.0, known)
     # The door fuses fit_transform only on the image's fused route and
     # without extrapolation='error' (whose limits the transform checks).
     var apply = call[].fit_output == MEMBER_OP_TRANSFORM and fused and w[5] == 0.0
@@ -2555,6 +2572,8 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
             # sizes it again (the door sized its arena after its weights check). Nothing was written to dst.
             if weights.given:
                 call[].value = Float64(weights.positive)
+                if not slot[].fitted:
+                    slot[].scalars = [-1.0, Float64(weights.positive), Float64(call[].weights.data)]
             raise Error("ValueError: the caller's arena holds the program's " + String(words) + " host words")
         at = call[].dst.data
     var seconds: List[Int] = [weights.address]
