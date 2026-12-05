@@ -264,6 +264,7 @@ def parse_file(path, text):
     imports = []              # (module, name, alias, line)   name '*' for star; plain import: name None
     scopes = {0: set()}       # scope id -> bound names (0: module-level statements' own names)
     uses = []                 # (name, line, scope, call) call = (pos, kws) / None / False (not a call)
+    attrs = []                # (name, attribute, line, scope) of every `name.attribute`
     stack = []                # (indent, kind, scope)
     pending = []              # uses on decorator lines, given the scope of the def they decorate
     next_scope = 1
@@ -431,6 +432,8 @@ def parse_file(path, text):
             nxt = toks[i + 1].t if i + 1 < n else ''
             if nxt == '=' and prev in ('(', ',', '['):
                 continue      # a keyword argument / parameter
+            if nxt == '.' and i + 2 < n and toks[i + 2].k == 'n':
+                attrs.append((t.t, toks[i + 2].t, t.ln, use_scope))
             call = False
             q = i + 1
             if q < n and toks[q].t == '[':
@@ -469,7 +472,7 @@ def parse_file(path, text):
         if toks[-1].t == ':' or (head in ('else', 'try', 'finally') and len(toks) >= 2):
             stack.append((indent, 'blk', scope))
     uses.extend((nm, ln, 0, c) for nm, ln, c in pending)
-    return dict(defs=module_defs, imports=imports, scopes=scopes, uses=uses, structure=structure)
+    return dict(defs=module_defs, imports=imports, scopes=scopes, uses=uses, structure=structure, attrs=attrs)
 
 
 # ---------------------------------------------------------------------------------------------- resolution
@@ -653,6 +656,24 @@ def _check_job(path):
             stats['star_off'] += 1
             continue
         out.append((ln, 'a', name, 'used, not defined or imported'))
+    # `D.name` where D is a module alias (`import M as D`, `import M`, `from P import module`): M defines name
+    mod_alias = {}
+    for mod, name, alias, ln in pf['imports']:
+        if name is None and (alias != mod.split('.')[0] or '.' not in mod):
+            mod_alias[alias] = module_files(mod, path, known)
+        elif name and name != '*':
+            sub = module_files(mod.rstrip('.') + '.' + name if mod.strip('.') else mod + name, path, known)
+            if sub and not any(name in _exports(g, parsed, known) for g in module_files(mod, path, known)):
+                mod_alias[alias] = sub
+    for base_name, attr, ln, scope in pf.get('attrs', ()):
+        files = mod_alias.get(base_name)
+        if not files or (scope and base_name in pf['scopes'].get(scope, ())):
+            continue
+        if not any(attr in _exports(g, parsed, known) for g in files):
+            stats['attr_checked'] = stats.get('attr_checked', 0) + 1
+            out.append((ln, 'a', base_name + '.' + attr, 'module %s defines no %s' % (files[0], attr)))
+        else:
+            stats['attr_checked'] = stats.get('attr_checked', 0) + 1
     for ln, what in pf['structure']:
         out.append((ln, 'e', '-', what))
     # c: module-level redefinitions
@@ -798,10 +819,11 @@ def main(argv=None):
     if a.base:
         with open(a.base, encoding='utf-8') as fh:
             for line in fh:
-                base.add(_baseline_key(line.rstrip('\n')))
+                if line.strip() and not line.startswith('#'):
+                    base.add(_baseline_key(line.rstrip('\n')))
     counts = {}
     new = 0
-    tot = dict(uses=0, shadow=0, calls_checked=0, star_off=0)
+    tot = dict(uses=0, shadow=0, calls_checked=0, star_off=0, attr_checked=0)
     b_files = 0
     b_total = 0
     for path, out, st in results:
@@ -829,7 +851,8 @@ def main(argv=None):
     print(summary)
     if a.stats:
         print('stats: uses %d, uses of a module name shadowed by a block-local of the same name %d, uses skipped '
-              'by an unreadable * import %d' % (tot['uses'], tot['shadow'], tot['star_off']))
+              'by an unreadable * import %d, module-alias attributes checked %d' %
+              (tot['uses'], tot['shadow'], tot['star_off'], tot['attr_checked']))
     return 1 if new else 0
 
 
