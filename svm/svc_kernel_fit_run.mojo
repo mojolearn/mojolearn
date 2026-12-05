@@ -597,7 +597,8 @@ def svc_fit_finish_run(drivers: SvcDrivers, plan: SvcFitPlan, support_vectors: I
     rows of X at `result.support`, gathered into the public array at
     `support_vectors`), then the probability fit."""
     # lane radius-est-1: no public array (0) for a fingerprint-kernel fit, whose support_vectors_ are its
-    # fingerprint rows (bindings/svc_kernel_fit_pack.mojo `svc_fit_vectors`); one compare per fit.
+    # fingerprint rows (svm/kernel_svm_member.mojo KSVM_FIT_FP_*; before wave 5b the door's `svc_fit_vectors`);
+    # one compare per fit.
     if plan.classes > 2 and result.total > 0 and support_vectors != 0:
         if plan.x < 0:
             # THE FOLD X WORD (lane vdf-scope-linear3): no host X to gather;

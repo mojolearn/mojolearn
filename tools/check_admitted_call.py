@@ -449,7 +449,6 @@ DEBT = {
     'bindings/str_labels_native_door.mojo': {'cpython': 2, 'native_loaded_module': 1},
     'bindings/survx_rsf_door.mojo': {'native_loaded_module': 5},
     'bindings/svc_common_unpack.mojo': {'native_loaded_module': 2},
-    'bindings/svc_kernel_fit_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_kernel_params_unpack.mojo': {'native_loaded_module': 1},
     'bindings/svc_linear_boundary_unpack.mojo': {'native_loaded_module': 3},
     'bindings/svc_score_boundary_door.mojo': {'cpython': 1},

@@ -24,24 +24,11 @@ from bindings.classical_family_door import classical_family_c
 from bindings.host_svr_native_door import host_svr_attribute_c
 from bindings.host_svc_native_door import host_svc_attribute_c
 from bindings.gp_resident_boundary_unpack import GPPreparedLease
-from bindings.svr_native_boundary_unpack import SvrPreparedLease
 from bindings.gp_kernel_storage_boundary import GPPackedKernel
 from bindings.gp_state_cache_boundary_unpack import GPPreparedState
 from bindings.gp_class_table_boundary_unpack import GPPreparedClassTable
 
 comptime RUNTIME_FAMILY_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-
-def register_SvrPreparedLease(mut module: PythonModuleBuilder) raises:
-    var existing = PythonObject(None)
-    try:
-        existing = lookup_py_type_object[SvrPreparedLease]()
-    except error:
-        if not py_type_absent(error):
-            raise error
-        _ = module.add_type[SvrPreparedLease]("_SvrPreparedLease")
-        return
-    py_type_attach(module.module, "_SvrPreparedLease", existing)
 
 
 def register_GPPreparedLease(mut module: PythonModuleBuilder) raises:
@@ -97,7 +84,8 @@ def build__mojolearn_runtime_family_host() -> PythonObject:
     try:
         var module = PythonModuleBuilder("_mojolearn_runtime_family_host")
         register_GPPreparedLease(module)
-        register_SvrPreparedLease(module)
+        # SvrPreparedLease's registration removed (lane typed-core-L2 wave 5b): nothing constructs it since
+        # the SVR door's lease moved into the KernelSvm member (the wave 4 permission).
         register_GPPackedKernel(module)
         register_GPPreparedState(module)
         register_GPPreparedClassTable(module)

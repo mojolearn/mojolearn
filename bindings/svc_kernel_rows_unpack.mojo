@@ -1,43 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
-# UNPACK pieces shared by the kernel SVM doors (SVC and SVR;
-# bindings/svc_kernel_native_door.mojo sequences them): the admission of a
-# fit X and of a query X with their owners (a host buffer, or a
-# model-selection fold that stays on the device), the refusals of the status
-# words a device entry returns, and the int32 packing of a support index
-# sequence.
+# UNPACK pieces of the kernel SVMs (SVC and SVR; the public adapter
+# providers/python/kernel_svm_member_public_door.mojo and the member boundary
+# use them): the admission of a fit X and of a query X with their owners (a
+# host buffer, or a model-selection fold that stays on the device), the host
+# finite scan, and the int32 packing of a support index sequence. Lane
+# typed-core-L2 wave 5b: the refusals of the device entries' status words
+# moved into the member with the door's words (svm/kernel_svm_member.mojo
+# `_refuse_status`); `_svm_fit_refuse`, `_svm_query_refuse`, `_query`,
+# `_native_exporter`, `_addr`, the resident slot names and the epilogue
+# words deleted with the door they served (recoverable at the commit's
+# parent).
 from std.python import Python, PythonObject
 from bindings.admitted_family_door import admit_family_meta, admit_family_fold_meta
 from bindings.py_balanced import py_call, py_item
-from providers.python.borrowed_buffer_pyapi_unpack import admit_native_buffer_exporter
-from bindings.classical_arrays_door import classical_address, classical_is_array, classical_wrap_array
+from bindings.classical_arrays_door import classical_is_array, classical_wrap_array
 from bindings.family_common_pack import family_call
-from bindings.svc_common_unpack import svc_builtins, svc_field, svc_has, svc_int
-from bindings.device_rows_door import door_is_device_rows, door_rows_refuse
+from bindings.svc_common_unpack import svc_builtins
+from bindings.device_rows_door import door_is_device_rows
 from bindings.device_rows_door_run import DoorRowsStore
 from bindings.admitted_input_unpack import admit_x_unrecorded, admitted_finite_refuse, admit_rows_host_unchecked
 from core.host_finite_scan import host_all_finite_f32_strided
 from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
 from bindings.svm_keys_unpack import svm_keys
-from bindings.svm_fp_kernel_door import svm_fp_cross_width
-
-# `svc_pair_epilogue` modes (svm/impl/svc_rows.mojo), `_svm_impl._EPI_*` and `_GLUE_*`.
-comptime _EPI_OVO = 0
-comptime _EPI_OVR = 1
-comptime _EPI_VOTES = 2
-comptime _EPI_PROBA = 3
-comptime _EPI_LOG_PROBA = 4
-comptime _EPI_BINARY = 5
-
-
-def _addr(value: PythonObject) raises -> Int:
-    return Int(py=classical_address(value))
-
-
-# The prepared-owner slots of the kernel SVMs' device-resident fitted state
-# (lane ne1-a-gp-svm).
-comptime _SVC_RESIDENT_SLOT = "svc_resident_fitted_v1"
-comptime _SVR_RESIDENT_SLOT = "svr_resident_fitted_v1"
-
 
 # ---------------------------------------------------------------- support indices
 
@@ -54,26 +38,6 @@ def _i32_array(values: PythonObject, context: PythonObject) raises -> PythonObje
     except:
         store = family_call(py_item(context, nk[].k_array_type), PythonObject("i"), family_call(b.map, b.int, values))
     return classical_wrap_array(store, Python.tuple(PythonObject(len(store))), "<i4", "C", context)
-
-
-def _native_exporter(value: PythonObject) -> Bool:
-    """True for an exact native buffer exporter (ndarray, array.array,
-    bytes, ...): identity reads only, never a buffer hook."""
-    try:
-        admit_native_buffer_exporter(value)
-        return True
-    except:
-        return False
-
-
-def _svm_fit_refuse(finite_word: Int, range_word: Int, fold: DoorRowsStore, est: String) raises:
-    """The refusal of a fit X the device entry flagged (lane a8a), in
-    admit_x's wording: a fold through `door_rows_refuse` (an index out of
-    range or a NaN / infinity), host words through `admitted_finite_refuse`."""
-    if fold.active():
-        door_rows_refuse(finite_word, range_word, est, fold.base_rows)
-    else:
-        admitted_finite_refuse(finite_word, est)
 
 
 def _svm_fit_admit(source: PythonObject, est: String, entry: Bool, context: PythonObject,
@@ -109,7 +73,6 @@ def _svm_x_scan(x_meta: ArrayMetadata, est: String) raises:
     var src = x_meta.source
     if src.rows > 0 and src.cols > 0 and not host_all_finite_f32_strided(src.addr, src.s0, src.s1, src.rows, src.cols):
         admitted_finite_refuse(1, est)
-
 
 
 struct _SvmQuery(Movable):
@@ -155,13 +118,6 @@ def _svm_query(source: PythonObject, est: String, context: PythonObject, entry_t
     return _SvmQuery(q_pin.keep, q_pin.owner, q.source.addr, q.shape[0], q.shape[1], DoorRowsStore.none())
 
 
-def _svm_query_refuse(finite: Int, range_word: Int, q: _SvmQuery, est: String) raises:
-    if q.store.active():
-        door_rows_refuse(finite, range_word, est, q.store.base_rows)
-    else:
-        admitted_finite_refuse(finite, est)
-
-
 def svm_device_ok(resident: Bool, kernel: Int, n_supports: List[Int]) -> Bool:
     """The resident entry runs (and tests the query of) every machine: a
     computed kernel (precomputed reads the cross-kernel's columns on the
@@ -173,16 +129,3 @@ def svm_device_ok(resident: Bool, kernel: Int, n_supports: List[Int]) -> Bool:
         if n <= 0:
             return False
     return True
-
-
-def _query(fields: PythonObject, source: PythonObject, context: PythonObject, entry_tests: Bool) raises -> _SvmQuery:
-    """`SVC._query`."""
-    var nk = svm_keys()
-    if not svc_has(fields, nk[].k_dual_coef_):
-        raise Error("mojolearn SVC: call fit() first")
-    var q = _svm_query(source, "SVC", context, entry_tests)
-    var d = svc_int(svc_field(fields, nk[].k_n_features_in_, "n_features_in_"))
-    # lane chem-graph-3: a fingerprint fit's cross-kernel is n_train wide; read only in the refusal branch
-    if q.cols != d and not svm_fp_cross_width(fields, q.cols):
-        raise Error("mojolearn SVC: X has " + String(q.cols) + " features, fit saw " + String(d))
-    return q^

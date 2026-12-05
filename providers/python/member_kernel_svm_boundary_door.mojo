@@ -19,11 +19,16 @@ SVR (`_mojolearn_member = (MEMBER_FAMILY_KERNEL_SVM, kind)` on each class).
     estimator's own words. A str / dict subclass is copied exactly
     (`member_cw_kind_accepted`).
   * `kernel_svm_member_pack` (PACK): the fitted attributes the estimator's
-    own fit writes (bindings/svc_kernel_fit_pack.mojo,
-    bindings/svc_kernel_svr_pack.mojo), from the member state's blocks.
-    `classes_` is the caller's.
+    own fit writes (the public door's `_ksvm_pack`,
+    providers/python/kernel_svm_member_public_door.mojo, which publishes them
+    as views), from the member state's blocks, copied (a meta caller frees
+    its state). `classes_` is the caller's.
+  * `kernel_svm_member_route` / `kernel_svm_member_words` (lane typed-core-L2
+    wave 5b, moved out of the admit for the public door too): the route of a
+    binding, the NEW words of checked settings.
   * `kernel_svm_member_state` (UNPACK): a member state from a fitted SVC or
-    SVR.
+    SVR (a fingerprint-kernel fit too: its fitted rows borrowed, the public
+    door's import).
 
 SERIAL BY NATURE: one member's admission or publication (record reads and
 one copy per fitted block); a caller runs its members in parallel.
@@ -44,8 +49,9 @@ from bindings.native_loaded_module_door import native_loaded_module
 from bindings.py_balanced import py_call, py_contains, py_get, py_item, py_setitem
 from bindings.svc_common_pack import svc_prefix, svc_scalar_array
 from bindings.svc_common_unpack import svc_field, svc_has, svc_float, svc_int, svc_read_f32
-from bindings.svc_kernel_params_unpack import svm_settings_unpack, SVM_GAMMA_SCALE
-from bindings.svm_fp_kernel_door import svm_fp_member_refuse
+from bindings.svc_kernel_params_unpack import svm_settings_unpack, SvmSettings, SVM_GAMMA_SCALE
+from bindings.svm_fp_kernel_door import svm_fp_member_refuse, svm_fp_fitted
+from x_neighbors.fp_cells import FP_MINMAX
 from bindings.svc_kernel_provider_unpack import svc_connection
 from bindings.svc_kernel_rows_unpack import _i32_array
 from bindings.svm_keys_unpack import svm_keys
@@ -55,7 +61,7 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY,
-    MEMBER_IMPORT_DONE, MEMBER_F64, MEMBER_I32,
+    MEMBER_IMPORT_DONE, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8,
 )
 from core.svc_native_api import SVC_TABLE_COUNT, SVC_DEVICE_COUNT
 from core.svr_native_api import SVR_NATIVE_COUNT
@@ -74,6 +80,8 @@ comptime _B_N_ITER = MEMBER_BLOCK_FAMILY + 4
 comptime _B_MACHINES = MEMBER_BLOCK_FAMILY + 5
 comptime _B_PROB = MEMBER_BLOCK_FAMILY + 6
 comptime _B_MACHINE0 = MEMBER_BLOCK_FAMILY + 16
+# KSVM_BLOCK_FP_ROWS (by name only): a fingerprint state's borrowed fitted rows.
+comptime _B_FP_ROWS = MEMBER_BLOCK_FAMILY + 7
 
 
 def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int, context: PythonObject,
@@ -119,9 +127,28 @@ def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int
     # binds; any other class: the estimator's binding route.
     var binding = (estimator_binding_host(model, "_mojolearn_svm", context) if member_host_only(model)
                    else estimator_binding(model, "_mojolearn_svm", context))
+    var pins = PythonObject(None)
+    var route = kernel_svm_member_route(binding, classifier, hp.gamma_kind, pins)
+    owner.plan.route = route
+    owner.plan.params = kernel_svm_member_words(scratch, kind, hp, weighting)
+    owner.pins = pins
+    return True
+
+
+def kernel_svm_member_route(binding: PythonObject, classifier: Bool, gamma_kind: Int,
+    mut pins: PythonObject) raises -> DeviceRoute:
+    """The member route of `binding` (moved word for word out of
+    `kernel_svm_member_admit`, lane typed-core-L2 wave 5b, for the estimator's
+    public door too): the binding's SVC tables (`entry`; `second` the device
+    table of a GPU binding), the SVR table (`third`: SVR's own entries, and
+    on a GPU binding the lease of the state's device copies for SVC too), its
+    mode and compiled vendor; `pins` the owners that keep them loaded. A
+    `gamma_kind` of SVM_GAMMA_SCALE is refused on a binding without the exact
+    limbs (the member admit's check, in its place); the public door passes -1
+    (its own `svm_scale_gamma_admit` refuses at the door's point)."""
     var connection = svc_connection(binding)
     var drivers = connection.drivers.copy()
-    if hp.gamma_kind == SVM_GAMMA_SCALE and (drivers.flags() & _PY2MOJO_SCALE_GAMMA) == 0:
+    if gamma_kind == SVM_GAMMA_SCALE and (drivers.flags() & _PY2MOJO_SCALE_GAMMA) == 0:
         raise Error("RuntimeError: mojolearn: this binding has no scale_gamma_limbs (an older binary or a "
                     + "-D MOJOLEARN_PY2MOJO_linear_OFF build); rebuild it")
     var mode = drivers.mode()
@@ -144,11 +171,22 @@ def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int
         route.has_third = True
         svr_owner = svr.provider
     # TOMBSTONE: MOJOLEARN_CLASSICAL_NATIVE_DISPATCH (plumbing) deleted 2026-11-23 by lane/ab-prep-classical; code recoverable at 4d76a9e16e.
+    pins = Python.tuple(binding, connection.table, connection.device, svr_owner)
+    return route^
+
+
+def kernel_svm_member_words(fields: PythonObject, kind: Int, hp: SvmSettings, weighting: Int) raises -> List[Float64]:
+    """The member's NEW words (svm/kernel_svm_member.mojo docstring) from the
+    checked settings `hp` and the validated fields (moved word for word out
+    of `kernel_svm_member_admit`, lane typed-core-L2 wave 5b), then SVC's
+    class-weight tail of `weighting` (MEMBER_CW_*; 0: none)."""
+    var classifier = kind == 0
+    var nk = svm_keys()
     # random_state (validated: None or an int in [0, 2**64)) as two 32-bit halves.
     var low = 0
     var high = 0
     if classifier and hp.probability:
-        var rs = svc_field(scratch, nk[].k__hp_random_state, "_hp_random_state")
+        var rs = svc_field(fields, nk[].k__hp_random_state, "_hp_random_state")
         if rs is not None:
             var operator = native_loaded_module("operator")
             low = Int(py=family_call(operator.and_, rs, PythonObject(0xFFFFFFFF)))
@@ -156,9 +194,9 @@ def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int
     var shape_ovo = 0.0
     var break_ties = 0.0
     if classifier:
-        if String(svc_field(scratch, nk[].k_decision_function_shape, "decision_function_shape")) == "ovo":
+        if String(svc_field(fields, nk[].k_decision_function_shape, "decision_function_shape")) == "ovo":
             shape_ovo = 1.0
-        if Bool(py=svc_field(scratch, nk[].k__hp_break_ties, "_hp_break_ties")):
+        if Bool(py=svc_field(fields, nk[].k__hp_break_ties, "_hp_break_ties")):
             break_ties = 1.0
     var words = List[Float64](length=17, fill=0.0)
     words[0] = Float64(kind)
@@ -184,10 +222,7 @@ def kernel_svm_member_admit(model: PythonObject, fields: PythonObject, kind: Int
         member_cw_pending_words(words)
     elif weighting == MEMBER_CW_INVALID:
         member_cw_invalid_words(words)
-    owner.plan.route = route
-    owner.plan.params = words^
-    owner.pins = Python.tuple(binding, connection.table, connection.device, svr_owner)
-    return True
+    return words^
 
 
 def _export(plan: MemberPlan, mut call: MemberCall, block: Int) raises -> MemberMatrix:
@@ -336,6 +371,14 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
         raise Error("NotFittedError: this member is not fitted yet")
     var classifier = plan.kind == 0
     var cols = svc_int(svc_field(fields, nk[].k_n_features_in_, "n_features_in_"))
+    # A fingerprint-kernel fit (lane typed-core-L2 wave 5b; the public door's import): its machines are those
+    # of its Gram matrix, whose width is the fitted row count, and the state BORROWS the fitted rows (the
+    # caller keeps `fitted.owner` alive for the state's life); support_vectors_ (the fingerprint rows of the
+    # supports) is no block of it. Every other model: one dictionary read (`svm_fp_fitted`).
+    var fitted = svm_fp_fitted(fields, context)
+    var fp = fitted.metric >= 0
+    if fp:
+        cols = fitted.n
     var pairs = py_get(fields, nk[].k__pairs, PythonObject(None)) if classifier else PythonObject(None)
     var k = len(svc_field(fields, nk[].k_classes_, "classes_")) if classifier else 0
     var ab = py_get(fields, nk[].k__prob_ab, PythonObject(None)) if classifier else PythonObject(None)
@@ -379,12 +422,16 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
         _import(plan, call, _B_MACHINES, MemberMatrix(Int(table.unsafe_ptr()), machines, 4, MEMBER_F64))
         if probability and len(prob) > 0:
             _import(plan, call, _B_PROB, MemberMatrix(Int(prob.unsafe_ptr()), 1, len(prob), MEMBER_F64))
+        if fp:
+            _import(plan, call, _B_FP_ROWS, MemberMatrix(fitted.address, fitted.n, fitted.width,
+                MEMBER_F32 if fitted.metric == FP_MINMAX else MEMBER_U8))
         if pairs is None:
             if total > 0:
                 _import(plan, call, _B_MACHINE0, _f32_view(svc_field(fields, nk[].k_dual_coef_, "dual_coef_"), 2,
                     "dual_coef_", 1, total, context, pins))
-                _import(plan, call, _B_MACHINE0 + 1, _f32_view(svc_field(fields, nk[].k_support_vectors_,
-                    "support_vectors_"), 2, "support_vectors_", total, cols, context, pins))
+                if not fp:
+                    _import(plan, call, _B_MACHINE0 + 1, _f32_view(svc_field(fields, nk[].k_support_vectors_,
+                        "support_vectors_"), 2, "support_vectors_", total, cols, context, pins))
                 _import(plan, call, _B_MACHINE0 + 2, _i32_view(svc_field(fields, nk[].k_support_, "support_"),
                     "support_", total, context, pins))
         else:
@@ -402,8 +449,9 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
             if total > 0:
                 _import(plan, call, _B_SUPPORT, _i32_view(svc_field(fields, nk[].k_support_, "support_"), "support_",
                     total, context, pins))
-                _import(plan, call, _B_VECTORS, _f32_view(svc_field(fields, nk[].k_support_vectors_,
-                    "support_vectors_"), 2, "support_vectors_", total, cols, context, pins))
+                if not fp:
+                    _import(plan, call, _B_VECTORS, _f32_view(svc_field(fields, nk[].k_support_vectors_,
+                        "support_vectors_"), 2, "support_vectors_", total, cols, context, pins))
                 _import(plan, call, _B_DUAL, _f32_view(svc_field(fields, nk[].k_dual_coef_, "dual_coef_"), 2,
                     "dual_coef_", k - 1, total, context, pins))
             _import(plan, call, MEMBER_BLOCK_INTERCEPT, _f32_view(svc_field(fields, nk[].k_intercept_, "intercept_"),
@@ -420,6 +468,7 @@ def kernel_svm_member_state(model: PythonObject, fields: PythonObject, context: 
         member_free(plan, call)
         raise error
     _ = pins
+    _ = fitted^
     _ = len(scalars)
     _ = len(table)
     _ = len(prob)

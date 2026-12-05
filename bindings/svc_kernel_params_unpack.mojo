@@ -2,30 +2,25 @@
 # UNPACK of the kernel SVMs' parameters (SVC and SVR;
 # bindings/svc_kernel_native_door.mojo sequences the operations):
 # `_validate_params` with its refusals in the same wording and order, the
-# kernel code, gamma ('auto', 'scale' from the exact limbs, or the float)
-# and the per-row bounds C * class_weight * sample_weight.
+# kernel code and gamma ('auto', 'scale' from the exact limbs, or the float). Lane typed-core-L2
+# wave 5b: `svm_weights_unpack` (the bounds' operands) deleted with the door it served (the public
+# adapter admits the sample weights and the member takes the class weight's words; recoverable at the
+# commit's parent).
 from std.python import Python, PythonObject
 from bindings.py_scalars import builtin_types
-from bindings.base_helpers_key_unpack import base_helpers_key
-from bindings.base_helpers_released_unpack import base_bincount_i64
-from bindings.admitted_family_door import admit_family_weights
 from bindings.native_loaded_module_door import native_loaded_module
 from bindings.host_inference_scalars_door import host_inference_scalar
 from bindings.native_owner_lifetime_door import native_release_admit
 from bindings.label_admission_native_unpack import labels_primitive_kind
 from bindings.py_balanced import py_call, py_type, py_contains, py_setitem, py_item
-from bindings.classical_arrays_door import classical_address
-from bindings.family_common_unpack import FAMILY_F64P, family_repr, family_isinstance
-from bindings.family_common_pack import family_call, family_array
-from bindings.svc_common_unpack import svc_builtins, svc_field, svc_float, svc_int, svc_truthy, svc_base, svc_zero_division
+from bindings.family_common_unpack import family_repr, family_isinstance
+from bindings.family_common_pack import family_call
+from bindings.svc_common_unpack import svc_builtins, svc_field, svc_float, svc_int, svc_truthy
 from bindings.svc_common_run import svc_isfinite
-from providers.python.array_metadata_pyapi_door import ArrayMetadata, ArrayPin
+from providers.python.array_metadata_pyapi_door import ArrayMetadata
 from bindings.svm_keys_unpack import svm_keys
 from svm.operation_metadata import SvcOperationSettings
 from core.svc_native_api import SvcDrivers
-from core.class_weight_plan import class_weight_dict_refused
-from bindings.class_weight_absent_unpack import class_weight_absent_message
-from bindings.svc_kernel_rows_unpack import _addr
 
 # `_scale_gamma`: the py2mojo switch bit.
 comptime _PY2MOJO_SCALE_GAMMA = 1
@@ -238,92 +233,6 @@ def svm_scale_gamma_admit(hp: SvmSettings, drivers: SvcDrivers, x_meta: ArrayMet
                         + "-D MOJOLEARN_PY2MOJO_linear_OFF build); rebuild it")
         if x_meta.count == 0:
             raise Error("gamma='scale' needs at least one cell of X")
-
-
-struct SvmWeightsUnpacked(Movable):
-    """The operands of the per-row bounds C * class_weight[y_i] *
-    sample_weight_i (svm/svc_kernel_fit_run.mojo svc_bounds_run): the
-    float64 sample weights and the float64 class weights (address 0: that
-    factor is absent), with their owners. `weighted`: any factor present."""
-    var owners: PythonObject
-    var sample_weights: Int
-    var class_weights: Int
-    var weighted: Bool
-
-    def __init__(out self, owners: PythonObject, sample_weights: Int, class_weights: Int, weighted: Bool):
-        self.owners = owners
-        self.sample_weights = sample_weights
-        self.class_weights = class_weights
-        self.weighted = weighted
-
-
-def svm_weights_unpack(n_rows: Int, sample_weight: PythonObject, class_weight: PythonObject, classes: PythonObject,
-                       codes: PythonObject, who: String, context: PythonObject) raises -> SvmWeightsUnpacked:
-    """`_svm_impl._c_rows` up to its launch: sample_weight admitted, then
-    the class-weight vector ('balanced' from the class counts, or the
-    user's dict over 1.0). `classes` and `codes` are the fit's one label
-    encoding (None for SVR, which has no class weights)."""
-    var b = svc_builtins()
-    var owners = Python.list()
-    if sample_weight is None and class_weight is None:
-        return SvmWeightsUnpacked(owners, 0, 0, False)
-    var sw_address = 0
-    if sample_weight is not None:
-        var weights_pin = ArrayPin()
-        var weights = admit_family_weights(sample_weight, n_rows, False, context, weights_pin, True)
-        _ = py_call(owners.append, weights_pin.keep)
-        _ = py_call(owners.append, weights_pin.owner)
-        sw_address = weights.source.addr
-    var cw_address = 0
-    if class_weight is not None:
-        var n_classes = len(classes)
-        var cwa = family_array(Python.tuple(PythonObject(n_classes)), "<f8", context)
-        if family_isinstance(class_weight, b.str):
-            if String(class_weight) != "balanced":
-                raise Error("mojolearn " + who + ": class_weight is a dict, 'balanced' or None, got "
-                            + family_repr(class_weight))
-            var cnt = family_array(Python.tuple(PythonObject(n_classes)), "<i8", context)
-            var nk = svm_keys()
-            _ = base_bincount_i64(base_helpers_key(py_item(context, nk[].k_family_svc_base_helpers)),
-                                  Int(py=classical_address(codes)), 2, Int(py=codes.shape[0]), n_classes,
-                                  Int(py=classical_address(cnt)), False)
-            if n_classes > 0 and Int(py=family_call(svc_base("class_ratio_f64", context), classical_address(cnt),
-                                                     PythonObject(n_classes), PythonObject(n_rows), PythonObject(0),
-                                                     classical_address(cwa))) != 0:
-                svc_zero_division(False)
-            _ = cnt  # keep the Python object alive through the native calls above
-            _ = codes
-        else:
-            var cp = FAMILY_F64P(unsafe_from_address=_addr(cwa))
-            for i in range(n_classes):  # driver-loop: over the classes (the default weight 1.0)
-                cp[i] = 1.0
-            var items = family_call(b.list, family_call(family_call(b.dict, class_weight).items))
-            # A key outside y's classes is refused only when the dict also
-            # leaves a class unweighted (core/class_weight_plan.mojo
-            # `class_weight_dict_refused`, scikit-learn 1.9.1's rule); else ignored.
-            var named = List[Bool](length=n_classes, fill=False)
-            var unknown = 0
-            for i in range(len(items)):  # driver-loop: over the user's class_weight entries
-                var key = items[i][0]
-                if not py_contains(classes, key):
-                    unknown += 1
-                    continue
-                var c = Int(py=family_call(classes.index, key))
-                cp[c] = svc_float(items[i][1])
-                named[c] = True
-            if unknown > 0:
-                var unweighted = 0
-                for c in range(n_classes):  # driver-loop: over the classes (the dict's unnamed ones)
-                    if not named[c]:
-                        unweighted += 1
-                if class_weight_dict_refused(unknown, unweighted):
-                    # scikit-learn's words (sklearn/svm/_base.py:784 reaches
-                    # sklearn/utils/class_weight.py:114-120); before lane mf-gate6
-                    # this door named the first unknown key and y's classes.
-                    raise Error(class_weight_absent_message(classes, class_weight, b))
-        _ = py_call(owners.append, cwa)
-        cw_address = _addr(cwa)
-    return SvmWeightsUnpacked(owners, sw_address, cw_address, True)
 
 
 # ---------------------------------------------------------------- the settings record

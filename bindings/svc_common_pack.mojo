@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # PACK pieces shared by the SVM family doors: the compact public arrays of a
-# fit (`svc_prefix`, `svc_scalar_array`), the decode of predicted codes into
-# the fitted label types (an int64 Array for int classes, a float64 Array
-# for real classes, the list of label objects otherwise; the class table is
-# built once per class list), and the int64 codes of a decision (threshold,
-# row argmax). Every compiled step is the one the Python called: the base
+# fit (`svc_prefix`, `svc_scalar_array`), and the decode of predicted codes
+# into the fitted label types (an int64 Array for int classes, a float64
+# Array for real classes, the list of label objects otherwise; the class
+# table is built once per class list). Lane typed-core-L2 wave 5b:
+# `svc_argmax_rows` deleted with the door it served (break_ties' argmax is
+# the member's call of the same base helper, `argmax_rows_f64`). Every compiled step is the one the Python called: the base
 # binding's host helpers (`gather_i64`, `threshold_labels_i64`,
 # `argmax_rows_f32`, ...), resolved through `_buffer._native` (the module
 # registers it as `family_svc_native`).
@@ -189,20 +190,3 @@ def svc_decode(owner: PythonObject, var classes: PythonObject, codes: List[Int64
         return classical_wrap_array(store, Python.tuple(n), "<i8" if kind == 0 else "<f8", "C", context)
     except:
         return values
-
-
-def svc_argmax_rows(scores: PythonObject, context: PythonObject) raises -> PythonObject:
-    """`_labels.argmax_rows` of a C-order (n, c) float32 or float64 Array."""
-    var n = Int(py=scores.shape[0])
-    var c = Int(py=scores.shape[1])
-    var out = family_array(Python.tuple(PythonObject(n)), "<i8", context)
-    if n == 0:
-        return out
-    if c == 0:
-        raise Error("argmax_rows: scores have no columns")
-    var name = "argmax_rows_f32" if String(scores.dtype) == "<f4" else "argmax_rows_f64"
-    _ = family_call(svc_base(name, context), classical_address(scores), PythonObject(n), PythonObject(c),
-                    classical_address(out))
-    _ = out  # keep the Python object alive through the native call above
-    return out
-
