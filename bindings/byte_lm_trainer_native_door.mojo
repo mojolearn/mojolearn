@@ -67,7 +67,7 @@ from bindings.byte_lm_trainer_native_run import (
     byte_trainer_logits, byte_trainer_logits_stateless, byte_trainer_gradients_check,
     byte_trainer_export_gradients, byte_trainer_stage_info, byte_trainer_stateless_begin,
     byte_trainer_stateless_call, byte_trainer_stateless_commit, byte_trainer_stateless_discard,
-    byte_trainer_replace, byte_trainer_row_lengths, byte_trainer_next_indices, byte_trainer_zero_gradients,
+    byte_trainer_replace, byte_trainer_row_lengths, byte_trainer_next_indices,
 )
 from bindings.byte_lm_trainer_owner_pack import byte_lm_trainer_owner_new
 from core.entry_table import EntryRef
@@ -1096,25 +1096,24 @@ def _run_steps(mut mods: NativeModules, mut s: ByteLmTrainerState, stack: Python
     # back from that dict. Now: each step reads its batch in place in the admitted stack (`_ids_steps`' owned
     # copy; operation 8 refuses a changed input, training/byte_lm_stateless_run.mojo `_require_inputs_unchanged`),
     # writes its loss word straight into `losses[k]` (the resident route's form, `_run_resident` steps_call), and,
-    # with full results, writes its gradient into the result Arrays, zeroed before every step after the first
-    # (the fresh zero-filled outputs each step had). Same steps, same order, same values.
+    # with full results, writes its gradient into the one set of result Arrays: a successful training step
+    # writes all n_total flat floats and every named tensor in full on both columns (GPU
+    # training/byte_lm_stateless_run.mojo:173 length check + :209, training/byte_lm_session_ops.mojo
+    # `byte_scatter_named`; host training/byte_lm_host_trainer_dispatch.mojo:104, :119, :127 and
+    # training/byte_lm_host_session.mojo `host_scatter`), so the last step's Arrays hold exactly what its fresh
+    # ones held. Same steps, same order, same values.
     var kept = s.lean
     var full = not s.lean
     var grads = _gradient_outputs(mods, shape, True, context) if full else Python.tuple(PythonObject(None), b.dict())
     var named = _gradient_addresses(mods, grads)
     var flat = Int(py=classical_address(grads[0])) if full else 0
     var sizes = List[Int]()  # the kept gradient's split (lean), as `_run_stateless`
-    var fill_sizes = List[Int]()  # the named outputs' element counts (full), for the zero fill
     if kept:
         sizes = _tensor_sizes(shape)
-    else:
-        fill_sizes = _tensor_sizes(shape)
     var token_base = Int(py=classical_address(stack))
     var cells = shape.batch() * (shape.length() + 1)
     var expected = 0
     for k in range(n_steps):  # driver-loop: over the stateless route's steps (each one whole-state native call; the GIL is released around each entry call, so the loop stays in the door)
-        if full and k > 0:
-            byte_trainer_zero_gradients(flat, shape.n_total(), named, fill_sizes)
         expected = _stateless_step(mods, s, token_base + k * cells * 4, True, kept, loss_base + k * 4, flat, named,
                                    sizes)
     _ = stack  # keep the Python objects alive through the native calls above
