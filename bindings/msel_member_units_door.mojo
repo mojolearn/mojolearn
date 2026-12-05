@@ -1068,8 +1068,13 @@ def _member_fit(base: PythonObject, parameters: PythonObject, clone: Bool, vette
     # left: dropped from every cache of the scope, its reference unpinned, as the old worker's own fit let go
     # of its y when it returned. Only when the cache took the reference (`y_taken`): X and every other entry
     # stay.
+    # The caller's own y is told by its WORDS' address, not only by object identity (audit AM3, wave 6): a float32
+    # target the target check borrows (`admit_y` -> `admit_x`'s borrowed form: with NumPy connected a NEW ndarray
+    # view of the caller's Array each fold, the same words) is the y every fold shares; dropping it re-uploaded
+    # it every fold. One type compare and one address read per fold, only when the cache took the reference.
     var dropped = String("")
-    if drop_y and run.y_taken != 0 and y_owner is not y:
+    if (drop_y and run.y_taken != 0 and y_owner is not y
+            and not (msel_is_array(y, context) and msel_addr(y) == run.y)):
         dropped = _fold_y_drop(run.scope, run.y, rows, run.y_cols)
     _ = y_owner  # keep-alive: the dropped entry was keyed by its words' address
     if run.failed:
