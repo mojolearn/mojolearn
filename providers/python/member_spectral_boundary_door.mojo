@@ -1042,8 +1042,16 @@ def _sc_hold(model: PythonObject, fields: PythonObject, binding: PythonObject, k
     # Array, keyed on it, and its owner pins it ((route pins, lent), the fit's `kept`).
     var lent = PythonObject(None)
     var state = _spectral_state(model, fields, context, plan, True, True, lent)
-    held.keeper = _sc_pack_views(model, fields, context, plan, state, binding, Python.tuple(pins, lent),
-        False, 0, lent)
+    # The keep's pins (`lent` is the import's): built inside a try that frees the NEW state (obligation 4 of
+    # bindings/member_held_view_door.mojo THE SAFETY RULES; wave 7 round 3, lane R3-SPEC).
+    var kept = PythonObject(None)
+    try:
+        kept = Python.tuple(pins, lent)
+    except error:
+        var call = MemberCall(plan.route, state)
+        member_free(plan, call)
+        raise error^
+    held.keeper = _sc_pack_views(model, fields, context, plan, state, binding, kept, False, 0, lent)
     held.plan = plan^
     held.state = state
     held.published = True
