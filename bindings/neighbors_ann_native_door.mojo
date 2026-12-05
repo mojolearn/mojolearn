@@ -486,6 +486,7 @@ def _ivf_fit(model: PythonObject, args: PythonObject, context: PythonObject,
         ivf_held_pair(keys, norms, Int(py=classical_address(norms)))
         ivf_held_pair(keys, offsets, Int(py=classical_address(offsets)))
         ivf_held_pair(keys, indices, Int(py=classical_address(indices)))
+        _ = centers  # the key pair above reads centers' address: named after it
         keys.append(-1)
         keys.append(-1)
         keys.append(n)

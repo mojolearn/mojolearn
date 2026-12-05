@@ -89,8 +89,9 @@ def prep_record_x(var record: PythonObject) raises -> _BinarizerX:
         index = MemberMatrix(Int(py=classical_address(indices)), rows, 1, MEMBER_I64)
         _ = indices  # the record keeps the row numbers alive
         whole = Int(py=base.shape[0])
-    _ = base  # the record keeps X's words alive
-    return _BinarizerX(record^, MemberMatrix(address, whole, cols), index, rows, cols)
+    var out = _BinarizerX(record^, MemberMatrix(address, whole, cols), index, rows, cols)
+    _ = base  # named after the result takes the address; the record (in the result) keeps X's words alive
+    return out^
 
 
 def _call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: _BinarizerX, run: PythonObject) raises:

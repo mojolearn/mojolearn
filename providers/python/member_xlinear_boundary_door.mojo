@@ -2853,7 +2853,7 @@ def xl_sgd_public_fit(model: PythonObject, args: PythonObject, kind: Int, entrie
         var labels = _xl_class_codes(model, args[1], n, _xl_scope(entries, context))
         classes = labels.classes
         y_keep = labels.codes
-        y_addr = labels_address(labels.codes)
+        y_addr = labels_address(y_keep)  # y_keep (named after the fit) holds the codes the FIT reads
         k = len(labels.classes)
         flags = MEMBER_CODES_ADMITTED
     elif kind != SGD_MEMBER_ONE_CLASS:
@@ -2978,6 +2978,7 @@ def xl_one_class_public(model: PythonObject, operation: Int, source: PythonObjec
         # the old PACK: the int32 codes as int64
         var wide = admitted_vector(x.rows, "<i8", context)
         labels_cast(labels_address(codes), "<i4", labels_address(wide), "<i8", x.rows, context)
+        _ = codes  # the cast above reads the codes through their address: freed only after it
         _ = x
         _ = held.keeper
         return wide

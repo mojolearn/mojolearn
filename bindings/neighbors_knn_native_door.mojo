@@ -640,6 +640,8 @@ def _knn_held(model: PythonObject, binding: PythonObject, fields: PythonObject, 
         member_free(plan, call)
         raise error^
     _ = len(option)  # the member read the option words by address
+    _ = index  # the FIT above read X and y through their addresses: freed only after it
+    _ = y_cols
     _ = before.keeper  # the previous owner (and its state) stays alive past the FIT that read its stamp
     # The member read the NEW words (kind, metric, the name) at NEW only, and every query on this state sets its
     # own words: the kept plan holds none, so a query's hold hit (`member_held_object_view` copies the plan per

@@ -75,7 +75,9 @@ def _maxabs_x(source: PythonObject, entries: PythonObject, run: PythonObject, di
     var cols = Int(py=dense.shape[1])
     var address = Int(py=classical_address(dense))
     var record = Python.tuple(0, dense, PythonObject(None), rows, cols)
-    return PrepPublicX(record^, MemberMatrix(address, rows, cols), MemberMatrix(), rows, cols)
+    var out = PrepPublicX(record^, MemberMatrix(address, rows, cols), MemberMatrix(), rows, cols)
+    _ = dense  # named after the result takes the address; the record (in the result) keeps it alive
+    return out^
 
 
 def _maxabs_call(plan: MemberPlan, mut call: MemberCall, operation: Int, x: PrepPublicX, run: PythonObject,

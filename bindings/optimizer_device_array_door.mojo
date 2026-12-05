@@ -165,6 +165,7 @@ struct DeviceLayerCall(Movable):
         self.provider = provider
         self.driver = driver^
         self.provider_id = provider_id
+        _ = provider  # provider_id is the address of provider's record: named after it is stored
         self.operation = operation
         self.binding = binding
 

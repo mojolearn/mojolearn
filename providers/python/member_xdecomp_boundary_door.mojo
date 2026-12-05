@@ -4854,6 +4854,7 @@ def coder_public_fit(model: PythonObject, source: PythonObject, context: PythonO
     if rows * cols > 0:
         unsafe_memcpy(dest=f32_ptr(Int(py=classical_address(components))),
             src=f32_ptr(Int(py=classical_address(dictionary))), count=rows * cols)
+    _ = dictionary  # the copy above reads its words through the address: named after it
     _ = held.keeper  # the owner pins the admitted words through the copy above
     py_setitem(fields, nk[].k_components_, components)
     py_setitem(fields, nk[].k_n_components_, PythonObject(rows))

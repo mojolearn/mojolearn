@@ -919,8 +919,12 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
     var pins = PythonObject(None)
     var fit_dense = False
     var plan = _sc_fit_plan(model, binding, affinity_code, False, mode, context, pins, fit_dense)
-    # The admitted X (or the admitted triples' arrays), alive through the fit.
+    # The admitted X (or the admitted triples' arrays), alive through the fit: every address the FIT reads is taken
+    # from these function-scope owners, which are named after it (the branch locals end with their branch).
     var held_x = PythonObject(None)
+    var coo_rows = PythonObject(None)
+    var coo_cols = PythonObject(None)
+    var coo_vals = PythonObject(None)
     var coo_words = List[Int]()
     var x_address = 0
     var rows = 0
@@ -931,19 +935,26 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
         var x = _x_decomp_input(source, context)
         rows = Int(py=x.shape[0])
         cols = Int(py=x.shape[1])
-        x_address = Int(py=classical_address(x))
-        held_x = x
+        held_x = x^
+        x_address = Int(py=classical_address(held_x))
     elif affinity_code == _AFF_PNN:
         var admitted = _knn_admit(fields, source, True, context, True, config.fit.neighbors, False)
         rows = admitted.n
         cols = admitted.n
         if admitted.sparse():
-            coo_words = [admitted.row_address(), admitted.column_address(), admitted.value_address(), admitted.nnz]
+            # `_KnnAdmitted.row_address()` & co.: the triples' data addresses, 0 when there is no stored entry
+            coo_rows = admitted.rows
+            coo_cols = admitted.cols
+            coo_vals = admitted.vals
+            if admitted.nnz:
+                coo_words = [Int(py=classical_address(coo_rows)), Int(py=classical_address(coo_cols)),
+                             Int(py=classical_address(coo_vals)), admitted.nnz]
+            else:
+                coo_words = [0, 0, 0, 0]
             x_address = Int(coo_words.unsafe_ptr())
         else:
-            x_address = admitted.dense_address()
-        held_x = Python.tuple(admitted.rows, admitted.cols, admitted.vals,
-            admitted.dense.value() if admitted.dense else PythonObject(None))
+            held_x = admitted.dense.value()
+            x_address = Int(py=classical_address(held_x))
     elif affinity_code == _AFF_PRECOMPUTED:
         py_setitem(fields, nk[].k_affinity_matrix_, source)
         if fit_dense and not _is_sparse(source):
@@ -955,8 +966,8 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
             var dense = admit_family(source, 2, "X", context).array
             rows = Int(py=dense.shape[0])
             cols = Int(py=dense.shape[1])
-            x_address = Int(py=classical_address(dense))
-            held_x = dense
+            held_x = dense^
+            x_address = Int(py=classical_address(held_x))
         else:
             # `_coo_triples`: an exact SciPy COO / CSR / CSC container's stored triples, else the (densified)
             # square matrix widened to float64 for the preparation entry's float64 count and fill.
@@ -966,9 +977,14 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
                     context)
                 rows = given.n
                 cols = given.n
-                coo_words = [given.row_address(), given.column_address(), given.value_address(), given.count()]
+                # `_coo_of_triples` returns the Python-array form (no native storage): `_Coo.row_address()` & co.
+                # are the arrays' data addresses
+                coo_rows = given.rows
+                coo_cols = given.cols
+                coo_vals = given.vals
+                coo_words = [Int(py=classical_address(coo_rows)), Int(py=classical_address(coo_cols)),
+                             Int(py=classical_address(coo_vals)), given.count()]
                 x_address = Int(coo_words.unsafe_ptr())
-                held_x = Python.tuple(given.rows, given.cols, given.vals)
             else:
                 var dense_source = _densified(source, context)
                 var shape = _shape_of(dense_source)
@@ -981,8 +997,8 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
                 var dense = admit_family_f64(pin.keep, "X", context)
                 rows = _int(shape[0])
                 cols = rows
-                x_address = Int(py=classical_address(dense))
-                held_x = dense
+                held_x = dense^
+                x_address = Int(py=classical_address(held_x))
                 wide = True
                 if not plan.route.has_fourth:
                     # A dense-capable fit entry reads this X's float64 COO words on the preparation entry
@@ -996,8 +1012,8 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
         py_setitem(fields, nk[].k_input_copied_, PythonObject(not (x is source)))
         rows = Int(py=x.shape[0])
         cols = Int(py=x.shape[1])
-        x_address = Int(py=classical_address(x))
         held_x = x
+        x_address = Int(py=classical_address(held_x))
         # `cfb_borrow_copy`'s rule: the cast Array the admission made is kept as _fit_X (lent to the state,
         # pinned by its owner); the caller's own buffer is copied once by the state.
         if predicting and classical_is_array(x, context) and not (x is source):
@@ -1024,13 +1040,19 @@ def spectral_public_fit(model: PythonObject, source: PythonObject, context: Pyth
         _ = fields
         _ = binding
         _ = held_x
+        _ = coo_rows
+        _ = coo_cols
+        _ = coo_vals
         _ = lent
         _ = kept
         member_free(plan, call)
         raise error^
     # The admitted X, the k-NN admission's arrays and the COO triples stay alive through the fit above.
-    _ = held_x
     _ = len(coo_words)
+    _ = held_x
+    _ = coo_rows
+    _ = coo_cols
+    _ = coo_vals
     _ = _sc_pack_views(model, fields, context, plan, call.state, binding, kept, True, cols, lent)
 
 

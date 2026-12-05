@@ -686,6 +686,7 @@ def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int
             unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=per_class),
                           src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * o.sc),
                           count=2 * k)
+            _ = arena  # the copy above reads arena's words through arena.base(): freed only after it
             return 0
         _cv_set(value, arena.f64(o.res))
         return 0
