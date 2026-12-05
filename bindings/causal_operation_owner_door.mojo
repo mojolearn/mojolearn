@@ -27,7 +27,7 @@ from bindings.py_balanced import py_item
 from providers.python.generation_metadata_pyapi_door import GenerationOperationSnapshot
 from core.causal_owner import (
     CausalModelWords, CausalStateWords, CausalLayerStateWords, CausalBufferWords,
-    CAUSAL_STATE_BUFFERS, causal_state_buffer_used,
+    CAUSAL_STATE_BUFFERS, causal_state_buffer_used, causal_generation_next,
 )
 from bindings.generation_buffers_door import GENERATION_BOUNDARY
 from core.causal_layer_run import causal_layer_kind, CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1
@@ -140,16 +140,9 @@ struct CausalExecutionEntries(Movable, Writable):
         self.write_to(writer)
 
 
-struct CausalGenerations(Defaultable, Movable):
-    # The process counter of model owner generations (one slot for every
-    # image that holds the causal door).
-    var last: Int
-
-    def __init__(out self):
-        self.last = 0
-
-
-comptime CAUSAL_GENERATIONS = SharedSlot[CausalGenerations, "MojolearnCausalGenerationsV1"]
+# The process counter of model owner generations (`CausalGenerations`,
+# `CAUSAL_GENERATIONS`) moved to core/causal_owner.mojo (`causal_generation_next`,
+# lane FW-LM1): same slot name, same layout, same increments.
 
 
 struct CausalModelOwner(Movable, Writable):
@@ -332,9 +325,7 @@ def causal_model_owner_build(fields: PythonObject) raises -> PythonObject:
     record's identity key, so the owner holds for as long as the record
     matches. Not on any per-call path of a stored model."""
     var words = CausalModelWords()
-    var counter = CAUSAL_GENERATIONS.get_or_create_ptr()
-    counter[].last += 1
-    words.generation = counter[].last
+    words.generation = causal_generation_next()
     words.kind = causal_layer_kind(String(py_item(fields, PythonObject("kind"))))
     words.width = Int(py=py_item(fields, PythonObject("d_model")))
     words.vocab = Int(py=py_item(fields, PythonObject("vocab_size")))
