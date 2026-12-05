@@ -1232,10 +1232,17 @@ def _fold_rows(call: _Call, mut held: PrepXHeld, gather: Bool) raises -> Int:
     the host's workers: with `gather`, its rows copied into `held.gathered`
     (0 returned); else the address of int64 numbers (the caller's, or an
     int32 index widened into `held.indices`). Once per operation."""
-    var n = call[].row_index.rows
-    var base = call[].x.rows
-    var d = call[].x.cols
-    var wide = call[].row_index.dtype == MEMBER_I64
+    return _fold_rows_of(call[].x, call[].row_index, held, gather)
+
+
+def _fold_rows_of(source_view: MemberMatrix, row_index: MemberMatrix, mut held: PrepXHeld, gather: Bool) raises -> Int:
+    """`_fold_rows` of any gathered input: the rows `row_index` selects of the whole base `source_view` (X's, or
+    a second gathered input's: RegressOut's covariates, lane pyout-w6-L6d). The same work, split across the host's
+    workers, once per operation and input."""
+    var n = row_index.rows
+    var base = source_view.rows
+    var d = source_view.cols
+    var wide = row_index.dtype == MEMBER_I64
     var widen = not gather and not wide
     if gather and len(held.gathered) == 0:
         held.gathered = List[Float32](length=max(n * d, 1), fill=Float32(0))
@@ -1245,8 +1252,8 @@ def _fold_rows(call: _Call, mut held: PrepXHeld, gather: Bool) raises -> Int:
     var chunk = host_predict_chunk(n, tasks)
     var bad = List[Int](length=tasks, fill=0)
     var flags = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
-    var source = call[].row_index.data
-    var x = _F32P(unsafe_from_address=call[].x.data)
+    var source = row_index.data
+    var x = _F32P(unsafe_from_address=source_view.data)
     var into = _F32P(unsafe_from_address=Int(held.gathered.unsafe_ptr()))
     var wider = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(held.indices.unsafe_ptr()))
 
@@ -1276,27 +1283,42 @@ def _fold_rows(call: _Call, mut held: PrepXHeld, gather: Bool) raises -> Int:
     return Int(held.indices.unsafe_ptr()) if widen else source
 
 
-def _resident(call: _Call, words: Int, rows: Bool) raises -> Int:
-    """The store id of X's resident copy in the caller's scope (found, or put
-    once and published with `call.pin` as the entry's pin), -1 when the call
-    keeps nothing resident: no scope, nothing pinned, or below the scope's
-    floor (a row-gathered base at any size, as the door). `call.pin_kept`
-    = 1 when the cache KEPT `call.pin` (the scope drops that reference at its
-    close); left as is otherwise (found, lost a race, or not kept)."""
-    if call[].scope < 0 or call[].pin == 0:
+def _resident_of(call: _Call, address: Int, words: Int, rows: Bool, of_y: Bool) raises -> Int:
+    """The store id of a gathered input's resident copy in the caller's scope
+    (found, or put once and published with its pin as the entry's pin), -1
+    when the call keeps nothing resident: no scope, nothing pinned, or below
+    the scope's floor (a row-gathered base at any size, as the door). The
+    input is X (`call.pin`; `call.pin_kept` = 1 when the cache KEPT it, the
+    scope drops that reference at its close; left as is otherwise: found,
+    lost a race, or not kept), or with `of_y` the second gathered input whose
+    whole base is at `address` (THE PER-INPUT PINS: `call.y_pin`,
+    `call.y_pin_kept`; lane pyout-w6-L6d: RegressOut's covariates, which the
+    door's run kept resident by the same rule as X). Lane pyout-w6-L6d: was
+    `_resident` (X only; its one caller is `_gathered_record` now)."""
+    var pin = call[].y_pin if of_y else call[].pin
+    if call[].scope < 0 or pin == 0:
         return -1
     if not rows and words < arena_scope_floor(call[].scope):
         return -1
     var store = call[].route.second
     var cache = arena_scope_cache(call[].scope, store, "x_prep")
-    var put = arena_cache_find_or_put(cache, store, call[].x.data, words, call[].pin)
+    var put = arena_cache_find_or_put(cache, store, address, words, pin)
     if put.pinned:
-        call[].pin_kept = 1
+        if of_y:
+            call[].y_pin_kept = 1
+        else:
+            call[].pin_kept = 1
     return put.store_id
 
 
 def _x_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, in_out: Bool,
     scoped: Bool = True) raises -> XprepRunInput:
+    """X's input record (`_gathered_record` over `call.x`, `call.row_index` and `call.pin`)."""
+    return _gathered_record(call, offset, words, held, in_out, scoped, call[].x, call[].row_index, False)
+
+
+def _gathered_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, in_out: Bool, scoped: Bool,
+    source_view: MemberMatrix, row_index: MemberMatrix, of_y: Bool) raises -> XprepRunInput:
     """X as a program's input record at `offset` (`words` = the rows the
     operation reads times X's width). The door's rules
     (bindings/x_prep_native_owner_door.mojo `xprep_run_records`), from the
@@ -1306,29 +1328,34 @@ def _x_record(call: _Call, offset: Int, words: Int, mut held: PrepXHeld, in_out:
     put) whole X; without the device gather the fold's rows are gathered on
     the host; otherwise X is copied into the arena, or put on the device
     directly when the image has the put and X is large. An in-out input is
-    never resident nor device-gathered."""
+    never resident nor device-gathered. Lane pyout-w6-L6d: the body of
+    `_x_record` over any gathered input (`source_view` the whole base,
+    `row_index` its fold's rows, `of_y` its pin words: X's or `call.y`'s),
+    the same rules and the same work: the door's run applied them to every
+    `xprep_values` record it owned (`EncProg.own_x`), X and RegressOut's
+    covariates alike."""
     var flags = call[].route.flags
     # The range runner is certain for any scratch only with an output or a
     # scratch entry (`_execute_ranges`): a resident or gathered record needs it.
     var device = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
                   and (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0 and not in_out)
-    var d = call[].x.cols
-    var base_words = call[].x.rows * d
-    if call[].row_index.rows > 0:
-        var n = call[].row_index.rows
+    var d = source_view.cols
+    var base_words = source_view.rows * d
+    if row_index.rows > 0:
+        var n = row_index.rows
         if device and (flags & PREP_ROUTE_TAKE_ROWS) != 0:
-            var indices = _fold_rows(call, held, False)
-            var source = _resident(call, base_words, True) if scoped else -1
-            return XprepRunInput(offset, words, call[].x.data, source, source < 0, base_words, True, indices, n, d)
-        _ = _fold_rows(call, held, True)
+            var indices = _fold_rows_of(source_view, row_index, held, False)
+            var source = _resident_of(call, source_view.data, base_words, True, of_y) if scoped else -1
+            return XprepRunInput(offset, words, source_view.data, source, source < 0, base_words, True, indices, n, d)
+        _ = _fold_rows_of(source_view, row_index, held, True)
         var put_rows = (flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
         return XprepRunInput(offset, words, Int(held.gathered.unsafe_ptr()), -1, put_rows, words, False, 0, 0, 0)
     if device and scoped:
-        var source = _resident(call, base_words, False)
+        var source = _resident_of(call, source_view.data, base_words, False, of_y)
         if source >= 0:
             return XprepRunInput(offset, words, 0, source, False, 0, False, 0, 0, 0)
     var put = (flags & PREP_ROUTE_DEV_PUT) != 0 and words >= _PUT_WORDS
-    return XprepRunInput(offset, words, call[].x.data, -1, put, words, False, 0, 0, 0)
+    return XprepRunInput(offset, words, source_view.data, -1, put, words, False, 0, 0, 0)
 
 
 def _x_input(call: _Call, words: Int, mut held: PrepXHeld) raises -> XprepRunInput:
@@ -2079,22 +2106,52 @@ def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int,
     program's output region (0: none). `scoped` False: a member without
     MEMBER_CAN_SCOPE (the Select family) never reads the caller's scope or
     pin. Returns the host arena."""
+    return _enc_run_gathered(call, prog, seconds, output, scoped, at, -1, MemberMatrix())
+
+
+def _in_out(prog: EncProgram, offset: Int, words: Int) -> Bool:
+    # Whether a stage of `prog` rewrites the input record at `offset` (the door's rule: in-out inputs are copied up,
+    # never resident, device-gathered or put directly).
+    for j in range(len(prog.inout_ranges) // 2):  # driver-loop: over the program's in-out input ranges
+        if prog.inout_ranges[2 * j] == offset and prog.inout_ranges[2 * j + 1] == offset + words:
+            return True
+    return False
+
+
+def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int, scoped: Bool, at: Int,
+    y_owner: Int, y_index: MemberMatrix) raises -> HostZeroArena:
+    """`_enc_run` with a SECOND GATHERED INPUT (lane pyout-w6-L6d): the owner `y_owner` (>= 1; -1: none) is the
+    whole base in `call.y` with its fold's rows `y_index` (rows 0: the whole base) and its pin `call.y_pin`, taken
+    by X's rules (`_gathered_record`): RegressOut's covariates, an `xprep_values` record the door owned as it owned
+    X (`EncProg.own_x`). Every other caller buffer (owner >= 1) is the door's rule for a host record
+    (bindings/x_prep_native_owner_door.mojo `xprep_run_records`): put on the device directly when the run has the
+    range runner and the put and it holds 2^20 words or more (lane pyout-w6-L6d: the member had staged every one
+    through the host arena, the B arm MOJOLEARN_XPREP_FAST_DIRECT_OFF lost: a count-data CSR X's buffers, a large
+    fitted block, a long y), else copied into the arena."""
     prog.check_bound()
     var held = PrepXHeld()
+    var held_y = PrepXHeld()
+    var flags = call[].route.flags
+    # The door's `ranges and dev_put_on` for a direct put (`ranges`: no scratch, or an output or scratch entry, and
+    # the range runner), read once per run.
+    var direct = ((flags & PREP_ROUTE_DEV_PUT) != 0 and (flags & PREP_ROUTE_RANGES) != 0
+                  and (prog.scratch_size == 0 or (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0))
     var inputs = List[XprepRunInput](capacity=len(prog.inputs))
     for i in range(len(prog.inputs)):  # driver-loop: over the program's input records
         var record = prog.inputs[i]
         if record.owner == 0:
-            # X: a resident or gathered record never for an input a stage
-            # rewrites (the door's rule: in-out inputs are copied up).
-            var in_out = False
-            for j in range(len(prog.inout_ranges) // 2):  # driver-loop: over the program's in-out input ranges
-                if prog.inout_ranges[2 * j] == record.offset and prog.inout_ranges[2 * j + 1] == record.offset + record.words:
-                    in_out = True
-            inputs.append(_x_record(call, record.offset, record.words, held, in_out, scoped))
+            # X: a resident or gathered record never for an input a stage rewrites.
+            inputs.append(_x_record(call, record.offset, record.words, held, _in_out(prog, record.offset, record.words),
+                                    scoped))
+        elif record.owner == y_owner:
+            inputs.append(_gathered_record(call, record.offset, record.words, held_y,
+                                           _in_out(prog, record.offset, record.words), scoped, call[].y, y_index, True))
         else:
             var address = record.address if record.owner < 0 else seconds[record.owner - 1]
-            inputs.append(XprepRunInput(record.offset, record.words, address, -1, False, 0, False, 0, 0, 0))
+            var put = (record.owner > 0 and direct and address != 0 and record.words >= _PUT_WORDS
+                       and not _in_out(prog, record.offset, record.words))
+            inputs.append(XprepRunInput(record.offset, record.words, address, -1, put, record.words if put else 0, False,
+                                        0, 0, 0))
     var host = prog.host
     var scratch = prog.scratch_size
     # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
@@ -2102,6 +2159,7 @@ def _enc_run(call: _Call, mut prog: EncProgram, seconds: List[Int], output: Int,
     _execute_at(call, at if at != 0 else Int(arena.unsafe_ptr()), host, scratch,
         output if prog.out_words > 0 else 0, prog.out_words, prog.stage_words(), inputs, prog.inout_ranges)
     _ = held^  # the fold words X's record addresses live past the run
+    _ = held_y^  # the second gathered input's fold words too
     return arena^
 
 
