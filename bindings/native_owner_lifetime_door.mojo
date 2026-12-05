@@ -308,10 +308,10 @@ def _interface_carrier_slots(value: PythonObject, cls: PythonObject, b: PythonOb
     if py_get(mapping, nk[].k___del__) is not None or py_get(mapping, nk[].k___getattribute__) is not None:
         return PythonObject(None)
     # The Array's own slot descriptors are member descriptors (connect_owner_context checks it): the same type.
-    var member_type = py_type(py_item(py_item(context, nk[].k_owner_array_slots), "_pin"))
+    var member_type = py_type(py_item(py_item(context, nk[].k_owner_array_slots), PythonObject("_pin")))
     var held = Python.list()
     for name in ["_owner", "__array_interface__"]:  # small-loop(the carrier's two slots)
-        var descriptor = py_get(mapping, name)
+        var descriptor = py_get(mapping, PythonObject(name))
         if descriptor is None or py_type(descriptor) is not member_type:
             return PythonObject(None)
         _ = py_call(held.append, py_call(descriptor.__get__, value, cls))
